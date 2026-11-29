@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AnyToolSpec } from "../../../../../platform/pi-adapter/index.ts";
 import { flushMicrotasks, hiddenMessageTexts } from "../../../../../test/framework/index.ts";
 import { agentDefinitionsPlugin } from "../../../api/plugins/agent-definitions.ts";
@@ -99,6 +99,15 @@ const handoffToolOf = (child: { spec: { customTools?: AnyToolSpec[] } }) =>
   child.spec.customTools?.find((tool) => tool.name === "handoff") as AnyToolSpec;
 
 const manifestOf = (record: AgentRecord) => JSON.parse(readFileSync(join(record.dir, MANIFEST_FILE), "utf8"));
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(1_000_000);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("successor chain", () => {
   it("continues a partial handoff in the same batch slot and wakes the caller once after the last link", async () => {
