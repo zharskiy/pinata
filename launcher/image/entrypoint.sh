@@ -54,13 +54,14 @@ place_link() {
     return
   fi
 
-  if [ -d "$2" ]; then
+  if [ -d "$2" ] && [ ! -L "$2" ]; then
     rm -rf "$2" || true
   fi
 
-  temporary=$(mktemp "$2.pinata-XXXXXX")
-  ln -sf "$1" "$temporary"
-  mv -f "$temporary" "$2" 2>/dev/null || rm -f "$temporary"
+  temporary=$(mktemp -d "$2.pinata-XXXXXX")
+  ln -s "$1" "$temporary/${2##*/}"
+  mv -f "$temporary/${2##*/}" "${2%/*}/" 2>/dev/null || true
+  rm -rf "$temporary"
   linked "$1" "$2"
 }
 

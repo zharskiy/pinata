@@ -187,7 +187,7 @@ container/archive.ts           sourceArchive: the GNU tar archive of a source fo
 ```
 image/index.ts                 public surface
 image/Dockerfile               the sandbox image
-image/entrypoint.sh            the wait for the volume hand-over, render links (~/.agents/skills included), the read-only auth.json copy, the Maven settings link, the services forwarder started and awaited, the ready marker, idle; links and copies placed through a temporary name and a rename, so containers starting at once share the pi folder safely
+image/entrypoint.sh            the wait for the volume hand-over, render links (~/.agents/skills included), the read-only auth.json copy, the Maven settings link, the services forwarder started and awaited, the ready marker, idle; links and copies placed through a temporary name and a rename (a link built under its own name in a temporary folder and moved into the parent, so it replaces a link to a folder, and only a real folder removed first), so containers starting at once share the pi folder safely
 image/bash-env.sh              the missing-command hint, and the no-root hint for sudo, doas and systemctl
 image/forwarder.mjs            the services forwarder kept in the image: each service port on 127.0.0.1 and ::1 to the services alias, its result in a status file
 image/sandbox-image.ts         ensureSandboxImage under the build lock: pull or build, then the layer; build leftovers
