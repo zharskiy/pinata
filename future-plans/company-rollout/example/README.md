@@ -75,7 +75,7 @@ With `update.command` set, `pinata update` runs `update.sh` too.
 ## Release a new version to the team
 
 1. Change `versions.json`; set `required` to `true` when the old versions must go.
-2. Add an entry at the top of `CHANGELOG.md` under a new `## ` heading. The heading is the entry's id: a developer sees each id once, so never reuse one.
+2. Add an entry at the top of `CHANGELOG.md` under a new `## ` heading. The heading is the entry's id: a developer sees each id once, so never reuse one. The block's title is the `title` that `check-update.mjs` sends.
 3. Merge to the default branch.
 
 The check runs in the background at each interactive launch. A developer sees the notice in the first session whose check finishes before pi starts, else in the next one. The changelog block shows what is installed, so it appears after the developer has updated.

@@ -94,11 +94,11 @@ No latency is added to a launch: the check runs in the background, and its resul
 {
   "status": "available",
   "message": "The team is on new versions. Run `~/.acme-pinata/update.sh`.",
-  "changelog": { "id": "2026-11-20: pinata 1.2.1", "markdown": "## 2026-11-20: pinata 1.2.1\n\n- …" }
+  "changelog": { "id": "2026-11-20: pinata 1.2.1", "title": "Acme Changelog", "markdown": "## 2026-11-20: pinata 1.2.1\n\n- …" }
 }
 ```
 
-- `status`: `current`, `available` or `required`. `message`: markdown, the block's body. `changelog`: optional, independent of `status`.
+- `status`: `current`, `available` or `required`. `message`: markdown, the block's body. `changelog`: optional, independent of `status`; its `title` is optional too.
 - Unknown fields are ignored. A missing or unknown `status`, or a field of the wrong type, rejects the output.
 - One cap: 32 KiB for the whole stdout. Control and escape characters are stripped from every string, keeping newlines, so the check cannot drive the terminal.
 - Non-zero exit, timeout or invalid output: no notice from this run. When the failure lands before pi starts, pinata prints one stderr line (`pinata: update.check failed: exit 1 (run it by hand to see why)`). A later failure is dropped silently; pinata never writes over pi's screen.
@@ -132,7 +132,7 @@ In `platform/pi-adapter/`, tests in `platform/pi-adapter/tests/`.
 The sixteenth extension, `extensions/update-notice/`. At `session_start`, when `mode` is `tui` and `reason` is `startup`, it reads `PINATA_SESSION_NOTICE`. Absent or empty: nothing.
 
 - **Update block.** For `available` a warning banner titled "Update Available", for `required` one titled "Update Required"; the body is `message`. For `required` also `setNotice("update-notice", …)`, a persistent line for the rest of the process.
-- **Changelog block.** When `changelog` is present and its `id` differs from the stored one (no stored id counts as different), a plain banner with a fixed title ("Team Changelog", open question 3) and the entry's markdown. It then stores the id in `<agent dir>/pi-update-notice.json` (`{ "changelogSeen": "<id>" }`). Shown once per id, whatever `status` is.
+- **Changelog block.** When `changelog` is present and its `id` differs from the stored one (no stored id counts as different), a plain banner with the entry's markdown, titled `changelog.title`, or "Team Changelog" when the check sends none. It then stores the id in `<agent dir>/pi-update-notice.json` (`{ "changelogSeen": "<id>" }`). Shown once per id, whatever `status` is.
 - `BUILT_IN_WRITE_BACK` gets `"pi-update-notice.json": { changelogSeen: text }`, so the id returns to the host. Two sessions that store different ids keep the host value; the worst case is a changelog shown twice.
 - `startup` comes once per pi process, so no guard variable is needed, and `/new` or `/reload` never repeat a block.
 - In a resumed session (`pi -c`) the entry goes into the existing session file at once, so one small line is added per launch while a notice or an unseen changelog is pending. It never enters the model's context, and later processes do not draw it. A fresh session that is quit without a prompt writes nothing.
@@ -176,7 +176,7 @@ Step 3 needs step 2; they can land in one PR.
 
 ## 5. The example
 
-[example/](example/README.md) is laid out as the company's internal repo. When shipped it moves to `examples/company/` (open question 5).
+[example/](example/README.md) is laid out as the company's internal repo. When shipped it moves to a root `examples/company/`, outside the launcher's fixed folder graph (`test/architecture.test.ts`) and its Files-written rule.
 
 | File | What it is | Needs |
 |---|---|---|
@@ -193,14 +193,16 @@ Step 3 needs step 2; they can land in one PR.
 
 `install.sh` leaves Node, colima and root to `pinata install`'s `preflight`. Its busy check reads the `Launches:` row of `pinata status`, which is human text; `pinata install` refuses again, but only after npm has replaced the packages.
 
-## 6. Open questions
+## 6. Decisions
 
-1. **Should "required" block the launch?** Designed: warn only. A gate would need to decide which commands still run, whether a failed check blocks (recommended never: a flaky network would stop every developer) and whether `--no-sandbox` is gated.
-2. **The sixteenth extension** and its name, `update-notice`.
-3. **The changelog block's title.** Proposed: "Team Changelog". It must never be "What's New", which is pi's.
-4. **pi's own "What's New" in the sandbox** never shows once after an upgrade, since `lastChangelogVersion` is not written back. Fix separately, by adding it to the default write-back list.
-5. **Where shipped examples live.** Recommended: a root `examples/company/`, outside the launcher's fixed folder graph (`test/architecture.test.ts`) and its Files-written rule.
-6. **A notice one launch late** on a warm launch. Recommended: accept it as the price of no added latency.
+Made by the owner on 2026-11-29.
+
+1. **"Required" only warns.** It never blocks a launch.
+2. **A sixteenth extension**, named `update-notice`.
+3. **The check sets the changelog block's title** (`changelog.title`); pinata falls back to "Team Changelog".
+4. **pi's own "What's New" in the sandbox stays as it is.** `lastChangelogVersion` is not added to the write-back list, so that block does not show there after an upgrade.
+5. **The shipped example lives in a root `examples/company/`.**
+6. **A notice one launch late is accepted.** Pinata never waits for the check.
 
 ## 7. Deferred
 
