@@ -12,7 +12,7 @@ pinata/
 ├── common/              pi-free code shared by extensions and the launcher: mcp-migrate/ (MCP readers and converters of Claude Code, Cursor and Codex, used by /mcp-import and pinata install)
 ├── extensions/<name>/   16 extensions: index.ts api/ core/ ui/ tests/ (prompts/ agents/)
 ├── examples/company/    a team's internal repo of install, update and uninstall scripts for rolling pinata out, shipped as an example
-├── skills/              the shipped skills: pinata/SKILL.md (points pi at these docs), pinata-code-style/SKILL.md (granted to the implementer agent)
+├── skills/              the shipped skills: pinata/self-description/SKILL.md (points pi at these docs), pinata/code-style/SKILL.md (granted to the implementer agent)
 ├── launcher/            the standalone `pinata` command and its `pi` link (the `pinata` bin): bin/ cli/ config/ workspace/ backend/ container/ image/ proxy/ grants/ hostpi/ provision/ shared/ examples/ schema/ tests/
 ├── test/
 │   ├── architecture.test.ts
@@ -39,7 +39,7 @@ pinata/
 - [test/evals/](test/evals/README.md): `subagents/<subject>/` with `*-cases.ts` and `*.eval.ts`, shared helpers in `subagents/support/` and their tests in `subagents/tests/`; results go to the gitignored `test/evals/.results/`.
 - `test/architecture.test.ts`: the structure rules Biome cannot express.
 - `test/docs-sync.test.ts`: the rule that changes to extension code or to code under `launcher/` come with doc changes.
-- `test/pinata-skill.test.ts`: the `pinata` skill's description parses, names every extension, and its doc paths exist.
+- `test/pinata-skill.test.ts`: the `pinata-self-description` skill's description parses, names every extension, and its doc paths exist.
 
 ## Config files
 
@@ -52,10 +52,10 @@ pinata/
 - `biome.json`: format and lint, the import-cycle and unused-code rules, and the per-folder `noRestrictedImports` overrides that hold each layer to its imports (`launcher/**` may not import `platform/`, `extensions/` or `test/`, and `common/` only through its `index.ts`, `common/**` may not import `platform/`, `extensions/`, `launcher/` or test code; where pi packages may be referenced is checked by `test/architecture.test.ts`).
 - `knip.json`: unused exports, types, files and dependencies over `common/`, `launcher/`, `platform/`, `extensions/` and `test/`; entries are the 16 extension `index.ts` files, the evals, the MCP fixture server, `launcher/cli/main.ts` and `launcher/proxy/daemon.ts`.
 - `.github/workflows/ci.yml`: Node 22, `npm run check`, the compiled launcher's `pinata --version` and the pack contents check; no credentials, no live tests, no evals.
-- `.github/workflows/release.yml`, `release-please-config.json`, `.release-please-manifest.json`: on a push to `main`, release-please keeps the release PR open; merging it tags the release and publishes it to npm through trusted publishing ([RELEASING.md](RELEASING.md)). `CHANGELOG.md` is written by release-please; the `release` skill (`.agents/skills/release/`, `/release` through `.claude/skills/release/`) rewrites the open release PR's entry for readers, merges that PR and watches the publish, and the `release-notes` job of `ci.yml` runs the skill's `scripts/check.sh` so that a release PR with generated notes cannot be merged.
+- `.github/workflows/release.yml`, `release-please-config.json`, `.release-please-manifest.json`: on a push to `main`, release-please keeps the release PR open; merging it tags the release and publishes it to npm through trusted publishing ([RELEASING.md](RELEASING.md)). `CHANGELOG.md` is written by release-please; the `release` skill (`.agents/skills/release/`, `/release` in Claude Code through a local symlink, [RELEASING.md](RELEASING.md)) rewrites the open release PR's entry for readers, merges that PR and watches the publish, and the `release-notes` job of `ci.yml` runs the skill's `scripts/check.sh` so that a release PR with generated notes cannot be merged.
 - `.gitignore`: `node_modules`, `.DS_Store`, `.claude`, `test/evals/.results`, `launcher/dist`.
 
 ## Published vs development-only
 
-- Published (`files` in `package.json`): `common/`, `launcher/` (with the built `launcher/dist/`, without `bin/pi-dev.js`, `bin/pinata-dev.js` and `tsconfig.build.json`), `platform/` (`pi-adapter/`, `extension-manager/`, `ui-kit/`, `shared/`), `skills/`, each extension's `index.ts`, `api/`, `core/`, `ui/`, `prompts/`, `README.md`, `ARCHITECTURE.md` and `STRUCTURE.md` (the root `ARCHITECTURE.md` and `STRUCTURE.md` entries match in every shipped folder, so the `pinata` skill's links resolve in an install) and the subagents `agents/` (the shipped agent files, which name each agent's `model` and a `limit` of at most 200000; the implementer's differs from the other leads'), plus the root `README.md`, `LICENSE`, `ARCHITECTURE.md`, `STRUCTURE.md` and `AGENTS.md`; every `tests/` folder is excluded.
+- Published (`files` in `package.json`): `common/`, `launcher/` (with the built `launcher/dist/`, without `bin/pi-dev.js`, `bin/pinata-dev.js` and `tsconfig.build.json`), `platform/` (`pi-adapter/`, `extension-manager/`, `ui-kit/`, `shared/`), `skills/`, each extension's `index.ts`, `api/`, `core/`, `ui/`, `prompts/`, `README.md`, `ARCHITECTURE.md` and `STRUCTURE.md` (the root `ARCHITECTURE.md` and `STRUCTURE.md` entries match in every shipped folder, so the `pinata-self-description` skill's links resolve in an install) and the subagents `agents/` (the shipped agent files, which name each agent's `model` and a `limit` of at most 200000; the implementer's differs from the other leads'), plus the root `README.md`, `LICENSE`, `ARCHITECTURE.md`, `STRUCTURE.md` and `AGENTS.md`; every `tests/` folder is excluded.
 - Development-only: `test/` (with `test/framework/` and `test/evals/`), every `tests/`, `future-plans/`, `.github/` and the config files.

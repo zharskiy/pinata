@@ -631,7 +631,9 @@ describe("definition loading", () => {
     );
 
     granted.forEach((name) => {
-      const skill = parseFrontmatter(readFileSync(join(root, "skills", name, "SKILL.md"), "utf8"));
+      const skill = parseFrontmatter(
+        readFileSync(join(root, "skills", "pinata", name.replace(/^pinata-/, ""), "SKILL.md"), "utf8"),
+      );
 
       expect(skill.data.name).toBe(name);
     });
