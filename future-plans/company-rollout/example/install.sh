@@ -184,7 +184,7 @@ merge_config() {
 
   schema="$(npm_prefix)/lib/node_modules/@zharskiy/pinata/launcher/schema/sandbox-config.schema.json"
 
-  node "$repo/lib/merge-config.mjs" apply "$config" "$repo/config.fragment.json" "$schema" "$repo" "$(node_path)"
+  node "$repo/lib/merge-config.mjs" apply "$config" "$repo/config.fragment.json" "$schema" "$repo" "$(node_path)" "$(pinata_bin)"
 }
 
 run_pinata_install() {

@@ -1,10 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const FETCH_EVERY_MS = 15 * 60 * 1000;
+const RETRY_AFTER_FAILURE_MS = 5 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 3000;
 const NAMES = ["pinata", "pi"];
 
@@ -20,30 +20,34 @@ const git = (args) =>
     stdio: ["ignore", "pipe", "pipe"],
   });
 
-const fetchedRecently = (stamp) => {
+const failedRecently = (stamp) => {
   try {
-    return Date.now() - statSync(stamp).mtimeMs < FETCH_EVERY_MS;
+    return Date.now() - statSync(stamp).mtimeMs < RETRY_AFTER_FAILURE_MS;
   } catch {
     return false;
   }
 };
 
-const fetchThrottled = () => {
-  const stamp = join(repo, ".state", "fetched");
+const fetchManifest = () => {
+  const stamp = join(repo, ".state", "fetch-failed");
 
-  if (fetchedRecently(stamp)) {
+  if (failedRecently(stamp)) {
+    process.stderr.write("the last fetch failed less than 5 minutes ago, using the last fetched manifest\n");
+
     return;
   }
 
   try {
     git(["fetch", "--quiet"]);
+
+    rmSync(stamp, { force: true });
   } catch (error) {
     process.stderr.write(`fetch failed, using the last fetched manifest: ${error.message}\n`);
+
+    mkdirSync(dirname(stamp), { recursive: true });
+
+    writeFileSync(stamp, "");
   }
-
-  mkdirSync(dirname(stamp), { recursive: true });
-
-  writeFileSync(stamp, "");
 };
 
 const core = (version) => String(version).split("-")[0].split(".").map(Number);
@@ -96,16 +100,13 @@ if (current.pinata === undefined || current.pi === undefined) {
   process.exit(2);
 }
 
-fetchThrottled();
+fetchManifest();
 
 const manifest = JSON.parse(git(["show", "@{upstream}:versions.json"]));
 const kind = process.env.PINATA_PI_KIND;
 const compared = statusOf(current, manifest);
 const status = kind === "managed" && compared === "current" ? "available" : compared;
 
-const result =
-  status === "current"
-    ? envelope(status, { ttlSeconds: 3600 })
-    : envelope(status, { message: messageFor(current, manifest, kind), ttlSeconds: 900 });
+const result = status === "current" ? envelope(status, {}) : envelope(status, { message: messageFor(current, manifest, kind) });
 
 process.stdout.write(`${JSON.stringify(result)}\n`);

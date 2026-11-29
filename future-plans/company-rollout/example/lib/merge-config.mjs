@@ -1,4 +1,6 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
 const OWNED_WHOLE = ["update"];
@@ -30,47 +32,68 @@ const mergeValue = (user, company) => {
   return company;
 };
 
-const addedItems = (user, company) => {
+const childOf = (value, key) => (isObject(value) ? value[key] : undefined);
+
+const ownedBy = (record, user, company) => {
   if (isObject(company)) {
     const entries = Object.keys(company)
       .filter((key) => !OWNED_WHOLE.includes(key))
-      .map((key) => [key, addedItems(isObject(user) ? user[key] : undefined, company[key])])
-      .filter(([, value]) => value !== undefined && !isEmpty(value));
+      .map((key) => [key, ownedBy(childOf(record, key), childOf(user, key), company[key])])
+      .filter(([, value]) => !isEmpty(value));
 
     return Object.fromEntries(entries);
   }
 
   if (Array.isArray(company)) {
-    const ids = Array.isArray(user) ? user.map(identity) : [];
+    const had = Array.isArray(user) ? user.map(identity) : [];
+    const mine = Array.isArray(record) ? record.map(identity) : [];
 
-    return company.filter((item) => identity(item).startsWith("id:") || !ids.includes(identity(item)));
+    return company.filter((item) => identity(item).startsWith("id:") || mine.includes(identity(item)) || !had.includes(identity(item)));
   }
 
-  return undefined;
+  return company;
 };
 
-const removeValue = (user, company, added) => {
-  if (isObject(user) && isObject(company)) {
-    return Object.keys(company).reduce((kept, key) => {
+const staleIn = (record, owned) => {
+  if (isObject(record)) {
+    const entries = Object.keys(record)
+      .map((key) => [key, isObject(owned) && Object.hasOwn(owned, key) ? staleIn(record[key], owned[key]) : record[key]])
+      .filter(([, value]) => value !== undefined && !isEmpty(value));
+
+    return Object.fromEntries(entries);
+  }
+
+  if (Array.isArray(record)) {
+    const kept = Array.isArray(owned) ? owned.map(identity) : [];
+
+    return record.filter((item) => !kept.includes(identity(item)));
+  }
+
+  return owned === undefined ? record : undefined;
+};
+
+const sameJson = (left, right) => JSON.stringify(left) === JSON.stringify(right);
+
+const removeOwned = (user, owned) => {
+  if (isObject(user) && isObject(owned)) {
+    return Object.keys(owned).reduce((kept, key) => {
       const { [key]: current, ...rest } = kept;
 
       if (current === undefined || OWNED_WHOLE.includes(key)) {
         return rest;
       }
 
-      const remaining = removeValue(current, company[key], isObject(added) ? added[key] : undefined);
+      const remaining = removeOwned(current, owned[key]);
 
       return remaining === undefined || isEmpty(remaining) ? rest : { ...rest, [key]: remaining };
     }, user);
   }
 
-  if (Array.isArray(user) && Array.isArray(company)) {
-    const ids = (Array.isArray(added) ? added : []).map(identity);
-
-    return user.filter((item) => !ids.includes(identity(item)));
+  if (Array.isArray(user) && Array.isArray(owned)) {
+    return user.filter((item) => !owned.some((mine) => sameJson(mine, item)));
   }
 
-  return JSON.stringify(user) === JSON.stringify(company) ? undefined : user;
+  return sameJson(user, owned) ? undefined : user;
 };
 
 const withDefaults = (user, defaults) => {
@@ -91,7 +114,20 @@ const fragmentFor = (path, repo, node) => {
 
 const knowsUpdate = (schemaPath) => isObject(readJson(schemaPath, {}).properties?.update);
 
-const writeAtomically = (path, value) => {
+const pinataAccepts = (pinata, draft, target) => {
+  const result = spawnSync(pinata, ["config"], {
+    cwd: homedir(),
+    encoding: "utf8",
+    env: { ...process.env, PINATA_USER_CONFIG: draft },
+    stdio: ["ignore", "ignore", "pipe"],
+  });
+
+  if (result.status !== 0) {
+    throw new Error(`the installed pinata rejects the merged config, so ${target} is unchanged:\n${(result.stderr ?? String(result.error)).replaceAll(draft, target)}`);
+  }
+};
+
+const writeAtomically = (path, value, pinata) => {
   const target = existsSync(path) ? realpathSync(path) : path;
 
   mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
@@ -103,38 +139,49 @@ const writeAtomically = (path, value) => {
 
   chmodSync(draft, mode);
 
+  try {
+    if (pinata !== undefined) {
+      pinataAccepts(pinata, draft, target);
+    }
+  } catch (error) {
+    rmSync(draft, { force: true });
+
+    throw error;
+  }
+
   renameSync(draft, target);
 };
 
-const writeChanged = (path, before, after) => {
-  if (existsSync(path) && JSON.stringify(before) === JSON.stringify(after)) {
+const writeChanged = (path, before, after, pinata) => {
+  if (existsSync(path) && sameJson(before, after)) {
     return;
   }
 
-  writeAtomically(path, after);
+  writeAtomically(path, after, pinata);
 };
 
-const apply = ([configPath, fragmentPath, schemaPath, repo, node]) => {
+const apply = ([configPath, fragmentPath, schemaPath, repo, node, pinata]) => {
   const { update, ...shared } = fragmentFor(fragmentPath, repo, node);
   const before = readJson(configPath, {});
   const { update: _previous, ...config } = before;
   const company = knowsUpdate(schemaPath) && update !== undefined ? { ...shared, update } : shared;
-  const record = mergeValue(readJson(recordPath(repo), {}), addedItems(config, shared));
+  const record = readJson(recordPath(repo), {});
+  const owned = ownedBy(record, config, shared);
+  const kept = removeOwned(config, staleIn(record, owned)) ?? {};
 
-  writeAtomically(recordPath(repo), record);
+  writeChanged(configPath, before, mergeValue(kept, company), pinata);
 
-  writeChanged(configPath, before, mergeValue(config, company));
+  writeChanged(recordPath(repo), record, owned);
 };
 
-const remove = ([configPath, fragmentPath, repo]) => {
-  if (!existsSync(configPath)) {
-    return;
+const remove = ([configPath, repo]) => {
+  if (existsSync(configPath)) {
+    const before = readJson(configPath, {});
+
+    writeChanged(configPath, before, removeOwned(before, { ...readJson(recordPath(repo), {}), update: null }) ?? {});
   }
 
-  const before = readJson(configPath, {});
-  const company = fragmentFor(fragmentPath, repo, "");
-
-  writeChanged(configPath, before, removeValue(before, company, readJson(recordPath(repo), {})) ?? {});
+  writeAtomically(recordPath(repo), {});
 };
 
 const defaults = ([settingsPath, fragmentPath]) => {
@@ -149,10 +196,16 @@ const [action, ...args] = process.argv.slice(2);
 
 if (actions[action] === undefined) {
   process.stderr.write(
-    "usage: merge-config.mjs apply <config> <fragment> <schema> <repo> <node> | remove <config> <fragment> <repo> | defaults <settings> <fragment>\n",
+    "usage: merge-config.mjs apply <config> <fragment> <schema> <repo> <node> [<pinata>] | remove <config> <repo> | defaults <settings> <fragment>\n",
   );
 
   process.exit(2);
 }
 
-actions[action](args);
+try {
+  actions[action](args);
+} catch (error) {
+  process.stderr.write(`merge-config: ${error.message}\n`);
+
+  process.exit(1);
+}

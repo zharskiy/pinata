@@ -42,7 +42,7 @@ run_pinata_uninstall() {
 remove_company_keys() {
   local config="${PINATA_USER_CONFIG:-$agent_dir/pinata/config.json}"
 
-  node "$repo/lib/merge-config.mjs" remove "$config" "$repo/config.fragment.json" "$repo"
+  node "$repo/lib/merge-config.mjs" remove "$config" "$repo"
 
   say "removed the company's keys from $config; your own keys stay"
 }
