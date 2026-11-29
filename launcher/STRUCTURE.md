@@ -62,7 +62,7 @@ cli/launches.ts                begin and finish a launch (registered under the f
 cli/busy.ts                    busyLaunches, the live launches of this state dir, and vmSessions, the VM's busy count that adds the running agent containers of other installs and names them
 cli/ground.ts                  the ground lock with its waiting line, the install's services started under it, the idle teardown of services, relay, network and proxy and the idle proxy stop (both wait for the lock unless a launch of this state dir is registered)
 cli/prepare.ts                 the repository's preparation lock with its waiting line, its if-free form for the opportunistic removals, its wait-unless-another-session form for the folder's last session, and the setup commands run in the agent container; the install's agent lock (withAgentLock) around the shared pi folder
-cli/sweep.ts                   removeRepoSandbox (agent containers, host sessions), the sweep of ended launches' containers, forgetting a folder that is gone, the orphan sweep with the idle ground stop and build leftovers, and the daily collection of unused images
+cli/sweep.ts                   removeRepoSandbox (agent containers, host sessions), the sweep of ended launches' containers, each removed container's sandbox prune markers (its session-dir and launch-id labels checked), forgetting a folder that is gone, the orphan sweep with the idle ground stop and build leftovers, and the daily collection of unused images
 cli/derive.ts                  the host side of a launch: host pi files, derivation (host tools exclude the sandbox roots), the CAs the image trusts, notices
 cli/sandbox-proxy.ts           the install's proxy input and token, opened under the ground lock, and the denial summary at exit with a reason and fix per kind (also the doctor's rule hints and blocked warnings)
 cli/mcp-sign-in.ts             the launch-start MCP sign-in on the host
@@ -503,7 +503,7 @@ tests/cli/launch-clipboard.test.ts   the osascript clipboard read (PNG or one fi
 tests/cli/launch-host-sessions.test.ts  host sessions at launch
 tests/cli/launch-sessions.test.ts    session end, the launch's own prune markers and the sweep
 tests/cli/launch-write-back.test.ts  settings written back to the host at launch and at exit, with the allowlist the launch started with
-tests/cli/sweep.test.ts              the sweep of unused repositories and of the state dir
+tests/cli/sweep.test.ts              the sweep of unused repositories and of the state dir, and the prune markers of an ended launch
 tests/cli/launch-wiring.test.ts      launch wiring, no leaks, and the file cache watch around pi
 tests/cli/launch-workspace.test.ts   the workspace root bound read-write, the git dir outside it refused, a plain folder with no volume in it
 tests/cli/launch-mounts.test.ts      binds at launch (VM needs and shares, the read-only mount, refusals before the engine) and setup (order, env, failure, doctor skip)

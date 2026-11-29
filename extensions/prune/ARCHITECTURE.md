@@ -42,7 +42,7 @@ The sweep runs these once at the configured days and then clears empty handoff f
 ## Safety
 
 - Only the real subfolders of `<agent dir>/sessions` are swept, and in pinata's sandbox the session folder pinata hands pi, so `--session <path>` and custom session dirs are never touched.
-- A pi judges only markers of its own side (the host, or its own launch id) by process id, since each side has its own process ids; any other marker keeps its session. The marker name is a contract with pinata, which removes a launch's `<launch id>.*` markers from the host session folder's `sandbox/` after removing that launch's container; a random launch id, used when pinata set none, is never cleaned.
+- A pi judges only markers of its own side (the host, or its own launch id) by process id, since each side has its own process ids; any other marker keeps its session. The marker name is a contract with pinata, which removes a launch's `<launch id>.*` markers from the host session folder's `sandbox/` after removing that launch's container, at the launch's end or at a later sweep ([pinata's host sessions](../../launcher/ARCHITECTURE.md#host-sessions)); a random launch id, used when pinata set none, is never cleaned.
 - Every folder is checked with `lstat`, and entries come from `withFileTypes`, so no symbolic link is followed or removed.
 - Nothing is removed at the configured days while the settings have errors. A project `pi-prune.json` is one, since the setting is read from the user file only.
 - Extensions are not loaded in agent sessions, so only main pi processes sweep.

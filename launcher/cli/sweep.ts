@@ -1,9 +1,10 @@
 import { stat } from "node:fs/promises";
-import { dirname } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { type Backend, type ContainerSummary, isSession, LABELS, roleOf } from "../backend/index.ts";
 import { discardContainer, listLauncherContainers } from "../container/index.ts";
 import { type Launch, launchState, pruneLaunches, withLaunchLock } from "../grants/index.ts";
 import { collectImages, removeBuildLeftovers } from "../image/index.ts";
+import { clearLaunchMarkers } from "../provision/index.ts";
 import {
   errorMessage,
   forgetRepo,
@@ -16,7 +17,7 @@ import {
   stateLayout,
   writeJsonFile,
 } from "../shared/index.ts";
-import { type CliDeps, pathsOf, writeLine } from "./deps.ts";
+import { type CliDeps, hostAgentDirOf, pathsOf, writeLine } from "./deps.ts";
 import { stopIdleGround } from "./ground.ts";
 import { sweepRepoSessions } from "./host-sessions.ts";
 import { whenNotPreparing } from "./prepare.ts";
@@ -56,6 +57,30 @@ const warn = (deps: CliDeps, what: string, error: unknown) => {
 const reachable = async (backend: Backend | undefined) =>
   backend !== undefined && (await backend.detect()).available ? backend : undefined;
 
+const MARKER_LAUNCH_ID = /^[\w-]+$/;
+
+const markersOf = (deps: CliDeps, container: ContainerSummary) => {
+  const dir = container.labels[LABELS.sessionDir] ?? "";
+  const launchId = container.labels[LABELS.launchId] ?? "";
+  const sessions = join(resolve(hostAgentDirOf(deps)), "sessions");
+  const usable = isAbsolute(dir) && join(sessions, basename(dir)) === dir && MARKER_LAUNCH_ID.test(launchId);
+
+  return usable ? [{ dir, launchId }] : [];
+};
+
+const clearMarkersOf = async (deps: CliDeps, containers: ContainerSummary[]) => {
+  const targets = new Map(
+    containers
+      .flatMap((container) => markersOf(deps, container))
+      .map((target) => [JSON.stringify(target), target]),
+  );
+  const notices = await Promise.all(
+    [...targets.values()].map((target) => clearLaunchMarkers(target.dir, target.launchId)),
+  );
+
+  return notices.flat();
+};
+
 const clearEngine = async (deps: CliDeps, repoHash: string, backend?: Backend) => {
   if (backend === undefined) {
     return [];
@@ -67,7 +92,9 @@ const clearEngine = async (deps: CliDeps, repoHash: string, backend?: Backend) =
 
     await Promise.all(containers.map((container) => discardContainer(backend, container)));
 
-    return containers.map((container) => `removed container ${container.name} (${container.id})`);
+    const removed = containers.map((container) => `removed container ${container.name} (${container.id})`);
+
+    return [...removed, ...(await clearMarkersOf(deps, containers))];
   } catch (error) {
     warn(deps, "the sandbox containers were not removed", error);
 
@@ -87,17 +114,48 @@ export const removeRepoSandbox = async (deps: CliDeps, repoHash: string, backend
   return cleared;
 };
 
-const removeDeadLaunches = async (agents: ContainerSummary[], live: Launch[], backend?: Backend) => {
+const removeDeadLaunch = async (deps: CliDeps, backend: Backend, agents: ContainerSummary[]) => {
+  const results = await Promise.allSettled(agents.map((agent) => discardContainer(backend, agent)));
+  const lines = agents.map((agent, index) => {
+    const result = results[index];
+    const named = `container ${agent.name} (${agent.id}) of an ended launch`;
+
+    return result?.status === "rejected"
+      ? `${named} was not removed, its session markers stay: ${errorMessage(result.reason)}`
+      : `removed ${named}`;
+  });
+
+  if (results.some((result) => result.status === "rejected")) {
+    return lines;
+  }
+
+  return [...lines, ...(await clearMarkersOf(deps, agents))];
+};
+
+const removeDeadLaunches = async (
+  deps: CliDeps,
+  agents: ContainerSummary[],
+  live: Launch[],
+  backend?: Backend,
+) => {
   if (backend === undefined) {
     return [];
   }
 
   const liveIds = new Set(live.map((launch) => launch.launchId));
   const dead = agents.filter((agent) => !liveIds.has(agent.labels[LABELS.launchId] ?? ""));
+  const launchIds = [...new Set(dead.map((agent) => agent.labels[LABELS.launchId] ?? ""))];
+  const lines = await Promise.all(
+    launchIds.map((launchId) =>
+      removeDeadLaunch(
+        deps,
+        backend,
+        dead.filter((agent) => (agent.labels[LABELS.launchId] ?? "") === launchId),
+      ),
+    ),
+  );
 
-  await Promise.all(dead.map((agent) => discardContainer(backend, agent).catch(() => undefined)));
-
-  return dead.map((agent) => `removed container ${agent.name} (${agent.id}) of an ended launch`);
+  return lines.flat();
 };
 
 interface RepoSweep {
@@ -118,7 +176,7 @@ const sweepRepo = async (deps: CliDeps, sweep: RepoSweep, backend?: Backend) => 
   const { repoHash, agents, inEngine, launches } = sweep;
 
   if (launches.live.length > 0) {
-    return removeDeadLaunches(agents, launches.live, backend);
+    return removeDeadLaunches(deps, agents, launches.live, backend);
   }
 
   const record = await repoRecordOf(stateDir, repoHash);
