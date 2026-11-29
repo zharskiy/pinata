@@ -1,10 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const RETRY_AFTER_FAILURE_MS = 5 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 3000;
 const NAMES = ["pinata", "pi"];
 
@@ -20,33 +18,11 @@ const git = (args) =>
     stdio: ["ignore", "pipe", "pipe"],
   });
 
-const failedRecently = (stamp) => {
-  try {
-    return Date.now() - statSync(stamp).mtimeMs < RETRY_AFTER_FAILURE_MS;
-  } catch {
-    return false;
-  }
-};
-
 const fetchManifest = () => {
-  const stamp = join(repo, ".state", "fetch-failed");
-
-  if (failedRecently(stamp)) {
-    process.stderr.write("the last fetch failed less than 5 minutes ago, using the last fetched manifest\n");
-
-    return;
-  }
-
   try {
     git(["fetch", "--quiet"]);
-
-    rmSync(stamp, { force: true });
   } catch (error) {
     process.stderr.write(`fetch failed, using the last fetched manifest: ${error.message}\n`);
-
-    mkdirSync(dirname(stamp), { recursive: true });
-
-    writeFileSync(stamp, "");
   }
 };
 

@@ -13,7 +13,7 @@ The company's internal repo for rolling out pinata: one manifest of versions, on
 | `config.fragment.json` | The company's pinata config keys; `{{repo}}` and `{{node}}` are filled in at install |
 | `settings.fragment.json` | Company defaults for pi's `settings.json`, set only where the user has no value |
 | `lib/merge-config.mjs` | Merges the fragments into, or removes the config fragment from, the user's files without `jq` |
-| `check-update.mjs` | The `update.check` program: fetches at every run (not for 5 minutes after a failed fetch), reads `versions.json` from the upstream branch, prints the envelope |
+| `check-update.mjs` | The `update.check` program: fetches at every run (the last fetched manifest when the fetch fails), reads `versions.json` from the upstream branch, prints the envelope |
 | `CHANGELOG.md` | The team changelog for `update.changelog`, one `## [x.y.z]` heading per change, newest first |
 
 ## Where the clone lives
@@ -54,7 +54,7 @@ With `update.command` set, `pinata update` runs the same script.
 
 1. Change `versions.json` (and `required` when the old version must go).
 2. Add a `## [x.y.z]` entry at the top of `CHANGELOG.md`. The example uses the date, `## [2026.11.20]`. Headings must be three numbers and must grow.
-3. Merge to the default branch. A developer's next interactive launch sees it: pinata runs the check at every interactive launch and keeps no cache, and the check fetches each time. Only after a failed fetch does it use the last fetched manifest for 5 minutes. To make fewer network calls, throttle the fetch in `check-update.mjs`; pinata does not.
+3. Merge to the default branch. Pinata starts the check in the background at every interactive launch and the check fetches each time, so a developer sees the release in the session of the first launch whose check finishes before pi starts, or else in the next session: the check that finished late is stored for the next launch. On a warm launch expect it one launch late. To make fewer network calls, throttle the fetch in `check-update.mjs`; pinata does not.
 
 ## When pinata's config changes
 
@@ -74,4 +74,4 @@ How that reaches this repo, and how to handle it:
 ~/.acme-pinata/uninstall.sh
 ```
 
-It runs `pinata uninstall` first, which deletes the sandbox VM with its data and the npm pinata. Then it removes `update` and what `.state/merged.json` records the company set, the values and the array items it added, where your value still equals it (a host you listed before the company added it stays). It also removes `~/.local/bin/pi` when pinata restored a link to a managed pi that is gone. It keeps pi, its settings (company defaults included) and sessions, your own config keys, colima and Node. Delete the clone yourself.
+It runs `pinata uninstall` first, which deletes the sandbox VM with its data, pinata's state (the stored last check result with it) and the npm pinata. Then it removes `update` and what `.state/merged.json` records the company set, the values and the array items it added, where your value still equals it (a host you listed before the company added it stays). It also removes `~/.local/bin/pi` when pinata restored a link to a managed pi that is gone. It keeps pi, its settings (company defaults included) and sessions, your own config keys, colima and Node. Delete the clone yourself.
