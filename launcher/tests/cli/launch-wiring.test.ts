@@ -538,6 +538,40 @@ describe("the update check at launch", () => {
     );
   });
 
+  it("prints a failure that came after pi started once when pi exits, and nothing for a check still running", async () => {
+    const failing = await checkLaunch({
+      exec: async (file) => {
+        await vi.waitFor(() => readFile(file, "utf8"), { timeout: 10_000 });
+
+        const pid = Number(await readFile(file, "utf8"));
+
+        await writeText(`${file}.go`, "");
+
+        await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow(), { timeout: 10_000 });
+
+        await new Promise((resolve) => setTimeout(resolve, 200));
+
+        return 0;
+      },
+    });
+    const running = await checkLaunch({
+      exec: (file) => vi.waitFor(() => readFile(file, "utf8").then(() => 0)),
+    });
+
+    await writeText(
+      failing.script,
+      `import { existsSync, writeFileSync } from "node:fs";\nwriteFileSync(process.env.PID_FILE, String(process.pid));\nsetInterval(() => existsSync(\`\${process.env.PID_FILE}.go\`) && process.exit(1), 20);`,
+    );
+
+    expect(await run([], failing.harness.deps)).toBe(0);
+    expect(await run([], running.harness.deps)).toBe(0);
+    expect(
+      failing.harness.stderr().split("pinata: update.check failed: exit 1 (run it by hand to see why)\n")
+        .length - 1,
+    ).toBe(1);
+    expect(running.harness.stderr()).not.toContain("update.check failed");
+  });
+
   it("drops the changelog of the last result when the seen id cannot be written back", async () => {
     const result = { status: "available", changelog: { id: "1", markdown: "m" } };
     const kept = await checkLaunch();

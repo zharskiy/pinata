@@ -78,7 +78,7 @@ With `update.command` set, `pinata update` runs `update.sh` too.
 2. Add an entry at the top of `CHANGELOG.md` under a new `## ` heading. The heading is the entry's id: a developer sees each id once, so never reuse one, and keep it well under 512 characters, or pinata drops the changelog. The block's title is the `title` that `check-update.mjs` sends.
 3. Merge to the default branch.
 
-The check runs in the background at each interactive launch. A developer sees the notice in the first session whose check finishes before pi starts, else in the next one. The changelog block shows what is installed, so it appears after the developer has updated.
+The check runs in the background at each interactive launch. A developer sees the notice in the first session whose check finishes before pi starts, else in the next one. The changelog block shows what is installed, so it appears after the developer has updated. Pinata's 30 s limit ends with the launcher, so a check should bound its own time, as `check-update.mjs` does with a 3 s timeout on each git call: closing the terminal mid-check leaves it running until it exits by itself.
 
 ## Uninstall
 

@@ -32,7 +32,7 @@ cli/run.ts                     the pi link: intercept or launch, and the pinata:
 cli/deps.ts                    the dependencies every command gets, and the shared terminal helpers (TTY and colour checks, a line sink)
 cli/steps.ts                   the output of install, update, uninstall, stop, restart, status, list, config, egress and init --yes: one line per step, the pending line at a terminal, children run captured with their output shown on failure, the closing block with its continuation rows, whether glyphs show
 cli/index.ts                   public surface
-cli/launch.ts                  the pi pipeline with its stages and progress lines, the proxy route and the install's services under the ground lock inside the preparation lock, the file cache watch while pi runs, and withSandbox for the doctor
+cli/launch.ts                  the pi pipeline with its stages and progress lines, the update check's failure line before pi starts or when it exits, the proxy route and the install's services under the ground lock inside the preparation lock, the file cache watch while pi runs, and withSandbox for the doctor
 cli/context.ts                 the launch context: the folder to mount, the guard and the workspaceRoot required for the sandbox before the search and the host check (checkHostRoot) for --no-sandbox, config, discovery, the git dir check after it and the mounted root
 cli/vm.ts                      VM start (only with a share plan, the workspaceRoot shares when stopped), the one reconcile of shares and size, trust store, the automatic VM size and the host limits (one clamp), the memory check against the automatic size when vm.memoryGiB is unset, the VM paths a launch needs, the workspaceRoot share list and its nesting check, the VM's busy check from cli/busy.ts
 cli/clipboard.ts               the host clipboard of a launch: pbcopy for copies, osascript for a Ctrl+V file path or PNG
@@ -505,7 +505,7 @@ tests/cli/launch-host-sessions.test.ts  host sessions at launch
 tests/cli/launch-sessions.test.ts    session end and the sweep
 tests/cli/launch-write-back.test.ts  settings written back to the host at launch and at exit, with the allowlist the launch started with
 tests/cli/sweep.test.ts              the sweep of unused repositories and of the state dir
-tests/cli/launch-wiring.test.ts      launch wiring, no leaks, the file cache watch around pi, and the update check at launch
+tests/cli/launch-wiring.test.ts      launch wiring, no leaks, the file cache watch around pi, and the update check at launch with its failure line at exit
 tests/cli/update-check.test.ts       update.check: a valid result and its file, the failures, the strip, the group killed on timeout, the refusal and the last result by version
 tests/cli/launch-workspace.test.ts   the workspace root bound read-write, the git dir outside it refused, a plain folder with no volume in it
 tests/cli/launch-mounts.test.ts      binds at launch (VM needs and shares, the read-only mount, refusals before the engine) and setup (order, env, failure, doctor skip)

@@ -752,11 +752,11 @@ const startPi = (
   sandbox: Sandbox,
   piArgs: string[],
   check: UpdateCheck,
+  failure: string | undefined,
 ) => {
   const seen =
     writeBackTableOf(context.effective.config.writeBack)["pi-update-notice.json"]?.changelogSeen !==
     undefined;
-  const failure = check.failure();
 
   writeNotices(
     deps,
@@ -776,6 +776,16 @@ const startPi = (
   });
 };
 
+const endCheck = (deps: CliDeps, check: UpdateCheck, shown: string | undefined) => {
+  const failure = check.failure();
+
+  check.stop();
+
+  if (shown === undefined && failure !== undefined) {
+    writeNotices(deps, [failure]);
+  }
+};
+
 export const launch = async (args: string[], deps: CliDeps) => {
   const pi = await requireJobPi(deps);
   const piArgs = args.filter((arg) => arg !== NO_SANDBOX);
@@ -786,21 +796,23 @@ export const launch = async (args: string[], deps: CliDeps) => {
     checkHostRoot(deps, context);
 
     const check = await startUpdateCheck(deps, context, pi);
+    const shown = check.failure();
 
     try {
       writeNotices(
         deps,
-        [check.failure()].filter((line) => line !== undefined),
+        [shown].filter((line) => line !== undefined),
       );
 
       return await runHostPi(deps, context, pi, piArgs, { PINATA_SESSION_NOTICE: check.notice(true) });
     } finally {
-      check.stop();
+      endCheck(deps, check, shown);
     }
   }
 
   const { context, backend } = await openContext(deps, "sandbox");
   const check = await startUpdateCheck(deps, context, pi);
+  let shown: string | undefined;
 
   try {
     await writeOnce(
@@ -814,10 +826,14 @@ export const launch = async (args: string[], deps: CliDeps) => {
       context,
       backend,
       pi,
-      (sandbox) => startPi(deps, context, sandbox, piArgs, check),
+      (sandbox) => {
+        shown = check.failure();
+
+        return startPi(deps, context, sandbox, piArgs, check, shown);
+      },
       { writeBack: true, piArgs },
     );
   } finally {
-    check.stop();
+    endCheck(deps, check, shown);
   }
 };
