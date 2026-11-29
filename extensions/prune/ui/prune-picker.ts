@@ -1,19 +1,19 @@
+import { INTERVALS, itemsOf, type Removed, SETTINGS_FILE } from "../../../common/session-prune/index.ts";
 import type { FormFactory } from "../../../platform/pi-adapter/index.ts";
 import { ELLIPSIS } from "../../../platform/shared/index.ts";
 import { MARKS, type SelectOption, selectForm } from "../../../platform/ui-kit/index.ts";
-import { defaults, INTERVALS, SETTINGS_FILE } from "../core/settings.ts";
-import { itemsOf, type Removed } from "../core/sweep-plan.ts";
-import { bytesText, daysText, rowText } from "./prune-report.ts";
+import { defaults } from "../core/settings.ts";
+import { bytesText, daysText, foreignRowText, rowText } from "./prune-report.ts";
 
 export type PickKind = "prune" | "auto";
 
-const pruneNowText = (most: Removed | undefined) => {
+const pruneNowText = (most: Removed | undefined, foreign: number) => {
   if (!most) {
     return "cannot scan, see the warning";
   }
 
   if (itemsOf(most) === 0) {
-    return "nothing to remove";
+    return foreign > 0 ? foreignRowText(foreign) : "nothing to remove";
   }
 
   return most.bytes > 0 ? `remove old sessions, up to ${bytesText(most.bytes)}` : "remove old sessions";
@@ -30,22 +30,23 @@ const autoText = (configured: number | undefined) => {
 export const menuForm = (
   most: Removed | undefined,
   configured: number | undefined,
+  foreign = 0,
 ): FormFactory<PickKind | undefined> =>
   selectForm<PickKind>({
     title: "Prune sessions",
     options: [
-      { value: "prune", label: "Prune now", description: pruneNowText(most) },
+      { value: "prune", label: "Prune now", description: pruneNowText(most, foreign) },
       { value: "auto", label: "Auto-prune", description: autoText(configured) },
     ],
   });
 
-const described = (kind: PickKind, planned: Removed | undefined) => {
+const described = (kind: PickKind, planned: Removed | undefined, foreign = 0) => {
   if (!planned) {
     return undefined;
   }
 
   if (kind === "prune") {
-    return rowText(planned);
+    return foreign > 0 ? `${rowText(planned)}, ${foreignRowText(foreign)}` : rowText(planned);
   }
 
   return itemsOf(planned) > 0 ? `at next start: ${rowText(planned)}` : undefined;
@@ -55,11 +56,12 @@ export const intervalForm = (
   kind: PickKind,
   counts: readonly Removed[],
   configured: number | undefined,
+  foreign: readonly number[] = [],
 ): FormFactory<number | undefined> => {
   const rows: SelectOption<number>[] = INTERVALS.map((days, index) => ({
     value: days,
     label: daysText(days),
-    description: described(kind, counts[index]),
+    description: described(kind, counts[index], foreign[index]),
   }));
 
   const options = kind === "auto" ? [...rows, { value: 0, label: "Off" }] : rows;

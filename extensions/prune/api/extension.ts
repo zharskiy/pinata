@@ -1,9 +1,9 @@
 import { resolve } from "node:path";
+import { handoffRoot, NAMESPACE, pidAlive } from "../../../common/session-prune/index.ts";
 import { createManagedExtension } from "../../../platform/extension-manager/index.ts";
 import { globalRecord } from "../../../platform/pi-adapter/index.ts";
-import { handoffRoot } from "../../../platform/shared/index.ts";
-import { pidAlive } from "../core/live-markers.ts";
-import { NAMESPACE, settingsSpec } from "../core/settings.ts";
+import { pinataSandbox } from "../../../platform/shared/index.ts";
+import { settingsSpec } from "../core/settings.ts";
 import { type PruneDeps, prunePlugin } from "./plugin.ts";
 
 export const pruneExtension = (deps: PruneDeps) =>
@@ -17,5 +17,6 @@ export const pruneExtension = (deps: PruneDeps) =>
 export default pruneExtension({
   handoffRoot: handoffRoot(),
   isAlive: pidAlive,
+  sandbox: pinataSandbox(),
   process: globalRecord("prune", () => ({ swept: false })),
 });

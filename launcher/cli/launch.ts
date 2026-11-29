@@ -383,6 +383,7 @@ const prepareContainer = async (
     hostSessions: sessions,
     toolEnv: host.derived.tools.env,
     binds: input.binds.map((entry) => ({ source: entry.source, target: guestPathOf(entry.target) })),
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   });
 
   confirmBinds(input.binds);
@@ -741,7 +742,7 @@ export const withSandbox = async (
         });
       }
 
-      await finishLaunch(deps, context, backend, launch, skipWaits);
+      await finishLaunch(deps, context, backend, { launch, sessions, signal: skipWaits });
     });
   }
 };

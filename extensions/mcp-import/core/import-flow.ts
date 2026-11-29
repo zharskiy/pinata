@@ -39,10 +39,6 @@ type Prepared = { found: Found; pair?: Pair; problem?: string };
 
 type Places = { home: string; cwd: string; agentDir: string; env: NodeJS.ProcessEnv };
 
-const SCOPES = ["user", "project"] as const;
-
-const PAIRS = MIGRATORS.flatMap((migrator) => SCOPES.map((scope) => ({ migrator, scope })));
-
 const hasServers = (found: Found) => found.origins.some((origin) => Object.keys(origin.servers).length > 0);
 
 const fixFirst = (error: string) => `${error}; fix it first, nothing written`;
@@ -150,8 +146,9 @@ const scanPairs = (candidates: readonly Pair[], trusted: boolean): Scan => {
   };
 };
 
-export const surveyImports = (places: Places, trusted: boolean) => {
-  const prepared = PAIRS.map(({ migrator, scope }) => ({ scope, ...prepareImport(migrator, scope, places) }));
+export const surveyImports = (places: Places, trusted: boolean, scopes: readonly SettingsScope[]) => {
+  const pairs = MIGRATORS.flatMap((migrator) => scopes.map((scope) => ({ migrator, scope })));
+  const prepared = pairs.map(({ migrator, scope }) => ({ scope, ...prepareImport(migrator, scope, places) }));
   const visible = prepared.filter((item) => visibleScope(item.scope, trusted));
   const candidates = prepared.flatMap((item) => (item.pair ? [item.pair] : []));
 

@@ -1,15 +1,10 @@
 import { readFile, rm, rmdir } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import {
-  fallbackStemsRoot,
-  RUN_MANIFEST,
-  runRules,
-  runsDir,
-  sessionStem,
-} from "../../../platform/shared/index.ts";
+import { parsed } from "./guards.ts";
 import { pathKey } from "./path-key.ts";
+import { fallbackStemsRoot, RUN_MANIFEST, runRules, runsDir, sessionStem } from "./paths.ts";
 import { pooled } from "./pool.ts";
-import { measure, type Sized, subdirsIn } from "./real-dirs.ts";
+import { measure, type Sized, subdirsIn, unlinked } from "./real-dirs.ts";
 
 export type Run = Sized & { id: string; touched: number; keep: boolean; links: string[] };
 
@@ -18,14 +13,6 @@ export const SESSION_EXT = ".jsonl";
 type Stem = { dir: string; listed: boolean };
 
 type Found = { files: readonly string[]; stems: readonly Stem[]; live: Set<string>; kept: Set<string> };
-
-const parsed = (text: string): unknown => {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-};
 
 const unreadable = (dir: string): Run => ({
   id: basename(dir),
@@ -102,7 +89,19 @@ export const staleRuns = (found: readonly Run[], cutoff: number): Sized[] => {
 
 const ignore = () => undefined;
 
+const unmoved = (dir: string) => {
+  try {
+    return unlinked(dirname(dir));
+  } catch {
+    return false;
+  }
+};
+
 export const removeRun = async ({ dir }: Sized) => {
+  if (!unmoved(dir)) {
+    return false;
+  }
+
   const removed = await rm(dir, { recursive: true }).then(
     () => true,
     () => false,

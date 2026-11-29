@@ -38,6 +38,7 @@ const specInput = (overrides: Partial<ContainerSpecInput> = {}): ContainerSpecIn
   hostSessions: { off: "sessions.host is off", notice: false },
   toolEnv: {},
   binds: [],
+  timeZone: "Europe/Berlin",
   ...overrides,
 });
 
@@ -269,6 +270,7 @@ describe("buildContainerSpec", () => {
   it("holds only the proxy and static sandbox settings, no forwarded terminal variables", () => {
     expect(buildContainerSpec(specInput()).env).toEqual({
       GIT_OPTIONAL_LOCKS: "0",
+      TZ: "Europe/Berlin",
       HTTPS_PROXY: "http://pinata-proxy:3128",
       HTTP_PROXY: "http://pinata-proxy:3128",
       ALL_PROXY: "http://pinata-proxy:3128",
@@ -317,7 +319,7 @@ describe("buildContainerSpec", () => {
         toolEnv: { GITLAB_TOKEN: "pinata-gl", GITLAB_HOST: "gitlab.com" },
       }),
     );
-    const names = Object.keys(spec.env).filter((name) => name !== "GIT_OPTIONAL_LOCKS");
+    const names = Object.keys(spec.env).filter((name) => !["GIT_OPTIONAL_LOCKS", "TZ"].includes(name));
 
     expect(names).toEqual(
       expect.arrayContaining(["HTTPS_PROXY", "NODE_EXTRA_CA_CERTS", "PI_CODING_AGENT_SESSION_DIR"]),
@@ -363,6 +365,20 @@ describe("buildContainerSpec", () => {
       GIT_OPTIONAL_LOCKS: "1",
     });
   });
+
+  it("sets the host's time zone, and an env.set TZ wins over it", () => {
+    const config = sandboxConfig({ env: { allow: [], set: { TZ: "UTC" } } });
+
+    expect(buildContainerSpec(specInput()).env.TZ).toBe("Europe/Berlin");
+    expect(buildContainerSpec(specInput({ config })).env.TZ).toBe("UTC");
+  });
+
+  it.each([undefined, "Etc/Unknown"])(
+    "sets no TZ for the host zone %s, so the sandbox keeps UTC",
+    (timeZone) => {
+      expect(buildContainerSpec(specInput({ timeZone })).env).not.toHaveProperty("TZ");
+    },
+  );
 
   it("forwards no host value for a name env.set sets, so the env.set value stays", () => {
     const env = { allow: ["TERM", "EDITOR", "LANG"], set: { EDITOR: "vi" } };

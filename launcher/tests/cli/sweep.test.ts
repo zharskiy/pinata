@@ -1,10 +1,11 @@
-import { chmod, lstat, mkdir, readFile, realpath } from "node:fs/promises";
-import { join } from "node:path";
+import { chmod, lstat, mkdir, readdir, readFile, realpath, writeFile } from "node:fs/promises";
+import { isAbsolute, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Backend } from "../../backend/index.ts";
 import { LABELS } from "../../backend/index.ts";
+import { runPinata } from "../../cli/index.ts";
 import { sweepOrphans } from "../../cli/sweep.ts";
-import { liveLaunches, newLaunchId, readGrants, registerLaunch } from "../../grants/index.ts";
+import { endLaunch, liveLaunches, newLaunchId, readGrants, registerLaunch } from "../../grants/index.ts";
 import { processMark, repoRecordOf, sha256Hex, stateLayout, writeRepoRecord } from "../../shared/index.ts";
 import { tempDir } from "../support/temp-dir.ts";
 import { createFakeBackend, createHarness, sweepNow } from "./harness.ts";
@@ -259,5 +260,149 @@ describe("the sweep of what is left in the state dir", () => {
     expect(await sweepNow(harness.deps)).toBe(0);
     expect(fake.containers.has(id)).toBe(false);
     expect(await exists(stateLayout(harness.stateDir).repo(orphan).directory)).toBe(false);
+  });
+});
+
+describe("the session markers of an ended launch", () => {
+  const setup = async (options: { failRemoval?: boolean } = {}) => {
+    const fake = createFakeBackend();
+    const backend: Backend = options.failRemoval
+      ? { ...fake.backend, removeContainer: async () => Promise.reject(new Error("engine busy")) }
+      : fake.backend;
+    const harness = await createHarness({ backend: () => backend });
+    const hash = sha256Hex(harness.repoRoot);
+    const live = { launchId: newLaunchId(), repoHash: hash, startedAt: 1, ...(await processMark()) };
+    const ended = newLaunchId();
+    const dir = join(harness.hostAgentDir, "sessions", "--repo--");
+    const markers = join(dir, ".pi-prune", "sandbox");
+    const host = join(dir, ".pi-prune", "host");
+
+    await mkdir(markers, { recursive: true });
+
+    await mkdir(host, { recursive: true });
+
+    await Promise.all(
+      [
+        join(markers, `${ended}.7.a.jsonl`),
+        join(markers, `${ended}.8.b.jsonl`),
+        join(markers, `${live.launchId}.7.a.jsonl`),
+        join(host, `7.a.jsonl`),
+      ].map((path) => writeFile(path, "")),
+    );
+
+    await harness.writeJson(stateLayout(harness.stateDir).repo(hash).record, { root: harness.repoRoot });
+
+    await registerLaunch(harness.stateDir, live);
+
+    const add = (launchId: string, sessionDir: string = dir) =>
+      fake.addContainer({
+        name: `pinata-repo-${launchId}`,
+        labels: {
+          [LABELS.managed]: "true",
+          [LABELS.role]: "agent",
+          [LABELS.repoHash]: hash,
+          [LABELS.launchId]: launchId,
+          [LABELS.sessionDir]: sessionDir,
+        },
+        state: "running",
+        image: "x",
+      });
+
+    return { fake, harness, live, ended, dir, markers, host, add };
+  };
+
+  it("are removed once the container is gone, and the other launch's and host pi's stay", async () => {
+    const { fake, harness, live, ended, dir, markers, host, add } = await setup();
+
+    add(live.launchId, dir);
+
+    const id = add(ended, dir);
+
+    expect(await sweepNow(harness.deps)).toBe(0);
+    expect(fake.containers.has(id)).toBe(false);
+    expect(await readdir(markers)).toEqual([`${live.launchId}.7.a.jsonl`]);
+    expect(await readdir(host)).toEqual(["7.a.jsonl"]);
+    expect(harness.stdout()).toContain(`removed container pinata-repo-${ended} (${id}) of an ended launch`);
+  });
+
+  it("stay, and the notice says so, when the container was not removed", async () => {
+    const { harness, live, ended, dir, markers, add } = await setup({ failRemoval: true });
+
+    add(live.launchId, dir);
+
+    const id = add(ended, dir);
+
+    expect(await sweepNow(harness.deps)).toBe(0);
+    expect((await readdir(markers)).sort()).toEqual(
+      [`${ended}.7.a.jsonl`, `${ended}.8.b.jsonl`, `${live.launchId}.7.a.jsonl`].sort(),
+    );
+    expect(harness.stderr()).toContain(
+      `pinata: warning: container pinata-repo-${ended} (${id}) of an ended launch was not removed, its session markers stay: engine busy`,
+    );
+    expect(harness.stdout()).not.toContain(`pinata-repo-${ended}`);
+  });
+
+  it("make pinata stop say it cleaned up only when the container was removed", async () => {
+    const removed = await setup();
+    const failed = await setup({ failRemoval: true });
+
+    [removed, failed].forEach(({ live, ended, add }) => {
+      add(live.launchId);
+
+      add(ended);
+    });
+
+    expect(await runPinata(["stop"], removed.harness.deps)).toBe(0);
+    expect(await runPinata(["stop"], failed.harness.deps)).toBe(0);
+    expect(removed.harness.stdout()).toContain("ok Cleaned up after ended pi sessions");
+    expect(failed.harness.stdout()).not.toContain("Cleaned up");
+    expect(failed.harness.stderr()).toContain("of an ended launch was not removed, its session markers stay");
+  });
+
+  it.each([
+    ["an off reason", () => "sessions.host is off"],
+    ["a relative path", () => "sessions/--repo--"],
+    ["the sessions folder itself", (dir: string) => join(dir, "..")],
+    ["a folder two levels down", (dir: string) => join(dir, ".pi-prune")],
+    ["a folder outside the agent dir", (dir: string) => join(dir, "..", "..", "..", "sessions", "--repo--")],
+  ])("are not touched when the session-dir label is %s", async (_name, label) => {
+    const { fake, harness, live, ended, dir, markers, add } = await setup();
+    const elsewhere = join(isAbsolute(label(dir)) ? label(dir) : harness.repoRoot, ".pi-prune", "sandbox");
+    const planted = join(elsewhere, `${ended}.9.c.jsonl`);
+
+    await mkdir(elsewhere, { recursive: true });
+
+    await writeFile(planted, "");
+
+    const id = add(ended, label(dir));
+
+    add(live.launchId, dir);
+
+    expect(await sweepNow(harness.deps)).toBe(0);
+    expect(fake.containers.has(id)).toBe(false);
+    expect(await readdir(markers)).toHaveLength(3);
+    expect(await exists(planted)).toBe(true);
+  });
+
+  it("are not touched when the launch-id label is no plain name", async () => {
+    const { harness, live, ended, markers, add } = await setup();
+
+    add(live.launchId);
+
+    add(`${ended}.7`);
+
+    expect(await sweepNow(harness.deps)).toBe(0);
+    expect(await readdir(markers)).toHaveLength(3);
+  });
+
+  it("are removed with the repository's sandbox once no launch of it is live", async () => {
+    const { harness, live, ended, markers, add } = await setup();
+
+    await endLaunch(harness.stateDir, live.launchId);
+
+    add(ended);
+
+    expect(await sweepNow(harness.deps)).toBe(0);
+    expect(await readdir(markers)).toEqual([`${live.launchId}.7.a.jsonl`]);
   });
 });

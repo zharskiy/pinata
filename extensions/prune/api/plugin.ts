@@ -1,26 +1,39 @@
+import { randomBytes } from "node:crypto";
+import {
+  claimMarkers,
+  itemsOf,
+  readLive,
+  releaseMarkers,
+  type Side,
+  type Sources,
+  sweep,
+} from "../../../common/session-prune/index.ts";
 import type { SessionInfo } from "../../../platform/pi-adapter/index.ts";
-import type { Plugin } from "../../../platform/shared/index.ts";
-import { claimMarker, readLive, releaseMarker } from "../core/live-markers.ts";
-import { sweep } from "../core/prune.ts";
+import type { PinataSandbox, Plugin } from "../../../platform/shared/index.ts";
 import type { PruneSettings } from "../core/settings.ts";
-import { itemsOf } from "../core/sweep-plan.ts";
-import type { Sources } from "../core/sweep-scan.ts";
 import { abortedText, removedText, sweepFailedText } from "../ui/prune-report.ts";
 import { registerPrune } from "./prune-command.ts";
 
 export type PruneDeps = {
   handoffRoot: string;
   isAlive: (pid: number) => boolean;
-  process: { swept: boolean; marker?: string };
+  sandbox: PinataSandbox | undefined;
+  process: { swept: boolean; markers?: string[] };
 };
 
 export const prunePlugin = (deps: PruneDeps): Plugin<never, never, PruneSettings> => ({
   id: "prune",
   enable({ host, settings, settingsErrors }) {
+    const side: Side = deps.sandbox
+      ? { launch: deps.sandbox.launchId ?? randomBytes(8).toString("hex") }
+      : {};
+
     const sources = (info: SessionInfo): Sources => ({
       agentDir: info.agentDir,
+      sessionDir: deps.sandbox?.sessionDir,
       handoffRoot: deps.handoffRoot,
-      live: () => readLive(info, deps.isAlive),
+      live: (folders) =>
+        readLive(info.agentDir, { session: info, folders: [] }, folders, { isAlive: deps.isAlive, side }),
     });
 
     const autoSweep = async (info: SessionInfo) => {
@@ -37,7 +50,7 @@ export const prunePlugin = (deps: PruneDeps): Plugin<never, never, PruneSettings
     };
 
     host.onSessionStart((info) => {
-      const failure = claimMarker(deps.process, info);
+      const failure = claimMarkers(deps.process, info, side, deps.sandbox?.sessionDir);
 
       if (deps.process.swept) {
         return;
@@ -63,7 +76,7 @@ export const prunePlugin = (deps: PruneDeps): Plugin<never, never, PruneSettings
 
     host.onSessionShutdown((reason) => {
       if (reason === "quit") {
-        releaseMarker(deps.process);
+        releaseMarkers(deps.process);
       }
     });
 

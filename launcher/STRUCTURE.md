@@ -58,11 +58,12 @@ cli/setup/screens.ts           every sentence of the setup screens, rich and pla
 cli/setup/flow.ts              runSetup: the intro, detection, the three first-run steps, the review hub with its section editors, cancel and the outros
 cli/setup/review.ts            the review summary: the rows of the three settings with their tags and problems, the file changes and the VM action, as lines for the hub
 cli/setup/apply.ts             applyPlan: the file write and the VM step as typed events, and the two front ends: the wizard's (progress, failure screen with Try again, success screen) and the step lines of --yes, pinata install and pinata restart
-cli/launches.ts                begin and finish a launch (registered under the folder's preparation lock, removing its container), the folder's sandbox removed after its last session under the preparation lock (waiting for it unless another session of the folder is registered), a failure after the registration ending the launch, and the orphan sweep
+cli/launches.ts                begin and finish a launch (registered under the folder's preparation lock, removing its container, then its own sandbox prune markers), the folder's sandbox removed after its last session under the preparation lock (waiting for it unless another session of the folder is registered), a failure after the registration ending the launch, and the orphan sweep
 cli/busy.ts                    busyLaunches, the live launches of this state dir, and vmSessions, the VM's busy count that adds the running agent containers of other installs and names them
 cli/ground.ts                  the ground lock with its waiting line, the install's services started under it, the idle teardown of services, relay, network and proxy and the idle proxy stop (both wait for the lock unless a launch of this state dir is registered)
 cli/prepare.ts                 the repository's preparation lock with its waiting line, its if-free form for the opportunistic removals, its wait-unless-another-session form for the folder's last session, and the setup commands run in the agent container; the install's agent lock (withAgentLock) around the shared pi folder
-cli/sweep.ts                   removeRepoSandbox (agent containers, host sessions), the sweep of ended launches' containers, forgetting a folder that is gone, the orphan sweep with the idle ground stop and build leftovers, and the daily collection of unused images
+cli/sweep.ts                   removeRepoSandbox (agent containers, host sessions), the sweep of ended launches' containers, each removed container's sandbox prune markers through common's clearLaunchMarkers (its session-dir label checked), a warning for a container not removed, forgetting a folder that is gone, the orphan sweep with the idle ground stop and build leftovers, and the daily collection of unused images
+cli/prune-sessions.ts          the daily session prune: common/session-prune/'s sweep over <agent dir>/sessions/ with the days of pi-prune.json and the handoff folders of the env's TMPDIR, holding the folders of live launches and of the containers of any install that mount them, one notice line
 cli/derive.ts                  the host side of a launch: host pi files, derivation (host tools exclude the sandbox roots), the CAs the image trusts, notices
 cli/sandbox-proxy.ts           the install's proxy input and token, opened under the ground lock, and the denial summary at exit with a reason and fix per kind (also the doctor's rule hints and blocked warnings)
 cli/mcp-sign-in.ts             the launch-start MCP sign-in on the host
@@ -169,7 +170,7 @@ backend/colima/colima-yaml.ts  the lima.yaml and colima.yaml mounts reader and t
 
 ```
 container/index.ts             public surface
-container/spec.ts              the container spec: mounts (the workspace root read-write), the install's network, the forwarder's service ports and host, service volumes left out of the hand-over, env (GIT_OPTIONAL_LOCKS=0 under env.set, env.set under pinata's variables, the hand-over wait flag), the env.allow names env.set leaves forwarded, labels, the mount table check (no target twice, no mount over the image's paths)
+container/spec.ts              the container spec: mounts (the workspace root read-write), the install's network, the forwarder's service ports and host, service volumes left out of the hand-over, env (GIT_OPTIONAL_LOCKS=0 and the host's TZ under env.set, env.set under pinata's variables, the hand-over wait flag), the env.allow names env.set leaves forwarded, labels, the mount table check (no target twice, no mount over the image's paths)
 container/volumes.ts           the volume plan: agent and mounts.volumes names and targets; the service volume names left out of the hand-over
 container/names.ts             container and volume names (agent and shared volumes), the pod and service container names; the install's agent volume name
 container/services.ts          ensureServices and stopServices for the install: one pod on the install's network under the services alias, the service specs, the volume hand-over to each service user, the ready wait with its log tail, decide (fresh, refresh or keep by services hash) and the stop of all services at once; serviceVolumes, the service volumes the config names
@@ -311,7 +312,7 @@ shared/atomic-write.ts         atomic, create-only and random-hex file writes
 shared/file-lock.ts            the lock primitives with their once-only waiting callback and abort signal, the take-only-if-free form and the form that retries every 250 ms until a skip test holds
 shared/liveness.ts             the liveness rule: pid, boot time and process start
 shared/process-start.ts        a process's start time (ps on macOS, /proc on Linux), telling a failed tool from a process without one
-shared/paths.ts                host agent dir, pinata's folder <agent dir>/pinata/ (config.json, state/, with PINATA_STATE_DIR made absolute and real), `launcher/` root and entries (compiled when the module ends in `.js`), path containment and the outermost of a path list
+shared/paths.ts                host agent dir, pinata's folder <agent dir>/pinata/ (config.json, state/, with PINATA_STATE_DIR made absolute and real), `launcher/` root and entries (compiled when the module ends in `.js`), path containment, the outermost of a path list
 shared/state-layout.ts         every path under the state dir, and the guest paths, trees and mount points inside the container
 shared/repo-state.ts           per-repository record files: repo.json with its mount root and the workspace root the launch mounted, forgetRepo
 shared/regular-file.ts         safe reads of regular files
@@ -502,9 +503,10 @@ tests/cli/launch.test.ts             the launch
 tests/cli/launch-flow.test.ts        the signal guard, side-by-side stages and the VM shares of a launch
 tests/cli/launch-clipboard.test.ts   the osascript clipboard read (PNG or one file path) behind Ctrl+V and its gate
 tests/cli/launch-host-sessions.test.ts  host sessions at launch
-tests/cli/launch-sessions.test.ts    session end and the sweep
+tests/cli/launch-sessions.test.ts    session end, the launch's own prune markers, an ended launch's container left at launch, and the sweep
 tests/cli/launch-write-back.test.ts  settings written back to the host at launch and at exit, with the allowlist the launch started with
-tests/cli/sweep.test.ts              the sweep of unused repositories and of the state dir
+tests/cli/sweep.test.ts              the sweep of unused repositories and of the state dir, and the prune markers of an ended launch, kept with a warning when its container stays
+tests/cli/prune-sessions.test.ts     the daily session prune: every project, once a day, days 0 and invalid settings, live, sandbox and held keeps (another install's container too), the env's temp dir, a sweep error
 tests/cli/launch-wiring.test.ts      launch wiring, no leaks, the file cache watch around pi, and the update check at launch with its failure line at exit
 tests/cli/update-check.test.ts       update.check: a valid result and its file, the failures, the strip, the group killed on timeout, the refusal and the last result by version and after a failure
 tests/cli/launch-workspace.test.ts   the workspace root bound read-write, the git dir outside it refused, a plain folder with no volume in it

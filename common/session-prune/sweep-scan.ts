@@ -1,17 +1,21 @@
 import { lstat } from "node:fs/promises";
-import { join } from "node:path";
-import { readSessionHeader, type SessionHeader } from "../../../platform/pi-adapter/index.ts";
+import { join, sep } from "node:path";
 import { SESSION_EXT, scanRuns } from "./agent-runs.ts";
+import { MARKERS_DIR } from "./folder-markers.ts";
 import { rootState, scanHandoffs } from "./handoff-scan.ts";
 import { isLive, type Live, liveDir } from "./live-markers.ts";
+import { pathKey } from "./path-key.ts";
 import { pooled } from "./pool.ts";
 import { entriesIn, subdirsIn } from "./real-dirs.ts";
 import { chainsOf } from "./session-chains.ts";
+import { readHeader, type SessionHeader } from "./session-header.ts";
 import { keptIdsOf, removableAt, type Scan } from "./sweep-plan.ts";
 
 const DAY_MS = 86_400_000;
 
-export type Sources = { agentDir: string; handoffRoot: string; live: () => Promise<Live | undefined> };
+export type Lives = (folders: readonly string[]) => Promise<Live | undefined>;
+
+export type Sources = { agentDir: string; sessionDir?: string; handoffRoot: string; live: Lives };
 
 type Session = { file: string; mtime: number; bytes: number; header?: SessionHeader };
 
@@ -22,7 +26,7 @@ const readSession = async (file: string): Promise<{ session?: Session; error?: s
     return {};
   }
 
-  const read = await readSessionHeader(file);
+  const read = await readHeader(file);
 
   if ("error" in read) {
     return { error: `${file}: ${read.error}` };
@@ -38,32 +42,53 @@ const listSlug = async (slug: string) => {
   const names = new Set(entries.map((entry) => entry.name));
 
   return {
+    dir: slug,
     files: entries
       .filter((entry) => entry.isFile() && entry.name.endsWith(SESSION_EXT))
       .map((entry) => join(slug, entry.name)),
     stems: entries
-      .filter((entry) => entry.isDirectory())
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
       .map((entry) => ({ dir: join(slug, entry.name), listed: names.has(`${entry.name}${SESSION_EXT}`) })),
   };
 };
 
-const memberOf = (session: Session, live: Live) => ({
-  file: session.file,
-  mtime: session.mtime,
-  id: session.header?.id,
-  bytes: session.bytes,
-  parent: session.header?.parentSession,
-  live: session.header === undefined || isLive(live, session.header.id, session.file),
-});
+const memberOf = (session: Session, live: Live) => {
+  const held = session.header === undefined || isLive(live, session.header.id, session.file);
 
-export const scan = async (sources: Sources, latestCutoff: number, now: number): Promise<string | Scan> => {
-  const live = await sources.live();
+  return {
+    file: session.file,
+    mtime: session.mtime,
+    id: session.header?.id,
+    bytes: session.bytes,
+    parent: session.header?.parentSession,
+    live: held,
+    foreign: held && session.header !== undefined && !isLive(live, session.header.id, session.file, true),
+  };
+};
 
-  if (!live) {
-    return `${liveDir(sources.agentDir)}: not a readable directory`;
+const sessionFolders = async ({ agentDir, sessionDir }: Sources) => {
+  const root = join(agentDir, "sessions");
+  const folders = await subdirsIn(root);
+
+  if (sessionDir === undefined) {
+    return folders;
   }
 
-  const slugs = await pooled(await subdirsIn(join(sources.agentDir, "sessions")), listSlug);
+  const key = pathKey(sessionDir);
+  const inside = key === pathKey(root) || key.startsWith(pathKey(root) + sep);
+
+  return inside ? folders : [...folders, sessionDir];
+};
+
+export const scan = async (sources: Sources, latestCutoff: number, now: number): Promise<string | Scan> => {
+  const folders = await sessionFolders(sources);
+  const live = await sources.live(folders);
+
+  if (!live) {
+    return `liveness markers (${liveDir(sources.agentDir)} or a session folder's ${MARKERS_DIR}): not a readable directory`;
+  }
+
+  const slugs = await pooled(folders, listSlug);
   const reads = await pooled(
     slugs.flatMap((slug) => slug.files),
     readSession,
@@ -77,8 +102,8 @@ export const scan = async (sources: Sources, latestCutoff: number, now: number):
   const sessions = reads.flatMap((read) => read.session ?? []);
   const ids = new Set(sessions.flatMap((session) => session.header?.id ?? []));
   const chains = chainsOf(sessions.map((session) => memberOf(session, live)));
-  const removable = chains.filter((chain) => removableAt(chain, latestCutoff));
-  const alwaysKept = keptIdsOf(chains, latestCutoff, live);
+  const removable = chains.filter((chain) => removableAt(chain, latestCutoff, true));
+  const alwaysKept = keptIdsOf(chains, latestCutoff, live, true);
 
   const handoffState = await rootState(sources.handoffRoot);
   const measured = new Set(
@@ -96,7 +121,7 @@ export const scan = async (sources: Sources, latestCutoff: number, now: number):
 
   const runs = await scanRuns(sources.agentDir, {
     files: removable.flatMap((chain) => chain.members.map(({ file }) => file)),
-    stems: slugs.flatMap((slug) => slug.stems),
+    stems: slugs.flatMap((slug) => (live.folders.has(pathKey(slug.dir)) ? [] : slug.stems)),
     live: live.files,
     kept: alwaysKept,
   });

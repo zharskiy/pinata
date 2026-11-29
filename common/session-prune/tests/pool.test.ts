@@ -1,6 +1,6 @@
+import { setTimeout as pause } from "node:timers/promises";
 import { describe, expect, it, vi } from "vitest";
-import { pause } from "../../../test/framework/index.ts";
-import { pooled } from "../core/pool.ts";
+import { pooled } from "../pool.ts";
 
 const later = <T>(value: T, ms: number) => pause(ms).then(() => value);
 

@@ -406,7 +406,7 @@ When pi inside changes a setting on the list, pinata copies the change to your M
 
 - `settings.json`: `defaultProvider`, `defaultModel`, `defaultThinkingLevel`, `enabledModels`, `theme`, `hideThinkingBlock`, `quietStartup`, `collapseChangelog`, `doubleEscapeAction`, `treeFilterMode`, `steeringMode`, `followUpMode`, each with a check of its value.
 - `pi-subagents.json`, `pi-style.json`, `pi-notifications.json`, `pi-session-limits.json`: the top-level keys their extensions read, any JSON value.
-- `pi-prune.json`: `days`, only one of `0` (off), `7`, `30`, `60`, `90`, `180` and `365`, the choices of `/prune`.
+- `pi-prune.json`: `days`, only one of `0` (off), `7`, `30`, `60`, `90`, `180` and `365`, the choices of `/prune`. The same `days` drives pinata's daily prune of the host sessions ([architecture](ARCHITECTURE.md#lifecycle-and-sweep)); `0` turns it off.
 - `pi-update-notice.json`: `changelogSeen`, a string of at most 512 characters, the id of the last team changelog shown ([Update](#update)).
 
 `writeBack` changes the list:
@@ -475,7 +475,7 @@ Some names are refused when the config loads:
 
 - Names that look like secrets: they contain `TOKEN`, `SECRET`, `KEY`, `PASSWORD`, `PASSWD`, `PASSPHRASE`, `CREDENTIAL` or `JWT`, in any case.
 - The proxy variables, in any case.
-- Variables pinata sets inside, such as `PI_CODING_AGENT_DIR` or `NODE_EXTRA_CA_CERTS`.
+- Variables pinata sets inside, such as `NODE_EXTRA_CA_CERTS`, and `PI_CODING_AGENT_DIR`, which pinata keeps unset inside so pi uses the agent volume.
 
 A value that looks like a credential stays on your Mac. That means a `Bearer`, `Basic` or `Token` prefix, a JWT, or a URL with a user name or password. The launch then prints `env.allow: <NAME> holds a credential, so it stays on the host`.
 
@@ -489,13 +489,15 @@ Inside, `PINATA=1` tells scripts they run in the sandbox, and `PINATA_STATUS` na
 
 `env.set` maps variable names to values that every process in the sandbox container sees: pi, its tools and anything they start. A value is a string, taken as written: `$HOME` or `~` stays as those characters. It may not contain a NUL character. They are set when the container is created, so a change applies from the next `pi`.
 
-A name pinata sets is refused when the config loads, with `config: env.set["<NAME>"] is set by pinata and cannot be set`. That is the same list `env.allow` refuses: the proxy variables in any case, `NODE_USE_ENV_PROXY`, `PI_CODING_AGENT_DIR`, `PI_CODING_AGENT_SESSION_DIR`, `NODE_EXTRA_CA_CERTS` and the other CA variables, `BASH_ENV`, `HOME`, `PATH`, `PWD`, `GITLAB_TOKEN`, `GITLAB_HOST`, `GIT_TERMINAL_PROMPT` and the `PI_*` variables pinata sets, `PINATA_STATUS` and `PINATA_SESSION_NOTICE` among them. A name must look like a variable name: letters, digits and `_`, not starting with a digit. Unlike `env.allow`, names that look like secrets are accepted, since the value is yours and written in the file; still, keep secrets out of it and use [credentials](#credentials). Every `env.set` value is visible to the agent and everything it runs, so a real secret never goes there. `pinata doctor` does not check an `env.set` variable whose value inside is the one in the file; its credential sweep names the secret-looking ones it skipped (`env.set values not checked: …`), so a secret written here is not caught by the doctor.
+A name pinata sets or keeps unset is refused when the config loads, with `config: env.set["<NAME>"] is set by pinata and cannot be set`. That is the same list `env.allow` refuses: the proxy variables in any case, `NODE_USE_ENV_PROXY`, `PI_CODING_AGENT_DIR` (unset inside), `PI_CODING_AGENT_SESSION_DIR`, `NODE_EXTRA_CA_CERTS` and the other CA variables, `BASH_ENV`, `HOME`, `PATH`, `PWD`, `GITLAB_TOKEN`, `GITLAB_HOST`, `GIT_TERMINAL_PROMPT` and the `PI_*` variables pinata sets, `PINATA_STATUS` and `PINATA_SESSION_NOTICE` among them. A name must look like a variable name: letters, digits and `_`, not starting with a digit. Unlike `env.allow`, names that look like secrets are accepted, since the value is yours and written in the file; still, keep secrets out of it and use [credentials](#credentials). Every `env.set` value is visible to the agent and everything it runs, so a real secret never goes there. `pinata doctor` does not check an `env.set` variable whose value inside is the one in the file; its credential sweep names the secret-looking ones it skipped (`env.set values not checked: …`), so a secret written here is not caught by the doctor.
 
 A name in both `env.allow` and `env.set` takes the `env.set` value; your shell's value is not passed. A name the image sets, such as `LANG`, takes the `env.set` value.
 
 Your `env.set` replaces the default, which sets nothing, as a whole map; `pinata config` shows its source as `config`, or `default` without it.
 
 `GIT_OPTIONAL_LOCKS=0` is a default of pinata's, not a fixed value: it is not refused, and an `env.set` value for it replaces pinata's, as does a host value `env.allow` forwards (see [Git settings](#git-settings)).
+
+`TZ` defaults to your Mac's time zone, so times inside match your clock; it is left out (UTC) when the zone cannot be found. `env.set` or `env.allow` replaces it; `"TZ": "UTC"` brings back UTC.
 
 ## Git settings
 

@@ -1,11 +1,12 @@
 import { lstat, rm, rmdir, unlink } from "node:fs/promises";
-import { removeRun } from "./agent-runs.ts";
-import { isLive, type Live } from "./live-markers.ts";
+import { dirname } from "node:path";
+import { removeRun, SESSION_EXT } from "./agent-runs.ts";
+import { removeMarker } from "./folder-markers.ts";
+import { isLive } from "./live-markers.ts";
 import { pooled } from "./pool.ts";
 import type { Sized } from "./real-dirs.ts";
 import type { Candidate, Plan, Removed } from "./sweep-plan.ts";
-
-type Lives = () => Promise<Live | undefined>;
+import type { Lives } from "./sweep-scan.ts";
 
 const NOTHING: Removed = { sessions: 0, runs: 0, handoffs: 0, bytes: 0 };
 
@@ -38,10 +39,10 @@ const changed = async ({ file, mtime }: Candidate) => {
   return stat !== undefined && stat.mtimeMs !== mtime;
 };
 
-const untouched = async (chain: readonly Candidate[], lives: Lives) => {
-  const live = await lives();
+const untouched = async (chain: readonly Candidate[], lives: Lives, forced: boolean) => {
+  const live = await lives(chain.map(({ file }) => dirname(file)));
 
-  if (!live || chain.some((candidate) => isLive(live, candidate.id, candidate.file))) {
+  if (!live || chain.some((candidate) => isLive(live, candidate.id, candidate.file, forced))) {
     return false;
   }
 
@@ -50,8 +51,12 @@ const untouched = async (chain: readonly Candidate[], lives: Lives) => {
   return !changes.includes(true);
 };
 
-const removeChain = async (chain: readonly Candidate[], lives: Lives): Promise<Removed[]> => {
-  if (!(await untouched(chain, lives).catch(() => false))) {
+const removeChain = async (
+  chain: readonly Candidate[],
+  lives: Lives,
+  forced: boolean,
+): Promise<Removed[]> => {
+  if (!(await untouched(chain, lives, forced).catch(() => false))) {
     return [];
   }
 
@@ -78,12 +83,25 @@ export const clearEmpties = async (empties: readonly string[]) => {
   return cleared.reduce((total, count) => total + count, 0);
 };
 
+const unheld = async (runs: readonly Sized[], lives: Lives) => {
+  const stems = runs.map(({ dir }) => dirname(dirname(dir)));
+  const live = await lives([...new Set(stems.map(dirname))]).catch(() => undefined);
+
+  return live ? runs.filter((_, index) => !isLive(live, undefined, `${stems[index]}${SESSION_EXT}`)) : [];
+};
+
 export const apply = async (plan: Plan, lives: Lives): Promise<Removed> => {
-  const chains = await pooled(plan.chains, (chain) => removeChain(chain, lives));
-  const runs = await removeRuns(plan.orphans.runs);
+  const chains = await pooled(plan.chains, (chain) =>
+    removeChain(
+      chain,
+      lives,
+      chain.every(({ foreign }) => foreign),
+    ),
+  );
+  const runs = await removeRuns(await unheld(plan.orphans.runs, lives));
   const handoffs = await pooled(plan.orphans.handoffs, removeHandoff);
 
-  await pooled(plan.markers, (marker) => done(unlink(marker)));
+  await pooled(plan.markers, async (marker) => removeMarker(marker));
 
   return added([...chains.flat(), runs, ...handoffs]);
 };

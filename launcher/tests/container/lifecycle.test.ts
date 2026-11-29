@@ -64,6 +64,7 @@ const specOf = (overrides: Partial<ContainerSpecInput> = {}) =>
     hostSessions: { off: "sessions.host is off", notice: false },
     toolEnv: {},
     binds: [],
+    timeZone: "UTC",
     ...overrides,
   });
 

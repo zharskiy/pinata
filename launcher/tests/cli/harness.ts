@@ -433,6 +433,7 @@ export const createHarness = async (options: HarnessOptions = {}) => {
       USER: "dev",
       TERM: "xterm-256color",
       PATH: "",
+      TMPDIR: join(root, "tmp"),
       ...options.env,
     },
     home: join(root, "home"),

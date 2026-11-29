@@ -1,10 +1,13 @@
-import type { Stats } from "node:fs";
+import { realpathSync, type Stats } from "node:fs";
 import { lstat, readdir } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 export type Sized = { dir: string; bytes: number };
 
 export type Aged = Sized & { touched: number };
+
+export const unlinked = (dir: string) =>
+  realpathSync(dir) === join(realpathSync(dirname(dirname(dir))), basename(dirname(dir)), basename(dir));
 
 export const entriesIn = async (dir: string) => {
   const stat = await lstat(dir).catch((error: NodeJS.ErrnoException) => error.code);
