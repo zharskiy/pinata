@@ -2,55 +2,38 @@
 
 ## [1.3.0](https://github.com/zharskiy/pinata/compare/v1.2.1...v1.3.0) (2026-11-29)
 
+Two settings are gone from pinata's config, and a config that still has one stops the launch: see the breaking changes below. After updating, run `pinata install` once in a terminal, because raising the open-file limit needs `sudo`, which `pinata update` skips.
+
+### ⚠ BREAKING CHANGES
+
+* **launcher:** `mounts.autoOverlays` is gone and a config that still has it stops the launch: delete the key; `node_modules`, `.venv`, `target` and `.gradle` are now your Mac's own folders in the sandbox too ([451a084](https://github.com/zharskiy/pinata/commit/451a084c97dd25f119237cc36c10afbf7488be3a))
+* **launcher:** `image.digest` is gone and a config that still has it stops the launch: write the digest into `image.reference` as `name@sha256:…` ([579f4d3](https://github.com/zharskiy/pinata/commit/579f4d314aa550931ec19112a25c61005ac6539c))
 
 ### Features
 
-* **adapter:** expose the session start reason and a banner block ([6851889](https://github.com/zharskiy/pinata/commit/6851889f7b899668d556cbfd43e1fc63ea3889d2))
-* company rollout with an update check, update notice and custom pinata update ([4d8aa15](https://github.com/zharskiy/pinata/commit/4d8aa1551a446cbd31390597469be4ccf815d2f9))
-* **examples:** ship a company rollout example with pinned versions ([98db331](https://github.com/zharskiy/pinata/commit/98db3316ce2b714db1cfb06d8a867f1ba4b1fe5c))
-* **launcher:** apply git settings that keep a status from rewriting the index ([eff0d29](https://github.com/zharskiy/pinata/commit/eff0d294595d7922ecd2c02ea69fbbbc01a72c60))
-* **launcher:** carry symlinked skills into the sandbox ([f40638d](https://github.com/zharskiy/pinata/commit/f40638df16c7a7645a652a131389bd80ba36f848))
-* **launcher:** carry symlinked skills into the sandbox ([d9fd16e](https://github.com/zharskiy/pinata/commit/d9fd16e227586cbbc942514d338c9b34846bcca4))
-* **launcher:** import MCP servers from Claude Code, Cursor and Codex in pinata install ([32c8ec8](https://github.com/zharskiy/pinata/commit/32c8ec8e0c91b9a7149582db2a19217148d39d3d))
-* **launcher:** import MCP servers from other applications in pinata install ([67e6f41](https://github.com/zharskiy/pinata/commit/67e6f41d1ea72e9334c21f6437ff042beddfbeb5))
-* **launcher:** let pinata update run the company's update command ([d8784f4](https://github.com/zharskiy/pinata/commit/d8784f466f3d8dd5a7bda742c220cbbc89b956ba))
-* **launcher:** pin a prebuilt image with one reference that carries its digest ([579f4d3](https://github.com/zharskiy/pinata/commit/579f4d314aa550931ec19112a25c61005ac6539c))
-* **launcher:** prune old sessions on the host once a day ([324426a](https://github.com/zharskiy/pinata/commit/324426a6f0642f88e63048b2a133b7a4422146a7))
-* **launcher:** raise the Mac's open-file limit at install ([077fcc7](https://github.com/zharskiy/pinata/commit/077fcc77ea5ebab6c6a4cc1878a84553c59c41c7))
-* **launcher:** remove the build output overlays ([451a084](https://github.com/zharskiy/pinata/commit/451a084c97dd25f119237cc36c10afbf7488be3a))
-* **launcher:** remove the overlays, apply git settings, raise the open-file limit, seed volumes ([5358e7f](https://github.com/zharskiy/pinata/commit/5358e7fce0d11ce85e8ca957748f72fea9105235))
-* **launcher:** remove the prune markers of dead launches ([f65acc9](https://github.com/zharskiy/pinata/commit/f65acc978061fba9a2af8e210190e8cceb409283))
-* **launcher:** run a company update check and show its notice in the session ([abfee9a](https://github.com/zharskiy/pinata/commit/abfee9ad69af3b58a3307958e6a0f75968f1f8e3))
-* **launcher:** seed a volume from a folder on the Mac ([72bde3a](https://github.com/zharskiy/pinata/commit/72bde3a514f8399abebebe9df0ca29eb4747adf5))
-* make prune, mcp-import and agent setup work in pinata's sandbox ([cfe729c](https://github.com/zharskiy/pinata/commit/cfe729c65a335f75cb6e3870dce2f7748a078693))
-* make prune, mcp-import and agent setup work in pinata's sandbox ([7266b18](https://github.com/zharskiy/pinata/commit/7266b187f7800f17db9dbc8c07db959ac196e66c))
-* **mcp-import:** import MCP servers from Codex ([1f21348](https://github.com/zharskiy/pinata/commit/1f21348b5557280231775b3ec302bfd4e103e96c))
-* **mcp-import:** import MCP servers from Codex ([b34ae74](https://github.com/zharskiy/pinata/commit/b34ae7478c61d6b482f1bd4a7a5a7c4b6afe217c))
-* **mcp-import:** skip Codex's own helper servers ([f39db11](https://github.com/zharskiy/pinata/commit/f39db11a798fc94d594e4fa1a4727da34e61de62))
-* **prune:** let /prune remove sessions held only by markers it cannot check ([f30aff3](https://github.com/zharskiy/pinata/commit/f30aff361e02192846edfaf2b83789978fddaeff))
-* ship a pinata skill so pi can answer questions about pinata ([a4ff53f](https://github.com/zharskiy/pinata/commit/a4ff53f39906d80d1955ebf6edc79971bb17f1aa))
-* ship a pinata skill so pi can answer questions about pinata ([ef894f6](https://github.com/zharskiy/pinata/commit/ef894f6564b2ff247599c6f73829ce381041f884))
-
+* **launcher:** `pinata install` copies your MCP servers from Claude Code, Cursor and Codex into pi's `mcp.json`, adding only the missing ones; `--no-mcp-import` skips it ([32c8ec8](https://github.com/zharskiy/pinata/commit/32c8ec8e0c91b9a7149582db2a19217148d39d3d), [2088893](https://github.com/zharskiy/pinata/commit/20888936070ae7a0e9a06cf1377737c121470d11))
+* **launcher:** Once a day a launch removes sessions older than the `days` of `/prune` (180 by default) from every project folder on your Mac; `0` turns it off ([324426a](https://github.com/zharskiy/pinata/commit/324426a6f0642f88e63048b2a133b7a4422146a7))
+* **launcher:** `pinata install` raises the Mac's open-file limit with `sudo` and keeps it across restarts, so large builds stop failing with "Too many open files in system" ([077fcc7](https://github.com/zharskiy/pinata/commit/077fcc77ea5ebab6c6a4cc1878a84553c59c41c7), [36b077c](https://github.com/zharskiy/pinata/commit/36b077c0a08dc5d76add079a90c59026d7447063))
+* **launcher:** `pinata install` adds git settings that keep a `git status` on the Mac or in the sandbox from making the other side's git fail on `index.lock` ([eff0d29](https://github.com/zharskiy/pinata/commit/eff0d294595d7922ecd2c02ea69fbbbc01a72c60))
+* **launcher:** A `mounts.volumes` entry can name a `source` folder on your Mac, which is copied into the volume once at launch ([72bde3a](https://github.com/zharskiy/pinata/commit/72bde3a514f8399abebebe9df0ca29eb4747adf5), [5a23011](https://github.com/zharskiy/pinata/commit/5a230116edadfb2da4251714867af6ad7123b84e))
+* **launcher:** Skills symlinked into `~/.agents/skills` or `~/.pi/agent/skills` reach the sandbox, and a link that cannot be carried is named at launch ([d9fd16e](https://github.com/zharskiy/pinata/commit/d9fd16e227586cbbc942514d338c9b34846bcca4))
+* **launcher:** The sandbox uses your Mac's time zone instead of UTC; `"TZ": "UTC"` in `env.set` brings UTC back ([7266b18](https://github.com/zharskiy/pinata/commit/7266b187f7800f17db9dbc8c07db959ac196e66c))
+* **launcher:** `update.check` in the config runs a company's update check at each launch and shows its notice and team changelog in the session ([abfee9a](https://github.com/zharskiy/pinata/commit/abfee9ad69af3b58a3307958e6a0f75968f1f8e3), [bbe0142](https://github.com/zharskiy/pinata/commit/bbe01429adca568b68569bbf51649c6d5bb31a91), [ca15c36](https://github.com/zharskiy/pinata/commit/ca15c365a8d8c322361fdb0c644fb21abc116afb), [14d24c5](https://github.com/zharskiy/pinata/commit/14d24c5210f8b36c24a46f6f7ebea93fd73f5f7e))
+* **launcher:** `update.command` in the config replaces what `pinata update` runs, so a company can update pinata its own way ([d8784f4](https://github.com/zharskiy/pinata/commit/d8784f466f3d8dd5a7bda742c220cbbc89b956ba), [14d24c5](https://github.com/zharskiy/pinata/commit/14d24c5210f8b36c24a46f6f7ebea93fd73f5f7e))
+* **prune:** A pi on the Mac and a pi in the sandbox see each other's open sessions, and `/prune` in the sandbox also covers the session folder shared from the Mac ([7266b18](https://github.com/zharskiy/pinata/commit/7266b187f7800f17db9dbc8c07db959ac196e66c), [f65acc9](https://github.com/zharskiy/pinata/commit/f65acc978061fba9a2af8e210190e8cceb409283), [cbf1e46](https://github.com/zharskiy/pinata/commit/cbf1e4673cc5da19232b3fe15092bcbf2dfeb121))
+* **prune:** `/prune` → `Prune now` lists old sessions that may still be open elsewhere apart and removes them only after a second confirm ([f30aff3](https://github.com/zharskiy/pinata/commit/f30aff361e02192846edfaf2b83789978fddaeff), [db1f50d](https://github.com/zharskiy/pinata/commit/db1f50df2516be0ca511bbd66104d8c08dab63f6))
+* **mcp-import:** `/mcp-import codex` copies MCP servers from Codex's `config.toml` into pi's `mcp.json`, skipping Codex's own helper servers ([b34ae74](https://github.com/zharskiy/pinata/commit/b34ae7478c61d6b482f1bd4a7a5a7c4b6afe217c), [f39db11](https://github.com/zharskiy/pinata/commit/f39db11a798fc94d594e4fa1a4727da34e61de62))
+* In pinata's sandbox, `/mcp-import` and `/agents create` work at project scope and say what to run on the Mac for user scope ([7266b18](https://github.com/zharskiy/pinata/commit/7266b187f7800f17db9dbc8c07db959ac196e66c))
+* pi can answer questions about pinata's extensions, commands and sandbox from the shipped docs; `/skill:pinata-self-description <question>` makes it look ([ef894f6](https://github.com/zharskiy/pinata/commit/ef894f6564b2ff247599c6f73829ce381041f884), [42c6d9c](https://github.com/zharskiy/pinata/commit/42c6d9c6d47961860f3b0a8fb183632a2cba5e7c))
+* **examples:** `examples/company/` is a template for a company rollout: pinned pinata and pi versions with install, update and uninstall scripts ([98db331](https://github.com/zharskiy/pinata/commit/98db3316ce2b714db1cfb06d8a867f1ba4b1fe5c), [be80bf9](https://github.com/zharskiy/pinata/commit/be80bf9cc9581d077d008fc16b02bb957863af9e), [3b98064](https://github.com/zharskiy/pinata/commit/3b98064444f5b5a7c0988d4fad8f0dc97b9d8310), [52f6be3](https://github.com/zharskiy/pinata/commit/52f6be311aee7b486395aa2dd442613d9cef51c1))
 
 ### Bug Fixes
 
-* **examples:** allow the npm registry the sandbox installs pinata from ([be80bf9](https://github.com/zharskiy/pinata/commit/be80bf9cc9581d077d008fc16b02bb957863af9e))
-* **examples:** tell developers to run pinata update ([3b98064](https://github.com/zharskiy/pinata/commit/3b98064444f5b5a7c0988d4fad8f0dc97b9d8310))
-* **examples:** validate unchanged configs, follow script symlinks and rerun uninstall ([52f6be3](https://github.com/zharskiy/pinata/commit/52f6be311aee7b486395aa2dd442613d9cef51c1))
-* halve the pinata skill description ([42c6d9c](https://github.com/zharskiy/pinata/commit/42c6d9c6d47961860f3b0a8fb183632a2cba5e7c))
-* **launcher:** finish the install without sudo and say a low open-file limit once ([36b077c](https://github.com/zharskiy/pinata/commit/36b077c0a08dc5d76add079a90c59026d7447063))
-* **launcher:** harden the install MCP import ([2088893](https://github.com/zharskiy/pinata/commit/20888936070ae7a0e9a06cf1377737c121470d11))
-* **launcher:** harden the update check and keep pinata update working with a broken config ([14d24c5](https://github.com/zharskiy/pinata/commit/14d24c5210f8b36c24a46f6f7ebea93fd73f5f7e))
-* **launcher:** keep the last update answer when the check fails ([ca15c36](https://github.com/zharskiy/pinata/commit/ca15c365a8d8c322361fdb0c644fb21abc116afb))
-* **launcher:** keep the user's own git and shell settings intact around pinata's block ([7684530](https://github.com/zharskiy/pinata/commit/7684530f0c047996ae551f42e17b70db273daad3))
-* **launcher:** report a failed update check when pi exits ([bbe0142](https://github.com/zharskiy/pinata/commit/bbe01429adca568b68569bbf51649c6d5bb31a91))
-* **launcher:** skip the volume copy off macOS ([5a23011](https://github.com/zharskiy/pinata/commit/5a230116edadfb2da4251714867af6ad7123b84e))
-* **launcher:** warn when the container of an ended launch is not removed ([cbf1e46](https://github.com/zharskiy/pinata/commit/cbf1e4673cc5da19232b3fe15092bcbf2dfeb121))
-* **launcher:** write a non-ASCII home path into the PATH block as UTF-8 ([cfa159e](https://github.com/zharskiy/pinata/commit/cfa159ee1d222bc4c394fa535570d1510ae9a851))
-* **mcp-import:** keep ${VAR:-default} values and non-string transport types out of reports ([d31a88e](https://github.com/zharskiy/pinata/commit/d31a88ee1d56d0b983018a8f68de37174eadaf2c))
-* **mcp-import:** name JSON errors by line and column without quoting the file ([6a1c995](https://github.com/zharskiy/pinata/commit/6a1c99505ed94b0d76aae882c4cd04167e33fcba))
-* **prune:** keep a handoff folder newer than the cutoff with its old session ([907f58a](https://github.com/zharskiy/pinata/commit/907f58a922051bb8cc4ed098dff5e66c61c94ab2))
-* **prune:** re-check run paths and held folders before removal ([db1f50d](https://github.com/zharskiy/pinata/commit/db1f50df2516be0ca511bbd66104d8c08dab63f6))
+* **launcher:** `pinata install` no longer mangles a home path with non-ASCII letters in the `PATH` line it adds to your shell profile ([cfa159e](https://github.com/zharskiy/pinata/commit/cfa159ee1d222bc4c394fa535570d1510ae9a851))
+* **launcher:** `pinata install` and `pinata uninstall` keep your own git and shell settings intact around pinata's block, also in a symlinked file or one with CRLF line ends ([7684530](https://github.com/zharskiy/pinata/commit/7684530f0c047996ae551f42e17b70db273daad3))
+* **mcp-import:** A broken JSON file is reported by line and column instead of a quote from the file, which could hold secrets ([6a1c995](https://github.com/zharskiy/pinata/commit/6a1c99505ed94b0d76aae882c4cd04167e33fcba))
+* **mcp-import:** Reports no longer print the default of a `${VAR:-default}` value, which could be a secret, or a transport `type` that is not a string ([d31a88e](https://github.com/zharskiy/pinata/commit/d31a88ee1d56d0b983018a8f68de37174eadaf2c))
+* **prune:** A handoff folder newer than the cutoff is no longer removed together with its old session ([907f58a](https://github.com/zharskiy/pinata/commit/907f58a922051bb8cc4ed098dff5e66c61c94ab2))
 
 ## [1.2.1](https://github.com/zharskiy/pinata/compare/v1.2.0...v1.2.1) (2026-11-26)
 
