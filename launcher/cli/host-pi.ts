@@ -1,4 +1,6 @@
-import { loadEffectiveConfig } from "../config/index.ts";
+import { realpath } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { loadEffectiveConfig, type SandboxConfig } from "../config/index.ts";
 import { type HostPi, locateManagedPi, locateNpmPi } from "../hostpi/index.ts";
 import { isWithin, LauncherError } from "../shared/index.ts";
 import { sandboxWriteRoots } from "../workspace/index.ts";
@@ -12,15 +14,38 @@ export const NO_SANDBOX = "--no-sandbox";
 const outsideRoots = (roots: string[]) => async (path: string, real: string) =>
   !roots.some((root) => isWithin(path, root) || isWithin(real, root));
 
+const reachOf = (deps: CliDeps, config: SandboxConfig | undefined) => ({
+  home: deps.home,
+  env: deps.env,
+  stateDir: pathsOf(deps).stateDir,
+  workspaceRoot: config?.workspaceRoot,
+});
+
 export const sandboxReachOf = async (deps: CliDeps) => {
   const effective = await loadEffectiveConfig({ env: deps.env, home: deps.home }).catch(() => undefined);
 
-  return {
-    home: deps.home,
-    env: deps.env,
-    stateDir: pathsOf(deps).stateDir,
-    workspaceRoot: effective?.config.workspaceRoot,
-  };
+  return reachOf(deps, effective?.config);
+};
+
+export const refuseSandboxWritable = async (
+  deps: CliDeps,
+  config: SandboxConfig,
+  key: string,
+  argv: string[],
+) => {
+  const roots = [...(await sandboxWriteRoots(reachOf(deps, config))), join(hostAgentDirOf(deps), "sessions")];
+  const items = argv.filter((item) => item.includes("/")).map((item) => resolve(deps.home, item));
+  const reals = await Promise.all(items.map((item) => realpath(item).catch(() => item)));
+  const hits = items.flatMap((item, at) =>
+    roots
+      .filter((root) => isWithin(item, root) || isWithin(reals[at] ?? item, root))
+      .map((root) => ({ item, root })),
+  );
+  const [hit] = hits;
+
+  if (hit !== undefined) {
+    throw new LauncherError(`${key}: ${hit.item} is inside ${hit.root}, which a sandbox can write`);
+  }
 };
 
 export const resolveJobPi = async (deps: CliDeps): Promise<HostPi | undefined> => {
@@ -62,10 +87,16 @@ export const spawnHostJob = (
   return deps.runner.spawnInteractive(file, [...prefix, ...args], options);
 };
 
-export const runHostPi = async (deps: CliDeps, context: LaunchContext, pi: HostPi, piArgs: string[]) => {
+export const runHostPi = async (
+  deps: CliDeps,
+  context: LaunchContext,
+  pi: HostPi,
+  piArgs: string[],
+  env: Record<string, string>,
+) => {
   writeLine(deps.stderr, `pinata: warning: running ${pi.location} on the host, outside the sandbox`);
 
   await sweepForHostPi(deps, context);
 
-  return spawnHostJob(deps, pi, piArgs, { cwd: deps.cwd });
+  return spawnHostJob(deps, pi, piArgs, { cwd: deps.cwd, env });
 };

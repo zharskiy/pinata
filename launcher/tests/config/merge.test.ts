@@ -49,6 +49,7 @@ const COMPLETE_CONFIG: UserConfig = {
     exclude: { "settings.json": ["theme"] },
     add: { "pi-footer.json": { layout: { type: "json" } } },
   },
+  update: { check: ["/usr/bin/check"], command: ["/usr/bin/update"] },
 };
 
 const settableKeys = () => configKeys().filter((key) => key !== "$schema" && !key.includes("[]"));

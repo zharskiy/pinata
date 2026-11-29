@@ -30,4 +30,5 @@ export const defaultConfig = (): SandboxConfig => ({
   writeBack: { enabled: true, exclude: {}, add: {} },
   setup: [],
   services: [],
+  update: {},
 });

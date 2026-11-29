@@ -222,6 +222,17 @@ describe("validateConfig", () => {
     ).toBe("config: credentials.rules[0].template must contain {secret}");
   });
 
+  it("takes update.check and update.command as an argv", () => {
+    expect(
+      configProblem({ update: { check: ["/bin/check"], command: ["/bin/update", "-y"] } }),
+    ).toBeUndefined();
+    expect(configProblem({ update: { check: [] } })).toBe("config: update.check must not be empty");
+    expect(configProblem({ update: { command: ["/bin/a\0"] } })).toBe(
+      "config: update.command[0] must not contain a NUL character",
+    );
+    expect(configProblem({ update: { check: "/bin/check" } })).toBe("config: update.check must be an array");
+  });
+
   it("requires a JSON object", () => {
     expect(configProblem([])).toBe("config: must be a JSON object");
   });

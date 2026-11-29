@@ -118,11 +118,13 @@ describe("pi [args]", () => {
         TERM: "xterm-256color",
         TERM_PROGRAM: "first",
         PINATA_LAUNCH_ID: expect.stringMatching(/^[0-9a-f]{16}$/),
+        PINATA_SESSION_NOTICE: "",
       },
       {
         TERM: "xterm-kitty",
         TERM_PROGRAM: "second",
         PINATA_LAUNCH_ID: expect.stringMatching(/^[0-9a-f]{16}$/),
+        PINATA_SESSION_NOTICE: "",
       },
     ]);
     expect(fake.created).toHaveLength(2);

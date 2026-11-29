@@ -32,7 +32,7 @@ cli/run.ts                     the pi link: intercept or launch, and the pinata:
 cli/deps.ts                    the dependencies every command gets, and the shared terminal helpers (TTY and colour checks, a line sink)
 cli/steps.ts                   the output of install, update, uninstall, stop, restart, status, list, config, egress and init --yes: one line per step, the pending line at a terminal, children run captured with their output shown on failure, the closing block with its continuation rows, whether glyphs show
 cli/index.ts                   public surface
-cli/launch.ts                  the pi pipeline with its stages and progress lines, the proxy route and the install's services under the ground lock inside the preparation lock, the file cache watch while pi runs, and withSandbox for the doctor
+cli/launch.ts                  the pi pipeline with its stages and progress lines, the update check's failure line before pi starts or when it exits, the proxy route and the install's services under the ground lock inside the preparation lock, the file cache watch while pi runs, and withSandbox for the doctor
 cli/context.ts                 the launch context: the folder to mount, the guard and the workspaceRoot required for the sandbox before the search and the host check (checkHostRoot) for --no-sandbox, config, discovery, the git dir check after it and the mounted root
 cli/vm.ts                      VM start (only with a share plan, the workspaceRoot shares when stopped), the one reconcile of shares and size, trust store, the automatic VM size and the host limits (one clamp), the memory check against the automatic size when vm.memoryGiB is unset, the VM paths a launch needs, the workspaceRoot share list and its nesting check, the VM's busy check from cli/busy.ts
 cli/clipboard.ts               the host clipboard of a launch: pbcopy for copies, osascript for a Ctrl+V file path or PNG
@@ -70,7 +70,8 @@ cli/mcp-sign-in.ts             the launch-start MCP sign-in on the host
 cli/host-sessions.ts           host sessions for a launch: choice, preparation, sweeps, share probe
 cli/intercept.ts               pi install, uninstall, remove, mcp, every update, config, auth, help, --list-models, --export and --version run on the host
 cli/host-routes.ts             which command lines start no session: help, version, auth, config without -l, --list-models, --export
-cli/host-pi.ts                 the one host pi (pi's managed install, else npm's global pi, not linked in, outside the workspace root and every folder a sandbox has run in), the one check install, update and a launch share (requireJobPi) and its error (missingPi, also the doctor's pi check), spawning it for host jobs (spawnHostJob) and --no-sandbox (runHostPi)
+cli/host-pi.ts                 the one host pi (pi's managed install, else npm's global pi, not linked in, outside the workspace root and every folder a sandbox has run in), the one check install, update and a launch share (requireJobPi) and its error (missingPi, also the doctor's pi check), spawning it for host jobs (spawnHostJob) and --no-sandbox (runHostPi), and refuseSandboxWritable, the check that a host argv lies outside every folder a sandbox can write
+cli/update-check.ts            startUpdateCheck: update.check run detached on the host, its output checked and stripped, the last result in update/last-check.json, the notice pi gets as PINATA_SESSION_NOTICE (the last result while the check runs or after it failed) and the group killed once it closes or at the end
 cli/notices.ts                 notices printed once per install, their hashes kept in seen.json
 cli/versions.ts                pinata version, the tested pi version, the version compare
 cli/commands/status.ts         pinata status as one closing block: the folder, then a row each for the runtime, services, containers, pi folder, proxy, image, volumes, launches and grants
@@ -94,7 +95,7 @@ cli/commands/options.ts        the option check of the sandbox commands and egre
 cli/pinata/run.ts              pinata: the one command table, install (--yes, --no-mcp-import), update and uninstall and the sandbox commands, with their flags
 cli/pinata/host.ts             the package name, the preflight (root, Node, colima installed with brew when missing), host pi run captured, the busy refusal, the checkout or npm-copy check and the package sources in pi's settings.json
 cli/pinata/install.ts          pinata install: host pi requirement, pi install of the package, the MCP import, the link, the shell blocks, the git block, the open-file limit, then pinata init, and the closing block (installed, or nothing changed)
-cli/pinata/update.ts           pinata update: checkout refusal, host pi requirement, preflight, npm install -g of the package, then the new copy's pinata install --yes --no-mcp-import
+cli/pinata/update.ts           pinata update: checkout refusal, strict config load, then update.command (root, busy and sandbox-writable refusals, run in the home) or host pi requirement, preflight, npm install -g of the package and the new copy's pinata install --yes --no-mcp-import
 cli/pinata/import-mcp.ts       importMcpServers: the user-scope MCP import of pinata install (common/mcp-migrate) without sources a sandbox can write, its ✔ line, notes and warnings, the atomic write of <agent dir>/mcp.json
 cli/pinata/uninstall.ts        pinata uninstall: busy refusal, releaseSandbox (each folder released, then under the ground and launch registry locks a second session count, the proxy stopped and the teardown it is given, silent unless a folder's session started meanwhile), removeSandbox (releaseSandbox with the colima profile deleted under its locks and the VM lock, shared with restart), the link, pi remove (a warning instead without a host pi), the shell blocks, the git block, the kern.maxfiles boot job, the guarded state dir, npm uninstall -g, the closing block of what was kept; --sandbox skips the pinata link, pi remove, the shell and git blocks, the boot job and npm uninstall -g
 cli/pinata/shim.ts             ~/.local/bin/pi: what may be replaced, the link, the recorded managed link and its restore; ~/.local/bin/pinata of a checkout, pinata's only when it points at launcher/bin/pinata-dev.js
@@ -285,7 +286,7 @@ proxy/replies.ts               every raw HTTP reply and the JSON replies
 proxy/parent.ts                the parent proxy route
 proxy/trust.ts                 the sandbox CAs: tls.extraCa by keychain fingerprint or PEM file into ca/extra.pem, CA and expiry checks
 proxy/tls-ca.ts                pinata's CA and leaf certificates, both dated an hour back
-proxy/sign-in.ts               the proxy's host MCP sign-in
+proxy/sign-in.ts               the proxy's host MCP sign-in, and signalGroup, which the update check also uses
 proxy/single-flight.ts         one pending promise per key
 proxy/access-log.ts            the capped JSON-line logs
 proxy/child-env.ts             the minimal environment of the proxy and its children
@@ -326,7 +327,7 @@ shared/ini.ts                  the ini parser and section.name[n] reader
 shared/maven-xml.ts            the XML tokenizer, the Maven settings model, the server secret reader and the XML writer
 shared/settle.ts               settleAll
 shared/terminal-text.ts        control, bidi and line separator characters shown as \uXXXX escapes, and the last non-empty line of command output
-shared/write-back-table.ts     the built-in write-back table as value specs (`pi-prune.json` `days` an enum of the picker intervals), the host-only settings keys and the ceiling no config passes
+shared/write-back-table.ts     the built-in write-back table as value specs (`pi-prune.json` `days` an enum of the picker intervals, `pi-update-notice.json` `changelogSeen` a string), the host-only settings keys and the ceiling no config passes
 ```
 
 ## tests/
@@ -460,7 +461,7 @@ tests/cli/doctor-report.test.ts      the doctor report renderer: the default vie
 tests/cli/doctor-tls.test.ts         the tls inspection check against a local TLS server signed by a test CA behind a parent proxy: not inspected, trusted via extras, root in a keychain, root not found, network failure
 tests/cli/egress.test.ts             egress grants
 tests/cli/errors.test.ts             error output
-tests/cli/host-pi.test.ts            host pi selection, and a launch without one refused before it changes anything
+tests/cli/host-pi.test.ts            host pi selection, a launch without one refused before it changes anything, and refuseSandboxWritable
 tests/cli/setup-fixtures.ts          host facts, folder candidates, the automatic size, a running VM and config documents for the setup tests
 tests/cli/setup-detect.test.ts       detectHost: the budget, an inspect failure, free disk and sessions
 tests/cli/setup-screens.test.ts      the setup screen texts
@@ -493,7 +494,7 @@ tests/cli/pinata/support.ts          a pinata run over the CLI harness: npm pref
 tests/cli/pinata/install.test.ts     pinata install
 tests/cli/pinata/import-mcp.test.ts  pinata install's MCP import: every app, reruns, existing servers, --no-mcp-import, bad and unwritable files, refusals, modes, links, CODEX_HOME, sandbox-writable sources, printed text
 tests/cli/pinata/git-settings.test.ts  the git block: which global file, byte-order mark, CRLF markers, links, unwritable files, and git reading it
-tests/cli/pinata/update.test.ts      pinata update
+tests/cli/pinata/update.test.ts      pinata update: the npm path, update.command and its refusals
 tests/cli/pinata/uninstall.test.ts   pinata uninstall
 tests/cli/pinata/open-files.test.ts  the boot job plist, the sudo commands at install and uninstall, their skips, a refused or missing sudo, and the launch notice shown once
 tests/cli/pinata/no-host-pi.test.ts  the commands that run without a host pi: status, list, config, stop, restart, both uninstall forms and doctor
@@ -506,7 +507,8 @@ tests/cli/launch-sessions.test.ts    session end, the launch's own prune markers
 tests/cli/launch-write-back.test.ts  settings written back to the host at launch and at exit, with the allowlist the launch started with
 tests/cli/sweep.test.ts              the sweep of unused repositories and of the state dir, and the prune markers of an ended launch, kept with a warning when its container stays
 tests/cli/prune-sessions.test.ts     the daily session prune: every project, once a day, days 0 and invalid settings, live, sandbox and held keeps (another install's container too), the env's temp dir, a sweep error
-tests/cli/launch-wiring.test.ts      launch wiring, no leaks, and the file cache watch around pi
+tests/cli/launch-wiring.test.ts      launch wiring, no leaks, the file cache watch around pi, and the update check at launch with its failure line at exit
+tests/cli/update-check.test.ts       update.check: a valid result and its file, the failures, the strip, the group killed on timeout, the refusal and the last result by version and after a failure
 tests/cli/launch-workspace.test.ts   the workspace root bound read-write, the git dir outside it refused, a plain folder with no volume in it
 tests/cli/launch-mounts.test.ts      binds at launch (VM needs and shares, the read-only mount, refusals before the engine) and setup (order, env, failure, doctor skip)
 tests/cli/prepare.test.ts            the preparation lock (waiting line, dead holder, abort) and runSetup

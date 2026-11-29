@@ -1,5 +1,6 @@
 import {
   type AssistantEnd,
+  type Banner,
   type CommandSpec,
   type ContextFacts,
   type ContextSnapshot,
@@ -59,6 +60,7 @@ export type FakeHost = Host & {
   dispatched: string[];
   published: { channel: string; data: unknown }[];
   notices: { message: string; level?: string }[];
+  banners: Banner[];
   terminalNotices: { message: string; channel: NotifyChannel }[];
   copied: string[];
   statuses: Map<string, string | undefined>;
@@ -239,6 +241,7 @@ export const createFakeHost = (info: Partial<SessionInfo> = {}): FakeHost => {
     dispatched: [],
     published: [],
     notices: [],
+    banners: [],
     terminalNotices: [],
     copied: [],
     statuses: new Map(),
@@ -303,6 +306,7 @@ export const createFakeHost = (info: Partial<SessionInfo> = {}): FakeHost => {
       id: "main-session",
       file: undefined,
       created: false,
+      reason: "startup",
       cwd: "/tmp/pinata-test",
       agentDir: "/tmp/pinata-test/agent",
       projectTrusted: false,
@@ -320,6 +324,9 @@ export const createFakeHost = (info: Partial<SessionInfo> = {}): FakeHost => {
       },
       setNotice: (key, text) => {
         host.editorNotices.set(key, text);
+      },
+      showBanner: (banner) => {
+        host.banners.push(banner);
       },
       confirm: async (title, message) => {
         host.confirmations.push({ title, message });

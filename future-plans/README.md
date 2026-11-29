@@ -19,7 +19,7 @@ One folder per research topic. Each folder holds its research and, where one exi
 
 Dropped without a folder: the workflow engine (workflows are company skills), the code map (company business; its research sits in enterprise-workflow/company/code-exploration.md) and loading agent files from pi packages (excessive; agents are installed into the user agent dir or `.pi/agents` by script).
 
-Done or in progress elsewhere, not tracked here: whole-session isolation, which became the launcher (`launcher/`), the `verifier` and `editor` chores with complexity-based delegation, and absolute token thresholds in session-limits.
+Done or in progress elsewhere, not tracked here: whole-session isolation, which became the launcher (`launcher/`), the `verifier` and `editor` chores with complexity-based delegation, absolute token thresholds in session-limits, and the company rollout (`update.check`, `update.command`, the `update-notice` extension and `examples/company/`). Deferred from that rollout, not planned: a `pinata doctor` row for the check, `pinata --version --json`, a scriptable busy check, a declared pi compatibility range and `pinata config --check`.
 
 ## Delivery order
 

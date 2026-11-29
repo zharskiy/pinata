@@ -4,11 +4,14 @@ export type SessionHeader = { id: string; parentSession?: string };
 
 export type RunMode = "tui" | "rpc" | "print" | "json";
 
+export type StartReason = "startup" | "reload" | "new" | "resume" | "fork";
+
 export type SessionInfo = {
   id: string;
   file?: string;
   parentSession?: string;
   created: boolean;
+  reason: StartReason;
   cwd: string;
   agentDir: string;
   projectTrusted: boolean;

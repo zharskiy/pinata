@@ -55,6 +55,7 @@ import { maxFilesNotice } from "./pinata/open-files.ts";
 import { runSetup, withAgentLock, withPrepareLock } from "./prepare.ts";
 import { openSandboxProxy, reportDenials, type SandboxProxy, sandboxDenials } from "./sandbox-proxy.ts";
 import { sweepOrphans } from "./sweep.ts";
+import { startUpdateCheck, type UpdateCheck } from "./update-check.ts";
 import {
   assertMemoryFitsVm,
   assertVmFitsHost,
@@ -746,20 +747,44 @@ export const withSandbox = async (
   }
 };
 
-const startPi = (deps: CliDeps, context: LaunchContext, sandbox: Sandbox, piArgs: string[]) => {
-  writeNotices(deps, sandbox.forwarded.notices);
+const startPi = (
+  deps: CliDeps,
+  context: LaunchContext,
+  sandbox: Sandbox,
+  piArgs: string[],
+  check: UpdateCheck,
+  failure: string | undefined,
+) => {
+  const seen =
+    writeBackTableOf(context.effective.config.writeBack)["pi-update-notice.json"]?.changelogSeen !==
+    undefined;
+
+  writeNotices(
+    deps,
+    failure === undefined ? sandbox.forwarded.notices : [...sandbox.forwarded.notices, failure],
+  );
 
   return runPi({
     backend: sandbox.backend,
     containerId: sandbox.containerId,
     piArgs,
-    env: sandbox.forwarded.env,
+    env: { ...sandbox.forwarded.env, PINATA_SESSION_NOTICE: check.notice(seen) },
     launchId: sandbox.launch.launchId,
     workspace: context.workspace,
     terminal: deps.terminal,
     signals: deps.signals,
     clipboard: hostClipboard(deps, context, sandbox.spec.mounts),
   });
+};
+
+const endCheck = (deps: CliDeps, check: UpdateCheck, shown: string | undefined) => {
+  const failure = check.failure();
+
+  check.stop();
+
+  if (shown === undefined && failure !== undefined) {
+    writeNotices(deps, [failure]);
+  }
 };
 
 export const launch = async (args: string[], deps: CliDeps) => {
@@ -771,19 +796,45 @@ export const launch = async (args: string[], deps: CliDeps) => {
 
     checkHostRoot(deps, context);
 
-    return runHostPi(deps, context, pi, piArgs);
+    const check = await startUpdateCheck(deps, context, pi);
+    const shown = check.failure();
+
+    try {
+      writeNotices(
+        deps,
+        [shown].filter((line) => line !== undefined),
+      );
+
+      return await runHostPi(deps, context, pi, piArgs, { PINATA_SESSION_NOTICE: check.notice(true) });
+    } finally {
+      endCheck(deps, check, shown);
+    }
   }
 
   const { context, backend } = await openContext(deps, "sandbox");
+  const check = await startUpdateCheck(deps, context, pi);
+  let shown: string | undefined;
 
-  await writeOnce(
-    deps,
-    context.stateDir,
-    (await maxFilesNotice(deps)).map((notice) => `pinata: ${notice}`),
-  );
+  try {
+    await writeOnce(
+      deps,
+      context.stateDir,
+      (await maxFilesNotice(deps)).map((notice) => `pinata: ${notice}`),
+    );
 
-  return withSandbox(deps, context, backend, pi, (sandbox) => startPi(deps, context, sandbox, piArgs), {
-    writeBack: true,
-    piArgs,
-  });
+    return await withSandbox(
+      deps,
+      context,
+      backend,
+      pi,
+      (sandbox) => {
+        shown = check.failure();
+
+        return startPi(deps, context, sandbox, piArgs, check, shown);
+      },
+      { writeBack: true, piArgs },
+    );
+  } finally {
+    endCheck(deps, check, shown);
+  }
 };

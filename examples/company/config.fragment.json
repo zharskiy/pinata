@@ -1,0 +1,5 @@
+{
+  "egress": {
+    "allow": ["registry.npmjs.org", "registry.acme.example", "git.acme.example"]
+  }
+}

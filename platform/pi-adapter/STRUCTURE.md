@@ -2,13 +2,13 @@
 
 - `index.ts`: the public surface; contract types, `createPiExtension`, `settleWithin`, `resolveModel`, `textMetrics`, the row geometry.
 - `types/host-capabilities.ts`: `Host` = `ToolHost & PromptHost & LifecycleHost & MessagingHost & EntryHost & SessionHost & { ui }`.
-- `types/host-ui.ts`: `HostUi` = `NoticeUi & ClipboardUi & OverlayUi & WidgetUi & EditorUi & KeysUi & { style }`, `NotifyChannel`.
+- `types/host-ui.ts`: `HostUi` = `NoticeUi & ClipboardUi & OverlayUi & WidgetUi & EditorUi & KeysUi & { style }`, `NotifyChannel`, `Banner`.
 - `types/theme.ts`: `ThemeToken` (`PaintToken`, `StatusToken`, `ThinkingToken`, `MessageToken`), `BgToken`, `ThemeLike`.
 - `types/keys.ts`: `KeyPress` (with `shortcut`), `KeyName` (`NavigationKey`, `EditKey`, `AppKey`, `"other"`).
 - `types/model.ts`: `THINKING_LEVELS`, `ThinkingLevel`, `isThinkingLevel`, `modelRefOf` (a model's `provider/id` ref, the one place it is built) and its inverse `splitModelRef`, `modelChoiceOf` (a model's ref, window and price, for pi's models and catalogue entries alike), `splitModelRequest`, model choice and resolution types.
 - `types/runtime.ts`: `AgentRuntime`, `ChildSession`, `ChildEvent`, `SpawnSpec`, `StopReason`, `MessageDelivery`.
 - `types/tools.ts`: `ToolSpec`, `ToolResult`, `ToolRenderState`, `ToolCallView`, `ToolRow(s)`, `RowLines`.
-- `types/session.ts`: `SessionInfo`, `SessionControl` (`NewSessionOptions` with the `fill` thunk returning a `SessionFill`: the seed, optional follow-ups and editor text), `RunMode`, `ShutdownReason`, `Phase`, `AssistantEnd` (tool calls and whether the run ends with the message), `UserInput` (what `onInput` passes), dialog and idle events.
+- `types/session.ts`: `SessionInfo` (with its `StartReason`), `SessionControl` (`NewSessionOptions` with the `fill` thunk returning a `SessionFill`: the seed, optional follow-ups and editor text), `RunMode`, `ShutdownReason`, `Phase`, `AssistantEnd` (tool calls and whether the run ends with the message), `UserInput` (what `onInput` passes), dialog and idle events.
 - `types/context.ts`: `ContextSnapshot`, `ContextFacts` and its sections, tools and messages; `PromptTokens`.
 - `types/usage.ts`: `UsageTotals`, `emptyUsage`, `addUsage`.
 - `types/view.ts`: view components, overlay and form APIs, transcript and scroll panes, editor frame, footer and entry renderers (`EntryRender`, `EntryOptions`).
@@ -40,6 +40,7 @@
 - `ui/key-layout.ts`: `qwertyTwin`, the Russian letters and the Ukrainian `і`, `ї`, `є` and Belarusian `ў` mapped to the QWERTY keys they sit on.
 - `ui/footer.ts`: the custom footer and its live context, model and thinking getters.
 - `ui/notices.ts`: `HostUi.setNotice`; one-line notices between the editor and the footer.
+- `ui/banner.ts`: `HostUi.showBanner`; a bordered block in the chat, drawn like pi's own update notice.
 - `ui/thinking-label.ts`: the hidden thinking label: composed hint, record on `globalThis`, OSC 133 prefix.
 - `ui/working-message.ts`: the working message and its visibility.
 - `ui/theme-bridge.ts`: `themeLike` (role tokens to pi colours, background tokens to pi's diff and user message backgrounds), `textMetrics` (width, truncate, wrap), `fitLines`.
@@ -81,6 +82,7 @@
 - `tests/overlay.test.ts`: `ui/overlay.ts`.
 - `tests/key-events.test.ts`: `ui/key-events.ts` and `ui/key-layout.ts`.
 - `tests/footer.test.ts`: `ui/footer.ts` and `ui/notices.ts`.
+- `tests/banner.test.ts`: `ui/banner.ts`.
 - `tests/theme-bridge.test.ts`: `ui/theme-bridge.ts`.
 - `tests/rules.test.ts`: `ui/rules.ts`.
 - `tests/working-message.test.ts`: `ui/working-message.ts`.

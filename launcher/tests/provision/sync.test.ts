@@ -253,6 +253,7 @@ describe("syncVolumeFiles write-back", () => {
       "pi-notifications.json": {},
       "pi-session-limits.json": {},
       "pi-prune.json": {},
+      "pi-update-notice.json": {},
     });
   });
 
@@ -536,6 +537,7 @@ describe("syncVolumeFiles write-back", () => {
       "pi-notifications.json",
       "pi-session-limits.json",
       "pi-prune.json",
+      "pi-update-notice.json",
     ]);
 
     await env.writeVolume("settings.json", { theme: "b" });

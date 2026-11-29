@@ -113,6 +113,11 @@ export interface ServiceEntry {
   ports?: number[];
 }
 
+interface UpdateConfig {
+  check?: string[];
+  command?: string[];
+}
+
 export interface SandboxConfig {
   image: ImageConfig;
   credentials: CredentialsConfig;
@@ -128,6 +133,7 @@ export interface SandboxConfig {
   writeBack: WriteBackConfig;
   setup: string[][];
   services: ServiceEntry[];
+  update: UpdateConfig;
 }
 
 export interface UserConfig {
@@ -148,6 +154,7 @@ export interface UserConfig {
   writeBack?: Partial<WriteBackConfig>;
   setup?: string[][];
   services?: ServiceEntry[];
+  update?: UpdateConfig;
 }
 
 export interface EffectiveConfig {

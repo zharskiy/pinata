@@ -259,6 +259,8 @@ const port: Spec = { type: "number", exclusiveMinimum: 0, maximum: MAX_PORT, int
 
 const flag: Spec = { type: "boolean" };
 
+const ARGV: Spec = { type: "array", items: text(withoutNul), check: command };
+
 const SECRET_REF: Spec = {
   type: "keyed",
   variants: {
@@ -686,7 +688,7 @@ const SERVICE: ObjectSpec = {
     {
       name: text(serviceName),
       image: text(nonEmpty),
-      command: { type: "array", items: text(withoutNul), check: command },
+      command: ARGV,
       user: text(serviceUser),
       env: { type: "map", key: variable, value: text(withoutNul) },
       volumes: {
@@ -696,7 +698,7 @@ const SERVICE: ObjectSpec = {
       tmpfs: namedList(servicePath),
       ready: shape(
         {
-          command: { type: "array", items: text(withoutNul), check: command },
+          command: ARGV,
           timeoutSeconds: wholeWithin(1, MAX_READY_SECONDS),
         },
         ["command"],
@@ -808,8 +810,9 @@ const CONFIG_SPEC: ObjectSpec = {
     sessions: shape({ host: flag }),
     terminal: shape({ clipboard: flag }),
     writeBack: WRITE_BACK,
-    setup: { type: "array", items: { type: "array", items: text(withoutNul), check: command } },
+    setup: { type: "array", items: ARGV },
     services: { type: "array", items: SERVICE, check: servicesCheck },
+    update: shape({ check: ARGV, command: ARGV }),
   },
 };
 

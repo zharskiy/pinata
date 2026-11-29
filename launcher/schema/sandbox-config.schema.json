@@ -505,6 +505,25 @@
       },
       "description": "Commands run in the sandbox container, in order, at every launch, after the container starts and before pi, as the sandbox user with pi's environment, in the repository folder, with no input. A command that exits non-zero stops the launch."
     },
+    "update": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A company's update programs, run on the host. Each is one argv without a shell; pinata refuses one whose absolute items lie in a folder a sandbox can write.",
+      "properties": {
+        "check": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "pattern": "^[^\\u0000]*$" },
+          "description": "Run in the background at every interactive launch, from the home folder, for at most 30 seconds. It prints one JSON object with status current, available or required, an optional message and an optional changelog { id, markdown, title }; the session shows it as a block."
+        },
+        "command": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "pattern": "^[^\\u0000]*$" },
+          "description": "The program pinata update runs instead of the npm install, as an argv, in the home folder. Its first item should be an absolute path outside every folder a sandbox can write."
+        }
+      }
+    },
     "services": {
       "type": "array",
       "items": {
@@ -664,6 +683,7 @@
                     "PINATA_LAUNCH_ID",
                     "PINATA_SERVICE_PORTS",
                     "PINATA_SERVICES_HOST",
+                    "PINATA_SESSION_NOTICE",
                     "PINATA_STATUS",
                     "PI_SKIP_VERSION_CHECK",
                     "PI_TELEMETRY",
@@ -713,6 +733,7 @@
                     "PINATA_LAUNCH_ID",
                     "PINATA_SERVICE_PORTS",
                     "PINATA_SERVICES_HOST",
+                    "PINATA_SESSION_NOTICE",
                     "PINATA_STATUS",
                     "PI_SKIP_VERSION_CHECK",
                     "PI_TELEMETRY",
@@ -881,7 +902,8 @@
               "pi-style.json",
               "pi-notifications.json",
               "pi-session-limits.json",
-              "pi-prune.json"
+              "pi-prune.json",
+              "pi-update-notice.json"
             ]
           },
           "additionalProperties": {

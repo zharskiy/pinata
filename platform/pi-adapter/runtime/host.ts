@@ -32,9 +32,11 @@ import type {
   SessionFill,
   SessionInfo,
   ShutdownReason,
+  StartReason,
   UserInput,
 } from "../types/session.ts";
 import type { AnyToolSpec, ToolSpec } from "../types/tools.ts";
+import { createBanner } from "../ui/banner.ts";
 import { createThinkingLabelUi, createUi } from "../ui/create-ui.ts";
 import { footerHost } from "../ui/footer.ts";
 import { createNotices, syncNotices } from "../ui/notices.ts";
@@ -59,11 +61,12 @@ const onSubscription = ({ model, modelRegistry }: ExtensionContext) =>
   modelRegistry.isUsingOAuth(model) &&
   modelRegistry.getProvider(model.provider)?.auth.oauth?.isSubscription === true;
 
-const sessionInfo = (ctx: ExtensionContext, created: boolean): SessionInfo => ({
+const sessionInfo = (ctx: ExtensionContext, reason: StartReason): SessionInfo => ({
   id: ctx.sessionManager.getSessionId(),
   file: ctx.sessionManager.getSessionFile(),
   parentSession: ctx.sessionManager.getHeader()?.parentSession,
-  created,
+  created: reason === "new" || reason === "fork",
+  reason,
   cwd: ctx.cwd,
   agentDir: getAgentDir(),
   projectTrusted: ctx.isProjectTrusted(),
@@ -173,11 +176,12 @@ export const createPiHost = (pi: ExtensionAPI, state: HostState): Host => {
   let heldTimer: ReturnType<typeof setTimeout> | undefined;
   const editor = createEditorHooks(() => tuiContext(state));
   const notices = createNotices(state);
+  const banner = createBanner(pi, state);
   const sections = new Map<string, string>();
   const toolRows = toolRowsHost(pi);
   const entries = entryHost(pi);
   const thinkingLabel = createThinkingLabelUi(() => tuiContext(state));
-  let created = false;
+  let reason: StartReason = "startup";
   let previousTui: ReturnType<typeof captureTui>;
   let currentModel: string | undefined;
 
@@ -320,10 +324,10 @@ export const createPiHost = (pi: ExtensionAPI, state: HostState): Host => {
       recordPad(pi.getSettings().outputPad === 0 ? 0 : 1);
     }
 
-    created = event.reason === "new" || event.reason === "fork";
+    reason = event.reason;
     currentModel = modelRef(ctx.model);
 
-    const info = sessionInfo(ctx, created);
+    const info = sessionInfo(ctx, reason);
 
     startHandlers.forEach((handler) => {
       handler(info);
@@ -606,7 +610,10 @@ export const createPiHost = (pi: ExtensionAPI, state: HostState): Host => {
       .map((entry) => entry.data as T);
 
   return {
-    ui: createUi(state, process.stdout, process.env, editor, notices, thinkingLabel),
+    ui: {
+      ...createUi(state, process.stdout, process.env, editor, notices, thinkingLabel),
+      showBanner: banner.show,
+    },
     registerTool,
     registerCommand,
     setMainPrompt: (text) => {
@@ -666,7 +673,7 @@ export const createPiHost = (pi: ExtensionAPI, state: HostState): Host => {
     readEntries,
     sessionUsage: (file) => sumUsage(entriesOf(file)),
     sessionId: readSessionId,
-    session: () => sessionInfo(liveCtx(state), created),
+    session: () => sessionInfo(liveCtx(state), reason),
     onAgentStart: (handler) => {
       agentStartHandlers.push(handler);
     },

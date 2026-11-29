@@ -16,6 +16,7 @@ import {
 const info = (patch: Partial<SessionInfo>): SessionInfo => ({
   id: "s1",
   created: false,
+  reason: "startup",
   cwd: "/project",
   agentDir: "/agent",
   projectTrusted: false,

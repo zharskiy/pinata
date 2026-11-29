@@ -24,6 +24,7 @@ describe("the writeBack key", () => {
       "pi-notifications.json",
       "pi-session-limits.json",
       "pi-prune.json",
+      "pi-update-notice.json",
     ]);
   });
 
