@@ -388,17 +388,17 @@ describe("pi adapter", () => {
     expect(seen).toEqual(["/sessions/p.jsonl", undefined]);
   });
 
-  it("marks a session created only when pi starts it by new or fork", async () => {
+  it("marks a session created only when pi starts it by new or fork, and keeps pi's reason", async () => {
     const { pi, fire } = fakePi();
     const host = createPiHost(pi, { tools: new Map() });
-    const seen: [boolean, boolean][] = [];
+    const seen: [boolean, boolean, string][] = [];
     const withHeader = (parentSession?: string) => {
       const ctx = fakeCtx("tui");
 
       return { ...ctx, sessionManager: { ...ctx.sessionManager, getHeader: () => ({ parentSession }) } };
     };
 
-    host.onSessionStart((info) => seen.push([info.created, host.session().created]));
+    host.onSessionStart((info) => seen.push([info.created, host.session().created, info.reason]));
 
     await fire("session_start", withHeader("/sessions/forked.jsonl"), { reason: "fork" });
     await fire("session_start", withHeader("/sessions/handoff.jsonl"), { reason: "new" });
@@ -408,12 +408,12 @@ describe("pi adapter", () => {
     await fire("session_start", withHeader("/sessions/old.jsonl"), { reason: "reload" });
 
     expect(seen).toEqual([
-      [true, true],
-      [true, true],
-      [true, true],
-      [false, false],
-      [false, false],
-      [false, false],
+      [true, true, "fork"],
+      [true, true, "new"],
+      [true, true, "new"],
+      [false, false, "resume"],
+      [false, false, "startup"],
+      [false, false, "reload"],
     ]);
   });
 
@@ -1080,7 +1080,7 @@ describe("pi adapter", () => {
 
     host.registerEntryRenderer("x:entry", () => ["line"]);
 
-    expect(renderers).toEqual(["pi-adapter:previous-session", "x:entry"]);
+    expect(renderers).toEqual(["pi-adapter:banner", "pi-adapter:previous-session", "x:entry"]);
   });
 
   it("runs shutdown handlers one after another in registration order", async () => {

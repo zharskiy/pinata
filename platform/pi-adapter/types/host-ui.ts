@@ -11,12 +11,15 @@ import type {
 
 export type NotifyChannel = "auto" | "bell";
 
+export type Banner = { tone: "warning" | "plain"; title: string; markdown?: string };
+
 export type NoticeUi = {
   notify(message: string, level?: "info" | "warning" | "error"): void;
   setStatus(key: string, text: string | undefined): void;
   setNotice(key: string, text: string | undefined): void;
   confirm(title: string, message: string): Promise<boolean>;
   terminalNotify(message: string, channel: NotifyChannel): void;
+  showBanner(banner: Banner): void;
 };
 
 export type ClipboardUi = {

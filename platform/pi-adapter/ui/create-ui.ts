@@ -116,7 +116,7 @@ export const createUi = (
   editor: EditorHooks,
   notices: Notices,
   thinkingLabel: ThinkingLabelUi = createThinkingLabelUi(() => tuiContext(state)),
-): HostUi => {
+): Omit<HostUi, "showBanner"> => {
   const widgetTuis = new Map<string, TUI>();
   let lastTui: TUI | undefined;
 
