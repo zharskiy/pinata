@@ -11,7 +11,7 @@ pinata/
 │   └── extension-manager/   createManagedExtension, plugins, bus, settings
 ├── common/              pi-free code shared by extensions and the launcher: mcp-migrate/ (MCP readers and converters of Claude Code, Cursor and Codex, used by /mcp-import and pinata install)
 ├── extensions/<name>/   15 extensions: index.ts api/ core/ ui/ tests/ (prompts/ agents/)
-├── skills/              the shipped skills: pinata/SKILL.md (points pi at these docs), pinata-code-style/SKILL.md (granted to the implementer agent)
+├── skills/              the shipped skills: pinata/self-description/SKILL.md (points pi at these docs), pinata/code-style/SKILL.md (granted to the implementer agent)
 ├── launcher/            the standalone `pinata` command and its `pi` link (the `pinata` bin): bin/ cli/ config/ workspace/ backend/ container/ image/ proxy/ grants/ hostpi/ provision/ shared/ examples/ schema/ tests/
 ├── test/
 │   ├── architecture.test.ts
@@ -38,7 +38,7 @@ pinata/
 - [test/evals/](test/evals/README.md): `subagents/<subject>/` with `*-cases.ts` and `*.eval.ts`, shared helpers in `subagents/support/` and their tests in `subagents/tests/`; results go to the gitignored `test/evals/.results/`.
 - `test/architecture.test.ts`: the structure rules Biome cannot express.
 - `test/docs-sync.test.ts`: the rule that changes to extension code or to code under `launcher/` come with doc changes.
-- `test/pinata-skill.test.ts`: the `pinata` skill's description parses, names every extension, and its doc paths exist.
+- `test/pinata-skill.test.ts`: the `pinata-self-description` skill's description parses, names every extension, and its doc paths exist.
 
 ## Config files
 
@@ -56,5 +56,5 @@ pinata/
 
 ## Published vs development-only
 
-- Published (`files` in `package.json`): `common/`, `launcher/` (with the built `launcher/dist/`, without `bin/pi-dev.js`, `bin/pinata-dev.js` and `tsconfig.build.json`), `platform/` (`pi-adapter/`, `extension-manager/`, `ui-kit/`, `shared/`), `skills/`, each extension's `index.ts`, `api/`, `core/`, `ui/`, `prompts/`, `README.md`, `ARCHITECTURE.md` and `STRUCTURE.md` (the root `ARCHITECTURE.md` and `STRUCTURE.md` entries match in every shipped folder, so the `pinata` skill's links resolve in an install) and the subagents `agents/` (the shipped agent files, which name each agent's `model` and a `limit` of at most 200000; the implementer's differs from the other leads'), plus the root `README.md`, `LICENSE`, `ARCHITECTURE.md`, `STRUCTURE.md` and `AGENTS.md`; every `tests/` folder is excluded.
+- Published (`files` in `package.json`): `common/`, `launcher/` (with the built `launcher/dist/`, without `bin/pi-dev.js`, `bin/pinata-dev.js` and `tsconfig.build.json`), `platform/` (`pi-adapter/`, `extension-manager/`, `ui-kit/`, `shared/`), `skills/`, each extension's `index.ts`, `api/`, `core/`, `ui/`, `prompts/`, `README.md`, `ARCHITECTURE.md` and `STRUCTURE.md` (the root `ARCHITECTURE.md` and `STRUCTURE.md` entries match in every shipped folder, so the `pinata-self-description` skill's links resolve in an install) and the subagents `agents/` (the shipped agent files, which name each agent's `model` and a `limit` of at most 200000; the implementer's differs from the other leads'), plus the root `README.md`, `LICENSE`, `ARCHITECTURE.md`, `STRUCTURE.md` and `AGENTS.md`; every `tests/` folder is excluded.
 - Development-only: `test/` (with `test/framework/` and `test/evals/`), every `tests/`, `future-plans/`, `.github/` and the config files.
