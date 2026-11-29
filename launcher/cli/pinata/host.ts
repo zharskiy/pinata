@@ -32,10 +32,14 @@ export const hostPiQuietly = async (deps: CliDeps, args: string[]) => {
 
 const COLIMA = { pending: "Installing colima", done: "Installed colima", failed: "Could not install colima" };
 
-export const preflight = async (deps: CliDeps, steps: Steps) => {
+export const refuseRoot = () => {
   if (process.getuid?.() === 0) {
     throw new LauncherError("run pinata as your own user, not as root or with sudo");
   }
+};
+
+export const preflight = async (deps: CliDeps, steps: Steps) => {
+  refuseRoot();
 
   if (isOlderVersion(process.versions.node, "22.19.0")) {
     throw new LauncherError(`node ${process.versions.node} is too old, install Node 22.19.0 or newer`);

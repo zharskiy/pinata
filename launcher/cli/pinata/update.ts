@@ -1,13 +1,27 @@
 import { join } from "node:path";
+import { loadEffectiveConfig } from "../../config/index.ts";
 import { LauncherError } from "../../shared/index.ts";
 import type { CliDeps } from "../deps.ts";
-import { requireJobPi } from "../host-pi.ts";
+import { refuseSandboxWritable, requireJobPi } from "../host-pi.ts";
 import { runQuietly, stepsOf } from "../steps.ts";
-import { isCheckout, PACKAGE, preflight, refuseBusy } from "./host.ts";
+import { isCheckout, PACKAGE, preflight, refuseBusy, refuseRoot } from "./host.ts";
 
 export const update = async (deps: CliDeps, packageDir: string) => {
   if (await isCheckout(deps, packageDir)) {
     throw new LauncherError("this is a checkout: git pull, then pinata install");
+  }
+
+  const effective = await loadEffectiveConfig({ env: deps.env, home: deps.home });
+  const argv = effective.config.update.command;
+
+  if (argv !== undefined) {
+    refuseRoot();
+
+    await refuseBusy(deps);
+
+    await refuseSandboxWritable(deps, effective.config, "update.command", argv);
+
+    return deps.runner.spawnInteractive(argv[0] ?? "", argv.slice(1), { cwd: deps.home });
   }
 
   await requireJobPi(deps, "update");

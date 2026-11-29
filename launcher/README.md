@@ -47,7 +47,7 @@ Pinata never installs, updates or removes pi. Without a host pi, `pinata install
 
 Run again, `pinata install` changes nothing. Open a new terminal afterwards.
 
-To update, run `pinata update`: it runs `npm install -g --legacy-peer-deps @zharskiy/pinata@latest`, then the new copy's `pinata install --yes --no-mcp-import`, so an update imports no MCP servers (an update from a pinata older than the import runs it once). For another version, run that npm command with the version, then `pinata install`. A bare `pi update` moves an npm pi to the latest version. Pi in the sandbox follows the host pi.
+To update, run `pinata update`: unless `update.command` is set, which `pinata update` then runs instead, it runs `npm install -g --legacy-peer-deps @zharskiy/pinata@latest`, then the new copy's `pinata install --yes --no-mcp-import`, so an update imports no MCP servers (an update from a pinata older than the import runs it once). For another version, run that npm command with the version, then `pinata install`. A bare `pi update` moves an npm pi to the latest version. Pi in the sandbox follows the host pi.
 
 To change the folder or the VM size later, run `pinata init` again. It plans the same VM shares as a launch, the folders of `mounts.binds` included.
 
@@ -260,7 +260,7 @@ Inside, `PINATA_STATUS` names a JSON file that tells the agent what the sandbox 
 
 ## Rolling out to a team
 
-[examples/company/](../examples/company/README.md) is a starting point for a company's own repo: one file of pinned pinata and pi versions, a script that installs and updates every machine from it, one that uninstalls, and a merge of the company's config keys into each user's file. `PINATA_USER_CONFIG=<file> pinata config` checks a merged file before it replaces the real one. Until the update hooks land, `pinata update` installs `@latest`, so the team updates with the example's `update.sh`. Its [`update.check`](CONFIGURATION.md#update) tells each developer at launch when the team moved to new versions, and the update-notice extension shows it in the session with the team changelog.
+[examples/company/](../examples/company/README.md) is a starting point for a company's own repo: one file of pinned pinata and pi versions, a script that installs and updates every machine from it, one that uninstalls, and a merge of the company's config keys into each user's file. `PINATA_USER_CONFIG=<file> pinata config` checks a merged file before it replaces the real one. Without `update.command`, `pinata update` installs `@latest`; set [`update.command`](CONFIGURATION.md#update) to the example's `update.sh` and `pinata update` runs it instead. Its [`update.check`](CONFIGURATION.md#update) tells each developer at launch when the team moved to new versions, and the update-notice extension shows it in the session with the team changelog.
 
 ## Troubleshooting
 

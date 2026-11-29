@@ -520,7 +520,7 @@
           "type": "array",
           "minItems": 1,
           "items": { "type": "string", "pattern": "^[^\\u0000]*$" },
-          "description": "Reserved for pinata update, which does not run it yet."
+          "description": "The program pinata update runs instead of the npm install, as an argv, in the home folder. Its first item should be an absolute path outside every folder a sandbox can write."
         }
       }
     },

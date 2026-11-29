@@ -81,7 +81,7 @@ The file applies to every pi you start in the sandbox, in every folder. There ar
 | `sessions.host` | Keep sessions in host pi's own session folder. Off, they stay in the one pi folder every folder's sandbox shares, and `pinata restart` deletes them with it, without asking. | `true` |
 | `terminal.clipboard` | On a Mac, put what pi inside copies (OSC 52) on the clipboard with `pbcopy`, copy a pasted image path into the sandbox, and paste a clipboard PNG or a single copied image file on Ctrl+V. | `true` |
 | `update.check` | A program run on the host at each interactive launch that tells pi whether an update is available or required ([below](#update)). | none |
-| `update.command` | Reserved for `pinata update`; it does not run yet. | none |
+| `update.command` | A program `pinata update` runs instead of its npm install ([below](#update)). | none |
 | `workspaceRoot` | The folder that holds your projects: pi starts only inside it, and, with the bind sources, it is the only project folder the VM shares ([below](#workspace-root)); set by `pinata init`. Required to launch. | not set: pi does not start |
 
 The sections below explain each group.
@@ -707,7 +707,7 @@ Pinata saves the last valid answer in `<state>/update/last-check.json`. When the
 
 A check that fails before pi starts prints `update.check failed: <reason> (run it by hand to see why)`, where the reason is `exit <n>`, `invalid output`, `timed out` or `not started`. Pi starts either way.
 
-`update.command` is checked like `update.check` but not run yet.
+`update.command` replaces what `pinata update` does. With it set, `pinata update` runs that argv from the home folder on your terminal, instead of the npm install and the new `pinata install`, and exits with its code. The command does the whole update, so it installs pinata (and pi, which pinata never installs itself) as the company wants, and runs `pinata install` itself. Its first item should be an absolute path outside every folder a sandbox can write: `pinata update` refuses an absolute item inside one, like `update.check` (`update.command: <item> is inside <root>, which a sandbox can write`), and also refuses in a checkout, as root, with a broken config and while a sandbox runs. It does not require a host pi.
 
 ## Sharing one config across a team
 
