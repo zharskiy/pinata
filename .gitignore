@@ -1,7 +1,6 @@
 node_modules
 .DS_Store
 .claude/*
-!.claude/skills/
 test/evals/.results/
 docs/
 launcher/dist/
