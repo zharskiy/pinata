@@ -11,6 +11,7 @@ pinata/
 │   └── extension-manager/   createManagedExtension, plugins, bus, settings
 ├── common/              pi-free code shared by extensions and the launcher: mcp-migrate/ (MCP readers and converters of Claude Code, Cursor and Codex, used by /mcp-import and pinata install)
 ├── extensions/<name>/   15 extensions: index.ts api/ core/ ui/ tests/ (prompts/ agents/)
+├── examples/company/    a team's internal repo of install, update and uninstall scripts for rolling pinata out, shipped as an example
 ├── skills/              the shipped skills: pinata/SKILL.md (points pi at these docs), pinata-code-style/SKILL.md (granted to the implementer agent)
 ├── launcher/            the standalone `pinata` command and its `pi` link (the `pinata` bin): bin/ cli/ config/ workspace/ backend/ container/ image/ proxy/ grants/ hostpi/ provision/ shared/ examples/ schema/ tests/
 ├── test/

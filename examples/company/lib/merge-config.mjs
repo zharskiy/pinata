@@ -1,5 +1,14 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { dirname } from "node:path";
 
@@ -7,11 +16,17 @@ const isObject = (value) => typeof value === "object" && value !== null && !Arra
 
 const readJson = (path, fallback) => (existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : fallback);
 
-const identity = (item) => (isObject(item) && typeof item.id === "string" ? `id:${item.id}` : JSON.stringify(item));
+const identity = (item) =>
+  isObject(item) && typeof item.id === "string" ? `id:${item.id}` : JSON.stringify(item);
 
 const merge = (user, company, key) => {
   if (key !== "update" && isObject(user) && isObject(company)) {
-    return Object.keys(company).reduce((merged, name) => ({ ...merged, [name]: merge(user[name], company[name], name) }), user);
+    return {
+      ...user,
+      ...Object.fromEntries(
+        Object.keys(company).map((name) => [name, merge(user[name], company[name], name)]),
+      ),
+    };
   }
 
   if (Array.isArray(user) && Array.isArray(company)) {
@@ -23,7 +38,12 @@ const merge = (user, company, key) => {
 
 const withDefaults = (user, defaults) =>
   isObject(user) && isObject(defaults)
-    ? Object.keys(defaults).reduce((merged, name) => ({ ...merged, [name]: withDefaults(user[name], defaults[name]) }), user)
+    ? {
+        ...user,
+        ...Object.fromEntries(
+          Object.keys(defaults).map((name) => [name, withDefaults(user[name], defaults[name])]),
+        ),
+      }
     : (user ?? defaults);
 
 const without = (value, [head, ...rest]) => {
@@ -37,7 +57,11 @@ const without = (value, [head, ...rest]) => {
 };
 
 const filled = (path, repo, node) =>
-  JSON.parse(readFileSync(path, "utf8").replaceAll("{{repo}}", JSON.stringify(repo).slice(1, -1)).replaceAll("{{node}}", JSON.stringify(node).slice(1, -1)));
+  JSON.parse(
+    readFileSync(path, "utf8")
+      .replaceAll("{{repo}}", JSON.stringify(repo).slice(1, -1))
+      .replaceAll("{{node}}", JSON.stringify(node).slice(1, -1)),
+  );
 
 const write = (path, before, after, pinata) => {
   if (existsSync(path) && JSON.stringify(before) === JSON.stringify(after)) {
@@ -49,14 +73,26 @@ const write = (path, before, after, pinata) => {
 
   mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
 
-  writeFileSync(draft, `${JSON.stringify(after, null, 2)}\n`, { mode: existsSync(target) ? statSync(target).mode & 0o777 : 0o600 });
+  writeFileSync(draft, `${JSON.stringify(after, null, 2)}\n`, {
+    mode: existsSync(target) ? statSync(target).mode & 0o777 : 0o600,
+  });
 
-  const check = pinata === undefined ? { status: 0 } : spawnSync(pinata, ["config"], { cwd: homedir(), encoding: "utf8", env: { ...process.env, PINATA_USER_CONFIG: draft }, stdio: ["ignore", "ignore", "pipe"] });
+  const check =
+    pinata === undefined
+      ? { status: 0 }
+      : spawnSync(pinata, ["config"], {
+          cwd: homedir(),
+          encoding: "utf8",
+          env: { ...process.env, PINATA_USER_CONFIG: draft },
+          stdio: ["ignore", "ignore", "pipe"],
+        });
 
   if (check.status !== 0) {
     rmSync(draft, { force: true });
 
-    throw new Error(`pinata rejects the merged config, so ${target} is unchanged:\n${(check.stderr ?? String(check.error)).replaceAll(draft, target)}`);
+    throw new Error(
+      `pinata rejects the merged config, so ${target} is unchanged:\n${(check.stderr ?? String(check.error)).replaceAll(draft, target)}`,
+    );
   }
 
   renameSync(draft, target);
@@ -79,7 +115,9 @@ const [action, ...args] = process.argv.slice(2);
 const run = { apply, defaults }[action];
 
 if (run === undefined) {
-  process.stderr.write("usage: merge-config.mjs apply <config> <fragment> <removed-keys> <repo> <node> <pinata> | defaults <settings> <fragment>\n");
+  process.stderr.write(
+    "usage: merge-config.mjs apply <config> <fragment> <removed-keys> <repo> <node> <pinata> | defaults <settings> <fragment>\n",
+  );
 
   process.exit(2);
 }

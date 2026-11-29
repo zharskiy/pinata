@@ -35,6 +35,7 @@
   },
   "files": [
     "common",
+    "examples",
     "launcher",
     "!launcher/bin/pi-dev.js",
     "!launcher/bin/pinata-dev.js",

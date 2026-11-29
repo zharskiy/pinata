@@ -258,6 +258,10 @@ Inside, `PINATA_STATUS` names a JSON file that tells the agent what the sandbox 
 
 `pinata config` shows the result. Every key, credentials and corporate proxies are in [CONFIGURATION.md](CONFIGURATION.md), and [examples/config.json](examples/config.json) is a starting point for a team's shared file.
 
+## Rolling out to a team
+
+[examples/company/](../examples/company/README.md) is a starting point for a company's own repo: one file of pinned pinata and pi versions, a script that installs and updates every machine from it, one that uninstalls, and a merge of the company's config keys into each user's file. `PINATA_USER_CONFIG=<file> pinata config` checks a merged file before it replaces the real one. Until the update hooks land, `pinata update` installs `@latest`, so the team updates with the example's `update.sh`.
+
 ## Troubleshooting
 
 Start with `pinata doctor`, which names the failing check.

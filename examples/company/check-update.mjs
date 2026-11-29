@@ -30,8 +30,15 @@ const status = differing.length === 0 ? "current" : manifest.required === true ?
 const lines = differing.map((name) => `- ${name} ${installed[name] ?? "unknown"} → ${manifest[name]}`);
 const message = [`The team is on new versions. Run \`${shown}/update.sh\`.`, "", ...lines].join("\n");
 
-const entries = readFileSync(join(repo, "CHANGELOG.md"), "utf8").split(/^(?=## )/m).filter((part) => part.startsWith("## "));
+const entries = readFileSync(join(repo, "CHANGELOG.md"), "utf8")
+  .split(/^(?=## )/m)
+  .filter((part) => part.startsWith("## "));
 const top = entries[0]?.trim();
-const changelog = top === undefined ? undefined : { id: top.split("\n")[0].slice(3).trim(), title: "Acme Changelog", markdown: top };
+const changelog =
+  top === undefined
+    ? undefined
+    : { id: top.split("\n")[0].slice(3).trim(), title: "Acme Changelog", markdown: top };
 
-process.stdout.write(`${JSON.stringify({ status, ...(status === "current" ? {} : { message }), ...(changelog && { changelog }) })}\n`);
+process.stdout.write(
+  `${JSON.stringify({ status, ...(status === "current" ? {} : { message }), ...(changelog && { changelog }) })}\n`,
+);

@@ -1,6 +1,6 @@
 # Company rollout: pinned versions, update notices and a team changelog
 
-> Status: planned. Date: 2026-11-29. Read against pinata 1.2.1 and pi 1.7.0 (`node_modules/@earendil-works/pi-coding-agent/dist/`, below "pi"). Draft consumer scripts are in [example/](example/README.md).
+> Status: planned. Date: 2026-11-29. Read against pinata 1.2.1 and pi 1.7.0 (`node_modules/@earendil-works/pi-coding-agent/dist/`, below "pi"). Draft consumer scripts are in [examples/company/](../../examples/company/README.md).
 
 ## Goal
 
@@ -167,7 +167,7 @@ Each step ships alone.
 
 | # | Step | Files | Docs and tests |
 |---|---|---|---|
-| 1 | Shipped example and docs for the pin-by-hand flow | `examples/company/` (the scripts of [example/](example/README.md)), `package.json` `files`; `launcher/README.md` ("Rolling out to a team"); `launcher/CONFIGURATION.md` (document `PINATA_USER_CONFIG=<file> pinata config` as the way to validate a file) | Docs-sync for `launcher/`: its README, ARCHITECTURE, STRUCTURE and the root ARCHITECTURE and STRUCTURE. A test that runs `bash -n` and `node --check` on the scripts. biome lints the `.mjs` and `.json`; tsc and knip do not see them. `docs:` or `feat:` |
+| 1 | Shipped example and docs for the pin-by-hand flow | `examples/company/` (the scripts of [examples/company/](../../examples/company/README.md)), `package.json` `files`; `launcher/README.md` ("Rolling out to a team"); `launcher/CONFIGURATION.md` (document `PINATA_USER_CONFIG=<file> pinata config` as the way to validate a file) | Docs-sync for `launcher/`: its README, ARCHITECTURE, STRUCTURE and the root ARCHITECTURE and STRUCTURE. A test that runs `bash -n` and `node --check` on the scripts. biome lints the `.mjs` and `.json`; tsc and knip do not see them. `docs:` or `feat:` |
 | 2 | Adapter: `SessionInfo.reason`, `showBanner` | `platform/pi-adapter/types/session.ts`, `types/host-ui.ts`, `runtime/host.ts`, new `ui/banner.ts`; conformance tests in `platform/pi-adapter/tests/` (entry not in context; drawn once at startup; a foreign nonce draws no row) | Root `ARCHITECTURE.md` (adapter surface). `feat(adapter):` |
 | 3 | `update.check`, the last result, `PINATA_SESSION_NOTICE`, `update-notice` with the changelog block | `launcher/config/` (spec, types, schema, key parity), new `launcher/cli/update-check.ts` (guard, spawn, group kill, parse, strip, `last-check.json`), `launcher/cli/launch.ts` (start, `finally`, the read in `startPi`), `launcher/cli/host-pi.ts` (`env` on `runHostPi`), `launcher/shared/state-layout.ts`, `launcher/shared/pi-env.ts`, `launcher/shared/write-back-table.ts`; `extensions/update-notice/`; the count of 16 (2.6) | Docs-sync for `launcher/` and `extensions/update-notice/`. `CONFIGURATION.md` for the key. `THREAT-MODEL.md`: a key that runs a program on the host at every interactive launch, refused inside `sandboxWriteRoots` but blind to what it sources; the variable readable by every child of pi; control characters stripped. "Files written" row for `last-check.json`, and `pinata restart`'s kept list. `feat(launcher):` |
 | 4 | `update.command` | `launcher/config/`, `launcher/cli/pinata/update.ts`, `launcher/cli/pinata/host.ts` (`refuseRoot`) | Docs-sync for `launcher/`; `launcher/README.md:50`; `THREAT-MODEL.md` row under the same guard. `feat(launcher):` |
@@ -176,7 +176,7 @@ Step 3 needs step 2; they can land in one PR.
 
 ## 5. The example
 
-[example/](example/README.md) is laid out as the company's internal repo. When shipped it moves to a root `examples/company/`, outside the launcher's fixed folder graph (`test/architecture.test.ts`) and its Files-written rule.
+[examples/company/](../../examples/company/README.md) is laid out as the company's internal repo. It sits in a root `examples/` folder, outside the launcher's fixed folder graph (`test/architecture.test.ts`) and its Files-written rule.
 
 | File | What it is | Needs |
 |---|---|---|
