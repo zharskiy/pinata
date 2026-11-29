@@ -1,24 +1,23 @@
 # Acme pinata
 
-The company's internal repo for rolling out pinata: one manifest of versions, one script that installs and updates, and one that uninstalls. A draft for [../README.md](../README.md); only `lib/merge-config.mjs` and `check-update.mjs` have been run, on temp files; the shell scripts have not.
+The company's internal repo for rolling out pinata: one manifest of versions, one script that installs and updates, one that uninstalls. A draft for [../README.md](../README.md).
 
-**What works with today's pinata:** `versions.json`, `install.sh`, `update.sh`, `uninstall.sh`, `config.fragment.json` without its `update` key, `settings.fragment.json` and `lib/merge-config.mjs`. **What needs the proposed `update.*` keys:** `check-update.mjs` (`update.check`), `CHANGELOG.md` as a notice (`update.changelog`), and `pinata update` running `update.sh` (`update.command`). `install.sh` writes the `update` key only when the installed pinata's config schema has it, because pinata stops the launch on an unknown key.
-
-| File | Purpose |
-|---|---|
-| `versions.json` | The team's pinata and pi versions, and the `required` floor |
-| `install.sh` | Converges the machine on the manifest; safe to rerun |
-| `update.sh` | `git pull --ff-only`, then `install.sh` |
-| `uninstall.sh` | Runs `pinata uninstall`, then removes the company's config keys; `--remove-pi` also removes the npm pi |
-| `config.fragment.json` | The company's pinata config keys; `{{repo}}` and `{{node}}` are filled in at install |
-| `settings.fragment.json` | Company defaults for pi's `settings.json`, set only where the user has no value |
-| `lib/merge-config.mjs` | Merges the fragments into, or removes the config fragment from, the user's files without `jq` |
-| `check-update.mjs` | The `update.check` program: fetches at every run (the last fetched manifest when the fetch fails), reads `versions.json` from the upstream branch, prints the envelope |
-| `CHANGELOG.md` | The team changelog for `update.changelog`, one `## [x.y.z]` heading per change, newest first |
+| File | Purpose | Needs |
+|---|---|---|
+| `versions.json` | The team's exact pinata and pi versions, and whether the update is `required` | today |
+| `install.sh` | Converges the machine on the manifest; safe to rerun | today |
+| `update.sh` | `git pull --ff-only`, then `install.sh` | today |
+| `uninstall.sh` | `pinata uninstall`, then removes a dangling `~/.local/bin/pi` link | today |
+| `config.fragment.json` | The company's pinata config keys, merged into the user's file | today |
+| `config.removed-keys.json` | Dotted config keys to delete from every user's file, for keys the pinned pinata no longer knows | today |
+| `settings.fragment.json` | Company defaults for pi's `settings.json`, set only where the user has no value | today |
+| `lib/merge-config.mjs` | `apply` for the config fragment, `defaults` for the settings fragment | today |
+| `check-update.mjs` | The `update.check` program: prints the status and the top `CHANGELOG.md` entry | plan step 3 |
+| `CHANGELOG.md` | The team changelog, newest entry first under a `## ` heading | plan step 3 |
 
 ## Where the clone lives
 
-Clone it **outside** the workspace root and outside the pi agent dir. Pinata runs this clone's scripts on the Mac (`update.check`, `update.command`), while a sandbox can write everything under the workspace root. A clone there would let a sandboxed agent change a script that the next launch runs outside the sandbox. `install.sh` refuses such a clone. Pinata's own guard would also refuse the `update.*` paths there, but it cannot see what a script sources or the clone's `.git/config`, so the clone's location is what protects you.
+Clone it **outside** the workspace root, `PINATA_ROOT` and the pi agent dir. Pinata runs this clone's scripts on the Mac, while a sandbox can write everything under the workspace root. A clone there would let a sandboxed agent change a script that the next launch runs outside the sandbox. `install.sh` refuses such a clone. Pinata's own guard refuses `update.*` paths there too, but it cannot see what a script sources or the clone's `.git/config`, so the clone's location is what protects you.
 
 ## Install
 
@@ -29,18 +28,41 @@ git clone git@git.acme.example:dev/acme-pinata.git ~/.acme-pinata
 
 What `install.sh` does, in order:
 
-1. Refuses root. Needs node, npm, git and colima, and Node 22.19 or newer.
-2. Refuses a clone under the workspace root, `PINATA_ROOT` or the agent dir.
-3. Refuses while pinata sessions run. It reads the `Launches` row of `pinata status`, which is text, not a contract; `pinata install` refuses again later.
-4. Refuses an npm prefix it cannot write (never `sudo npm`). Notes a Node change.
-5. Runs the auth placeholder.
-6. Stops when pi's managed install is present, since it would win over the pinned npm pi. With `--remove-managed-pi` it removes the install, and `~/.local/bin/pi` when that link points at the managed pi.
-7. Installs the exact pinata and pi from `versions.json`.
-8. Merges the company config. It removes a key it set before that the fragment no longer has, unless you changed its value, and it has the pinata just installed validate the result (`PINATA_USER_CONFIG=<draft> pinata config`) before it replaces your file. When pinata rejects it, your file is unchanged and the script stops with pinata's message.
-9. Runs `pinata install --yes` when the config has a `workspaceRoot` or you set `PINATA_ROOT`. Otherwise it runs `pinata install` in a terminal so pinata asks for the root, and fails without one. `pinata install` also registers pinata's extensions with the host pi: it runs `pi install npm:@zharskiy/pinata@<installed version>`, and pi replaces an older pinata entry, so the script needs no `pi install` of its own.
-10. Sets the company's pi settings where you have none, and records what is installed.
+1. Refuses a clone under the workspace root, `PINATA_ROOT` or the agent dir.
+2. Stops when `pinata status` lists running launches. This reads human text, so it is best effort; `pinata install` refuses again, but only after npm has replaced the packages.
+3. Runs the auth placeholder, `company_auth_placeholder`. Replace it with your registry or SSO login. Never commit a secret here.
+4. Stops when pi's managed install is present, since pinata would use it instead of the pinned npm pi. It prints the commands that remove it.
+5. Installs the exact pinata and pi from `versions.json` with `npm install -g`.
+6. Merges the company config (below).
+7. Runs `pinata install`, with `--yes` when the config has a `workspaceRoot` or `PINATA_ROOT` is set. Otherwise pinata asks for the root in a terminal and fails without one. `pinata install` also checks root, Node and colima, and registers pinata's extensions with pi.
+8. Sets the company's pi settings where you have none.
 
-The auth step is `company_auth_placeholder` in `install.sh`. Replace it with your registry or SSO login. Never commit a secret here.
+## The config merge
+
+`lib/merge-config.mjs apply` merges `config.fragment.json` into `<agent dir>/pinata/config.json`:
+
+- Objects merge key by key; a scalar takes the company's value.
+- Arrays are unioned. An item with an `id` (a `credentials.rules` entry) replaces the user's item with that id.
+- `update` is replaced whole.
+- Every key in `config.removed-keys.json` is deleted, whoever set it. Pinata refuses an unknown key at every launch and migrates nothing, so a key the pinned pinata dropped must go from every file. When you bump the pin, read pinata's changelog and add the keys it removed.
+- The result is written to a draft beside the config and checked with `PINATA_USER_CONFIG=<draft> pinata config` using the pinata just installed. On failure your file is unchanged and the script stops with pinata's message. On success the draft replaces the file.
+
+The script does not track which keys the company set. A key the company stops setting stays in each user's file until it is listed in `config.removed-keys.json`.
+
+Validation checks names, types and allowed values. A key that keeps its name but changes meaning passes; only pinata's changelog tells you.
+
+## The `update` block
+
+Add this to `config.fragment.json` only once the pinned pinata knows the `update` key (plan step 3 for `check`, step 4 for `command`). Before that, pinata refuses it and the merge stops.
+
+```json
+"update": {
+  "check": ["{{node}}", "{{repo}}/check-update.mjs"],
+  "command": ["/bin/bash", "{{repo}}/update.sh"]
+}
+```
+
+`{{repo}}` and `{{node}}` are filled in at install; `{{node}}` is `node -p process.execPath`, since the check runs without your shell.
 
 ## Update
 
@@ -48,25 +70,15 @@ The auth step is `company_auth_placeholder` in `install.sh`. Replace it with you
 ~/.acme-pinata/update.sh
 ```
 
-With `update.command` set, `pinata update` runs the same script.
+With `update.command` set, `pinata update` runs `update.sh` too.
 
 ## Release a new version to the team
 
-1. Change `versions.json` (and `required` when the old version must go).
-2. Add a `## [x.y.z]` entry at the top of `CHANGELOG.md`. The example uses the date, `## [2026.11.20]`. Headings must be three numbers and must grow.
-3. Merge to the default branch. Pinata starts the check in the background at every interactive launch and the check fetches each time, so a developer sees the release in the session of the first launch whose check finishes before pi starts, or else in the next session: the check that finished late is stored for the next launch. On a warm launch expect it one launch late. To make fewer network calls, throttle the fetch in `check-update.mjs`; pinata does not.
+1. Change `versions.json`; set `required` to `true` when the old versions must go.
+2. Add an entry at the top of `CHANGELOG.md` under a new `## ` heading. The heading is the entry's id: a developer sees each id once, so never reuse one.
+3. Merge to the default branch.
 
-## When pinata's config changes
-
-Pinata migrates no config keys. It reads `config.json` at every launch, and an unknown key or a value of the wrong type stops the launch with a message that names the key (`pinata: config: mounts.autoOverlays is not a known key`, `hint: fix <file>`). A release that renames or removes a key therefore breaks every config that still sets it; main already has two such changes after 1.2.1 (`mounts.autoOverlays` and `image.digest` are gone).
-
-How that reaches this repo, and how to handle it:
-
-- `config.fragment.json` lives beside `versions.json`. Change the pin and the fragment in one commit: read pinata's `CHANGELOG.md` for the new version, and rename or drop the keys the fragment sets.
-- `install.sh` installs the pinned pinata first and merges after, so the merge sees the version the developer will launch. A key the old fragment set and the new one lacks is removed, as long as the developer has not changed it. A renamed key is thus swapped on the next update.
-- Before it replaces `config.json`, the script has the new pinata validate the result. When something is still wrong, whether a company key you missed or a key of the developer's own, `config.json` stays as it was and the script stops with pinata's message. The new pinata is installed by then, so the developer's launches stop with the same message until the file is fixed. Fix the fragment, or the developer fixes their key, and run `update.sh` again.
-- `update` is written only when the installed pinata's schema has it, so a pin to an older pinata drops it instead of breaking the launch.
-- Validation checks what a launch checks: names, types and allowed values. A key that keeps its name and shape but changes meaning passes; only the changelog tells you.
+The check runs in the background at each interactive launch. A developer sees the notice in the first session whose check finishes before pi starts, else in the next one. The changelog block shows what is installed, so it appears after the developer has updated.
 
 ## Uninstall
 
@@ -74,4 +86,4 @@ How that reaches this repo, and how to handle it:
 ~/.acme-pinata/uninstall.sh
 ```
 
-It runs `pinata uninstall` first, which deletes the sandbox VM with its data, pinata's state (the stored last check result with it) and the npm pinata. Then it removes `update` and what `.state/merged.json` records the company set, the values and the array items it added, where your value still equals it (a host you listed before the company added it stays). It also removes `~/.local/bin/pi` when pinata restored a link to a managed pi that is gone. It keeps pi, its settings (company defaults included) and sessions, your own config keys, colima and Node. Delete the clone yourself.
+`pinata uninstall` refuses while sessions run. It deletes the sandbox VM with its data, pinata's state and the npm pinata. The script then removes `~/.local/bin/pi` when it is left pointing at a managed pi that is gone, because `pinata install` refuses such a link later. It keeps pi, your config, pi's settings and your sessions, and prints how to remove pi. Delete the clone yourself.

@@ -1,13 +1,5 @@
 {
   "egress": {
     "allow": ["registry.acme.example", "git.acme.example"]
-  },
-  "update": {
-    "check": {
-      "command": ["{{node}}", "{{repo}}/check-update.mjs"],
-      "timeoutSeconds": 30
-    },
-    "changelog": "{{repo}}/CHANGELOG.md",
-    "command": ["/bin/bash", "{{repo}}/update.sh"]
   }
 }
