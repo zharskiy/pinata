@@ -114,6 +114,7 @@ describe("successor chain", () => {
     const { first, current, handOff, runtime, host } = await setup({ maxChainLength: 3 });
 
     runtime.child(first.id).emit({ type: "tool_start", toolName: "grep" });
+    vi.setSystemTime(1_010_000);
 
     const second = (await handOff(first.id)) as string;
 
@@ -144,6 +145,7 @@ describe("successor chain", () => {
     expect(text.indexOf(first.handoffPath)).toBeLessThan(original);
 
     runtime.child(second).emit({ type: "tool_start", toolName: "read" });
+    vi.setSystemTime(1_025_000);
 
     const third = (await handOff(second)) as string;
 
@@ -154,6 +156,7 @@ describe("successor chain", () => {
     expect(hiddenMessageTexts(host)).toEqual([]);
 
     runtime.child(third).emit({ type: "tool_start", toolName: "read" });
+    vi.setSystemTime(1_042_000);
     runtime.child(third).finish("final answer: tokens refresh in src/auth.ts");
     await flushMicrotasks();
 
@@ -164,7 +167,7 @@ describe("successor chain", () => {
     expect(wake).toContain("finished: 1 done.");
     expect(wake).toContain(`## ${third} (scout) - done`);
     expect(wake).toContain(`Chain: ${first.id} → ${second} → ${third} (3 sessions)`);
-    expect(wake).toContain("\nDone · 0s · 3 calls\n");
+    expect(wake).toContain("\nDone · 42s · 3 calls\n");
     expect(wake).toContain("final answer: tokens refresh in src/auth.ts");
     expect(wake).not.toContain(`## ${first.id}`);
     expect(wake).not.toContain(`## ${second}`);
