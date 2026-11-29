@@ -235,7 +235,7 @@ describe("session rules", () => {
     const layout = fabricate();
     const file = layout.session("old", OLD);
     const run = layout.run("old", "scout-1", OLD);
-    const handoff = layout.handoff("old", RECENT);
+    const handoff = layout.handoff("old", OLD);
 
     layout.fallbackRun("old", "scout-2", OLD);
 
@@ -243,6 +243,16 @@ describe("session rules", () => {
     expect([file, run, handoff].map(existsSync)).toEqual([false, false, false]);
     expect(readdirSync(layout.slugDir)).toEqual([]);
     expect(readdirSync(join(layout.agentDir, "pi-subagents"))).toEqual([]);
+  });
+
+  it("removes an old session whose id a fresh handoff dir carries but keeps that dir", async () => {
+    const layout = fabricate();
+    const elsewhere = layout.sessionIn(join(layout.root, "custom"), "victim", RECENT);
+    const forged = layout.session("victim", OLD);
+    const handoff = layout.handoff("victim", RECENT);
+
+    expect(await layout.prune({ current: null })).toMatchObject({ sessions: 1, handoffs: 0 });
+    expect([elsewhere, forged, handoff].map(existsSync)).toEqual([true, false, true]);
   });
 
   it("keeps a session a live marker names and removes one whose process is gone", async () => {

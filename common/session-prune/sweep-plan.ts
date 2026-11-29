@@ -13,7 +13,7 @@ export type Scan = {
   fallbackRuns: Map<string, Run[]>;
   latestCutoff: number;
   skipped: string | undefined;
-  owned: Map<string, Sized>;
+  owned: Map<string, Aged>;
   orphanHandoffs: Aged[];
   empties: string[];
 };
@@ -60,6 +60,11 @@ export const plan = (scanned: Scan, cutoff: number, forced = false): Plan => {
 
   const keptIds = keptIdsOf(scanned.chains, cutoff, scanned.live, forced);
   const fallbacks = [...scanned.fallbackRuns].flatMap(([id, runs]) => (keptIds.has(id) ? [] : [runs]));
+  const handoffOf = (id: string) => {
+    const owned = keptIds.has(id) ? undefined : scanned.owned.get(id);
+
+    return owned && owned.touched < cutoff ? { dir: owned.dir, bytes: owned.bytes } : undefined;
+  };
 
   return {
     chains: scanned.chains
@@ -72,7 +77,7 @@ export const plan = (scanned: Scan, cutoff: number, forced = false): Plan => {
           bytes,
           foreign: chain.foreign,
           runs: staleRuns(scanned.runs.get(file) ?? [], cutoff),
-          handoff: keptIds.has(id) ? undefined : scanned.owned.get(id),
+          handoff: handoffOf(id),
         })),
       ),
     orphans: {

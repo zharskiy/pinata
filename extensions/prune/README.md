@@ -14,7 +14,7 @@ Pi keeps every session file forever, and the extensions in this package add agen
 
 ## What it removes
 
-A session is old when its file was last written before the cutoff, now minus `days` days. For an old session it removes the session file in `<agent dir>/sessions/` and then, once that file is gone, its agent runs and its handoff folder in `<OS temp dir>/pi-handoff/`.
+A session is old when its file was last written before the cutoff, now minus `days` days. For an old session it removes the session file in `<agent dir>/sessions/` and then, once that file is gone, its agent runs and its handoff folder in `<OS temp dir>/pi-handoff/` when that folder is old too; a newer one stays until it is old itself.
 
 It also removes old agent runs and handoff folders whose session file is gone, and the markers of pi processes that have ended. When it runs at session start, it also clears empty handoff folders older than a day.
 
