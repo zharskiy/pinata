@@ -1,11 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repo = dirname(fileURLToPath(import.meta.url));
-const shown = repo.startsWith(homedir()) ? `~${repo.slice(homedir().length)}` : repo;
 
 const git = (args) =>
   execFileSync("git", ["-C", repo, ...args], {
@@ -28,7 +26,7 @@ const differing = ["pinata", "pi"].filter((name) => installed[name] !== manifest
 const status = differing.length === 0 ? "current" : manifest.required === true ? "required" : "available";
 
 const lines = differing.map((name) => `- ${name} ${installed[name] ?? "unknown"} → ${manifest[name]}`);
-const message = [`The team is on new versions. Run \`${shown}/update.sh\`.`, "", ...lines].join("\n");
+const message = ["The team is on new versions. Run `pinata update`.", "", ...lines].join("\n");
 
 const entries = readFileSync(join(repo, "CHANGELOG.md"), "utf8")
   .split(/^(?=## )/m)

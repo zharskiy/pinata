@@ -696,7 +696,7 @@ Each `services` entry is `{ "name", "command", "ready", "ports" }`, with `ready`
 It prints one JSON object and exits 0:
 
 ```json
-{ "status": "required", "message": "Run `~/.acme-pinata/update.sh`.", "changelog": { "id": "2026-11-20", "title": "Acme Changelog", "markdown": "- pinata 1.2.1" } }
+{ "status": "required", "message": "Run `pinata update`.", "changelog": { "id": "2026-11-20", "title": "Acme Changelog", "markdown": "- pinata 1.2.1" } }
 ```
 
 - `status` is `current`, `available` or `required`. `message` is optional.

@@ -20,7 +20,7 @@ At startup, below pi's own startup notices:
 ────────────────────────────────────────
  Update Required
 
- The team is on new versions. Run `~/.acme-pinata/update.sh`.
+ The team is on new versions. Run `pinata update`.
 ────────────────────────────────────────
 
 ────────────────────────────────────────
