@@ -673,6 +673,126 @@ describe("/prune now", () => {
   });
 });
 
+const FOREIGN_TEXT =
+  /^1 session not touched for 60 days is kept only because a pi this one cannot check marks it open: one in pinata's sandbox, seen from the host, or on the host or in another pinata launch, seen from the sandbox\. If that pi still runs, its session is lost\. Remove anyway\? This cannot be undone\.$/;
+
+const SANDBOX = { launchId: "launch-a" };
+
+describe("/prune with sessions held only by markers this pi cannot judge", () => {
+  it("on the host, shows a sandbox-marked session apart and removes it only after its own confirm", async () => {
+    const layout = fabricate();
+    const old = layout.session("old", OLD);
+    const held = layout.session("held", OLD);
+    const marker = layout.folderMarker("sandbox", "launch-b.1.held.jsonl");
+    const { host } = boot(layout, { swept: true });
+
+    host.confirmAnswer = (title) => title === "Prune sessions?";
+
+    const declined = host.runCommand("prune");
+
+    await pickRow(host, 1, ENTER);
+
+    expect(line(await menuRows(host, 2), "3. 60 days")).toMatch(
+      /1 session, \d+ B, 1 session kept, maybe open elsewhere$/,
+    );
+
+    host.form().press(ENTER);
+    await declined;
+
+    expect(host.confirmations.map(({ title }) => title)).toEqual([
+      "Prune sessions?",
+      "Remove sessions that may be open?",
+    ]);
+    expect(host.confirmations[1]?.message).toMatch(FOREIGN_TEXT);
+    expect([old, held, marker].map(existsSync)).toEqual([false, true, true]);
+
+    host.confirmAnswer = true;
+
+    const forced = host.runCommand("prune");
+
+    await pickRow(host, 3, ENTER);
+    await pickRow(host, 4, ENTER);
+    await forced;
+
+    expect(host.confirmations.map(({ title }) => title).slice(2)).toEqual([
+      "Remove sessions that may be open?",
+    ]);
+    expect([held, marker].map(existsSync)).toEqual([false, true]);
+    expect(host.notices.at(-1)?.message).toMatch(
+      /^pi-prune: removed 1 session older than 60 days, \d+ B freed$/,
+    );
+  });
+
+  it("with only such sessions, offers them in Prune now and goes back to the list on no", async () => {
+    const layout = fabricate();
+    const held = layout.session("held", OLD);
+
+    layout.folderMarker("sandbox", "launch-b.1.held.jsonl");
+
+    const { host } = boot(layout, { swept: true });
+
+    host.confirmAnswer = false;
+
+    const running = host.runCommand("prune");
+
+    expect(line(await menuRows(host), "1. Prune now")).toMatch(/1 session kept, maybe open elsewhere$/);
+
+    host.form().press(ENTER);
+    await pickRow(host, 2, ENTER);
+
+    expect((await menuRows(host, 3)).join("\n")).toContain("Remove sessions not touched for...");
+
+    await backOut(host, 3);
+    await running;
+
+    expect(host.confirmations.map(({ title }) => title)).toEqual(["Remove sessions that may be open?"]);
+    expect(existsSync(held)).toBe(true);
+    expect(host.notices).toEqual([]);
+  });
+
+  it("in the sandbox, removes after its confirm sessions a host pi and another launch mark", async () => {
+    const layout = fabricate();
+    const files = ["host", "other"].map((stem) => layout.session(stem, OLD));
+
+    layout.folderMarker("host", "1.host.jsonl");
+    layout.folderMarker("sandbox", "launch-b.1.other.jsonl");
+
+    const { host } = boot(layout, { swept: true, sandbox: SANDBOX });
+    const running = host.runCommand("prune");
+
+    await pickRow(host, 1, ENTER);
+    await pickRow(host, 2, ENTER);
+    await running;
+
+    expect(host.confirmations).toEqual([
+      {
+        title: "Remove sessions that may be open?",
+        message: expect.stringMatching(/^2 sessions not touched/),
+      },
+    ]);
+    expect(files.map(existsSync)).toEqual([false, false]);
+  });
+
+  it.each([
+    ["on the host", undefined],
+    ["in the sandbox", SANDBOX],
+  ])("are never offered or removed by the sweep at session start %s", async (_side, sandbox) => {
+    const layout = fabricate();
+    const old = layout.session("old", OLD);
+    const held = ["host", "other"].map((stem) => layout.session(stem, OLD));
+
+    layout.folderMarker(sandbox ? "host" : "sandbox", sandbox ? "1.host.jsonl" : "launch-b.1.host.jsonl");
+    layout.folderMarker("sandbox", "launch-b.1.other.jsonl");
+
+    const { host } = boot(layout, { sandbox });
+
+    await eventually(() => expect(existsSync(old)).toBe(false));
+
+    expect(held.map(existsSync)).toEqual([true, true]);
+    expect(host.confirmations).toEqual([]);
+  });
+});
+
 const rendered = (render: unknown) =>
   (render as (width: number, theme: typeof plainTheme) => string[])(80, plainTheme);
 

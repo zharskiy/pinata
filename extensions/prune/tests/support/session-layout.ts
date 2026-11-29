@@ -78,5 +78,14 @@ export const fabricate = () => {
     return file;
   };
 
-  return { root, agentDir, slugDir, handoffRoot, host, sessionIn, session, run, empty, marker };
+  const folderMarker = (kind: "host" | "sandbox", name: string) => {
+    const file = join(slugDir, ".pi-prune", kind, name);
+
+    mkdirSync(join(file, ".."), { recursive: true });
+    writeFileSync(file, "");
+
+    return file;
+  };
+
+  return { root, agentDir, slugDir, handoffRoot, host, sessionIn, session, run, empty, marker, folderMarker };
 };

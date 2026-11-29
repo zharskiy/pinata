@@ -9,7 +9,7 @@ export const SANDBOX_MARKERS = `${MARKERS_DIR}/sandbox`;
 
 export type Side = { launch?: string };
 
-type Found = { files: string[]; dead: string[] };
+type Found = { files: string[]; foreign: string[]; dead: string[] };
 
 const unlinked = (dir: string) =>
   realpathSync(dir) === join(realpathSync(dirname(dirname(dir))), basename(dirname(dir)), basename(dir));
@@ -99,9 +99,10 @@ const readKind = async (folder: string, kind: Kind, own: Side, isAlive: (pid: nu
       return [];
     }
 
-    const dead = mine(groups.launch) && !isAlive(Number(groups.pid));
+    const judged = mine(groups.launch);
+    const dead = judged && !isAlive(Number(groups.pid));
 
-    return [{ file: join(folder, groups.base), path: join(dir, entry.name), dead }];
+    return [{ file: join(folder, groups.base), path: join(dir, entry.name), judged, dead }];
   });
 };
 
@@ -123,7 +124,8 @@ export const readFolderMarkers = async (
   const markers = read.flatMap((found) => found ?? []);
 
   return {
-    files: markers.filter(({ dead }) => !dead).map(({ file }) => file),
+    files: markers.filter(({ judged, dead }) => judged && !dead).map(({ file }) => file),
+    foreign: markers.filter(({ judged }) => !judged).map(({ file }) => file),
     dead: markers.filter(({ dead }) => dead).map(({ path }) => path),
   };
 };

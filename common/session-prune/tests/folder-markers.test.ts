@@ -221,3 +221,69 @@ describe("the markers folder", () => {
     expect(readdirSync(elsewhere)).toEqual([]);
   });
 });
+
+describe("chains held only by markers this pi cannot judge", () => {
+  it("on the host, are counted for a sandbox marker, kept by default and removed with their runs and handoff when forced", async () => {
+    const layout = fabricate();
+    const files = linked(layout);
+    const run = layout.run("child", "scout-1", OLD);
+    const handoff = layout.handoff("child", OLD);
+    const marker = layout.folderMarker("sandbox", "launch-b.1.child.jsonl");
+    const planned = await layout.planned();
+
+    expect(planned).toMatchObject({ chains: [], foreign: 2 });
+    expect(await layout.applied(planned)).toEqual(NOTHING);
+    expect(await layout.prune({ forced: true })).toMatchObject({ sessions: 2, runs: 1, handoffs: 1 });
+    expect([...files, run, handoff, marker].map(existsSync)).toEqual([false, false, false, false, true]);
+  });
+
+  it("in the sandbox, are counted for a host marker and another launch's marker and removed when forced", async () => {
+    const layout = fabricate();
+    const files = ["host", "other"].map((stem) => layout.session(stem, OLD));
+
+    layout.folderMarker("host", "1.host.jsonl");
+    layout.folderMarker("sandbox", "launch-b.1.other.jsonl");
+
+    expect(await layout.planned({ side: SANDBOX })).toMatchObject({ chains: [], foreign: 2 });
+    expect(await layout.prune({ side: SANDBOX, forced: true })).toMatchObject({ sessions: 2 });
+    expect(files.map(existsSync)).toEqual([false, false]);
+  });
+
+  it("are not counted nor forced when a live judged marker, a central marker, a fresh member or the current session also holds the chain", async () => {
+    const layout = fabricate();
+    const held = ["judged", "central", "fresh", "current"].map((stem) => {
+      const parent = layout.session(`${stem}-parent`, OLD);
+
+      layout.folderMarker("sandbox", `launch-b.1.${stem}-parent.jsonl`);
+
+      return [parent, layout.session(stem, stem === "fresh" ? RECENT : OLD, parent)];
+    });
+    const options = {
+      forced: true,
+      isAlive: (pid: number) => pid === 1,
+      current: { file: held[3][1] },
+    };
+
+    layout.folderMarker("host", "1.judged.jsonl");
+    layout.marker("central", 1);
+
+    expect(await layout.planned({ ...options, forced: false })).toMatchObject({ chains: [], foreign: 0 });
+    expect(await layout.prune(options)).toEqual(NOTHING);
+    expect(held.flat().map(existsSync)).toEqual(Array(8).fill(true));
+  });
+
+  it("stay when forced if a judged marker appears between the plan and the removal", async () => {
+    const layout = fabricate();
+    const files = linked(layout);
+
+    layout.folderMarker("sandbox", "launch-b.1.child.jsonl");
+
+    const planned = await layout.planned({ forced: true });
+
+    layout.folderMarker("host", "1.parent.jsonl");
+
+    expect(planned.chains).toHaveLength(1);
+    expect(await layout.applied(planned, { forced: true, isAlive: (pid) => pid === 1 })).toEqual(NOTHING);
+    expect(files.map(existsSync)).toEqual([true, true]);
+  });
+});

@@ -32,6 +32,7 @@ export type Plan = {
   orphans: { runs: Sized[]; handoffs: Sized[] };
   markers: string[];
   skipped: string | undefined;
+  foreign: number;
 };
 
 export type Removed = { sessions: number; runs: number; handoffs: number; bytes: number };
@@ -40,27 +41,28 @@ export const itemsOf = (removed: Removed) => removed.sessions + removed.runs + r
 
 export const cutoffAt = (now: number, days: number) => now - days * DAY_MS;
 
-export const removableAt = (chain: Chain, cutoff: number) => !chain.live && chain.newest < cutoff;
+export const removableAt = (chain: Chain, cutoff: number, forced = false) =>
+  (!chain.live || (forced && chain.foreign)) && chain.newest < cutoff;
 
-export const keptIdsOf = (chains: readonly Chain[], cutoff: number, live: Live) =>
+export const keptIdsOf = (chains: readonly Chain[], cutoff: number, live: Live, forced = false) =>
   new Set([
     ...live.ids,
     ...chains
-      .filter((chain) => !removableAt(chain, cutoff))
+      .filter((chain) => !removableAt(chain, cutoff, forced))
       .flatMap((chain) => chain.members.flatMap(({ id }) => id ?? [])),
   ]);
 
-export const plan = (scanned: Scan, cutoff: number): Plan => {
+export const plan = (scanned: Scan, cutoff: number, forced = false): Plan => {
   if (cutoff > scanned.latestCutoff) {
     throw new Error("plan: cutoff after the scan's latest cutoff");
   }
 
-  const keptIds = keptIdsOf(scanned.chains, cutoff, scanned.live);
+  const keptIds = keptIdsOf(scanned.chains, cutoff, scanned.live, forced);
   const fallbacks = [...scanned.fallbackRuns].flatMap(([id, runs]) => (keptIds.has(id) ? [] : [runs]));
 
   return {
     chains: scanned.chains
-      .filter((chain) => removableAt(chain, cutoff))
+      .filter((chain) => removableAt(chain, cutoff, forced))
       .map((chain) =>
         chain.members.map(({ file, mtime, id = "", bytes }) => ({
           file,
@@ -79,6 +81,9 @@ export const plan = (scanned: Scan, cutoff: number): Plan => {
     },
     markers: scanned.live.dead,
     skipped: scanned.skipped,
+    foreign: scanned.chains
+      .filter((chain) => chain.foreign && chain.newest < cutoff)
+      .reduce((total, chain) => total + chain.members.length, 0),
   };
 };
 

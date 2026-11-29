@@ -39,10 +39,10 @@ const changed = async ({ file, mtime }: Candidate) => {
   return stat !== undefined && stat.mtimeMs !== mtime;
 };
 
-const untouched = async (chain: readonly Candidate[], lives: Lives) => {
+const untouched = async (chain: readonly Candidate[], lives: Lives, forced: boolean) => {
   const live = await lives(chain.map(({ file }) => dirname(file)));
 
-  if (!live || chain.some((candidate) => isLive(live, candidate.id, candidate.file))) {
+  if (!live || chain.some((candidate) => isLive(live, candidate.id, candidate.file, forced))) {
     return false;
   }
 
@@ -51,8 +51,12 @@ const untouched = async (chain: readonly Candidate[], lives: Lives) => {
   return !changes.includes(true);
 };
 
-const removeChain = async (chain: readonly Candidate[], lives: Lives): Promise<Removed[]> => {
-  if (!(await untouched(chain, lives).catch(() => false))) {
+const removeChain = async (
+  chain: readonly Candidate[],
+  lives: Lives,
+  forced: boolean,
+): Promise<Removed[]> => {
+  if (!(await untouched(chain, lives, forced).catch(() => false))) {
     return [];
   }
 
@@ -79,8 +83,8 @@ export const clearEmpties = async (empties: readonly string[]) => {
   return cleared.reduce((total, count) => total + count, 0);
 };
 
-export const apply = async (plan: Plan, lives: Lives): Promise<Removed> => {
-  const chains = await pooled(plan.chains, (chain) => removeChain(chain, lives));
+export const apply = async (plan: Plan, lives: Lives, forced = false): Promise<Removed> => {
+  const chains = await pooled(plan.chains, (chain) => removeChain(chain, lives, forced));
   const runs = await removeRuns(plan.orphans.runs);
   const handoffs = await pooled(plan.orphans.handoffs, removeHandoff);
 

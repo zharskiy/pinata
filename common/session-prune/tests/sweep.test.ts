@@ -834,6 +834,7 @@ describe("long chains", () => {
       bytes: 1,
       parent: index === 0 ? undefined : `/sessions/s${index - 1}.jsonl`,
       live: false,
+      foreign: false,
     }));
     const chains = chainsOf(members);
 

@@ -22,5 +22,5 @@
 - `tests/pool.test.ts`: `pooled` order, limit, sources and errors.
 - `tests/handoff-scan.test.ts`: the handoff scan against a naive reference.
 - `tests/sweep.test.ts`: the plan and apply rules on real temp folders.
-- `tests/folder-markers.test.ts`: folder markers on the host and in the sandbox, the sandbox's session folder, what in `.pi-prune/` is skipped, unreadable or linked marker folders, and where markers are written.
+- `tests/folder-markers.test.ts`: folder markers on the host and in the sandbox, the sandbox's session folder, what in `.pi-prune/` is skipped, unreadable or linked marker folders, where markers are written, and the chains only markers this pi cannot judge hold, counted and removed only when forced.
 - `tests/held.test.ts`: a sweep with no current session, every sandbox marker kept, and held folders.

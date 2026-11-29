@@ -52,14 +52,19 @@ const listSlug = async (slug: string) => {
   };
 };
 
-const memberOf = (session: Session, live: Live) => ({
-  file: session.file,
-  mtime: session.mtime,
-  id: session.header?.id,
-  bytes: session.bytes,
-  parent: session.header?.parentSession,
-  live: session.header === undefined || isLive(live, session.header.id, session.file),
-});
+const memberOf = (session: Session, live: Live) => {
+  const held = session.header === undefined || isLive(live, session.header.id, session.file);
+
+  return {
+    file: session.file,
+    mtime: session.mtime,
+    id: session.header?.id,
+    bytes: session.bytes,
+    parent: session.header?.parentSession,
+    live: held,
+    foreign: held && session.header !== undefined && !isLive(live, session.header.id, session.file, true),
+  };
+};
 
 const sessionFolders = async ({ agentDir, sessionDir }: Sources) => {
   const root = join(agentDir, "sessions");
@@ -75,7 +80,12 @@ const sessionFolders = async ({ agentDir, sessionDir }: Sources) => {
   return inside ? folders : [...folders, sessionDir];
 };
 
-export const scan = async (sources: Sources, latestCutoff: number, now: number): Promise<string | Scan> => {
+export const scan = async (
+  sources: Sources,
+  latestCutoff: number,
+  now: number,
+  forced = false,
+): Promise<string | Scan> => {
   const folders = await sessionFolders(sources);
   const live = await sources.live(folders);
 
@@ -97,8 +107,8 @@ export const scan = async (sources: Sources, latestCutoff: number, now: number):
   const sessions = reads.flatMap((read) => read.session ?? []);
   const ids = new Set(sessions.flatMap((session) => session.header?.id ?? []));
   const chains = chainsOf(sessions.map((session) => memberOf(session, live)));
-  const removable = chains.filter((chain) => removableAt(chain, latestCutoff));
-  const alwaysKept = keptIdsOf(chains, latestCutoff, live);
+  const removable = chains.filter((chain) => removableAt(chain, latestCutoff, forced));
+  const alwaysKept = keptIdsOf(chains, latestCutoff, live, forced);
 
   const handoffState = await rootState(sources.handoffRoot);
   const measured = new Set(

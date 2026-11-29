@@ -11,6 +11,8 @@ export const NOTHING_TEXT = `${NAMESPACE}: nothing to remove at any interval`;
 
 export const CONFIRM_TITLE = "Prune sessions?";
 
+export const FOREIGN_TITLE = "Remove sessions that may be open?";
+
 export const SCANNING = "Scanning sessions";
 
 export const REMOVING = "Removing old sessions";
@@ -63,6 +65,15 @@ export const bytesText = (bytes: number) => {
 
 export const rowText = (removed: Removed) =>
   removed.bytes > 0 ? `${countsText(removed)}, ${bytesText(removed.bytes)}` : countsText(removed);
+
+export const foreignRowText = (count: number) => `${counted(count, "session")} kept, maybe open elsewhere`;
+
+export const foreignText = (count: number, days: number) =>
+  [
+    `${counted(count, "session")} not touched for ${daysText(days)} ${noun(count, "is", "are")} kept only because a pi this one cannot check marks ${noun(count, "it", "them")} open: one in pinata's sandbox, seen from the host, or on the host or in another pinata launch, seen from the sandbox.`,
+    "If that pi still runs, its session is lost.",
+    "Remove anyway? This cannot be undone.",
+  ].join(" ");
 
 export const confirmText = (removed: Removed, days: number, skippedRoot?: string) =>
   [

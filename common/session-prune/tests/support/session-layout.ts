@@ -59,6 +59,7 @@ type Options = {
   held?: string[];
   side?: Side;
   sessionDir?: string;
+  forced?: boolean;
 };
 
 export const fabricate = () => {
@@ -161,7 +162,7 @@ export const fabricate = () => {
   const raw = (options: Options = {}) => {
     const sources = input(options);
 
-    return scan(sources, cutoffAt(sources.now, sources.days), sources.now);
+    return scan(sources, cutoffAt(sources.now, sources.days), sources.now, options.forced);
   };
 
   const aborted = async (options: Options = {}) => {
@@ -183,10 +184,10 @@ export const fabricate = () => {
   const planned = async (options: Options = {}) => {
     const sources = input(options);
 
-    return plan(await scanned(options), cutoffAt(sources.now, sources.days));
+    return plan(await scanned(options), cutoffAt(sources.now, sources.days), options.forced);
   };
 
-  const applied = (result: Plan, options: Options = {}) => apply(result, input(options).live);
+  const applied = (result: Plan, options: Options = {}) => apply(result, input(options).live, options.forced);
 
   const prune = async (options: Options = {}) => applied(await planned(options), options);
 

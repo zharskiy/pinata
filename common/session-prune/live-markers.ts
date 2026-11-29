@@ -16,7 +16,13 @@ import { NAMESPACE } from "./settings.ts";
 
 const MARKER_EXT = ".json";
 
-export type Live = { ids: Set<string>; files: Set<string>; folders: Set<string>; dead: string[] };
+export type Live = {
+  ids: Set<string>;
+  files: Set<string>;
+  foreign: Set<string>;
+  folders: Set<string>;
+  dead: string[];
+};
 
 type Current = { agentDir: string; id: string; file?: string; parentSession?: string };
 
@@ -130,9 +136,9 @@ const readMarker = async (path: string) => ({
 const paths = (owner: { file?: unknown; parentSession?: unknown }) =>
   [owner.file, owner.parentSession].filter((path): path is string => typeof path === "string").map(pathKey);
 
-export const isLive = (live: Live, id: string | undefined, file: string) =>
+export const isLive = (live: Live, id: string | undefined, file: string, forced = false) =>
   (id !== undefined && live.ids.has(id)) ||
-  live.files.has(pathKey(file)) ||
+  (live.files.has(pathKey(file)) && !(forced && live.foreign.has(pathKey(file)))) ||
   live.folders.has(pathKey(dirname(file)));
 
 const readCentral = async (agentDir: string, isAlive: (pid: number) => boolean) => {
@@ -181,14 +187,17 @@ export const readLive = async (
 
   const heldFolders = new Set(held.folders.map(pathKey));
   const outside = (marker: string) => !heldFolders.has(pathKey(dirname(dirname(dirname(marker)))));
+  const judged = new Set([
+    ...(held.session ? paths(held.session) : []),
+    ...central.alive.flatMap(paths),
+    ...marked.files.map(pathKey),
+  ]);
+  const foreign = marked.foreign.map(pathKey);
 
   return {
     ids: new Set([...(held.session ? [held.session.id] : []), ...central.alive.map((marker) => marker.id)]),
-    files: new Set([
-      ...(held.session ? paths(held.session) : []),
-      ...central.alive.flatMap(paths),
-      ...marked.files.map(pathKey),
-    ]),
+    files: new Set([...judged, ...foreign]),
+    foreign: new Set(foreign.filter((file) => !judged.has(file))),
     folders: heldFolders,
     dead: [...central.dead, ...marked.dead.filter(outside)],
   };
