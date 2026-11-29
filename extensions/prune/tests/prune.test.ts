@@ -11,6 +11,7 @@ import {
 import { basename, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { KeyPress } from "../../../platform/pi-adapter/index.ts";
+import type { PinataSandbox } from "../../../platform/shared/index.ts";
 import {
   char,
   createFakeAgentRuntime,
@@ -40,7 +41,13 @@ const markerFile = (layout: Layout, id: string) => join(liveDir(layout), `${id}.
 
 const eventually = (check: () => unknown) => vi.waitFor(check, { interval: 2 });
 
-type BootOptions = { days?: number; swept?: boolean; throws?: number; onAlive?: () => void };
+type BootOptions = {
+  days?: number;
+  swept?: boolean;
+  throws?: number;
+  onAlive?: () => void;
+  sandbox?: PinataSandbox;
+};
 
 const deps = (layout: Layout, options: BootOptions = {}) => {
   const alive: number[] = [];
@@ -59,6 +66,7 @@ const deps = (layout: Layout, options: BootOptions = {}) => {
   const record: PruneDeps = {
     handoffRoot: layout.handoffRoot,
     isAlive,
+    sandbox: options.sandbox,
     process: { swept: options.swept ?? false },
   };
 
@@ -125,6 +133,7 @@ describe("prune sweep on session start", () => {
 
     await eventually(() =>
       expect(readdirSync(layout.slugDir).sort()).toEqual([
+        ".pi-prune",
         "current",
         "current.jsonl",
         "ninety",
@@ -306,6 +315,41 @@ describe("prune sweep on session start", () => {
     await eventually(() => expect(existsSync(inRoot)).toBe(false));
 
     expect(existsSync(outside)).toBe(true);
+  });
+});
+
+describe("prune in pinata's sandbox", () => {
+  it("sweeps the session folder pinata hands it and writes only a sandbox folder marker", async () => {
+    const layout = fabricate();
+    const custom = join(layout.root, "custom");
+    const outside = layout.sessionIn(custom, "outside", OLD);
+    const file = layout.sessionIn(custom, "current", RECENT);
+
+    layout.host.info = { ...layout.host.info, file };
+
+    boot(layout, { sandbox: { sessionDir: custom, launchId: "launch-a" } });
+
+    await eventually(() => expect(existsSync(outside)).toBe(false));
+
+    expect(readdirSync(join(custom, ".pi-prune", "sandbox"))).toEqual([
+      `launch-a.${process.pid}.current.jsonl`,
+    ]);
+    expect(existsSync(liveDir(layout))).toBe(false);
+  });
+
+  it("on the host, sweeps with a session outside the sessions root and leaves its folder alone", async () => {
+    const layout = fabricate();
+    const old = layout.session("old", OLD);
+    const custom = join(layout.root, "notes");
+    const file = layout.sessionIn(custom, "current", RECENT);
+
+    layout.host.info = { ...layout.host.info, file };
+
+    boot(layout);
+
+    await eventually(() => expect(existsSync(old)).toBe(false));
+
+    expect(readdirSync(custom)).toEqual(["current.jsonl"]);
   });
 });
 

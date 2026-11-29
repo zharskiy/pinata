@@ -18,12 +18,12 @@ A session is old when its file was last written before the cutoff, now minus `da
 
 It also removes old agent runs and handoff folders whose session file is gone, and the markers of pi processes that have ended. When it runs at session start, it also clears empty handoff folders older than a day.
 
-Only `<agent dir>/sessions/` is swept. Sessions in a custom session dir, or opened with `--session <path>`, are never touched.
+Only `<agent dir>/sessions/` is swept. Sessions in a custom session dir, or opened with `--session <path>`, are never touched. In pinata's sandbox it also sweeps the session folder pinata hands pi: with `sessions.host` on, that is this folder's sessions on the host. So `/prune` in the sandbox covers this folder's sessions and the sessions in the sandbox volume; the sessions of another folder are pruned by a pi running in that folder.
 
 ## What it keeps
 
 - Sessions written to within `days` days.
-- Sessions open in a running pi that loads this extension, also one resumed but not yet written to.
+- Sessions open in a running pi that loads this extension, also one resumed but not yet written to, whether that pi runs on the host or in a pinata sandbox.
 - Every session linked to a kept one. Sessions linked by `parentSession`, in either direction and at any depth, form a chain, and a chain goes whole or not at all. Right before removing a chain it checks again: when a member was opened or written to since the scan, the whole chain stays.
 - An agent run while any run of its handoff chain is recent, has no manifest, has one that cannot be read, or keeps a worktree or branch. A manifest that can be read but not parsed keeps nothing. Worktrees and branches are never removed.
 - A session file without a readable pi header, and its agent runs.
@@ -62,7 +62,8 @@ Models never see `/prune` or its output. Outside the interactive terminal it onl
 ## Before you rely on it
 
 - Age is the file's modification time. Copying sessions without their times, or restoring an old backup, changes what counts as old.
-- Only a pi that loads this extension marks its session as open. A pi started before the package was installed, a `pi -e` with other extensions only, a pi on another machine that shares your agent dir, or a sandbox with `sessions.host` on is not seen, so its session is kept only by its age. Removing a session file under such a pi makes it start the file again without its header. Pick a short interval only when no such pi is running.
+- Only a pi that loads this extension marks its session as open. A pi started before the package was installed, a `pi -e` with other extensions only, or a pi on another machine that shares your agent dir is not seen, so its session is kept only by its age. A pi running an older version of this extension writes no marker in the session's folder, so a sandbox does not see it, and a host pi does not see an older one in a sandbox. Removing a session file under such a pi makes it start the file again without its header. Pick a short interval only when no such pi is running.
+- A pi can only tell whether a pi of its own kind has ended: a host pi judges host pis, a sandboxed pi those of its own launch. A session another kind marks stays until that pi, or pinata after the launch's container is gone, removes the marker; leftovers only keep their sessions. A session outside the swept folders (`--session <path>`, a custom session dir) gets no marker. When a marker folder cannot be listed, or is a symbolic link, the sweep removes nothing and says why.
 - Liveness and mtime are checked once per chain, right before its first removal, not per member, so a session of that chain that another pi opens while the chain is being removed is not seen.
 - A reused process id can make an ended pi look open; its session is then kept longer, never removed early.
 - Removal is permanent.

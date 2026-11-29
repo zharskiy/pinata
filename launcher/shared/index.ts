@@ -52,6 +52,7 @@ export {
   PI_AGENT_DIR_VARIABLE,
   realOrResolved,
   realOrResolvedSync,
+  SANDBOX_PRUNE_MARKERS,
 } from "./paths.ts";
 export { pemCertificates } from "./pem.ts";
 export {

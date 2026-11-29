@@ -1,11 +1,12 @@
 import { lstat, rm, rmdir, unlink } from "node:fs/promises";
+import { dirname } from "node:path";
 import { removeRun } from "./agent-runs.ts";
-import { isLive, type Live } from "./live-markers.ts";
+import { removeMarker } from "./folder-markers.ts";
+import { isLive } from "./live-markers.ts";
 import { pooled } from "./pool.ts";
 import type { Sized } from "./real-dirs.ts";
 import type { Candidate, Plan, Removed } from "./sweep-plan.ts";
-
-type Lives = () => Promise<Live | undefined>;
+import type { Lives } from "./sweep-scan.ts";
 
 const NOTHING: Removed = { sessions: 0, runs: 0, handoffs: 0, bytes: 0 };
 
@@ -39,7 +40,7 @@ const changed = async ({ file, mtime }: Candidate) => {
 };
 
 const untouched = async (chain: readonly Candidate[], lives: Lives) => {
-  const live = await lives();
+  const live = await lives(chain.map(({ file }) => dirname(file)));
 
   if (!live || chain.some((candidate) => isLive(live, candidate.id, candidate.file))) {
     return false;
@@ -83,7 +84,7 @@ export const apply = async (plan: Plan, lives: Lives): Promise<Removed> => {
   const runs = await removeRuns(plan.orphans.runs);
   const handoffs = await pooled(plan.orphans.handoffs, removeHandoff);
 
-  await pooled(plan.markers, (marker) => done(unlink(marker)));
+  await pooled(plan.markers, async (marker) => removeMarker(marker));
 
   return added([...chains.flat(), runs, ...handoffs]);
 };

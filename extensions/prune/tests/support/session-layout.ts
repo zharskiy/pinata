@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { SessionInfo } from "../../../../platform/pi-adapter/index.ts";
 import { fallbackStemsRoot, RUN_MANIFEST, runsDir } from "../../../../platform/shared/index.ts";
 import { createFakeHost, useTempDirs } from "../../../../test/framework/index.ts";
+import { MARKERS_DIR, type Side } from "../../core/folder-markers.ts";
 import { readLive } from "../../core/live-markers.ts";
 import { sweep } from "../../core/prune.ts";
 import { apply } from "../../core/sweep-apply.ts";
@@ -56,6 +57,8 @@ type Options = {
   now?: number;
   isAlive?: (pid: number) => boolean;
   current?: Partial<SessionInfo>;
+  side?: Side;
+  sessionDir?: string;
 };
 
 export const fabricate = () => {
@@ -132,14 +135,24 @@ export const fabricate = () => {
     return file;
   };
 
+  const folderMarker = (kind: "host" | "sandbox", name: string, dir = slugDir) => {
+    const file = join(dir, MARKERS_DIR, kind, name);
+
+    mkdirSync(join(file, ".."), { recursive: true });
+    writeFileSync(file, "");
+
+    return file;
+  };
+
   const input = (options: Options = {}) => {
     const current = { agentDir, id: "current-id", ...options.current };
-    const isAlive = options.isAlive ?? (() => false);
+    const liveness = { isAlive: options.isAlive ?? (() => false), side: options.side ?? {} };
 
     return {
       agentDir,
+      sessionDir: options.sessionDir,
       handoffRoot,
-      live: () => readLive(current, isAlive),
+      live: (folders: readonly string[]) => readLive(current, folders, liveness),
       days: options.days ?? 60,
       now: options.now ?? NOW,
     };
@@ -199,6 +212,7 @@ export const fabricate = () => {
     handoff,
     empty,
     marker,
+    folderMarker,
     input,
     aborted,
     scanned,

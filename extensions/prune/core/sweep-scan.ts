@@ -1,9 +1,11 @@
 import { lstat } from "node:fs/promises";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { readSessionHeader, type SessionHeader } from "../../../platform/pi-adapter/index.ts";
 import { SESSION_EXT, scanRuns } from "./agent-runs.ts";
+import { MARKERS_DIR } from "./folder-markers.ts";
 import { rootState, scanHandoffs } from "./handoff-scan.ts";
 import { isLive, type Live, liveDir } from "./live-markers.ts";
+import { pathKey } from "./path-key.ts";
 import { pooled } from "./pool.ts";
 import { entriesIn, subdirsIn } from "./real-dirs.ts";
 import { chainsOf } from "./session-chains.ts";
@@ -11,7 +13,9 @@ import { keptIdsOf, removableAt, type Scan } from "./sweep-plan.ts";
 
 const DAY_MS = 86_400_000;
 
-export type Sources = { agentDir: string; handoffRoot: string; live: () => Promise<Live | undefined> };
+export type Lives = (folders: readonly string[]) => Promise<Live | undefined>;
+
+export type Sources = { agentDir: string; sessionDir?: string; handoffRoot: string; live: Lives };
 
 type Session = { file: string; mtime: number; bytes: number; header?: SessionHeader };
 
@@ -42,7 +46,7 @@ const listSlug = async (slug: string) => {
       .filter((entry) => entry.isFile() && entry.name.endsWith(SESSION_EXT))
       .map((entry) => join(slug, entry.name)),
     stems: entries
-      .filter((entry) => entry.isDirectory())
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
       .map((entry) => ({ dir: join(slug, entry.name), listed: names.has(`${entry.name}${SESSION_EXT}`) })),
   };
 };
@@ -56,14 +60,29 @@ const memberOf = (session: Session, live: Live) => ({
   live: session.header === undefined || isLive(live, session.header.id, session.file),
 });
 
-export const scan = async (sources: Sources, latestCutoff: number, now: number): Promise<string | Scan> => {
-  const live = await sources.live();
+const sessionFolders = async ({ agentDir, sessionDir }: Sources) => {
+  const root = join(agentDir, "sessions");
+  const folders = await subdirsIn(root);
 
-  if (!live) {
-    return `${liveDir(sources.agentDir)}: not a readable directory`;
+  if (sessionDir === undefined) {
+    return folders;
   }
 
-  const slugs = await pooled(await subdirsIn(join(sources.agentDir, "sessions")), listSlug);
+  const key = pathKey(sessionDir);
+  const inside = key === pathKey(root) || key.startsWith(pathKey(root) + sep);
+
+  return inside ? folders : [...folders, sessionDir];
+};
+
+export const scan = async (sources: Sources, latestCutoff: number, now: number): Promise<string | Scan> => {
+  const folders = await sessionFolders(sources);
+  const live = await sources.live(folders);
+
+  if (!live) {
+    return `liveness markers (${liveDir(sources.agentDir)} or a session folder's ${MARKERS_DIR}): not a readable directory`;
+  }
+
+  const slugs = await pooled(folders, listSlug);
   const reads = await pooled(
     slugs.flatMap((slug) => slug.files),
     readSession,

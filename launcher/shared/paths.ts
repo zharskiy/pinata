@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 
 export const PI_AGENT_DIR_VARIABLE = "PI_CODING_AGENT_DIR";
 
+export const SANDBOX_PRUNE_MARKERS = ".pi-prune/sandbox";
+
 interface LauncherPaths {
   stateDir: string;
   userConfigFile: string;

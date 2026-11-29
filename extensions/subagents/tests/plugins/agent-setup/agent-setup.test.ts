@@ -31,7 +31,7 @@ const SEEDED = { agents: { planner: { skills: [] } } };
 
 const setup = ({ trusted = false, seeded = true } = {}) => {
   const harness = createHarness(
-    [agentRegistryPlugin, agentDefinitionsPlugin, agentSetupPlugin, agentViewPlugin],
+    [agentRegistryPlugin, agentDefinitionsPlugin, agentSetupPlugin(false), agentViewPlugin],
     { overrides: seeded ? SEEDED : {} },
   );
   const { host, runtime, services } = harness;

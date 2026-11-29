@@ -1,6 +1,6 @@
 import { lstat, mkdir, readFile, realpath, rm, symlink } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { LABELS, type RelayRequest } from "../../backend/index.ts";
 import { run } from "../../cli/index.ts";
 import type { DenialRecord } from "../../proxy/index.ts";
@@ -21,7 +21,27 @@ const denial = (host: string, port: number, rule = "egress.allow", reason = "not
   reason,
 });
 
+const launchedTimeZone = async (zone: string | undefined) => {
+  const options = { ...Intl.DateTimeFormat().resolvedOptions(), timeZone: zone as string };
+  const resolved = vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue(options);
+  const fake = createFakeBackend();
+  const harness = await createHarness({ backend: () => fake.backend });
+
+  try {
+    expect(await run([], harness.deps)).toBe(0);
+  } finally {
+    resolved.mockRestore();
+  }
+
+  return fake.created[0]?.spec?.env ?? {};
+};
+
 describe("pi launch wiring", () => {
+  it("sets the host's time zone in the container, and none when the host's is unusable", async () => {
+    expect((await launchedTimeZone("Asia/Tokyo")).TZ).toBe("Asia/Tokyo");
+    expect(await launchedTimeZone(undefined)).not.toHaveProperty("TZ");
+  });
+
   it("gives the relay, not the container, the proxy's token and labels the container with its hash", async () => {
     const fake = createFakeBackend();
     const harness = await createHarness({ backend: () => fake.backend });

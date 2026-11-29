@@ -49,6 +49,7 @@ export interface ContainerSpecInput {
   hostSessions: HostSessions;
   toolEnv: Record<string, string>;
   binds: GuestBind[];
+  timeZone?: string;
 }
 
 interface GuestBind {
@@ -123,6 +124,11 @@ const sessionsMounts = (input: ContainerSpecInput) => {
 const sessionsLabel = (sessions: HostSessions) => ({
   [LABELS.sessionDir]: "dir" in sessions ? sessions.dir : sessions.off,
 });
+
+const UNKNOWN_ZONE = "Etc/Unknown";
+
+const timeZoneEnv = (zone: string | undefined): Record<string, string> =>
+  zone !== undefined && zone !== UNKNOWN_ZONE ? { TZ: zone } : {};
 
 const sandboxEnv = (input: ContainerSpecInput) => ({
   ...proxyEnv(input),
@@ -262,6 +268,7 @@ export const buildContainerSpec = (input: ContainerSpecInput): LauncherContainer
     network: input.proxy.network,
     env: {
       GIT_OPTIONAL_LOCKS: "0",
+      ...timeZoneEnv(input.timeZone),
       ...config.env.set,
       ...sandboxEnv(input),
       ...handoverEnv(ownedPaths),

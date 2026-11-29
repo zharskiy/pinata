@@ -53,7 +53,7 @@ const failed = (text: string) => ({ text, isError: true });
 const changeSummary = (changes: SetupChange[]) =>
   changes.map((change) => `${change.name} (${Object.keys(change.patch).join(", ")})`).join(", ");
 
-export const agentSetupPlugin: Plugin = {
+export const agentSetupPlugin = (sandboxed: boolean): Plugin => ({
   id: "agent-setup",
   requires: ["agent-definitions"],
   enable: ({ host, runtime, services, settings, paths }) => {
@@ -310,7 +310,13 @@ export const agentSetupPlugin: Plugin = {
       pending = undefined;
     });
 
-    const create = createAgentCommand({ host, template: createPrompt, definitions, runtime });
+    const create = createAgentCommand({
+      host,
+      template: createPrompt,
+      definitions,
+      runtime,
+      sandboxed,
+    });
 
     services.provide("agentSetup", {
       usage: { setup: SETUP_USAGE, create: CREATE_USAGE },
@@ -330,4 +336,4 @@ export const agentSetupPlugin: Plugin = {
           .map((definition) => ({ value: definition.name, label: definition.description })),
     });
   },
-};
+});

@@ -1,0 +1,223 @@
+import { existsSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { folderMarkerOf, MARKERS_DIR, removeMarker, writeFolderMarker } from "../core/folder-markers.ts";
+import { claimMarkers, liveDir } from "../core/live-markers.ts";
+import { fabricate, OLD, RECENT, runFiles } from "./support/session-layout.ts";
+
+const NOTHING = { sessions: 0, runs: 0, handoffs: 0, bytes: 0 };
+
+const SANDBOX = { launch: "launch-a" };
+
+const linked = (layout: ReturnType<typeof fabricate>) => {
+  const parent = layout.session("parent", OLD);
+  const child = layout.session("child", OLD, parent);
+
+  return [parent, child];
+};
+
+describe("folder markers on the host", () => {
+  it("keeps an old session and its chain that a sandbox marks, whatever its pid, and leaves the marker", async () => {
+    const layout = fabricate();
+    const files = linked(layout);
+    const marker = layout.folderMarker("sandbox", "launch-b.1.child.jsonl");
+
+    expect(await layout.prune()).toEqual(NOTHING);
+    expect([...files, marker].map(existsSync)).toEqual([true, true, true]);
+  });
+
+  it("keeps a session a live host pi marks, removes one whose pi is gone and clears only that marker", async () => {
+    const layout = fabricate();
+    const files = ["alive", "dead"].map((stem) => layout.session(stem, OLD));
+    const markers = ["1.alive.jsonl", "2.dead.jsonl"].map((name) => layout.folderMarker("host", name));
+    const foreign = layout.folderMarker("sandbox", "launch-b.2.other.jsonl");
+
+    await layout.prune({ isAlive: (pid) => pid === 1 });
+
+    expect(files.map(existsSync)).toEqual([true, false]);
+    expect([...markers, foreign].map(existsSync)).toEqual([true, false, true]);
+  });
+
+  it("writes a central and a host folder marker for the session and one for its parent", () => {
+    const layout = fabricate();
+    const parent = layout.session("parent", OLD);
+    const file = join(layout.slugDir, "current.jsonl");
+    const owner = { markers: [] };
+
+    expect(
+      claimMarkers(owner, { agentDir: layout.agentDir, id: "current", file, parentSession: parent }, {}),
+    ).toBe(undefined);
+    expect(readdirSync(join(layout.slugDir, MARKERS_DIR, "host")).sort()).toEqual([
+      `${process.pid}.current.jsonl`,
+      `${process.pid}.parent.jsonl`,
+    ]);
+    expect(readdirSync(liveDir(layout.agentDir))).toEqual([`current.${process.pid}.json`]);
+  });
+});
+
+describe("where folder markers are written", () => {
+  it("writes none for a session outside the swept folders, nor for a forged parent, and counts no failure", () => {
+    const layout = fabricate();
+    const custom = join(layout.root, "notes");
+    const file = layout.sessionIn(custom, "mine", RECENT);
+    const owner = { markers: [] };
+    const elsewhere = join(layout.root, "LaunchAgents");
+
+    mkdirSync(elsewhere);
+
+    const claimed = [join(elsewhere, "x.plist"), "x.plist"].map((parentSession) =>
+      claimMarkers(owner, { agentDir: layout.agentDir, id: "mine", file, parentSession }, {}),
+    );
+
+    expect(claimed).toEqual([undefined, undefined]);
+    expect([join(custom, MARKERS_DIR), join(elsewhere, MARKERS_DIR), MARKERS_DIR].map(existsSync)).toEqual([
+      false,
+      false,
+      false,
+    ]);
+    expect(readdirSync(liveDir(layout.agentDir))).toEqual([`mine.${process.pid}.json`]);
+  });
+});
+
+describe("folder markers in the sandbox", () => {
+  it("keeps an old session a host pi or another launch marks, whatever its pid", async () => {
+    const layout = fabricate();
+    const files = ["host", "other"].map((stem) => layout.session(stem, OLD));
+    const markers = [
+      layout.folderMarker("host", "1.host.jsonl"),
+      layout.folderMarker("sandbox", "launch-b.1.other.jsonl"),
+    ];
+
+    expect(await layout.prune({ side: SANDBOX })).toEqual(NOTHING);
+    expect([...files, ...markers].map(existsSync)).toEqual([true, true, true, true]);
+  });
+
+  it("removes a session its own launch marked from a pid that is gone, and clears that marker", async () => {
+    const layout = fabricate();
+    const files = ["alive", "dead"].map((stem) => layout.session(stem, OLD));
+    const markers = ["launch-a.1.alive.jsonl", "launch-a.2.dead.jsonl"].map((name) =>
+      layout.folderMarker("sandbox", name),
+    );
+
+    await layout.prune({ side: SANDBOX, isAlive: (pid) => pid === 1 });
+
+    expect(files.map(existsSync)).toEqual([true, false]);
+    expect(markers.map(existsSync)).toEqual([true, false]);
+  });
+
+  it("neither judges nor clears central markers and writes none", async () => {
+    const layout = fabricate();
+    const file = layout.session("other-sandbox", OLD);
+    const central = layout.marker("other-sandbox", 1);
+    const owner = { markers: [] };
+    const current = { agentDir: layout.agentDir, id: "current", file: join(layout.slugDir, "current.jsonl") };
+
+    expect(claimMarkers(owner, current, SANDBOX)).toBeUndefined();
+    expect(readdirSync(liveDir(layout.agentDir))).toEqual([`other-sandbox.1.json`]);
+    expect(readdirSync(join(layout.slugDir, MARKERS_DIR, "sandbox"))).toEqual([
+      `launch-a.${process.pid}.current.jsonl`,
+    ]);
+
+    await layout.prune({ side: SANDBOX, isAlive: () => false });
+
+    expect([file, central].map(existsSync)).toEqual([false, true]);
+  });
+
+  it("re-checks a chain with the same rules right before removing it", async () => {
+    const layout = fabricate();
+    const files = linked(layout);
+    const planned = await layout.planned({ side: SANDBOX });
+
+    layout.folderMarker("host", "1.parent.jsonl");
+
+    expect(await layout.applied(planned, { side: SANDBOX })).toEqual(NOTHING);
+    expect(files.map(existsSync)).toEqual([true, true]);
+  });
+});
+
+describe("the session folder pinata hands a sandboxed pi", () => {
+  it("is swept besides the sessions root, its agent runs included, when the sources name it", async () => {
+    const layout = fabricate();
+    const folder = join(layout.root, "host-sessions", "--project--");
+    const file = layout.sessionIn(folder, "outside", OLD);
+    const run = runFiles(join(folder, "outside", "agents", "scout-1"), "scout-1", OLD);
+    const kept = layout.sessionIn(folder, "fresh", RECENT);
+
+    expect(await layout.prune({ side: SANDBOX })).toEqual(NOTHING);
+    expect(await layout.prune({ side: SANDBOX, sessionDir: folder })).toMatchObject({ sessions: 1, runs: 1 });
+    expect([file, run, kept].map(existsSync)).toEqual([false, false, true]);
+  });
+});
+
+describe("the markers folder", () => {
+  it("is never a session, an agent run folder or an orphan", async () => {
+    const layout = fabricate();
+    const planted = runFiles(join(layout.slugDir, MARKERS_DIR, "agents", "scout-1"), "scout-1", OLD);
+
+    layout.folderMarker("host", "9.gone.jsonl");
+
+    expect(await layout.prune()).toEqual(NOTHING);
+    expect(existsSync(planted)).toBe(true);
+  });
+
+  it("skips entries that are not regular files or not marker names, without hanging or throwing", async () => {
+    const layout = fabricate();
+    const file = layout.session("old", OLD);
+    const host = join(layout.slugDir, MARKERS_DIR, "host");
+
+    mkdirSync(join(host, "1.dir.jsonl"), { recursive: true });
+    symlinkSync(join(layout.root, "nowhere"), join(host, "1.link.jsonl"));
+    writeFileSync(join(host, "garbage"), "{");
+    writeFileSync(join(host, "1.old.json"), "");
+
+    expect(await layout.prune({ isAlive: () => false })).toMatchObject({ sessions: 1 });
+    expect(existsSync(file)).toBe(false);
+    expect(readdirSync(host).sort()).toEqual(["1.dir.jsonl", "1.link.jsonl", "1.old.json", "garbage"]);
+  });
+
+  it("aborts the scan when a side folder cannot be listed, and the re-check keeps the chain", async () => {
+    const layout = fabricate();
+    const files = linked(layout);
+    const planned = await layout.planned({ side: SANDBOX });
+
+    mkdirSync(join(layout.slugDir, MARKERS_DIR), { recursive: true });
+    writeFileSync(join(layout.slugDir, MARKERS_DIR, "host"), "");
+
+    expect(await layout.aborted({ side: SANDBOX })).toMatch(/not a readable directory$/);
+    expect(await layout.applied(planned, { side: SANDBOX })).toEqual(NOTHING);
+    expect(files.map(existsSync)).toEqual([true, true]);
+  });
+
+  it("neither reads, removes nor writes through a markers folder that is a symbolic link", async () => {
+    const layout = fabricate();
+    const file = layout.session("old", OLD);
+    const elsewhere = join(layout.root, "elsewhere");
+    const planted = join(elsewhere, "host", "9.old.jsonl");
+
+    mkdirSync(join(elsewhere, "host"), { recursive: true });
+    writeFileSync(planted, "");
+    symlinkSync(elsewhere, join(layout.slugDir, MARKERS_DIR));
+
+    expect(await layout.aborted()).toMatch(/not a readable directory$/);
+
+    removeMarker(join(layout.slugDir, MARKERS_DIR, "host", "9.old.jsonl"));
+
+    expect(writeFolderMarker(folderMarkerOf({}, file))).toBe(false);
+    expect([file, planted].map(existsSync)).toEqual([true, true]);
+    expect(readdirSync(join(elsewhere, "host"))).toEqual(["9.old.jsonl"]);
+  });
+
+  it("refuses to write a marker through a symbolic link or over a non-file", () => {
+    const layout = fabricate();
+    const file = join(layout.slugDir, "current.jsonl");
+    const elsewhere = join(layout.root, "elsewhere");
+    const marker = folderMarkerOf({}, file);
+
+    mkdirSync(elsewhere);
+    mkdirSync(join(layout.slugDir, MARKERS_DIR), { recursive: true });
+    symlinkSync(elsewhere, join(layout.slugDir, MARKERS_DIR, "host"));
+
+    expect(writeFolderMarker(marker)).toBe(false);
+    expect(readdirSync(elsewhere)).toEqual([]);
+  });
+});

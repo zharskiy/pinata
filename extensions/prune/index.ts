@@ -1,2 +1,2 @@
 /** @public */
-export { default } from "./api/extension.ts";
+export { default, SANDBOX_MARKERS } from "./api/extension.ts";
