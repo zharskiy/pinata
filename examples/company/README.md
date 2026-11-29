@@ -45,7 +45,7 @@ What `install.sh` does, in order:
 - Arrays are unioned. An item with an `id` (a `credentials.rules` entry) replaces the user's item with that id.
 - `update` is replaced whole.
 - Every key in `config.removed-keys.json` is deleted, whoever set it. Pinata refuses an unknown key at every launch and migrates nothing, so a key the pinned pinata dropped must go from every file. When you bump the pin, read pinata's changelog and add the keys it removed.
-- The result is written to a draft beside the config and checked with `PINATA_USER_CONFIG=<draft> pinata config` using the pinata just installed. On failure your file is unchanged and the script stops with pinata's message. On success the draft replaces the file.
+- The result is written to a draft beside the config and checked with `PINATA_USER_CONFIG=<draft> pinata config` using the pinata just installed. On failure your file is unchanged and the script stops with pinata's message. On success the draft replaces the file. When the merge changes nothing, the file itself is checked, so a pin bump alone also stops on a key the new pinata refuses.
 
 The script does not track which keys the company set. A key the company stops setting stays in each user's file until it is listed in `config.removed-keys.json`.
 
@@ -86,4 +86,4 @@ The check runs in the background at each interactive launch. A developer sees th
 ~/.acme-pinata/uninstall.sh
 ```
 
-`pinata uninstall` refuses while sessions run. It deletes the sandbox VM with its data, pinata's state and the npm pinata. The script then removes `~/.local/bin/pi` when it is left pointing at a managed pi that is gone, because `pinata install` refuses such a link later. It keeps pi, your config, pi's settings and your sessions, and prints how to remove pi. Delete the clone yourself.
+`pinata uninstall` refuses while sessions run. It deletes the sandbox VM with its data, pinata's state and the npm pinata. The script skips it when pinata is already gone, then removes `~/.local/bin/pi` when it is left pointing at a managed pi that is gone, because `pinata install` refuses such a link later. It keeps pi, your config, pi's settings and your sessions, and prints how to remove pi. Delete the clone yourself.

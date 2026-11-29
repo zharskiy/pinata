@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-repo="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+repo="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 agent_dir="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
 agent_dir="${agent_dir/#\~/$HOME}"
 config="${PINATA_USER_CONFIG:-$agent_dir/pinata/config.json}"

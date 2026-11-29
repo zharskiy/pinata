@@ -1,5 +1,13 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -88,5 +96,26 @@ describe("examples/company", () => {
     setDefaults();
 
     expect(readJson(settings)).toEqual({ theme: "mine", quietStartup: true });
+  });
+
+  it("checks a config the merge leaves unchanged", () => {
+    const dir = scratch();
+    const config = join(dir, "config.json");
+    const fragment = join(dir, "fragment.json");
+    const removed = join(dir, "removed.json");
+    const pinata = join(dir, "pinata");
+
+    writeJson(config, { list: [1] });
+    writeJson(fragment, { list: [1] });
+    writeJson(removed, []);
+    writeFileSync(pinata, "#!/bin/sh\necho refused >&2\nexit 1\n");
+    chmodSync(pinata, 0o755);
+
+    expect(() =>
+      execFileSync(process.execPath, [MERGE, "apply", config, fragment, removed, "/repo", "/node", pinata], {
+        stdio: "pipe",
+      }),
+    ).toThrow(/refused/);
+    expect(readFileSync(config, "utf8")).toBe(JSON.stringify({ list: [1] }));
   });
 });

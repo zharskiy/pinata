@@ -63,13 +63,36 @@ const filled = (path, repo, node) =>
       .replaceAll("{{node}}", JSON.stringify(node).slice(1, -1)),
   );
 
-const write = (path, before, after, pinata) => {
-  if (existsSync(path) && JSON.stringify(before) === JSON.stringify(after)) {
-    return;
-  }
+const rejection = (file, target, pinata) => {
+  const check =
+    pinata === undefined
+      ? { status: 0 }
+      : spawnSync(pinata, ["config"], {
+          cwd: homedir(),
+          encoding: "utf8",
+          env: { ...process.env, PINATA_USER_CONFIG: file },
+          stdio: ["ignore", "ignore", "pipe"],
+        });
 
+  return check.status === 0
+    ? undefined
+    : `pinata rejects the merged config, so ${target} is unchanged:\n${(check.stderr ?? String(check.error)).replaceAll(file, target)}`;
+};
+
+const write = (path, before, after, pinata) => {
   const target = existsSync(path) ? realpathSync(path) : path;
   const draft = `${target}.${process.pid}.tmp`;
+  const unchanged = existsSync(path) && JSON.stringify(before) === JSON.stringify(after);
+
+  if (unchanged) {
+    const rejected = rejection(target, target, pinata);
+
+    if (rejected !== undefined) {
+      throw new Error(rejected);
+    }
+
+    return;
+  }
 
   mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
 
@@ -77,22 +100,12 @@ const write = (path, before, after, pinata) => {
     mode: existsSync(target) ? statSync(target).mode & 0o777 : 0o600,
   });
 
-  const check =
-    pinata === undefined
-      ? { status: 0 }
-      : spawnSync(pinata, ["config"], {
-          cwd: homedir(),
-          encoding: "utf8",
-          env: { ...process.env, PINATA_USER_CONFIG: draft },
-          stdio: ["ignore", "ignore", "pipe"],
-        });
+  const rejected = rejection(draft, target, pinata);
 
-  if (check.status !== 0) {
+  if (rejected !== undefined) {
     rmSync(draft, { force: true });
 
-    throw new Error(
-      `pinata rejects the merged config, so ${target} is unchanged:\n${(check.stderr ?? String(check.error)).replaceAll(draft, target)}`,
-    );
+    throw new Error(rejected);
   }
 
   renameSync(draft, target);
