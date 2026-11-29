@@ -55,8 +55,9 @@ describe("update-notice", () => {
     expect(told.host.editorNotices.size).toBe(0);
   });
 
-  it("sets the required line at every start and shows the block only at startup", () => {
-    const { host } = setup({ status: "required", message: "Run it." });
+  it("sets the first line of the required message at every start and shows the block only at startup", () => {
+    const message = "Run it.\n\n- a\n- b";
+    const { host } = setup({ status: "required", message });
 
     host.start();
 
@@ -64,15 +65,7 @@ describe("update-notice", () => {
 
     host.start({ reason: "reload" });
 
-    expect(host.banners).toEqual([{ tone: "warning", title: "Update Required", markdown: "Run it." }]);
-    expect(host.editorNotices.get("update-notice")).toBe("Update required: Run it.");
-  });
-
-  it("puts only the first line of a multi-line message in the required line", () => {
-    const { host } = setup({ status: "required", message: "Run it.\n\n- a\n- b" });
-
-    host.start();
-
+    expect(host.banners).toEqual([{ tone: "warning", title: "Update Required", markdown: message }]);
     expect(host.editorNotices.get("update-notice")).toBe("Update required: Run it.");
   });
 

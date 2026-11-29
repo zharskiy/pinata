@@ -24,10 +24,7 @@ const printing = (value: unknown) => `process.stdout.write(${JSON.stringify(JSON
 
 const SLEEPING = "setInterval(() => undefined, 1000);";
 
-const startCheck = async (
-  script: string,
-  options: { timeoutMs?: number; root?: boolean; marker?: string } = {},
-) => {
+const startCheck = async (script: string, options: { timeoutMs?: number; root?: boolean } = {}) => {
   const harness = await createHarness();
   const dir = await tempDir("check");
   const file = join(dir, "check.mjs");
@@ -41,9 +38,9 @@ const startCheck = async (
   const config = sandboxConfig({
     update: {
       check:
-        options.marker === undefined
-          ? [process.execPath, file]
-          : ["/usr/bin/touch", join(await realpath(dir), options.marker)],
+        options.root === true
+          ? ["/usr/bin/touch", join(await realpath(dir), "ran")]
+          : [process.execPath, file],
     },
     workspaceRoot: options.root === true ? dir : undefined,
   });
@@ -53,8 +50,8 @@ const startCheck = async (
   return { check, dir, file, last: stateLayout(harness.stateDir).update };
 };
 
-const settled = async (script: string) => {
-  const started = await startCheck(script);
+const settled = async (script: string, timeoutMs?: number) => {
+  const started = await startCheck(script, { timeoutMs });
 
   await vi.waitFor(() => expect(started.check.notice(true) !== "" || started.check.failure()).toBeTruthy(), {
     timeout: 10_000,
@@ -86,22 +83,17 @@ describe("update.check", () => {
     );
   });
 
-  it("takes a bare current status", async () => {
-    const { check } = await settled(printing({ status: "current" }));
-
-    expect(check.notice(true)).toBe('{"status":"current"}');
-  });
-
-  it.each([
+  it.each<[string, string, number?]>([
     ["exit 1", "process.exit(1);"],
+    ["timed out", SLEEPING, 300],
     ["killed by SIGKILL", "process.kill(process.pid, 'SIGKILL');"],
     ["invalid output", "process.stdout.write('{');"],
     ["invalid output", printing({ status: "available", message: 1 })],
     ["invalid output", printing({ status: "later" })],
     ["invalid output", printing({ status: "current", changelog: { id: "1" } })],
     ["invalid output", `process.stdout.write("x".repeat(40000)); ${SLEEPING}`],
-  ])("fails with %s", async (reason, script) => {
-    const { check } = await settled(script);
+  ])("fails with %s", async (reason, script, timeoutMs) => {
+    const { check } = await settled(script, timeoutMs);
 
     expect(check.notice(true)).toBe("");
     expect(check.failure()).toBe(`update.check failed: ${reason} (run it by hand to see why)`);
@@ -138,7 +130,7 @@ describe("update.check", () => {
     expect(JSON.parse(check.notice(false))).toEqual({ status: "current" });
   });
 
-  it("kills the whole group on the timeout, a sleeping grandchild too", async () => {
+  it("kills the whole group on stop(), a sleeping grandchild too", async () => {
     const dir = await tempDir("grandchild");
     const pidFile = join(dir, "pid");
     const { check } = await startCheck(
@@ -171,7 +163,7 @@ ${SLEEPING}`,
   });
 
   it("refuses a script inside the workspace root and does not run it", async () => {
-    const { check, dir } = await startCheck("", { root: true, marker: "ran" });
+    const { check, dir } = await startCheck("", { root: true });
     const marker = join(await realpath(dir), "ran");
 
     expect(check.failure()).toMatch(
@@ -181,12 +173,6 @@ ${SLEEPING}`,
     await delay(300);
 
     expect(await exists(marker)).toBe(false);
-  });
-
-  it("runs a check that is outside the workspace root", async () => {
-    const { dir } = await startCheck("", { marker: "ran" });
-
-    await vi.waitFor(async () => expect(await exists(join(dir, "ran"))).toBe(true), { timeout: 10_000 });
   });
 
   it("reads the last result before settling only when both versions match", async () => {

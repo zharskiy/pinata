@@ -3,15 +3,24 @@ import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createPinata } from "./support.ts";
 
-const withCommand = async (argv: string[], options: Parameters<typeof createPinata>[0] = {}) => {
-  const pinata = await createPinata({ global: true, ...options });
+type Pinata = Awaited<ReturnType<typeof createPinata>>;
 
+const writeConfig = async (pinata: Pinata, config: object) => {
   await mkdir(dirname(pinata.harness.userConfigFile), { recursive: true });
 
-  await writeFile(pinata.harness.userConfigFile, JSON.stringify({ update: { command: argv } }));
+  await writeFile(pinata.harness.userConfigFile, JSON.stringify(config));
+};
+
+const withConfig = async (config: object, options: Parameters<typeof createPinata>[0] = {}) => {
+  const pinata = await createPinata({ global: true, ...options });
+
+  await writeConfig(pinata, config);
 
   return pinata;
 };
+
+const withCommand = (argv: string[], options: Parameters<typeof createPinata>[0] = {}) =>
+  withConfig({ update: { command: argv } }, options);
 
 describe("pinata update", () => {
   it("installs the package with npm, then passes on the exit code of the new pinata install", async () => {
@@ -79,28 +88,17 @@ describe("pinata update", () => {
   });
 
   it("still takes the npm path with a broken config that has no update.command", async () => {
-    const pinata = await createPinata({
-      global: true,
-      answer: (call) => (call.file === process.execPath ? { code: 3 } : undefined),
-    });
-
-    await mkdir(dirname(pinata.harness.userConfigFile), { recursive: true });
-
-    await writeFile(pinata.harness.userConfigFile, JSON.stringify({ workspaceRoot: 1 }));
+    const pinata = await withConfig(
+      { workspaceRoot: 1 },
+      { answer: (call) => (call.file === process.execPath ? { code: 3 } : undefined) },
+    );
 
     expect(await pinata.run("update")).toBe(3);
     expect(pinata.lines().filter((line) => line.startsWith("npm install"))).toHaveLength(1);
   });
 
   it("refuses a broken config with an update.command before it runs anything", async () => {
-    const pinata = await createPinata({ global: true });
-
-    await mkdir(dirname(pinata.harness.userConfigFile), { recursive: true });
-
-    await writeFile(
-      pinata.harness.userConfigFile,
-      JSON.stringify({ workspaceRoot: 1, update: { command: ["/opt/company/update"] } }),
-    );
+    const pinata = await withConfig({ workspaceRoot: 1, update: { command: ["/opt/company/update"] } });
 
     expect(await pinata.run("update")).toBe(1);
     expect(pinata.lines()).not.toContain("/opt/company/update");
@@ -121,12 +119,7 @@ describe("pinata update", () => {
     const work = join(pinata.harness.root, "work");
     const script = join(work, "update.sh");
 
-    await mkdir(dirname(pinata.harness.userConfigFile), { recursive: true });
-
-    await writeFile(
-      pinata.harness.userConfigFile,
-      JSON.stringify({ workspaceRoot: work, update: { command: [script] } }),
-    );
+    await writeConfig(pinata, { workspaceRoot: work, update: { command: [script] } });
 
     expect(await pinata.run("update")).toBe(1);
     expect(pinata.harness.stderr()).toContain("update.command: ");

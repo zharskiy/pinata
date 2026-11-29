@@ -142,11 +142,14 @@ export const startUpdateCheck = async (
   };
   const timer = setTimeout(() => fail("timed out"), timeoutMs).unref();
   const chunks: Buffer[] = [];
+  let bytes = 0;
 
   child.stdout?.on("data", (chunk: Buffer) => {
     chunks.push(chunk);
 
-    if (Buffer.concat(chunks).length > MAX_BYTES) {
+    bytes += chunk.length;
+
+    if (bytes > MAX_BYTES) {
       fail("invalid output");
     }
   });
@@ -164,13 +167,13 @@ export const startUpdateCheck = async (
       return;
     }
 
-    const result = code === 0 ? parse(jsonOf(Buffer.concat(chunks).toString())) : undefined;
-
     if (code !== 0) {
       settle(undefined, failureLine(code === null ? `killed by ${signal}` : `exit ${code}`));
 
       return;
     }
+
+    const result = parse(jsonOf(Buffer.concat(chunks).toString()));
 
     if (result === undefined) {
       settle(undefined, failureLine("invalid output"));

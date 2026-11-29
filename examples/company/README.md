@@ -1,19 +1,19 @@
 # Acme pinata
 
-The company's internal repo for rolling out pinata: one manifest of versions, one script that installs and updates, one that uninstalls. A draft for [the company rollout plan](../../future-plans/company-rollout/README.md).
+The company's internal repo for rolling out pinata: one manifest of versions, one script that installs and updates, one that uninstalls.
 
-| File | Purpose | Needs |
-|---|---|---|
-| `versions.json` | The team's exact pinata and pi versions, and whether the update is `required` | today |
-| `install.sh` | Converges the machine on the manifest; safe to rerun | today |
-| `update.sh` | `git pull --ff-only`, then `install.sh` | today |
-| `uninstall.sh` | `pinata uninstall`, then removes a dangling `~/.local/bin/pi` link | today |
-| `config.fragment.json` | The company's pinata config keys, merged into the user's file | today |
-| `config.removed-keys.json` | Dotted config keys to delete from every user's file, for keys the pinned pinata no longer knows | today |
-| `settings.fragment.json` | Company defaults for pi's `settings.json`, set only where the user has no value | today |
-| `lib/merge-config.mjs` | `apply` for the config fragment, `defaults` for the settings fragment | today |
-| `check-update.mjs` | The `update.check` program: prints the status and the top `CHANGELOG.md` entry | plan step 3 |
-| `CHANGELOG.md` | The team changelog, newest entry first under a `## ` heading | plan step 3 |
+| File | Purpose |
+|---|---|
+| `versions.json` | The team's exact pinata and pi versions, and whether the update is `required` |
+| `install.sh` | Converges the machine on the manifest; safe to rerun |
+| `update.sh` | `git pull --ff-only`, then `install.sh` |
+| `uninstall.sh` | `pinata uninstall`, then removes a dangling `~/.local/bin/pi` link |
+| `config.fragment.json` | The company's pinata config keys, merged into the user's file |
+| `config.removed-keys.json` | Dotted config keys to delete from every user's file, for keys the pinned pinata no longer knows |
+| `settings.fragment.json` | Company defaults for pi's `settings.json`, set only where the user has no value |
+| `lib/merge-config.mjs` | `apply` for the config fragment, `defaults` for the settings fragment |
+| `check-update.mjs` | The `update.check` program: prints the status and the top `CHANGELOG.md` entry |
+| `CHANGELOG.md` | The team changelog, newest entry first under a `## ` heading |
 
 ## Where the clone lives
 
@@ -53,7 +53,7 @@ Validation checks names, types and allowed values. A key that keeps its name but
 
 ## The `update` block
 
-Add this to `config.fragment.json` only once the pinned pinata knows the `update` key (plan step 3 for `check`, step 4 for `command`). Before that, pinata refuses it and the merge stops.
+Add this to `config.fragment.json` only once the pinned pinata release knows the `update` key. `versions.json` pins 1.2.1, which does not, so pinata refuses the key and the merge stops until you pin a release that does.
 
 ```json
 "update": {
