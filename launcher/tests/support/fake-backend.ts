@@ -86,6 +86,10 @@ const matches = (labels: Record<string, string>, filter: Record<string, string>)
 
 const isIdQuery = (command: string[]) => command.join(" ") === "id -u";
 
+const NO_ROUTE_EXIT = 1;
+
+const isRouteProbe = (command: string[]) => command[0] === "sh" && (command[2] ?? "").includes("1.1.1.1");
+
 const startsWith = (command: string[], prefix: string[]) =>
   prefix.every((part, index) => command[index] === part);
 
@@ -284,6 +288,10 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
       io.stdout.write(`${fakeUidOf(spec.user)}\n`);
 
       return 0;
+    }
+
+    if (isRouteProbe(spec.command)) {
+      return NO_ROUTE_EXIT;
     }
 
     return options.guestAgentDir !== undefined &&
