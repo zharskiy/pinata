@@ -1,5 +1,5 @@
 import { lstat, mkdir, readdir, rm, symlink, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { pathsOf } from "../../cli/deps.ts";
 import { refuseSandboxWritable } from "../../cli/host-pi.ts";
@@ -165,6 +165,9 @@ describe("refuseSandboxWritable", () => {
     );
     expect(await refusal(join(outside, "check.mjs"))).toBeUndefined();
     expect(await refusal("tools/check.mjs")).toBeUndefined();
+    expect(await refusal(join(relative(harness.deps.home, work), "tools", "check.mjs"))).toBe(
+      `update.check: ${join(work, "tools", "check.mjs")} is inside ${work}, which a sandbox can write`,
+    );
   });
 });
 

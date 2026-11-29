@@ -68,6 +68,14 @@ describe("update-notice", () => {
     expect(host.editorNotices.get("update-notice")).toBe("Update required: Run it.");
   });
 
+  it("puts only the first line of a multi-line message in the required line", () => {
+    const { host } = setup({ status: "required", message: "Run it.\n\n- a\n- b" });
+
+    host.start();
+
+    expect(host.editorNotices.get("update-notice")).toBe("Update required: Run it.");
+  });
+
   it("shows the changelog once, then stores its id", () => {
     const first = setup({ status: "current", changelog: CHANGELOG });
 

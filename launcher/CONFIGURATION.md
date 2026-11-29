@@ -690,7 +690,7 @@ Each `services` entry is `{ "name", "command", "ready", "ports" }`, with `ready`
 - It is a list of arguments, run without a shell, on your Mac. Use an absolute path as the first item.
 - It runs at every launch where stdin and stdout are terminals, on both `pi` and `pi --no-sandbox`. Pi does not wait for it.
 - It runs in your home folder, with your environment plus `PINATA_VERSION` and `PINATA_PI_VERSION`. It gets no input, and its stderr is dropped.
-- An absolute item inside a folder a sandbox can write refuses the check: `update.check: <item> is inside <root>, which a sandbox can write`. A relative item, a `PATH` lookup and the files the program reads are not checked.
+- An item with a `/` inside a folder a sandbox can write (the workspace root, a recorded root or the host sessions folder) refuses the check: `update.check: <item> is inside <root>, which a sandbox can write`. A relative item is resolved against the home folder, where the program runs. A bare name (a `PATH` lookup) and the files the program reads are not checked.
 - It has 30 s and 32 KiB of output. After that, or when pi exits, pinata kills it and everything it started.
 
 It prints one JSON object and exits 0:
@@ -707,7 +707,7 @@ Pinata saves the last valid answer in `<state>/update/last-check.json`. When the
 
 A check that fails before pi starts prints `update.check failed: <reason> (run it by hand to see why)`, where the reason is `exit <n>`, `invalid output`, `timed out` or `not started`. Pi starts either way.
 
-`update.command` replaces what `pinata update` does. With it set, `pinata update` runs that argv from the home folder on your terminal, instead of the npm install and the new `pinata install`, and exits with its code. The command does the whole update, so it installs pinata (and pi, which pinata never installs itself) as the company wants, and runs `pinata install` itself. Its first item should be an absolute path outside every folder a sandbox can write: `pinata update` refuses an absolute item inside one, like `update.check` (`update.command: <item> is inside <root>, which a sandbox can write`), and also refuses in a checkout, as root, with a broken config and while a sandbox runs. It does not require a host pi.
+`update.command` replaces what `pinata update` does. With it set, `pinata update` runs that argv from the home folder on your terminal, instead of the npm install and the new `pinata install`, and exits with its code. The command does the whole update, so it installs pinata (and pi, which pinata never installs itself) as the company wants, and runs `pinata install` itself. Its first item should be an absolute path outside every folder a sandbox can write: `pinata update` refuses an item with a `/` inside one, like `update.check` (`update.command: <item> is inside <root>, which a sandbox can write`), and also refuses in a checkout, as root, while a sandbox runs and, when the config file has an `update.command`, with a broken config. Without an `update.command` the config is not loaded, so a broken file does not stop the npm update. It does not require a host pi.
 
 ## Sharing one config across a team
 

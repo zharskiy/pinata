@@ -117,8 +117,15 @@ export const startUpdateCheck = async (
     cwd: deps.home,
     env: { ...deps.env, PINATA_VERSION: pinata, PINATA_PI_VERSION: pi.version },
   });
-  const run: { settled: boolean; result?: CheckResult; failed?: string } = { settled: false };
-  const kill = () => signalGroup(child.pid, "SIGKILL");
+  const run: { settled: boolean; exited: boolean; result?: CheckResult; failed?: string } = {
+    settled: false,
+    exited: false,
+  };
+  const kill = () => {
+    if (!run.exited) {
+      signalGroup(child.pid, "SIGKILL");
+    }
+  };
   const settle = (result: CheckResult | undefined, failed?: string) => {
     if (run.settled) {
       return;
@@ -144,9 +151,15 @@ export const startUpdateCheck = async (
     }
   });
 
+  child.stdout?.on("error", () => fail("invalid output"));
+
   child.on("error", () => fail("not started"));
 
-  child.on("close", (code) => {
+  child.on("close", (code, signal) => {
+    kill();
+
+    run.exited = true;
+
     if (run.settled) {
       return;
     }
@@ -154,7 +167,7 @@ export const startUpdateCheck = async (
     const result = code === 0 ? parse(jsonOf(Buffer.concat(chunks).toString())) : undefined;
 
     if (code !== 0) {
-      settle(undefined, failureLine(`exit ${code}`));
+      settle(undefined, failureLine(code === null ? `killed by ${signal}` : `exit ${code}`));
 
       return;
     }

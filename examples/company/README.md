@@ -62,7 +62,7 @@ Add this to `config.fragment.json` only once the pinned pinata knows the `update
 }
 ```
 
-`{{repo}}` and `{{node}}` are filled in at install; `{{node}}` is `node -p process.execPath`, since the check runs without your shell.
+`{{repo}}` and `{{node}}` are filled in at install; `{{node}}` is `node -p process.execPath`, since the check runs without your shell. That path names the Node version in use, so rerun `install.sh` (or `update.sh`) after you upgrade Node.
 
 ## Update
 

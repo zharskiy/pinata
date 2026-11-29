@@ -78,14 +78,32 @@ describe("pinata update", () => {
     expect(pinata.harness.calls.at(-1)?.options.cwd).toBe(pinata.home);
   });
 
-  it("refuses a broken config before it runs anything", async () => {
+  it("still takes the npm path with a broken config that has no update.command", async () => {
+    const pinata = await createPinata({
+      global: true,
+      answer: (call) => (call.file === process.execPath ? { code: 3 } : undefined),
+    });
+
+    await mkdir(dirname(pinata.harness.userConfigFile), { recursive: true });
+
+    await writeFile(pinata.harness.userConfigFile, JSON.stringify({ workspaceRoot: 1 }));
+
+    expect(await pinata.run("update")).toBe(3);
+    expect(pinata.lines().filter((line) => line.startsWith("npm install"))).toHaveLength(1);
+  });
+
+  it("refuses a broken config with an update.command before it runs anything", async () => {
     const pinata = await createPinata({ global: true });
 
     await mkdir(dirname(pinata.harness.userConfigFile), { recursive: true });
 
-    await writeFile(pinata.harness.userConfigFile, "{");
+    await writeFile(
+      pinata.harness.userConfigFile,
+      JSON.stringify({ workspaceRoot: 1, update: { command: ["/opt/company/update"] } }),
+    );
 
     expect(await pinata.run("update")).toBe(1);
+    expect(pinata.lines()).not.toContain("/opt/company/update");
     expect(pinata.lines().filter((line) => line.startsWith("npm install"))).toEqual([]);
   });
 

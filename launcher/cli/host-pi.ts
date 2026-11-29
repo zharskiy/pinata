@@ -1,5 +1,5 @@
 import { realpath } from "node:fs/promises";
-import { isAbsolute } from "node:path";
+import { join, resolve } from "node:path";
 import { loadEffectiveConfig, type SandboxConfig } from "../config/index.ts";
 import { type HostPi, locateManagedPi, locateNpmPi } from "../hostpi/index.ts";
 import { isWithin, LauncherError } from "../shared/index.ts";
@@ -33,8 +33,8 @@ export const refuseSandboxWritable = async (
   key: string,
   argv: string[],
 ) => {
-  const roots = await sandboxWriteRoots(reachOf(deps, config));
-  const items = argv.filter((item) => isAbsolute(item));
+  const roots = [...(await sandboxWriteRoots(reachOf(deps, config))), join(hostAgentDirOf(deps), "sessions")];
+  const items = argv.filter((item) => item.includes("/")).map((item) => resolve(deps.home, item));
   const reals = await Promise.all(items.map((item) => realpath(item).catch(() => item)));
   const hits = items.flatMap((item, at) =>
     roots

@@ -5,7 +5,7 @@ extensions/update-notice/
 ├── index.ts                    # pi entry: re-exports the default of api/extension.ts
 ├── api/
 │   ├── extension.ts            # createManagedExtension (namespace pi-update-notice, one plugin)
-│   └── plugin.ts               # NAMESPACE, createUpdateNotice (reads PINATA_SESSION_NOTICE at session start: the required line, the update and changelog banners), updateNoticePlugin
+│   └── plugin.ts               # NAMESPACE, createUpdateNotice (reads PINATA_SESSION_NOTICE at session start: the required line (the message's first line), the update and changelog banners), updateNoticePlugin
 ├── core/
 │   └── settings.ts             # readSeen and saveSeen: changelogSeen in <agentDir>/pi-update-notice.json
 ├── tests/

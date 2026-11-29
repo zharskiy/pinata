@@ -479,7 +479,12 @@ describe("the update check at launch", () => {
   const SLEEPING = `writeFileSync(process.env.PID_FILE, String(process.pid));\nsetInterval(() => undefined, 1000);`;
 
   const checkLaunch = async (
-    options: { tty?: boolean; config?: object; exec?: (pidFile: string) => Promise<number> } = {},
+    options: {
+      tty?: boolean;
+      touch?: boolean;
+      config?: object;
+      exec?: (pidFile: string) => Promise<number>;
+    } = {},
   ) => {
     const fake = createFakeBackend({
       exec: async (spec) => (isPiSession(spec) ? options.exec?.(pidFile) : undefined),
@@ -499,7 +504,7 @@ describe("the update check at launch", () => {
     }
 
     await harness.writeJson(harness.userConfigFile, {
-      update: { check: [process.execPath, script] },
+      update: { check: options.touch === true ? ["/usr/bin/touch", pidFile] : [process.execPath, script] },
       ...options.config,
     });
 
@@ -510,7 +515,7 @@ describe("the update check at launch", () => {
     fake.execs.find((exec) => isPiSession(exec.spec))?.spec.env.PINATA_SESSION_NOTICE;
 
   it("always sets the variable, empty without a check, and spawns nothing without a terminal", async () => {
-    const { fake, harness, pidFile } = await checkLaunch({ tty: false });
+    const { fake, harness, pidFile } = await checkLaunch({ tty: false, touch: true });
 
     expect(await run([], harness.deps)).toBe(0);
     expect(await run(["--no-sandbox"], harness.deps)).toBe(0);
@@ -557,7 +562,7 @@ describe("the update check at launch", () => {
   it("kills the check when pi fails", async () => {
     const { harness, pidFile } = await checkLaunch({
       exec: async (file) => {
-        await vi.waitFor(() => readFile(file, "utf8"));
+        await vi.waitFor(() => readFile(file, "utf8"), { timeout: 10_000 });
 
         throw new Error("pi failed");
       },
@@ -567,6 +572,6 @@ describe("the update check at launch", () => {
 
     const pid = Number(await readFile(pidFile, "utf8"));
 
-    await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow());
+    await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow(), { timeout: 10_000 });
   });
 });

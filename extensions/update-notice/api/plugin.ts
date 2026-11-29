@@ -31,10 +31,9 @@ export const createUpdateNotice = (host: Host) => {
     }
 
     if (notice.status === "required") {
-      host.ui.setNotice(
-        "update-notice",
-        notice.message ? `Update required: ${notice.message}` : "Update required",
-      );
+      const [firstLine] = (notice.message ?? "").split("\n");
+
+      host.ui.setNotice("update-notice", firstLine ? `Update required: ${firstLine}` : "Update required");
     }
 
     if (info.reason !== "startup") {

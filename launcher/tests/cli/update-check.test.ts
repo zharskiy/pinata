@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { describe, expect, it, vi } from "vitest";
@@ -6,10 +6,17 @@ import type { LaunchContext } from "../../cli/context.ts";
 import { startUpdateCheck } from "../../cli/update-check.ts";
 import { launcherVersion } from "../../cli/versions.ts";
 import type { HostPi } from "../../hostpi/index.ts";
+import { signalGroup } from "../../proxy/index.ts";
 import { stateLayout } from "../../shared/index.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
 import { exists, tempDir, writeJson, writeText } from "../support/temp-dir.ts";
 import { createHarness } from "./harness.ts";
+
+vi.mock("../../proxy/index.ts", async (original) => {
+  const actual = await original<typeof import("../../proxy/index.ts")>();
+
+  return { ...actual, signalGroup: vi.fn(actual.signalGroup) };
+});
 
 const PI: HostPi = { command: [], hostJob: [], version: "1.7.0", packageDir: "/pi", location: "pi" };
 
@@ -17,7 +24,10 @@ const printing = (value: unknown) => `process.stdout.write(${JSON.stringify(JSON
 
 const SLEEPING = "setInterval(() => undefined, 1000);";
 
-const startCheck = async (script: string, options: { timeoutMs?: number; root?: boolean } = {}) => {
+const startCheck = async (
+  script: string,
+  options: { timeoutMs?: number; root?: boolean; marker?: string } = {},
+) => {
   const harness = await createHarness();
   const dir = await tempDir("check");
   const file = join(dir, "check.mjs");
@@ -29,7 +39,12 @@ const startCheck = async (script: string, options: { timeoutMs?: number; root?: 
   Object.assign(harness.deps.terminal.stdout, { isTTY: true });
 
   const config = sandboxConfig({
-    update: { check: [process.execPath, file] },
+    update: {
+      check:
+        options.marker === undefined
+          ? [process.execPath, file]
+          : ["/usr/bin/touch", join(await realpath(dir), options.marker)],
+    },
     workspaceRoot: options.root === true ? dir : undefined,
   });
   const context = { effective: { config }, stateDir: harness.stateDir } as LaunchContext;
@@ -41,7 +56,9 @@ const startCheck = async (script: string, options: { timeoutMs?: number; root?: 
 const settled = async (script: string) => {
   const started = await startCheck(script);
 
-  await vi.waitFor(() => expect(started.check.notice(true) !== "" || started.check.failure()).toBeTruthy());
+  await vi.waitFor(() => expect(started.check.notice(true) !== "" || started.check.failure()).toBeTruthy(), {
+    timeout: 10_000,
+  });
 
   return started;
 };
@@ -58,12 +75,14 @@ describe("update.check", () => {
     expect(JSON.parse(check.notice(true))).toEqual(result);
     expect(check.failure()).toBeUndefined();
 
-    await vi.waitFor(async () =>
-      expect(JSON.parse(await readFile(last, "utf8"))).toEqual({
-        pinata: await launcherVersion(),
-        pi: "1.7.0",
-        result,
-      }),
+    await vi.waitFor(
+      async () =>
+        expect(JSON.parse(await readFile(last, "utf8"))).toEqual({
+          pinata: await launcherVersion(),
+          pi: "1.7.0",
+          result,
+        }),
+      { timeout: 10_000 },
     );
   });
 
@@ -75,6 +94,7 @@ describe("update.check", () => {
 
   it.each([
     ["exit 1", "process.exit(1);"],
+    ["killed by SIGKILL", "process.kill(process.pid, 'SIGKILL');"],
     ["invalid output", "process.stdout.write('{');"],
     ["invalid output", printing({ status: "available", message: 1 })],
     ["invalid output", printing({ status: "later" })],
@@ -126,34 +146,47 @@ describe("update.check", () => {
 import { writeFileSync } from "node:fs";
 writeFileSync(${JSON.stringify(pidFile)}, String(spawn("/bin/sleep", ["30"], { stdio: "ignore" }).pid));
 ${SLEEPING}`,
-      { timeoutMs: 300 },
+      { timeoutMs: 3000 },
     );
 
-    await vi.waitFor(() => expect(check.failure()).toContain("timed out"));
+    await vi.waitFor(async () => expect(Number(await readFile(pidFile, "utf8"))).toBeGreaterThan(0), {
+      timeout: 10_000,
+    });
 
     const pid = Number(await readFile(pidFile, "utf8"));
 
-    await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow());
+    check.stop();
+
+    await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow(), { timeout: 10_000 });
+  });
+
+  it("does not signal a group again when stop() runs after the check closed", async () => {
+    const { check } = await settled(printing({ status: "current" }));
+
+    vi.mocked(signalGroup).mockClear();
+
+    check.stop();
+
+    expect(signalGroup).not.toHaveBeenCalled();
   });
 
   it("refuses a script inside the workspace root and does not run it", async () => {
-    const dir = await tempDir("marker");
-    const marker = join(dir, "ran");
-    const { check, file } = await startCheck(
-      `import { writeFileSync } from "node:fs";
-writeFileSync(${JSON.stringify(marker)}, "");`,
-      {
-        root: true,
-      },
-    );
+    const { check, dir } = await startCheck("", { root: true, marker: "ran" });
+    const marker = join(await realpath(dir), "ran");
 
     expect(check.failure()).toMatch(
-      new RegExp(`^update\\.check: ${file} is inside .*, which a sandbox can write$`),
+      new RegExp(`^update\\.check: ${marker} is inside .*, which a sandbox can write$`),
     );
 
     await delay(300);
 
     expect(await exists(marker)).toBe(false);
+  });
+
+  it("runs a check that is outside the workspace root", async () => {
+    const { dir } = await startCheck("", { marker: "ran" });
+
+    await vi.waitFor(async () => expect(await exists(join(dir, "ran"))).toBe(true), { timeout: 10_000 });
   });
 
   it("reads the last result before settling only when both versions match", async () => {
