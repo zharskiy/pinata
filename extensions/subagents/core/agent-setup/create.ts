@@ -22,6 +22,7 @@ type BriefInput = {
   trusted: boolean;
   taken: string[];
   skills: SkillInfo[];
+  sandboxed: boolean;
 };
 
 type CreateDeps = {
@@ -29,6 +30,7 @@ type CreateDeps = {
   template: string;
   definitions: AgentDefinitions;
   runtime: AgentRuntime;
+  sandboxed: boolean;
 };
 
 const parseCreateArgs = (args: string): CreateRequest | { error: string } => {
@@ -60,9 +62,16 @@ const knownText = ({ name, purpose }: CreateRequest) => {
   return name ? `Its name is ${name}. ` : "";
 };
 
-const fileText = ({ request, userDir, projectDir, trusted }: BriefInput) => {
+const fileText = ({ request, userDir, projectDir, trusted, sandboxed }: BriefInput) => {
   if (request.name) {
     return `Write it to ${join(request.project ? projectDir : userDir, `${request.name}.md`)}.`;
+  }
+
+  if (sandboxed) {
+    return (
+      `Write it to ${join(projectDir, "<name>.md")} (a project agent). This pi runs in pinata's sandbox, where ` +
+      `the user agents in ${userDir} come read-only from the host; do not write one there.`
+    );
   }
 
   const user = join(userDir, "<name>.md");
@@ -113,8 +122,22 @@ const targetProblem = (name: string, project: boolean, path: string, shipped: st
   return existsSync(path) ? `${path} already exists; edit it instead` : undefined;
 };
 
+const SANDBOX_UNTRUSTED =
+  "pinata's sandbox allows only project agents, and this project is not trusted; trust it or create the agent on the host";
+
+const SANDBOX_USER =
+  "user agents are read-only in pinata's sandbox; use /agents create <name> project, or create it on the host";
+
+const sandboxProblem = (request: CreateRequest, trusted: boolean) => {
+  if (!trusted) {
+    return SANDBOX_UNTRUSTED;
+  }
+
+  return request.name && !request.project ? SANDBOX_USER : undefined;
+};
+
 export const createAgentCommand =
-  ({ host, template, definitions, runtime }: CreateDeps) =>
+  ({ host, template, definitions, runtime, sandboxed }: CreateDeps) =>
   async (args: string) => {
     const fail = (message: string) => host.ui.notify(`${NAMESPACE}: ${message}`, "error");
     const request = parseCreateArgs(args);
@@ -125,6 +148,13 @@ export const createAgentCommand =
     }
 
     const info = host.session();
+    const refused = sandboxed ? sandboxProblem(request, info.projectTrusted) : undefined;
+
+    if (refused) {
+      fail(refused);
+      return;
+    }
+
     const userDir = userAgentsDir(info);
     const projectDir = projectAgentsDir(info);
     const loaded = definitions.list();
@@ -151,6 +181,7 @@ export const createAgentCommand =
         trusted: info.projectTrusted,
         taken: loaded.map((definition) => definition.name),
         skills: runtime.skillCatalog(),
+        sandboxed,
       }),
     });
     host.ui.notify(

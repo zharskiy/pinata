@@ -1,3 +1,4 @@
+import { DAYS, DEFAULT_DAYS, SETTINGS_FILE } from "../../../common/session-prune/index.ts";
 import {
   errorText,
   loadSettingsFiles,
@@ -9,19 +10,9 @@ import {
 
 export type PruneSettings = { days: number };
 
-export const NAMESPACE = "pi-prune";
+export const defaults: PruneSettings = { days: DEFAULT_DAYS };
 
-export const SETTINGS_FILE = `${NAMESPACE}.json`;
-
-const MAX_DAYS = 36_500;
-
-export const INTERVALS = [7, 30, 60, 90, 180, 365];
-
-export const defaults: PruneSettings = { days: 180 };
-
-const schema: SettingsSchema<PruneSettings> = {
-  days: { type: "number", min: 0, max: MAX_DAYS, integer: true },
-};
+const schema: SettingsSchema<PruneSettings> = { days: DAYS };
 
 export const settingsSpec = { defaults: () => defaults, schema, file: SETTINGS_FILE, scope: "user" } as const;
 

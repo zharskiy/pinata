@@ -24,7 +24,7 @@ export default defineConfig({
           ],
           exclude: [...configDefaults.exclude, "**/*.live.test.ts"],
           environment: "node",
-          env: { [RESULTS_ENV]: "" },
+          env: { [RESULTS_ENV]: "", PINATA: "", PINATA_LAUNCH_ID: "", PI_CODING_AGENT_SESSION_DIR: "" },
         },
       },
       {

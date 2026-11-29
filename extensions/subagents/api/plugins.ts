@@ -1,3 +1,4 @@
+import { pinataSandbox } from "../../../platform/shared/index.ts";
 import type { Plugin } from "../core/model/plugin.ts";
 import { agentDefinitionsPlugin } from "./plugins/agent-definitions.ts";
 import { agentPanelPlugin } from "./plugins/agent-panel.ts";
@@ -20,7 +21,7 @@ export const plugins: Plugin[] = [
   limitsPlugin,
   agentPanelPlugin,
   interruptPlugin,
-  agentSetupPlugin,
+  agentSetupPlugin(pinataSandbox() !== undefined),
   agentViewPlugin,
   fetchToolPlugin,
 ];

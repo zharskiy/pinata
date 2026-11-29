@@ -18,6 +18,7 @@ type Setup = {
   existing?: unknown;
   projectTrusted?: boolean;
   mode?: "tui" | "rpc";
+  sandboxed?: boolean;
 };
 
 const setup = ({
@@ -31,6 +32,7 @@ const setup = ({
   existing,
   projectTrusted = true,
   mode = "tui",
+  sandboxed = false,
 }: Setup = {}) => {
   const root = temp.make("pi-mcp-import-");
   const home = join(root, "home");
@@ -75,10 +77,10 @@ const setup = ({
 
   const host = createFakeHost({ agentDir, cwd, projectTrusted, mode });
 
-  createMcpImport(host, home, codexHome ? { CODEX_HOME: codexHome } : {});
+  createMcpImport(host, home, codexHome ? { CODEX_HOME: codexHome } : {}, sandboxed);
   host.start();
 
-  return { host, userFile: join(agentDir, "mcp.json"), projectFile: join(cwd, ".pi", "mcp.json") };
+  return { host, home, cwd, userFile: join(agentDir, "mcp.json"), projectFile: join(cwd, ".pi", "mcp.json") };
 };
 
 const readJson = (path: string) => JSON.parse(readFileSync(path, "utf8"));
@@ -556,6 +558,63 @@ describe("/mcp-import without arguments", () => {
     expect(host.notices).toEqual([
       {
         message: expect.stringMatching(/^pi-mcp-import: name the tool to import from; usage: /),
+        level: "error",
+      },
+    ]);
+  });
+});
+
+const SANDBOX_HINT =
+  "pi-mcp-import: user scope belongs to the host in pinata's sandbox: exit pinata's sessions and run `pinata install` on the host, and the servers arrive at the next launch. Here, use /mcp-import <claude|cursor|codex> project.";
+
+describe("/mcp-import in pinata's sandbox", () => {
+  it("refuses user scope, reading and writing nothing", async () => {
+    const { host, userFile } = setup({ claude: { mcpServers: { github: GITHUB } }, sandboxed: true });
+
+    await host.runCommand("mcp-import", "claude apply");
+
+    expect(existsSync(userFile)).toBe(false);
+    expect(host.notices).toEqual([{ message: SANDBOX_HINT, level: "error" }]);
+  });
+
+  it("still writes project servers to .pi/mcp.json", async () => {
+    const { host, projectFile } = setup({
+      mcpJson: { mcpServers: { tool: { command: "tool" } } },
+      sandboxed: true,
+    });
+
+    await host.runCommand("mcp-import", "claude project apply");
+
+    expect(readJson(projectFile)).toEqual({ mcpServers: { tool: { command: "tool" } } });
+  });
+
+  it("offers project scope only in the picker, after the hint", async () => {
+    const { host, projectFile, userFile } = setup({
+      claude: { mcpServers: { github: GITHUB } },
+      mcpJson: { mcpServers: { tool: { command: "tool" } } },
+      sandboxed: true,
+    });
+
+    const running = host.runCommand("mcp-import");
+
+    expect(host.form().render(120).join("\n")).toContain("Servers to add to .pi/mcp.json");
+
+    host.form().press(ENTER);
+    await running;
+
+    expect(readJson(projectFile)).toEqual({ mcpServers: { tool: { command: "tool" } } });
+    expect(existsSync(userFile)).toBe(false);
+    expect(host.notices[0]).toEqual({ message: SANDBOX_HINT, level: "info" });
+  });
+
+  it("refuses the picker in an untrusted project, which has nothing to offer", async () => {
+    const { host } = setup({ projectTrusted: false, sandboxed: true });
+
+    await host.runCommand("mcp-import");
+
+    expect(host.notices).toEqual([
+      {
+        message: "pi-mcp-import: trust this project first, pi reads .pi/mcp.json only in trusted projects",
         level: "error",
       },
     ]);

@@ -6,16 +6,26 @@ import { type Sources, scan } from "./sweep-scan.ts";
 export const planIntervals = async (sources: Sources, now: number) => {
   const scanned = await scan(sources, cutoffAt(now, INTERVALS[0]), now);
 
-  return typeof scanned === "string" ? scanned : INTERVALS.map((days) => plan(scanned, cutoffAt(now, days)));
+  if (typeof scanned === "string") {
+    return scanned;
+  }
+
+  const cutoffs = INTERVALS.map((days) => cutoffAt(now, days));
+
+  return {
+    plans: cutoffs.map((cutoff) => plan(scanned, cutoff)),
+    forced: cutoffs.map((cutoff) => plan(scanned, cutoff, true)),
+  };
 };
 
 export const pruneConfirmed = async (sources: Sources, confirmed: Plan, days: number, now: number) => {
   const cutoff = cutoffAt(now, days);
+  const forced = confirmed.chains.flat().some(({ foreign }) => foreign);
   const scanned = await scan(sources, cutoff, now);
 
   return typeof scanned === "string"
     ? scanned
-    : apply(within(plan(scanned, cutoff), confirmed), sources.live);
+    : apply(within(plan(scanned, cutoff, forced), confirmed), sources.live);
 };
 
 export const sweep = async (sources: Sources, days: number, now: number) => {

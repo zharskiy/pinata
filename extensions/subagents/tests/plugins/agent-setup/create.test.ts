@@ -8,11 +8,11 @@ import { agentViewPlugin } from "../../../api/plugins/agent-view.ts";
 import { SETUP_USAGE } from "../../../core/agent-setup/line.ts";
 import { createHarness, PACKAGE_ROOT } from "../../support/subagents-harness.ts";
 
-const setup = () => {
+const setup = (sandboxed = false) => {
   const harness = createHarness([
     agentRegistryPlugin,
     agentDefinitionsPlugin,
-    agentSetupPlugin,
+    agentSetupPlugin(sandboxed),
     agentViewPlugin,
   ]);
   const { host, runtime } = harness;
@@ -198,5 +198,47 @@ describe("/agents create", () => {
         ?.complete?.("")
         ?.map((item) => item.value),
     ).toEqual(["view"]);
+  });
+});
+
+describe("/agents create in pinata's sandbox", () => {
+  it("briefs only the project agent file and says the user agents are the host's, read-only", async () => {
+    const { host, briefs, userDir, projectDir } = setup(true);
+
+    host.info.projectTrusted = true;
+    await host.runCommand("agents", "create a reviewer for SQL migrations");
+
+    expect(briefs()[0]).toContain(
+      `Write it to ${join(projectDir, "<name>.md")} (a project agent). This pi runs in pinata's sandbox, where the user agents in ${userDir} come read-only from the host; do not write one there.`,
+    );
+    expect(briefs()[0]).not.toContain(join(userDir, "<name>.md"));
+
+    await host.runCommand("agents", "create reviewer-sql project");
+
+    expect(briefs()[1]).toContain(`Write it to ${join(projectDir, "reviewer-sql.md")}.`);
+  });
+
+  it("refuses a user agent and an untrusted project, sending nothing", async () => {
+    const { host, briefs, errors } = setup(true);
+
+    host.info.projectTrusted = true;
+    await host.runCommand("agents", "create reviewer-sql");
+
+    expect(errors().at(-1)).toBe(
+      "pi-subagents: user agents are read-only in pinata's sandbox; use /agents create <name> project, or create it on the host",
+    );
+
+    host.info.projectTrusted = false;
+
+    await Promise.all(
+      ["create", "create reviewer-sql project"].map((args) => host.runCommand("agents", args)),
+    );
+
+    expect(errors().slice(-2)).toEqual(
+      Array(2).fill(
+        "pi-subagents: pinata's sandbox allows only project agents, and this project is not trusted; trust it or create the agent on the host",
+      ),
+    );
+    expect(briefs()).toEqual([]);
   });
 });

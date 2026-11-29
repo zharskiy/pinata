@@ -1,8 +1,7 @@
+import { itemsOf, NAMESPACE, type Removed, SETTINGS_FILE } from "../../../common/session-prune/index.ts";
 import { PAD, type RowLines } from "../../../platform/pi-adapter/index.ts";
 import { ELLIPSIS, errorText, noun } from "../../../platform/shared/index.ts";
 import { MARKS } from "../../../platform/ui-kit/index.ts";
-import { NAMESPACE, SETTINGS_FILE } from "../core/settings.ts";
-import { itemsOf, type Removed } from "../core/sweep-plan.ts";
 
 export const NO_TERMINAL = `${NAMESPACE}: /prune needs the interactive terminal; days in ${SETTINGS_FILE} sets automatic pruning`;
 
@@ -11,6 +10,8 @@ export const ALREADY_OPEN = `${NAMESPACE}: /prune is already open`;
 export const NOTHING_TEXT = `${NAMESPACE}: nothing to remove at any interval`;
 
 export const CONFIRM_TITLE = "Prune sessions?";
+
+export const FOREIGN_TITLE = "Remove sessions that may be open?";
 
 export const SCANNING = "Scanning sessions";
 
@@ -64,6 +65,15 @@ export const bytesText = (bytes: number) => {
 
 export const rowText = (removed: Removed) =>
   removed.bytes > 0 ? `${countsText(removed)}, ${bytesText(removed.bytes)}` : countsText(removed);
+
+export const foreignRowText = (count: number) => `${counted(count, "session")} kept, maybe open elsewhere`;
+
+export const foreignText = (count: number, days: number) =>
+  [
+    `${counted(count, "session")} not touched for ${daysText(days)} ${noun(count, "is", "are")} kept only because a pi this one cannot check marks ${noun(count, "it", "them")} open: one in pinata's sandbox, seen from the host, or on the host or in another pinata launch, seen from the sandbox.`,
+    "If that pi still runs, its session is lost.",
+    `Remove anyway, with ${noun(count, "its", "their")} agent runs and handoff dirs? This cannot be undone.`,
+  ].join(" ");
 
 export const confirmText = (removed: Removed, days: number, skippedRoot?: string) =>
   [

@@ -27,6 +27,7 @@ Modules are grouped by concern; `index.ts` is the only import surface, so a move
 - `cache-hit.ts`: the cache hit rate of a request and of the session.
 - `guards.ts`: `isPlainObject`, `isStringArray`, `isFiniteNumber`.
 - `project-dir.ts`: `projectPath`, `ensureProjectSubdir`, `writeProjectFile`; the `.pi/.gitignore` of a new `.pi/`.
+- `pinata-sandbox.ts`: `pinataSandbox`, `PinataSandbox`; whether pi runs in pinata's sandbox, with the session folder and launch id pinata set.
 - `tests/format.test.ts`: `format.ts`.
 - `tests/handoff-limit.test.ts`: `limitLevel`, `mainLimit` and `workingContextText`.
 - `tests/handoff-tool.test.ts`: `handoffTool`.
@@ -37,4 +38,5 @@ Modules are grouped by concern; `index.ts` is the only import surface, so a move
 - `tests/host-channels.test.ts`: the channel payload parsers.
 - `tests/text-layout.test.ts`: `fixedBlock` and `padRows`.
 - `tests/front-matter.test.ts`: `parseFrontmatter`.
+- `tests/pinata-sandbox.test.ts`: `pinataSandbox` inside and outside the sandbox and on values it drops.
 - `tests/project-dir.test.ts`: `writeProjectFile`, `ensureProjectSubdir` (also `ignored`) and `writeSettingsFile` on fresh and existing folders, a `.pi` file and a git repo.

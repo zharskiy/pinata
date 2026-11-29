@@ -1,7 +1,7 @@
 import { homedir } from "node:os";
 import { MIGRATORS, type Migrator } from "../../../common/mcp-migrate/index.ts";
 import type { Host } from "../../../platform/pi-adapter/index.ts";
-import type { Plugin, SettingsScope } from "../../../platform/shared/index.ts";
+import { type Plugin, pinataSandbox, type SettingsScope } from "../../../platform/shared/index.ts";
 import { completeArgs, type ImportArgs, MISSING_SOURCE, parseArgs, USAGE } from "../core/args.ts";
 import { type Pair, prepareImport, selectedPlan, surveyImports, writeImport } from "../core/import-flow.ts";
 import { pickImport } from "../ui/pick.ts";
@@ -13,13 +13,14 @@ import {
   NOTHING_SELECTED,
   nothingToImport,
   pickedReport,
+  SANDBOX_USER_SCOPE,
   UNTRUSTED,
   UNTRUSTED_ONLY,
 } from "../ui/report.ts";
 
 const NAMES = MIGRATORS.map((migrator) => migrator.name);
 
-export const createMcpImport = (host: Host, home: string, env: NodeJS.ProcessEnv) => {
+export const createMcpImport = (host: Host, home: string, env: NodeJS.ProcessEnv, sandboxed: boolean) => {
   const notify = (message: string) => {
     host.ui.notify(message, "info");
   };
@@ -49,6 +50,11 @@ export const createMcpImport = (host: Host, home: string, env: NodeJS.ProcessEnv
 
   const run = (args: ImportArgs) => {
     const project = args.scope === "project";
+
+    if (sandboxed && !project) {
+      fail(SANDBOX_USER_SCOPE);
+      return;
+    }
 
     if (project && args.apply && !host.session().projectTrusted) {
       fail(UNTRUSTED);
@@ -115,7 +121,19 @@ export const createMcpImport = (host: Host, home: string, env: NodeJS.ProcessEnv
   };
 
   const interactive = async () => {
-    const { warnings, problems, checked, scan } = surveyImports(places(), host.session().projectTrusted);
+    const trusted = host.session().projectTrusted;
+
+    if (sandboxed && !trusted) {
+      fail(UNTRUSTED);
+      return;
+    }
+
+    if (sandboxed) {
+      notify(`${NAMESPACE}: ${SANDBOX_USER_SCOPE}`);
+    }
+
+    const scopes: SettingsScope[] = sandboxed ? ["project"] : ["user", "project"];
+    const { warnings, problems, checked, scan } = surveyImports(places(), trusted, scopes);
 
     warnings.forEach((message) => {
       fail(message, "warning");
@@ -180,6 +198,6 @@ export const createMcpImport = (host: Host, home: string, env: NodeJS.ProcessEnv
 export const mcpImportPlugin: Plugin<never, never, undefined> = {
   id: "mcp-import",
   enable({ host }) {
-    createMcpImport(host, homedir(), process.env);
+    createMcpImport(host, homedir(), process.env, pinataSandbox() !== undefined);
   },
 };

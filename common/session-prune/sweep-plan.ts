@@ -13,7 +13,7 @@ export type Scan = {
   fallbackRuns: Map<string, Run[]>;
   latestCutoff: number;
   skipped: string | undefined;
-  owned: Map<string, Sized>;
+  owned: Map<string, Aged>;
   orphanHandoffs: Aged[];
   empties: string[];
 };
@@ -23,6 +23,7 @@ export type Candidate = {
   mtime: number;
   id: string;
   bytes: number;
+  foreign: boolean;
   runs: Sized[];
   handoff?: Sized;
 };
@@ -32,6 +33,7 @@ export type Plan = {
   orphans: { runs: Sized[]; handoffs: Sized[] };
   markers: string[];
   skipped: string | undefined;
+  foreign: number;
 };
 
 export type Removed = { sessions: number; runs: number; handoffs: number; bytes: number };
@@ -40,35 +42,42 @@ export const itemsOf = (removed: Removed) => removed.sessions + removed.runs + r
 
 export const cutoffAt = (now: number, days: number) => now - days * DAY_MS;
 
-export const removableAt = (chain: Chain, cutoff: number) => !chain.live && chain.newest < cutoff;
+export const removableAt = (chain: Chain, cutoff: number, forced = false) =>
+  (!chain.live || (forced && chain.foreign)) && chain.newest < cutoff;
 
-export const keptIdsOf = (chains: readonly Chain[], cutoff: number, live: Live) =>
+export const keptIdsOf = (chains: readonly Chain[], cutoff: number, live: Live, forced = false) =>
   new Set([
     ...live.ids,
     ...chains
-      .filter((chain) => !removableAt(chain, cutoff))
+      .filter((chain) => !removableAt(chain, cutoff, forced))
       .flatMap((chain) => chain.members.flatMap(({ id }) => id ?? [])),
   ]);
 
-export const plan = (scanned: Scan, cutoff: number): Plan => {
+export const plan = (scanned: Scan, cutoff: number, forced = false): Plan => {
   if (cutoff > scanned.latestCutoff) {
     throw new Error("plan: cutoff after the scan's latest cutoff");
   }
 
-  const keptIds = keptIdsOf(scanned.chains, cutoff, scanned.live);
+  const keptIds = keptIdsOf(scanned.chains, cutoff, scanned.live, forced);
   const fallbacks = [...scanned.fallbackRuns].flatMap(([id, runs]) => (keptIds.has(id) ? [] : [runs]));
+  const handoffOf = (id: string) => {
+    const owned = keptIds.has(id) ? undefined : scanned.owned.get(id);
+
+    return owned && owned.touched < cutoff ? { dir: owned.dir, bytes: owned.bytes } : undefined;
+  };
 
   return {
     chains: scanned.chains
-      .filter((chain) => removableAt(chain, cutoff))
+      .filter((chain) => removableAt(chain, cutoff, forced))
       .map((chain) =>
         chain.members.map(({ file, mtime, id = "", bytes }) => ({
           file,
           mtime,
           id,
           bytes,
+          foreign: chain.foreign,
           runs: staleRuns(scanned.runs.get(file) ?? [], cutoff),
-          handoff: keptIds.has(id) ? undefined : scanned.owned.get(id),
+          handoff: handoffOf(id),
         })),
       ),
     orphans: {
@@ -79,6 +88,9 @@ export const plan = (scanned: Scan, cutoff: number): Plan => {
     },
     markers: scanned.live.dead,
     skipped: scanned.skipped,
+    foreign: scanned.chains
+      .filter((chain) => chain.foreign && chain.newest < cutoff)
+      .reduce((total, chain) => total + chain.members.length, 0),
   };
 };
 
@@ -109,6 +121,7 @@ export const totals = (plan: Plan): Removed => {
 export const within = (fresh: Plan, confirmed: Plan): Plan => {
   const kept = contents(confirmed);
   const mtimes = new Map(kept.sessions.map((session) => [session.file, session.mtime]));
+  const foreign = new Set(kept.sessions.flatMap((session) => (session.foreign ? [session.file] : [])));
   const runs = new Set(kept.runs.map(({ dir }) => dir));
   const handoffs = new Set(kept.handoffs.map(({ dir }) => dir));
   const confirmedRuns = (found: readonly Sized[]) => found.filter(({ dir }) => runs.has(dir));
@@ -120,6 +133,7 @@ export const within = (fresh: Plan, confirmed: Plan): Plan => {
       .map((chain) =>
         chain.map((session) => ({
           ...session,
+          foreign: foreign.has(session.file),
           runs: confirmedRuns(session.runs),
           handoff: session.handoff && handoffs.has(session.handoff.dir) ? session.handoff : undefined,
         })),

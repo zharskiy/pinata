@@ -22,7 +22,7 @@ extensions/subagents/
 │   └── autosetup-skills.md                # the /agents setup skills brief
 ├── api/
 │   ├── extension.ts                       # createManagedExtension: namespace, root, settings, plugins, childExclude, onError
-│   ├── plugins.ts                         # the ordered plugin list
+│   ├── plugins.ts                         # the ordered plugin list, agent-setup told whether pi runs in pinata's sandbox
 │   └── plugins/
 │       ├── agent-registry.ts              # in-memory records, manifest restore (own and parent session, on every start, handoff paths from the owning session's id), the `registry` service
 │       ├── agent-definitions.ts           # agent files and overrides, the `definitions` service, reload
@@ -78,7 +78,7 @@ extensions/subagents/
 │   │   ├── scope.ts                       # SCOPES (over shared SettingsScope), SetupChange
 │   │   ├── line.ts                        # parseSetupLine: the one-line /agents setup form (refuses skills= on a chore and any invalid name; duplicate skills come back as a notice), SETUP_USAGE
 │   │   ├── write.ts                       # mergeChanges, writeChanges (through writeSettingsFile, so a new .pi/ gets its .gitignore), overriddenFields
-│   │   ├── create.ts                      # createAgentCommand: /agents create checks and the brief, CREATE_USAGE
+│   │   ├── create.ts                      # createAgentCommand: /agents create checks and the brief, project agents only in pinata's sandbox, CREATE_USAGE
 │   │   ├── autosetup.ts                   # AUTOSETUP_TYPE, INTERACTIVE_TERMS, hasSkillsOverride, candidateSkills, projectListing, autosetupBrief
 │   │   ├── proposal.ts                    # agent_skills_proposal definition, checkProposal, proposalUnchanged, result texts
 │   │   ├── agent-template.ts              # agentTemplate: the lead and chore skeletons the brief embeds

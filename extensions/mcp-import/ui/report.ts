@@ -98,6 +98,9 @@ export const pickedReport = (input: ReportInput) => addedReport(`${NAMESPACE}:`,
 
 export const NOTHING_SELECTED = `${NAMESPACE}: nothing selected, nothing written`;
 
+export const SANDBOX_USER_SCOPE =
+  "user scope belongs to the host in pinata's sandbox: exit pinata's sessions and run `pinata install` on the host, and the servers arrive at the next launch. Here, use /mcp-import <claude|cursor|codex> project.";
+
 export const UNTRUSTED = `trust this project first, pi reads .pi/${MCP_FILE} only in trusted projects`;
 
 export const UNTRUSTED_ONLY = `found MCP servers only in this project's files; ${UNTRUSTED}`;

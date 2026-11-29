@@ -16,7 +16,7 @@ const setup = () => {
   const harness = createHarness([
     agentRegistryPlugin,
     agentDefinitionsPlugin,
-    agentSetupPlugin,
+    agentSetupPlugin(false),
     agentViewPlugin,
   ]);
   const registry = harness.services.require("registry");

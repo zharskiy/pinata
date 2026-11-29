@@ -203,7 +203,9 @@ export const createLiveSandbox = async (name: string): Promise<LiveSandbox> => {
   const opened = join(root, "opened.txt");
   const children = new Set<ReturnType<typeof spawn>>();
 
-  await Promise.all([agentDir, stateDir, bin, certs].map((dir) => mkdir(dir, { recursive: true })));
+  await Promise.all(
+    [agentDir, stateDir, bin, certs, join(root, "tmp")].map((dir) => mkdir(dir, { recursive: true })),
+  );
 
   await mkdir(join(agentDir, "pinata"), { recursive: true });
 
@@ -228,7 +230,7 @@ export const createLiveSandbox = async (name: string): Promise<LiveSandbox> => {
     PATH: `${bin}:${process.env.PATH ?? ""}`,
     HOME: home,
     USER: process.env.USER ?? "pi",
-    TMPDIR: process.env.TMPDIR ?? "/tmp",
+    TMPDIR: join(root, "tmp"),
     PI_CODING_AGENT_DIR: agentDir,
     PINATA_STATE_DIR: stateDir,
     PINATA_USER_CONFIG: userConfigFile,

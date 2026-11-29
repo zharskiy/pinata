@@ -117,13 +117,20 @@ const setupWith = async (setup: Setup = {}) => {
   };
 };
 
-const liveSession = async (stateDir: string) =>
-  registerLaunch(stateDir, {
+const liveSession = async (stateDir: string) => {
+  const record = stateLayout(stateDir).repo(sha256Hex("/elsewhere")).record;
+
+  await mkdir(join(record, ".."), { recursive: true });
+
+  await writeFile(record, JSON.stringify({ root: "/elsewhere" }));
+
+  await registerLaunch(stateDir, {
     launchId: "00000000000000aa",
     ...(await processMark()),
     repoHash: sha256Hex("/elsewhere"),
     startedAt: 1,
   });
+};
 
 describe("a launch starts the stopped sandbox VM", () => {
   it("starts the pinata profile with one notice and launches", async () => {

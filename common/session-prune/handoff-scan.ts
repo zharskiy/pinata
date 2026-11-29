@@ -1,17 +1,17 @@
 import { lstat, opendir } from "node:fs/promises";
 import { join } from "node:path";
 import { pooled } from "./pool.ts";
-import { type Aged, measure, type Sized } from "./real-dirs.ts";
+import { type Aged, measure } from "./real-dirs.ts";
 
 export type RootState = "safe" | "missing" | "unsafe";
 
-export type HandoffScan = { owned: Map<string, Sized>; orphans: Aged[]; empties: string[] };
+export type HandoffScan = { owned: Map<string, Aged>; orphans: Aged[]; empties: string[] };
 
 type Ids = { measured: ReadonlySet<string>; claimed: ReadonlySet<string>; live: ReadonlySet<string> };
 
 type Ages = { latestCutoff: number; emptyBefore: number };
 
-type Found = { owned?: Sized & { id: string }; orphan?: Aged; empty?: string };
+type Found = { owned?: Aged & { id: string }; orphan?: Aged; empty?: string };
 
 export const rootState = async (root: string): Promise<RootState> => {
   const stat = await lstat(root).catch(() => undefined);
@@ -36,9 +36,9 @@ const judge = async (root: string, name: string, ages: Ages, ids: Ids): Promise<
   const empty = stat.mtimeMs < ages.emptyBefore && !ids.live.has(name) ? { empty: dir } : {};
 
   if (ids.measured.has(name)) {
-    const { bytes } = await measure(dir, stat);
+    const { touched, bytes } = await measure(dir, stat);
 
-    return { ...empty, owned: { id: name, dir, bytes } };
+    return { ...empty, owned: { id: name, dir, touched, bytes } };
   }
 
   if (ids.claimed.has(name) || stat.mtimeMs >= ages.latestCutoff) {
@@ -61,7 +61,9 @@ export const scanHandoffs = async (root: string, ages: Ages, ids: Ids): Promise<
 
   return {
     owned: new Map(
-      found.flatMap(({ owned }) => (owned ? [[owned.id, { dir: owned.dir, bytes: owned.bytes }]] : [])),
+      found.flatMap(({ owned }) =>
+        owned ? [[owned.id, { dir: owned.dir, touched: owned.touched, bytes: owned.bytes }]] : [],
+      ),
     ),
     orphans: found.flatMap(({ orphan }) => orphan ?? []),
     empties: found.flatMap(({ empty }) => empty ?? []),
