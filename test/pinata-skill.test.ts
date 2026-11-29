@@ -3,15 +3,15 @@ import { basename, dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const ROOT = resolve(import.meta.dirname, "..");
-const SKILL_DIR = join(ROOT, "skills", "pinata");
+const SKILL_DIR = join(ROOT, "skills", "pinata", "self-description");
 const skill = readFileSync(join(SKILL_DIR, "SKILL.md"), "utf8");
 const description = skill.match(/^description: (.*)$/m)?.[1] ?? "";
 const pi: { extensions: string[] } = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).pi;
 const extensions = pi.extensions.map((entry) => basename(dirname(entry)));
 
-describe("pinata skill", () => {
+describe("pinata-self-description skill", () => {
   it("has a one-line description pi's YAML parser keeps", () => {
-    expect(skill).toMatch(/^---\nname: pinata\ndescription: .+\n---\n/);
+    expect(skill).toMatch(/^---\nname: pinata-self-description\ndescription: .+\n---\n/);
     expect(description.length).toBeLessThanOrEqual(1024);
     expect(description).not.toMatch(/: | #|:$|^['"[{&*!|>%@`]/);
   });
@@ -21,7 +21,7 @@ describe("pinata skill", () => {
   });
 
   it("points only at docs that exist", () => {
-    const paths = [...skill.matchAll(/`(\.\.\/\.\.\/[^`]+)`/g)].map((match) => match[1]);
+    const paths = [...skill.matchAll(/`(\.\.\/\.\.\/\.\.\/[^`]+)`/g)].map((match) => match[1]);
     const expanded = paths.flatMap((path) =>
       path.includes("<name>") ? extensions.map((name) => path.replace("<name>", name)) : [path],
     );
