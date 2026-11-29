@@ -14,6 +14,7 @@ import type {
   Vm,
 } from "../../backend/index.ts";
 import { LABELS, networkName, relayName } from "../../backend/index.ts";
+import { NO_ROUTE_PROBE } from "../../cli/index.ts";
 import { GUEST_PATHS, LauncherError } from "../../shared/index.ts";
 import { fakeUidOf, isFakeScript, runFakeScript } from "./fake-engine.ts";
 
@@ -88,7 +89,7 @@ const isIdQuery = (command: string[]) => command.join(" ") === "id -u";
 
 const NO_ROUTE_EXIT = 1;
 
-const isRouteProbe = (command: string[]) => command[0] === "sh" && (command[2] ?? "").includes("1.1.1.1");
+const isRouteProbe = (command: string[]) => command.join("\0") === NO_ROUTE_PROBE.join("\0");
 
 const startsWith = (command: string[], prefix: string[]) =>
   prefix.every((part, index) => command[index] === part);
