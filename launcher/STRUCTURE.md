@@ -70,7 +70,7 @@ cli/host-sessions.ts           host sessions for a launch: choice, preparation, 
 cli/intercept.ts               pi install, uninstall, remove, mcp, every update, config, auth, help, --list-models, --export and --version run on the host
 cli/host-routes.ts             which command lines start no session: help, version, auth, config without -l, --list-models, --export
 cli/host-pi.ts                 the one host pi (pi's managed install, else npm's global pi, not linked in, outside the workspace root and every folder a sandbox has run in), the one check install, update and a launch share (requireJobPi) and its error (missingPi, also the doctor's pi check), spawning it for host jobs (spawnHostJob) and --no-sandbox (runHostPi), and refuseSandboxWritable, the check that a host argv lies outside every folder a sandbox can write
-cli/update-check.ts            startUpdateCheck: update.check run detached on the host, its output checked and stripped, the last result in update/last-check.json, the notice pi gets as PINATA_SESSION_NOTICE and the group killed once it closes or at the end
+cli/update-check.ts            startUpdateCheck: update.check run detached on the host, its output checked and stripped, the last result in update/last-check.json, the notice pi gets as PINATA_SESSION_NOTICE (the last result while the check runs or after it failed) and the group killed once it closes or at the end
 cli/notices.ts                 notices printed once per install, their hashes kept in seen.json
 cli/versions.ts                pinata version, the tested pi version, the version compare
 cli/commands/status.ts         pinata status as one closing block: the folder, then a row each for the runtime, services, containers, pi folder, proxy, image, volumes, launches and grants
@@ -506,7 +506,7 @@ tests/cli/launch-sessions.test.ts    session end and the sweep
 tests/cli/launch-write-back.test.ts  settings written back to the host at launch and at exit, with the allowlist the launch started with
 tests/cli/sweep.test.ts              the sweep of unused repositories and of the state dir
 tests/cli/launch-wiring.test.ts      launch wiring, no leaks, the file cache watch around pi, and the update check at launch with its failure line at exit
-tests/cli/update-check.test.ts       update.check: a valid result and its file, the failures, the strip, the group killed on timeout, the refusal and the last result by version
+tests/cli/update-check.test.ts       update.check: a valid result and its file, the failures, the strip, the group killed on timeout, the refusal and the last result by version and after a failure
 tests/cli/launch-workspace.test.ts   the workspace root bound read-write, the git dir outside it refused, a plain folder with no volume in it
 tests/cli/launch-mounts.test.ts      binds at launch (VM needs and shares, the read-only mount, refusals before the engine) and setup (order, env, failure, doctor skip)
 tests/cli/prepare.test.ts            the preparation lock (waiting line, dead holder, abort) and runSetup

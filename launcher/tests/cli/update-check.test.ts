@@ -175,6 +175,17 @@ ${SLEEPING}`,
     expect(await exists(marker)).toBe(false);
   });
 
+  it("keeps the last result after a failed run", async () => {
+    const result = { status: "required" };
+    const started = await startCheck("setTimeout(() => process.exit(1), 300);");
+
+    await writeJson(started.last, { pinata: await launcherVersion(), pi: "1.7.0", result });
+
+    await vi.waitFor(() => expect(started.check.failure()).toBeDefined(), { timeout: 10_000 });
+
+    expect(started.check.notice(true)).toBe(JSON.stringify(result));
+  });
+
   it("reads the last result before settling only when both versions match", async () => {
     const result = { status: "available" };
     const matching = await startCheck(SLEEPING);

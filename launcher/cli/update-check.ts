@@ -198,7 +198,7 @@ export const startUpdateCheck = async (
 
   return {
     notice: (changelog: boolean) => {
-      const result = run.settled ? run.result : last();
+      const result = run.result ?? last();
 
       if (result === undefined) {
         return "";
