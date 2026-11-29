@@ -404,7 +404,7 @@ When pi inside changes a setting on the list, pinata copies the change to your M
 
 - `settings.json`: `defaultProvider`, `defaultModel`, `defaultThinkingLevel`, `enabledModels`, `theme`, `hideThinkingBlock`, `quietStartup`, `collapseChangelog`, `doubleEscapeAction`, `treeFilterMode`, `steeringMode`, `followUpMode`, each with a check of its value.
 - `pi-subagents.json`, `pi-style.json`, `pi-notifications.json`, `pi-session-limits.json`: the top-level keys their extensions read, any JSON value.
-- `pi-prune.json`: `days`, only one of `0` (off), `7`, `30`, `60`, `90`, `180` and `365`, the choices of `/prune`.
+- `pi-prune.json`: `days`, only one of `0` (off), `7`, `30`, `60`, `90`, `180` and `365`, the choices of `/prune`. The same `days` drives pinata's daily prune of the host sessions ([architecture](ARCHITECTURE.md#lifecycle-and-sweep)); `0` turns it off.
 
 `writeBack` changes the list:
 

@@ -1,8 +1,6 @@
 import { lstatSync, mkdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, isAbsolute, join } from "node:path";
-import type { SessionInfo } from "../../../platform/pi-adapter/index.ts";
-import { isPlainObject } from "../../../platform/shared/index.ts";
 import {
   folderMarkerOf,
   readFolderMarkers,
@@ -10,6 +8,7 @@ import {
   type Side,
   writeFolderMarker,
 } from "./folder-markers.ts";
+import { isPlainObject, parsed } from "./guards.ts";
 import { pathKey } from "./path-key.ts";
 import { pooled } from "./pool.ts";
 import { entriesIn } from "./real-dirs.ts";
@@ -17,9 +16,11 @@ import { NAMESPACE } from "./settings.ts";
 
 const MARKER_EXT = ".json";
 
-export type Live = { ids: Set<string>; files: Set<string>; dead: string[] };
+export type Live = { ids: Set<string>; files: Set<string>; folders: Set<string>; dead: string[] };
 
-type Current = Pick<SessionInfo, "agentDir" | "id" | "file" | "parentSession">;
+type Current = { agentDir: string; id: string; file?: string; parentSession?: string };
+
+export type Held = { session?: Current; folders: readonly string[] };
 
 export type Liveness = { isAlive: (pid: number) => boolean; side: Side };
 
@@ -121,14 +122,6 @@ export const pidAlive = (pid: number) => {
   }
 };
 
-const parsed = (text: string): unknown => {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-};
-
 const readMarker = async (path: string) => ({
   path,
   data: parsed(await readFile(path, "utf8").catch(() => "")),
@@ -138,7 +131,9 @@ const paths = (owner: { file?: unknown; parentSession?: unknown }) =>
   [owner.file, owner.parentSession].filter((path): path is string => typeof path === "string").map(pathKey);
 
 export const isLive = (live: Live, id: string | undefined, file: string) =>
-  (id !== undefined && live.ids.has(id)) || live.files.has(pathKey(file));
+  (id !== undefined && live.ids.has(id)) ||
+  live.files.has(pathKey(file)) ||
+  live.folders.has(pathKey(dirname(file)));
 
 const readCentral = async (agentDir: string, isAlive: (pid: number) => boolean) => {
   const dir = liveDir(agentDir);
@@ -165,13 +160,14 @@ const readCentral = async (agentDir: string, isAlive: (pid: number) => boolean) 
 };
 
 export const readLive = async (
-  current: Current,
+  agentDir: string,
+  held: Held,
   folders: readonly string[],
   liveness: Liveness,
 ): Promise<Live | undefined> => {
   const central = liveness.side.launch
     ? { alive: [], dead: [] }
-    : await readCentral(current.agentDir, liveness.isAlive);
+    : await readCentral(agentDir, liveness.isAlive);
 
   if (!central) {
     return undefined;
@@ -183,9 +179,17 @@ export const readLive = async (
     return undefined;
   }
 
+  const heldFolders = new Set(held.folders.map(pathKey));
+  const outside = (marker: string) => !heldFolders.has(pathKey(dirname(dirname(dirname(marker)))));
+
   return {
-    ids: new Set([current.id, ...central.alive.map((marker) => marker.id)]),
-    files: new Set([...paths(current), ...central.alive.flatMap(paths), ...marked.files.map(pathKey)]),
-    dead: [...central.dead, ...marked.dead],
+    ids: new Set([...(held.session ? [held.session.id] : []), ...central.alive.map((marker) => marker.id)]),
+    files: new Set([
+      ...(held.session ? paths(held.session) : []),
+      ...central.alive.flatMap(paths),
+      ...marked.files.map(pathKey),
+    ]),
+    folders: heldFolders,
+    dead: [...central.dead, ...marked.dead.filter(outside)],
   };
 };

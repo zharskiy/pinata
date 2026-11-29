@@ -1,0 +1,26 @@
+# session-prune structure
+
+- `index.ts`: the public surface; the sweep steps (`sweep`, `planIntervals`, `pruneConfirmed`, `totals`, `itemsOf`), the markers (`claimMarkers`, `releaseMarkers`, `readLive`, `pidAlive`, `SANDBOX_MARKERS`), `readHeader`, the paths and `runRules`, the `days` rule and settings names, and the `Plan`, `Removed`, `Side` and `Sources` types.
+- `prune.ts`: `planIntervals`, `pruneConfirmed`, `sweep`; the scan, plan and apply steps wired.
+- `sweep-scan.ts`: `scan`, `Sources`, `Lives`; the one read of the disk, which joins sessions, live markers, runs and handoffs into a `Scan`.
+- `sweep-plan.ts`: `plan`, `within`, `totals`, `cutoffAt`, `itemsOf` and the `Scan`, `Plan`, `Candidate` and `Removed` types; the pure rules.
+- `sweep-apply.ts`: `apply`, removal chain by chain after one check; `clearEmpties`.
+- `live-markers.ts`: `claimMarkers`, `releaseMarkers`, `readLive` (with `Held`), `isLive`, `pidAlive`, `liveDir`, `Liveness`.
+- `folder-markers.ts`: `folderMarkerOf`, `writeFolderMarker`, `readFolderMarkers`, `removeMarker`, `Side`, `MARKERS_DIR`, `SANDBOX_MARKERS`; the markers in a session's folder.
+- `session-chains.ts`: `chainsOf`, `Member`, `Chain`; sessions grouped by `parentSession`.
+- `agent-runs.ts`: `scanRuns`, `staleRuns`, `removeRun`, `Run`, `SESSION_EXT`; the run folder layout.
+- `handoff-scan.ts`: `rootState`, `scanHandoffs`, `HandoffScan`.
+- `real-dirs.ts`: `entriesIn`, `subdirsIn`, `measure`, `Sized`, `Aged`; real folders only.
+- `pool.ts`: `pooled`, a bounded pool in source order.
+- `path-key.ts`: `pathKey`, the comparable form of a path.
+- `session-header.ts`: `readHeader`, `SessionHeader`, `HeaderRead`; pi's session header rule.
+- `paths.ts`: `RUN_MANIFEST`, `sessionStem`, `runsDir`, `fallbackStemsRoot`, `handoffRoot`, `runRules`.
+- `settings.ts`: `NAMESPACE`, `SETTINGS_FILE`, `INTERVALS`, `DAYS`, `DEFAULT_DAYS`, `validDays`, `readDays`.
+- `guards.ts`: `isPlainObject`, `parsed`.
+- `tests/support/session-layout.ts`: `fabricate`, a temp agent dir and handoff root with builders for sessions, runs, handoffs, empty folders, central and folder markers, the current session and held folders, and the scan, plan and apply steps over them.
+- `tests/temp.ts`: the temporary folders the tests use.
+- `tests/pool.test.ts`: `pooled` order, limit, sources and errors.
+- `tests/handoff-scan.test.ts`: the handoff scan against a naive reference.
+- `tests/sweep.test.ts`: the plan and apply rules on real temp folders.
+- `tests/folder-markers.test.ts`: folder markers on the host and in the sandbox, the sandbox's session folder, what in `.pi-prune/` is skipped, unreadable or linked marker folders, and where markers are written.
+- `tests/held.test.ts`: a sweep with no current session, every sandbox marker kept, and held folders.

@@ -1,6 +1,5 @@
 import { lstat } from "node:fs/promises";
 import { join, sep } from "node:path";
-import { readSessionHeader, type SessionHeader } from "../../../platform/pi-adapter/index.ts";
 import { SESSION_EXT, scanRuns } from "./agent-runs.ts";
 import { MARKERS_DIR } from "./folder-markers.ts";
 import { rootState, scanHandoffs } from "./handoff-scan.ts";
@@ -9,6 +8,7 @@ import { pathKey } from "./path-key.ts";
 import { pooled } from "./pool.ts";
 import { entriesIn, subdirsIn } from "./real-dirs.ts";
 import { chainsOf } from "./session-chains.ts";
+import { readHeader, type SessionHeader } from "./session-header.ts";
 import { keptIdsOf, removableAt, type Scan } from "./sweep-plan.ts";
 
 const DAY_MS = 86_400_000;
@@ -26,7 +26,7 @@ const readSession = async (file: string): Promise<{ session?: Session; error?: s
     return {};
   }
 
-  const read = await readSessionHeader(file);
+  const read = await readHeader(file);
 
   if ("error" in read) {
     return { error: `${file}: ${read.error}` };
@@ -42,6 +42,7 @@ const listSlug = async (slug: string) => {
   const names = new Set(entries.map((entry) => entry.name));
 
   return {
+    dir: slug,
     files: entries
       .filter((entry) => entry.isFile() && entry.name.endsWith(SESSION_EXT))
       .map((entry) => join(slug, entry.name)),
@@ -115,7 +116,7 @@ export const scan = async (sources: Sources, latestCutoff: number, now: number):
 
   const runs = await scanRuns(sources.agentDir, {
     files: removable.flatMap((chain) => chain.members.map(({ file }) => file)),
-    stems: slugs.flatMap((slug) => slug.stems),
+    stems: slugs.flatMap((slug) => (live.folders.has(pathKey(slug.dir)) ? [] : slug.stems)),
     live: live.files,
     kept: alwaysKept,
   });

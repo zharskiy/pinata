@@ -1,0 +1,42 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { isPlainObject, parsed } from "./guards.ts";
+
+export const NAMESPACE = "pi-prune";
+
+export const SETTINGS_FILE = `${NAMESPACE}.json`;
+
+export const INTERVALS = [7, 30, 60, 90, 180, 365];
+
+export const DEFAULT_DAYS = 180;
+
+export const DAYS = { type: "number", min: 0, max: 36_500, integer: true } as const;
+
+export const validDays = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= DAYS.min && value <= DAYS.max;
+
+const textOf = (path: string) =>
+  readFile(path, "utf8").then(
+    (text) => ({ text }),
+    (error: NodeJS.ErrnoException) => ({ missing: error.code === "ENOENT" }),
+  );
+
+export const readDays = async (agentDir: string): Promise<number | undefined> => {
+  const read = await textOf(join(agentDir, SETTINGS_FILE));
+
+  if (!("text" in read)) {
+    return read.missing ? DEFAULT_DAYS : undefined;
+  }
+
+  const settings = parsed(read.text);
+
+  if (!isPlainObject(settings)) {
+    return undefined;
+  }
+
+  if (settings.days === undefined) {
+    return DEFAULT_DAYS;
+  }
+
+  return validDays(settings.days) ? settings.days : undefined;
+};

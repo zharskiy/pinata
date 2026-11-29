@@ -54,7 +54,6 @@ export type {
   RunMode,
   SessionControl,
   SessionFill,
-  SessionHeader,
   SessionInfo,
   ShutdownReason,
   UserInput,

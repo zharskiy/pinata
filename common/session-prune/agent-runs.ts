@@ -1,13 +1,8 @@
 import { readFile, rm, rmdir } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import {
-  fallbackStemsRoot,
-  RUN_MANIFEST,
-  runRules,
-  runsDir,
-  sessionStem,
-} from "../../../platform/shared/index.ts";
+import { parsed } from "./guards.ts";
 import { pathKey } from "./path-key.ts";
+import { fallbackStemsRoot, RUN_MANIFEST, runRules, runsDir, sessionStem } from "./paths.ts";
 import { pooled } from "./pool.ts";
 import { measure, type Sized, subdirsIn } from "./real-dirs.ts";
 
@@ -18,14 +13,6 @@ export const SESSION_EXT = ".jsonl";
 type Stem = { dir: string; listed: boolean };
 
 type Found = { files: readonly string[]; stems: readonly Stem[]; live: Set<string>; kept: Set<string> };
-
-const parsed = (text: string): unknown => {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-};
 
 const unreadable = (dir: string): Run => ({
   id: basename(dir),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SANDBOX_MARKERS } from "../extensions/prune/index.ts";
+import { SANDBOX_MARKERS } from "../common/session-prune/index.ts";
 import { SANDBOX_PRUNE_MARKERS } from "../launcher/shared/index.ts";
 
 describe("prune markers", () => {

@@ -11,8 +11,8 @@ import {
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { INTERVALS } from "../core/settings.ts";
-import { plan, totals } from "../core/sweep-plan.ts";
+import { INTERVALS } from "../settings.ts";
+import { plan, totals } from "../sweep-plan.ts";
 import { daysAgo, fabricate, OLD, RECENT, touch } from "./support/session-layout.ts";
 
 vi.mock("node:fs/promises", async (original) => {

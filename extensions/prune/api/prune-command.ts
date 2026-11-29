@@ -1,8 +1,16 @@
+import {
+  INTERVALS,
+  itemsOf,
+  NAMESPACE,
+  type Plan,
+  planIntervals,
+  pruneConfirmed,
+  type Removed,
+  type Sources,
+  totals,
+} from "../../../common/session-prune/index.ts";
 import type { Host, SessionInfo } from "../../../platform/pi-adapter/index.ts";
-import { planIntervals, pruneConfirmed } from "../core/prune.ts";
-import { INTERVALS, loadDays, NAMESPACE, saveDays } from "../core/settings.ts";
-import { itemsOf, type Plan, type Removed, totals } from "../core/sweep-plan.ts";
-import type { Sources } from "../core/sweep-scan.ts";
+import { loadDays, saveDays } from "../core/settings.ts";
 import { intervalForm, menuForm } from "../ui/prune-picker.ts";
 import {
   ALREADY_OPEN,

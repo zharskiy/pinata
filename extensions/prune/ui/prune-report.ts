@@ -1,8 +1,7 @@
+import { itemsOf, NAMESPACE, type Removed, SETTINGS_FILE } from "../../../common/session-prune/index.ts";
 import { PAD, type RowLines } from "../../../platform/pi-adapter/index.ts";
 import { ELLIPSIS, errorText, noun } from "../../../platform/shared/index.ts";
 import { MARKS } from "../../../platform/ui-kit/index.ts";
-import { NAMESPACE, SETTINGS_FILE } from "../core/settings.ts";
-import { itemsOf, type Removed } from "../core/sweep-plan.ts";
 
 export const NO_TERMINAL = `${NAMESPACE}: /prune needs the interactive terminal; days in ${SETTINGS_FILE} sets automatic pruning`;
 

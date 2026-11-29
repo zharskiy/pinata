@@ -12,9 +12,9 @@ import {
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { liveDir } from "../core/live-markers.ts";
-import { chainsOf } from "../core/session-chains.ts";
-import { type Plan, plan, totals, within } from "../core/sweep-plan.ts";
+import { liveDir } from "../live-markers.ts";
+import { chainsOf } from "../session-chains.ts";
+import { type Plan, plan, totals, within } from "../sweep-plan.ts";
 import {
   CUTOFF,
   daysAgo,

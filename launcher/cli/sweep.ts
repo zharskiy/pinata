@@ -21,6 +21,7 @@ import { type CliDeps, hostAgentDirOf, pathsOf, writeLine } from "./deps.ts";
 import { stopIdleGround } from "./ground.ts";
 import { sweepRepoSessions } from "./host-sessions.ts";
 import { whenNotPreparing } from "./prepare.ts";
+import { pruneSessions } from "./prune-sessions.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -244,6 +245,8 @@ const collectGarbage = async (deps: CliDeps, backend: Backend | undefined) => {
   const images = await collectImages(engine, stateDir);
 
   await writeJsonFile(stateLayout(stateDir).gcRecord, { lastRun: deps.now() });
+
+  await pruneSessions(deps, engine);
 
   return images.map((image) => `removed image ${image}`);
 };

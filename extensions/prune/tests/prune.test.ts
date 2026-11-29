@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { basename, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { SETTINGS_FILE } from "../../../common/session-prune/index.ts";
 import type { KeyPress } from "../../../platform/pi-adapter/index.ts";
 import type { PinataSandbox } from "../../../platform/shared/index.ts";
 import {
@@ -24,7 +25,6 @@ import {
 } from "../../../test/framework/index.ts";
 import { pruneExtension } from "../api/extension.ts";
 import { type PruneDeps, prunePlugin } from "../api/plugin.ts";
-import { SETTINGS_FILE } from "../core/settings.ts";
 import { daysAgo, fabricate, OLD, RECENT, touch } from "./support/session-layout.ts";
 
 type Layout = ReturnType<typeof fabricate>;

@@ -18,7 +18,7 @@ A session is old when its file was last written before the cutoff, now minus `da
 
 It also removes old agent runs and handoff folders whose session file is gone, and the markers of pi processes that have ended. When it runs at session start, it also clears empty handoff folders older than a day.
 
-Only `<agent dir>/sessions/` is swept. Sessions in a custom session dir, or opened with `--session <path>`, are never touched. In pinata's sandbox it also sweeps the session folder pinata hands pi: with `sessions.host` on, that is this folder's sessions on the host. So `/prune` in the sandbox covers this folder's sessions and the sessions in the sandbox volume; the sessions of another folder are pruned by a pi running in that folder.
+Only `<agent dir>/sessions/` is swept. Sessions in a custom session dir, or opened with `--session <path>`, are never touched. In pinata's sandbox it also sweeps the session folder pinata hands pi: with `sessions.host` on, that is this folder's sessions on the host. So `/prune` in the sandbox covers this folder's sessions and the sessions in the sandbox volume; the sessions of another folder are pruned by a pi running in that folder, and by pinata, which runs this same sweep on your Mac once a day at launch over every folder ([pinata's sweep](../../launcher/ARCHITECTURE.md#lifecycle-and-sweep)).
 
 ## What it keeps
 
@@ -39,7 +39,7 @@ It removes nothing when a session file cannot be read, and nothing at the config
 { "days": 180 }
 ```
 
-`days` is a whole number from `0` to `36500`, `180` by default; `0` turns the sweep off. It is read only from your user file, so a file committed to a repository cannot remove your sessions. In a trusted project, a `.pi/pi-prune.json` is a settings error, which turns the sweep off until you delete that file. `Prune now` in `/prune` works either way.
+`days` is a whole number from `0` to `36500`, `180` by default; `0` turns the sweep off, pinata's daily one included. It is read only from your user file, so a file committed to a repository cannot remove your sessions. In a trusted project, a `.pi/pi-prune.json` is a settings error, which turns the sweep off until you delete that file. `Prune now` in `/prune` works either way.
 
 `/prune` → `Auto-prune` writes this file for you. In the sandbox pinata copies the choice back to the host, but only the listed intervals and off.
 

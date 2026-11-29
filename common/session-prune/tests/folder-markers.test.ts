@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { folderMarkerOf, MARKERS_DIR, removeMarker, writeFolderMarker } from "../core/folder-markers.ts";
-import { claimMarkers, liveDir } from "../core/live-markers.ts";
+import { folderMarkerOf, MARKERS_DIR, removeMarker, writeFolderMarker } from "../folder-markers.ts";
+import { claimMarkers, liveDir } from "../live-markers.ts";
 import { fabricate, OLD, RECENT, runFiles } from "./support/session-layout.ts";
 
 const NOTHING = { sessions: 0, runs: 0, handoffs: 0, bytes: 0 };
