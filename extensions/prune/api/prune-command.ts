@@ -64,11 +64,11 @@ export const registerPrune = (host: Host, sources: (info: SessionInfo) => Source
     host.ui.notify(autoText(days), "info");
   };
 
-  const pruneNow = async (info: SessionInfo, confirmed: Plan, days: number, forced: boolean) => {
+  const pruneNow = async (info: SessionInfo, confirmed: Plan, days: number) => {
     const expected = totals(confirmed);
 
     const outcome = await busy(host, REMOVING, () =>
-      pruneConfirmed(sources(info), confirmed, days, Date.now(), forced),
+      pruneConfirmed(sources(info), confirmed, days, Date.now()),
     );
 
     if (typeof outcome === "string") {
@@ -98,10 +98,6 @@ export const registerPrune = (host: Host, sources: (info: SessionInfo) => Source
     const expected = offer.counts[index];
     const some = itemsOf(expected) > 0;
 
-    if (!some && confirmed.foreign === 0) {
-      return pickPrune(info, offer, days);
-    }
-
     if (some && !(await host.ui.confirm(CONFIRM_TITLE, confirmText(expected, days, confirmed.skipped)))) {
       return pickPrune(info, offer, days);
     }
@@ -113,7 +109,7 @@ export const registerPrune = (host: Host, sources: (info: SessionInfo) => Source
       return pickPrune(info, offer, days);
     }
 
-    await pruneNow(info, forced ? offer.forced[index] : confirmed, days, forced);
+    await pruneNow(info, forced ? offer.forced[index] : confirmed, days);
   };
 
   const menu = async (info: SessionInfo, offer: Offer | undefined): Promise<void> => {

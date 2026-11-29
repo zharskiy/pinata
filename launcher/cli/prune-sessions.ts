@@ -1,3 +1,4 @@
+import { tmpdir } from "node:os";
 import {
   handoffRoot,
   pidAlive,
@@ -15,22 +16,18 @@ import { type CliDeps, hostAgentDirOf, pathsOf, writeNotices } from "./deps.ts";
 
 const counted = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
 
-const listed = (parts: string[]) =>
-  parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : (parts[0] ?? "");
-
 const removedText = (removed: Removed, days: number, empties: number) => {
-  const aged = [
+  const parts = [
     [removed.sessions, "session"],
     [removed.runs, "agent run"],
     [removed.handoffs, "handoff folder"],
+    [empties, "empty handoff folder"],
   ] as const;
-  const old = aged.filter(([count]) => count > 0).map(([count, one]) => counted(count, one));
-  const parts = [
-    ...(old.length > 0 ? [`${listed(old)} older than ${counted(days, "day")}`] : []),
-    ...(empties > 0 ? [counted(empties, "empty handoff folder")] : []),
-  ];
+  const listed = parts.filter(([count]) => count > 0).map(([count, one]) => counted(count, one));
 
-  return parts.length > 0 ? [`sessions: removed ${parts.join(", ")}`] : [];
+  return listed.length > 0
+    ? [`sessions: removed ${listed.join(", ")} (prune after ${counted(days, "day")})`]
+    : [];
 };
 
 const launchFolders = async (deps: CliDeps, agentDir: string) => {
@@ -73,7 +70,7 @@ const pruneAll = async (deps: CliDeps, engine: Backend) => {
   const outcome = await sweep(
     {
       agentDir,
-      handoffRoot: handoffRoot(),
+      handoffRoot: handoffRoot(deps.env.TMPDIR || tmpdir()),
       live,
     },
     days,

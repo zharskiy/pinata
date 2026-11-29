@@ -4,7 +4,7 @@ import { cutoffAt, type Plan, plan, within } from "./sweep-plan.ts";
 import { type Sources, scan } from "./sweep-scan.ts";
 
 export const planIntervals = async (sources: Sources, now: number) => {
-  const scanned = await scan(sources, cutoffAt(now, INTERVALS[0]), now, true);
+  const scanned = await scan(sources, cutoffAt(now, INTERVALS[0]), now);
 
   if (typeof scanned === "string") {
     return scanned;
@@ -18,19 +18,14 @@ export const planIntervals = async (sources: Sources, now: number) => {
   };
 };
 
-export const pruneConfirmed = async (
-  sources: Sources,
-  confirmed: Plan,
-  days: number,
-  now: number,
-  forced = false,
-) => {
+export const pruneConfirmed = async (sources: Sources, confirmed: Plan, days: number, now: number) => {
   const cutoff = cutoffAt(now, days);
-  const scanned = await scan(sources, cutoff, now, forced);
+  const forced = confirmed.chains.flat().some(({ foreign }) => foreign);
+  const scanned = await scan(sources, cutoff, now);
 
   return typeof scanned === "string"
     ? scanned
-    : apply(within(plan(scanned, cutoff, forced), confirmed), sources.live, forced);
+    : apply(within(plan(scanned, cutoff, forced), confirmed), sources.live);
 };
 
 export const sweep = async (sources: Sources, days: number, now: number) => {

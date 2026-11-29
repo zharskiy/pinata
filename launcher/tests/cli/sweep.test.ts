@@ -3,6 +3,7 @@ import { isAbsolute, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Backend } from "../../backend/index.ts";
 import { LABELS } from "../../backend/index.ts";
+import { runPinata } from "../../cli/index.ts";
 import { sweepOrphans } from "../../cli/sweep.ts";
 import { endLaunch, liveLaunches, newLaunchId, readGrants, registerLaunch } from "../../grants/index.ts";
 import { processMark, repoRecordOf, sha256Hex, stateLayout, writeRepoRecord } from "../../shared/index.ts";
@@ -335,10 +336,27 @@ describe("the session markers of an ended launch", () => {
     expect((await readdir(markers)).sort()).toEqual(
       [`${ended}.7.a.jsonl`, `${ended}.8.b.jsonl`, `${live.launchId}.7.a.jsonl`].sort(),
     );
-    expect(harness.stdout()).toContain(
-      `container pinata-repo-${ended} (${id}) of an ended launch was not removed, its session markers stay: engine busy`,
+    expect(harness.stderr()).toContain(
+      `pinata: warning: container pinata-repo-${ended} (${id}) of an ended launch was not removed, its session markers stay: engine busy`,
     );
-    expect(harness.stdout()).not.toContain(`removed container pinata-repo-${ended}`);
+    expect(harness.stdout()).not.toContain(`pinata-repo-${ended}`);
+  });
+
+  it("make pinata stop say it cleaned up only when the container was removed", async () => {
+    const removed = await setup();
+    const failed = await setup({ failRemoval: true });
+
+    [removed, failed].forEach(({ live, ended, add }) => {
+      add(live.launchId);
+
+      add(ended);
+    });
+
+    expect(await runPinata(["stop"], removed.harness.deps)).toBe(0);
+    expect(await runPinata(["stop"], failed.harness.deps)).toBe(0);
+    expect(removed.harness.stdout()).toContain("ok Cleaned up after ended pi sessions");
+    expect(failed.harness.stdout()).not.toContain("Cleaned up");
+    expect(failed.harness.stderr()).toContain("of an ended launch was not removed, its session markers stay");
   });
 
   it.each([

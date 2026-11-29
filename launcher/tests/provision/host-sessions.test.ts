@@ -1,24 +1,8 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import {
-  chmod,
-  lstat,
-  mkdir,
-  readdir,
-  readFile,
-  realpath,
-  rm,
-  stat,
-  symlink,
-  truncate,
-} from "node:fs/promises";
+import { chmod, lstat, mkdir, readdir, readFile, realpath, stat, symlink, truncate } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-  clearLaunchMarkers,
-  prepareHostSessions,
-  probeHostSessions,
-  sweepHostSessions,
-} from "../../provision/index.ts";
+import { prepareHostSessions, probeHostSessions, sweepHostSessions } from "../../provision/index.ts";
 import { createFakeBackend } from "../support/fake-backend.ts";
 import { runningContainer, tempDir, writeText } from "./fixtures.ts";
 
@@ -433,67 +417,5 @@ describe("probeHostSessions", () => {
 
     await expect(probe(fake, dir)).rejects.toThrow("exec failed");
     expect(await readdir(dir)).toEqual([]);
-  });
-});
-
-describe("clearLaunchMarkers", () => {
-  const LAUNCH = "launch-1";
-
-  it("unlinks the launch's marker files only, keeping other launches', its folders and host pi's", async () => {
-    const { dir } = await sessionsFixture();
-    const sandbox = join(dir, ".pi-prune", "sandbox");
-    const host = join(dir, ".pi-prune", "host", "abc.1.json");
-
-    await writeText(join(sandbox, `${LAUNCH}.7.a.jsonl`), "");
-
-    await writeText(join(sandbox, `${LAUNCH}.8.b.jsonl`), "");
-
-    await writeText(join(sandbox, "launch-10.9.c.jsonl"), "");
-
-    await mkdir(join(sandbox, `${LAUNCH}.dir`));
-
-    await writeText(host, "{}\n");
-
-    expect(await clearLaunchMarkers(dir, LAUNCH)).toEqual([]);
-    expect((await readdir(sandbox)).sort()).toEqual([`${LAUNCH}.dir`, "launch-10.9.c.jsonl"]);
-    expect(await readFile(host, "utf8")).toBe("{}\n");
-  });
-
-  it("does nothing when the markers folder is missing", async () => {
-    const { dir } = await sessionsFixture();
-
-    expect(await clearLaunchMarkers(dir, LAUNCH)).toEqual([]);
-    expect(await readdir(dir)).toEqual([]);
-  });
-
-  it("never follows a link at .pi-prune, at sandbox or at a marker", async () => {
-    const { base, dir } = await sessionsFixture();
-    const target = join(base, "elsewhere");
-    const marker = join(target, "sandbox", `${LAUNCH}.7.a.jsonl`);
-
-    await writeText(marker, "");
-
-    await symlink(target, join(dir, ".pi-prune"));
-
-    expect(await clearLaunchMarkers(dir, LAUNCH)).toEqual([]);
-    expect(await exists(marker)).toBe(true);
-
-    await rm(join(dir, ".pi-prune"));
-
-    await mkdir(join(dir, ".pi-prune"));
-
-    await symlink(join(target, "sandbox"), join(dir, ".pi-prune", "sandbox"));
-
-    expect(await clearLaunchMarkers(dir, LAUNCH)).toEqual([]);
-    expect(await exists(marker)).toBe(true);
-
-    await rm(join(dir, ".pi-prune", "sandbox"));
-
-    await mkdir(join(dir, ".pi-prune", "sandbox"));
-
-    await symlink(marker, join(dir, ".pi-prune", "sandbox", `${LAUNCH}.8.b.jsonl`));
-
-    expect(await clearLaunchMarkers(dir, LAUNCH)).toEqual([]);
-    expect(await exists(marker)).toBe(true);
   });
 });

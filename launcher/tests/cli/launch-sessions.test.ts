@@ -571,3 +571,33 @@ describe("the prune markers of a launch's sandboxed pi", () => {
     expect(ended.markers).toEqual([ended.own, "other-launch.8.b.jsonl"].sort());
   });
 });
+
+describe("a container of an ended launch", () => {
+  it("is reported at launch when the engine does not remove it", async () => {
+    const fake = createFakeBackend();
+    const stuck = { id: "" };
+    const backend = {
+      ...fake.backend,
+      removeContainer: async (id: string) =>
+        id === stuck.id ? Promise.reject(new Error("engine busy")) : fake.backend.removeContainer(id),
+    };
+    const harness = await createHarness({ backend: () => backend });
+
+    stuck.id = fake.addContainer({
+      name: "pinata-repo-ended",
+      labels: {
+        [LABELS.managed]: "true",
+        [LABELS.role]: "agent",
+        [LABELS.repoHash]: sha256Hex(harness.repoRoot),
+        [LABELS.launchId]: OTHER_LAUNCH,
+      },
+      state: "running",
+      image: "x",
+    });
+
+    expect(await run([], harness.deps)).toBe(0);
+    expect(harness.stderr()).toContain(
+      `pinata: warning: container pinata-repo-ended (${stuck.id}) of an ended launch was not removed, its session markers stay: engine busy`,
+    );
+  });
+});

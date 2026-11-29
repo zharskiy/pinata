@@ -6,8 +6,6 @@ import { unlinked } from "./real-dirs.ts";
 
 export const MARKERS_DIR = ".pi-prune";
 
-export const SANDBOX_MARKERS = `${MARKERS_DIR}/sandbox`;
-
 export type Side = { launch?: string };
 
 type Found = { files: string[]; foreign: string[]; dead: string[] };
@@ -126,4 +124,21 @@ export const readFolderMarkers = async (
     foreign: markers.filter(({ judged }) => !judged).map(({ file }) => file),
     dead: markers.filter(({ dead }) => dead).map(({ path }) => path),
   };
+};
+
+export const clearLaunchMarkers = async (folder: string, launch: string) => {
+  const dir = join(folder, MARKERS_DIR, "sandbox");
+  const entries = await listSide(dir);
+
+  if (!entries) {
+    return false;
+  }
+
+  const paths = entries
+    .filter((entry) => entry.isFile() && NAMES.sandbox.exec(entry.name)?.groups?.launch === launch)
+    .map((entry) => join(dir, entry.name));
+
+  await pooled(paths, async (path) => removeMarker(path));
+
+  return true;
 };

@@ -6,7 +6,6 @@ import {
   mkdir,
   open,
   readdir,
-  realpath,
   rename,
   rm,
   unlink,
@@ -20,7 +19,6 @@ import {
   isWithin,
   lstatOrUndefined,
   PI_SESSION_DIR_VARIABLE,
-  SANDBOX_PRUNE_MARKERS,
   sameEntry,
 } from "../shared/index.ts";
 import { inPool } from "./pool.ts";
@@ -344,42 +342,5 @@ export const probeHostSessions = async (backend: Backend, containerId: string, d
     await rm(path, { force: true });
 
     await rm(`${path}.guest`, { force: true });
-  }
-};
-
-const realMarkers = async (dir: string) => {
-  const markers = join(dir, SANDBOX_PRUNE_MARKERS);
-  const real = await realpath(markers).catch(() => undefined);
-
-  return real !== undefined && real === join(await realpath(dir), SANDBOX_PRUNE_MARKERS)
-    ? markers
-    : undefined;
-};
-
-const unlinkMarker = (path: string) =>
-  unlink(path).then(
-    () => [],
-    (error: unknown) => [`sessions: ${path} could not be removed (${errorMessage(error)})`],
-  );
-
-export const clearLaunchMarkers = async (dir: string, launchId: string): Promise<string[]> => {
-  try {
-    const markers = await realMarkers(dir);
-
-    if (markers === undefined) {
-      return [];
-    }
-
-    const entries = await readdir(markers, { withFileTypes: true });
-    const names = entries
-      .filter((entry) => entry.isFile() && entry.name.startsWith(`${launchId}.`))
-      .map((entry) => entry.name);
-    const notices = await inPool(names, PARALLEL_FILES, (name) => unlinkMarker(join(markers, name)));
-
-    return notices.flat();
-  } catch (error) {
-    return [
-      `sessions: the markers of launch ${launchId} in ${dir} were not removed (${errorMessage(error)})`,
-    ];
   }
 };

@@ -162,7 +162,7 @@ export const fabricate = () => {
   const raw = (options: Options = {}) => {
     const sources = input(options);
 
-    return scan(sources, cutoffAt(sources.now, sources.days), sources.now, options.forced);
+    return scan(sources, cutoffAt(sources.now, sources.days), sources.now);
   };
 
   const aborted = async (options: Options = {}) => {
@@ -187,7 +187,7 @@ export const fabricate = () => {
     return plan(await scanned(options), cutoffAt(sources.now, sources.days), options.forced);
   };
 
-  const applied = (result: Plan, options: Options = {}) => apply(result, input(options).live, options.forced);
+  const applied = (result: Plan, options: Options = {}) => apply(result, input(options).live);
 
   const prune = async (options: Options = {}) => applied(await planned(options), options);
 

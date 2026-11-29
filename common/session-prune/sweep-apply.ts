@@ -90,9 +90,13 @@ const unheld = async (runs: readonly Sized[], lives: Lives) => {
   return live ? runs.filter((_, index) => !isLive(live, undefined, `${stems[index]}${SESSION_EXT}`)) : [];
 };
 
-export const apply = async (plan: Plan, lives: Lives, forced = false): Promise<Removed> => {
+export const apply = async (plan: Plan, lives: Lives): Promise<Removed> => {
   const chains = await pooled(plan.chains, (chain) =>
-    removeChain(chain, lives, forced && chain.every(({ foreign }) => foreign)),
+    removeChain(
+      chain,
+      lives,
+      chain.every(({ foreign }) => foreign),
+    ),
   );
   const runs = await removeRuns(await unheld(plan.orphans.runs, lives));
   const handoffs = await pooled(plan.orphans.handoffs, removeHandoff);

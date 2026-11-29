@@ -80,12 +80,7 @@ const sessionFolders = async ({ agentDir, sessionDir }: Sources) => {
   return inside ? folders : [...folders, sessionDir];
 };
 
-export const scan = async (
-  sources: Sources,
-  latestCutoff: number,
-  now: number,
-  forced = false,
-): Promise<string | Scan> => {
+export const scan = async (sources: Sources, latestCutoff: number, now: number): Promise<string | Scan> => {
   const folders = await sessionFolders(sources);
   const live = await sources.live(folders);
 
@@ -107,8 +102,8 @@ export const scan = async (
   const sessions = reads.flatMap((read) => read.session ?? []);
   const ids = new Set(sessions.flatMap((session) => session.header?.id ?? []));
   const chains = chainsOf(sessions.map((session) => memberOf(session, live)));
-  const removable = chains.filter((chain) => removableAt(chain, latestCutoff, forced));
-  const alwaysKept = keptIdsOf(chains, latestCutoff, live, forced);
+  const removable = chains.filter((chain) => removableAt(chain, latestCutoff, true));
+  const alwaysKept = keptIdsOf(chains, latestCutoff, live, true);
 
   const handoffState = await rootState(sources.handoffRoot);
   const measured = new Set(

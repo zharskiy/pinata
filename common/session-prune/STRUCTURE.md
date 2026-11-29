@@ -1,12 +1,12 @@
 # session-prune structure
 
-- `index.ts`: the public surface; the sweep steps (`sweep`, `planIntervals`, `pruneConfirmed`, `totals`, `itemsOf`), the markers (`claimMarkers`, `releaseMarkers`, `readLive`, `pidAlive`, `SANDBOX_MARKERS`), `readHeader`, the paths and `runRules`, the `days` rule and settings names, and the `Plan`, `Removed`, `Side` and `Sources` types.
+- `index.ts`: the public surface; the sweep steps (`sweep`, `planIntervals`, `pruneConfirmed`, `totals`, `itemsOf`), the markers (`claimMarkers`, `releaseMarkers`, `readLive`, `pidAlive`, `clearLaunchMarkers`), the paths and `runRules`, the `days` rule and settings names, and the `Plan`, `Removed`, `Side` and `Sources` types.
 - `prune.ts`: `planIntervals`, `pruneConfirmed`, `sweep`; the scan, plan and apply steps wired.
 - `sweep-scan.ts`: `scan`, `Sources`, `Lives`; the one read of the disk, which joins sessions, live markers, runs and handoffs into a `Scan`.
 - `sweep-plan.ts`: `plan`, `within`, `totals`, `cutoffAt`, `itemsOf` and the `Scan`, `Plan`, `Candidate` and `Removed` types; the pure rules.
 - `sweep-apply.ts`: `apply`, removal chain by chain after one check, orphan runs after one more; `clearEmpties`.
 - `live-markers.ts`: `claimMarkers`, `releaseMarkers`, `readLive` (with `Held`), `isLive`, `pidAlive`, `liveDir`, `Liveness`.
-- `folder-markers.ts`: `folderMarkerOf`, `writeFolderMarker`, `readFolderMarkers`, `removeMarker`, `Side`, `MARKERS_DIR`, `SANDBOX_MARKERS`; the markers in a session's folder.
+- `folder-markers.ts`: `folderMarkerOf`, `writeFolderMarker`, `readFolderMarkers`, `removeMarker`, `clearLaunchMarkers`, `Side`, `MARKERS_DIR`; the markers in a session's folder.
 - `session-chains.ts`: `chainsOf`, `Member`, `Chain`; sessions grouped by `parentSession`.
 - `agent-runs.ts`: `scanRuns`, `staleRuns`, `removeRun`, `Run`, `SESSION_EXT`; the run folder layout.
 - `handoff-scan.ts`: `rootState`, `scanHandoffs`, `HandoffScan`.
@@ -22,5 +22,6 @@
 - `tests/pool.test.ts`: `pooled` order, limit, sources and errors.
 - `tests/handoff-scan.test.ts`: the handoff scan against a naive reference.
 - `tests/sweep.test.ts`: the plan and apply rules on real temp folders.
-- `tests/folder-markers.test.ts`: folder markers on the host and in the sandbox, the sandbox's session folder, what in `.pi-prune/` is skipped, unreadable or linked marker folders, where markers are written, and the chains only markers this pi cannot judge hold, counted and removed only when forced and foreign in the confirmed plan.
+- `tests/folder-markers.test.ts`: folder markers on the host and in the sandbox, the sandbox's session folder, what in `.pi-prune/` is skipped, unreadable or linked marker folders, where markers are written, the removal of one launch's markers, and the chains only markers this pi cannot judge hold, counted and removed only when forced and foreign in the confirmed plan.
+- `tests/session-header.test.ts`: `readHeader` on every kind of first line, a vanished file, a folder and an unreadable file.
 - `tests/held.test.ts`: a sweep with no current session, every sandbox marker kept, held folders, and orphan runs whose folder became held or whose parent became a link before the removal.

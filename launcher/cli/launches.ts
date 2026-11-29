@@ -1,14 +1,13 @@
 import type { Backend } from "../backend/index.ts";
 import { removeLaunchContainer } from "../container/index.ts";
 import { endLaunch, type Launch, newLaunchId, othersLive, registerLaunch } from "../grants/index.ts";
-import { clearLaunchMarkers } from "../provision/index.ts";
 import { errorMessage, processMark, writeRepoRecord } from "../shared/index.ts";
 import type { HostSessions } from "../workspace/index.ts";
 import type { LaunchContext } from "./context.ts";
 import { type CliDeps, writeLine, writeNotices } from "./deps.ts";
 import { sweepRepoSessions } from "./host-sessions.ts";
 import { whenLastOfRepo, withPrepareLock } from "./prepare.ts";
-import { removeRepoSandbox, sweepOrphans } from "./sweep.ts";
+import { clearMarkers, removeRepoSandbox, sweepOrphans } from "./sweep.ts";
 
 export const beginLaunch = async (
   deps: CliDeps,
@@ -57,7 +56,7 @@ const removeOwnContainer = async (deps: CliDeps, launch: Launch, backend?: Backe
 
 const clearOwnMarkers = async (deps: CliDeps, launch: Launch, sessions: HostSessions) => {
   if ("dir" in sessions) {
-    writeNotices(deps, await clearLaunchMarkers(sessions.dir, launch.launchId));
+    writeNotices(deps, await clearMarkers(sessions.dir, launch.launchId));
   }
 };
 

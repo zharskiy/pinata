@@ -64,9 +64,24 @@ const setUp = async () => {
     return join(dir, name);
   };
 
+  const handoff = async (id: string, days: number) => {
+    const root = join(harness.deps.env.TMPDIR ?? "", "pi-handoff");
+    const dir = join(root, id);
+
+    await mkdir(root, { recursive: true, mode: 0o700 });
+
+    await mkdir(dir);
+
+    await writeFile(join(dir, "main-handoff.md"), "## Status\n");
+
+    await Promise.all([touch(join(dir, "main-handoff.md"), days), touch(dir, days)]);
+
+    return dir;
+  };
+
   const settings = (text: string) => writeFile(join(harness.hostAgentDir, "pi-prune.json"), text);
 
-  return { fake, harness, sessions, session, run, marker, settings };
+  return { fake, harness, sessions, session, run, marker, handoff, settings };
 };
 
 const present = (paths: string[]) => Promise.all(paths.map(exists));
@@ -83,8 +98,18 @@ describe("the daily prune of the host's pi sessions", () => {
 
     expect(await present([first, second, runs, fresh])).toEqual([false, false, false, true]);
     expect(harness.stderr()).toContain(
-      "pinata: sessions: removed 2 sessions and 1 agent run older than 180 days\n",
+      "pinata: sessions: removed 2 sessions, 1 agent run (prune after 180 days)\n",
     );
+  });
+
+  it("sweeps the handoff folders of the temp dir pinata runs with", async () => {
+    const { harness, handoff } = await setUp();
+    const orphan = await handoff("gone-session", 400);
+
+    expect(await sweepNow(harness.deps)).toBe(0);
+
+    expect(await exists(orphan)).toBe(false);
+    expect(harness.stderr()).toContain("pinata: sessions: removed 1 handoff folder (prune after 180 days)\n");
   });
 
   it("runs at most once a day", async () => {
@@ -160,16 +185,6 @@ describe("the daily prune of the host's pi sessions", () => {
     await sweepNow(harness.deps);
 
     expect(await present([file, sandbox])).toEqual([true, true]);
-  });
-
-  it("keeps an old session whose chain holds a fresh session in another project", async () => {
-    const { harness, session } = await setUp();
-    const parent = await session("--one--", "parent", 400);
-    const child = await session("--two--", "child", 1, parent);
-
-    await sweepNow(harness.deps);
-
-    expect(await present([parent, child])).toEqual([true, true]);
   });
 
   it("keeps every session of a folder a launch runs in or a container mounts", async () => {

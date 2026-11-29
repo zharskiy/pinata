@@ -1,7 +1,13 @@
-import { existsSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { folderMarkerOf, MARKERS_DIR, removeMarker, writeFolderMarker } from "../folder-markers.ts";
+import {
+  clearLaunchMarkers,
+  folderMarkerOf,
+  MARKERS_DIR,
+  removeMarker,
+  writeFolderMarker,
+} from "../folder-markers.ts";
 import { claimMarkers, liveDir } from "../live-markers.ts";
 import { pruneConfirmed } from "../prune.ts";
 import { fabricate, OLD, RECENT, runFiles } from "./support/session-layout.ts";
@@ -300,9 +306,70 @@ describe("chains held only by markers this pi cannot judge", () => {
     layout.folderMarker("sandbox", "launch-b.1.plain.jsonl");
 
     expect(confirmed.chains).toHaveLength(2);
-    expect(await pruneConfirmed(sources, confirmed, sources.days, sources.now, true)).toMatchObject({
+    expect(await pruneConfirmed(sources, confirmed, sources.days, sources.now)).toMatchObject({
       sessions: 1,
     });
     expect(files.map(existsSync)).toEqual([true, false]);
+  });
+});
+
+describe("clearing a launch's markers", () => {
+  it("removes that launch's marker files only, keeping other launches', its folders and host pi's", async () => {
+    const layout = fabricate();
+    const own = ["launch-a.7.a.jsonl", "launch-a.8.b.jsonl"].map((name) =>
+      layout.folderMarker("sandbox", name),
+    );
+    const others = [
+      layout.folderMarker("sandbox", "launch-a1.9.c.jsonl"),
+      layout.folderMarker("sandbox", "launch-a-1.9.c.jsonl"),
+      layout.folderMarker("sandbox", "launch-a.notes"),
+      layout.folderMarker("host", "7.a.jsonl"),
+    ];
+    const folder = join(layout.slugDir, MARKERS_DIR, "sandbox", "launch-a.9.d.jsonl");
+
+    mkdirSync(folder);
+
+    expect(await clearLaunchMarkers(layout.slugDir, "launch-a")).toBe(true);
+    expect([...own, ...others, folder].map(existsSync)).toEqual([false, false, true, true, true, true, true]);
+  });
+
+  it("does nothing when the markers folder is missing", async () => {
+    const layout = fabricate();
+
+    layout.session("old", OLD);
+
+    expect(await clearLaunchMarkers(layout.slugDir, "launch-a")).toBe(true);
+    expect(existsSync(join(layout.slugDir, MARKERS_DIR))).toBe(false);
+  });
+
+  it("never follows a link at .pi-prune, at sandbox or at a marker", async () => {
+    const layout = fabricate();
+    const markers = join(layout.slugDir, MARKERS_DIR);
+    const target = join(layout.root, "elsewhere");
+    const marker = join(target, "sandbox", "launch-a.7.a.jsonl");
+
+    mkdirSync(join(target, "sandbox"), { recursive: true });
+    mkdirSync(layout.slugDir, { recursive: true });
+    writeFileSync(marker, "");
+    symlinkSync(target, markers);
+
+    expect(await clearLaunchMarkers(layout.slugDir, "launch-a")).toBe(false);
+    expect(existsSync(marker)).toBe(true);
+
+    rmSync(markers);
+    mkdirSync(markers);
+    symlinkSync(join(target, "sandbox"), join(markers, "sandbox"));
+
+    expect(await clearLaunchMarkers(layout.slugDir, "launch-a")).toBe(false);
+    expect(existsSync(marker)).toBe(true);
+
+    rmSync(join(markers, "sandbox"));
+    mkdirSync(join(markers, "sandbox"));
+    symlinkSync(marker, join(markers, "sandbox", "launch-a.8.b.jsonl"));
+
+    expect(await clearLaunchMarkers(layout.slugDir, "launch-a")).toBe(true);
+    expect(
+      [marker, join(markers, "sandbox", "launch-a.8.b.jsonl")].map((path) => lstatSync(path).isFile()),
+    ).toEqual([true, false]);
   });
 });

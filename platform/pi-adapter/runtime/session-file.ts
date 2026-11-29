@@ -1,5 +1,4 @@
 import { closeSync, openSync, readFileSync, readSync } from "node:fs";
-import { open } from "node:fs/promises";
 import {
   buildContextEntries,
   migrateSessionEntries,
@@ -8,7 +7,7 @@ import {
   sessionEntryToContextMessages,
 } from "@earendil-works/pi-coding-agent";
 import type { PromptTool, SessionRecord } from "../types/messages.ts";
-import type { HeaderRead, SessionHeader } from "../types/session.ts";
+import type { SessionHeader } from "../types/session.ts";
 import type { TranscriptItem } from "../types/view.ts";
 import { messageText } from "./message-text.ts";
 
@@ -154,18 +153,6 @@ const lineIn = (buffer: Buffer, bytesRead: number) => {
   return buffer.subarray(0, end < 0 ? bytesRead : end).toString("utf8");
 };
 
-const firstLine = async (file: string) => {
-  const handle = await open(file, "r");
-
-  try {
-    const { bytesRead, buffer } = await handle.read(Buffer.alloc(HEADER_LIMIT), 0, HEADER_LIMIT, 0);
-
-    return lineIn(buffer, bytesRead);
-  } finally {
-    await handle.close();
-  }
-};
-
 const firstLineSync = (file: string) => {
   const descriptor = openSync(file, "r");
   const buffer = Buffer.alloc(HEADER_LIMIT);
@@ -182,16 +169,6 @@ export const readSessionId = (file: string): string | undefined => {
     return headerOf(firstLineSync(file))?.id;
   } catch {
     return undefined;
-  }
-};
-
-export const readSessionHeader = async (file: string): Promise<HeaderRead> => {
-  try {
-    return { header: headerOf(await firstLine(file)) };
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-
-    return code === "ENOENT" ? { gone: true } : { error: code ?? String(error) };
   }
 };
 
