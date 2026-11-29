@@ -72,7 +72,7 @@ export const foreignText = (count: number, days: number) =>
   [
     `${counted(count, "session")} not touched for ${daysText(days)} ${noun(count, "is", "are")} kept only because a pi this one cannot check marks ${noun(count, "it", "them")} open: one in pinata's sandbox, seen from the host, or on the host or in another pinata launch, seen from the sandbox.`,
     "If that pi still runs, its session is lost.",
-    "Remove anyway? This cannot be undone.",
+    `Remove anyway, with ${noun(count, "its", "their")} agent runs and handoff dirs? This cannot be undone.`,
   ].join(" ");
 
 export const confirmText = (removed: Removed, days: number, skippedRoot?: string) =>

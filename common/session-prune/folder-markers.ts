@@ -1,7 +1,8 @@
-import { closeSync, constants, lstatSync, mkdirSync, openSync, realpathSync, rmSync } from "node:fs";
+import { closeSync, constants, lstatSync, mkdirSync, openSync, rmSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { pooled } from "./pool.ts";
+import { unlinked } from "./real-dirs.ts";
 
 export const MARKERS_DIR = ".pi-prune";
 
@@ -10,9 +11,6 @@ export const SANDBOX_MARKERS = `${MARKERS_DIR}/sandbox`;
 export type Side = { launch?: string };
 
 type Found = { files: string[]; foreign: string[]; dead: string[] };
-
-const unlinked = (dir: string) =>
-  realpathSync(dir) === join(realpathSync(dirname(dirname(dir))), basename(dirname(dir)), basename(dir));
 
 export const removeMarker = (path: string) => {
   try {

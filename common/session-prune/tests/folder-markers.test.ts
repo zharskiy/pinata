@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { folderMarkerOf, MARKERS_DIR, removeMarker, writeFolderMarker } from "../folder-markers.ts";
 import { claimMarkers, liveDir } from "../live-markers.ts";
+import { pruneConfirmed } from "../prune.ts";
 import { fabricate, OLD, RECENT, runFiles } from "./support/session-layout.ts";
 
 const NOTHING = { sessions: 0, runs: 0, handoffs: 0, bytes: 0 };
@@ -285,5 +286,23 @@ describe("chains held only by markers this pi cannot judge", () => {
     expect(planned.chains).toHaveLength(1);
     expect(await layout.applied(planned, { forced: true, isAlive: (pid) => pid === 1 })).toEqual(NOTHING);
     expect(files.map(existsSync)).toEqual([true, true]);
+  });
+
+  it("when forced, remove only the chains that were held by foreign markers alone when confirmed", async () => {
+    const layout = fabricate();
+    const files = ["plain", "foreign"].map((stem) => layout.session(stem, OLD));
+
+    layout.folderMarker("sandbox", "launch-b.1.foreign.jsonl");
+
+    const confirmed = await layout.planned({ forced: true });
+    const sources = layout.input({ forced: true });
+
+    layout.folderMarker("sandbox", "launch-b.1.plain.jsonl");
+
+    expect(confirmed.chains).toHaveLength(2);
+    expect(await pruneConfirmed(sources, confirmed, sources.days, sources.now, true)).toMatchObject({
+      sessions: 1,
+    });
+    expect(files.map(existsSync)).toEqual([true, false]);
   });
 });

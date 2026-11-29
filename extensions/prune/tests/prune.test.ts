@@ -674,7 +674,7 @@ describe("/prune now", () => {
 });
 
 const FOREIGN_TEXT =
-  /^1 session not touched for 60 days is kept only because a pi this one cannot check marks it open: one in pinata's sandbox, seen from the host, or on the host or in another pinata launch, seen from the sandbox\. If that pi still runs, its session is lost\. Remove anyway\? This cannot be undone\.$/;
+  /^1 session not touched for 60 days is kept only because a pi this one cannot check marks it open: one in pinata's sandbox, seen from the host, or on the host or in another pinata launch, seen from the sandbox\. If that pi still runs, its session is lost\. Remove anyway, with its agent runs and handoff dirs\? This cannot be undone\.$/;
 
 const SANDBOX = { launchId: "launch-a" };
 

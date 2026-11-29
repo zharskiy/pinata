@@ -53,7 +53,7 @@ pi -e ./pinata/extensions/prune/index.ts   # this extension alone, from a checko
 | Try | What you see |
 |---|---|
 | `/prune` | `Scanning sessions...` above the editor, then a menu with `Prune now` and `Auto-prune`. Escape closes it. |
-| `/prune` → `Prune now` | One row per interval (7, 30, 60, 90, 180 and 365 days) with what it would remove and its size. Pick one and confirm; it scans again, removes only what you confirmed that is still old, and says what it freed. No or Escape goes back. Old sessions kept only because a pi this one cannot check marks them open show as `1 session kept, maybe open elsewhere` and get their own confirm, `Remove sessions that may be open?`; no keeps them. |
+| `/prune` → `Prune now` | One row per interval (7, 30, 60, 90, 180 and 365 days) with what it would remove and its size. Pick one and confirm; it scans again, removes only what you confirmed that is still old, and says what it freed. No or Escape goes back. Old sessions kept only because a pi this one cannot check marks them open show as `1 session kept, maybe open elsewhere` and get their own confirm, `Remove sessions that may be open?`; yes removes them with their agent runs and handoff dirs, but not one that another pi marked open only after the list was shown; no keeps them. |
 | `/prune` → `Auto-prune` | The same intervals and `Off`. A row that would remove something shows what the next start would remove, without the empty handoff folders it also clears. Your `days` is marked `✓`. Picking one saves it and removes nothing now. |
 | Start pi with old sessions on disk | `pi-prune: removed 3 sessions, 5 agent runs, 2 handoff dirs older than 180 days, 4 empty handoff dirs, 12.4 MB freed`, once. |
 

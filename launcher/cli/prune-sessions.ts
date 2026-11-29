@@ -48,7 +48,10 @@ const launchFolders = async (deps: CliDeps, agentDir: string) => {
 };
 
 const mountedFolders = async (engine: Backend) => {
-  const containers = await listLauncherContainers(engine);
+  const containers = [
+    ...(await listLauncherContainers(engine)),
+    ...(await engine.listOtherInstallSessions()),
+  ];
 
   return containers.flatMap((container) => container.labels[LABELS.sessionDir] ?? []);
 };

@@ -23,6 +23,7 @@ export type Candidate = {
   mtime: number;
   id: string;
   bytes: number;
+  foreign: boolean;
   runs: Sized[];
   handoff?: Sized;
 };
@@ -69,6 +70,7 @@ export const plan = (scanned: Scan, cutoff: number, forced = false): Plan => {
           mtime,
           id,
           bytes,
+          foreign: chain.foreign,
           runs: staleRuns(scanned.runs.get(file) ?? [], cutoff),
           handoff: keptIds.has(id) ? undefined : scanned.owned.get(id),
         })),
@@ -114,6 +116,7 @@ export const totals = (plan: Plan): Removed => {
 export const within = (fresh: Plan, confirmed: Plan): Plan => {
   const kept = contents(confirmed);
   const mtimes = new Map(kept.sessions.map((session) => [session.file, session.mtime]));
+  const foreign = new Set(kept.sessions.flatMap((session) => (session.foreign ? [session.file] : [])));
   const runs = new Set(kept.runs.map(({ dir }) => dir));
   const handoffs = new Set(kept.handoffs.map(({ dir }) => dir));
   const confirmedRuns = (found: readonly Sized[]) => found.filter(({ dir }) => runs.has(dir));
@@ -125,6 +128,7 @@ export const within = (fresh: Plan, confirmed: Plan): Plan => {
       .map((chain) =>
         chain.map((session) => ({
           ...session,
+          foreign: foreign.has(session.file),
           runs: confirmedRuns(session.runs),
           handoff: session.handoff && handoffs.has(session.handoff.dir) ? session.handoff : undefined,
         })),

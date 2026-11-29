@@ -3,7 +3,7 @@
 - `index.ts`: pi entry, re-exports `api/extension.ts`.
 - `api/extension.ts`: `pruneExtension(deps)` and the default export with the real handoff root, `pidAlive`, `pinataSandbox()` and the per-process record.
 - `api/plugin.ts`: `prunePlugin`, `PruneDeps`; the markers on start and quit, the sandbox side and session folder, the first-start sweep, `/prune` registration.
-- `api/prune-command.ts`: `registerPrune`, the `/prune` menu, lists, confirm, the second confirm for sessions only markers this pi cannot judge hold, progress line and `Auto-prune` save.
+- `api/prune-command.ts`: `registerPrune`, the `/prune` menu, lists, confirm, the second confirm for sessions only markers this pi cannot judge hold (and their runs and handoff dirs), progress line and `Auto-prune` save.
 - `core/settings.ts`: `settingsSpec`, `loadDays`, `saveDays`; the sweep and its rules are in [common/session-prune/](../../common/session-prune/STRUCTURE.md).
 - `ui/prune-picker.ts`: `menuForm`, `intervalForm`.
 - `ui/prune-report.ts`: every `/prune` and sweep text, `bytesText`.

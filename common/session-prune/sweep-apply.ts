@@ -1,6 +1,6 @@
 import { lstat, rm, rmdir, unlink } from "node:fs/promises";
 import { dirname } from "node:path";
-import { removeRun } from "./agent-runs.ts";
+import { removeRun, SESSION_EXT } from "./agent-runs.ts";
 import { removeMarker } from "./folder-markers.ts";
 import { isLive } from "./live-markers.ts";
 import { pooled } from "./pool.ts";
@@ -83,9 +83,18 @@ export const clearEmpties = async (empties: readonly string[]) => {
   return cleared.reduce((total, count) => total + count, 0);
 };
 
+const unheld = async (runs: readonly Sized[], lives: Lives) => {
+  const stems = runs.map(({ dir }) => dirname(dirname(dir)));
+  const live = await lives([...new Set(stems.map(dirname))]).catch(() => undefined);
+
+  return live ? runs.filter((_, index) => !isLive(live, undefined, `${stems[index]}${SESSION_EXT}`)) : [];
+};
+
 export const apply = async (plan: Plan, lives: Lives, forced = false): Promise<Removed> => {
-  const chains = await pooled(plan.chains, (chain) => removeChain(chain, lives, forced));
-  const runs = await removeRuns(plan.orphans.runs);
+  const chains = await pooled(plan.chains, (chain) =>
+    removeChain(chain, lives, forced && chain.every(({ foreign }) => foreign)),
+  );
+  const runs = await removeRuns(await unheld(plan.orphans.runs, lives));
   const handoffs = await pooled(plan.orphans.handoffs, removeHandoff);
 
   await pooled(plan.markers, async (marker) => removeMarker(marker));

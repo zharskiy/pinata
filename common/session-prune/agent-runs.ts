@@ -4,7 +4,7 @@ import { parsed } from "./guards.ts";
 import { pathKey } from "./path-key.ts";
 import { fallbackStemsRoot, RUN_MANIFEST, runRules, runsDir, sessionStem } from "./paths.ts";
 import { pooled } from "./pool.ts";
-import { measure, type Sized, subdirsIn } from "./real-dirs.ts";
+import { measure, type Sized, subdirsIn, unlinked } from "./real-dirs.ts";
 
 export type Run = Sized & { id: string; touched: number; keep: boolean; links: string[] };
 
@@ -89,7 +89,19 @@ export const staleRuns = (found: readonly Run[], cutoff: number): Sized[] => {
 
 const ignore = () => undefined;
 
+const unmoved = (dir: string) => {
+  try {
+    return unlinked(dirname(dir));
+  } catch {
+    return false;
+  }
+};
+
 export const removeRun = async ({ dir }: Sized) => {
+  if (!unmoved(dir)) {
+    return false;
+  }
+
   const removed = await rm(dir, { recursive: true }).then(
     () => true,
     () => false,

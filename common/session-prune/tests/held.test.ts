@@ -1,7 +1,7 @@
-import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, renameSync, symlinkSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { fabricate, OLD } from "./support/session-layout.ts";
+import { fabricate, OLD, runFiles } from "./support/session-layout.ts";
 
 const NONE = { current: null };
 
@@ -49,5 +49,34 @@ describe("held folders", () => {
 
     expect([...files, orphan, loose].map(existsSync)).toEqual([true, true, true, false]);
     expect(markers.map(existsSync)).toEqual([true, false]);
+  });
+});
+
+describe("orphan runs between the plan and the removal", () => {
+  it("are kept when their folder became held", async () => {
+    const layout = fabricate();
+    const orphan = layout.run("gone", "scout-1", OLD);
+    const planned = await layout.planned(NONE);
+
+    expect(planned.orphans.runs).toHaveLength(1);
+    expect(await layout.applied(planned, { ...NONE, held: [layout.slugDir] })).toMatchObject({ runs: 0 });
+    expect(existsSync(orphan)).toBe(true);
+  });
+
+  it.each([1, 2])("are skipped when a folder %i level(s) above them became a link", async (levels) => {
+    const layout = fabricate();
+    const orphan = layout.run("gone", "scout-1", OLD);
+    const swapped = levels === 1 ? dirname(orphan) : dirname(dirname(orphan));
+    const elsewhere = join(layout.root, "elsewhere");
+    const target = join(elsewhere, levels === 1 ? "" : "agents", "scout-1");
+    const planned = await layout.planned(NONE);
+
+    runFiles(target, "scout-1", OLD);
+    mkdirSync(join(layout.root, "moved"));
+    renameSync(swapped, join(layout.root, "moved", "away"));
+    symlinkSync(elsewhere, swapped);
+
+    expect(await layout.applied(planned, NONE)).toMatchObject({ runs: 0 });
+    expect(existsSync(target)).toBe(true);
   });
 });

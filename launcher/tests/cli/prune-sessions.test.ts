@@ -210,6 +210,27 @@ describe("the daily prune of the host's pi sessions", () => {
     expect(await present([own, mounted, loose])).toEqual([true, true, false]);
   });
 
+  it("keeps every session of a folder a running container of another install mounts", async () => {
+    const { fake, harness, session } = await setUp();
+    const mounted = await session("--other-install--", "old", 400);
+
+    fake.addContainer({
+      name: "pinata-other",
+      labels: {
+        [LABELS.managed]: "true",
+        [LABELS.install]: "otherinstall",
+        [LABELS.role]: "agent",
+        [LABELS.sessionDir]: join(harness.hostAgentDir, "sessions", "--other-install--"),
+      },
+      state: "running",
+      image: "x",
+    });
+
+    await sweepNow(harness.deps);
+
+    expect(await exists(mounted)).toBe(true);
+  });
+
   it("warns and prunes nothing when it cannot tell which folder a running launch uses", async () => {
     const { harness, session } = await setUp();
     const old = await session("--one--", "old", 400);
