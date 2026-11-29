@@ -4,7 +4,7 @@
 
 **Background agents, session awareness and a calmer terminal for the [pi coding agent](https://pi.dev).**
 
-Fifteen extensions and several skills in one pi package (`@zharskiy/pinata`), built on one small shared platform.
+Sixteen extensions and several skills in one pi package (`@zharskiy/pinata`), built on one small shared platform.
 
 [![npm version](https://img.shields.io/npm/v/@zharskiy/pinata)](https://www.npmjs.com/package/@zharskiy/pinata)
 
@@ -47,7 +47,7 @@ pi -e ./pinata/extensions/<name>/index.ts          # one extension for a single 
 
 To run pi in the sandbox with them, install with `pinata` instead ([Install, update and uninstall](#install-update-and-uninstall)).
 
-The package installs two skills, `pinata` and `pinata-code-style` (the code style the [subagents](extensions/subagents/README.md) implementer writes by, which pi lists for the main session too), and fifteen extensions:
+The package installs two skills, `pinata` and `pinata-code-style` (the code style the [subagents](extensions/subagents/README.md) implementer writes by, which pi lists for the main session too), and sixteen extensions:
 
 **Agents and tools**
 
@@ -64,6 +64,7 @@ The package installs two skills, `pinata` and `pinata-code-style` (the code styl
 - **[notifications](extensions/notifications/README.md)**: one terminal notification when pi waits for your input or a dialog waits unanswered.
 - **[prune](extensions/prune/README.md)**: removes sessions, agent runs and handoff folders untouched for 180 days (`days`), keeping every session whose chain (sessions linked by parent, either way) holds an open or recent one; `/prune` shows what each interval would remove and asks before it removes, or sets the automatic interval.
 - **[model-default](extensions/model-default/README.md)**: the model and thinking level you last picked (Enter in the selector, `/model <name>`, cycling, Shift+Tab) become pi's saved defaults, as Ctrl+S does, and a model switch keeps your thinking level.
+- **[update-notice](extensions/update-notice/README.md)**: under pinata, the company update check's "Update Available" or "Update Required" block and its team changelog, shown once per entry, at session start.
 
 **Look and feel**
 

@@ -139,6 +139,7 @@ export const stateLayout = (stateDir: string) => ({
   imageRecord: join(stateDir, "image.json"),
   gcRecord: join(stateDir, "gc.json"),
   replacedPiLink: join(stateDir, "replaced-pi-link"),
+  update: join(stateDir, "update", "last-check.json"),
 });
 
 export const ensureSalt = (stateDir: string) => ensureRandomHexFile(stateLayout(stateDir).salt, SALT_BYTES);

@@ -2,9 +2,11 @@ import { lstat, mkdir, readdir, rm, symlink, writeFile } from "node:fs/promises"
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { pathsOf } from "../../cli/deps.ts";
+import { refuseSandboxWritable } from "../../cli/host-pi.ts";
 import { run } from "../../cli/index.ts";
 import { testedPiVersion } from "../../cli/versions.ts";
 import { repoHash, writeRepoRecord } from "../../shared/index.ts";
+import { sandboxConfig } from "../support/sandbox-config.ts";
 import {
   createFakeBackend,
   createHarness,
@@ -134,6 +136,35 @@ describe("pi --no-sandbox", () => {
     expect(interactiveCall(harness)).toBeUndefined();
     expect(harness.stderr()).toBe(`pinata: ${noHostPiLine(harness.hostAgentDir)}\n`);
     expect(await treeOf(harness.root)).toEqual(before);
+  });
+});
+
+describe("refuseSandboxWritable", () => {
+  it("refuses an absolute item inside a sandbox-writable root by its path or its real path", async () => {
+    const harness = await createHarness();
+    const work = join(harness.root, "work");
+    const outside = join(harness.root, "company");
+    const config = sandboxConfig({ workspaceRoot: work });
+    const refusal = (item: string) =>
+      refuseSandboxWritable(harness.deps, config, "update.check", ["/usr/bin/env", item]).then(
+        () => undefined,
+        (error: Error) => error.message,
+      );
+
+    await mkdir(join(work, "tools"), { recursive: true });
+
+    await mkdir(outside, { recursive: true });
+
+    await symlink(join(work, "tools"), join(outside, "tools"));
+
+    expect(await refusal(join(work, "tools", "check.mjs"))).toBe(
+      `update.check: ${join(work, "tools", "check.mjs")} is inside ${work}, which a sandbox can write`,
+    );
+    expect(await refusal(join(outside, "tools"))).toBe(
+      `update.check: ${join(outside, "tools")} is inside ${work}, which a sandbox can write`,
+    );
+    expect(await refusal(join(outside, "check.mjs"))).toBeUndefined();
+    expect(await refusal("tools/check.mjs")).toBeUndefined();
   });
 });
 

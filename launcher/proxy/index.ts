@@ -4,6 +4,7 @@ export type { ProxyInput, ProxyRecord } from "./files.ts";
 export { bypassesParent, parentRouteFor } from "./parent.ts";
 export { preambleText } from "./preamble.ts";
 export { envSecretsFor, parentProxyAuth } from "./secrets/index.ts";
+export { signalGroup } from "./sign-in.ts";
 export type { ProxyStart } from "./start.ts";
 export {
   ensureProxy,

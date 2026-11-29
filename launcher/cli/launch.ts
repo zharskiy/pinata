@@ -55,6 +55,7 @@ import { maxFilesNotice } from "./pinata/open-files.ts";
 import { runSetup, withAgentLock, withPrepareLock } from "./prepare.ts";
 import { openSandboxProxy, reportDenials, type SandboxProxy, sandboxDenials } from "./sandbox-proxy.ts";
 import { sweepOrphans } from "./sweep.ts";
+import { startUpdateCheck, type UpdateCheck } from "./update-check.ts";
 import {
   assertMemoryFitsVm,
   assertVmFitsHost,
@@ -745,14 +746,28 @@ export const withSandbox = async (
   }
 };
 
-const startPi = (deps: CliDeps, context: LaunchContext, sandbox: Sandbox, piArgs: string[]) => {
-  writeNotices(deps, sandbox.forwarded.notices);
+const startPi = (
+  deps: CliDeps,
+  context: LaunchContext,
+  sandbox: Sandbox,
+  piArgs: string[],
+  check: UpdateCheck,
+) => {
+  const seen =
+    writeBackTableOf(context.effective.config.writeBack)["pi-update-notice.json"]?.changelogSeen !==
+    undefined;
+  const failure = check.failure();
+
+  writeNotices(
+    deps,
+    failure === undefined ? sandbox.forwarded.notices : [...sandbox.forwarded.notices, failure],
+  );
 
   return runPi({
     backend: sandbox.backend,
     containerId: sandbox.containerId,
     piArgs,
-    env: sandbox.forwarded.env,
+    env: { ...sandbox.forwarded.env, PINATA_SESSION_NOTICE: check.notice(seen) },
     launchId: sandbox.launch.launchId,
     workspace: context.workspace,
     terminal: deps.terminal,
@@ -770,19 +785,39 @@ export const launch = async (args: string[], deps: CliDeps) => {
 
     checkHostRoot(deps, context);
 
-    return runHostPi(deps, context, pi, piArgs);
+    const check = await startUpdateCheck(deps, context, pi);
+
+    try {
+      writeNotices(
+        deps,
+        [check.failure()].filter((line) => line !== undefined),
+      );
+
+      return await runHostPi(deps, context, pi, piArgs, { PINATA_SESSION_NOTICE: check.notice(true) });
+    } finally {
+      check.stop();
+    }
   }
 
   const { context, backend } = await openContext(deps, "sandbox");
+  const check = await startUpdateCheck(deps, context, pi);
 
-  await writeOnce(
-    deps,
-    context.stateDir,
-    (await maxFilesNotice(deps)).map((notice) => `pinata: ${notice}`),
-  );
+  try {
+    await writeOnce(
+      deps,
+      context.stateDir,
+      (await maxFilesNotice(deps)).map((notice) => `pinata: ${notice}`),
+    );
 
-  return withSandbox(deps, context, backend, pi, (sandbox) => startPi(deps, context, sandbox, piArgs), {
-    writeBack: true,
-    piArgs,
-  });
+    return await withSandbox(
+      deps,
+      context,
+      backend,
+      pi,
+      (sandbox) => startPi(deps, context, sandbox, piArgs, check),
+      { writeBack: true, piArgs },
+    );
+  } finally {
+    check.stop();
+  }
 };

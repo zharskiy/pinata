@@ -77,7 +77,7 @@ const CLOSE_WAIT_MS = 2_000;
 
 const KILL_WAIT_MS = 1_000;
 
-const signalGroup = (pid: number | undefined, signal: NodeJS.Signals) => {
+export const signalGroup = (pid: number | undefined, signal: NodeJS.Signals) => {
   if (pid === undefined) {
     return;
   }

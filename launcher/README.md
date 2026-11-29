@@ -260,7 +260,7 @@ Inside, `PINATA_STATUS` names a JSON file that tells the agent what the sandbox 
 
 ## Rolling out to a team
 
-[examples/company/](../examples/company/README.md) is a starting point for a company's own repo: one file of pinned pinata and pi versions, a script that installs and updates every machine from it, one that uninstalls, and a merge of the company's config keys into each user's file. `PINATA_USER_CONFIG=<file> pinata config` checks a merged file before it replaces the real one. Until the update hooks land, `pinata update` installs `@latest`, so the team updates with the example's `update.sh`.
+[examples/company/](../examples/company/README.md) is a starting point for a company's own repo: one file of pinned pinata and pi versions, a script that installs and updates every machine from it, one that uninstalls, and a merge of the company's config keys into each user's file. `PINATA_USER_CONFIG=<file> pinata config` checks a merged file before it replaces the real one. Until the update hooks land, `pinata update` installs `@latest`, so the team updates with the example's `update.sh`. Its [`update.check`](CONFIGURATION.md#update) tells each developer at launch when the team moved to new versions, and the update-notice extension shows it in the session with the team changelog.
 
 ## Troubleshooting
 

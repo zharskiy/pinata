@@ -1,12 +1,13 @@
 import { lstat, mkdir, readFile, realpath, rm, symlink } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { LABELS, type RelayRequest } from "../../backend/index.ts";
 import { run } from "../../cli/index.ts";
+import { launcherVersion, testedPiVersion } from "../../cli/versions.ts";
 import type { DenialRecord } from "../../proxy/index.ts";
-import { repoHash, sha256Hex, writeRepoRecord } from "../../shared/index.ts";
+import { repoHash, sha256Hex, stateLayout, writeRepoRecord } from "../../shared/index.ts";
 import { expectNoLeak } from "../support/expect-no-leak.ts";
-import { tempDir, writeExecutable, writeText } from "../support/temp-dir.ts";
+import { exists, tempDir, writeExecutable, writeText } from "../support/temp-dir.ts";
 import { createFakeBackend, createHarness, isPiSession, renderDirOf } from "./harness.ts";
 
 const REAL_KEY = "real-secret-value-1234567890";
@@ -471,5 +472,101 @@ describe("the VM's file cache watch", () => {
 
   it("does not start when vm.releaseFileCache is off", async () => {
     expect(await watchedLaunch({ vm: { releaseFileCache: false } })).toEqual(["pi"]);
+  });
+});
+
+describe("the update check at launch", () => {
+  const SLEEPING = `writeFileSync(process.env.PID_FILE, String(process.pid));\nsetInterval(() => undefined, 1000);`;
+
+  const checkLaunch = async (
+    options: { tty?: boolean; config?: object; exec?: (pidFile: string) => Promise<number> } = {},
+  ) => {
+    const fake = createFakeBackend({
+      exec: async (spec) => (isPiSession(spec) ? options.exec?.(pidFile) : undefined),
+    });
+    const harness = await createHarness({ backend: () => fake.backend });
+    const script = join(harness.root, "company", "check.mjs");
+    const pidFile = join(harness.root, "check.pid");
+
+    harness.deps.env.PID_FILE = pidFile;
+
+    await writeText(script, `import { writeFileSync } from "node:fs";\n${SLEEPING}`);
+
+    if (options.tty !== false) {
+      Object.assign(harness.deps.terminal.stdin, { isTTY: true });
+
+      Object.assign(harness.deps.terminal.stdout, { isTTY: true });
+    }
+
+    await harness.writeJson(harness.userConfigFile, {
+      update: { check: [process.execPath, script] },
+      ...options.config,
+    });
+
+    return { fake, harness, script, pidFile };
+  };
+
+  const noticeOf = (fake: ReturnType<typeof createFakeBackend>) =>
+    fake.execs.find((exec) => isPiSession(exec.spec))?.spec.env.PINATA_SESSION_NOTICE;
+
+  it("always sets the variable, empty without a check, and spawns nothing without a terminal", async () => {
+    const { fake, harness, pidFile } = await checkLaunch({ tty: false });
+
+    expect(await run([], harness.deps)).toBe(0);
+    expect(await run(["--no-sandbox"], harness.deps)).toBe(0);
+    expect(noticeOf(fake)).toBe("");
+    expect(harness.calls.find((call) => call.interactive)?.options.env).toEqual({
+      PINATA_SESSION_NOTICE: "",
+    });
+    expect(await exists(pidFile)).toBe(false);
+  });
+
+  it("prints a refusal before pi starts", async () => {
+    const { harness } = await checkLaunch();
+    const script = join(harness.repoRoot, "check.mjs");
+
+    await harness.writeJson(harness.userConfigFile, { update: { check: [process.execPath, script] } });
+
+    expect(await run([], harness.deps)).toBe(0);
+    expect(harness.stderr()).toContain(
+      `pinata: update.check: ${script} is inside ${harness.repoRoot}, which a sandbox can write\n`,
+    );
+  });
+
+  it("drops the changelog of the last result when the seen id cannot be written back", async () => {
+    const result = { status: "available", changelog: { id: "1", markdown: "m" } };
+    const kept = await checkLaunch();
+    const dropped = await checkLaunch({ config: { writeBack: { enabled: false } } });
+
+    await Promise.all(
+      [kept, dropped].map(async ({ harness }) =>
+        harness.writeJson(stateLayout(harness.stateDir).update, {
+          pinata: await launcherVersion(),
+          pi: await testedPiVersion(),
+          result,
+        }),
+      ),
+    );
+
+    expect(await run([], kept.harness.deps)).toBe(0);
+    expect(await run([], dropped.harness.deps)).toBe(0);
+    expect(noticeOf(kept.fake)).toBe(JSON.stringify(result));
+    expect(noticeOf(dropped.fake)).toBe(JSON.stringify({ status: "available" }));
+  });
+
+  it("kills the check when pi fails", async () => {
+    const { harness, pidFile } = await checkLaunch({
+      exec: async (file) => {
+        await vi.waitFor(() => readFile(file, "utf8"));
+
+        throw new Error("pi failed");
+      },
+    });
+
+    expect(await run([], harness.deps)).not.toBe(0);
+
+    const pid = Number(await readFile(pidFile, "utf8"));
+
+    await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow());
   });
 });

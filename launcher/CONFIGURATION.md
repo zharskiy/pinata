@@ -80,6 +80,8 @@ The file applies to every pi you start in the sandbox, in every folder. There ar
 | `writeBack` | Which settings changed inside come back to your Mac ([below](#settings-written-back)); `pinata init` sets `writeBack.enabled`. | the built-in list |
 | `sessions.host` | Keep sessions in host pi's own session folder. Off, they stay in the one pi folder every folder's sandbox shares, and `pinata restart` deletes them with it, without asking. | `true` |
 | `terminal.clipboard` | On a Mac, put what pi inside copies (OSC 52) on the clipboard with `pbcopy`, copy a pasted image path into the sandbox, and paste a clipboard PNG or a single copied image file on Ctrl+V. | `true` |
+| `update.check` | A program run on the host at each interactive launch that tells pi whether an update is available or required ([below](#update)). | none |
+| `update.command` | Reserved for `pinata update`; it does not run yet. | none |
 | `workspaceRoot` | The folder that holds your projects: pi starts only inside it, and, with the bind sources, it is the only project folder the VM shares ([below](#workspace-root)); set by `pinata init`. Required to launch. | not set: pi does not start |
 
 The sections below explain each group.
@@ -405,6 +407,7 @@ When pi inside changes a setting on the list, pinata copies the change to your M
 - `settings.json`: `defaultProvider`, `defaultModel`, `defaultThinkingLevel`, `enabledModels`, `theme`, `hideThinkingBlock`, `quietStartup`, `collapseChangelog`, `doubleEscapeAction`, `treeFilterMode`, `steeringMode`, `followUpMode`, each with a check of its value.
 - `pi-subagents.json`, `pi-style.json`, `pi-notifications.json`, `pi-session-limits.json`: the top-level keys their extensions read, any JSON value.
 - `pi-prune.json`: `days`, only one of `0` (off), `7`, `30`, `60`, `90`, `180` and `365`, the choices of `/prune`.
+- `pi-update-notice.json`: `changelogSeen`, a string of at most 512 characters, the id of the last team changelog shown ([Update](#update)).
 
 `writeBack` changes the list:
 
@@ -424,7 +427,7 @@ When pi inside changes a setting on the list, pinata copies the change to your M
 }
 ```
 
-- `enabled: false` copies nothing back. `settings.json` and the five built-in `pi-*.json` files are still copied into the sandbox, since pi there reads them; a file you added is not, and its earlier copy is removed from the sandbox at the next launch.
+- `enabled: false` copies nothing back. `settings.json` and the six built-in `pi-*.json` files are still copied into the sandbox, since pi there reads them; a file you added is not, and its earlier copy is removed from the sandbox at the next launch.
 - `exclude` names built-in keys, per file, to stop copying. A key that is not on the built-in list is an error.
 - `add` names keys, per file, with the check a value must pass. A built-in key gets your check instead of its own, for example when pi adds a value the built-in list does not know yet. A new `pi-<name>.json` file is copied whole from your Mac into the sandbox at each launch, like the built-in ones, and its listed keys come back. Every key in that file is readable inside the sandbox, not only the ones you list, so do not add a file that holds secrets. Once you take the file out of `add`, the next launch removes its copy from the sandbox.
 - A key both excluded and added is an error.
@@ -486,7 +489,7 @@ Inside, `PINATA=1` tells scripts they run in the sandbox, and `PINATA_STATUS` na
 
 `env.set` maps variable names to values that every process in the sandbox container sees: pi, its tools and anything they start. A value is a string, taken as written: `$HOME` or `~` stays as those characters. It may not contain a NUL character. They are set when the container is created, so a change applies from the next `pi`.
 
-A name pinata sets is refused when the config loads, with `config: env.set["<NAME>"] is set by pinata and cannot be set`. That is the same list `env.allow` refuses: the proxy variables in any case, `NODE_USE_ENV_PROXY`, `PI_CODING_AGENT_DIR`, `PI_CODING_AGENT_SESSION_DIR`, `NODE_EXTRA_CA_CERTS` and the other CA variables, `BASH_ENV`, `HOME`, `PATH`, `PWD`, `GITLAB_TOKEN`, `GITLAB_HOST`, `GIT_TERMINAL_PROMPT` and the `PI_*` variables pinata sets, `PINATA_STATUS` among them. A name must look like a variable name: letters, digits and `_`, not starting with a digit. Unlike `env.allow`, names that look like secrets are accepted, since the value is yours and written in the file; still, keep secrets out of it and use [credentials](#credentials). Every `env.set` value is visible to the agent and everything it runs, so a real secret never goes there. `pinata doctor` does not check an `env.set` variable whose value inside is the one in the file; its credential sweep names the secret-looking ones it skipped (`env.set values not checked: …`), so a secret written here is not caught by the doctor.
+A name pinata sets is refused when the config loads, with `config: env.set["<NAME>"] is set by pinata and cannot be set`. That is the same list `env.allow` refuses: the proxy variables in any case, `NODE_USE_ENV_PROXY`, `PI_CODING_AGENT_DIR`, `PI_CODING_AGENT_SESSION_DIR`, `NODE_EXTRA_CA_CERTS` and the other CA variables, `BASH_ENV`, `HOME`, `PATH`, `PWD`, `GITLAB_TOKEN`, `GITLAB_HOST`, `GIT_TERMINAL_PROMPT` and the `PI_*` variables pinata sets, `PINATA_STATUS` and `PINATA_SESSION_NOTICE` among them. A name must look like a variable name: letters, digits and `_`, not starting with a digit. Unlike `env.allow`, names that look like secrets are accepted, since the value is yours and written in the file; still, keep secrets out of it and use [credentials](#credentials). Every `env.set` value is visible to the agent and everything it runs, so a real secret never goes there. `pinata doctor` does not check an `env.set` variable whose value inside is the one in the file; its credential sweep names the secret-looking ones it skipped (`env.set values not checked: …`), so a secret written here is not caught by the doctor.
 
 A name in both `env.allow` and `env.set` takes the `env.set` value; your shell's value is not passed. A name the image sets, such as `LANG`, takes the `env.set` value.
 
@@ -675,6 +678,36 @@ The sandbox has no container engine and cannot reach your Mac's `localhost`. So 
 Pinata renders `tools/status.json` into the repo's render folder (read-only in the container) and sets `PINATA_STATUS` to its guest path, `/opt/pinata/render/tools/status.json`. It tells the agent what the sandbox gives it, derived only from the configuration: `version` (1); `proxy` (`url`, plus `denials` and `health`, two URLs that answer a plain GET from inside the sandbox); `resources` (the configured `cpus`, `memoryGiB`, `pids`, `openFiles`, `shmMiB` that are set); `volumes` (guest `target` of each `mounts.volumes` entry); `binds` (guest `target` of each `mounts.binds` entry, never the host source); `setup` (the configured commands); and `services`. It holds nothing per launch, no tokens and no host paths. `PINATA_STATUS` is a name pinata sets, so `env.set` and `env.allow` refuse it.
 
 Each `services` entry is `{ "name", "command", "ready", "ports" }`, with `ready` the `ready.command` when one is set and `ports` the ports the agent reaches on `localhost`. The agent reads these, so a secret belongs in the service's `env`, never in `command` or `ready.command`.
+
+## Update
+
+`update.check` lets a company tell its developers about new versions:
+
+```json
+{ "update": { "check": ["/Users/me/.acme-pinata/check.sh"] } }
+```
+
+- It is a list of arguments, run without a shell, on your Mac. Use an absolute path as the first item.
+- It runs at every launch where stdin and stdout are terminals, on both `pi` and `pi --no-sandbox`. Pi does not wait for it.
+- It runs in your home folder, with your environment plus `PINATA_VERSION` and `PINATA_PI_VERSION`. It gets no input, and its stderr is dropped.
+- An absolute item inside a folder a sandbox can write refuses the check: `update.check: <item> is inside <root>, which a sandbox can write`. A relative item, a `PATH` lookup and the files the program reads are not checked.
+- It has 30 s and 32 KiB of output. After that, or when pi exits, pinata kills it and everything it started.
+
+It prints one JSON object and exits 0:
+
+```json
+{ "status": "required", "message": "Run `~/.acme-pinata/update.sh`.", "changelog": { "id": "2026-11-20", "title": "Acme Changelog", "markdown": "- pinata 1.2.1" } }
+```
+
+- `status` is `current`, `available` or `required`. `message` is optional.
+- `changelog` is optional. It needs `id` and `markdown`; `title` is optional. Keep the `id` well under 512 characters; a longer one drops the changelog.
+- Other fields are dropped. Control and bidi characters other than tab and newline are removed.
+
+Pinata saves the last valid answer in `<state>/update/last-check.json`. When the check has not answered by the time pi starts, the saved answer is used, if it came from the same pinata and pi versions. Pi gets the answer in `PINATA_SESSION_NOTICE`, empty when there is none, and the update-notice extension shows it ([update-notice](../extensions/update-notice/README.md)). The changelog shows once per `id`; in the sandbox its seen `id` comes back through the [write-back](#settings-written-back) of `pi-update-notice.json`, and without that row the changelog is not passed in.
+
+A check that fails before pi starts prints `update.check failed: <reason> (run it by hand to see why)`, where the reason is `exit <n>`, `invalid output`, `timed out` or `not started`. Pi starts either way.
+
+`update.command` is checked like `update.check` but not run yet.
 
 ## Sharing one config across a team
 

@@ -26,7 +26,7 @@ jobs:
         run: |
           npm pack --dry-run 2>&1 | tee pack.txt
           ! grep -E '/tests?/|test/framework/|test/evals/|\.snap|fixtures|\.eval\.ts' pack.txt
-          test "$(grep -c 'extensions/[a-z-]*/index.ts' pack.txt)" = 15
+          test "$(grep -c 'extensions/[a-z-]*/index.ts' pack.txt)" = 16
           grep -q 'extensions/prune/ARCHITECTURE.md' pack.txt
 
   # Required by the "release notes" ruleset on main: a release PR cannot be

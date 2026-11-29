@@ -1,6 +1,6 @@
 ---
 name: pinata
-description: Docs for pinata, the pi package loaded in this session; pi's own docs do not cover it. Use when the user asks how to use, configure or troubleshoot one of its extensions (subagents and their agent files, session-limits, spending, context, style, prune, mcp-import, questionnaire, notifications, model-default, footer, transcript, composer, working-indicator, command-aliases), one of their commands (/agents, /handoff, /context, /style, /prune, /mcp-import) or the pinata command and its sandbox (network access, blocked hosts, credentials, config, proxy, pinata doctor).
+description: Docs for pinata, the pi package loaded in this session; pi's own docs do not cover it. Use when the user asks how to use, configure or troubleshoot one of its extensions (subagents and their agent files, session-limits, spending, context, style, prune, mcp-import, questionnaire, notifications, model-default, footer, transcript, composer, working-indicator, command-aliases, update-notice), one of their commands (/agents, /handoff, /context, /style, /prune, /mcp-import) or the pinata command and its sandbox (network access, blocked hosts, credentials, config, proxy, pinata doctor).
 ---
 
 # pinata

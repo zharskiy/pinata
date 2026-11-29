@@ -61,13 +61,14 @@ describe("the write-back allowlist", () => {
     expect(SETTINGS_FILE.keys).toContain("defaultModel");
   });
 
-  it("covers the five extension files, 64 KiB each, and keeps disabledPlugins on the host", () => {
+  it("covers the six extension files, 64 KiB each, and keeps disabledPlugins on the host", () => {
     expect(EXTENSION_FILES.map((file) => [file.name, file.maxBytes])).toEqual([
       ["pi-subagents.json", 65_536],
       ["pi-style.json", 65_536],
       ["pi-notifications.json", 65_536],
       ["pi-session-limits.json", 65_536],
       ["pi-prune.json", 65_536],
+      ["pi-update-notice.json", 65_536],
     ]);
     expect(SUBAGENTS.keys).not.toContain("disabledPlugins");
   });
