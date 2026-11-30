@@ -40,17 +40,16 @@ describe("pi [args]", () => {
 
     expect(await run(["--model", "x"], harness.deps)).toBe(3);
     expect(occurrences(harness.stderr(), PREPARING)).toBe(1);
-    expect(occurrences(harness.stderr(), "pinata: build: Step 1/1")).toBe(2);
+    expect(occurrences(harness.stderr(), "pinata: build: Step 1/1")).toBe(1);
     expect(fake.builds.map((build) => build.tag)).toEqual([
-      "pinata-base:local",
-      expect.stringMatching(/^pinata-layer:[0-9a-f]{12}$/),
+      expect.stringMatching(/^pinata-sandbox:[0-9a-f]{12}$/),
     ]);
 
     const packs = harness.calls.filter((call) => call.file === "npm").length;
 
     expect(await run(["chat", "hello"], harness.deps)).toBe(3);
     expect(occurrences(harness.stderr(), PREPARING)).toBe(1);
-    expect(fake.builds).toHaveLength(2);
+    expect(fake.builds).toHaveLength(1);
     expect(harness.calls.filter((call) => call.file === "npm")).toHaveLength(packs);
     expect(fake.containers.size).toBe(0);
 
@@ -132,7 +131,7 @@ describe("pi [args]", () => {
     expect(fake.containers.size).toBe(0);
   });
 
-  it("bakes the proxy CA into the layer and mounts no trust bundle when a credential rule is configured", async () => {
+  it("bakes the proxy CA into the sandbox image and mounts no trust bundle when a credential rule is configured", async () => {
     const fake = createFakeBackend();
     const harness = await createHarness({ backend: () => fake.backend });
 
@@ -148,15 +147,15 @@ describe("pi [args]", () => {
 
     const [container] = fake.created;
 
-    const layerFiles = Object.keys(fake.builds.at(-1)?.files ?? {});
+    const contextFiles = Object.keys(fake.builds.at(-1)?.files ?? {});
 
     expect(container?.spec?.env.NODE_EXTRA_CA_CERTS).toBe("/etc/ssl/certs/ca-certificates.crt");
     expect(container?.spec?.env).not.toHaveProperty("PINATA_TRUST_HASH");
     expect(container?.spec?.mounts.some((mount) => mount.source.includes("trust"))).toBe(false);
-    expect(layerFiles.filter((name) => name.startsWith("ca/proxy-"))).toHaveLength(1);
+    expect(contextFiles.filter((name) => name.startsWith("proxy-ca/proxy-"))).toHaveLength(1);
   });
 
-  it("creates the container from the built layer id", async () => {
+  it("creates the container from the built image id", async () => {
     const fake = createFakeBackend();
     const harness = await createHarness({ backend: () => fake.backend });
 
@@ -164,7 +163,7 @@ describe("pi [args]", () => {
 
     const [container] = fake.created;
 
-    expect(container?.spec?.image).toBe("sha256:image-built-2");
+    expect(container?.spec?.image).toBe("sha256:image-built-1");
   });
 
   it("refuses a repository rooted at the home directory before touching the backend", async () => {

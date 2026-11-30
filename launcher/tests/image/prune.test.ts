@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { installIdOf, LABELS } from "../../backend/index.ts";
 import { collectImages } from "../../image/index.ts";
 import { stateLayout, withFileLock, writeJsonFile } from "../../shared/index.ts";
 import { createFakeBackend } from "../support/fake-backend.ts";
@@ -6,66 +7,131 @@ import { tempDir } from "../support/temp-dir.ts";
 
 const HOUR_AND_MORE = 2 * 60 * 60;
 
-const danglingImage = async (fake: ReturnType<typeof createFakeBackend>) => {
-  const context = await tempDir("prune-context");
-  const first = await fake.backend.buildImage(context, "pinata-layer:old");
+const MANAGED = { [LABELS.managed]: "true" };
 
-  await fake.backend.buildImage(context, "pinata-layer:old");
+const setup = async () => {
+  const fake = createFakeBackend();
+  const stateDir = await tempDir("prune-state");
+  const own = { ...MANAGED, [LABELS.install]: installIdOf(stateDir) };
 
-  return first;
+  return { fake, stateDir, own };
 };
 
+const tagsLeft = async (fake: ReturnType<typeof createFakeBackend>) =>
+  (await fake.backend.listImages()).flatMap((image) => image.tags).sort();
+
+const idsLeft = async (fake: ReturnType<typeof createFakeBackend>) =>
+  (await fake.backend.listImages()).map((image) => image.id);
+
+const short = (id: string) => id.replace(/^sha256:/, "").slice(0, 12);
+
 describe("collectImages", () => {
-  it("removes a dangling managed image older than an hour", async () => {
-    const fake = createFakeBackend();
-    const stateDir = await tempDir("prune-state");
-    const dangling = await danglingImage(fake);
+  it("removes this install's idle sandbox image older than an hour by its tag", async () => {
+    const { fake, stateDir, own } = await setup();
+
+    fake.plantImage(["pinata-sandbox:old"], own);
 
     fake.ageImages(HOUR_AND_MORE);
 
-    expect(await collectImages(fake.backend, stateDir)).toContain(
-      dangling.id.replace(/^sha256:/, "").slice(0, 12),
-    );
-    expect(fake.imageRemovals).toContain(dangling.id);
+    expect(await collectImages(fake.backend, stateDir)).toEqual(["pinata-sandbox:old"]);
+    expect(await tagsLeft(fake)).toEqual([]);
   });
 
-  it("keeps a dangling managed image younger than an hour", async () => {
-    const fake = createFakeBackend();
-    const stateDir = await tempDir("prune-state");
-    const dangling = await danglingImage(fake);
+  it("keeps an idle image younger than an hour", async () => {
+    const { fake, stateDir, own } = await setup();
+    const young = fake.plantImage([], own);
 
     expect(await collectImages(fake.backend, stateDir)).toEqual([]);
-    expect(fake.imageRemovals).not.toContain(dangling.id);
+    expect(await idsLeft(fake)).toEqual([young]);
   });
 
-  it("collects an earlier layer tag and never an image a container uses or the current layer, however old", async () => {
-    const fake = createFakeBackend();
-    const stateDir = await tempDir("prune-state");
-    const context = await tempDir("prune-context");
-    const used = await fake.backend.buildImage(context, "pinata-layer:used");
-    const wanted = await fake.backend.buildImage(context, "pinata-layer:wanted");
-
-    await fake.backend.buildImage(context, "pinata-layer:earlier");
-
-    fake.addContainer({ name: "running", labels: {}, state: "running", image: used.id });
-
-    await writeJsonFile(stateLayout(stateDir).imageRecord, { layer: "pinata-layer:wanted" });
+  it("removes this install's untagged image by id", async () => {
+    const { fake, stateDir, own } = await setup();
+    const dangling = fake.plantImage([], own);
 
     fake.ageImages(HOUR_AND_MORE);
 
-    expect(await collectImages(fake.backend, stateDir)).toEqual(["pinata-layer:earlier"]);
+    expect(await collectImages(fake.backend, stateDir)).toEqual([short(dangling)]);
+    expect(fake.imageRemovals).toEqual([dangling]);
+  });
 
-    const left = await fake.backend.listImages();
+  it("removes what earlier pinata versions left, which carries no install label, and never a pulled image", async () => {
+    const { fake, stateDir } = await setup();
+    const dangling = fake.plantImage([], MANAGED);
 
-    expect(left.map((image) => image.id)).toEqual(expect.arrayContaining([used.id, wanted.id]));
-    expect(left.flatMap((image) => image.tags).sort()).toEqual(["pinata-layer:used", "pinata-layer:wanted"]);
+    fake.plantImage(["pinata-base:local"], MANAGED);
+    fake.plantImage(["pinata-layer:x"], MANAGED);
+    fake.plantImage(["postgres:16"], {});
+
+    fake.ageImages(HOUR_AND_MORE);
+
+    expect((await collectImages(fake.backend, stateDir)).sort()).toEqual(
+      ["pinata-base:local", "pinata-layer:x", short(dangling)].sort(),
+    );
+    expect(await tagsLeft(fake)).toEqual(["postgres:16"]);
+  });
+
+  it("never touches another install's images", async () => {
+    const { fake, stateDir } = await setup();
+    const other = { ...MANAGED, [LABELS.install]: "otherinstall" };
+    const dangling = fake.plantImage([], other);
+
+    fake.plantImage(["pinata-sandbox:theirs"], other);
+
+    fake.ageImages(HOUR_AND_MORE);
+
+    expect(await collectImages(fake.backend, stateDir)).toEqual([]);
+    expect(await idsLeft(fake)).toContain(dangling);
+    expect(await tagsLeft(fake)).toEqual(["pinata-sandbox:theirs"]);
+  });
+
+  it("removes only pinata's tags from a labelled image and keeps a tag the user gave it", async () => {
+    const { fake, stateDir, own } = await setup();
+    const derived = fake.plantImage(["pinata-sandbox:old", "my-tools:1"], own);
+
+    fake.ageImages(HOUR_AND_MORE);
+
+    expect(await collectImages(fake.backend, stateDir)).toEqual(["pinata-sandbox:old"]);
+    expect(await tagsLeft(fake)).toEqual(["my-tools:1"]);
+    expect(await idsLeft(fake)).toEqual([derived]);
+  });
+
+  it("removes an image with two pinata tags tag by tag", async () => {
+    const { fake, stateDir, own } = await setup();
+
+    fake.plantImage(["pinata-layer:a", "pinata-sandbox:b"], own);
+
+    fake.ageImages(HOUR_AND_MORE);
+
+    expect((await collectImages(fake.backend, stateDir)).sort()).toEqual([
+      "pinata-layer:a",
+      "pinata-sandbox:b",
+    ]);
+    expect(await idsLeft(fake)).toEqual([]);
+  });
+
+  it("never removes an image a container uses or the current image, however old", async () => {
+    const { fake, stateDir, own } = await setup();
+    const used = fake.plantImage(["pinata-sandbox:used"], own);
+    const current = fake.plantImage(["pinata-sandbox:current"], own);
+    const retagged = fake.plantImage([], own);
+
+    fake.plantImage(["pinata-sandbox:earlier"], own);
+
+    fake.addContainer({ name: "running", labels: {}, state: "running", image: used });
+
+    await writeJsonFile(stateLayout(stateDir).imageRecord, { tag: "pinata-sandbox:current", id: retagged });
+
+    fake.ageImages(HOUR_AND_MORE);
+
+    expect(await collectImages(fake.backend, stateDir)).toEqual(["pinata-sandbox:earlier"]);
+    expect(await idsLeft(fake)).toEqual(expect.arrayContaining([used, current, retagged]));
   });
 
   it("removes nothing while an image build holds the build lock", async () => {
-    const fake = createFakeBackend();
-    const stateDir = await tempDir("prune-state");
+    const { fake, stateDir, own } = await setup();
 
-    await danglingImage(fake);
+    fake.plantImage([], own);
 
     fake.ageImages(HOUR_AND_MORE);
 

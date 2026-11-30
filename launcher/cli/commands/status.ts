@@ -112,10 +112,7 @@ const proxyRow = async (deps: CliDeps, context: LaunchContext): Promise<Row> => 
 const imageRow = async (context: LaunchContext): Promise<Row> => {
   const record = await recordedImage(context.stateDir);
 
-  return [
-    "Image",
-    record === undefined ? "pinata-base:local, not built yet" : `${record.reference} ${record.digest}`,
-  ];
+  return ["Image", record === undefined ? "not built yet" : `${record.tag} ${record.id}`];
 };
 
 const launchText = async (deps: CliDeps, stateDir: string, launch: Launch) => {

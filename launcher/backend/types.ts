@@ -197,7 +197,7 @@ export interface Vm {
 export interface BuildOptions {
   args?: Record<string, string>;
   progress?: (step: string) => void;
-  offline?: boolean;
+  labels?: Record<string, string>;
 }
 
 export interface Backend {

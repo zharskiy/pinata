@@ -239,7 +239,7 @@ describe("pinata doctor", () => {
       "  ok vm",
       "  -  vm size           colima did not report the size of profile pinata",
       "  -  file cache        the backend does not count the VM's open files",
-      "  ok image             pinata-base:local sha256:built-1",
+      expect.stringMatching(/^ {2}ok image {13}pinata-sandbox:[0-9a-f]{12} sha256:built-1$/),
       "  ok container",
       "  ok sync",
       "  ok sessions share    writable at the host path",
@@ -302,7 +302,7 @@ describe("pinata doctor", () => {
       "",
       "Sandbox",
       SHARES_UNKNOWN,
-      "  ok sandbox           starts here (pinata-base:local)",
+      expect.stringMatching(/^ {2}ok sandbox {11}starts here \(pinata-sandbox:[0-9a-f]{12}\)$/),
       "",
       "Network",
       "  ok isolation         no direct route to the internet (tried 1.1.1.1:443)",
@@ -1541,7 +1541,9 @@ describe("pinata doctor by default", () => {
       detail: "profile pinata has 2 CPUs and 4 GiB, below 8 CPUs and 10 GiB",
     });
     expect(check(stdout, "vm")).toBeUndefined();
-    expect(lines).toContain("  ok sandbox           starts here (pinata-base:local)");
+    expect(lines).toContainEqual(
+      expect.stringMatching(/^ {2}ok sandbox {11}starts here \(pinata-sandbox:[0-9a-f]{12}\)$/),
+    );
     expect(lines).toContain("No check failed, 1 warned (vm size).");
     expect(code).toBe(0);
   });

@@ -458,7 +458,7 @@ describe("a signal while the sandbox is being prepared", () => {
     harness.deps.signals = signals;
 
     expect(await run([], harness.deps)).toBe(130);
-    expect(sessionsWhenBuilt).toEqual([1, 1]);
+    expect(sessionsWhenBuilt).toEqual([1]);
     expect(fake.containers.size).toBe(0);
     expect(await launchesShown(harness)).toBe("  Launches:    none");
   });

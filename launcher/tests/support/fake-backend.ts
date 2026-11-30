@@ -29,7 +29,7 @@ interface FakeBuild {
   contextDir: string;
   tag: string;
   args?: Record<string, string>;
-  offline?: boolean;
+  labels?: Record<string, string>;
   files: Record<string, string>;
 }
 
@@ -217,7 +217,7 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
   const relays = new Map<string, FakeRelay>();
   const gone = new Set<string>();
   const danglingImages = new Set<string>();
-  const builtImages = new Set<string>();
+  const imageLabels = new Map<string, Record<string, string>>();
   const imageCreated = new Map<string, number>();
   const imageRemovals: string[] = [];
 
@@ -443,10 +443,28 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
   const imageSummary = (digest: string): ImageSummary => ({
     id: imageIdOf(digest),
     tags: tagsOf(digest),
-    labels: builtImages.has(digest) ? { [LABELS.managed]: "true" } : {},
+    labels: imageLabels.get(digest) ?? {},
     inUse: imageUsed(imageIdOf(digest)),
     created: imageCreated.get(digest) ?? 0,
   });
+
+  const plantImage = (tags: string[], labels: Record<string, string>) => {
+    const digest = `sha256:${nextId("planted")}`;
+
+    tags.forEach((tag) => {
+      localImages.set(tag, digest);
+    });
+
+    if (tags.length === 0) {
+      danglingImages.add(digest);
+    }
+
+    imageLabels.set(digest, labels);
+
+    imageCreated.set(digest, Math.floor(Date.now() / 1000));
+
+    return imageIdOf(digest);
+  };
 
   const ageImages = (seconds: number) => {
     [...imageCreated.entries()].forEach(([digest, created]) => {
@@ -492,17 +510,17 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
     detect: async () => ({ available: true }),
     pullImage,
     resolveImage,
-    buildImage: async (contextDir, tag, { args, progress, offline } = {}) => {
+    buildImage: async (contextDir, tag, { args, progress, labels } = {}) => {
       const digest = `sha256:${nextId("built")}`;
 
       progress?.("Step 1/1");
       const previous = localImages.get(tag);
 
-      builds.push({ contextDir, tag, args, offline, files: await contextFiles(contextDir) });
+      builds.push({ contextDir, tag, args, labels, files: await contextFiles(contextDir) });
 
       localImages.set(tag, digest);
 
-      builtImages.add(digest);
+      imageLabels.set(digest, { ...labels, [LABELS.managed]: "true" });
 
       imageCreated.set(digest, Math.floor(Date.now() / 1000));
 
@@ -518,6 +536,10 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
       const digest = tagged ?? presentDigests().find((value) => imageIdOf(value) === reference);
 
       if (digest === undefined || imageUsed(imageIdOf(digest))) {
+        return false;
+      }
+
+      if (tagged === undefined && tagsOf(digest).length > 1) {
         return false;
       }
 
@@ -710,6 +732,7 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
     pulls,
     builds,
     imageRemovals,
+    plantImage,
     ageImages,
     execs,
     routes,

@@ -1,43 +1,31 @@
-import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-import type { Backend } from "../backend/index.ts";
+import { readFile } from "node:fs/promises";
 import type { SandboxConfig } from "../config/index.ts";
-import { errorMessage, LauncherError, stableHash } from "../shared/index.ts";
-import { buildInContext, imageAsset, reusableImage } from "./context.ts";
-import { type BaseRecord, readBaseRecord, writeBaseRecord } from "./record.ts";
+import { errorMessage, LauncherError, shortHash, stableHash } from "../shared/index.ts";
+import { type BuildContextInput, buildInContext, imageAsset } from "./context.ts";
+import { sandboxDockerfile } from "./dockerfile.ts";
+import { caFiles, JDK_NET_PROPERTIES, jdkNetProperties, TRUST_SCRIPT } from "./trust.ts";
 
-export interface ImageVersions {
-  pi: string;
-}
-
-export interface EnsureImageInput {
-  backend: Backend;
+interface InputsSource {
   config: SandboxConfig;
-  stateDir: string;
-  preparing?: () => void;
-  progress?: (step: string) => void;
-  versions: ImageVersions;
-  trustPem?: string;
+  piVersion: string;
   env?: Record<string, string | undefined>;
+  trustPem?: string;
+  proxyCaPem?: string;
 }
 
-export interface BuiltImage {
-  reference: string;
-  digest: string;
-  id: string;
-  built: boolean;
-  replaced?: string;
+export interface SandboxInputs {
+  tag: string;
+  args: Record<string, string>;
+  files: Record<string, string>;
 }
 
 const VERSION_PATTERN = /^[0-9A-Za-z][0-9A-Za-z.+-]*$/;
 
 const PI_PACKAGE = "@earendil-works/pi-coding-agent";
 
-export const BASE_TAG = "pinata-base:local";
+const TAG_PREFIX = "pinata-sandbox:";
 
-const DOCKERFILE = "Dockerfile";
-
-const TRUST_FILE = "trust.pem";
+const COPIED_ASSETS = [TRUST_SCRIPT, "entrypoint.sh", "bash-env.sh", "forwarder.mjs"];
 
 const checkedVersion = (name: string, value: string) => {
   if (!VERSION_PATTERN.test(value)) {
@@ -47,47 +35,29 @@ const checkedVersion = (name: string, value: string) => {
   return value;
 };
 
-const buildArgsFor = (versions: ImageVersions) => ({ PI_VERSION: checkedVersion("pi", versions.pi) });
+const sortedUnique = (entries: string[] = []) => [...new Set(entries)].sort();
 
-export const prepareBuildContext = async (dir: string, trustPem?: string) => {
-  await mkdir(dir, { recursive: true });
+const assetFiles = async () => {
+  const texts = await Promise.all(COPIED_ASSETS.map((name) => readFile(imageAsset(name), "utf8")));
 
-  await copyFile(imageAsset(DOCKERFILE), join(dir, DOCKERFILE));
-
-  const trust = join(dir, TRUST_FILE);
-
-  await (trustPem === undefined ? writeFile(trust, "") : copyFile(trustPem, trust));
-
-  return dir;
+  return Object.fromEntries(COPIED_ASSETS.map((name, index) => [name, texts[index] ?? ""]));
 };
 
-const inputsHash = async (input: EnsureImageInput) => {
-  const dockerfile = await readFile(imageAsset(DOCKERFILE), "utf8");
+export const sandboxInputs = async (source: InputsSource): Promise<SandboxInputs> => {
+  const { image } = source.config;
+  const args = {
+    PI_VERSION: checkedVersion("pi", source.piVersion),
+    PINATA_PACKAGES: sortedUnique(image.packages).join(" "),
+    PINATA_NPM_GLOBAL: sortedUnique(image.npmGlobal).join(" "),
+  };
+  const files = {
+    Dockerfile: await sandboxDockerfile(image.dockerfile, source.env?.HOME || undefined),
+    ...(await assetFiles()),
+    [JDK_NET_PROPERTIES]: jdkNetProperties(),
+    ...(await caFiles({ proxyCaPem: source.proxyCaPem, extraPem: source.trustPem })),
+  };
 
-  return stableHash({ pi: input.versions.pi, assets: [dockerfile] });
-};
-
-export const recordedImage = async (stateDir: string) => {
-  const base = await readBaseRecord(stateDir);
-
-  return base === undefined ? undefined : { reference: BASE_TAG, ...base };
-};
-
-const reusableBuild = (backend: Backend, base: BaseRecord | undefined, hash: string) =>
-  base === undefined || base.inputsHash !== hash ? undefined : reusableImage(backend, BASE_TAG, base.digest);
-
-const replaceBase = async (stateDir: string, base: BaseRecord) => {
-  const previous = await readBaseRecord(stateDir);
-
-  await writeBaseRecord(stateDir, base);
-
-  return previous === undefined || previous.id === base.id ? {} : { replaced: previous.id };
-};
-
-const announced = <T>(input: EnsureImageInput, action: () => Promise<T>) => {
-  input.preparing?.();
-
-  return action();
+  return { tag: `${TAG_PREFIX}${shortHash(stableHash({ args, files }))}`, args, files };
 };
 
 const unpublishedPi = (version: string) => (error: unknown) => {
@@ -101,28 +71,5 @@ const unpublishedPi = (version: string) => (error: unknown) => {
     : error;
 };
 
-const buildLocally = async (input: EnsureImageInput, hash: string): Promise<BuiltImage> => {
-  const { id, digest } = await announced(input, () =>
-    buildInContext(input, {
-      prefix: "build",
-      tag: BASE_TAG,
-      args: buildArgsFor(input.versions),
-      fill: (dir) => prepareBuildContext(dir, input.trustPem),
-    }).catch(unpublishedPi(input.versions.pi)),
-  );
-  const replaced = await replaceBase(input.stateDir, { id, digest, inputsHash: hash });
-
-  return { reference: BASE_TAG, digest, id, built: true, ...replaced };
-};
-
-export const ensureBuiltImage = async (input: EnsureImageInput): Promise<BuiltImage> => {
-  const hash = await inputsHash(input);
-  const base = await readBaseRecord(input.stateDir);
-  const reused = await reusableBuild(input.backend, base, hash);
-
-  if (reused === undefined || base === undefined) {
-    return buildLocally(input, hash);
-  }
-
-  return { reference: BASE_TAG, digest: reused.digest, id: reused.id, built: false };
-};
+export const buildSandboxImage = (input: BuildContextInput, inputs: SandboxInputs) =>
+  buildInContext(input, inputs).catch(unpublishedPi(inputs.args.PI_VERSION));

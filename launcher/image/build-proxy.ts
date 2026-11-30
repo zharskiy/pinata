@@ -1,14 +1,24 @@
 import { VM_HOST_ALIAS } from "../backend/index.ts";
 import { parentProxyOf } from "../config/index.ts";
-import { LauncherError } from "../shared/index.ts";
+import { errorMessage, LauncherError } from "../shared/index.ts";
+
+interface BuildProxy {
+  args: Record<string, string>;
+  failure: (error: unknown) => never;
+}
 
 const LOOPBACK_HOSTS = ["127.0.0.1", "localhost", "::1"];
 
-const credentialsRefused = () =>
-  new LauncherError(
-    "image: the parent proxy needs credentials, and an image build cannot use them without writing them into the build",
-    "build on a network that needs no proxy credentials; later launches reuse that image until pi, pinata or the image keys change",
-  );
+const CREDENTIALS_HINT =
+  "the parent proxy needs credentials, which an image build cannot use without writing them into the image, so the build ran without it; build once on a network whose proxy needs no credentials, and later launches reuse that image until pi, pinata, the CAs or the image keys change";
+
+const rethrown = (error: unknown): never => {
+  throw error;
+};
+
+const credentialsHinted = (error: unknown): never => {
+  throw new LauncherError(errorMessage(error), CREDENTIALS_HINT);
+};
 
 const urlHost = (host: string) => {
   const reachable = LOOPBACK_HOSTS.includes(host) ? VM_HOST_ALIAS : host;
@@ -16,25 +26,26 @@ const urlHost = (host: string) => {
   return reachable.includes(":") ? `[${reachable}]` : reachable;
 };
 
-export const buildProxyArgs = (env: Record<string, string | undefined>): Record<string, string> => {
+export const buildProxy = (env: Record<string, string | undefined>): BuildProxy => {
   const target = parentProxyOf(env);
 
   if (target === undefined || "unsupported" in target) {
-    return {};
+    return { args: {}, failure: rethrown };
   }
 
   if (target.hasCredentials) {
-    throw credentialsRefused();
+    return { args: {}, failure: credentialsHinted };
   }
 
   const url = `http://${urlHost(target.host)}:${target.port}`;
   const noProxy = target.noProxy.join(",");
-
-  return {
+  const args = {
     HTTP_PROXY: url,
     http_proxy: url,
     HTTPS_PROXY: url,
     https_proxy: url,
     ...(noProxy === "" ? {} : { NO_PROXY: noProxy, no_proxy: noProxy }),
   };
+
+  return { args, failure: rethrown };
 };

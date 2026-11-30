@@ -181,15 +181,15 @@ Any other case prints the proxy's own reason.
 
 The sandbox image is Debian bookworm with Node 24, git, search tools, curl, jq, python3 and glab. There is no GitHub CLI: [The GitHub CLI](#the-github-cli) shows how to add `gh` and its token. It installs the same pi version as your host pi, from npm. When host pi changes version, the next launch rebuilds the image.
 
-These keys add one layer on top of that image:
+These keys add steps to that image, after pinata's own:
 
 - `image.packages`: Debian package names, optionally as `name=version`.
 - `image.npmGlobal`: npm packages as `name@version`. URLs, paths and git sources are refused.
-- `image.dockerfile`: an absolute or `~/` path to a file of Dockerfile lines, without `FROM`. The lines run as root during the build, so treat the file as code you run.
+- `image.dockerfile`: an absolute or `~/` path to a file of Dockerfile lines, without `FROM`. The lines run as root in `/home/pi`, after pinata's steps and the packages, and before a fixed tail that installs pinata's entrypoint, bash hint and services forwarder and switches to the `pi` user. They can call `/usr/local/lib/pinata/trust-jdk.sh` for a JDK they install. They run as root during the build, so treat the file as code you run.
 
-The layer is rebuilt only when these inputs change.
+The image is built again when pi, pinata, these keys or the CAs change; the engine reuses the unchanged steps before the first changed one. Your `image.dockerfile` lines run again when pi's version, a CA (`tls.extraCa` or pinata's own), `image.packages`, `image.npmGlobal`, pinata's JDK trust script or its `net.properties` lines, or the lines themselves change; a pinata update that changes only its entrypoint, bash hint or services forwarder does not run them again. A `tls.extraCa` change also downloads glab and pi again, since the image trusts these CAs from its first HTTPS download. The first launch after updating to a pinata that builds the image in one piece builds it in full once.
 
-The base image build reaches the network straight from the VM, outside the allow-list, through your [parent proxy](#parent-proxy) when one is set. So does the layer when `image.packages`, `image.npmGlobal` or `image.dockerfile` is set; without them it builds with no network. Pinata starts these builds, not the agent.
+Every image build reaches the network straight from the VM, outside the allow-list, through your [parent proxy](#parent-proxy) when one is set. Pinata starts the build, not the agent.
 
 ## Build output and caches
 
@@ -614,7 +614,7 @@ Pinata's proxy forwards through your company proxy when the shell that runs `pi`
 - Unset `HTTPS_PROXY` and `https_proxy` for `pi` to connect directly.
 - NTLM and Kerberos proxies need a local relay such as `px` or `cntlm`.
 
-Image builds use the same proxy. A proxy address on `localhost` is pointed at your Mac. A proxy URL with a user name or password is refused for builds, since it would be written into the image. Build on a network whose proxy needs no credentials; later launches reuse that image until pi, pinata or the image keys change. A layer without `image.packages`, `image.npmGlobal` or `image.dockerfile` builds with no network and is not refused.
+Image builds use the same proxy. A proxy address on `localhost` is pointed at your Mac. A proxy URL with a user name or password is not given to builds, since it would be written into the image: the build runs without it, so only the steps the engine has cached from an earlier build succeed, such as a pinata update that changes only its own scripts. When a step needs the network the build fails with its own error and a hint. Build once on a network whose proxy needs no credentials; later launches reuse that image until pi, pinata, the CAs or the image keys change.
 
 ### Extra CA certificates
 
@@ -636,7 +636,7 @@ If a proxy on your network inspects TLS, add its CA certificate. An entry takes 
 
 Every certificate must be a CA (or a self-signed root without the CA flag) and within its validity dates. A launch stops when a fingerprint is in neither keychain, a file is missing, a certificate is not a CA, or it has expired; the message names the entry and the certificate's subject.
 
-The CAs are trusted by pinata's proxy, during the image build and inside the container. The image layer, built at every change of these CAs, adds them with pinata's CA to the system store, `/etc/ssl/certs/ca-certificates.crt`, which `SSL_CERT_FILE`, `CURL_CA_BUNDLE`, `REQUESTS_CA_BUNDLE`, `PIP_CERT`, `CARGO_HTTP_CAINFO`, `GIT_SSL_CAINFO` and `NODE_EXTRA_CA_CERTS` point at. For every JDK in the image, found by its `bin/keytool`, it imports them into the JDK's `cacerts` and writes the proxy into its `net.properties` (`http.proxyHost` and `https.proxyHost` `pinata-proxy`, port `3128`, `http.nonProxyHosts` `localhost|127.*|[::1]|pinata-proxy`), so Java tools need no proxy flags; a JDK missing one of these files is skipped with a line in the build output. A JDK installed later, such as one in a volume, gets the same with `/usr/local/lib/pinata/trust-jdk.sh <jdk home>` (see [a JDK in a volume](#a-jdk-in-a-volume)). The layer needs `update-ca-certificates` (Debian's `ca-certificates` package) in the base image; without it the build stops with `the sandbox layer needs update-ca-certificates`.
+The CAs are trusted by pinata's proxy, during the image build and inside the container. The image, built again from the first CA step at every change of these CAs, adds them with pinata's CA to the system store, `/etc/ssl/certs/ca-certificates.crt`, which `SSL_CERT_FILE`, `CURL_CA_BUNDLE`, `REQUESTS_CA_BUNDLE`, `PIP_CERT`, `CARGO_HTTP_CAINFO`, `GIT_SSL_CAINFO` and `NODE_EXTRA_CA_CERTS` point at. For every JDK in the image, found by its `bin/keytool`, it imports them into the JDK's `cacerts` and writes the proxy into its `net.properties` (`http.proxyHost` and `https.proxyHost` `pinata-proxy`, port `3128`, `http.nonProxyHosts` `localhost|127.*|[::1]|pinata-proxy`), so Java tools need no proxy flags; a JDK missing one of these files is skipped with a line in the build output. A JDK installed later, such as one in a volume, gets the same with `/usr/local/lib/pinata/trust-jdk.sh <jdk home>` (see [a JDK in a volume](#a-jdk-in-a-volume)).
 
 Behind Zscaler or another inspecting proxy:
 
@@ -829,7 +829,7 @@ To let the agent read what a service writes, mount the service's volume in the s
 
 ### A JDK in a volume
 
-The image layer gives every JDK in the image the sandbox CAs and the proxy. A JDK you install later, such as one kept in a user volume, gets the same from `trust-jdk.sh`, run from `setup` as the sandbox user, which owns the volume:
+The image gives every JDK in it the sandbox CAs and the proxy. A JDK you install later, such as one kept in a user volume, gets the same from `trust-jdk.sh`, run from `setup` as the sandbox user, which owns the volume:
 
 ```json
 {

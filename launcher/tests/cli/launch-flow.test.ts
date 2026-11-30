@@ -203,7 +203,7 @@ describe("work that runs side by side", () => {
     const harness = await createHarness({ backend: () => backend });
 
     expect(await run([], harness.deps)).toBe(0);
-    expect(seen).toEqual([true, true]);
+    expect(seen).toEqual([true]);
   });
 
   it("derives the host side while the sandbox VM starts", async () => {

@@ -312,7 +312,7 @@ describe("colima adapter status", () => {
     const backend = hungBackend(socketPath);
     const removals = [
       backend.removeVolume("pinata-cache-big"),
-      backend.removeImage("pinata-layer:old"),
+      backend.removeImage("pinata-sandbox:old"),
       backend.removeContainer("abc"),
     ];
     const failures = (await Promise.all(
@@ -321,7 +321,7 @@ describe("colima adapter status", () => {
 
     expect(failures.map((failure) => failure.message)).toEqual([
       `engine socket ${socketPath} did not answer DELETE /volumes/pinata-cache-big: no answer within 0.4 s`,
-      `engine socket ${socketPath} did not answer DELETE /images/pinata-layer%3Aold: no answer within 0.4 s`,
+      `engine socket ${socketPath} did not answer DELETE /images/pinata-sandbox%3Aold: no answer within 0.4 s`,
       `engine socket ${socketPath} did not answer DELETE /containers/abc: no answer within 0.1 s`,
     ]);
   });
@@ -650,7 +650,7 @@ describe("colima images", () => {
     ]);
   });
 
-  it("sends networkmode none only for an offline build", async () => {
+  it("gives every build the network, labels it managed and adds the labels it is given", async () => {
     const engine = await startEngine();
     const context = await temporaryDir();
 
@@ -663,12 +663,16 @@ describe("colima images", () => {
       runner: createProcessRunner(),
     });
 
-    await backend.buildImage(context, "pinata:online");
-    await backend.buildImage(context, "pinata:offline", { offline: true });
+    await backend.buildImage(context, "pinata:plain");
+    await backend.buildImage(context, "pinata:owned", { labels: { [LABELS.install]: "abc" } });
 
     const builds = engine.requests.filter((request) => request.path === "/build");
 
-    expect(builds.map((request) => request.query.get("networkmode"))).toEqual([null, "none"]);
+    expect(builds.map((request) => request.query.get("networkmode"))).toEqual([null, null]);
+    expect(builds.map((request) => JSON.parse(request.query.get("labels") ?? "{}"))).toEqual([
+      { [LABELS.managed]: "true" },
+      { [LABELS.install]: "abc", [LABELS.managed]: "true" },
+    ]);
   });
 
   it("labels builds as managed, lists images with their tags and use, and removes only unused ones", async () => {
@@ -683,11 +687,11 @@ describe("colima images", () => {
 
     await writeFile(join(context, "Dockerfile"), "FROM scratch\n");
 
-    const used = await backend.buildImage(context, "pinata-layer:used");
+    const used = await backend.buildImage(context, "pinata-sandbox:used");
 
     await writeFile(join(context, "Dockerfile"), "FROM scratch\nUSER pi\n");
 
-    const idle = await backend.buildImage(context, "pinata-layer:idle");
+    const idle = await backend.buildImage(context, "pinata-sandbox:idle");
 
     await backend.createContainer({ ...baseSpec, image: used.id });
 
@@ -695,24 +699,47 @@ describe("colima images", () => {
       expect.arrayContaining([
         {
           id: used.id,
-          tags: ["pinata-layer:used"],
+          tags: ["pinata-sandbox:used"],
           labels: { [LABELS.managed]: "true" },
           inUse: true,
           created: expect.any(Number),
         },
         {
           id: idle.id,
-          tags: ["pinata-layer:idle"],
+          tags: ["pinata-sandbox:idle"],
           labels: { [LABELS.managed]: "true" },
           inUse: false,
           created: expect.any(Number),
         },
       ]),
     );
-    expect(await backend.removeImage("pinata-layer:used")).toBe(false);
-    expect(await backend.removeImage("pinata-layer:idle")).toBe(true);
-    expect(await backend.removeImage("pinata-layer:idle")).toBe(false);
+    expect(await backend.removeImage("pinata-sandbox:used")).toBe(false);
+    expect(await backend.removeImage("pinata-sandbox:idle")).toBe(true);
+    expect(await backend.removeImage("pinata-sandbox:idle")).toBe(false);
     expect((await backend.listImages()).map((image) => image.id)).toEqual([used.id]);
+  });
+
+  it("refuses to remove an image with two tags by id and removes it tag by tag", async () => {
+    const engine = await startEngine();
+    const context = await temporaryDir();
+    const backend = createColimaBackend({
+      home: "/nonexistent",
+      stateDir: "/nonexistent",
+      socketPath: engine.socketPath,
+      runner: createProcessRunner(),
+    });
+
+    await writeFile(join(context, "Dockerfile"), "FROM scratch\n");
+
+    const first = await backend.buildImage(context, "pinata-sandbox:first");
+    const second = await backend.buildImage(context, "pinata-sandbox:second");
+
+    expect(second.id).toBe(first.id);
+    expect(await backend.removeImage(first.id)).toBe(false);
+    expect(await backend.removeImage("pinata-sandbox:first")).toBe(true);
+    expect(await backend.resolveImage("pinata-sandbox:second")).toMatchObject({ id: first.id });
+    expect(await backend.removeImage(first.id)).toBe(true);
+    expect(await backend.listImages()).toEqual([]);
   });
 });
 

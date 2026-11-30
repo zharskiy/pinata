@@ -1,167 +1,136 @@
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
-import { BASE_TAG, ensureBuiltImage, prepareBuildContext } from "../../image/build.ts";
-import { recordedImage } from "../../image/index.ts";
+import { describe, expect, it } from "vitest";
+import type { SandboxConfig } from "../../config/index.ts";
+import { buildSandboxImage, sandboxInputs } from "../../image/build.ts";
 import { LauncherError } from "../../shared/index.ts";
 import { createFakeBackend } from "../support/fake-backend.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
+import { tempDir, writeText } from "../support/temp-dir.ts";
 
-const versions = { pi: "1.5.0" };
+type ImageConfig = SandboxConfig["image"];
 
-const dirs: string[] = [];
+const configWith = (image: Partial<ImageConfig>) => sandboxConfig({ image });
 
-const tempDir = async () => {
-  const dir = await mkdtemp(join(tmpdir(), "pinata-image-"));
+const inputsWith = (
+  image: Partial<ImageConfig> = {},
+  extra: { proxyCaPem?: string; trustPem?: string } = {},
+) => sandboxInputs({ config: configWith(image), piVersion: "1.5.0", ...extra });
 
-  dirs.push(dir);
+const certificate = (body: string) => `-----BEGIN CERTIFICATE-----\n${body}\n-----END CERTIFICATE-----`;
 
-  return dir;
+const pemFile = async (text: string) => {
+  const path = join(await tempDir("build-ca"), "ca.pem");
+
+  await writeText(path, text);
+
+  return path;
 };
 
-afterEach(async () => {
-  await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
-});
+const userFile = async (text: string) => {
+  const path = join(await tempDir("build-user"), "extra.Dockerfile");
 
-describe("prepareBuildContext", () => {
-  it("writes the Dockerfile and an empty trust file, and no sandbox scripts, pi auth or models", async () => {
-    const dir = await tempDir();
+  await writeText(path, text);
 
-    await prepareBuildContext(dir);
+  return path;
+};
 
-    expect((await readdir(dir)).sort()).toEqual(["Dockerfile", "trust.pem"]);
-    expect(await readFile(join(dir, "trust.pem"), "utf8")).toBe("");
-    expect(await readFile(join(dir, "Dockerfile"), "utf8")).not.toContain("BASH_ENV");
-    expect(await readFile(join(dir, "Dockerfile"), "utf8")).not.toContain("ENTRYPOINT");
-  });
+const failureOf = (promise: Promise<unknown>) =>
+  promise.then(
+    () => undefined,
+    (error: LauncherError) => error,
+  );
 
-  it("sets the C.UTF-8 locale that bookworm's glibc ships", async () => {
-    const dir = await tempDir();
+describe("sandboxInputs", () => {
+  it("puts the Dockerfile, the sandbox scripts and the JDK net.properties into the context", async () => {
+    const inputs = await inputsWith();
 
-    await prepareBuildContext(dir);
-
-    expect(await readFile(join(dir, "Dockerfile"), "utf8")).toMatch(/^ {4}LANG=C\.UTF-8 \\$/m);
-  });
-
-  it("copies the trust bundle into the context", async () => {
-    const dir = await tempDir();
-    const trust = join(await tempDir(), "trust.pem");
-
-    await writeFile(trust, "-----BEGIN CERTIFICATE-----\n");
-    await prepareBuildContext(dir, trust);
-
-    expect(await readFile(join(dir, "trust.pem"), "utf8")).toBe("-----BEGIN CERTIFICATE-----\n");
-  });
-
-  it("leaves the proxy CA out of the base image", async () => {
-    const dir = await tempDir();
-
-    await prepareBuildContext(dir);
-
-    const dockerfile = await readFile(join(dir, "Dockerfile"), "utf8");
-
-    expect(dockerfile).not.toContain("proxy-ca");
-    expect(dockerfile).not.toContain("/etc/pinata");
-    expect(dockerfile).toMatch(/update-ca-certificates --fresh/);
-  });
-
-  it("installs the base tools and a pinata command that points back to the host", async () => {
-    const dir = await tempDir();
-
-    await prepareBuildContext(dir);
-
-    const dockerfile = await readFile(join(dir, "Dockerfile"), "utf8");
-    const packages =
-      /apt-get install -y --no-install-recommends ([^\\\n]+)/.exec(dockerfile)?.[1]?.split(" ") ?? [];
-
-    expect(packages).toEqual(
-      expect.arrayContaining([
-        "curl",
-        "jq",
-        "python3",
-        "python3-venv",
-        "make",
-        "unzip",
-        "less",
-        "procps",
-        "xz-utils",
-      ]),
-    );
-    expect(dockerfile).toContain("pinata commands run on the host; ask the user to run pinata $* there");
-    expect(dockerfile).toContain("> /usr/local/bin/pinata");
-    expect(dockerfile).not.toContain("ln -s pinata");
-    expect(dockerfile).toContain("exit 2");
-  });
-
-  it("installs the trust bundle for the build only and wires the self-update command", async () => {
-    const dir = await tempDir();
-
-    await prepareBuildContext(dir);
-
-    const dockerfile = await readFile(join(dir, "Dockerfile"), "utf8");
-
-    expect(dockerfile).toContain("/usr/local/share/ca-certificates/");
-    expect(dockerfile).toContain("update-ca-certificates");
-    expect(dockerfile).toMatch(/^ARG NODE_EXTRA_CA_CERTS=/m);
-    expect(dockerfile).not.toMatch(/^ENV[^\n]*NODE_EXTRA_CA_CERTS/m);
-    expect(dockerfile).not.toContain("PI_OFFLINE");
-    expect(dockerfile).not.toMatch(/auth\.json|models\.json/);
-    expect(dockerfile).toContain("PI_SELF_UPDATE_COMMAND=/usr/local/bin/pinata-self-update");
-    expect(dockerfile).toContain("is managed by the sandbox and follows pinata");
-  });
-
-  it("declares the pi version without a default right before the pi install, so a pi update reuses the earlier layers", async () => {
-    const dir = await tempDir();
-
-    await prepareBuildContext(dir);
-
-    const steps = (await readFile(join(dir, "Dockerfile"), "utf8")).split(/\n\n+/);
-    const declared = steps.indexOf("ARG PI_VERSION");
-
-    expect(steps).toContain("FROM node:24-bookworm-slim");
-    expect(steps.filter((step) => step.includes("PI_VERSION")).length).toBeGreaterThan(1);
-    expect(steps.slice(0, declared).some((step) => step.includes("PI_VERSION"))).toBe(false);
-    expect(steps[declared + 1]).toMatch(/^RUN test -n "\$\{PI_VERSION\}"[\s\S]*npm install --global/);
-  });
-});
-
-describe("ensureBuiltImage", () => {
-  it("builds locally, with the pi version as a build argument, and records the digest", async () => {
-    const fake = createFakeBackend();
-    const stateDir = await tempDir();
-    const config = sandboxConfig();
-    const result = await ensureBuiltImage({ backend: fake.backend, config, versions, stateDir });
-
-    expect(result).toEqual({
-      reference: BASE_TAG,
-      digest: "sha256:built-1",
-      id: "sha256:image-built-1",
-      built: true,
-    });
-    expect(fake.builds.map((build) => [build.tag, build.args])).toEqual([
-      [BASE_TAG, { PI_VERSION: "1.5.0" }],
+    expect(Object.keys(inputs.files).sort()).toEqual([
+      "Dockerfile",
+      "bash-env.sh",
+      "entrypoint.sh",
+      "forwarder.mjs",
+      "jdk-net.properties",
+      "trust-jdk.sh",
     ]);
-    expect(Object.keys(fake.builds[0]?.files ?? {}).sort()).toEqual(["Dockerfile", "trust.pem"]);
-    expect(JSON.parse(await readFile(join(stateDir, "image.json"), "utf8"))).toEqual({
-      base: {
-        digest: "sha256:built-1",
-        id: "sha256:image-built-1",
-        inputsHash: expect.any(String),
-      },
-    });
-    expect((await readdir(stateDir)).sort()).toEqual(["image.json"]);
+    expect(inputs.files["entrypoint.sh"]).toContain("sleep infinity");
+    expect(inputs.files["bash-env.sh"]).toContain("command_not_found_handle");
+    expect(inputs.files["forwarder.mjs"]).toContain("node:net");
   });
 
-  it("reuses the recorded build while its inputs are unchanged, whatever the credential rules", async () => {
-    const fake = createFakeBackend();
-    const stateDir = await tempDir();
-    const config = sandboxConfig();
+  it("writes the sandbox proxy into the JDK net.properties fragment", async () => {
+    expect((await inputsWith()).files["jdk-net.properties"]).toBe(
+      [
+        "http.proxyHost=pinata-proxy",
+        "http.proxyPort=3128",
+        "https.proxyHost=pinata-proxy",
+        "https.proxyPort=3128",
+        "http.nonProxyHosts=localhost|127.*|[::1]|pinata-proxy",
+        "",
+      ].join("\n"),
+    );
+  });
 
-    await ensureBuiltImage({ backend: fake.backend, config, versions, stateDir });
+  it("puts the proxy CA and every extra CA into their own folders, one certificate per file", async () => {
+    const proxyCaPem = await pemFile(`${certificate("proxy")}\n`);
+    const trustPem = await pemFile(
+      `${certificate("first")}\nnoise\n${certificate("second")}\n${certificate("first")}\n`,
+    );
+    const inputs = await inputsWith({}, { proxyCaPem, trustPem });
+    const certificates = Object.entries(inputs.files).filter(([name]) => name.endsWith(".crt"));
 
-    const again = await ensureBuiltImage({
-      backend: fake.backend,
+    expect(certificates.map(([name]) => name.replace(/-[0-9a-f]{12}\.crt$/, "")).sort()).toEqual([
+      "extra-ca/extra",
+      "extra-ca/extra",
+      "proxy-ca/proxy",
+    ]);
+    expect(certificates.map(([, text]) => text).sort()).toEqual(
+      [certificate("first"), certificate("proxy"), certificate("second")].map((pem) => `${pem}\n`),
+    );
+  });
+
+  it("passes the pi version, the packages and the npm globals sorted and without repeats as build args", async () => {
+    const first = await inputsWith({ packages: ["jq", "chromium=120.0"], npmGlobal: ["b@1.0.0", "a@1.0.0"] });
+    const second = await inputsWith({
+      packages: ["chromium=120.0", "jq", "jq"],
+      npmGlobal: ["a@1.0.0", "b@1.0.0", "a@1.0.0"],
+    });
+
+    expect(first.args).toEqual({
+      PI_VERSION: "1.5.0",
+      PINATA_PACKAGES: "chromium=120.0 jq",
+      PINATA_NPM_GLOBAL: "a@1.0.0 b@1.0.0",
+    });
+    expect(second.tag).toBe(first.tag);
+  });
+
+  it("sends empty package args when no image keys are set", async () => {
+    expect((await inputsWith()).args).toEqual({
+      PI_VERSION: "1.5.0",
+      PINATA_PACKAGES: "",
+      PINATA_NPM_GLOBAL: "",
+    });
+  });
+
+  it("tags the image by its content, which changes with a CA, pi, a package or the image.dockerfile text", async () => {
+    const plain = await inputsWith();
+    const tags = [
+      plain.tag,
+      (await inputsWith({}, { proxyCaPem: await pemFile(certificate("proxy")) })).tag,
+      (await inputsWith({}, { trustPem: await pemFile(certificate("extra")) })).tag,
+      (await sandboxInputs({ config: configWith({}), piVersion: "1.6.0" })).tag,
+      (await inputsWith({ packages: ["jq"] })).tag,
+      (await inputsWith({ npmGlobal: ["typescript@5.6.0"] })).tag,
+      (await inputsWith({ dockerfile: await userFile("RUN true\n") })).tag,
+    ];
+
+    expect(plain.tag).toMatch(/^pinata-sandbox:[0-9a-f]{12}$/);
+    expect(new Set(tags).size).toBe(tags.length);
+  });
+
+  it("keeps the tag when only the parent proxy or the credential rules change", async () => {
+    const plain = await inputsWith();
+    const proxied = await sandboxInputs({
       config: sandboxConfig({
         credentials: {
           rules: [
@@ -170,47 +139,34 @@ describe("ensureBuiltImage", () => {
           derive: { enabled: true },
         },
       }),
-      versions,
-      stateDir,
+      piVersion: "1.5.0",
+      env: { HTTPS_PROXY: "http://proxy.corp.example:8080" },
     });
 
-    expect(again).toEqual({
-      reference: BASE_TAG,
-      digest: "sha256:built-1",
-      id: "sha256:image-built-1",
-      built: false,
-    });
-    expect(fake.builds).toHaveLength(1);
+    expect(proxied.tag).toBe(plain.tag);
   });
 
-  it("rebuilds when the versions change", async () => {
-    const fake = createFakeBackend();
-    const stateDir = await tempDir();
-    const config = sandboxConfig();
-
-    await ensureBuiltImage({ backend: fake.backend, config, versions, stateDir });
-    await ensureBuiltImage({
-      backend: fake.backend,
-      config,
-      versions: { ...versions, pi: "1.6.0" },
-      stateDir,
-    });
-
-    expect(fake.builds).toHaveLength(2);
+  it("refuses a pi version that is not a plain version string", async () => {
+    await expect(sandboxInputs({ config: sandboxConfig(), piVersion: "1.5.0; rm -rf /" })).rejects.toThrow(
+      /invalid pi version/,
+    );
   });
+});
 
-  it("refuses a pi version that is not a plain version string before it builds", async () => {
+describe("buildSandboxImage", () => {
+  it("builds the context under its content tag with the build args and this install's label", async () => {
     const fake = createFakeBackend();
+    const stateDir = await tempDir("build-state");
+    const inputs = await inputsWith({ packages: ["jq"] });
+    const image = await buildSandboxImage(
+      { backend: fake.backend, config: sandboxConfig(), stateDir },
+      inputs,
+    );
 
-    await expect(
-      ensureBuiltImage({
-        backend: fake.backend,
-        config: sandboxConfig(),
-        versions: { pi: "1.5.0; rm -rf /" },
-        stateDir: await tempDir(),
-      }),
-    ).rejects.toThrow(/invalid pi version/);
-    expect(fake.builds).toEqual([]);
+    expect(image).toEqual({ id: "sha256:image-built-1", digest: "sha256:built-1" });
+    expect(fake.builds.map((build) => [build.tag, build.args])).toEqual([[inputs.tag, inputs.args]]);
+    expect(fake.builds[0]?.files).toEqual(inputs.files);
+    expect(fake.builds[0]?.labels).toEqual({ "pinata.install": expect.stringMatching(/^[0-9a-f]{12}$/) });
   });
 
   it("hints that the host pi is not published when npm has no such pi version", async () => {
@@ -224,14 +180,9 @@ describe("ensureBuiltImage", () => {
       ...fake.backend,
       buildImage: async () => Promise.reject(new LauncherError(npmFailure)),
     };
-    const failure = await ensureBuiltImage({
-      backend,
-      config: sandboxConfig(),
-      versions: { pi: "9.9.9-dev" },
-      stateDir: await tempDir(),
-    }).then(
-      () => undefined,
-      (error: LauncherError) => error,
+    const inputs = await sandboxInputs({ config: sandboxConfig(), piVersion: "9.9.9-dev" });
+    const failure = await failureOf(
+      buildSandboxImage({ backend, config: sandboxConfig(), stateDir: await tempDir("build-state") }, inputs),
     );
 
     expect(failure?.message).toBe(npmFailure);
@@ -249,49 +200,22 @@ describe("ensureBuiltImage", () => {
           new LauncherError("engine: npm error 404 Not Found - GET https://registry.npmjs.org/x", "own"),
         ),
     };
-    const failure = await ensureBuiltImage({
-      backend,
-      config: sandboxConfig(),
-      versions,
-      stateDir: await tempDir(),
-    }).then(
-      () => undefined,
-      (error: LauncherError) => error,
+    const failure = await failureOf(
+      buildSandboxImage(
+        { backend, config: sandboxConfig(), stateDir: await tempDir("build-state") },
+        await inputsWith(),
+      ),
     );
 
     expect(failure?.hint).toBe("own");
   });
 
-  it("rebuilds when the recorded image is gone from the engine", async () => {
+  it("removes the build context afterwards", async () => {
     const fake = createFakeBackend();
-    const stateDir = await tempDir();
-    const config = sandboxConfig();
+    const stateDir = await tempDir("build-state");
 
-    await ensureBuiltImage({ backend: fake.backend, config, versions, stateDir });
+    await buildSandboxImage({ backend: fake.backend, config: sandboxConfig(), stateDir }, await inputsWith());
 
-    fake.localImages.clear();
-
-    const again = await ensureBuiltImage({ backend: fake.backend, config, versions, stateDir });
-
-    expect(again.built).toBe(true);
-    expect(fake.builds).toHaveLength(2);
-  });
-});
-
-describe("recordedImage", () => {
-  it("returns the recorded base image once one is built", async () => {
-    const fake = createFakeBackend();
-    const stateDir = await tempDir();
-    const config = sandboxConfig();
-
-    expect(await recordedImage(stateDir)).toBeUndefined();
-
-    await ensureBuiltImage({ backend: fake.backend, config, versions, stateDir });
-
-    expect(await recordedImage(stateDir)).toMatchObject({
-      reference: BASE_TAG,
-      digest: "sha256:built-1",
-      id: "sha256:image-built-1",
-    });
+    expect(await readdir(stateDir)).toEqual([]);
   });
 });

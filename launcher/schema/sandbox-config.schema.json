@@ -19,7 +19,7 @@
             "type": "string",
             "pattern": "^[a-z0-9][a-z0-9+.-]*(=[A-Za-z0-9.+:~-]+)?$"
           },
-          "description": "System packages added to an image layer."
+          "description": "System packages installed in the sandbox image."
         },
         "npmGlobal": {
           "type": "array",
@@ -27,12 +27,12 @@
             "type": "string",
             "pattern": "^(@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*@[0-9][0-9A-Za-z.+-]*$"
           },
-          "description": "npm packages (name@version) installed globally in an image layer."
+          "description": "npm packages (name@version) installed globally in the sandbox image."
         },
         "dockerfile": {
           "type": "string",
           "pattern": "^(/|~$|~/)",
-          "description": "Absolute path (or ~/ path) of a file with Dockerfile lines, without FROM, appended to the image layer and run as root."
+          "description": "Absolute path (or ~/ path) of a file with Dockerfile lines, without FROM, spliced into the sandbox image after pinata's own steps and run as root."
         }
       }
     },

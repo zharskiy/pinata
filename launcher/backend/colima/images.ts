@@ -35,8 +35,6 @@ const DOWNLOAD_CERTIFICATE_HINT =
 const ENGINE_CERTIFICATE_HINT =
   "a proxy or CA on this network signs the registry and its CA is not declared in tls.extraCa; run pinata doctor, which prints the tls.extraCa line to add";
 
-const BUILD_LABELS = JSON.stringify({ [LABELS.managed]: "true" });
-
 const repoDigests = (image: EngineImage) =>
   (image.RepoDigests ?? []).map((entry) => entry.slice(entry.indexOf("@") + 1));
 
@@ -146,12 +144,11 @@ export const createImageOperations = (client: EngineClient, runner: CommandRunne
     }
   };
 
-  const buildQuery = (tag: string, { args = {}, offline = false }: BuildOptions) => ({
+  const buildQuery = (tag: string, { args = {}, labels = {} }: BuildOptions) => ({
     t: tag,
     rm: true,
     forcerm: true,
-    labels: BUILD_LABELS,
-    ...(offline ? { networkmode: "none" } : {}),
+    labels: JSON.stringify({ ...labels, [LABELS.managed]: "true" }),
     ...(Object.keys(args).length === 0 ? {} : { buildargs: JSON.stringify(args) }),
   });
 

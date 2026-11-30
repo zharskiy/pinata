@@ -17,8 +17,6 @@ export const GUEST_PATHS = {
   renderDir: RENDER_DIR,
   statusFile: `${RENDER_DIR}/${RENDER_STATUS_FILE}`,
   caBundle: "/etc/ssl/certs/ca-certificates.crt",
-  sandboxCaDir: "/usr/local/share/ca-certificates/pinata",
-  entrypoint: "/usr/local/bin/pinata-entrypoint",
   handover: "/tmp/pinata-handover",
   ready: "/tmp/pinata-ready",
   forwardStatus: "/tmp/pinata-forward",
