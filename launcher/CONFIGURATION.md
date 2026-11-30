@@ -614,7 +614,7 @@ Pinata's proxy forwards through your company proxy when the shell that runs `pi`
 - Unset `HTTPS_PROXY` and `https_proxy` for `pi` to connect directly.
 - NTLM and Kerberos proxies need a local relay such as `px` or `cntlm`.
 
-Image builds use the same proxy. A proxy address on `localhost` is pointed at your Mac. A proxy URL with a user name or password is not given to builds, since it would be written into the image: the build runs without it, so only the steps the engine has cached from an earlier build succeed, such as a pinata update that changes only its own scripts. When a step needs the network the build fails with its own error and a hint. Build once on a network whose proxy needs no credentials; later launches reuse that image until pi, pinata's image files, the CAs or the image keys change.
+Image builds use the same proxy. A proxy address on `localhost` is pointed at your Mac. A proxy URL with a user name or password is not given to builds, since it would be written into the image: the build runs without it, so only the steps the engine has cached from an earlier build succeed, such as a pinata update that changes only its entrypoint, bash hint or services forwarder. When a step needs the network the build fails with its own error and a hint. Build once on a network whose proxy needs no credentials; later launches reuse that image until pi, pinata's image files, the CAs or the image keys change.
 
 ### Extra CA certificates
 
