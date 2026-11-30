@@ -320,6 +320,7 @@ describe("image entrypoint", () => {
     expect(await readlink(join(agent, "skills"))).toBe(join(paths.render, "skills"));
     expect(await readFile(join(agent, "auth.json"), "utf8")).toBe('{"rendered":true}\n');
     expect((await readdir(agent)).filter((name) => name.includes(".pinata-"))).toEqual([]);
+    expect(await readdir(join(paths.render, "skills"))).toEqual([]);
   });
 
   it("fails when an agent dir entry cannot be replaced by its render link", async () => {

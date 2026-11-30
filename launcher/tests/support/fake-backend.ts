@@ -14,6 +14,7 @@ import type {
   Vm,
 } from "../../backend/index.ts";
 import { LABELS, networkName, relayName } from "../../backend/index.ts";
+import { NO_ROUTE_PROBE } from "../../cli/index.ts";
 import { GUEST_PATHS, LauncherError } from "../../shared/index.ts";
 import { fakeUidOf, isFakeScript, runFakeScript } from "./fake-engine.ts";
 
@@ -85,6 +86,10 @@ const matches = (labels: Record<string, string>, filter: Record<string, string>)
   Object.entries(filter).every(([key, value]) => labels[key] === value);
 
 const isIdQuery = (command: string[]) => command.join(" ") === "id -u";
+
+const NO_ROUTE_EXIT = 1;
+
+const isRouteProbe = (command: string[]) => command.join("\0") === NO_ROUTE_PROBE.join("\0");
 
 const startsWith = (command: string[], prefix: string[]) =>
   prefix.every((part, index) => command[index] === part);
@@ -284,6 +289,10 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
       io.stdout.write(`${fakeUidOf(spec.user)}\n`);
 
       return 0;
+    }
+
+    if (isRouteProbe(spec.command)) {
+      return NO_ROUTE_EXIT;
     }
 
     return options.guestAgentDir !== undefined &&

@@ -38,7 +38,7 @@ const TOKEN_FIELDS = ["access", "refresh"];
 
 const ROUTE_TARGET = "1.1.1.1:443";
 
-const NO_ROUTE_PROBE = [
+export const NO_ROUTE_PROBE = [
   "sh",
   "-c",
   [

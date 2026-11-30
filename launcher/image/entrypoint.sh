@@ -12,6 +12,7 @@ ready=/tmp/pinata-ready
 forward_status=/tmp/pinata-forward
 forwarder=/usr/local/lib/pinata/forwarder.mjs
 handover_tries=600
+link_tries=10
 
 await_handover() {
   tries=0
@@ -50,18 +51,24 @@ linked() {
 }
 
 place_link() {
-  if linked "$1" "$2"; then
-    return
-  fi
+  tries=0
 
-  if [ -d "$2" ]; then
-    rm -rf "$2" || true
-  fi
+  until linked "$1" "$2"; do
+    if [ "$tries" -ge "$link_tries" ]; then
+      return 1
+    fi
 
-  temporary=$(mktemp "$2.pinata-XXXXXX")
-  ln -sf "$1" "$temporary"
-  mv -f "$temporary" "$2" 2>/dev/null || rm -f "$temporary"
-  linked "$1" "$2"
+    tries=$((tries + 1))
+
+    if [ -d "$2" ] && [ ! -L "$2" ]; then
+      rm -rf "$2" || true
+    fi
+
+    temporary=$(mktemp -d "$2.pinata-XXXXXX")
+    ln -s "$1" "$temporary/${2##*/}"
+    mv -f "$temporary/${2##*/}" "${2%/*}/" 2>/dev/null || true
+    rm -rf "$temporary"
+  done
 }
 
 find "$agent_dir" -mindepth 1 -maxdepth 1 -type l -lname "$render_dir/*" ! -exec test -e {} \; -exec rm -f {} \; || true
