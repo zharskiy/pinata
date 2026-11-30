@@ -173,6 +173,7 @@ export type AgentDefinitions = {
   get(name: string): AgentDefinition | undefined;
   list(): AgentDefinition[];
   promptAppend(definition: AgentDefinition): string[];
+  knowledge(): string | undefined;
   reload(): void;
 };
 

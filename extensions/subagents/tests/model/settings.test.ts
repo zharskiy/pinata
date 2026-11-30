@@ -4,7 +4,13 @@ import { describe, expect, it } from "vitest";
 import { reportSettingsErrors } from "../../../../platform/extension-manager/index.ts";
 import { createFakeAgentRuntime, createFakeHost } from "../../../../test/framework/index.ts";
 import { NAMESPACE } from "../../core/model/paths.ts";
-import { defaultSettings, disabledPlugins, loadSettings, reloadSettings } from "../../core/model/settings.ts";
+import {
+  defaultSettings,
+  disabledPlugins,
+  KNOWLEDGE_FILE,
+  loadSettings,
+  reloadSettings,
+} from "../../core/model/settings.ts";
 import { tempDir } from "../support/subagents-harness.ts";
 
 const writeJson = (path: string, value: unknown) => {
@@ -290,6 +296,115 @@ describe("subagents settings", () => {
     expect(loaded.settings.disabledPlugins).toEqual(["agent-view"]);
     expect(loaded.errors).toEqual([
       `${projectFile}: disabledPlugins is read from the user settings file only`,
+    ]);
+  });
+});
+
+describe("knowledgeTool setting", () => {
+  it("is unset by default and keeps a server name from the user file", () => {
+    const { agentDir, cwd, userFile } = dirs();
+
+    expect(defaultSettings()).toHaveProperty("knowledgeTool", undefined);
+
+    writeJson(userFile, { knowledgeTool: "company-kb" });
+
+    expect(loadSettings({ agentDir, cwd, projectTrusted: false })).toMatchObject({
+      settings: { knowledgeTool: "company-kb" },
+      errors: [],
+    });
+  });
+
+  it("ignores knowledgeTool in a trusted project file and reports it", () => {
+    const { agentDir, cwd, userFile, projectFile } = dirs();
+
+    writeJson(userFile, { knowledgeTool: "company-kb" });
+    writeJson(projectFile, { knowledgeTool: "project-kb" });
+
+    expect(loadSettings({ agentDir, cwd, projectTrusted: true })).toMatchObject({
+      settings: { knowledgeTool: "company-kb" },
+      errors: [`${projectFile}: knowledgeTool is read from the user settings file only`],
+    });
+  });
+
+  it("rejects a value that is not an MCP server name", () => {
+    const { agentDir, cwd, userFile } = dirs();
+
+    writeJson(userFile, { knowledgeTool: "a b" });
+
+    expect(loadSettings({ agentDir, cwd, projectTrusted: false })).toMatchObject({
+      settings: { knowledgeTool: undefined },
+      errors: [`${userFile}: knowledgeTool must be an MCP server name of up to 40 letters, digits, _ and -`],
+    });
+  });
+
+  it("clears knowledgeTool on reload once the file drops it", () => {
+    const { agentDir, cwd, userFile } = dirs();
+    const settings = defaultSettings();
+    const location = { agentDir, cwd, projectTrusted: false };
+
+    writeJson(userFile, { knowledgeTool: "company-kb" });
+    reloadSettings(settings, location, createFakeAgentRuntime(), () => undefined);
+
+    expect(settings.knowledgeTool).toBe("company-kb");
+
+    writeJson(userFile, {});
+    reloadSettings(settings, location, createFakeAgentRuntime(), () => undefined);
+
+    expect(settings.knowledgeTool).toBeUndefined();
+  });
+});
+
+describe("custom knowledge text", () => {
+  const knowledgeDirs = () => {
+    const paths = dirs();
+
+    return {
+      ...paths,
+      location: { ...paths, projectTrusted: true },
+      file: join(paths.agentDir, KNOWLEDGE_FILE),
+    };
+  };
+
+  it("reads pi-subagents-knowledge.md from the agent dir, trimmed, while knowledgeTool is set", () => {
+    const { userFile, location, file } = knowledgeDirs();
+
+    writeJson(userFile, { knowledgeTool: "company-kb" });
+    writeFileSync(file, "\n## Ours\n\nAsk {{server}}.\n\n");
+
+    expect(loadSettings(location)).toMatchObject({
+      settings: { customKnowledge: "## Ours\n\nAsk {{server}}." },
+      errors: [],
+    });
+  });
+
+  it("is unset without the file, and ignored without knowledgeTool", () => {
+    const { userFile, location, file } = knowledgeDirs();
+
+    writeJson(userFile, { knowledgeTool: "company-kb" });
+
+    expect(loadSettings(location)).toMatchObject({ settings: { customKnowledge: undefined }, errors: [] });
+
+    writeJson(userFile, {});
+    mkdirSync(file);
+
+    expect(loadSettings(location)).toMatchObject({ settings: { customKnowledge: undefined }, errors: [] });
+  });
+
+  it("falls back silently on an empty file and reports a directory in its place", () => {
+    const empty = knowledgeDirs();
+    const folder = knowledgeDirs();
+
+    writeJson(empty.userFile, { knowledgeTool: "company-kb" });
+    writeFileSync(empty.file, " \n\t\n");
+    writeJson(folder.userFile, { knowledgeTool: "company-kb" });
+    mkdirSync(folder.file);
+
+    const loads = [loadSettings(empty.location), loadSettings(folder.location)];
+
+    expect(loads.map((loaded) => loaded.settings.customKnowledge)).toEqual([undefined, undefined]);
+    expect(loads[0]?.errors).toEqual([]);
+    expect(loads[1]?.errors).toEqual([
+      expect.stringMatching(new RegExp(`^${folder.file}: .+; the shipped knowledge text is used$`)),
     ]);
   });
 });

@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { reportSettingsErrors } from "../../../../platform/extension-manager/index.ts";
 import type { SessionInfo } from "../../../../platform/pi-adapter/index.ts";
 import { type DefinitionDir, loadDefinitions } from "../../core/agent-definitions/loader.ts";
-import { assemblePromptAppend } from "../../core/agent-definitions/prompt.ts";
+import { assemblePromptAppend, knowledgeText } from "../../core/agent-definitions/prompt.ts";
 import type { AgentDefinitions } from "../../core/model/agent-record.ts";
 import { resolutionProblem } from "../../core/model/model-resolution.ts";
 import { NAMESPACE, projectAgentsDir, readPrompt, userAgentsDir } from "../../core/model/paths.ts";
@@ -13,6 +13,7 @@ export const agentDefinitionsPlugin: Plugin = {
   id: "agent-definitions",
   enable: ({ host, runtime, services, settings, paths }) => {
     const basePrompt = readPrompt(paths.root, "base-system-prompt.md");
+    const knowledgeTemplate = readPrompt(paths.root, "knowledge.md");
     const builtin: DefinitionDir = { path: join(paths.root, "agents"), source: "builtin" };
     const reported = new Set<string>();
     const reportSettings = reportSettingsErrors(host, NAMESPACE);
@@ -75,11 +76,15 @@ export const agentDefinitionsPlugin: Plugin = {
       load(info);
     };
 
+    const knowledge = () =>
+      knowledgeText(settings.customKnowledge ?? knowledgeTemplate, settings.knowledgeTool);
+
     const definitions: AgentDefinitions = {
       get: (name) => loaded.definitions.get(name),
       list: () =>
         Array.from(loaded.definitions.values()).sort((left, right) => left.name.localeCompare(right.name)),
-      promptAppend: (definition) => assemblePromptAppend(basePrompt, definition),
+      promptAppend: (definition) => assemblePromptAppend(basePrompt, definition, knowledge()),
+      knowledge,
       reload,
     };
 

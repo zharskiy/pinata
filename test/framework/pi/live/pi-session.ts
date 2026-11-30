@@ -2,9 +2,13 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import {
   createAgentSession,
+  createCodemodeExtension,
+  createMcpExtension,
+  createToolSearchExtension,
   DefaultResourceLoader,
   type ExtensionFactory,
   getAgentDir,
+  type McpServerConfig,
   ModelRuntime,
   SessionManager,
   SettingsManager,
@@ -22,7 +26,10 @@ export type PiSessionOptions = {
   customTools?: AnyToolSpec[];
   skillPaths?: string[];
   extensions?: { name: string; factory: ExtensionFactory }[];
+  mcpServers?: Record<string, McpServerConfig>;
 };
+
+const MCP_DISCOVERY_TOOLS = ["codemode", "tool_search"];
 
 const promptOverride = (systemPrompt: string): { name: string; factory: ExtensionFactory } => ({
   name: "main-like-prompt",
@@ -33,6 +40,26 @@ const promptOverride = (systemPrompt: string): { name: string; factory: Extensio
   },
 });
 
+const mcpExtensions = (root: string, servers: Record<string, McpServerConfig> | undefined) => {
+  if (servers === undefined) {
+    return [];
+  }
+
+  const entries = Object.entries(servers).map(([name, config]) => ({ name, config, source: "eval" }));
+
+  return [
+    { name: "codemode", factory: createCodemodeExtension() },
+    { name: "tool-search", factory: createToolSearchExtension() },
+    {
+      name: "mcp",
+      factory: createMcpExtension({
+        loadConfig: () => ({ servers: entries, errors: [] }),
+        logPath: join(root, "mcp.log"),
+      }),
+    },
+  ];
+};
+
 const toolOptions = (options: PiSessionOptions) => {
   if (options.builtinTools === undefined && options.customTools === undefined) {
     return {};
@@ -40,8 +67,10 @@ const toolOptions = (options: PiSessionOptions) => {
 
   const customTools = options.customTools ?? [];
 
+  const discovery = options.mcpServers === undefined ? [] : MCP_DISCOVERY_TOOLS;
+
   return {
-    tools: [...(options.builtinTools ?? []), ...customTools.map((tool) => tool.name)],
+    tools: [...(options.builtinTools ?? []), ...customTools.map((tool) => tool.name), ...discovery],
     customTools: customTools.map((tool) => toPiTool(tool)),
   };
 };
@@ -61,6 +90,7 @@ export const openPiSession = async (options: PiSessionOptions) => {
     extensionFactories: [
       ...(options.systemPrompt === undefined ? [] : [promptOverride(options.systemPrompt)]),
       ...(options.extensions ?? []),
+      ...mcpExtensions(options.root, options.mcpServers),
     ],
   });
 

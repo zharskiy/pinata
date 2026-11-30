@@ -30,6 +30,7 @@ const RENDER_COPIED_ENTRIES = [
   "AGENTS.md",
   "SYSTEM.md",
   "keybindings.json",
+  "pi-subagents-knowledge.md",
 ] as const;
 
 const AGENTS_SKILLS_KEY = "agents-skills";

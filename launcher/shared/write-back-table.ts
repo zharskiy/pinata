@@ -51,7 +51,7 @@ const NEVER_WRITTEN_KEYS: Readonly<Record<string, readonly string[]>> = {
     "trackingId",
     "deviceId",
   ],
-  "pi-subagents.json": ["disabledPlugins"],
+  "pi-subagents.json": ["disabledPlugins", "knowledgeTool"],
 };
 
 const text: ValueSpec = { type: "string" };

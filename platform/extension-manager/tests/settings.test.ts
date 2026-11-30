@@ -84,6 +84,17 @@ describe("settings helpers", () => {
     });
   });
 
+  it("accepts only matching strings for a pattern rule and describes the pattern in the error", () => {
+    const named: SettingsSchema<{ name: string }> = {
+      name: { type: "pattern", pattern: /^[a-z]{1,3}$/, of: "a short name" },
+    };
+
+    expect(parseSettings(named, { name: "abc" }, "f").patch).toEqual({ name: "abc" });
+    expect(["abcd", "a b", 1].map((name) => parseSettings(named, { name }, "f"))).toEqual(
+      Array(3).fill({ patch: {}, errors: ["f: name must be a short name"] }),
+    );
+  });
+
   it("rejects anything but a JSON object", () => {
     expect(parseSettings(schema, [], "f").errors).toEqual(["f: expected a JSON object"]);
     expect(parseSettings(schema, null, "f").errors).toEqual(["f: expected a JSON object"]);

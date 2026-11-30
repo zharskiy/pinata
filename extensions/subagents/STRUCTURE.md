@@ -18,6 +18,7 @@ extensions/subagents/
 │   ├── main-session-agent-status.md       # added when the agent-status plugin is on
 │   ├── delegating.md                      # how to delegate and read results: the static rules describeRunAgent ends every run_agent description with
 │   ├── base-system-prompt.md              # shared agent rules and the result contract (a handoff replaces it: no reply)
+│   ├── knowledge.md                       # the company knowledge section, `{{server}}` filled from knowledgeTool, replaced by the user's pi-subagents-knowledge.md, for the main session and agents that reach MCP
 │   ├── create-agent.md                    # the /agents create brief
 │   └── autosetup-skills.md                # the /agents setup skills brief
 ├── api/
@@ -40,7 +41,7 @@ extensions/subagents/
 │   │   ├── plugin.ts                      # Plugin: the shared contract's Plugin over the subagents services, settings and events
 │   │   ├── events.ts                      # BusEvents and Bus (the shared contract's Bus): agent:changed, agent:closed, agent:turn, agent:usage, batch:started, batch:settled
 │   │   ├── agent-record.ts                # AgentRecord, AgentDefinition, registry, definitions and runner types (AgentMessage: routed or custom), chain helpers (chainTerminal, chainLinks; both stop at a predecessor or successor cycle), the plain fact texts (cleanupText, worktreeText, chainText, handoffText), the start rule (grantedSubagents, canNest), grantText, grantOrNone, sameGrant, isLead
-│   │   ├── settings.ts                    # Settings schema, defaults, settings files, disabledPlugins, reloadSettings
+│   │   ├── settings.ts                    # Settings schema, defaults, settings files, the user-only disabledPlugins and knowledgeTool, the custom knowledge text (customKnowledge), reloadSettings
 │   │   ├── agent-schema.ts                # frontmatter and override field types, AGENT_SCOPE_ALL, INHERIT_MODEL, PLAIN_NAME, SKILL_NAME
 │   │   ├── agent-values.ts                # checkModel ([provider/]id[:thinking] or inherit[:thinking]) and checkGrant: the one model value rule and grant rule (a reported grant keeps its valid part; skill names follow SKILL_NAME, tool and agent names PLAIN_NAME)
 │   │   ├── agent-override.ts              # override patches for model, thinking and skills, OVERRIDE_FIELDS and editableFields (a chore's exclude skills), read by the setup form and line
@@ -56,7 +57,7 @@ extensions/subagents/
 │   ├── agent-definitions/
 │   │   ├── loader.ts                      # parseDefinition (with the path relative to its agents dir), loadDefinitions: files, then the agents.<name> overrides and their checks
 │   │   ├── fields.ts                      # frontmatter field rules (required, kinds; model and lists through agent-values.ts)
-│   │   └── prompt.ts                      # assemblePromptAppend: base prompt plus the agent body
+│   │   └── prompt.ts                      # assemblePromptAppend: base prompt, the agent body and, for an agent that reaches MCP, the knowledge text; knowledgeText
 │   ├── agent-registry/
 │   │   └── registry.ts                    # createRegistry: records, manifests, events; restore repairs the links of the restored records
 │   ├── run-agent/
@@ -122,7 +123,7 @@ extensions/subagents/
     │   ├── agent-record.test.ts           # isLead, including the shipped general agent; chain walks over a cycle or a self-loop
     │   ├── context-limit.test.ts          # effectiveContextLimit, agentLimit, limitStep
     │   ├── paths.test.ts                  # paths helpers
-    │   └── settings.test.ts               # settings schema, overrides and files
+    │   └── settings.test.ts               # settings schema, overrides, files, the user-only knowledgeTool and the custom knowledge text
     ├── components/
     │   ├── agent-row.test.ts              # agent row layout
     │   ├── format.test.ts                 # receipt and painted formatting
@@ -146,7 +147,7 @@ extensions/subagents/
     └── support/                           # the one support folder test/evals/subagents/ may import
         ├── subagents-harness.ts           # startPlugins, createHarness, spawnAgents, tempDir, pluginSettings over test/framework; agentFile and writeUserAgent for a user agent file
         ├── live-harness.ts                # createLiveHarness over the default export: seed, agents, wakes, chains
-        ├── routing-session.ts             # mainSessionPrompt, recordingTools: the routing eval's main prompt and run_agent stubs
+        ├── routing-session.ts             # mainSessionPrompt, knowledgePrompt, recordingTools: the routing and knowledge evals' main prompt, knowledge text and run_agent stubs
         ├── agent-records.ts               # agentRecord, newAgentInput, agentDefinition fixtures; AgentRecord and chain helpers for evals
         ├── agent-patch.ts                 # patchAgentFile, shippedGroup, modelForGroup: agent files for live tests
         ├── agent-patch.test.ts            # the agent file patcher

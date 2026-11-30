@@ -69,6 +69,8 @@ const hostAgentDir = async () => {
 
   await writeText(join(dir, "AGENTS.md"), "rules\n");
 
+  await writeText(join(dir, "pi-subagents-knowledge.md"), "Ask the wiki.\n");
+
   await writeText(join(dir, "auth.json"), '{"real":"SECRET"}');
 
   await writeText(join(dir, "sessions", "one.jsonl"), "{}\n");
@@ -101,6 +103,7 @@ describe("renderAgentDir", () => {
       "keybindings.json",
       "mcp.json",
       "models.json",
+      "pi-subagents-knowledge.md",
       "skills/",
       "skills/deploy/",
       "skills/deploy/SKILL.md",

@@ -235,7 +235,7 @@ hostpi/tools/git.ts            git user name and email
 ```
 provision/index.ts             public surface
 provision/types.ts             render and sync types
-provision/render.ts            the render dir, its tool files (the gitconfig led by the two core keys) and its host sources (agent dir entries and ~/.agents/skills); one render dir per install under the render lock
+provision/render.ts            the render dir, its tool files (the gitconfig led by the two core keys) and its host sources (agent dir entries, pi-subagents-knowledge.md among them, and ~/.agents/skills); one render dir per install under the render lock
 provision/status.ts            the sandbox status file tools/status.json from the config-derived RenderInput.status (proxy, resources, volumes, binds, setup, services with their ports)
 provision/tree.ts              filtered copy of host sources, following links the guard allows and stopping at loops, with one notice for what was left out and one for refused links and sources
 provision/pool.ts              bounded parallel work

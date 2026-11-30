@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { AnyToolSpec } from "../../../../platform/pi-adapter/index.ts";
 import { loadDefinitions } from "../../core/agent-definitions/loader.ts";
+import { knowledgeText } from "../../core/agent-definitions/prompt.ts";
 import { defaultSettings } from "../../core/model/settings.ts";
 import {
   describeRunAgent,
@@ -16,6 +17,8 @@ export type { RunAgentParams } from "../../core/run-agent/tools.ts";
 const prompt = (file: string) => readFileSync(join(PACKAGE_ROOT, "prompts", file), "utf8").trim();
 
 export const mainSessionPrompt = () => prompt("main-session.md");
+
+export const knowledgePrompt = (server: string) => knowledgeText(prompt("knowledge.md"), server) ?? "";
 
 const roster = () => {
   const loaded = loadDefinitions([{ path: join(PACKAGE_ROOT, "agents"), source: "builtin" }]);

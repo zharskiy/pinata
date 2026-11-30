@@ -9,7 +9,7 @@ import {
   type OverrideCheck,
   parseDefinition,
 } from "../../../core/agent-definitions/loader.ts";
-import { assemblePromptAppend } from "../../../core/agent-definitions/prompt.ts";
+import { assemblePromptAppend, knowledgeText } from "../../../core/agent-definitions/prompt.ts";
 import { createHarness, PACKAGE_ROOT, tempDir } from "../../support/subagents-harness.ts";
 
 const writeAgent = (dir: string, file: string, content: string) => {
@@ -858,6 +858,39 @@ describe("prompt assembly", () => {
 
     expect(first).toContain("Confirmations are refused at once.");
     expect(first).toContain("list the step under Open");
+  });
+
+  it("fills the knowledge text with the MCP namespace pi shows, and gives none without a server", () => {
+    const template = readFileSync(join(PACKAGE_ROOT, "prompts", "knowledge.md"), "utf8");
+    const text = knowledgeText(template, "company-kb");
+
+    expect(text).toContain("The `mcp__company_kb` MCP server searches");
+    expect(text).not.toContain("{{");
+    expect(knowledgeText(template, undefined)).toBeUndefined();
+    expect(knowledgeText("Ask {{server}}, then {{server}}.", "company-kb")).toBe(
+      "Ask mcp__company_kb, then mcp__company_kb.",
+    );
+    expect(knowledgeText("Ask {{wiki}} for $1 and $&.", "company-kb")).toBe("Ask {{wiki}} for $1 and $&.");
+  });
+
+  it("appends the knowledge text last only for agents that can reach MCP tools", () => {
+    const harness = createHarness([agentDefinitionsPlugin], { overrides: { knowledgeTool: "company-kb" } });
+    const agentsDir = join(harness.host.info.agentDir, "agents");
+
+    writeAgent(agentsDir, "own.md", agentFile("own", "d"));
+    writeAgent(agentsDir, "bare.md", agentFile("bare", "d", "tools: []\nsubagents: []"));
+    harness.host.start();
+
+    const definitions = harness.services.require("definitions");
+    const knowledge = definitions.knowledge();
+    const appended = ["general", "own", "scout", "bare"].map((name) =>
+      definitions.promptAppend(definitions.get(name) as NonNullable<ReturnType<typeof definitions.get>>),
+    );
+
+    expect(knowledge).toContain("mcp__company_kb");
+    expect(appended.map((parts) => parts.length)).toEqual([3, 3, 2, 2]);
+    expect(appended[0]?.[2]).toBe(knowledge);
+    expect(appended[1]?.[2]).toBe(knowledge);
   });
 });
 

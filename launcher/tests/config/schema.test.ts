@@ -586,7 +586,7 @@ describe("sandbox-config.schema.json", () => {
       const subagentNames =
         add?.patternProperties?.["^pi-subagents\\.json$"]?.allOf?.[1]?.propertyNames ?? {};
       const settingsKeys = [...(settingsNames.not?.enum ?? []), "defaultModel", "editorPaddingX", "1x"];
-      const subagentKeys = ["disabledPlugins", "maxDepth"];
+      const subagentKeys = ["disabledPlugins", "knowledgeTool", "maxDepth"];
 
       expect(settingsNames.not?.enum).toContain("defaultTools");
       expect(settingsKeys.map((key) => [key, stringAccepts(settingsNames, key)])).toEqual(

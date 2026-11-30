@@ -252,7 +252,12 @@ export const runAgentPlugin: Plugin = {
     host.registerTool(stopAgentTool(toolDeps));
     host.onSessionStart(() => {
       registerRunAgent();
-      host.setMainPrompt(services.has("agentStatus") ? `${mainPrompt}\n\n${statusPrompt}` : mainPrompt);
+
+      const status = services.has("agentStatus") ? statusPrompt : undefined;
+
+      host.setMainPrompt(
+        [mainPrompt, status, definitions.knowledge()].filter((part) => part !== undefined).join("\n\n"),
+      );
     });
 
     host.onSessionShutdown(async (reason) => {

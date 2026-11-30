@@ -14,7 +14,9 @@ export type ObjectParse = { value: unknown; errors: string[] };
 
 type ObjectRule = { type: "object"; of: string; parse: (value: Record<string, unknown>) => ObjectParse };
 
-type SettingsRule = NumberRule | ListRule | ChoiceRule | ObjectRule;
+type PatternRule = { type: "pattern"; pattern: RegExp; of: string };
+
+type SettingsRule = NumberRule | ListRule | ChoiceRule | ObjectRule | PatternRule;
 
 export type SettingsSchema<T> = { [K in keyof T]?: SettingsRule };
 
@@ -35,6 +37,10 @@ const isValid = (rule: SettingsRule, value: unknown) => {
     return isPlainObject(value);
   }
 
+  if (rule.type === "pattern") {
+    return typeof value === "string" && rule.pattern.test(value);
+  }
+
   return rule.type === "number" ? validNumber(rule, value) : isStringArray(value);
 };
 
@@ -49,6 +55,10 @@ const expectation = (rule: SettingsRule) => {
 
   if (rule.type === "object") {
     return `an object of ${rule.of}`;
+  }
+
+  if (rule.type === "pattern") {
+    return rule.of;
   }
 
   const kind = rule.integer ? "a whole number" : "a number";

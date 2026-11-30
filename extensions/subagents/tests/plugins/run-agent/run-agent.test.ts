@@ -769,4 +769,26 @@ describe("main session prompt", () => {
     expect(without.host.mainPrompt).toBe(prompt("main-session.md"));
     expect(without.host.mainPrompt).not.toContain("agent_status");
   });
+
+  it("appends the company knowledge section last when knowledgeTool is set", () => {
+    const harness = createHarness(
+      [agentRegistryPlugin, agentDefinitionsPlugin, runAgentPlugin, agentStatusPlugin],
+      {
+        overrides: { knowledgeTool: "company-kb" },
+      },
+    );
+    const knowledge = prompt("knowledge.md").replace("{{server}}", "mcp__company_kb");
+
+    expect(harness.host.mainPrompt).toBe(
+      `${prompt("main-session.md")}\n\n${prompt("main-session-agent-status.md")}\n\n${knowledge}`,
+    );
+  });
+
+  it("uses the custom knowledge text in place of the shipped one", () => {
+    const harness = createHarness([agentRegistryPlugin, agentDefinitionsPlugin, runAgentPlugin], {
+      overrides: { knowledgeTool: "company-kb", customKnowledge: "Ask {{server}}." },
+    });
+
+    expect(harness.host.mainPrompt).toBe(`${prompt("main-session.md")}\n\nAsk mcp__company_kb.`);
+  });
 });
