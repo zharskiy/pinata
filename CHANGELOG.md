@@ -1,5 +1,28 @@
 # Changelog
 
+## [1.4.0](https://github.com/zharskiy/pinata/compare/v1.3.0...v1.4.0) (2026-11-30)
+
+
+### Features
+
+* **launcher:** build the sandbox image from one Dockerfile in one build ([32e00cd](https://github.com/zharskiy/pinata/commit/32e00cdec29a2a12918cca31205884b48e6747e2))
+* **launcher:** build the sandbox image from one Dockerfile in one build ([4506bf0](https://github.com/zharskiy/pinata/commit/4506bf08864d38cc73c0aff3286128a408b7de5b))
+* **launcher:** drop image.reference, the sandbox image is always built here ([e1b01c0](https://github.com/zharskiy/pinata/commit/e1b01c04547266211155ce7f76ecc5192189109a))
+* **launcher:** hide pi's changelog in the sandbox when update.check is set ([3b801d1](https://github.com/zharskiy/pinata/commit/3b801d1ad913f50a1b26c3cf2731705fd30b6976))
+* **launcher:** hide pi's changelog in the sandbox when update.check is set ([2e3fbeb](https://github.com/zharskiy/pinata/commit/2e3fbebd4419f8e695c6e2a00212d76aaa9c1823))
+
+
+### Bug Fixes
+
+* **launcher:** keep a container's render link when another starts at once ([b6a3697](https://github.com/zharskiy/pinata/commit/b6a3697e6b851b2c0bca04bb5b29d15a4cdb12a8))
+* **launcher:** keep a removed Node version from starting unsandboxed pi ([3131e77](https://github.com/zharskiy/pinata/commit/3131e777e3ae90a48ef71114ca8bb07df1204a31))
+* **launcher:** keep a removed Node version from starting unsandboxed pi ([c435134](https://github.com/zharskiy/pinata/commit/c4351342bb18a3c4040600760f80655469e3bdc0))
+* **launcher:** place the render link again when a container starting at once removed it ([ca08061](https://github.com/zharskiy/pinata/commit/ca0806160c57bb1a0fe30fd093519a587b3759cd))
+* **launcher:** release drain listeners while seeding a volume ([6df3ac0](https://github.com/zharskiy/pinata/commit/6df3ac06ee551f9939a284e68f847e2ee5c1333a))
+* **launcher:** release drain listeners while seeding a volume ([132f021](https://github.com/zharskiy/pinata/commit/132f021c4cf6e688f4b71dd85c3fcc3be5018b60))
+* **launcher:** write back pi's lastChangelogVersion from the sandbox ([6677355](https://github.com/zharskiy/pinata/commit/6677355b64216ce05f1e139ecc9dcd93dd4afb7f))
+* **launcher:** write back pi's lastChangelogVersion from the sandbox ([ec5dcce](https://github.com/zharskiy/pinata/commit/ec5dcce54208aef82e35937ff6197f6df2915742))
+
 ## [1.3.0](https://github.com/zharskiy/pinata/compare/v1.2.1...v1.3.0) (2026-11-29)
 
 Two settings are gone from pinata's config, and a config that still has one stops the launch: see the breaking changes below. After updating, run `pinata install` once in a terminal, because raising the open-file limit needs `sudo`, which `pinata update` skips.
