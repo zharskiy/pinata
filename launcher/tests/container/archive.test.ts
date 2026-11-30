@@ -291,6 +291,29 @@ describe("sourceArchive, read by the host's tar", () => {
     expect(await readFile(join(out, "b-after"), "utf8")).toBe("b");
   });
 
+  it("leaves no listeners behind on the stream when it waits for a slow reader to drain", async () => {
+    const root = await realTemp("archive-src");
+
+    await Promise.all(["a", "b", "c"].map((name) => writeFile(join(root, name), BIG)));
+
+    const archive = sourceArchive(root);
+    const counts: number[] = [];
+
+    archive.stream.on("data", () => {
+      counts.push(archive.stream.listenerCount("close"), archive.stream.listenerCount("error"));
+
+      archive.stream.pause();
+
+      setTimeout(() => archive.stream.resume(), 1);
+    });
+
+    await new Promise((resolve) => archive.stream.once("end", resolve));
+
+    expect(archive.complete()).toBe(true);
+    expect(counts.length).toBeGreaterThan(40);
+    expect(Math.max(...counts)).toBeLessThanOrEqual(3);
+  });
+
   it("is not complete when it is stopped before its end", async () => {
     const root = await realTemp("archive-src");
 
