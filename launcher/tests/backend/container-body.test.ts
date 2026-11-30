@@ -4,7 +4,7 @@ import type { ContainerSpec } from "../../backend/index.ts";
 
 const AGENT: ContainerSpec = {
   name: "pinata-abc",
-  image: "pinata-base:local",
+  image: "pinata-sandbox:0123456789ab",
   labels: { "pinata.managed": "true", "pinata.role": "agent" },
   mounts: [
     { kind: "bind", source: "/repo", target: "/repo", readOnly: false },
@@ -22,7 +22,7 @@ const AGENT: ContainerSpec = {
 };
 
 const AGENT_BODY =
-  '{"Image":"pinata-base:local","Labels":{"pinata.managed":"true","pinata.role":"agent"},' +
+  '{"Image":"pinata-sandbox:0123456789ab","Labels":{"pinata.managed":"true","pinata.role":"agent"},' +
   '"Env":["HOME=/home/pi","A=b=c"],"WorkingDir":"/repo","HostConfig":{"Mounts":[' +
   '{"Type":"bind","Source":"/repo","Target":"/repo","ReadOnly":false},' +
   '{"Type":"volume","Source":"vol","Target":"/home/pi","ReadOnly":false}],' +
@@ -67,7 +67,7 @@ describe("container body", () => {
     });
 
     expect(body).toEqual({
-      Image: "pinata-base:local",
+      Image: "pinata-sandbox:0123456789ab",
       User: "1000:1000",
       Labels: {},
       Env: [],

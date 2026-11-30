@@ -602,7 +602,7 @@ describe("image entrypoint", () => {
     expect(await readFile(gitconfig, "utf8")).toBe("gitconfig\n");
   });
 
-  it("leaves the JDK, its cacerts and the proxy flags of JAVA_TOOL_OPTIONS alone, since the image layer trusts the CAs", async () => {
+  it("leaves the JDK, its cacerts and the proxy flags of JAVA_TOOL_OPTIONS alone, since the image trusts the CAs", async () => {
     const paths = await sandboxRoot();
     const bin = await installJdk(paths, RECORDING_KEYTOOL);
     const options = await runEntrypoint(paths, {

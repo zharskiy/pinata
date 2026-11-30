@@ -197,13 +197,13 @@ export interface Vm {
 export interface BuildOptions {
   args?: Record<string, string>;
   progress?: (step: string) => void;
-  offline?: boolean;
+  labels?: Record<string, string>;
 }
 
 export interface Backend {
   vm: Vm;
   detect(): Promise<Detection>;
-  pullImage(reference: string, digest?: string): Promise<ImageInfo>;
+  pullImage(reference: string): Promise<ImageInfo>;
   resolveImage(reference: string): Promise<ImageInfo | undefined>;
   buildImage(contextDir: string, tag: string, options?: BuildOptions): Promise<ImageInfo>;
   listImages(): Promise<ImageSummary[]>;

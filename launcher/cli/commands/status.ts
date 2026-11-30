@@ -5,7 +5,6 @@ import {
   installIdOf,
   isSession,
   LABELS,
-  pinnedImageOf,
   roleOf,
 } from "../../backend/index.ts";
 import { agentVolumeName, installServices, mountedVolumes } from "../../container/index.ts";
@@ -111,13 +110,9 @@ const proxyRow = async (deps: CliDeps, context: LaunchContext): Promise<Row> => 
 };
 
 const imageRow = async (context: LaunchContext): Promise<Row> => {
-  const { image } = context.effective.config;
-  const record = await recordedImage(context.stateDir, context.effective.config);
-  const pinned = image.reference === undefined ? undefined : pinnedImageOf(image.reference);
-  const reference = record?.reference ?? pinned?.name ?? "pinata-base:local";
-  const digest = pinned?.digest ?? record?.digest;
+  const record = await recordedImage(context.stateDir);
 
-  return ["Image", digest === undefined ? `${reference}, not built yet` : `${reference} ${digest}`];
+  return ["Image", record === undefined ? "not built yet" : `${record.tag} ${record.id}`];
 };
 
 const launchText = async (deps: CliDeps, stateDir: string, launch: Launch) => {

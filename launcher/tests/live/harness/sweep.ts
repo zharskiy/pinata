@@ -17,7 +17,7 @@ const FILESYSTEM = "tar -cf - --exclude=./proc --exclude=./sys --exclude=./dev -
 
 const ENVIRONMENT = "env; printf '\\n'; cat /proc/[0-9]*/environ 2>/dev/null | tr '\\000' '\\n'; true";
 
-const BUILD_CONTEXT = /^(build|layer)-/;
+const BUILD_CONTEXT = /^build-/;
 
 const scanner = (secrets: Secrets) => {
   const longest = Math.max(...Object.values(secrets).map((value) => value.length));

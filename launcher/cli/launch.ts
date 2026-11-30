@@ -196,7 +196,7 @@ const prepareImage = (
     env: deps.env,
     trustPem: parts.host.trust.extraPemPath,
     proxyCaPem: parts.host.trust.caCertPath,
-    versions: async () => ({ pi: parts.host.pi.version }),
+    piVersion: parts.host.pi.version,
     preparing: () => parts.progress(PREPARING),
     waiting: () => parts.progress("pinata: waiting for the image build in another session"),
     progress: (step) => parts.progress(`pinata: build: ${step}`),
@@ -393,7 +393,6 @@ const prepareContainer = async (
       backend,
       spec: built,
       afterCreate: (created) => probeSessionsShare(backend, created, sessions),
-      pinnedImage: context.effective.config.image.reference !== undefined,
     }),
   );
 

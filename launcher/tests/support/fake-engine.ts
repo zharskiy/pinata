@@ -352,11 +352,17 @@ export const createFakeEngine = async (options: FakeEngineOptions = {}) => {
       return { status: 409, json: { message: `image ${reference} is being used by a container` } };
     }
 
-    [...images.entries()]
-      .filter(([, entry]) => entry.Id === image.Id)
-      .forEach(([key]) => {
-        images.delete(key);
-      });
+    const keys = images.has(reference)
+      ? [reference]
+      : [...images.entries()].filter(([, entry]) => entry.Id === image.Id).map(([key]) => key);
+
+    if (keys.length > 1) {
+      return { status: 409, json: { message: `image ${reference} is referenced in multiple repositories` } };
+    }
+
+    keys.forEach((key) => {
+      images.delete(key);
+    });
 
     return { status: 200, json: [{ Deleted: image.Id }] };
   };

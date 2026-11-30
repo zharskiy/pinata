@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { GUEST_PROXY_HOST, GUEST_PROXY_PORT } from "../backend/index.ts";
-import { GUEST_PATHS, nonProxyHosts, pemCertificates, sha256Hex, shortHash } from "../shared/index.ts";
+import { nonProxyHosts, pemCertificates, sha256Hex, shortHash } from "../shared/index.ts";
 
 interface CaSources {
   proxyCaPem?: string;
@@ -11,13 +11,11 @@ export const TRUST_SCRIPT = "trust-jdk.sh";
 
 export const JDK_NET_PROPERTIES = "jdk-net.properties";
 
-const LIB_DIR = "/usr/local/lib/pinata";
+const EXTRA_CA_DIR = "extra-ca";
 
-export const TRUST_IMAGE_PATHS = {
-  caDir: GUEST_PATHS.sandboxCaDir,
-  libDir: LIB_DIR,
-  script: `${LIB_DIR}/${TRUST_SCRIPT}`,
-};
+const PROXY_CA_DIR = "proxy-ca";
+
+export const CA_DIRS = [EXTRA_CA_DIR, PROXY_CA_DIR];
 
 const certificatesIn = async (path: string | undefined) => {
   const text = path === undefined ? "" : await readFile(path, "utf8");
@@ -25,12 +23,12 @@ const certificatesIn = async (path: string | undefined) => {
   return pemCertificates(text);
 };
 
-const namedCertificates = (kind: string, certificates: string[]) =>
-  certificates.map((pem) => [`${kind}-${shortHash(sha256Hex(pem))}.crt`, `${pem}\n`] as const);
+const namedCertificates = (dir: string, kind: string, certificates: string[]) =>
+  certificates.map((pem) => [`${dir}/${kind}-${shortHash(sha256Hex(pem))}.crt`, `${pem}\n`] as const);
 
 export const caFiles = async (sources: CaSources): Promise<Record<string, string>> => {
-  const proxy = namedCertificates("proxy", await certificatesIn(sources.proxyCaPem));
-  const extra = namedCertificates("extra", await certificatesIn(sources.extraPem));
+  const proxy = namedCertificates(PROXY_CA_DIR, "proxy", await certificatesIn(sources.proxyCaPem));
+  const extra = namedCertificates(EXTRA_CA_DIR, "extra", await certificatesIn(sources.extraPem));
 
   return Object.fromEntries([...proxy, ...extra]);
 };

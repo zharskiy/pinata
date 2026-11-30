@@ -213,7 +213,7 @@ describe("buildContainerSpec", () => {
     });
   });
 
-  it("mounts no trust bundle and points Node at the system store the layer fills", () => {
+  it("mounts no trust bundle and points Node at the system store the image fills", () => {
     const spec = buildContainerSpec(specInput());
 
     expect(

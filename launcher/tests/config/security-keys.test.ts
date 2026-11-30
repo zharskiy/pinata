@@ -179,14 +179,6 @@ describe("validateConfig with the credential, egress, tls and image keys", () =>
         { image: { dockerfile: "layer.Dockerfile" } },
         "image.dockerfile layer.Dockerfile must be an absolute path or start with ~/",
       ],
-      [
-        { image: { reference: "corp/pi:1" } },
-        "image.reference must carry the digest it is pulled by, as name@sha256:<64 hex digits>",
-      ],
-      [
-        { image: { reference: `corp/pi:1@sha256:${"a".repeat(63)}` } },
-        "image.reference must carry the digest it is pulled by, as name@sha256:<64 hex digits>",
-      ],
       [{ image: { registry: { host: "r.test" } } }, "image.registry is not a known key"],
     ];
 

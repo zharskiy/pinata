@@ -1,6 +1,5 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadEffectiveConfig } from "../config/index.ts";
 import { expandHome, PI_AGENT_DIR_VARIABLE, realOrResolved, withMcpLoginDir } from "../shared/index.ts";
 import { isSandboxWritable } from "../workspace/index.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf, writeLine } from "./deps.ts";
@@ -274,11 +273,6 @@ const updateCommand = (deps: CliDeps, argv: string[], args: string[]) =>
 
 const sandboxPiVersion = async (deps: CliDeps) => {
   const pi = await requireJobPi(deps);
-  const { image } = (await loadEffectiveConfig({ env: deps.env, home: deps.home })).config;
-
-  if (image.reference !== undefined) {
-    return undefined;
-  }
 
   writeLine(deps.stdout, pi.version);
 

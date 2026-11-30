@@ -437,22 +437,6 @@ describe("sandbox-config.schema.json", () => {
         "/a/b,c",
       ],
     })),
-    {
-      name: "image.reference",
-      node: (schema) => schema.properties?.image?.properties?.reference,
-      layer: (value) => ({ image: { reference: value } }),
-      samples: [
-        `ghcr.io/acme/pi:1@sha256:${"a".repeat(64)}`,
-        `ghcr.io/acme/pi@sha256:${"a".repeat(64)}`,
-        `@sha256:${"a".repeat(64)}`,
-        `ghcr.io/acme/pi:1@sha256:${"A".repeat(64)}`,
-        `ghcr.io/acme/pi:1@sha256:${"a".repeat(64)}x`,
-        `a b@sha256:${"a".repeat(64)}`,
-        "ghcr.io/acme/pi:1",
-        "",
-        "  ",
-      ],
-    },
   ];
 
   it.each(STRING_CASES)("accepts and refuses the same $name values as the validator", async (testCase) => {

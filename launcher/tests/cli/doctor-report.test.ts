@@ -57,7 +57,11 @@ const HEALTHY: NamedCheck[] = [
   named("sandbox", "vm", passed("")),
   named("sandbox", "vm size", passed("profile pinata has 8 CPUs and 8 GiB", { brief: "8 CPUs, 8 GiB" })),
   named("sandbox", "file cache", passed("1109 open files, released at 30720")),
-  named("sandbox", "image", passed("pinata-base:local sha256:abc", { brief: "pinata-base:local" })),
+  named(
+    "sandbox",
+    "image",
+    passed("pinata-sandbox:0123456789ab sha256:abc", { brief: "pinata-sandbox:0123456789ab" }),
+  ),
   named("sandbox", "container", passed("")),
   named("sandbox", "sync", passed("")),
   named(
@@ -91,7 +95,7 @@ describe("the doctor report", () => {
       "",
       "Sandbox",
       "  ok vm                running, 8 CPUs, 8 GiB, shares the workspace root",
-      "  ok sandbox           starts here (pinata-base:local)",
+      "  ok sandbox           starts here (pinata-sandbox:0123456789ab)",
       "",
       "Network",
       "  ok isolation         no direct route to the internet (tried 1.1.1.1:443)",
@@ -109,7 +113,7 @@ describe("the doctor report", () => {
     const lines = renderReport(HEALTHY, [], VERBOSE);
 
     expect(lines.filter((line) => line.startsWith("  "))).toHaveLength(HEALTHY.length);
-    expect(lines).toContain("  ok image             pinata-base:local sha256:abc");
+    expect(lines).toContain("  ok image             pinata-sandbox:0123456789ab sha256:abc");
     expect(lines).toContain("  -  parent proxy      no parent proxy configured");
     expect(lines).toContain(
       "  ok a login           https://a.test/ answered HTTP 200 (rule derived:auth:a:key)",
@@ -200,7 +204,7 @@ describe("the doctor report", () => {
       "Sandbox",
       "  ok vm shares         the sandbox VM shares exactly the workspaceRoot, the session dir and pinata's vm dir",
       `     ${reasons[0]}`,
-      "  ok sandbox           starts here (pinata-base:local)",
+      "  ok sandbox           starts here (pinata-sandbox:0123456789ab)",
       "  !  vm size           small",
       "",
     ]);

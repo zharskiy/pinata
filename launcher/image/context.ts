@@ -1,57 +1,56 @@
 import { randomBytes } from "node:crypto";
-import { mkdir, rm, rmdir } from "node:fs/promises";
-import { join } from "node:path";
-import type { Backend, ImageInfo } from "../backend/index.ts";
-import type { SandboxConfig } from "../config/index.ts";
+import { mkdir, rm, rmdir, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { type Backend, type ImageInfo, installIdOf, LABELS } from "../backend/index.ts";
 import { launcherRoot, stateLayout } from "../shared/index.ts";
-import { buildProxyArgs } from "./build-proxy.ts";
+import { buildProxy } from "./build-proxy.ts";
+import { CA_DIRS } from "./trust.ts";
 
 export interface BuildContextInput {
   backend: Backend;
-  config: SandboxConfig;
   stateDir: string;
   env?: Record<string, string | undefined>;
   progress?: (step: string) => void;
 }
 
+export interface ContextBuild {
+  tag: string;
+  args: Record<string, string>;
+  files: Record<string, string>;
+}
+
 export const imageAsset = (name: string) => join(launcherRoot(), "image", name);
 
-export const reusableImage = async (
-  backend: Backend,
-  reference: string,
-  digest: string,
-): Promise<ImageInfo | undefined> => {
-  const local = await backend.resolveImage(reference).catch(() => undefined);
+const writeContext = async (dir: string, files: Record<string, string>) => {
+  await Promise.all(CA_DIRS.map((name) => mkdir(join(dir, name), { recursive: true })));
 
-  return local?.digest === digest ? local : undefined;
+  await Promise.all(
+    Object.entries(files).map(async ([name, text]) => {
+      await mkdir(dirname(join(dir, name)), { recursive: true });
+
+      await writeFile(join(dir, name), text);
+    }),
+  );
 };
 
 export const buildInContext = async (
   input: BuildContextInput,
-  build: {
-    prefix: string;
-    tag: string;
-    args?: Record<string, string>;
-    offline?: boolean;
-    fill: (dir: string) => Promise<unknown>;
-  },
-) => {
-  const contextDir = stateLayout(input.stateDir).buildContext(
-    `${build.prefix}-${randomBytes(4).toString("hex")}`,
-  );
+  build: ContextBuild,
+  explain: (error: unknown) => never,
+): Promise<ImageInfo> => {
+  const contextDir = stateLayout(input.stateDir).buildContext(`build-${randomBytes(4).toString("hex")}`);
 
   try {
-    await mkdir(contextDir, { recursive: true });
+    await writeContext(contextDir, build.files);
 
-    await build.fill(contextDir);
+    const proxy = buildProxy(input.env ?? {});
+    const args = { ...proxy.args, ...build.args };
+    const labels = { [LABELS.install]: installIdOf(input.stateDir) };
 
-    const args = { ...buildProxyArgs(input.env ?? {}), ...build.args };
-
-    return await input.backend.buildImage(contextDir, build.tag, {
-      args,
-      progress: input.progress,
-      offline: build.offline,
-    });
+    return await input.backend
+      .buildImage(contextDir, build.tag, { args, labels, progress: input.progress })
+      .catch(explain)
+      .catch(proxy.failure);
   } finally {
     await rm(contextDir, { recursive: true, force: true });
 

@@ -39,7 +39,7 @@ describe("pinata status", () => {
       "  Containers:  none",
       `  Pi folder:   ${agentVolumeName(installIdOf(harness.stateDir))}, shared by every folder's sandbox`,
       "  Proxy:       stopped",
-      "  Image:       pinata-base:local sha256:built-1",
+      expect.stringMatching(/^ {2}Image: {7}pinata-sandbox:[0-9a-f]{12} sha256:image-built-1$/),
       "  Launches:    none",
       "  Grants:      none",
       "",
@@ -168,25 +168,11 @@ describe("pinata status", () => {
     expect(harness.stdout().split("\n").slice(1)).toEqual([
       "  Runtime:   the sandbox VM engine is unreachable at ~/.colima/pinata/docker.sock: socket missing",
       "  Proxy:     stopped",
-      "  Image:     pinata-base:local, not built yet",
+      "  Image:     not built yet",
       "  Launches:  none",
       "  Grants:    none",
       "",
     ]);
-  });
-
-  it("shows a pinned image by its name and the digest its reference carries", async () => {
-    const fake = createFakeBackend();
-    const down = { ...fake.backend, detect: async () => ({ available: false, reason: "socket missing" }) };
-    const harness = await createHarness({ backend: () => down });
-    const digest = `sha256:${"b".repeat(64)}`;
-
-    await harness.writeJson(harness.userConfigFile, {
-      image: { reference: `registry.example.test/pi:1@${digest}` },
-    });
-
-    expect(await runPinata(["status"], harness.deps)).toBe(0);
-    expect(harness.stdout()).toContain(`  Image:     registry.example.test/pi:1 ${digest}\n`);
   });
 });
 
@@ -207,7 +193,6 @@ describe("pinata config", () => {
       "",
       `${harness.userConfigFile} sets sessions.host, workspaceRoot; every other key has its default value.`,
     ]);
-    expect(JSON.parse(json).image.reference).toBeUndefined();
   });
 
   it("lists the effective write-back keys of each file with their source", async () => {
@@ -326,34 +311,40 @@ describe("the sweep", () => {
     expect(harness.stdout()).toContain(`forgot ${gone}, which no longer exists\n`);
   });
 
-  it("removes the dangling sandbox images no container uses and keeps the current base, images in use and foreign ones", async () => {
+  it("removes this install's idle sandbox images and what earlier versions left, and keeps the current image, images in use and foreign ones", async () => {
     const fake = createFakeBackend({ localImages: { "foreign:1": "sha256:foreign" } });
     const harness = await createHarness({ backend: () => fake.backend });
-    const context = await tempDir("gc-images");
-    const build = (tag: string) => fake.backend.buildImage(context, tag);
-    const dangling = await build("pinata-layer:old");
-    const used = await build("pinata-layer:used");
-    const current = await build("pinata:base");
+    const managed = { [LABELS.managed]: "true" };
+    const own = { ...managed, [LABELS.install]: installIdOf(harness.stateDir) };
+    const dangling = fake.plantImage([], own);
+    const used = fake.plantImage(["pinata-sandbox:used"], own);
+    const current = fake.plantImage(["pinata-sandbox:current"], own);
+    const theirs = fake.plantImage(["pinata-sandbox:theirs"], {
+      ...managed,
+      [LABELS.install]: "otherinstall",
+    });
+
+    fake.plantImage(["pinata-base:local"], managed);
+
+    fake.plantImage(["pinata-layer:old"], managed);
 
     fake.ageImages(2 * 60 * 60);
 
-    await build("pinata-layer:old");
-
-    await build("pinata-layer:used");
-
-    await build("pinata:base");
-
-    fake.addContainer({ name: "running", labels: {}, state: "running", image: used.id });
+    fake.addContainer({ name: "running", labels: {}, state: "running", image: used });
 
     await harness.writeJson(stateLayout(harness.stateDir).imageRecord, {
-      base: { id: current.id, digest: current.digest, inputsHash: "pinned" },
+      tag: "pinata-sandbox:current",
+      id: current,
     });
 
     expect(await sweepNow(harness.deps)).toBe(0);
-    expect(fake.imageRemovals).toEqual([dangling.id]);
-    expect(harness.stdout()).toContain(`removed image ${dangling.id.replace(/^sha256:/, "").slice(0, 12)}\n`);
+    expect([...fake.imageRemovals].sort()).toEqual(
+      [dangling, "pinata-base:local", "pinata-layer:old"].sort(),
+    );
+    expect(harness.stdout()).toContain(`removed image ${dangling.replace(/^sha256:/, "").slice(0, 12)}\n`);
+    expect(harness.stdout()).toContain("removed image pinata-layer:old\n");
     expect((await fake.backend.listImages()).map((image) => image.id)).toEqual(
-      expect.arrayContaining([used.id, current.id, "sha256:image-foreign"]),
+      expect.arrayContaining([used, current, theirs, "sha256:image-foreign"]),
     );
   });
 

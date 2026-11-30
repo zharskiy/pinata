@@ -316,7 +316,7 @@ hooks.describe("colima sandbox image missing-command hint", () => {
         backend,
         config: sandboxConfig(),
         stateDir: state.dir,
-        versions: async () => ({ pi: await pinnedPi() }),
+        piVersion: await pinnedPi(),
       });
 
       const ensured = await startLaunchContainer({

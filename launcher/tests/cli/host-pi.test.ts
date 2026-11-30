@@ -64,9 +64,9 @@ describe("the host pi of host jobs", () => {
     await writeManagedPi(harness.hostAgentDir, "99.0.0");
 
     expect(await run([], harness.deps)).toBe(0);
-    const baseBuilds = fake.builds.filter((build) => build.tag === "pinata-base:local");
+    const sandboxBuilds = fake.builds.filter((build) => build.tag.startsWith("pinata-sandbox:"));
 
-    expect(baseBuilds.map((build) => build.args?.PI_VERSION)).toEqual([await testedPiVersion(), "99.0.0"]);
+    expect(sandboxBuilds.map((build) => build.args?.PI_VERSION)).toEqual([await testedPiVersion(), "99.0.0"]);
     expect(harness.stderr()).not.toContain("provider host table unavailable");
   });
 

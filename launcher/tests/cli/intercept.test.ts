@@ -450,8 +450,6 @@ describe("pi config", () => {
   });
 });
 
-const PINNED = `sha256:${"a".repeat(64)}`;
-
 const NO_RESOURCES = ["--no-extensions", "--no-skills", "--no-prompt-templates", "--no-themes", "--offline"];
 
 const hostPiJobs = (harness: Awaited<ReturnType<typeof createHarness>>) =>
@@ -491,18 +489,6 @@ describe("pi commands that start no session", () => {
     expect(await run(["--version"], harness.deps)).toBe(1);
     expect(harness.stdout()).toBe("");
     expect(harness.stderr()).toBe(`pinata: ${noHostPiLine(harness.hostAgentDir)}\n`);
-  });
-
-  it("asks pi inside a pinned image for its version", async () => {
-    const fake = createFakeBackend({ registry: { "registry.example.test/pinata:1": PINNED } });
-    const harness = await createHarness({ backend: () => fake.backend });
-
-    await harness.writeJson(harness.userConfigFile, {
-      image: { reference: `registry.example.test/pinata:1@${PINNED}` },
-    });
-
-    expect(await run(["--version"], harness.deps)).toBe(0);
-    expect(piSessions(fake).map(piArgsOf)).toEqual([["--version"]]);
   });
 
   it("runs subcommand help and auth with the host pi from an empty directory against the host agent dir", async () => {

@@ -1,10 +1,11 @@
 import { rm } from "node:fs/promises";
-import { type Backend, pinnedImageOf } from "../backend/index.ts";
+import type { Backend } from "../backend/index.ts";
 import type { SandboxConfig } from "../config/index.ts";
 import { stateLayout, withFileLock, withFileLockIfFree } from "../shared/index.ts";
-import { type BuiltImage, ensureBuiltImage, type ImageVersions, pullPinnedImage } from "./build.ts";
-import { ensureLayerImage } from "./layer.ts";
+import { buildSandboxImage, sandboxInputs } from "./build.ts";
+import type { ContextBuild } from "./context.ts";
 import { removeStaleImages } from "./prune.ts";
+import { recordedImage, recordImage } from "./record.ts";
 
 export interface SandboxImageInput {
   backend: Backend;
@@ -13,7 +14,7 @@ export interface SandboxImageInput {
   env?: Record<string, string | undefined>;
   trustPem?: string;
   proxyCaPem?: string;
-  versions: () => Promise<ImageVersions>;
+  piVersion: string;
   preparing?: () => void;
   waiting?: () => void;
   progress?: (step: string) => void;
@@ -27,53 +28,26 @@ export interface SandboxImage {
 
 const BUILD_LOCK_TIMEOUT_MS = 60 * 60 * 1000;
 
-const baseImage = async (input: SandboxImageInput, trustPem: string | undefined): Promise<BuiltImage> => {
-  const { reference } = input.config.image;
+const builtImage = (input: SandboxImageInput, inputs: ContextBuild) => {
+  input.preparing?.();
 
-  if (reference === undefined) {
-    return ensureBuiltImage({ ...input, versions: await input.versions(), trustPem });
-  }
-
-  const pinned = pinnedImageOf(reference);
-
-  return pullPinnedImage(input, pinned.name, pinned.digest);
-};
-
-const announcedOnce = (preparing: (() => void) | undefined) => {
-  const state = { announced: false };
-
-  return () => {
-    if (state.announced) {
-      return;
-    }
-
-    state.announced = true;
-
-    preparing?.();
-  };
+  return buildSandboxImage(input, inputs);
 };
 
 const preparedImage = async (input: SandboxImageInput): Promise<SandboxImage> => {
   const trustPem = input.config.tls.extraCa.length === 0 ? undefined : input.trustPem;
-  const preparing = announcedOnce(input.preparing);
-  const base = await baseImage({ ...input, preparing }, trustPem);
-  const layer = await ensureLayerImage({
-    backend: input.backend,
-    baseImageId: base.id,
-    config: input.config,
-    stateDir: input.stateDir,
-    trustPem,
-    proxyCaPem: input.proxyCaPem,
-    env: input.env,
-    preparing,
-    progress: input.progress,
-  });
+  const inputs = await sandboxInputs({ ...input, trustPem });
+  const previous = await recordedImage(input.stateDir);
+  const reused = await input.backend.resolveImage(inputs.tag).catch(() => undefined);
+  const image = reused ?? (await builtImage(input, inputs));
 
-  if (base.built || layer.built || base.replaced !== undefined) {
-    await removeStaleImages(input.backend, input.stateDir, base.replaced).catch(() => undefined);
+  await recordImage(input.stateDir, { tag: inputs.tag, id: image.id });
+
+  if (reused === undefined || previous?.tag !== inputs.tag) {
+    await removeStaleImages(input.backend, input.stateDir).catch(() => undefined);
   }
 
-  return { reference: base.reference, digest: base.digest, id: layer.id };
+  return { reference: inputs.tag, digest: image.digest, id: image.id };
 };
 
 export const ensureSandboxImage = (input: SandboxImageInput): Promise<SandboxImage> =>
