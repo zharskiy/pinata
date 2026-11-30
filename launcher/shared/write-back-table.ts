@@ -6,6 +6,7 @@ export type ValueSpec =
   | { type: "enum"; values: ReadonlyArray<string | number | boolean> }
   | { type: "stringList"; maxItems?: number }
   | { type: "fileName" }
+  | { type: "version" }
   | { type: "anyOf"; of: readonly ValueSpec[] }
   | { type: "json" };
 
@@ -75,6 +76,7 @@ export const BUILT_IN_WRITE_BACK: WriteBackTable = {
     hideThinkingBlock: flag,
     quietStartup: { type: "anyOf", of: [flag, oneOf(["header"])] },
     collapseChangelog: flag,
+    lastChangelogVersion: { type: "version" },
     doubleEscapeAction: oneOf(["fork", "tree", "none"]),
     treeFilterMode: oneOf(["default", "no-tools", "user-only", "labeled-only", "all"]),
     steeringMode: QUEUE_MODES,

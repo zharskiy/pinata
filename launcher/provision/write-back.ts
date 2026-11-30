@@ -49,6 +49,8 @@ const SHOWN_CHARS = 60;
 
 const THEME_NAME = /^[A-Za-z0-9._-]+$/;
 
+const VERSION_NAME = /^\d{1,6}(\.\d{1,6}){1,3}([-+][0-9A-Za-z.-]{1,40})?$/;
+
 const stringWithin =
   (maxLength = MAX_WRITE_BACK_CHARS) =>
   (value: unknown): value is string =>
@@ -58,6 +60,8 @@ const isBoundedString = stringWithin();
 
 const isThemeName = (value: unknown) =>
   isBoundedString(value) && THEME_NAME.test(value) && value !== "." && value !== "..";
+
+const isVersionName = (value: unknown) => typeof value === "string" && VERSION_NAME.test(value);
 
 const inRange = (value: number, spec: { min?: number; max?: number }) =>
   (spec.min === undefined || value >= spec.min) && (spec.max === undefined || value <= spec.max);
@@ -98,6 +102,10 @@ const checkOf = (spec: ValueSpec): ValueCheck => {
 
   if (spec.type === "json") {
     return () => true;
+  }
+
+  if (spec.type === "version") {
+    return isVersionName;
   }
 
   return spec.type === "fileName" ? isThemeName : () => false;

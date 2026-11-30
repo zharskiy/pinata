@@ -1157,6 +1157,17 @@
         },
         {
           "$ref": "#/$defs/writeBackFileName"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type"],
+          "properties": {
+            "type": {
+              "const": "version"
+            }
+          },
+          "description": "A version such as 1.7.0 or 1.7.0-beta.1: two to four dot-separated numbers, then an optional - or + suffix of letters, digits, dots and dashes."
         }
       ]
     },
