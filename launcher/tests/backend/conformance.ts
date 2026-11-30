@@ -39,8 +39,6 @@ export interface ConformanceHooks {
   afterAll: (body: () => Promise<void>) => void;
 }
 
-const WRONG_DIGEST = `sha256:${"0".repeat(64)}`;
-
 const RUN_LABEL = "pinata.conformance";
 
 const PIPED_INPUT = "piped input\n";
@@ -177,13 +175,13 @@ export const runBackendConformance = (
       expect(await backend().detect()).toEqual({ available: true });
     });
 
-    it("pulls a missing image and returns its digest, accepting that digest afterwards", async () => {
+    it("pulls a missing image and returns its digest, returning the same image afterwards", async () => {
       const first = await backend().pullImage(target().pullableImage);
-      const pinned = await backend().pullImage(target().pullableImage, first.digest);
+      const again = await backend().pullImage(target().pullableImage);
 
       expect(first.digest).toMatch(/^sha256:[0-9a-f]{64}$/);
-      expect(pinned.digest).toBe(first.digest);
-      expect(await backend().resolveImage(pinned.id)).toMatchObject({ digest: first.digest });
+      expect(again).toEqual(first);
+      expect(await backend().resolveImage(first.id)).toMatchObject({ digest: first.digest });
     });
 
     it("resolves a local image by reference and misses an absent one", async () => {
@@ -191,13 +189,6 @@ export const runBackendConformance = (
 
       expect(await backend().resolveImage(target().pullableImage)).toMatchObject({ digest: pulled.digest });
       expect(await backend().resolveImage(`${prefix}/absent:1`)).toBeUndefined();
-    });
-
-    it("refuses an image whose digest differs from the expected one", async () => {
-      const refused = backend().pullImage(target().pullableImage, WRONG_DIGEST);
-
-      await expect(refused).rejects.toBeInstanceOf(LauncherError);
-      await expect(refused).rejects.toThrow(WRONG_DIGEST);
     });
 
     it("finds a created container by all of its labels", async () => {

@@ -14,5 +14,3 @@ export const tagOf = (reference: string) => {
 
   return rest.startsWith("@") ? rest.slice(1) : (pinned ?? (tag || DEFAULT_TAG));
 };
-
-export const pinnedReference = (reference: string, digest: string) => `${repositoryOf(reference)}@${digest}`;

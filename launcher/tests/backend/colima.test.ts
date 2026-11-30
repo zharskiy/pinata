@@ -489,30 +489,29 @@ describe("colima images", () => {
     await expect(backend.pullImage("example.test/unknown:2")).rejects.toThrow(/example\.test\/unknown:2/);
   });
 
-  it("pulls a pinned image by repository and digest and returns its image id", async () => {
+  it("pulls an image by repository and tag and returns its image id and digest", async () => {
     const engine = await startEngine();
     const backend = backendFor(engine);
-    const pulled = await backend.pullImage(IMAGE, DIGEST);
+    const pulled = await backend.pullImage(IMAGE);
     const pull = engine.requests.find((request) => request.path === "/images/create");
 
     expect(pull?.query.get("fromImage")).toBe("example.test/pinata");
-    expect(pull?.query.get("tag")).toBe(DIGEST);
+    expect(pull?.query.get("tag")).toBe("1");
     expect(pulled.digest).toBe(DIGEST);
     expect(pulled.id).toMatch(/^sha256:[0-9a-f]{64}$/);
     expect(pulled.id).not.toBe(DIGEST);
-    expect(engine.images.has(IMAGE)).toBe(false);
 
     await backend.createContainer({ ...baseSpec, image: pulled.id });
 
     expect(engine.createdBodies.at(-1)?.body).toMatchObject({ Image: pulled.id });
   });
 
-  it("does not pull again when the pinned image is present", async () => {
+  it("does not pull again when the image is present", async () => {
     const engine = await startEngine();
     const backend = backendFor(engine);
-    const first = await backend.pullImage(IMAGE, DIGEST);
+    const first = await backend.pullImage(IMAGE);
 
-    expect(await backend.pullImage(IMAGE, DIGEST)).toEqual(first);
+    expect(await backend.pullImage(IMAGE)).toEqual(first);
     expect(engine.requests.filter((request) => request.path === "/images/create")).toHaveLength(1);
   });
 
@@ -598,11 +597,11 @@ describe("colima images", () => {
     expect(failure?.hint).toBe(ENGINE_CERTIFICATE_HINT);
   });
 
-  it("hints at the engine's own trust when a pinned pull fails on a certificate", async () => {
+  it("hints at the engine's own trust when a pull fails on a certificate", async () => {
     const backend = backendFor(
       await startEngine({ failPull: "x509: certificate signed by unknown authority" }),
     );
-    const failure = await backend.pullImage(IMAGE, DIGEST).then(
+    const failure = await backend.pullImage(IMAGE).then(
       () => undefined,
       (error: LauncherError) => error,
     );
@@ -1347,7 +1346,7 @@ describe("colima egress relay", () => {
   it("creates the relay from a pinned image pulled by digest, which has no tag", async () => {
     const engine = await startEngine();
     const backend = backendFor(engine);
-    const pinned = await backend.pullImage(IMAGE, DIGEST);
+    const pinned = await backend.pullImage(`example.test/pinata@${DIGEST}`);
 
     expect(engine.images.has(IMAGE)).toBe(false);
     expect(await routeOn(backend, 3128, { image: pinned.id })).toBe(NETWORK);

@@ -1,7 +1,7 @@
 import { createReadStream } from "node:fs";
 import { rm } from "node:fs/promises";
 import { type CommandRunner, errorMessage, LauncherError } from "../../shared/index.ts";
-import { pinnedReference, repositoryOf, tagOf } from "../image-reference.ts";
+import { repositoryOf, tagOf } from "../image-reference.ts";
 import { LABELS } from "../labels.ts";
 import type { BuildOptions, ImageInfo, ImageSummary } from "../types.ts";
 import { type EngineClient, segment } from "./engine-client.ts";
@@ -38,9 +38,9 @@ const ENGINE_CERTIFICATE_HINT =
 const repoDigests = (image: EngineImage) =>
   (image.RepoDigests ?? []).map((entry) => entry.slice(entry.indexOf("@") + 1));
 
-const infoOf = (image: EngineImage, digest?: string): ImageInfo => ({
+const infoOf = (image: EngineImage): ImageInfo => ({
   id: image.Id,
-  digest: digest ?? repoDigests(image)[0] ?? image.Id,
+  digest: repoDigests(image)[0] ?? image.Id,
 });
 
 const outputOf = (line: Record<string, unknown>) =>
@@ -83,13 +83,8 @@ const pullFailure = (error: unknown) =>
     ? new LauncherError(errorMessage(error), ENGINE_CERTIFICATE_HINT)
     : error;
 
-const accepts = (image: EngineImage, digest: string) => [...repoDigests(image), image.Id].includes(digest);
-
 const missingImage = (reference: string, after: "pull" | "build") =>
   new LauncherError(`image ${reference} is missing after ${after}`);
-
-const digestMismatch = (reference: string, actual: string, expected: string) =>
-  new LauncherError(`image ${reference} has digest ${actual}, expected ${expected}`);
 
 export const createImageOperations = (client: EngineClient, runner: CommandRunner) => {
   const inspect = async (reference: string) => {
@@ -98,11 +93,11 @@ export const createImageOperations = (client: EngineClient, runner: CommandRunne
     return response.status === 404 ? undefined : (JSON.parse(response.body.toString("utf8")) as EngineImage);
   };
 
-  const pull = (reference: string, digest: string | undefined) =>
+  const pull = (reference: string) =>
     client.progress({
       method: "POST",
       path: "/images/create",
-      query: { fromImage: repositoryOf(reference), tag: digest ?? tagOf(reference) },
+      query: { fromImage: repositoryOf(reference), tag: tagOf(reference) },
     });
 
   const resolveImage = async (reference: string) => {
@@ -111,27 +106,22 @@ export const createImageOperations = (client: EngineClient, runner: CommandRunne
     return image === undefined ? undefined : infoOf(image);
   };
 
-  const pullImage = async (reference: string, digest?: string) => {
-    const target = digest === undefined ? reference : pinnedReference(reference, digest);
-    const present = await inspect(target);
+  const pullImage = async (reference: string) => {
+    const present = await inspect(reference);
 
-    if (present !== undefined && (digest === undefined || accepts(present, digest))) {
-      return infoOf(present, digest);
+    if (present !== undefined) {
+      return infoOf(present);
     }
 
-    await pull(reference, digest).catch((error: unknown) => Promise.reject(pullFailure(error)));
+    await pull(reference).catch((error: unknown) => Promise.reject(pullFailure(error)));
 
-    const pulled = await inspect(target);
+    const pulled = await inspect(reference);
 
     if (pulled === undefined) {
-      throw missingImage(target, "pull");
+      throw missingImage(reference, "pull");
     }
 
-    if (digest !== undefined && !accepts(pulled, digest)) {
-      throw digestMismatch(target, infoOf(pulled).digest, digest);
-    }
-
-    return infoOf(pulled, digest);
+    return infoOf(pulled);
   };
 
   const archiveContext = async (contextDir: string, tarPath: string) => {
@@ -181,7 +171,7 @@ export const createImageOperations = (client: EngineClient, runner: CommandRunne
       throw missingImage(tag, "build");
     }
 
-    return infoOf(built, built.Id);
+    return { id: built.Id, digest: built.Id };
   };
 
   const usedImages = async () => {

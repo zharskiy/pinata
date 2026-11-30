@@ -260,17 +260,7 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
     return digest;
   };
 
-  const pullImage = async (reference: string, digest?: string) => {
-    const local = localImages.get(reference);
-    const present =
-      local === undefined || (digest !== undefined && local !== digest) ? pull(reference) : local;
-
-    if (digest !== undefined && present !== digest) {
-      throw new LauncherError(`image ${reference} has digest ${present}, expected ${digest}`);
-    }
-
-    return infoOf(present);
-  };
+  const pullImage = async (reference: string) => infoOf(localImages.get(reference) ?? pull(reference));
 
   const presentDigests = () => [...new Set([...localImages.values(), ...danglingImages])];
 

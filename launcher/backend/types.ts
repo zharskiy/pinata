@@ -203,7 +203,7 @@ export interface BuildOptions {
 export interface Backend {
   vm: Vm;
   detect(): Promise<Detection>;
-  pullImage(reference: string, digest?: string): Promise<ImageInfo>;
+  pullImage(reference: string): Promise<ImageInfo>;
   resolveImage(reference: string): Promise<ImageInfo | undefined>;
   buildImage(contextDir: string, tag: string, options?: BuildOptions): Promise<ImageInfo>;
   listImages(): Promise<ImageSummary[]>;
