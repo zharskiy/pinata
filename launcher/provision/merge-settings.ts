@@ -25,7 +25,11 @@ const NAMED_RESOURCE = /^[a-z][\w+.-]*:/i;
 const without = (settings: JsonObject, keys: readonly string[]) =>
   Object.fromEntries(Object.entries(settings).filter(([key]) => !keys.includes(key)));
 
-export const sandboxSettings = (host: JsonObject): JsonObject => without(host, HOST_ONLY_SETTINGS);
+export const sandboxSettings = (host: JsonObject, seenChangelog?: string): JsonObject => {
+  const settings = without(host, HOST_ONLY_SETTINGS);
+
+  return seenChangelog === undefined ? settings : { ...settings, lastChangelogVersion: seenChangelog };
+};
 
 const isLocalSource = (source: string) =>
   source.startsWith("/") || source.startsWith("~") || source.startsWith(".") || FILE_URL.test(source);

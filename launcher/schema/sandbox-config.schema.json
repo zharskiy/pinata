@@ -509,7 +509,7 @@
           "type": "array",
           "minItems": 1,
           "items": { "type": "string", "pattern": "^[^\\u0000]*$" },
-          "description": "Run in the background at every interactive launch, from the home folder, for at most 30 seconds. It prints one JSON object with status current, available or required, an optional message and an optional changelog { id, markdown, title }; the session shows it as a block."
+          "description": "Run in the background at every interactive launch, from the home folder, for at most 30 seconds. It prints one JSON object with status current, available or required, an optional message and an optional changelog { id, markdown, title }; the session shows it as a block. With it set, pi in the sandbox does not show its own changelog."
         },
         "command": {
           "type": "array",

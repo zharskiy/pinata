@@ -32,7 +32,7 @@ cli/run.ts                     the pi command: intercept or launch, and the pina
 cli/deps.ts                    the dependencies every command gets, and the shared terminal helpers (TTY and colour checks, a line sink)
 cli/steps.ts                   the output of install, update, uninstall, stop, restart, status, list, config, egress and init --yes: one line per step, the pending line at a terminal, children run captured with their output shown on failure, the closing block with its continuation rows, whether glyphs show
 cli/index.ts                   public surface
-cli/launch.ts                  the pi pipeline with its stages and progress lines, the update check's failure line before pi starts or when it exits, the proxy route and the install's services under the ground lock inside the preparation lock, the file cache watch while pi runs, and withSandbox for the doctor
+cli/launch.ts                  the pi pipeline with its stages and progress lines, the update check's failure line before pi starts or when it exits, the pi version whose changelog the sandbox counts as seen when update.check is set, the proxy route and the install's services under the ground lock inside the preparation lock, the file cache watch while pi runs, and withSandbox for the doctor
 cli/context.ts                 the launch context: the folder to mount, the guard and the workspaceRoot required for the sandbox before the search and the host check (checkHostRoot) for --no-sandbox, config, discovery, the git dir check after it and the mounted root
 cli/vm.ts                      VM start (only with a share plan, the workspaceRoot shares when stopped), the one reconcile of shares and size, trust store, the automatic VM size and the host limits (one clamp), the memory check against the automatic size when vm.memoryGiB is unset, the VM paths a launch needs, the workspaceRoot share list and its nesting check, the VM's busy check from cli/busy.ts
 cli/clipboard.ts               the host clipboard of a launch: pbcopy for copies, osascript for a Ctrl+V file path or PNG
@@ -241,7 +241,7 @@ provision/tree.ts              filtered copy of host sources, following links th
 provision/pool.ts              bounded parallel work
 provision/sync.ts              the agent files sync under sync.lock: write-back to the host, then settings.json and pi-*.json into the volume, and the baseline, one baseline and package stamp per install, kept for the files a failed refresh left untouched
 provision/write-back.ts        the write-back table compiled into value checks inside the ceiling, the allowlist hash of the baseline, the three-way merge per key and its lines (no I/O)
-provision/merge-settings.ts    the sandbox copy of the host settings: dropped keys, package sources, resource entries placed for the container, and their notices
+provision/merge-settings.ts    the sandbox copy of the host settings: dropped keys, package sources, resource entries placed for the container, an optional lastChangelogVersion for the sandbox, and their notices
 provision/package-source.ts    package sources and their URL credentials
 provision/host-packages.ts     npm and git package sources pinned to the versions the host installed, read from host files (unversioned, range and tag npm sources; git commits on the remote)
 provision/package-refresh.ts   the record of the last pins and the removal of outdated git checkouts from the volume, deferred while another session runs
@@ -419,7 +419,7 @@ tests/provision/volume.test.ts       agent volume file reads through exec
 tests/provision/render.test.ts       the render dir
 tests/provision/merge-settings.test.ts  the settings sync
 tests/provision/write-back.test.ts   the write-back allowlist, value spec checks, the ceiling, baseline hash, merge and lines
-tests/provision/sync.test.ts         write-back and sync against a fake volume, with a configured allowlist
+tests/provision/sync.test.ts         write-back and sync against a fake volume, with a configured allowlist and with a seen changelog
 tests/provision/package-refresh.test.ts  packages pinned to the host versions and the refresh of outdated checkouts
 tests/provision/package-install.test.ts  the `pi list` parser, what counts as missing, the install, its notices and timeouts
 tests/provision/host-sessions.test.ts  host session sweep and probe
