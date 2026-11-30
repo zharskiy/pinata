@@ -346,7 +346,14 @@ const writerOf =
       return;
     }
 
-    await Promise.race([once(output, "drain"), once(output, "close")]);
+    const wait = new AbortController();
+    const { signal } = wait;
+
+    try {
+      await Promise.race([once(output, "drain", { signal }), once(output, "close", { signal })]);
+    } finally {
+      wait.abort();
+    }
   };
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));

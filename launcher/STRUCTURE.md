@@ -179,7 +179,7 @@ container/run-pi.ts            pi through exec, the pty only for a terminal, sig
 container/clipboard.ts         the clipboard bridges: OSC 52 copies teed to pbcopy, pasted image paths and Ctrl+V images or image files copied into /tmp/pi-paste, an OSC 9 notice when an image import fails, held by the copy tee until pi's output is between escape sequences
 container/host-paths.ts        visibleInside: whether the sandbox sees a host path at the same path
 container/seed.ts              seedVolumes: a mounts.volumes source copied once into its volume, its real path checked again, the archive streamed into tar in the sandbox through exec stdin, the .pinata-seeded marker (no link, holding the source's real path) removed and created exclusively last, under the volume's seed lock, skipped off macOS; a failure is a warning
-container/archive.ts           sourceArchive: the GNU tar archive of a source folder written by pinata, every path opened with O_NOFOLLOW_ANY, folders, files and links, pi's owner and permission bits, long names, base-256 numbers, the left-out and changed counts, streamed with back-pressure
+container/archive.ts           sourceArchive: the GNU tar archive of a source folder written by pinata, every path opened with O_NOFOLLOW_ANY, folders, files and links, pi's owner and permission bits, long names, base-256 numbers, the left-out and changed counts, streamed with back-pressure whose waits for drain leave no listener on the stream
 ```
 
 ## image/
@@ -397,7 +397,7 @@ tests/container/lifecycle.test.ts    one container per launch, its removal and h
 tests/container/run-pi.test.ts       running pi, signals and the terminal bridges
 tests/container/clipboard.test.ts    the copy tee with its held notices, the pasted image path, Ctrl+V and the failed-import notices
 tests/container/seed.test.ts         the volume seed: the sandbox commands, the archive's names, the marker rules, one copy for two launches, the source re-resolved, the left-out count, the failure notices and no copy off macOS
-tests/container/archive.test.ts      the source archive read by the host's tar: long names, links, modes, mtimes, the pi owner from the header bytes, base-256, ._ files, unreadable entries, a shrinking file; on macOS only, vanished and swapped entries and no open through a linked folder; where the host's tar is GNU tar, extracted with the sandbox's argument list: links to outside folders and files replaced, a second extraction over the first, long names, a long link target and a far mtime
+tests/container/archive.test.ts      the source archive read by the host's tar: long names, links, modes, mtimes, the pi owner from the header bytes, base-256, ._ files, unreadable entries, a shrinking file, no listeners left on the stream by a slow reader; on macOS only, vanished and swapped entries and no open through a linked folder; where the host's tar is GNU tar, extracted with the sandbox's argument list: links to outside folders and files replaced, a second extraction over the first, long names, a long link target and a far mtime
 tests/image/build.test.ts            the build inputs: context files, sorted args, the content tag and what changes it, one CA per file, the pi hints
 tests/image/dockerfile.test.ts       the Dockerfile's order for the cache, its fixed tail and the image.dockerfile splice
 tests/image/build-network.test.ts    build proxy arguments, a proxy with credentials
