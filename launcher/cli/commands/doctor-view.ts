@@ -18,6 +18,7 @@ interface Group {
 }
 
 const HIDDEN_WHEN_OK = new Set([
+  "pi command",
   "provider hosts",
   "open files",
   "host side",

@@ -27,8 +27,8 @@ bin/pinata-dev.js              checkout entry of pinata: runs the .ts sources, n
 ## cli/
 
 ```
-cli/main.ts                    builds the real dependencies, the /dev/tty opener of pinata init included, and runs pinata or the pi link by the name it was started under
-cli/run.ts                     the pi link: intercept or launch, and the pinata: error rendering
+cli/main.ts                    builds the real dependencies, the /dev/tty opener of pinata init included, and runs pinata or pi by the name of the entry it was started from
+cli/run.ts                     the pi command: intercept or launch, and the pinata: error rendering
 cli/deps.ts                    the dependencies every command gets, and the shared terminal helpers (TTY and colour checks, a line sink)
 cli/steps.ts                   the output of install, update, uninstall, stop, restart, status, list, config, egress and init --yes: one line per step, the pending line at a terminal, children run captured with their output shown on failure, the closing block with its continuation rows, whether glyphs show
 cli/index.ts                   public surface
@@ -84,7 +84,7 @@ cli/commands/list.ts           pinata list: the VM's state and size as one sente
 cli/commands/init.ts           pinata init: --yes, CI and terminal checks, builds the UI and effects, and picks the front end (the wizard, rich or plain, or the step lines and closing block of --yes, or the front end pinata install passes to acceptAll); acceptAll is planAll (read, validate, plan, size check) then applyAll, which restart calls apart
 cli/commands/doctor.ts         pinata doctor: stages, probes and host checks as checks by section, the vm size and file cache checks, the denials matched to each rule, the blocked warnings, captured notices and the progress line
 cli/commands/doctor-probes.ts  the doctor's checks inside the container, each credential rule named for its login or host; the credential sweep skips the config's own `env.set` values and names the secret-named ones; a rule whose credential was denied warns, one the proxy refused says why, a certificate not yet valid names the VM clock
-cli/commands/doctor-host.ts    the doctor's checks on the host
+cli/commands/doctor-host.ts    the doctor's checks on the host, the pi command check (this pinata's current pi script, the first pi on PATH) among them
 cli/commands/doctor-checks.ts  the check data model: result types and builders (with the brief phrase and the neutral skip the default view reads), the section and check order, the verdict
 cli/commands/doctor-report.ts  the pure text renderer of the checks: the ✔ ▲ ✖ marks (ASCII off a terminal), the name column padded to the longest name, reasons and fixes, notices, the closing sentence naming the failed and warned checks, ~, colour
 cli/commands/doctor-view.ts    which rows the report prints: every check with --verbose, else the merged groups carrying their members' reasons, the checks quiet when ok left out unless they carry a reason, a failing configured rule's id, the passing rules collapsed into logins or credential hosts
@@ -94,11 +94,11 @@ cli/commands/help.ts           the command table, printed whole for help and eve
 cli/commands/options.ts        the option check of the sandbox commands and egress
 cli/pinata/run.ts              pinata: the one command table, install (--yes, --no-mcp-import), update and uninstall and the sandbox commands, with their flags
 cli/pinata/host.ts             the package name, the preflight (root, Node, colima installed with brew when missing), host pi run captured, the busy refusal, the checkout or npm-copy check and the package sources in pi's settings.json
-cli/pinata/install.ts          pinata install: host pi requirement, pi install of the package, the MCP import, the link, the shell blocks, the git block, the open-file limit, then pinata init, and the closing block (installed, or nothing changed)
+cli/pinata/install.ts          pinata install: host pi requirement, pi install of the package, the MCP import, the pi script, the shell blocks, the git block, the open-file limit, then pinata init, and the closing block (installed, or nothing changed)
 cli/pinata/update.ts           pinata update: checkout refusal, strict config load, then update.command (root, busy and sandbox-writable refusals, run in the home) or host pi requirement, preflight, npm install -g of the package and the new copy's pinata install --yes --no-mcp-import
 cli/pinata/import-mcp.ts       importMcpServers: the user-scope MCP import of pinata install (common/mcp-migrate) without sources a sandbox can write, its ✔ line, notes and warnings, the atomic write of <agent dir>/mcp.json
 cli/pinata/uninstall.ts        pinata uninstall: busy refusal, releaseSandbox (each folder released, then under the ground and launch registry locks a second session count, the proxy stopped and the teardown it is given, silent unless a folder's session started meanwhile), removeSandbox (releaseSandbox with the colima profile deleted under its locks and the VM lock, shared with restart), the link, pi remove (a warning instead without a host pi), the shell blocks, the git block, the kern.maxfiles boot job, the guarded state dir, npm uninstall -g, the closing block of what was kept; --sandbox skips the pinata link, pi remove, the shell and git blocks, the boot job and npm uninstall -g
-cli/pinata/shim.ts             ~/.local/bin/pi: what may be replaced, the link, the recorded managed link and its restore; ~/.local/bin/pinata of a checkout, pinata's only when it points at launcher/bin/pinata-dev.js
+cli/pinata/shim.ts             ~/.local/bin/pi: what may be replaced, pinata's pi script (shimScript, piLauncherOf, isCurrentShim) and an older pinata's link, the recorded managed link and its restore; ~/.local/bin/pinata of a checkout, pinata's only when it points at launcher/bin/pinata-dev.js
 cli/pinata/path-block.ts       setBlock, the marked block writer (latin1 file, UTF-8 body, appended or put first after a byte-order mark, cut byte for byte, markers with or without a carriage return, written through a link by a temp file renamed over its target); the shell block in ~/.zshrc, ~/.bashrc and ~/.bash_profile: the PATH line and GIT_OPTIONAL_LOCKS=0
 cli/pinata/git-block.ts        the git block at the start of the global git config (GIT_CONFIG_GLOBAL, else the XDG file when it exists, else ~/.gitconfig) and cut from the other global files, including the shipped gitconfig for every repository
 cli/pinata/gitconfig          the static git settings that block includes: core.checkStat=minimal and core.trustctime=false
@@ -448,14 +448,14 @@ tests/proxy/dial.test.ts             the dialer's restricted-address rules and s
 tests/proxy/keep-alive.test.ts       upstream connection reuse
 tests/proxy/request-target.test.ts   request target checks
 tests/proxy/child-env.test.ts        the minimal environment
-tests/cli/harness.ts                 the CLI test harness, the managed pi layout (also for the live harness) and the doctor report parser
+tests/cli/harness.ts                 the CLI test harness with pinata's pi script first on PATH, the managed pi layout (also for the live harness) and the doctor report parser
 tests/cli/commands.test.ts           the pinata sandbox commands
 tests/cli/launch-packages.test.ts    the extension install before pi starts: inside the agent lock after the sync, the notices, offline, and the git refresh deferred while another project's launch runs
 tests/cli/launch-services.test.ts    a launch with services: the order pod, services, agent, the install's network, the forwarder's ports, the status file and pinata status
 tests/cli/services-stop.test.ts      the services stopped by the sweep and pinata stop, and left alone while a session runs
 tests/cli/installs.test.ts           two installs on one engine: each brings up, tears down and sweeps only its own objects, and the VM stop counts both
 tests/cli/ground-lock.test.ts        the ground lock: its waiting line, the services under it, the idle teardown of services, relay, network and proxy, and the wait for the lock at the end of a session and in stop
-tests/cli/doctor.test.ts             the doctor, its file cache check among them, also when the sandbox does not start and with the release off, and its default view end to end
+tests/cli/doctor.test.ts             the doctor, its file cache and pi command checks among them, also when the sandbox does not start and with the release off, and its default view end to end
 tests/cli/doctor-probes.test.ts      the doctor's mcp-auth sweep on a sandbox file it cannot read, the connected-server count on pi mcp list's format, and the credential sweep's proxy token finding and its skipped `env.set` values
 tests/cli/doctor-report.test.ts      the doctor report renderer: the default view's merged groups and hidden checks, a group with a failing member, collapsing, --verbose, the closing sentence's names, the name column, the glyph marks, partial reports, ~, colour (the whole-report goldens are in doctor.test.ts)
 tests/cli/doctor-tls.test.ts         the tls inspection check against a local TLS server signed by a test CA behind a parent proxy: not inspected, trusted via extras, root in a keychain, root not found, network failure
@@ -492,6 +492,7 @@ tests/cli/steps.test.ts              the step lines: off and at a terminal, NO_C
 tests/cli/list.test.ts               pinata list
 tests/cli/pinata/support.ts          a pinata run over the CLI harness: npm prefix, package folder, host pi install and remove writing settings.json, the captured colima delete and global npm, and a fake Mac's kern.maxfiles and boot job behind sudo
 tests/cli/pinata/install.test.ts     pinata install
+tests/cli/pinata/shim.test.ts        pinata's pi script run with sh: the recorded launcher with a quoted path, and the stop that runs no other pi
 tests/cli/pinata/import-mcp.test.ts  pinata install's MCP import: every app, reruns, existing servers, --no-mcp-import, bad and unwritable files, refusals, modes, links, CODEX_HOME, sandbox-writable sources, printed text
 tests/cli/pinata/git-settings.test.ts  the git block: which global file, byte-order mark, CRLF markers, links, unwritable files, and git reading it
 tests/cli/pinata/update.test.ts      pinata update: the npm path, update.command and its refusals

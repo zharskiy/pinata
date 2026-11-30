@@ -1,3 +1,4 @@
+import { chmod } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { type AddressInfo, createServer as createNetServer, type Socket } from "node:net";
 import { join } from "node:path";
@@ -159,6 +160,9 @@ const guestBackend = async (probes: Probes, vm?: Partial<Vm>) => {
 const hostSection = async (prepared: boolean) => [
   "Host",
   `  ok pi                ${await testedPiVersion()} at ~/.pi/agent/bin/pi; the sandbox runs the same version`,
+  expect.stringMatching(
+    /^ {2}ok pi command {8}~\/\.local\/bin\/pi starts \/.+\/launcher\/bin\/pi(-dev)?\.js$/,
+  ),
   "  ok provider hosts    1 built-in providers with known hosts",
   expect.stringMatching(/^ {2}ok sessions {10}~\/\.pi\/agent\/sessions\/--.+-repo-- \(host pi lists them/),
   "  ok open files        kern.maxfiles is 1048576",
@@ -1712,5 +1716,55 @@ describe("pinata doctor by default", () => {
 
     expect(check(stdout, "sessions")?.status).toBe("skip");
     expect(check(stdout, "sessions share")).toBeUndefined();
+  });
+});
+
+type Harness = Awaited<ReturnType<typeof createHarness>>;
+
+describe("pinata doctor pi command", () => {
+  const piCommand = async (arrange: (harness: Harness) => Promise<unknown>) => {
+    const harness = await createHarness();
+
+    await arrange(harness);
+
+    await runPinata(["doctor", "--verbose"], harness.deps);
+
+    return check(harness.stdout(), "pi command");
+  };
+
+  const shimOf = (harness: Harness) => join(harness.deps.home, ".local", "bin", "pi");
+
+  it("fails on a file that is not this pinata's executable pi script and says to run pinata install", async () => {
+    const found = await piCommand((harness) => chmod(shimOf(harness), 0o644));
+
+    expect(found).toMatchObject({
+      status: "fail",
+      detail:
+        "~/.local/bin/pi is not the executable pi script of this pinata, so pi can start outside the sandbox",
+      hint: "run pinata install",
+    });
+  });
+
+  it("fails when another pi comes first on PATH, or when no pi is on PATH", async () => {
+    const shadowed = await piCommand(async (harness) => {
+      const other = await writePathPi(join(harness.root, "other"));
+
+      harness.deps.env.PATH = `${other.bin}:${harness.deps.env.PATH}`;
+    });
+    const missing = await piCommand(async (harness) => {
+      harness.deps.env.PATH = "";
+    });
+
+    expect(shadowed).toMatchObject({
+      status: "fail",
+      detail: expect.stringMatching(
+        /^the first pi on PATH is \/.+\/other\/bin\/pi, not ~\/\.local\/bin\/pi, so pi can start outside the sandbox$/,
+      ),
+      hint: "open a new terminal, or put ~/.local/bin first on PATH",
+    });
+    expect(missing).toMatchObject({
+      status: "fail",
+      detail: "no pi is on PATH, not ~/.local/bin/pi, so pi can start outside the sandbox",
+    });
   });
 });

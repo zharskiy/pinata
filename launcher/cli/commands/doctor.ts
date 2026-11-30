@@ -657,7 +657,7 @@ const once = <T>(read: () => Promise<T>) => {
   };
 };
 
-const runChecks = async (deps: CliDeps, progress: Progress, checks: NamedCheck[]) => {
+const runChecks = async (deps: CliDeps, progress: Progress, checks: NamedCheck[], packageDir: string) => {
   progress.line("preparing the sandbox");
 
   const { context, backend } = await openContext(deps, "sandbox", { rootOptional: true });
@@ -683,7 +683,7 @@ const runChecks = async (deps: CliDeps, progress: Progress, checks: NamedCheck[]
 
   run.progress.line("checking the host");
 
-  run.checks.push(...(await hostChecks(deps, context)), {
+  run.checks.push(...(await hostChecks(deps, context, packageDir)), {
     name: "tls inspection",
     section: "network",
     result: tlsInspectionResult(await run.hostTls()),
@@ -694,7 +694,7 @@ const runChecks = async (deps: CliDeps, progress: Progress, checks: NamedCheck[]
 
 const noticesOf = (lines: string[]) => [...new Set(lines.map(withoutPrefix))];
 
-export const doctorCommand = async (deps: CliDeps, args: string[]) => {
+export const doctorCommand = async (deps: CliDeps, args: string[], packageDir: string) => {
   const checks: NamedCheck[] = [];
   const progress = progressLine(deps);
   const notices: string[] = [];
@@ -715,7 +715,7 @@ export const doctorCommand = async (deps: CliDeps, args: string[]) => {
   };
 
   try {
-    const signal = await runChecks(quiet, progress, checks);
+    const signal = await runChecks(quiet, progress, checks, packageDir);
 
     report(false);
 

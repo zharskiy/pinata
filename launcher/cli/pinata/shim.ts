@@ -1,14 +1,48 @@
 import { mkdir, readFile, readlink, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { locateManagedPi } from "../../hostpi/index.ts";
+import { isExecutable, locateManagedPi } from "../../hostpi/index.ts";
 import { LauncherError, lstatOrUndefined, realOrResolved } from "../../shared/index.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf } from "../deps.ts";
 import { type Steps, tilde } from "../steps.ts";
+import { PACKAGE } from "./host.ts";
 
 const linkPath = async (deps: CliDeps, name: string) =>
   join(await realOrResolved(join(deps.home, ".local", "bin")), name);
 
-const shimPath = (deps: CliDeps) => linkPath(deps, "pi");
+export const shimPath = (deps: CliDeps) => linkPath(deps, "pi");
+
+const SHIM_MARKER =
+  "# pinata's pi script: starts pi in pinata's sandbox; pinata install writes it, pinata uninstall removes it";
+
+const shellQuoted = (text: string) => `'${text.replaceAll("'", "'\\''")}'`;
+
+export const shimScript = (target: string) =>
+  [
+    "#!/bin/sh",
+    SHIM_MARKER,
+    `target=${shellQuoted(target)}`,
+    'if [ -x "$target" ]; then',
+    '  exec "$target" "$@"',
+    "fi",
+    `printf 'pinata: %s is gone, so pi did not start\\n' "$target" >&2`,
+    `printf '%s\\n' ${shellQuoted(`  hint: install ${PACKAGE} globally under the Node version you use now if it is not there yet, then run pinata install`)} >&2`,
+    "exit 127",
+    "",
+  ].join("\n");
+
+export const piLauncherOf = async (packageDir: string) =>
+  join(
+    packageDir,
+    "launcher",
+    "bin",
+    (await lstatOrUndefined(join(packageDir, ".git"))) === undefined ? "pi.js" : "pi-dev.js",
+  );
+
+const scriptAt = async (path: string) =>
+  (await lstatOrUndefined(path))?.isFile() === true ? await readFile(path, "utf8").catch(() => "") : "";
+
+export const isCurrentShim = async (path: string, target: string) =>
+  (await scriptAt(path)) === shimScript(target) && (await isExecutable(path));
 
 const recordOf = (deps: CliDeps) => join(pathsOf(deps).stateDir, "replaced-pi-link");
 
@@ -19,7 +53,9 @@ const PINATA_ENTRY_LINK = /\/launcher\/bin\/pinata-dev\.js$/;
 const isOurs = async (path: string) => {
   const target = await readlink(path).catch(() => undefined);
 
-  return target !== undefined && PI_ENTRY_LINK.test(target);
+  return target === undefined
+    ? (await scriptAt(path)).split("\n")[1] === SHIM_MARKER
+    : PI_ENTRY_LINK.test(target);
 };
 
 const isPinataLink = async (path: string) => {
@@ -41,7 +77,7 @@ export const inspectShim = async (deps: CliDeps) => {
 
   if (found && !ours && !managed) {
     throw new LauncherError(
-      `${path} is neither pinata's link nor pi's managed install in ${hostAgentDirOf(deps)}`,
+      `${path} is neither pinata's pi script nor pi's managed install in ${hostAgentDirOf(deps)}`,
       "move it away and run this again",
     );
   }
@@ -55,7 +91,7 @@ export const installShim = async (
   shim: { path: string; managed: boolean },
   target: string,
 ) => {
-  if ((await readlink(shim.path).catch(() => "")) === target) {
+  if (await isCurrentShim(shim.path, target)) {
     return;
   }
 
@@ -69,9 +105,9 @@ export const installShim = async (
 
   await mkdir(dirname(shim.path), { recursive: true });
 
-  await symlink(target, shim.path);
+  await writeFile(shim.path, shimScript(target), { mode: 0o755 });
 
-  steps.done(`Linked pi to the sandbox (${tilde(deps, shim.path)})`);
+  steps.done(`Made pi start in the sandbox (${tilde(deps, shim.path)})`);
 };
 
 export const removeShim = async (deps: CliDeps, steps: Steps) => {
@@ -85,7 +121,7 @@ export const removeShim = async (deps: CliDeps, steps: Steps) => {
 
   if (recorded === "" || (await readlink(path).catch(() => "")) === recorded) {
     if (ours) {
-      steps.done(`Removed pinata's pi link (${tilde(deps, path)})`);
+      steps.done(`Removed pinata's pi command (${tilde(deps, path)})`);
     }
 
     return;

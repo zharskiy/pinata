@@ -2,17 +2,25 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { chmod, mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { PassThrough, Writable } from "node:stream";
 import { afterEach } from "vitest";
 import type { Backend, ExecSpec } from "../../backend/index.ts";
 import { pathsOf } from "../../cli/deps.ts";
 import type { CliDeps } from "../../cli/index.ts";
+import { piLauncherOf, shimScript } from "../../cli/pinata/shim.ts";
 import { sweepOrphans } from "../../cli/sweep.ts";
 import { testedPiVersion } from "../../cli/versions.ts";
 import { newLaunchId, registerLaunch } from "../../grants/index.ts";
 import type { DenialRecord, ProxyInput, ProxyRecord } from "../../proxy/index.ts";
-import { LauncherError, processMark, type RunResult, sha256Hex, stateLayout } from "../../shared/index.ts";
+import {
+  LauncherError,
+  launcherRoot,
+  processMark,
+  type RunResult,
+  sha256Hex,
+  stateLayout,
+} from "../../shared/index.ts";
 import { createFakeBackend as createBareBackend, type FakeExec } from "../support/fake-backend.ts";
 import { argvOf, createFakeRunner, type FakeResponder } from "../support/fake-runner.ts";
 
@@ -27,6 +35,7 @@ export interface HarnessOptions {
   respond?: FakeResponder;
   env?: Record<string, string>;
   hostPi?: false;
+  piScript?: false;
   providerHosts?: Record<string, { hosts: string[]; envVars?: string[] }>;
   denials?: DenialRecord[];
   machine?: CliDeps["machine"];
@@ -143,7 +152,7 @@ export const holdLaunch = async (harness: HarnessPaths) => {
 };
 
 export const noHostPiLine = (agentDir: string) =>
-  `pi is not installed on the host (no managed pi in ${agentDir} and no pi in npm's global packages), and pinata does not install it\n  hint: install pi with pi's own installer (curl -fsSL https://pi.dev/install.sh | sh) or with npm install -g @earendil-works/pi-coding-agent, then run pinata install again`;
+  `pi is not installed on the host (no managed pi in ${agentDir} and no pi in the global packages of the active Node's npm), and pinata does not install it\n  hint: install pi with pi's own installer (curl -fsSL https://pi.dev/install.sh | sh) or with npm install -g @earendil-works/pi-coding-agent under the Node version you use now, then run pinata install again`;
 
 export interface DoctorCheck {
   section: string;
@@ -362,6 +371,12 @@ export const writeColimaMounts = async (home: string, mounts: YamlMount[]) => {
   );
 };
 
+const writePiScript = async (bin: string) => {
+  await mkdir(bin, { recursive: true });
+
+  await writeFile(join(bin, "pi"), shimScript(await piLauncherOf(dirname(launcherRoot()))), { mode: 0o755 });
+};
+
 export const createHarness = async (options: HarnessOptions = {}) => {
   const root = await realpath(await mkdtemp(join(tmpdir(), "pinata-cli-")));
 
@@ -388,6 +403,12 @@ export const createHarness = async (options: HarnessOptions = {}) => {
 
   if (options.hostPi !== false) {
     await writeManagedPi(hostAgentDir, await testedPiVersion());
+  }
+
+  const bin = join(root, "home", ".local", "bin");
+
+  if (options.piScript !== false) {
+    await writePiScript(bin);
   }
 
   const stdout = collector();
@@ -432,7 +453,7 @@ export const createHarness = async (options: HarnessOptions = {}) => {
       PINATA_USER_CONFIG: userConfigFile,
       USER: "dev",
       TERM: "xterm-256color",
-      PATH: "",
+      PATH: options.piScript === false ? "" : bin,
       TMPDIR: join(root, "tmp"),
       ...options.env,
     },

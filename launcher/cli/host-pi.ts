@@ -62,8 +62,8 @@ export const resolveJobPi = async (deps: CliDeps): Promise<HostPi | undefined> =
 
 export const missingPi = (deps: CliDeps, command = "install") =>
   new LauncherError(
-    `pi is not installed on the host (no managed pi in ${hostAgentDirOf(deps)} and no pi in npm's global packages), and pinata does not install it`,
-    `install pi with pi's own installer (curl -fsSL https://pi.dev/install.sh | sh) or with npm install -g ${PI_PACKAGE}, then run pinata ${command} again`,
+    `pi is not installed on the host (no managed pi in ${hostAgentDirOf(deps)} and no pi in the global packages of the active Node's npm), and pinata does not install it`,
+    `install pi with pi's own installer (curl -fsSL https://pi.dev/install.sh | sh) or with npm install -g ${PI_PACKAGE} under the Node version you use now, then run pinata ${command} again`,
   );
 
 export const requireJobPi = async (deps: CliDeps, command?: string) => {
