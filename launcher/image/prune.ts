@@ -21,6 +21,13 @@ const isPinataTag = (tag: string) => PINATA_TAG_PREFIXES.some((prefix) => tag.st
 const removalsOf = (image: ImageSummary) =>
   image.tags.length === 0 ? [image.id] : image.tags.filter(isPinataTag);
 
+const removeInTurn = (backend: Backend, references: string[]) =>
+  references.reduce(async (previous, reference) => {
+    const removed = await previous;
+
+    return (await backend.removeImage(reference)) ? [...removed, reference] : removed;
+  }, Promise.resolve<string[]>([]));
+
 const removedName = (reference: string) =>
   reference.startsWith("sha256:") ? shortHash(reference.replace(/^sha256:/, "")) : reference;
 
@@ -35,10 +42,7 @@ export const removeStaleImages = async (backend: Backend, stateDir: string) => {
       image.id !== current?.id &&
       !image.tags.includes(current?.tag ?? ""),
   );
-  const references = stale.flatMap(removalsOf);
-  const removed = await Promise.all(
-    references.map(async (reference) => ((await backend.removeImage(reference)) ? [reference] : [])),
-  );
+  const removed = await Promise.all(stale.map((image) => removeInTurn(backend, removalsOf(image))));
 
   return removed.flat().map(removedName);
 };

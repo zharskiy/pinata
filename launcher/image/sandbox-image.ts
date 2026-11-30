@@ -2,7 +2,8 @@ import { rm } from "node:fs/promises";
 import type { Backend } from "../backend/index.ts";
 import type { SandboxConfig } from "../config/index.ts";
 import { stateLayout, withFileLock, withFileLockIfFree } from "../shared/index.ts";
-import { buildSandboxImage, type SandboxInputs, sandboxInputs } from "./build.ts";
+import { buildSandboxImage, sandboxInputs } from "./build.ts";
+import type { ContextBuild } from "./context.ts";
 import { removeStaleImages } from "./prune.ts";
 import { recordedImage, recordImage } from "./record.ts";
 
@@ -27,7 +28,7 @@ export interface SandboxImage {
 
 const BUILD_LOCK_TIMEOUT_MS = 60 * 60 * 1000;
 
-const builtImage = (input: SandboxImageInput, inputs: SandboxInputs) => {
+const builtImage = (input: SandboxImageInput, inputs: ContextBuild) => {
   input.preparing?.();
 
   return buildSandboxImage(input, inputs);

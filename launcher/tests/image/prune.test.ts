@@ -128,6 +128,83 @@ describe("collectImages", () => {
     expect(await idsLeft(fake)).toEqual(expect.arrayContaining([used, current, retagged]));
   });
 
+  it.each([
+    ["no image record", undefined],
+    [
+      "an image record from an earlier pinata",
+      { base: { tag: "pinata-base:old", id: "sha256:base" }, layer: "pinata-layer:old" },
+    ],
+  ])("collects idle owned and earlier images and keeps used ones with %s", async (_, record) => {
+    const { fake, stateDir, own } = await setup();
+    const used = fake.plantImage(["pinata-sandbox:used"], own);
+    const usedEarlier = fake.plantImage(["pinata-base:used"], MANAGED);
+
+    fake.plantImage(["pinata-sandbox:idle"], own);
+
+    fake.plantImage(["pinata-layer:idle"], MANAGED);
+
+    fake.addContainer({ name: "running", labels: {}, state: "running", image: used });
+
+    fake.addContainer({ name: "earlier", labels: {}, state: "running", image: usedEarlier });
+
+    if (record !== undefined) {
+      await writeJsonFile(stateLayout(stateDir).imageRecord, record);
+    }
+
+    fake.ageImages(HOUR_AND_MORE);
+
+    expect((await collectImages(fake.backend, stateDir)).sort()).toEqual([
+      "pinata-layer:idle",
+      "pinata-sandbox:idle",
+    ]);
+    expect(await tagsLeft(fake)).toEqual(["pinata-base:used", "pinata-sandbox:used"]);
+  });
+
+  it("removes an untagged image of an earlier pinata, which has no install label, by id", async () => {
+    const { fake, stateDir } = await setup();
+    const dangling = fake.plantImage([], MANAGED);
+
+    fake.ageImages(HOUR_AND_MORE);
+
+    expect(await collectImages(fake.backend, stateDir)).toEqual([short(dangling)]);
+    expect(fake.imageRemovals).toEqual([dangling]);
+    expect(await idsLeft(fake)).toEqual([]);
+  });
+
+  it("removes the tags of one image one after another", async () => {
+    const { fake, stateDir, own } = await setup();
+    const pending: string[] = [];
+    const overlaps: string[][] = [];
+    const backend = {
+      ...fake.backend,
+      removeImage: async (reference: string) => {
+        pending.push(reference);
+
+        if (pending.length > 1) {
+          overlaps.push([...pending]);
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 5));
+
+        pending.splice(pending.indexOf(reference), 1);
+
+        return fake.backend.removeImage(reference);
+      },
+    };
+
+    fake.plantImage(["pinata-layer:a", "pinata-sandbox:b", "pinata-base:c"], own);
+
+    fake.ageImages(HOUR_AND_MORE);
+
+    expect((await collectImages(backend, stateDir)).sort()).toEqual([
+      "pinata-base:c",
+      "pinata-layer:a",
+      "pinata-sandbox:b",
+    ]);
+    expect(overlaps).toEqual([]);
+    expect(await idsLeft(fake)).toEqual([]);
+  });
+
   it("removes nothing while an image build holds the build lock", async () => {
     const { fake, stateDir, own } = await setup();
 

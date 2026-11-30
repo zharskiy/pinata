@@ -16,9 +16,23 @@ const userDockerfile = async (path: string | undefined, home: string | undefined
   return text.trimEnd();
 };
 
+export const withUserSteps = (dockerfile: { path: string; text: string }, custom: string | undefined) => {
+  const parts = dockerfile.text.split(USER_STEPS);
+
+  if (parts.length !== 2) {
+    throw new LauncherError(
+      `image: ${dockerfile.path} does not have the line "${USER_STEPS.trimEnd()}" followed by a blank line exactly once`,
+      "reinstall pinata",
+    );
+  }
+
+  return parts.join(custom === undefined ? "" : `${custom}\n\n`);
+};
+
 export const sandboxDockerfile = async (path: string | undefined, home: string | undefined) => {
   const custom = await userDockerfile(path, home);
-  const text = await readFile(imageAsset("Dockerfile"), "utf8");
+  const staticPath = imageAsset("Dockerfile");
+  const text = await readFile(staticPath, "utf8");
 
-  return text.replace(USER_STEPS, () => (custom === undefined ? "" : `${custom}\n\n`));
+  return withUserSteps({ path: staticPath, text }, custom);
 };

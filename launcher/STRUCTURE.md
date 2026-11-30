@@ -192,7 +192,7 @@ image/bash-env.sh              the missing-command hint, and the no-root hint fo
 image/forwarder.mjs            the services forwarder kept in the image: each service port on 127.0.0.1 and ::1 to the services alias, its result in a status file
 image/sandbox-image.ts         ensureSandboxImage under the build lock: reuse by tag or build, record, prune; build leftovers
 image/build.ts                 the build inputs (context files, build args, content tag) and the build with its unpublished-pi hint
-image/dockerfile.ts            the static Dockerfile with the image.dockerfile lines spliced at its marker
+image/dockerfile.ts            the static Dockerfile with the image.dockerfile lines spliced at its marker, refused without the marker
 image/context.ts               build contexts under <state>/build/, built with the install label and the build proxy
 image/trust.ts                 one CA per file in extra-ca/ and proxy-ca/, the JDK net.properties lines
 image/trust-jdk.sh             the trust script kept in the image: imports the sandbox CAs into every JDK's cacerts (or the JDKs given) and points its net.properties at the proxy

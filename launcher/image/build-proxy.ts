@@ -10,14 +10,17 @@ interface BuildProxy {
 const LOOPBACK_HOSTS = ["127.0.0.1", "localhost", "::1"];
 
 const CREDENTIALS_HINT =
-  "the parent proxy needs credentials, which an image build cannot use without writing them into the image, so the build ran without it; build once on a network whose proxy needs no credentials, and later launches reuse that image until pi, pinata, the CAs or the image keys change";
+  "the parent proxy needs credentials, which an image build cannot use without writing them into the image, so the build ran without it; build once on a network whose proxy needs no credentials, and later launches reuse that image until pi, pinata's image files, the CAs or the image keys change";
 
 const rethrown = (error: unknown): never => {
   throw error;
 };
 
 const credentialsHinted = (error: unknown): never => {
-  throw new LauncherError(errorMessage(error), CREDENTIALS_HINT);
+  const ownHint = error instanceof LauncherError ? error.hint : undefined;
+  const hint = ownHint === undefined ? CREDENTIALS_HINT : `${ownHint}; ${CREDENTIALS_HINT}`;
+
+  throw new LauncherError(errorMessage(error), hint);
 };
 
 const urlHost = (host: string) => {

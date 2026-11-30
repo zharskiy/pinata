@@ -96,14 +96,13 @@ describe("pi launch wiring", () => {
       backend: () => fake.backend,
       env: { HTTPS_PROXY: "http://corp:p%40ss@proxy.example.test:8080" },
     });
-    const withoutProxy = Object.fromEntries(
-      Object.entries(harness.deps.env).filter(([name]) => name !== "HTTPS_PROXY"),
-    );
 
-    expect(await run([], { ...harness.deps, env: withoutProxy })).toBe(0);
     expect(await run([], harness.deps)).toBe(0);
-    expect(harness.proxyInputs.at(-1)?.parentAuth).toBe("corp:p@ss");
-    expect(harness.proxyInputs.at(-1)?.parentEnv.HTTPS_PROXY).toBe("http://proxy.example.test:8080");
+
+    expect(harness.proxyInputs.map((input) => input.parentAuth)).toEqual(["corp:p@ss"]);
+    expect(harness.proxyInputs.map((input) => input.parentEnv.HTTPS_PROXY)).toEqual([
+      "http://proxy.example.test:8080",
+    ]);
 
     await expectNoLeak(fake, renderDirOf(harness), ["p@ss", "p%40ss"]);
   });

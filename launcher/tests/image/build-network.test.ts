@@ -160,6 +160,60 @@ describe("image build network", () => {
     await expect(failure.catch((error: LauncherError) => error.hint)).resolves.not.toMatch(/hunter2/);
   });
 
+  it("keeps the hint a failed build already carries behind a credentialed proxy and adds the credentials hint after it", async () => {
+    const recording = recordingBackend();
+    const certificateHint = "a proxy or CA on this network signs the downloads; set tls.extraCa to its CA";
+    const backend = {
+      ...recording.backend,
+      buildImage: async () =>
+        Promise.reject(new LauncherError("engine: curl: (60) SSL certificate problem", certificateHint)),
+    };
+    const failure = await ensureSandboxImage({
+      backend,
+      config: sandboxConfig(),
+      piVersion: "1.5.0",
+      stateDir: await tempDir(),
+      env: { HTTPS_PROXY: "http://dev:hunter2@proxy.corp.example:8080" },
+    }).then(
+      () => undefined,
+      (error: LauncherError) => error,
+    );
+    const hints = failure?.hint?.split("; the parent proxy needs credentials") ?? [];
+
+    expect(failure?.message).toBe("engine: curl: (60) SSL certificate problem");
+    expect(hints).toHaveLength(2);
+    expect(hints[0]).toBe(certificateHint);
+    expect(failure?.hint).toMatch(
+      /so the build ran without it; build once on a network whose proxy needs no credentials/,
+    );
+    expect(`${failure?.message} ${failure?.hint}`).not.toMatch(/hunter2|dev:/);
+  });
+
+  it("keeps the unpublished pi hint behind a credentialed proxy, the credentials hint after it", async () => {
+    const recording = recordingBackend();
+    const backend = {
+      ...recording.backend,
+      buildImage: async () =>
+        Promise.reject(
+          new LauncherError("engine: No matching version found for @earendil-works/pi-coding-agent@1.5.0."),
+        ),
+    };
+    const failure = await ensureSandboxImage({
+      backend,
+      config: sandboxConfig(),
+      piVersion: "1.5.0",
+      stateDir: await tempDir(),
+      env: { HTTPS_PROXY: "http://dev:hunter2@proxy.corp.example:8080" },
+    }).then(
+      () => undefined,
+      (error: LauncherError) => error,
+    );
+
+    expect(failure?.hint).toMatch(
+      /^the host pi is version 1\.5\.0, which the npm registry does not have; install a published pi on the host; the parent proxy needs credentials, /,
+    );
+  });
+
   it("reuses the image behind a credentialed proxy without building", async () => {
     const recording = recordingBackend();
     const stateDir = await tempDir();

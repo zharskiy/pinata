@@ -81,6 +81,22 @@ describe("ensureSandboxImage", () => {
     expect(await recordedImage(input.stateDir)).toEqual({ tag: changed.reference, id: changed.id });
   });
 
+  it("rebuilds when the recorded image is gone from the engine", async () => {
+    const fake = createFakeBackend();
+    const { input, asked } = await inputOf(fake);
+    const first = await ensureSandboxImage(input);
+
+    fake.localImages.clear();
+
+    const again = await ensureSandboxImage(input);
+
+    expect(asked).toEqual(["preparing", "preparing"]);
+    expect(fake.builds).toHaveLength(2);
+    expect(again.reference).toBe(first.reference);
+    expect(again.id).not.toBe(first.id);
+    expect(await recordedImage(input.stateDir)).toEqual({ tag: again.reference, id: again.id });
+  });
+
   it("keeps the last image current when a build fails", async () => {
     const fake = createFakeBackend();
     const { input } = await inputOf(fake);

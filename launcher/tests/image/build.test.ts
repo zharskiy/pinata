@@ -1,6 +1,7 @@
-import { readdir } from "node:fs/promises";
+import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { type BuildOptions, installIdOf } from "../../backend/index.ts";
 import type { SandboxConfig } from "../../config/index.ts";
 import { buildSandboxImage, sandboxInputs } from "../../image/build.ts";
 import { LauncherError } from "../../shared/index.ts";
@@ -158,15 +159,46 @@ describe("buildSandboxImage", () => {
     const fake = createFakeBackend();
     const stateDir = await tempDir("build-state");
     const inputs = await inputsWith({ packages: ["jq"] });
-    const image = await buildSandboxImage(
-      { backend: fake.backend, config: sandboxConfig(), stateDir },
-      inputs,
-    );
+    const image = await buildSandboxImage({ backend: fake.backend, stateDir }, inputs);
 
     expect(image).toEqual({ id: "sha256:image-built-1", digest: "sha256:built-1" });
     expect(fake.builds.map((build) => [build.tag, build.args])).toEqual([[inputs.tag, inputs.args]]);
     expect(fake.builds[0]?.files).toEqual(inputs.files);
-    expect(fake.builds[0]?.labels).toEqual({ "pinata.install": expect.stringMatching(/^[0-9a-f]{12}$/) });
+    expect(fake.builds[0]?.labels).toEqual({ "pinata.install": installIdOf(stateDir) });
+  });
+
+  it("gives the context the CA folders the Dockerfile copies, empty when there is no CA", async () => {
+    const fake = createFakeBackend();
+    const caFolders: Array<Array<{ name: string; folder: boolean; entries: string[] }>> = [];
+    const backend = {
+      ...fake.backend,
+      buildImage: async (contextDir: string, tag: string, options?: BuildOptions) => {
+        const listed = await Promise.all(
+          ["extra-ca", "proxy-ca"].map(async (name) => {
+            const path = join(contextDir, name);
+            const folder = await stat(path).then(
+              (found) => found.isDirectory(),
+              () => false,
+            );
+
+            return { name, folder, entries: folder ? await readdir(path) : [] };
+          }),
+        );
+
+        caFolders.push(listed);
+
+        return fake.backend.buildImage(contextDir, tag, options);
+      },
+    };
+
+    await buildSandboxImage({ backend, stateDir: await tempDir("build-state") }, await inputsWith());
+
+    expect(caFolders).toEqual([
+      [
+        { name: "extra-ca", folder: true, entries: [] },
+        { name: "proxy-ca", folder: true, entries: [] },
+      ],
+    ]);
   });
 
   it("hints that the host pi is not published when npm has no such pi version", async () => {
@@ -182,7 +214,7 @@ describe("buildSandboxImage", () => {
     };
     const inputs = await sandboxInputs({ config: sandboxConfig(), piVersion: "9.9.9-dev" });
     const failure = await failureOf(
-      buildSandboxImage({ backend, config: sandboxConfig(), stateDir: await tempDir("build-state") }, inputs),
+      buildSandboxImage({ backend, stateDir: await tempDir("build-state") }, inputs),
     );
 
     expect(failure?.message).toBe(npmFailure);
@@ -201,10 +233,7 @@ describe("buildSandboxImage", () => {
         ),
     };
     const failure = await failureOf(
-      buildSandboxImage(
-        { backend, config: sandboxConfig(), stateDir: await tempDir("build-state") },
-        await inputsWith(),
-      ),
+      buildSandboxImage({ backend, stateDir: await tempDir("build-state") }, await inputsWith()),
     );
 
     expect(failure?.hint).toBe("own");
@@ -214,7 +243,7 @@ describe("buildSandboxImage", () => {
     const fake = createFakeBackend();
     const stateDir = await tempDir("build-state");
 
-    await buildSandboxImage({ backend: fake.backend, config: sandboxConfig(), stateDir }, await inputsWith());
+    await buildSandboxImage({ backend: fake.backend, stateDir }, await inputsWith());
 
     expect(await readdir(stateDir)).toEqual([]);
   });

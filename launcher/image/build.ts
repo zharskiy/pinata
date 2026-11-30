@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import type { SandboxConfig } from "../config/index.ts";
 import { errorMessage, LauncherError, shortHash, stableHash } from "../shared/index.ts";
-import { type BuildContextInput, buildInContext, imageAsset } from "./context.ts";
+import { type BuildContextInput, buildInContext, type ContextBuild, imageAsset } from "./context.ts";
 import { sandboxDockerfile } from "./dockerfile.ts";
 import { caFiles, JDK_NET_PROPERTIES, jdkNetProperties, TRUST_SCRIPT } from "./trust.ts";
 
@@ -13,12 +13,6 @@ interface InputsSource {
   proxyCaPem?: string;
 }
 
-export interface SandboxInputs {
-  tag: string;
-  args: Record<string, string>;
-  files: Record<string, string>;
-}
-
 const VERSION_PATTERN = /^[0-9A-Za-z][0-9A-Za-z.+-]*$/;
 
 const PI_PACKAGE = "@earendil-works/pi-coding-agent";
@@ -27,12 +21,12 @@ const TAG_PREFIX = "pinata-sandbox:";
 
 const COPIED_ASSETS = [TRUST_SCRIPT, "entrypoint.sh", "bash-env.sh", "forwarder.mjs"];
 
-const checkedVersion = (name: string, value: string) => {
-  if (!VERSION_PATTERN.test(value)) {
-    throw new LauncherError(`image: invalid ${name} version "${value}"`);
+const checkedPiVersion = (version: string) => {
+  if (!VERSION_PATTERN.test(version)) {
+    throw new LauncherError(`image: invalid pi version "${version}"`);
   }
 
-  return value;
+  return version;
 };
 
 const sortedUnique = (entries: string[] = []) => [...new Set(entries)].sort();
@@ -43,10 +37,10 @@ const assetFiles = async () => {
   return Object.fromEntries(COPIED_ASSETS.map((name, index) => [name, texts[index] ?? ""]));
 };
 
-export const sandboxInputs = async (source: InputsSource): Promise<SandboxInputs> => {
+export const sandboxInputs = async (source: InputsSource): Promise<ContextBuild> => {
   const { image } = source.config;
   const args = {
-    PI_VERSION: checkedVersion("pi", source.piVersion),
+    PI_VERSION: checkedPiVersion(source.piVersion),
     PINATA_PACKAGES: sortedUnique(image.packages).join(" "),
     PINATA_NPM_GLOBAL: sortedUnique(image.npmGlobal).join(" "),
   };
@@ -71,5 +65,5 @@ const unpublishedPi = (version: string) => (error: unknown) => {
     : error;
 };
 
-export const buildSandboxImage = (input: BuildContextInput, inputs: SandboxInputs) =>
-  buildInContext(input, inputs).catch(unpublishedPi(inputs.args.PI_VERSION));
+export const buildSandboxImage = (input: BuildContextInput, inputs: ContextBuild) =>
+  buildInContext(input, inputs, unpublishedPi(inputs.args.PI_VERSION));

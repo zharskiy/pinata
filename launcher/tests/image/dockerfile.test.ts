@@ -2,8 +2,8 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { imageAsset } from "../../image/context.ts";
-import { sandboxDockerfile } from "../../image/dockerfile.ts";
-import { GUEST_PATHS } from "../../shared/index.ts";
+import { sandboxDockerfile, withUserSteps } from "../../image/dockerfile.ts";
+import { GUEST_PATHS, LauncherError } from "../../shared/index.ts";
 import { tempDir } from "../support/temp-dir.ts";
 
 const MARKER = "# image.dockerfile";
@@ -207,5 +207,23 @@ describe("sandboxDockerfile", () => {
     expect(text.split(lines)).toHaveLength(2);
     expect(text.split(MARKER)).toHaveLength(2);
     expect(text.indexOf(lines)).toBeLessThan(text.indexOf("USER root"));
+  });
+});
+
+describe("withUserSteps", () => {
+  it("finds the marker with its following blank line exactly once in the static Dockerfile", async () => {
+    expect((await staticDockerfile()).split(`${MARKER}\n\n`)).toHaveLength(2);
+  });
+
+  it.each([
+    ["without the marker", "FROM scratch\n\nUSER root\n"],
+    ["with CRLF line ends", `FROM scratch\r\n\r\n${MARKER}\r\n\r\nUSER root\r\n`],
+    ["with the marker twice", `FROM scratch\n\n${MARKER}\n\n${MARKER}\n\nUSER root\n`],
+  ])("refuses a static Dockerfile %s, naming the file and the marker", (_, text) => {
+    const spliced = () => withUserSteps({ path: "/opt/pinata/image/Dockerfile", text }, "RUN true");
+
+    expect(spliced).toThrow(LauncherError);
+    expect(spliced).toThrow(`/opt/pinata/image/Dockerfile does not have the line "${MARKER}"`);
+    expect(spliced).toThrow(expect.objectContaining({ hint: "reinstall pinata" }));
   });
 });

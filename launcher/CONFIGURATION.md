@@ -187,9 +187,9 @@ These keys add steps to that image, after pinata's own:
 - `image.npmGlobal`: npm packages as `name@version`. URLs, paths and git sources are refused.
 - `image.dockerfile`: an absolute or `~/` path to a file of Dockerfile lines, without `FROM`. The lines run as root in `/home/pi`, after pinata's steps and the packages, and before a fixed tail that installs pinata's entrypoint, bash hint and services forwarder and switches to the `pi` user. They can call `/usr/local/lib/pinata/trust-jdk.sh` for a JDK they install. They run as root during the build, so treat the file as code you run.
 
-The image is built again when pi, pinata, these keys or the CAs change; the engine reuses the unchanged steps before the first changed one. Your `image.dockerfile` lines run again when pi's version, a CA (`tls.extraCa` or pinata's own), `image.packages`, `image.npmGlobal`, pinata's JDK trust script or its `net.properties` lines, or the lines themselves change; a pinata update that changes only its entrypoint, bash hint or services forwarder does not run them again. A `tls.extraCa` change also downloads glab and pi again, since the image trusts these CAs from its first HTTPS download. The first launch after updating to a pinata that builds the image in one piece builds it in full once.
+The image is built again when pi's version, pinata's image files (its Dockerfile, its scripts and `jdk-net.properties`), these keys or the CAs change; the engine reuses the unchanged steps before the first changed one. Your `image.dockerfile` lines run again when pi's version, a CA (`tls.extraCa` or pinata's own), `image.packages`, `image.npmGlobal`, pinata's own Dockerfile steps before them, pinata's JDK trust script or its `net.properties` lines, or the lines themselves change; a pinata update that changes only its entrypoint, bash hint or services forwarder does not run them again. A `tls.extraCa` change also downloads glab and pi again, since the image trusts these CAs from its first HTTPS download.
 
-Every image build reaches the network straight from the VM, outside the allow-list, through your [parent proxy](#parent-proxy) when one is set. Pinata starts the build, not the agent.
+Every image build reaches the network straight from the VM, outside the allow-list, through your parent proxy when one is set, except a parent proxy that needs credentials, which the build does not use (see [Parent proxy](#parent-proxy)). Pinata starts the build, not the agent.
 
 ## Build output and caches
 
@@ -614,7 +614,7 @@ Pinata's proxy forwards through your company proxy when the shell that runs `pi`
 - Unset `HTTPS_PROXY` and `https_proxy` for `pi` to connect directly.
 - NTLM and Kerberos proxies need a local relay such as `px` or `cntlm`.
 
-Image builds use the same proxy. A proxy address on `localhost` is pointed at your Mac. A proxy URL with a user name or password is not given to builds, since it would be written into the image: the build runs without it, so only the steps the engine has cached from an earlier build succeed, such as a pinata update that changes only its own scripts. When a step needs the network the build fails with its own error and a hint. Build once on a network whose proxy needs no credentials; later launches reuse that image until pi, pinata, the CAs or the image keys change.
+Image builds use the same proxy. A proxy address on `localhost` is pointed at your Mac. A proxy URL with a user name or password is not given to builds, since it would be written into the image: the build runs without it, so only the steps the engine has cached from an earlier build succeed, such as a pinata update that changes only its own scripts. When a step needs the network the build fails with its own error and a hint. Build once on a network whose proxy needs no credentials; later launches reuse that image until pi, pinata's image files, the CAs or the image keys change.
 
 ### Extra CA certificates
 
