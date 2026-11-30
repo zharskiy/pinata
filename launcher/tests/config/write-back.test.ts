@@ -16,7 +16,7 @@ const effective = (writeBack: UserConfig["writeBack"]) =>
 describe("the writeBack key", () => {
   it("writes back exactly the built-in list when the config sets nothing", () => {
     expect(writeBackTableOf(defaultConfig().writeBack)).toEqual(BUILT_IN_WRITE_BACK);
-    expect(Object.keys(BUILT_IN_WRITE_BACK["settings.json"] ?? {})).toHaveLength(12);
+    expect(Object.keys(BUILT_IN_WRITE_BACK["settings.json"] ?? {})).toHaveLength(13);
     expect(Object.keys(BUILT_IN_WRITE_BACK)).toEqual([
       "settings.json",
       "pi-subagents.json",
@@ -214,6 +214,7 @@ describe("writeBack value specs", () => {
     { type: "enum", values: ["a", 1, true] },
     { type: "stringList", maxItems: 3 },
     { type: "fileName" },
+    { type: "version" },
     { type: "anyOf", of: [{ type: "boolean" }, { type: "enum", values: ["header"] }] },
     { type: "json" },
   ])("accepts %j", (value) => {
@@ -223,11 +224,11 @@ describe("writeBack value specs", () => {
   it.each([
     [
       {},
-      'writeBack.add["pi-footer.json"]["k"].type must be one of string, boolean, integer, number, enum, stringList, fileName, json, anyOf',
+      'writeBack.add["pi-footer.json"]["k"].type must be one of string, boolean, integer, number, enum, stringList, fileName, version, json, anyOf',
     ],
     [
       { type: "regex", pattern: ".*" },
-      'writeBack.add["pi-footer.json"]["k"].type must be one of string, boolean, integer, number, enum, stringList, fileName, json, anyOf',
+      'writeBack.add["pi-footer.json"]["k"].type must be one of string, boolean, integer, number, enum, stringList, fileName, version, json, anyOf',
     ],
     [{ type: "string", pattern: ".*" }, 'writeBack.add["pi-footer.json"]["k"].pattern is not a known key'],
     [
@@ -251,7 +252,7 @@ describe("writeBack value specs", () => {
     [{ type: "anyOf", of: [] }, 'writeBack.add["pi-footer.json"]["k"].of must not be empty'],
     [
       { type: "anyOf", of: [{ type: "nope" }] },
-      'writeBack.add["pi-footer.json"]["k"].of[0].type must be one of string, boolean, integer, number, enum, stringList, fileName, json, anyOf',
+      'writeBack.add["pi-footer.json"]["k"].of[0].type must be one of string, boolean, integer, number, enum, stringList, fileName, version, json, anyOf',
     ],
     ["json", 'writeBack.add["pi-footer.json"]["k"] must be an object'],
   ])("refuses %j", (value, message) => {

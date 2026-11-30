@@ -358,6 +358,7 @@ const VALUE_SPECS: Record<Exclude<ValueType, "anyOf">, ObjectSpec> = {
   ),
   stringList: typed({ maxItems: { type: "number", minimum: 1, integer: true } }),
   fileName: typed({}),
+  version: typed({}),
   json: typed({}),
 };
 

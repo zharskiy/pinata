@@ -225,7 +225,7 @@ describe("pinata config", () => {
 
     expect(closing.slice(0, 2)).toEqual([
       `${harness.userConfigFile} sets workspaceRoot, writeBack.add, writeBack.exclude; every other key has its default value.`,
-      "  Written back:  settings.json: defaultProvider, defaultModel, defaultThinkingLevel, enabledModels, hideThinkingBlock, quietStartup, collapseChangelog, doubleEscapeAction, treeFilterMode, steeringMode, followUpMode",
+      "  Written back:  settings.json: defaultProvider, defaultModel, defaultThinkingLevel, enabledModels, hideThinkingBlock, quietStartup, collapseChangelog, lastChangelogVersion, doubleEscapeAction, treeFilterMode, steeringMode, followUpMode",
     ]);
     expect(closing.slice(-2)).toEqual(["                 pi-footer.json: layout (from the config)", ""]);
   });

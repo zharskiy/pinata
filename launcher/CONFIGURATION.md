@@ -404,7 +404,7 @@ The `file cache` line of `pinata doctor`, there also when the sandbox does not s
 
 When pi inside changes a setting on the list, pinata copies the change to your Mac when pi exits (see [Some settings come back to your Mac](README.md#what-is-different-inside-the-sandbox)). By default the list is:
 
-- `settings.json`: `defaultProvider`, `defaultModel`, `defaultThinkingLevel`, `enabledModels`, `theme`, `hideThinkingBlock`, `quietStartup`, `collapseChangelog`, `doubleEscapeAction`, `treeFilterMode`, `steeringMode`, `followUpMode`, each with a check of its value.
+- `settings.json`: `defaultProvider`, `defaultModel`, `defaultThinkingLevel`, `enabledModels`, `theme`, `hideThinkingBlock`, `quietStartup`, `collapseChangelog`, `lastChangelogVersion`, `doubleEscapeAction`, `treeFilterMode`, `steeringMode`, `followUpMode`, each with a check of its value.
 - `pi-subagents.json`, `pi-style.json`, `pi-notifications.json`, `pi-session-limits.json`: the top-level keys their extensions read, any JSON value.
 - `pi-prune.json`: `days`, only one of `0` (off), `7`, `30`, `60`, `90`, `180` and `365`, the choices of `/prune`. The same `days` drives pinata's daily prune of the host sessions ([architecture](ARCHITECTURE.md#lifecycle-and-sweep)); `0` turns it off.
 - `pi-update-notice.json`: `changelogSeen`, a string of at most 512 characters, the id of the last team changelog shown ([Update](#update)).
@@ -432,7 +432,7 @@ When pi inside changes a setting on the list, pinata copies the change to your M
 - `add` names keys, per file, with the check a value must pass. A built-in key gets your check instead of its own, for example when pi adds a value the built-in list does not know yet. A new `pi-<name>.json` file is copied whole from your Mac into the sandbox at each launch, like the built-in ones, and its listed keys come back. Every key in that file is readable inside the sandbox, not only the ones you list, so do not add a file that holds secrets. Once you take the file out of `add`, the next launch removes its copy from the sandbox.
 - A key both excluded and added is an error.
 
-The checks are `string` (optional `maxLength`, at most 512), `boolean`, `integer` and `number` (optional `min`, `max`), `enum` (`values`, a list of strings, numbers or booleans), `stringList` (optional `maxItems`), `fileName` (a plain file name, as for `theme`), `anyOf` (`of`, a list of checks, nested at most 4 levels deep) and `json` (any value). A value that fails its check is not copied and a line says so. There is no regular expression check.
+The checks are `string` (optional `maxLength`, at most 512), `boolean`, `integer` and `number` (optional `min`, `max`), `enum` (`values`, a list of strings, numbers or booleans), `stringList` (optional `maxItems`), `fileName` (a plain file name, as for `theme`), `version` (a version such as `1.7.0` or `1.7.0-beta.1`, as for `lastChangelogVersion`), `anyOf` (`of`, a list of checks, nested at most 4 levels deep) and `json` (any value). A value that fails its check is not copied and a line says so. There is no regular expression check.
 
 Some things no config can add, since your Mac would run or trust them:
 
