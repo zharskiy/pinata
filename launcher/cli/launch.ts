@@ -393,7 +393,6 @@ const prepareContainer = async (
       backend,
       spec: built,
       afterCreate: (created) => probeSessionsShare(backend, created, sessions),
-      pinnedImage: context.effective.config.image.reference !== undefined,
     }),
   );
 

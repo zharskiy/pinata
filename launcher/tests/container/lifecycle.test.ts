@@ -325,25 +325,20 @@ describe("volumes the sandbox writes", () => {
 
   it("keeps the hint of the failed step when the container exited during startup", async () => {
     const fake = createFakeBackend();
-    const failing = (pinnedImage: boolean) =>
-      startLaunchContainer({
-        backend: fake.backend,
-        spec: cachedSpec(),
-        afterCreate: async (id) => {
-          await fake.backend.stopContainer(id);
+    const failure = await startLaunchContainer({
+      backend: fake.backend,
+      spec: cachedSpec(),
+      afterCreate: async (id) => {
+        await fake.backend.stopContainer(id);
 
-          throw new LauncherError("the session dir is not shared", "the share hint");
-        },
-        pinnedImage,
-      }).catch((error: unknown) => error);
+        throw new LauncherError("the session dir is not shared", "the share hint");
+      },
+    }).catch((error: unknown) => error);
 
-    expect(await failing(false)).toMatchObject({
+    expect(failure).toMatchObject({
       message:
         "the sandbox container exited during startup, before pi could run (the session dir is not shared)",
       hint: "the share hint",
-    });
-    expect(await failing(true)).toMatchObject({
-      hint: "the share hint; the image is pinned by image.reference and may predate this pinata version",
     });
   });
 
@@ -409,12 +404,8 @@ describe("waiting for the entrypoint", () => {
     return readyExecsOf(fake)[0]?.command[2] ?? "";
   };
 
-  const runReadyScript = (script: string, entrypoint: string, marker: string, tries: number) => {
-    const local = script
-      .replaceAll(READY_MARKER, "@marker@")
-      .replaceAll(GUEST_PATHS.entrypoint, entrypoint)
-      .replaceAll("@marker@", marker)
-      .replace(/-lt \d+/, `-lt ${tries}`);
+  const runReadyScript = (script: string, marker: string, tries: number) => {
+    const local = script.replaceAll(READY_MARKER, marker).replace(/-lt \d+/, `-lt ${tries}`);
 
     return new Promise<number | null>((resolve) => {
       spawn("sh", ["-c", local]).on("close", resolve);
@@ -429,13 +420,13 @@ describe("waiting for the entrypoint", () => {
       backend: fake.backend,
       spec: specOf({ config: sandboxConfig({ mounts: { volumes: ["~/.m2/repository"] } }) }),
       afterCreate: async () => {
-        seen.push(...fake.execs.map((exec) => (exec.spec.command[2] ?? "").split(" ")[0] ?? ""));
+        seen.push(...fake.execs.map((exec) => (exec.spec.command[2] ?? "").split(/\s/)[0] ?? ""));
       },
     });
 
     const [ready] = readyExecsOf(fake);
 
-    expect(seen).toEqual(["/bin/chown", "grep"]);
+    expect(seen).toEqual(["/bin/chown", "tries=0"]);
     expect(ready?.user).toBeUndefined();
   });
 
@@ -478,11 +469,8 @@ describe("waiting for the entrypoint", () => {
   it("reports the forwarder's failure once the home is ready, and passes on an empty forwarder status", async () => {
     const script = await readyScript();
     const dir = mkdtempSync(join(tmpdir(), "pi-ready-forward-"));
-    const entrypoint = join(dir, "entrypoint");
     const marker = join(dir, "ready");
     const status = join(dir, "forward");
-
-    await writeFile(entrypoint, `#!/bin/sh\n: > "${marker}"\n`);
 
     await writeFile(marker, "");
 
@@ -490,34 +478,23 @@ describe("waiting for the entrypoint", () => {
 
     await writeFile(status, "");
 
-    expect(await runReadyScript(local, entrypoint, marker, 600)).toBe(0);
+    expect(await runReadyScript(local, marker, 600)).toBe(0);
 
     await writeFile(status, "port 5432 on ::1: listen EADDRINUSE\n");
 
-    expect(await runReadyScript(local, entrypoint, marker, 600)).toBe(4);
+    expect(await runReadyScript(local, marker, 600)).toBe(4);
 
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it("returns at once for an image whose entrypoint writes no ready marker, and waits for one that does", async () => {
+  it("waits for the ready marker", async () => {
     const script = await readyScript();
     const dir = mkdtempSync(join(tmpdir(), "pi-ready-wait-"));
     const marker = join(dir, "ready");
-    const oldEntrypoint = join(dir, "old-entrypoint");
-    const newEntrypoint = join(dir, "new-entrypoint");
 
-    await writeFile(oldEntrypoint, "#!/bin/sh\nexec sleep infinity\n");
+    expect(await runReadyScript(script, marker, 3)).toBe(3);
 
-    await writeFile(newEntrypoint, `#!/bin/sh\n: > "${marker}"\n`);
-
-    const started = Date.now();
-
-    expect(await runReadyScript(script, oldEntrypoint, marker, 600)).toBe(0);
-    expect(await runReadyScript(script, join(dir, "missing"), marker, 600)).toBe(0);
-    expect(Date.now() - started).toBeLessThan(5000);
-    expect(await runReadyScript(script, newEntrypoint, marker, 3)).toBe(3);
-
-    const waiting = runReadyScript(script, newEntrypoint, marker, 600);
+    const waiting = runReadyScript(script, marker, 600);
 
     await writeFile(marker, "");
 

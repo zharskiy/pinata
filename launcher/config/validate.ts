@@ -46,8 +46,6 @@ const VARIABLE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 const HEADER = /^[A-Za-z0-9-]+$/;
 
-const PINNED_IMAGE = /^[^@\s]+@sha256:[0-9a-f]{64}$/;
-
 const FINGERPRINT = /^([0-9A-Fa-f]:?){63}[0-9A-Fa-f]$/;
 
 const RULE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
@@ -159,11 +157,6 @@ const httpsUrl: Check = (value) =>
   URL.canParse(value) && new URL(value).protocol === "https:" ? undefined : "must be an https URL";
 
 const header: Check = (value) => (HEADER.test(value) ? undefined : "must be a header name");
-
-const pinnedImage: Check = (value) =>
-  PINNED_IMAGE.test(value)
-    ? undefined
-    : "must carry the digest it is pulled by, as name@sha256:<64 hex digits>";
 
 const fingerprint: Check = (value) =>
   FINGERPRINT.test(value) ? undefined : "must be 64 hex digits, colons optional";
@@ -758,7 +751,6 @@ const CONFIG_SPEC: ObjectSpec = {
   properties: {
     $schema: text(),
     image: shape({
-      reference: text(pinnedImage),
       packages: namedList(aptPackage),
       npmGlobal: list(npmPackage),
       dockerfile: namedText(absolutePath),

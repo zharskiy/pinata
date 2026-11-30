@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BuildOptions } from "../../backend/index.ts";
 import { ensureBuiltImage } from "../../image/build.ts";
-import { ensureSandboxImage } from "../../image/index.ts";
 import { createFakeBackend } from "../support/fake-backend.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
 import { tempDir as sharedTempDir } from "../support/temp-dir.ts";
@@ -135,26 +134,7 @@ describe("image build network", () => {
     await expect(failure).rejects.toThrow(/parent proxy needs credentials/);
     await expect(failure).rejects.not.toThrow(/hunter2/);
     await expect(failure).rejects.toMatchObject({
-      hint: "build on a network that needs no proxy credentials; a prebuilt image (image.reference) avoids the build only when image.packages, image.npmGlobal and image.dockerfile are unset",
+      hint: "build on a network that needs no proxy credentials; later launches reuse that image until pi, pinata or the image keys change",
     });
-  });
-
-  it("never refuses for credentials when the image is pinned and pulled", async () => {
-    const reference = "ghcr.io/zharskiy/pinata:0.4.0";
-    const fake = createFakeBackend({ registry: { [reference]: "sha256:pinned" } });
-    const base = sandboxConfig();
-    const config = { ...base, image: { reference: `${reference}@sha256:pinned` } };
-    const result = await ensureSandboxImage({
-      backend: fake.backend,
-      config,
-      stateDir: await tempDir(),
-      versions: async () => versions,
-      env: { HTTPS_PROXY: "http://dev:hunter2@proxy.corp.example:8080" },
-    });
-
-    expect(result.digest).toBe("sha256:pinned");
-    expect(fake.builds.map((build) => [build.tag, build.args])).toEqual([
-      [expect.stringMatching(/^pinata-layer:/), {}],
-    ]);
   });
 });

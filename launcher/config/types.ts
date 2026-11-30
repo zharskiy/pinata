@@ -41,7 +41,6 @@ interface EgressConfig {
 }
 
 interface ImageConfig {
-  reference?: string;
   packages?: string[];
   npmGlobal?: string[];
   dockerfile?: string;

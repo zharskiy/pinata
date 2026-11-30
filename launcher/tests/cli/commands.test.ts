@@ -174,20 +174,6 @@ describe("pinata status", () => {
       "",
     ]);
   });
-
-  it("shows a pinned image by its name and the digest its reference carries", async () => {
-    const fake = createFakeBackend();
-    const down = { ...fake.backend, detect: async () => ({ available: false, reason: "socket missing" }) };
-    const harness = await createHarness({ backend: () => down });
-    const digest = `sha256:${"b".repeat(64)}`;
-
-    await harness.writeJson(harness.userConfigFile, {
-      image: { reference: `registry.example.test/pi:1@${digest}` },
-    });
-
-    expect(await runPinata(["status"], harness.deps)).toBe(0);
-    expect(harness.stdout()).toContain(`  Image:     registry.example.test/pi:1 ${digest}\n`);
-  });
 });
 
 describe("pinata config", () => {
@@ -207,7 +193,6 @@ describe("pinata config", () => {
       "",
       `${harness.userConfigFile} sets sessions.host, workspaceRoot; every other key has its default value.`,
     ]);
-    expect(JSON.parse(json).image.reference).toBeUndefined();
   });
 
   it("lists the effective write-back keys of each file with their source", async () => {
@@ -346,7 +331,7 @@ describe("the sweep", () => {
     fake.addContainer({ name: "running", labels: {}, state: "running", image: used.id });
 
     await harness.writeJson(stateLayout(harness.stateDir).imageRecord, {
-      base: { id: current.id, digest: current.digest, inputsHash: "pinned" },
+      base: { id: current.id, digest: current.digest, inputsHash: "current" },
     });
 
     expect(await sweepNow(harness.deps)).toBe(0);

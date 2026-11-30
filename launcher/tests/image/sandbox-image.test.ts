@@ -72,7 +72,7 @@ describe("ensureSandboxImage", () => {
     expect(asked.filter((step) => step === "waiting")).toEqual(["waiting"]);
   });
 
-  it("announces nothing when the recorded build is reused or the pinned image is already local", async () => {
+  it("announces nothing when the recorded build is reused", async () => {
     const fake = createFakeBackend();
     const { input, asked } = await inputOf(fake);
 
@@ -84,36 +84,6 @@ describe("ensureSandboxImage", () => {
 
     expect(asked).toEqual(["versions"]);
     expect(fake.builds).toHaveLength(2);
-
-    const reference = "ghcr.io/zharskiy/pinata:0.4.0";
-    const registry = createFakeBackend({ registry: { [reference]: "sha256:pinned" } });
-    const pinned = await inputOf(registry, {
-      config: sandboxConfig({ image: { reference: `${reference}@sha256:pinned` } }),
-    });
-
-    await ensureSandboxImage(pinned.input);
-
-    pinned.asked.length = 0;
-
-    await ensureSandboxImage(pinned.input);
-
-    expect(pinned.asked).toEqual([]);
-  });
-
-  it("pulls a pinned image without resolving versions and builds the trust layer on it", async () => {
-    const reference = "ghcr.io/zharskiy/pinata:0.4.0";
-    const fake = createFakeBackend({ registry: { [reference]: "sha256:pinned" } });
-    const { input, asked } = await inputOf(fake, {
-      config: sandboxConfig({ image: { reference: `${reference}@sha256:pinned` } }),
-    });
-
-    expect(await ensureSandboxImage(input)).toEqual({
-      reference,
-      digest: "sha256:pinned",
-      id: "sha256:image-built-1",
-    });
-    expect(asked).toEqual(["preparing"]);
-    expect(fake.builds.map((build) => build.tag)).toEqual([expect.stringMatching(/^pinata-layer:/)]);
   });
 
   it("puts the trust bundle into the build only when extra CAs are configured", async () => {

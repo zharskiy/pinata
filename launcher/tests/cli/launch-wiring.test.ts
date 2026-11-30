@@ -12,8 +12,6 @@ import { createFakeBackend, createHarness, isPiSession, renderDirOf } from "./ha
 
 const REAL_KEY = "real-secret-value-1234567890";
 
-const PINNED = `sha256:${"a".repeat(64)}`;
-
 const denial = (host: string, port: number, rule = "egress.allow", reason = "not allowed"): DenialRecord => ({
   time: 1_700_000_000_500,
   host,
@@ -67,7 +65,7 @@ describe("pi launch wiring", () => {
   });
 
   it("hands env secrets to the proxy, not to the container", async () => {
-    const fake = createFakeBackend({ registry: { "registry.example.test/pinata:1": PINNED } });
+    const fake = createFakeBackend();
     const harness = await createHarness({
       backend: () => fake.backend,
       env: { CORP_TOKEN: REAL_KEY },
@@ -84,7 +82,6 @@ describe("pi launch wiring", () => {
           },
         ],
       },
-      image: { reference: `registry.example.test/pinata:1@${PINNED}` },
     });
 
     expect(await run([], harness.deps)).toBe(0);
@@ -94,22 +91,19 @@ describe("pi launch wiring", () => {
   });
 
   it("hands the env parent proxy's credentials to the proxy input and its address without them", async () => {
-    const fake = createFakeBackend({ registry: { "registry.example.test/pinata:1": PINNED } });
+    const fake = createFakeBackend();
     const harness = await createHarness({
       backend: () => fake.backend,
       env: { HTTPS_PROXY: "http://corp:p%40ss@proxy.example.test:8080" },
     });
+    const withoutProxy = Object.fromEntries(
+      Object.entries(harness.deps.env).filter(([name]) => name !== "HTTPS_PROXY"),
+    );
 
-    await harness.writeJson(harness.userConfigFile, {
-      image: { reference: `registry.example.test/pinata:1@${PINNED}` },
-    });
-
+    expect(await run([], { ...harness.deps, env: withoutProxy })).toBe(0);
     expect(await run([], harness.deps)).toBe(0);
-
-    expect(harness.proxyInputs.map((input) => input.parentAuth)).toEqual(["corp:p@ss"]);
-    expect(harness.proxyInputs.map((input) => input.parentEnv.HTTPS_PROXY)).toEqual([
-      "http://proxy.example.test:8080",
-    ]);
+    expect(harness.proxyInputs.at(-1)?.parentAuth).toBe("corp:p@ss");
+    expect(harness.proxyInputs.at(-1)?.parentEnv.HTTPS_PROXY).toBe("http://proxy.example.test:8080");
 
     await expectNoLeak(fake, renderDirOf(harness), ["p@ss", "p%40ss"]);
   });

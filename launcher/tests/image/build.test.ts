@@ -2,7 +2,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { BASE_TAG, ensureBuiltImage, prepareBuildContext, pullPinnedImage } from "../../image/build.ts";
+import { BASE_TAG, ensureBuiltImage, prepareBuildContext } from "../../image/build.ts";
 import { recordedImage } from "../../image/index.ts";
 import { LauncherError } from "../../shared/index.ts";
 import { createFakeBackend } from "../support/fake-backend.ts";
@@ -127,33 +127,7 @@ describe("prepareBuildContext", () => {
 });
 
 describe("ensureBuiltImage", () => {
-  it("pullPinnedImage pulls the pinned digest and never builds", async () => {
-    const reference = "ghcr.io/zharskiy/pinata:0.4.0";
-    const fake = createFakeBackend({ registry: { [reference]: "sha256:pinned" } });
-    const config = sandboxConfig({ image: { reference: `${reference}@sha256:pinned` } });
-    const result = await pullPinnedImage(
-      { backend: fake.backend, config, stateDir: await tempDir() },
-      reference,
-      "sha256:pinned",
-    );
-
-    expect(result).toEqual({ reference, digest: "sha256:pinned", id: "sha256:image-pinned", built: false });
-    expect(fake.pulls).toEqual([reference]);
-    expect(fake.builds).toEqual([]);
-  });
-
-  it("refuses a pull whose digest is not the pinned one", async () => {
-    const reference = "ghcr.io/zharskiy/pinata:0.4.0";
-    const fake = createFakeBackend();
-    const backend = { ...fake.backend, pullImage: async () => ({ id: "sha256:x", digest: "sha256:other" }) };
-    const config = sandboxConfig({ image: { reference: `${reference}@sha256:pinned` } });
-
-    await expect(
-      pullPinnedImage({ backend, config, stateDir: await tempDir() }, reference, "sha256:pinned"),
-    ).rejects.toThrow("has digest sha256:other, expected sha256:pinned");
-  });
-
-  it("builds locally when no digest is pinned, with the pi version as a build argument, and records the digest", async () => {
+  it("builds locally, with the pi version as a build argument, and records the digest", async () => {
     const fake = createFakeBackend();
     const stateDir = await tempDir();
     const config = sandboxConfig();
@@ -305,34 +279,19 @@ describe("ensureBuiltImage", () => {
 });
 
 describe("recordedImage", () => {
-  it("returns the recorded base image only while the config asks for it", async () => {
+  it("returns the recorded base image once one is built", async () => {
     const fake = createFakeBackend();
     const stateDir = await tempDir();
     const config = sandboxConfig();
 
-    expect(await recordedImage(stateDir, config)).toBeUndefined();
+    expect(await recordedImage(stateDir)).toBeUndefined();
 
     await ensureBuiltImage({ backend: fake.backend, config, versions, stateDir });
 
-    expect(await recordedImage(stateDir, config)).toMatchObject({
+    expect(await recordedImage(stateDir)).toMatchObject({
       reference: BASE_TAG,
       digest: "sha256:built-1",
       id: "sha256:image-built-1",
     });
-    const reference = "registry.corp.example/pi:1";
-    const pinnedConfig = sandboxConfig({ image: { reference: `${reference}@sha256:pinned` } });
-
-    expect(await recordedImage(stateDir, pinnedConfig)).toBeUndefined();
-
-    const fakeRegistry = createFakeBackend({ registry: { [reference]: "sha256:pinned" } });
-
-    await pullPinnedImage(
-      { backend: fakeRegistry.backend, config: pinnedConfig, stateDir },
-      reference,
-      "sha256:pinned",
-    );
-
-    expect(await recordedImage(stateDir, pinnedConfig)).toMatchObject({ reference, digest: "sha256:pinned" });
-    expect(await recordedImage(stateDir, config)).toBeUndefined();
   });
 });

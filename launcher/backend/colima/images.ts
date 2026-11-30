@@ -91,10 +91,7 @@ const missingImage = (reference: string, after: "pull" | "build") =>
   new LauncherError(`image ${reference} is missing after ${after}`);
 
 const digestMismatch = (reference: string, actual: string, expected: string) =>
-  new LauncherError(
-    `image ${reference} has digest ${actual}, expected ${expected}`,
-    "update the digest in image.reference or publish the expected image",
-  );
+  new LauncherError(`image ${reference} has digest ${actual}, expected ${expected}`);
 
 export const createImageOperations = (client: EngineClient, runner: CommandRunner) => {
   const inspect = async (reference: string) => {

@@ -143,7 +143,7 @@ workspace/git/layout.ts        the nearest folder with a .git entry, and the git
 backend/index.ts               public surface
 backend/types.ts               the Backend contract with its VM
 backend/labels.ts              every pinata.* label key, the container roles and isSession
-backend/image-reference.ts     image reference parsing, and the name and digest of a pinned reference
+backend/image-reference.ts     image reference parsing: repository, tag, a reference pinned to a digest
 backend/install.ts             the install id, the install's network and relay names, and the services alias
 backend/exec-capture.ts        a non-tty exec with collected output
 backend/vm-size.ts             the VM size against the vm config: what differs, a disk below the current one, the size text
@@ -190,8 +190,8 @@ image/Dockerfile               the sandbox image
 image/entrypoint.sh            the wait for the volume hand-over, render links (~/.agents/skills included), the read-only auth.json copy, the Maven settings link, the services forwarder started and awaited, the ready marker, idle; links and copies placed through a temporary name and a rename (a link built under its own name in a temporary folder and moved into the parent, so it replaces a link to a folder; only a real folder removed first, and the removal and rename repeated up to 10 times when a container starting at once removed the link), so containers starting at once share the pi folder safely
 image/bash-env.sh              the missing-command hint, and the no-root hint for sudo, doas and systemctl
 image/forwarder.mjs            the services forwarder kept in the image: each service port on 127.0.0.1 and ::1 to the services alias, its result in a status file
-image/sandbox-image.ts         ensureSandboxImage under the build lock: pull or build, then the layer; build leftovers
-image/build.ts                 the base image build (Dockerfile and extra CAs in its context) and pinned pull
+image/sandbox-image.ts         ensureSandboxImage under the build lock: the base, then the layer; build leftovers
+image/build.ts                 the base image build (Dockerfile and extra CAs in its context)
 image/context.ts               build contexts under <state>/build/
 image/layer.ts                 the always-built image layer: the sandbox CAs, the entrypoint, bash hint and forwarder, the user's packages and Dockerfile, the JDK trust step; tagged by the hash of its context
 image/trust.ts                 the layer's trust inputs: one CA per file, the JDK net.properties lines, the image paths

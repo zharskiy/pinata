@@ -6,7 +6,6 @@ export interface LaunchContainerInput {
   backend: Backend;
   spec: LauncherContainerSpec;
   afterCreate?: (id: string) => Promise<void>;
-  pinnedImage?: boolean;
 }
 
 export interface LaunchContainer {
@@ -85,7 +84,6 @@ const READY_TIMED_OUT = 3;
 const FORWARD_FAILED = 4;
 
 const READY_SCRIPT = [
-  `grep -qF ${GUEST_PATHS.ready} ${GUEST_PATHS.entrypoint} 2>/dev/null || exit 0`,
   "tries=0",
   `while [ ! -e ${GUEST_PATHS.ready} ]; do`,
   `  [ "$tries" -lt ${READY_TRIES} ] || exit ${READY_TIMED_OUT}`,
@@ -100,8 +98,6 @@ const READY_EXEC_TIMEOUT_MS = (READY_TRIES / 10 + 30) * 1000;
 const HANDOVER_HINT = "run pinata doctor, and check the targets in mounts.volumes";
 
 const STARTUP_HINT = "run pinata doctor";
-
-const PINNED_IMAGE_HINT = "the image is pinned by image.reference and may predate this pinata version";
 
 const handOverVolumes = async (backend: Backend, id: string, spec: LauncherContainerSpec) => {
   if (spec.ownedPaths.length === 0) {
@@ -160,11 +156,8 @@ const isStillRunning = (backend: Backend, id: string) =>
     () => true,
   );
 
-const startupHint = (error: unknown, pinnedImage: boolean) => {
-  const hint = error instanceof LauncherError && error.hint !== undefined ? error.hint : STARTUP_HINT;
-
-  return pinnedImage ? `${hint}; ${PINNED_IMAGE_HINT}` : hint;
-};
+const startupHint = (error: unknown) =>
+  error instanceof LauncherError && error.hint !== undefined ? error.hint : STARTUP_HINT;
 
 const settleStartup = async (input: LaunchContainerInput, id: string, spec: LauncherContainerSpec) => {
   try {
@@ -180,7 +173,7 @@ const settleStartup = async (input: LaunchContainerInput, id: string, spec: Laun
 
     throw new LauncherError(
       `the sandbox container exited during startup, before pi could run (${errorMessage(error)})`,
-      startupHint(error, input.pinnedImage === true),
+      startupHint(error),
     );
   }
 };

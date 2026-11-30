@@ -42,7 +42,7 @@ const MINUTES_SHOWN_BELOW_MS = 2 * HOUR_MS;
 
 const HOURS_SHOWN_BELOW_MS = 2 * DAY_MS;
 
-const checkHostPi = async (deps: CliDeps, context: LaunchContext, job: HostPi | undefined) => {
+const checkHostPi = async (deps: CliDeps, job: HostPi | undefined) => {
   if (job === undefined) {
     const missing = missingPi(deps);
 
@@ -58,12 +58,7 @@ const checkHostPi = async (deps: CliDeps, context: LaunchContext, job: HostPi | 
     );
   }
 
-  const image =
-    context.effective.config.image.reference === undefined
-      ? "the sandbox runs the same version"
-      : "the sandbox image is pinned by image.reference";
-
-  return passed(`${job.version} at ${job.location}; ${image}`);
+  return passed(`${job.version} at ${job.location}; the sandbox runs the same version`);
 };
 
 const checkProviderHosts = async (deps: CliDeps, context: LaunchContext, pi: HostPi | undefined) => {
@@ -233,7 +228,7 @@ export const hostChecks = async (deps: CliDeps, context: LaunchContext): Promise
   const [files, pi] = await Promise.all([readHostPiFiles(hostAgentDirOf(deps)), resolveJobPi(deps)]);
   const [checks, signIns] = await Promise.all([
     Promise.all([
-      named("pi", "host", checkHostPi(deps, context, pi)),
+      named("pi", "host", checkHostPi(deps, pi)),
       named("provider hosts", "host", checkProviderHosts(deps, context, pi)),
       named("parent proxy", "network", checkParentProxy(deps)),
       named("sessions", "host", checkSessions(deps, context, files)),

@@ -1,6 +1,6 @@
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { type Backend, pinnedImageOf } from "../backend/index.ts";
+import type { Backend } from "../backend/index.ts";
 import type { SandboxConfig } from "../config/index.ts";
 import { errorMessage, LauncherError, stableHash } from "../shared/index.ts";
 import { buildInContext, imageAsset, reusableImage } from "./context.ts";
@@ -10,15 +10,12 @@ export interface ImageVersions {
   pi: string;
 }
 
-export interface PullImageInput {
+export interface EnsureImageInput {
   backend: Backend;
   config: SandboxConfig;
   stateDir: string;
   preparing?: () => void;
   progress?: (step: string) => void;
-}
-
-export interface EnsureImageInput extends PullImageInput {
   versions: ImageVersions;
   trustPem?: string;
   env?: Record<string, string | undefined>;
@@ -41,8 +38,6 @@ export const BASE_TAG = "pinata-base:local";
 const DOCKERFILE = "Dockerfile";
 
 const TRUST_FILE = "trust.pem";
-
-const PINNED = "pinned";
 
 const checkedVersion = (name: string, value: string) => {
   if (!VERSION_PATTERN.test(value)) {
@@ -72,12 +67,10 @@ const inputsHash = async (input: EnsureImageInput) => {
   return stableHash({ pi: input.versions.pi, assets: [dockerfile] });
 };
 
-export const recordedImage = async (stateDir: string, config: SandboxConfig) => {
+export const recordedImage = async (stateDir: string) => {
   const base = await readBaseRecord(stateDir);
-  const pinned = config.image.reference === undefined ? undefined : pinnedImageOf(config.image.reference);
-  const current = pinned === undefined ? base?.inputsHash !== PINNED : base?.digest === pinned.digest;
 
-  return base === undefined || !current ? undefined : { reference: pinned?.name ?? BASE_TAG, ...base };
+  return base === undefined ? undefined : { reference: BASE_TAG, ...base };
 };
 
 const reusableBuild = (backend: Backend, base: BaseRecord | undefined, hash: string) =>
@@ -91,7 +84,7 @@ const replaceBase = async (stateDir: string, base: BaseRecord) => {
   return previous === undefined || previous.id === base.id ? {} : { replaced: previous.id };
 };
 
-const announced = <T>(input: PullImageInput, action: () => Promise<T>) => {
+const announced = <T>(input: EnsureImageInput, action: () => Promise<T>) => {
   input.preparing?.();
 
   return action();
@@ -120,32 +113,6 @@ const buildLocally = async (input: EnsureImageInput, hash: string): Promise<Buil
   const replaced = await replaceBase(input.stateDir, { id, digest, inputsHash: hash });
 
   return { reference: BASE_TAG, digest, id, built: true, ...replaced };
-};
-
-const pulledImage = async (input: PullImageInput, reference: string, pinned: string) => {
-  const local = await reusableImage(input.backend, reference, pinned);
-
-  if (local !== undefined) {
-    return local;
-  }
-
-  return announced(input, () => input.backend.pullImage(reference, pinned));
-};
-
-export const pullPinnedImage = async (
-  input: PullImageInput,
-  reference: string,
-  pinned: string,
-): Promise<BuiltImage> => {
-  const { id, digest } = await pulledImage(input, reference, pinned);
-
-  if (digest !== pinned) {
-    throw new LauncherError(`image ${reference} has digest ${digest}, expected ${pinned}`);
-  }
-
-  const replaced = await replaceBase(input.stateDir, { id, digest, inputsHash: PINNED });
-
-  return { reference, digest, id, built: false, ...replaced };
 };
 
 export const ensureBuiltImage = async (input: EnsureImageInput): Promise<BuiltImage> => {

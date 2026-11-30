@@ -91,6 +91,9 @@ const NO_ROUTE_EXIT = 1;
 
 const isRouteProbe = (command: string[]) => command.join("\0") === NO_ROUTE_PROBE.join("\0");
 
+const isReadyWait = (command: string[]) =>
+  command[0] === "sh" && command[2]?.includes(GUEST_PATHS.ready) === true;
+
 const startsWith = (command: string[], prefix: string[]) =>
   prefix.every((part, index) => command[index] === part);
 
@@ -293,6 +296,10 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
 
     if (isRouteProbe(spec.command)) {
       return NO_ROUTE_EXIT;
+    }
+
+    if (isReadyWait(spec.command)) {
+      return 0;
     }
 
     return options.guestAgentDir !== undefined &&

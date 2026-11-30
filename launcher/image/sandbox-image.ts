@@ -1,8 +1,8 @@
 import { rm } from "node:fs/promises";
-import { type Backend, pinnedImageOf } from "../backend/index.ts";
+import type { Backend } from "../backend/index.ts";
 import type { SandboxConfig } from "../config/index.ts";
 import { stateLayout, withFileLock, withFileLockIfFree } from "../shared/index.ts";
-import { type BuiltImage, ensureBuiltImage, type ImageVersions, pullPinnedImage } from "./build.ts";
+import { ensureBuiltImage, type ImageVersions } from "./build.ts";
 import { ensureLayerImage } from "./layer.ts";
 import { removeStaleImages } from "./prune.ts";
 
@@ -27,18 +27,6 @@ export interface SandboxImage {
 
 const BUILD_LOCK_TIMEOUT_MS = 60 * 60 * 1000;
 
-const baseImage = async (input: SandboxImageInput, trustPem: string | undefined): Promise<BuiltImage> => {
-  const { reference } = input.config.image;
-
-  if (reference === undefined) {
-    return ensureBuiltImage({ ...input, versions: await input.versions(), trustPem });
-  }
-
-  const pinned = pinnedImageOf(reference);
-
-  return pullPinnedImage(input, pinned.name, pinned.digest);
-};
-
 const announcedOnce = (preparing: (() => void) | undefined) => {
   const state = { announced: false };
 
@@ -56,7 +44,7 @@ const announcedOnce = (preparing: (() => void) | undefined) => {
 const preparedImage = async (input: SandboxImageInput): Promise<SandboxImage> => {
   const trustPem = input.config.tls.extraCa.length === 0 ? undefined : input.trustPem;
   const preparing = announcedOnce(input.preparing);
-  const base = await baseImage({ ...input, preparing }, trustPem);
+  const base = await ensureBuiltImage({ ...input, preparing, versions: await input.versions(), trustPem });
   const layer = await ensureLayerImage({
     backend: input.backend,
     baseImageId: base.id,
