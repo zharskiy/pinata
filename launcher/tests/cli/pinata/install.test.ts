@@ -2,6 +2,7 @@ import { lstat, mkdir, readFile, readlink, symlink, writeFile } from "node:fs/pr
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { VmInspect } from "../../../backend/index.ts";
+import { shimScript } from "../../../cli/pinata/shim.ts";
 import { launcherVersion } from "../../../cli/versions.ts";
 import { exists } from "../../support/temp-dir.ts";
 import { createPinata } from "./support.ts";
@@ -25,7 +26,7 @@ describe("pinata install", () => {
     expect(pinata.harness.stdout()).toBe(
       [
         "ok Registered pinata's extensions with pi",
-        "ok Linked pi to the sandbox (~/.local/bin/pi)",
+        "ok Made pi start in the sandbox (~/.local/bin/pi)",
         "ok Linked pinata to this checkout (~/.local/bin/pinata)",
         "ok Added ~/.local/bin to PATH and GIT_OPTIONAL_LOCKS=0 to ~/.zshrc",
         "ok Added pinata's git settings to ~/.gitconfig",
@@ -87,7 +88,10 @@ describe("pinata install", () => {
       expect(await pinata.packages()).toEqual([
         global ? `npm:@zharskiy/pinata@${await launcherVersion()}` : pinata.packageDir,
       ]);
-      expect(await readlink(pinata.shim)).toBe(join(pinata.packageDir, "launcher", "bin", bin));
+      expect(await readFile(pinata.shim, "utf8")).toBe(
+        shimScript(join(pinata.packageDir, "launcher", "bin", bin)),
+      );
+      expect((await lstat(pinata.shim)).mode & 0o111).not.toBe(0);
       expect(await readFile(zshrc, "latin1")).toBe(`${rc}\n${BLOCK(pinata.home)}`);
 
       const before = { calls: pinata.lines().length, shim: (await lstat(pinata.shim)).ino };
@@ -191,12 +195,40 @@ describe("pinata install", () => {
     await symlink(managed, pinata.shim);
 
     expect(await pinata.run("install", "--yes")).toBe(0);
-    expect(await readlink(pinata.shim)).toBe(target);
+    expect(await readFile(pinata.shim, "utf8")).toBe(shimScript(target));
 
     await writeFile(join(pinata.harness.stateDir, "salt"), "salt");
 
     expect(await pinata.run("uninstall")).toBe(0);
     expect(await readlink(pinata.shim)).toBe(managed);
+  });
+
+  it.each([
+    [
+      "an older pinata's link",
+      (shim: string) => symlink("/old/node/lib/node_modules/@zharskiy/pinata/launcher/bin/pi.js", shim),
+    ],
+    [
+      "its own script for another launcher",
+      (shim: string) => writeFile(shim, shimScript("/old/launcher/bin/pi.js")),
+    ],
+    [
+      "its own script for this launcher that is not executable",
+      (shim: string, target: string) => writeFile(shim, shimScript(target), { mode: 0o644 }),
+    ],
+  ])("replaces %s with the script for this launcher", async (_, put) => {
+    const pinata = await createPinata();
+    const target = join(pinata.packageDir, "launcher", "bin", "pi-dev.js");
+
+    await mkdir(join(pinata.shim, ".."), { recursive: true });
+
+    await put(pinata.shim, target);
+
+    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect((await lstat(pinata.shim)).isFile()).toBe(true);
+    expect((await lstat(pinata.shim)).mode & 0o111).not.toBe(0);
+    expect(await readFile(pinata.shim, "utf8")).toBe(shimScript(target));
+    expect(pinata.harness.stdout()).toContain("ok Made pi start in the sandbox (~/.local/bin/pi)\n");
   });
 
   it.each(BROKEN)("leaves an rc file with a broken marker pair alone", async (text) => {
@@ -221,8 +253,8 @@ describe("pinata install", () => {
       expect(await pinata.run(command, ...args)).toBe(1);
       expect(pinata.harness.stderr()).toBe(
         [
-          `pinata: pi is not installed on the host (no managed pi in ${agentDir} and no pi in npm's global packages), and pinata does not install it`,
-          `  hint: install pi with pi's own installer (curl -fsSL https://pi.dev/install.sh | sh) or with npm install -g @earendil-works/pi-coding-agent, then run pinata ${command} again`,
+          `pinata: pi is not installed on the host (no managed pi in ${agentDir} and no pi in the global packages of the active Node's npm), and pinata does not install it`,
+          `  hint: install pi with pi's own installer (curl -fsSL https://pi.dev/install.sh | sh) or with npm install -g @earendil-works/pi-coding-agent under the Node version you use now, then run pinata ${command} again`,
           "",
         ].join("\n"),
       );

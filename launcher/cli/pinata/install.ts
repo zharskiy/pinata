@@ -12,7 +12,14 @@ import { hostPiQuietly, isCheckout, PACKAGE, piSources, preflight, refuseBusy } 
 import { importMcpServers } from "./import-mcp.ts";
 import { raiseMaxFiles } from "./open-files.ts";
 import { setPathBlock } from "./path-block.ts";
-import { inspectPinataLink, inspectShim, installPinataLink, installShim, removePinataLink } from "./shim.ts";
+import {
+  inspectPinataLink,
+  inspectShim,
+  installPinataLink,
+  installShim,
+  piLauncherOf,
+  removePinataLink,
+} from "./shim.ts";
 
 export interface InstallFlags {
   yes?: boolean;
@@ -91,7 +98,7 @@ export const install = async (deps: CliDeps, packageDir: string, flags: InstallF
     await importMcpServers(deps, steps);
   }
 
-  await installShim(deps, steps, shim, join(packageDir, "launcher", "bin", checkout ? "pi-dev.js" : "pi.js"));
+  await installShim(deps, steps, shim, await piLauncherOf(packageDir));
 
   await linkPinata(deps, steps, packageDir, checkout);
 

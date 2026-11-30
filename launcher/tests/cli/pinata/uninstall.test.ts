@@ -58,7 +58,7 @@ describe("pinata uninstall", () => {
 
     const installed = {
       packages: await pinata.packages(),
-      shim: await readlink(pinata.shim),
+      shim: await readFile(pinata.shim, "utf8"),
       files: await read(),
     };
     const calls = pinata.lines().length;
@@ -73,7 +73,7 @@ describe("pinata uninstall", () => {
     expect(pinata.harness.stdout().slice(printed)).toBe(
       [
         "ok Removed the sandbox VM and its data",
-        "ok Removed pinata's pi link (~/.local/bin/pi)",
+        "ok Removed pinata's pi command (~/.local/bin/pi)",
         "ok Removed pinata's state",
         "",
         "The sandbox is uninstalled.",
@@ -91,7 +91,7 @@ describe("pinata uninstall", () => {
         .slice(rerun)
         .filter((line) => / (install|remove) /.test(line)),
     ).toEqual([]);
-    expect(await readlink(pinata.shim)).toBe(installed.shim);
+    expect(await readFile(pinata.shim, "utf8")).toBe(installed.shim);
     expect(await pinata.packages()).toEqual(installed.packages);
     expect(await read()).toEqual(installed.files);
   });
@@ -103,7 +103,7 @@ describe("pinata uninstall", () => {
     expect(pinata.harness.stdout()).toBe(
       [
         "ok Removed the sandbox VM and its data",
-        "ok Removed pinata's pi link (~/.local/bin/pi)",
+        "ok Removed pinata's pi command (~/.local/bin/pi)",
         "ok Removed pinata's extensions from pi",
         "ok Removed pinata's block from ~/.zshrc",
         "ok Removed pinata's state",
@@ -125,7 +125,7 @@ describe("pinata uninstall", () => {
     expect(pinata.harness.stdout()).toBe(
       [
         "ok Removed the sandbox VM and its data",
-        "ok Removed pinata's pi link (~/.local/bin/pi)",
+        "ok Removed pinata's pi command (~/.local/bin/pi)",
         "! pi is not installed, so pinata's extensions stay listed in pi's settings (~/.pi/agent/settings.json)",
         "ok Removed pinata's block from ~/.zshrc",
         "ok Removed pinata's state",
@@ -148,7 +148,7 @@ describe("pinata uninstall", () => {
     expect(pinata.harness.stdout()).toBe(
       [
         "ok Removed the sandbox VM and its data",
-        "ok Removed pinata's pi link (~/.local/bin/pi)",
+        "ok Removed pinata's pi command (~/.local/bin/pi)",
         "ok Removed pinata's state",
         "",
         "The sandbox is uninstalled.",

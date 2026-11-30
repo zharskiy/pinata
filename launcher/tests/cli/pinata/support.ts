@@ -80,6 +80,7 @@ export const createPinata = async (options: PinataOptions = {}) => {
   };
   const harness = await createHarness({
     backend: () => fake.backend,
+    piScript: false,
     ...options,
     respond: (call) => {
       const line = argvOf(call).join(" ");
