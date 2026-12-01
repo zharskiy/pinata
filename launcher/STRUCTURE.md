@@ -67,6 +67,7 @@ cli/prune-sessions.ts          the daily session prune: common/session-prune/'s 
 cli/derive.ts                  the host side of a launch: host pi files, derivation (host tools exclude the sandbox roots), the CAs the image trusts, notices
 cli/sandbox-proxy.ts           the install's proxy input and token, opened under the ground lock, and the denial summary at exit with a reason and fix per kind (also the doctor's rule hints and blocked warnings)
 cli/mcp-sign-in.ts             the launch-start MCP sign-in on the host
+cli/host-mcp-check.ts          the launch's 300 ms TCP check of each host MCP route and its reminder or dead-port notice
 cli/host-sessions.ts           host sessions for a launch: choice, preparation, sweeps, share probe
 cli/intercept.ts               pi install, uninstall, remove, mcp, every update, config, auth, help, --list-models, --export and --version run on the host
 cli/host-routes.ts             which command lines start no session: help, version, auth, config without -l, --list-models, --export
@@ -211,7 +212,8 @@ hostpi/files.ts                reads the host pi files
 hostpi/derive.ts               deriveSandboxPi: sandbox files, rules and notices
 hostpi/derive-auth.ts          auth.json entries and provider keys
 hostpi/derive-models.ts        models.json providers and models
-hostpi/derive-mcp.ts           mcp.json servers
+hostpi/derive-mcp.ts           mcp.json servers, the egress.hostMcp ones rewritten to their sandbox name with their route
+hostpi/host-mcp.ts             which egress.hostMcp names a host mcp.json server qualifies for, its sandbox url and route, and the notices for the rest
 hostpi/derive-tools.ts         the host tool derivers together
 hostpi/headers.ts              header values to placeholders and secret sources, credential-shaped values
 hostpi/rules.ts                placeholders and rules per identity
@@ -269,7 +271,8 @@ proxy/start.ts                 start, reuse and stop of the install's proxy (an 
 proxy/idle.ts                  the idle exit
 proxy/files.ts                 proxy input, live egress settings and record types
 proxy/client.ts                pinata's client to a proxy
-proxy/server.ts                the proxy server behind the preamble gate, CONNECT dispatch and the resolved-address check
+proxy/server.ts                the proxy server behind the preamble gate, CONNECT dispatch (host MCP routes before the port-80 refusal) and the resolved-address check
+proxy/host-mcp.ts              the internal HTTP server a host MCP route's tunnel is handed to: forwards to the route's loopback target with its Host, without Origin or forwarding headers, refuses upgrades and CONNECT, records a dead target as a host-mcp denial
 proxy/preamble.ts              the preamble line: the gate on the raw socket and the host-side connect that sends it
 proxy/routes.ts                /healthz and /denials
 proxy/policy.ts                CONNECT decisions and restricted addresses
@@ -308,6 +311,7 @@ shared/index.ts                public surface
 shared/errors.ts               LauncherError and error messages
 shared/command-runner.ts       the CommandRunner interface and the real runner
 shared/hash.ts                 hashes and the 12-hex short hash
+shared/host-mcp.ts             the host MCP route type, the name pattern, the sandbox host under mcp.pinata.internal, the loopback targets and the dial host
 shared/json-file.ts            JSON file reading and writing
 shared/atomic-write.ts         atomic, create-only and random-hex file writes
 shared/file-lock.ts            the lock primitives with their once-only waiting callback and abort signal, the take-only-if-free form and the form that retries every 250 ms until a skip test holds

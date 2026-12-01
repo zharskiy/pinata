@@ -12,6 +12,8 @@ export {
   withWaitingLock,
 } from "./file-lock.ts";
 export { repoHash, sha256Hex, shortHash, stableHash } from "./hash.ts";
+export type { HostMcpRoute } from "./host-mcp.ts";
+export { dialHost, HOST_MCP_NAME, HOST_MCP_TARGETS, hostMcpName } from "./host-mcp.ts";
 export type { IniSection } from "./ini.ts";
 export { iniWords, parseIni } from "./ini.ts";
 export type { JsonObject } from "./json-file.ts";

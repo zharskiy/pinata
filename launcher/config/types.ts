@@ -38,6 +38,7 @@ interface EgressConfig {
   allow: string[];
   deny: string[];
   privateHosts: string[];
+  hostMcp: string[];
 }
 
 interface ImageConfig {

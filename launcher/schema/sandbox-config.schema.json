@@ -417,6 +417,15 @@
             ]
           },
           "description": "Reachable names that may resolve to private addresses, such as a private gateway host; an entry does not make a host reachable, and IP literals and loopback are never allowed."
+        },
+        "hostMcp": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,63}$"
+          },
+          "default": [],
+          "description": "Names of MCP servers in your host mcp.json with a plain http URL on localhost, 127.0.0.1 or [::1], such as your IDE's, that the sandbox may use as http://<name>.mcp.pinata.internal. This lets the sandbox act on your Mac with your rights; read the threat model first."
         }
       }
     },

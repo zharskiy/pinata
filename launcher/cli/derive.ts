@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { egressAllowList } from "../config/index.ts";
 import {
   type DerivedSandboxPi,
@@ -12,7 +13,9 @@ import { ensureSalt, settleAll } from "../shared/index.ts";
 import { sandboxWriteRoots } from "../workspace/index.ts";
 import type { LaunchContext } from "./context.ts";
 import { type CliDeps, hostAgentDirOf } from "./deps.ts";
+import { checkHostMcp } from "./host-mcp-check.ts";
 import { sandboxReachOf } from "./host-pi.ts";
+import { tilde } from "./steps.ts";
 
 export interface HostSide {
   hostAgentDir: string;
@@ -55,12 +58,15 @@ const deriveFor = async (deps: CliDeps, context: LaunchContext, files: HostPiFil
     providerHosts: providers.hosts,
     manual: config.credentials.rules,
     egress: egressAllowList(config.egress),
+    hostMcp: config.egress.hostMcp,
     salt,
     env: deps.env,
     derive: config.credentials.derive,
   });
 
-  return { derived, notices: [...providers.notices, ...derived.notices] };
+  const reach = await checkHostMcp(derived.hostMcp, tilde(deps, join(hostAgentDirOf(deps), "mcp.json")));
+
+  return { derived, notices: [...providers.notices, ...derived.notices, ...reach] };
 };
 
 export const prepareHostSide = async (

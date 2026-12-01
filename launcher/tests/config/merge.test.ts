@@ -29,6 +29,7 @@ const COMPLETE_CONFIG: UserConfig = {
     allow: ["llm.corp.test"],
     deny: ["paste.corp.test"],
     privateHosts: ["*.corp.internal"],
+    hostMcp: ["jetbrains"],
   },
   tls: { extraCa: [{ file: "/etc/corp/ca.pem" }] },
   workspaceRoot: "/work",
@@ -87,7 +88,7 @@ describe("mergeConfig with part of the keys", () => {
   it("keeps the defaults of the keys the config leaves out, with the default as their source", () => {
     const { config, sources } = merge({ egress: { allow: ["mine.test"] } });
 
-    expect(config.egress).toEqual({ allow: ["mine.test"], deny: [], privateHosts: [] });
+    expect(config.egress).toEqual({ allow: ["mine.test"], deny: [], privateHosts: [], hostMcp: [] });
     expect(config.sessions.host).toBe(true);
     expect(sources).toMatchObject({ "egress.allow": "config", "egress.deny": "default" });
   });

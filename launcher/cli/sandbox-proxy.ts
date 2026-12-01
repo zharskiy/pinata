@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { authorityOf, egressAllowList, parentProxyOf, parseHostEntry } from "../config/index.ts";
 import type { Launch } from "../grants/index.ts";
 import {
@@ -13,9 +14,10 @@ import {
 import { errorMessage, LauncherError } from "../shared/index.ts";
 import { busyLaunches } from "./busy.ts";
 import type { LaunchContext } from "./context.ts";
-import { type CliDeps, pathsOf, writeLines, writeNotices } from "./deps.ts";
+import { type CliDeps, hostAgentDirOf, pathsOf, writeLines, writeNotices } from "./deps.ts";
 import type { HostSide } from "./derive.ts";
 import { withGroundLock } from "./ground.ts";
+import { tilde } from "./steps.ts";
 
 export interface SandboxProxy {
   proxy: ProxyRecord;
@@ -34,6 +36,7 @@ const proxyInput = (deps: CliDeps, context: LaunchContext, host: HostSide): Inpu
     privateHosts: egress.privateHosts,
     rules: host.derived.rules,
     derivedHosts: host.derived.hosts,
+    hostMcp: host.derived.hostMcp,
     envSecrets: envSecretsFor(host.derived.rules, deps.env),
     parentEnv: parentProxyEnv(deps.env),
     ...(parentAuth === undefined ? {} : { parentAuth }),
@@ -128,6 +131,10 @@ export const denialAdvice = (deps: CliDeps, denial: DenialRecord, target: string
     upstream: { reason: `it could not be reached: ${denial.reason}` },
     credential: { reason: `it could not authenticate: ${denial.reason}` },
     login: { reason: denial.reason, fix: LOGIN_HINT },
+    "host-mcp": {
+      reason: denial.reason,
+      fix: `start the IDE with its MCP server on, or fix the server's url in ${tilde(deps, join(hostAgentDirOf(deps), "mcp.json"))}`,
+    },
   };
 
   return advice[denial.rule] ?? { reason: denial.reason };
@@ -141,6 +148,10 @@ const denialHint = (deps: CliDeps, denial: DenialRecord, target: string) => {
 
 const blockedText = (deps: CliDeps, denial: DenialRecord) => {
   const target = authorityOf(denial.host, denial.port);
+
+  if (denial.rule === "host-mcp") {
+    return `MCP server ${denial.host.split(".")[0]} on your Mac: ${denialHint(deps, denial, target)}`;
+  }
 
   return `${target} was blocked in the sandbox; ${denialHint(deps, denial, target)}`;
 };

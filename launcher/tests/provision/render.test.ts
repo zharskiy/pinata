@@ -28,6 +28,7 @@ const derived = (
   tools: { ...NO_TOOLS, ...tools },
   oauthServers: [],
   notices: [],
+  hostMcp: [],
 });
 
 const listTree = async (dir: string, prefix = ""): Promise<string[]> => {

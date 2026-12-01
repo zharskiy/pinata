@@ -191,7 +191,7 @@ After a reboot or `pinata stop`, the next `pi` starts the VM again. Several `pi`
 - **Project skill links must point inside the mounts.** Skills in `.pi/skills` and `.agents/skills` of the project arrive through the workspace root as they are. A link there whose target lies outside the folders the sandbox mounts dangles inside, and the launch names it (`project skills: links that dangle in the sandbox, …`); move the target inside the workspace root, or bind its folder read-only at the same path with `mounts.binds`.
 - **Resource paths in `settings.json` are rewritten.** An `extensions`, `skills`, `prompts` or `themes` entry inside the repository becomes its absolute path, one anywhere inside `~/.pi/agent` (pi's package checkouts under `git/` and `npm/` included) or `~/.agents/skills` points at the same path inside the sandbox, and any other path is left out with a line naming it. Relative patterns (`!old-*`, `-skills/x`) and `builtin:` entries stay as written.
 - **No Docker.** `docker compose` and Testcontainers do not work. Declare a database in [`services`](CONFIGURATION.md#services), or [run one inside](CONFIGURATION.md#databases-and-other-services).
-- **Only https leaves, and your Mac's `localhost` is out of reach.** Servers you start inside answer on `127.0.0.1`.
+- **Only https leaves, and your Mac's `localhost` is out of reach, except MCP servers you name in `egress.hostMcp`.** Servers you start inside answer on `127.0.0.1`.
 - **Java goes through the proxy.** `~/.m2/settings.xml` points Maven at `pinata-proxy:3128`, with no credentials, and every JDK in the image has the proxy in its `net.properties`. A JDK installed later needs `trust-jdk.sh` ([a JDK in a volume](CONFIGURATION.md#a-jdk-in-a-volume)).
 - **Home lives in memory.** `/home/pi` and `/tmp` are emptied when pi exits. Pi's own files survive in one agent volume that every folder's sandbox shares, so pi's package installs, its in-sandbox settings and, with `sessions.host` off, its sessions are the same whichever folder you start in. `pinata restart` deletes it with the VM once no pi session runs. To keep a tool cache or other data, list its folder in `mounts.volumes`.
 - **Build output is shared with your Mac.** `node_modules`, `.venv`, `target` and `.gradle` are ordinary folders of your project, so the sandbox and your Mac use the same copy. What an install inside builds is built for Linux ([Build output](CONFIGURATION.md#build-output)).
@@ -219,7 +219,7 @@ It protects:
 
 - **Your files.** Pi sees the workspace root, every project in it and their git data. The rest of your home, `~/.ssh` and `~/.pi` stay hidden.
 - **Your secrets.** Every key inside is a *placeholder*, a stand-in value. The proxy swaps it for the real one, only toward the host it belongs to.
-- **Your network.** Only listed hosts are reachable. Private and loopback addresses are refused. The sandbox has no address of the VM to reach, and the proxy token stays outside it: only the sandbox's relay holds it.
+- **Your network.** Only listed hosts are reachable. Private and loopback addresses are refused, except MCP servers you name in `egress.hostMcp`. The sandbox has no address of the VM to reach, and the proxy token stays outside it: only the sandbox's relay holds it.
 
 It does not protect:
 
@@ -249,6 +249,7 @@ Your settings go in `~/.pi/agent/pinata/config.json` (inside pi's agent folder, 
 - `mounts.binds`: files or folders of your Mac mounted read-only inside, such as `{ "source": "~/reference", "target": "/etc/reference" }`. A source outside the folders the VM shares adds a read-only share, which restarts the VM once.
 - `setup`: commands run inside before pi starts, at every launch, such as `[["npm", "ci"]]`. A failing command stops the launch. See [Setup commands](CONFIGURATION.md#setup-commands) before you add one.
 - `services`: long-running processes such as a database, in containers of their own next to pi, reached on `localhost:<port>` for each port you declare. Every pi session of one pinata state folder (one per agent dir by default) shares one set of them and their data; they start with the first session and stop when the last one ends. See [Services](CONFIGURATION.md#services) for what follows from that.
+- `egress.hostMcp`: names of MCP servers in `~/.pi/agent/mcp.json` that run on your Mac at an `http://localhost` url, such as your IDE's, for pi in the sandbox to use. Off by default, and it lets the sandbox act on your Mac through that server: read [MCP servers on your Mac](CONFIGURATION.md#mcp-servers-on-your-mac) first.
 - `vm`: the CPUs, memory and disk of the VM, applied at the next launch with no other pi session running, or at once by `pinata init` when none runs. `resources` limits one container inside the VM instead: CPUs, memory, processes (`pids`, 4096 by default), open files and the size of `/dev/shm`.
 - `env.set`: variables with a fixed value in every sandbox process, such as `{ "CI": "1" }`. Names pinata sets are refused. The agent sees every value, so no secrets.
 - `writeBack`: which settings changed inside come back to your Mac, inside limits pinata keeps.
@@ -268,6 +269,7 @@ Start with `pinata doctor`, which names the failing check.
 | symptom | what to do |
 | --- | --- |
 | A host `was blocked in the sandbox` | Follow the hint in that line. `pinata doctor` puts the same hint under the check of a credential host the proxy refused (named for its login, such as `<provider> login`, or for its host), for example the address a host resolved to and the `egress.privateHosts` entry that allows it, and reports any other host blocked during its run as a `blocked <host:port>` warning. |
+| `MCP server <name> on your Mac: … did not answer` | Start the IDE with its MCP server on, or fix the server's url in `~/.pi/agent/mcp.json`; the next launch applies it. |
 | The doctor's `trust` check or a credential host's check fails with `CERT_NOT_YET_VALID` | The VM's clock is more than an hour behind the host's. Run `pinata stop` once no pi session runs, then `pinata doctor` again, which starts the VM afresh. |
 | A provider login is missing or expired | Run `pi --no-sandbox`, then `/login`. |
 | Pi says `the sandbox VM does not exist` | Run `pinata init`, which creates the VM with its size, shares and VM type. A bare `colima start` would create it with colima's defaults instead. |
