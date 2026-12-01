@@ -139,9 +139,9 @@ describe("the writeBack ceiling", () => {
     );
   });
 
-  it("keeps disabledPlugins of pi-subagents.json on the host", () => {
-    expect(added("pi-subagents.json", "disabledPlugins", { type: "json" })).toBe(
-      'config: writeBack.add["pi-subagents.json"]["disabledPlugins"] is host-owned and never written back to the host',
+  it.each(["disabledPlugins", "knowledgeTool"])("keeps %s of pi-subagents.json on the host", (key) => {
+    expect(added("pi-subagents.json", key, { type: "json" })).toBe(
+      `config: writeBack.add["pi-subagents.json"]["${key}"] is host-owned and never written back to the host`,
     );
   });
 

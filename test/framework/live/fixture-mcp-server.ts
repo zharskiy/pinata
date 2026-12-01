@@ -6,8 +6,8 @@ const code = process.argv[2] ?? "";
 
 const TOOL = {
   name: "code",
-  description: "Returns the fixture server's code word.",
-  inputSchema: { type: "object", properties: {} },
+  description: process.argv[3] ?? "Returns the fixture server's code word.",
+  inputSchema: { type: "object", properties: { query: { type: "string" } } },
 };
 
 const handlers: Record<string, (request: Request) => unknown> = {

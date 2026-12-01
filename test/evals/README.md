@@ -1,6 +1,6 @@
 # evals
 
-Evals judge the quality of prompts and agent files: does the main session route a request to the right agent, does the planner name the files a past commit changed, does the reviewer find a planted defect, does the implementer's change pass the commit's own tests. Each subject has a folder with its cases in `*-cases.ts` and its runner in `*.eval.ts`; helpers shared by one extension's evals live in `<extension>/support/`, with their unit tests in `<extension>/tests/` (those run under `npm run check`).
+Evals judge the quality of prompts and agent files: does the main session route a request to the right agent, does the planner name the files a past commit changed, does the reviewer find a planted defect, does the implementer's change pass the commit's own tests, does the main session consult the company knowledge server when a task turns on an unfamiliar product term and leave it alone when the task is fully specified. Each subject has a folder with its cases in `*-cases.ts` and its runner in `*.eval.ts`; helpers shared by one extension's evals live in `<extension>/support/`, with their unit tests in `<extension>/tests/` (those run under `npm run check`).
 
 ## Run
 

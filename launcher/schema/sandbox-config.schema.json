@@ -936,7 +936,7 @@
                 {
                   "propertyNames": {
                     "not": {
-                      "const": "disabledPlugins"
+                      "enum": ["disabledPlugins", "knowledgeTool"]
                     }
                   }
                 }

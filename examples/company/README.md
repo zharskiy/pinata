@@ -66,6 +66,30 @@ Add this to `config.fragment.json` only once the pinned pinata release knows the
 
 `{{repo}}` and `{{node}}` are filled in at install; `{{node}}` is `node -p process.execPath`, since the check runs without your shell. That path names the Node version in use, so rerun `install.sh` (or `update.sh`) after you upgrade Node.
 
+## Company knowledge
+
+To have the main session and the agents search the company knowledge base, add its MCP server to `~/.pi/agent/mcp.json` and name it in `~/.pi/agent/pi-subagents.json`:
+
+```json
+{
+  "mcpServers": {
+    "acme-kb": {
+      "command": "npx",
+      "args": ["-y", "@acme/kb-mcp"],
+      "description": "Acme's internal knowledge base: products, services, owners, decisions."
+    }
+  }
+}
+```
+
+```json
+{ "knowledgeTool": "acme-kb" }
+```
+
+The `description` is the line the model sees for the server; leave `exposure` at its default. Sign-in and tokens are the server's concern: follow its own documentation. `knowledgeTool` is read from the user file only, and only its form is checked, so a typo leaves the model told about a server that does not exist.
+
+To tell the agents more about what Acme's knowledge base holds, write your own text to `~/.pi/agent/pi-subagents-knowledge.md`; it replaces the shipped section, and `{{server}}` in it becomes the server's tool prefix. The install scripts leave this file alone.
+
 ## Update
 
 ```sh

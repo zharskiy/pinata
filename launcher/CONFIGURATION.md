@@ -423,7 +423,7 @@ The `file cache` line of `pinata doctor`, there also when the sandbox does not s
 When pi inside changes a setting on the list, pinata copies the change to your Mac when pi exits (see [Some settings come back to your Mac](README.md#what-is-different-inside-the-sandbox)). By default the list is:
 
 - `settings.json`: `defaultProvider`, `defaultModel`, `defaultThinkingLevel`, `enabledModels`, `theme`, `hideThinkingBlock`, `quietStartup`, `collapseChangelog`, `lastChangelogVersion`, `doubleEscapeAction`, `treeFilterMode`, `steeringMode`, `followUpMode`, each with a check of its value.
-- `pi-subagents.json`, `pi-style.json`, `pi-notifications.json`, `pi-session-limits.json`: the top-level keys their extensions read, any JSON value.
+- `pi-subagents.json`, `pi-style.json`, `pi-notifications.json`, `pi-session-limits.json`: the top-level keys their extensions read, any JSON value, except the user-only `disabledPlugins` and `knowledgeTool` of `pi-subagents.json`.
 - `pi-prune.json`: `days`, only one of `0` (off), `7`, `30`, `60`, `90`, `180` and `365`, the choices of `/prune`. The same `days` drives pinata's daily prune of the host sessions ([architecture](ARCHITECTURE.md#lifecycle-and-sweep)); `0` turns it off.
 - `pi-update-notice.json`: `changelogSeen`, a string of at most 512 characters, the id of the last team changelog shown ([Update](#update)).
 
@@ -456,7 +456,7 @@ Some things no config can add, since your Mac would run or trust them:
 
 - Files other than `settings.json` and `pi-<lowercase letters, digits, dashes>.json` in the agent folder; never `auth.json`, `models.json`, `mcp.json`, `mcp-auth.json` or `trust.json`.
 - In `settings.json`: `packages`, `extensions`, `skills`, `prompts`, `themes`, `npmCommand`, `selfUpdateCommand`, `shellPath`, `shellCommandPrefix`, `externalEditor`, `httpProxy`, `sessionDir`, `defaultProjectTrust`, `modelOverrides`, `sessionShareDestination`, `defaultTools`, `enableAnalytics`, `enableInstallTelemetry`, `trackingId` and `deviceId`, and any key with the `json` check. `theme` keeps the `fileName` check, since pi turns it into a path.
-- In `pi-subagents.json`: `disabledPlugins`.
+- In `pi-subagents.json`: `disabledPlugins` and `knowledgeTool`.
 
 Size limits (1 MiB for `settings.json`, 64 KiB for a `pi-*.json`), the conflict rule (your Mac wins) and the printed lines stay as they are.
 

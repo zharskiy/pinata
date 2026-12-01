@@ -1,9 +1,11 @@
 import type { AgentRuntime, CodemodeShortfall } from "../../../../platform/pi-adapter/index.ts";
 import {
+  errorText,
   isPlainObject,
   type ObjectParse,
   readSettingsFile,
   readSettingsFiles,
+  readText,
   type SettingsLocation,
   type SettingsSchema,
   settingsPath,
@@ -36,9 +38,13 @@ export type Settings = {
   fetchMaxBytes: number;
   fetchMaxChars: number;
   agents: AgentOverrides;
+  knowledgeTool: string | undefined;
+  customKnowledge: string | undefined;
 };
 
 export const SETTINGS_FILE = `${NAMESPACE}.json`;
+
+export const KNOWLEDGE_FILE = `${NAMESPACE}-knowledge.md`;
 
 export const defaultSettings = (): Settings => ({
   maxConcurrent: 12,
@@ -58,6 +64,8 @@ export const defaultSettings = (): Settings => ({
   fetchMaxBytes: 5_000_000,
   fetchMaxChars: 40_000,
   agents: {},
+  knowledgeTool: undefined,
+  customKnowledge: undefined,
 });
 
 const range = (min: number, max: number) => ({ type: "number", min, max }) as const;
@@ -128,6 +136,11 @@ const settingsSchema: SettingsSchema<Settings> = {
   fetchMaxBytes: range(10_000, 100_000_000),
   fetchMaxChars: range(1_000, 1_000_000),
   agents: { type: "object", of: "agent overrides", parse: parseOverrides },
+  knowledgeTool: {
+    type: "pattern",
+    pattern: /^[A-Za-z0-9_-]{1,40}$/,
+    of: "an MCP server name of up to 40 letters, digits, _ and -",
+  },
 };
 
 export const settingsPaths = (info: { agentDir: string; cwd: string }) => ({
@@ -139,19 +152,37 @@ export const disabledPlugins = (agentDir: string) =>
   readSettingsFile(settingsSchema, settingsPath({ agentDir, cwd: "" }, "user", SETTINGS_FILE)).patch
     .disabledPlugins ?? [];
 
+const readCustomKnowledge = (location: SettingsLocation, errors: string[]) => {
+  const path = settingsPath(location, "user", KNOWLEDGE_FILE);
+
+  try {
+    return readText(path)?.trim() || undefined;
+  } catch (error) {
+    errors.push(`${path}: ${errorText(error)}; the shipped knowledge text is used`);
+
+    return undefined;
+  }
+};
+
 export const loadSettings = (location: SettingsLocation) => {
   const { user, project, errors } = readSettingsFiles(settingsSchema, SETTINGS_FILE, location);
-  const { disabledPlugins: ignored, ...projectPatch } = project;
+  const { disabledPlugins: ignoredPlugins, knowledgeTool: ignoredKnowledge, ...projectPatch } = project;
+  const userOnly = { disabledPlugins: ignoredPlugins, knowledgeTool: ignoredKnowledge };
 
-  if (ignored !== undefined) {
-    errors.push(
-      `${settingsPath(location, "project", SETTINGS_FILE)}: disabledPlugins is read from the user settings file only`,
-    );
-  }
+  errors.push(
+    ...Object.entries(userOnly)
+      .filter(([, value]) => value !== undefined)
+      .map(
+        ([key]) =>
+          `${settingsPath(location, "project", SETTINGS_FILE)}: ${key} is read from the user settings file only`,
+      ),
+  );
 
   const agents = mergeOverrides(user.agents, projectPatch.agents);
+  const customKnowledge =
+    user.knowledgeTool === undefined ? undefined : readCustomKnowledge(location, errors);
 
-  return { settings: { ...defaultSettings(), ...user, ...projectPatch, agents }, errors };
+  return { settings: { ...defaultSettings(), ...user, ...projectPatch, agents, customKnowledge }, errors };
 };
 
 const shortfallMessage = ({ setting, workers, wanted }: CodemodeShortfall) =>

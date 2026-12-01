@@ -16,7 +16,7 @@
 - `live/seed-project.ts`: `seedProjectFromCommit`, `applyCommitDiff`, `replaceExactlyOnce`, `repoGit`.
 - `live/session-reading.ts`: `bashCommands`, `commandsLine`, `largestToolOutput`.
 - `live/cost.ts`: `totalCost`, `reportCost`.
-- `live/fixture-mcp-server.ts`: a stdio MCP server with one tool that returns a code word.
+- `live/fixture-mcp-server.ts`: a stdio MCP server with one tool, taking an optional `query`, that returns its first argument as a code word or canned answer; a second argument replaces the tool's description.
 - `live/fixture-mcp-server-path.ts`: `fixtureMcpServerPath`; the path live tests spawn it by.
 - `eval-runs/index.ts`: the eval runner's surface.
 - `eval-runs/eval-runs.ts`: `evalRunCount` (`PI_EVAL_RUNS`), `repeatRuns`.
@@ -38,7 +38,7 @@
 - `pi/live/live-agent-dir.ts`: `prepareAgentDir`, `isolateAgentDir`, `restoreAgentDir`, `realContextMarkers`.
 - `pi/live/live-runtime.ts`: the real agent runtime for live tests, `PI_DEFAULT_TOOLS`.
 - `pi/live/live-extension.ts`: `startLiveExtension`.
-- `pi/live/pi-session.ts`: `openPiSession`.
+- `pi/live/pi-session.ts`: `openPiSession`; its `mcpServers` option loads pi's codemode, tool search and MCP extensions with those servers only and allows `codemode` and `tool_search`.
 - `pi/live/session-events.ts`: `sessionEvents`, `runUsage`; a `RunRecord` from a live session.
 - `tests/fake-host.test.ts`: the fake host.
 - `tests/extension-harness.test.ts`: `startExtension`.
