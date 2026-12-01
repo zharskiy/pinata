@@ -1,7 +1,7 @@
 ---
 name: implementer
 description: Use for a code change whose scope is clear - the files or behaviour are named. Edits files; starts scouts and shell agents for gathering. Not for open questions, reviews, or running tests and checks. Returns the changes.
-model: openai/gpt-6.1-terra:medium
+model: openai/gpt-6.2-sol:medium
 limit: 150000
 tools: [read, grep, find, ls, edit, write, bash]
 skills: [pinata-code-style]
