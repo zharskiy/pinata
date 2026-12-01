@@ -4,7 +4,7 @@
 
 **Background agents, session awareness and a calmer terminal for the [pi coding agent](https://pi.dev).**
 
-Sixteen extensions and several skills in one pi package (`@zharskiy/pinata`), built on one small shared platform.
+Extensions and skills in one pi package (`@zharskiy/pinata`), built on one small shared platform.
 
 [![npm version](https://img.shields.io/npm/v/@zharskiy/pinata)](https://www.npmjs.com/package/@zharskiy/pinata)
 
@@ -45,9 +45,9 @@ pi install ./pinata                                # from a local checkout; add 
 pi -e ./pinata/extensions/<name>/index.ts          # one extension for a single run, from a checkout; git pull, then /reload in pi
 ```
 
-To run pi in the sandbox with them, install with `pinata` instead ([Install, update and uninstall](#install-update-and-uninstall)).
+To run pi in the sandbox with them, install with `pinata` instead ([Sandbox](#sandbox)).
 
-The package installs two skills, `pinata-self-description` and `pinata-code-style` (the code style the [subagents](extensions/subagents/README.md) implementer writes by, which pi lists for the main session too), and sixteen extensions:
+The package installs two skills, `pinata-self-description` and `pinata-code-style` (the code style the [subagents](extensions/subagents/README.md) implementer writes by, which pi lists for the main session too), and these extensions:
 
 **Agents and tools**
 
@@ -74,6 +74,8 @@ The package installs two skills, `pinata-self-description` and `pinata-code-styl
 - **[working-indicator](extensions/working-indicator/README.md)**: a rotating verb and the elapsed time next to pi's spinner (`Pondering · 12s`).
 - **[command-aliases](extensions/command-aliases/README.md)**: friendlier names for built-in commands: `/continue`, `/clear`, `/exit`.
 
+An extension with settings reads `~/.pi/agent/pi-<name>.json`, which `.pi/pi-<name>.json` overrides key by key in a trusted project; its README lists the keys. An invalid value is dropped and reported, and the file's other keys still apply. Settings are read at each session start, so `/reload` applies a change.
+
 Ask pi how to use or configure any of them, or the sandbox: the `pinata-self-description` skill points it at these docs, and `/skill:pinata-self-description <question>` makes it look.
 
 Start pi and try:
@@ -95,23 +97,17 @@ Start pi and try:
 
 ## Sandbox
 
-The package also ships pinata, a host-side command that runs pi in a per-repository Linux container on a Colima VM (macOS). After `pinata install`, `cd repo && pi` starts pi with your providers, MCP servers, settings and packages, but the container holds placeholders instead of credentials, and its only network exit is a proxy on the host that allows a list of hosts and injects the real credentials there. `pi --no-sandbox` runs host pi. See the [pinata README](launcher/README.md), its [configuration reference](launcher/CONFIGURATION.md) and its [threat model](launcher/THREAT-MODEL.md).
-
-### Install, update and uninstall
+The package also ships pinata, a host-side command that runs pi in a per-repository Linux container on a Colima VM (macOS).
+After `pinata install`, `cd repo && pi` starts pi with your providers, MCP servers, settings and packages.
+The container holds placeholders instead of credentials, and its only network exit is a proxy on the host that allows a list of hosts and injects the real credentials there.
+`pi --no-sandbox` runs host pi.
 
 ```bash
 npm install -g --legacy-peer-deps @zharskiy/pinata@<version>   # macOS with pi, Homebrew and Node 22.19 or newer
-pinata install [--yes]
-pinata update
-pinata uninstall [--sandbox]
-pinata list                                                    # the sandbox VM and the pi sessions in it
+pinata install
 ```
 
-`pinata install`, `pinata update` and every launch need pi on the host and stop before they change anything without one: pinata never installs, updates or removes pi. It installs Colima with Homebrew when it is missing, registers the package with host pi, writes `~/.local/bin/pi`, a small script that starts this pinata, or says it is gone instead of letting another `pi` run, puts `~/.local/bin` on `PATH` in `~/.zshrc` (and in `~/.bashrc` and `~/.bash_profile` when they exist) and runs `pinata init`. Run again, it changes nothing. In a checkout, run `npm install`, then `node launcher/bin/pinata-dev.js install`; `pinata update` refuses there (`git pull`, then install again). Details: [pinata README](launcher/README.md#install).
-
-**Versions are yours to pick.** The package version is the one you install, `@zharskiy/pinata@<version>`, or the latest with `pinata update`, and pi loads the extensions of that same version, pinned as `npm:@zharskiy/pinata@<version>` in pi's settings, which `pi update --extensions` does not move. The host pi is yours to install and update; pinata runs pi's managed install in `~/.pi/agent` first, else the pi of `npm install -g`. Pi in the sandbox follows the host pi. How releases are made: [RELEASING.md](RELEASING.md).
-
-**Uninstall.** `pinata uninstall`, with no pi session running in the sandbox, deletes the sandbox VM with its containers, volumes and images, the `pi` script, the package's source in pi, the `PATH` blocks, pinata's state and the npm package. Your config, pi's sessions, pi and Colima stay. `pinata uninstall --sandbox` removes only the VM, the `pi` script and pinata's state, so `pi` runs host pi with pinata's extensions; `pinata install` brings the sandbox back.
+Pinata never installs, updates or removes pi itself. Install, update, uninstall and everyday use: the [pinata README](launcher/README.md). Settings: its [configuration reference](launcher/CONFIGURATION.md). What it guarantees: its [threat model](launcher/THREAT-MODEL.md). How releases are made: [RELEASING.md](RELEASING.md).
 
 ## Development
 
@@ -136,4 +132,4 @@ Each suite links your `auth.json` (and copies `models.json`, if present) into a 
 
 ## Contributing and licence
 
-Issues and pull requests are welcome. Run `npm run check` before you open one. Before changing code, read [ARCHITECTURE.md](ARCHITECTURE.md) for how it works and [STRUCTURE.md](STRUCTURE.md) for where things are. Released under the [MIT licence](LICENSE).
+Issues and pull requests are welcome. Run `npm run check` before you open one. Before changing code, read [ARCHITECTURE.md](ARCHITECTURE.md) and the changed unit's own `ARCHITECTURE.md`; the rules for code, docs and commits are in [AGENTS.md](AGENTS.md). Released under the [MIT licence](LICENSE).

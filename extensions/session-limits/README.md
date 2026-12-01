@@ -4,13 +4,23 @@
 
 **Hands the main session over to a new session before its context fills up, so it can run indefinitely.**
 
-Part of [pinata](../../README.md) · [Quick start](#quick-start) · [Development](#development) · [Contributing](#contributing)
+Part of [pinata](../../README.md) · [Quick start](#quick-start) · [Settings](#settings) · [Development](#development)
 
 </div>
 
 ## Why
 
-A long session eventually fills the model's context window. Before that happens, this extension has the model save a handoff with a dedicated tool, and pi continues in a new session seeded with it. You keep typing, and a notice below the editor warns when the handoff is near. When background work is still running, the switch waits for it instead of ending it, and results that arrive once a handoff is requested are attached to the new session's seed rather than answered in the old session. Messages you send while a handoff is being written or the switch waits are kept rather than answered in the old session: after an automatic handoff they are sent to the new session as your own messages once it has picked the handoff up (messages in a row become one message, images included; a message starting with `/`, such as a prompt template or skill, is sent on its own so it still expands), after `/handoff` they wait in the new session's editor, and when no new session starts they come back to your editor. Images cannot go into an editor, so after `/handoff` or when nothing switches a notice asks you to attach them again. In the terminal UI each kept message appears in the chat, drawn like your own messages, under a line saying `handing off, messages below go to the new session`; while the switch waits for background work that line adds that `/handoff` switches right away, and if no new session starts a closing line says the messages are back in the editor. In RPC mode a notice says where each message goes instead. The new session's first row says it continues the previous session, and it keeps the model and thinking level you had selected without changing pi's defaults. The previous session's transcript stays on screen above that row, closed by a `── handed off · context limit ──` rule (or `handed off · /handoff` after the command; the subagents view closes each link of an agent's chain with the same rule), drawn from the old session file (earlier handoffs too, oldest first), with what pi shows on resume: its compaction summary at the top and other extensions' rows, but not the kept messages, which arrive in the new session instead; the model sees only the handoff. It is display only: it disappears once the new session compacts, and `/tree` and `/export` do not show it. After an automatic handoff the new session picks the work up by itself, whatever the handoff Status; after `/handoff` it waits for you. A handoff switch starts a session marked as created from this one, so spending carries its totals over. The context thresholds are judged exactly as the footer judges them, the subagents agent view shows an agent nearing its own limit with the same notice, and the handoff format is shared with subagents; what the main session is told to write is its own.
+A long session eventually fills the model's context window. Before that happens, this extension has the model save a handoff with a dedicated tool, and pi continues in a new session seeded with it. You keep typing, and a notice below the editor warns when the handoff is near.
+
+What you can rely on:
+
+- Background work such as subagents is not cut off: the switch waits for it, and results that arrive once a handoff is requested go into the new session's seed.
+- Messages you send while a handoff is in flight are kept, not answered by the old session. After an automatic handoff the new session receives them as your own messages once it has read the handoff; after `/handoff` they wait in its editor; if no new session starts they come back to your editor.
+- Images cannot go into an editor, so after `/handoff`, or when nothing switches, a notice asks you to attach them again.
+- After an automatic handoff the new session carries on by itself; after `/handoff` it waits for you.
+- The new session keeps your model and thinking level without changing pi's defaults, and spending carries its totals over.
+- The previous session's transcript stays on screen above the new one, closed by a `handed off` rule, with its compaction summary at the top and earlier handoffs oldest first. It is display only: the model sees only the handoff, `/tree` and `/export` do not show it, and it disappears once the new session compacts.
+- The thresholds are the same ones the footer's `context N of X` figure counts toward.
 
 ## What it looks like
 
@@ -33,28 +43,29 @@ pi install npm:@zharskiy/pinata                    # the whole package
 pi -e ./pinata/extensions/session-limits/index.ts   # this extension alone, from a checkout
 ```
 
-Start pi and try:
-
 | Try | What you see |
 |---|---|
-| Keep working until the context grows | A warning notice below the editor shows the handoff threshold and the tokens used, then pi switches to a new session started from the handoff. |
-| Watch the footer while the context grows | The `context N of X` figure counts toward the handoff point (X, the hard threshold), so a handoff is due when N reaches X. |
-| `/handoff` | A "handoff requested" row appears in the transcript (no toast), the model saves a handoff with the `handoff` tool and ends its turn without a reply (the tool row shows the save), then pi switches to a new session started from it. |
-| Type a message while the handoff is being written | The message appears in the chat under a `handing off, messages below go to the new session` line; the new session reads it after the handoff. |
+| Keep working until the context grows | A warning notice below the editor, then a switch to a new session started from the handoff. |
+| `/handoff` | A "handoff requested" row; the model saves a handoff and pi switches. Press Esc while it writes to cancel. |
+| `/handoff finish the login tests` | The same, with the text folded into the instruction and the new session's preface. |
+| Type a message while the handoff is being written | It appears under a `handing off, messages below go to the new session` line and reaches the new session after the handoff. |
 | Ask the model to save a handoff on its own | The `handoff` tool refuses unless a handoff was requested. |
-| `/handoff finish the login tests` | The same, with the text folded into the instruction and repeated in the new session's preface. |
+
+If the model fails to save a valid handoff twice, the notice turns into `handoff failed · run /handoff`. Running `/handoff` while background work holds the switch switches at once.
+
+## Settings
+
+`pi-session-limits.json` in `~/.pi/agent/`, or in `.pi/` of a trusted project, which overrides the user file. Read at session start. Each threshold is `min(window × ratio, tokens)`, so the ratio decides on small windows and the cap on large ones.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `softRatio` | `0.45` | Share of the window at which the warning notice appears. Above 0, at most 1. |
+| `softTokens` | `125000` | Token cap of the warning threshold. Above 0, at most 100,000,000. |
+| `hardRatio` | `0.6` | Share of the window at which the handoff starts. Above 0, at most 1. |
+| `hardTokens` | `175000` | Token cap of the handoff threshold. Above 0, at most 100,000,000. |
+
+Active only in the terminal UI and RPC modes.
 
 ## Development
 
-```bash
-npm run test -- extensions/session-limits   # this extension's unit tests
-npm run check                               # typecheck, biome, knip, unit tests
-```
-
-The extension's name `pi-session-limits` is written once, as `NAMESPACE` in `core/settings.ts`; the settings file, the notice slot and the handoff-pending source all derive from it. The settings `softRatio` and `hardRatio` (above 0, at most 1) and `softTokens` and `hardTokens` (above 0, at most 100,000,000) follow `limitsSchema` from `platform/shared`, the same rule the footer applies to the limits it receives.
-
-The full set of commands is in the root README's [Development](../../README.md#development) section; rules for coding agents are in [AGENTS.md](../../AGENTS.md).
-
-## Contributing
-
-Issues and pull requests at [github.com/zharskiy/pinata](https://github.com/zharskiy/pinata) are welcome. Before changing code, read [ARCHITECTURE.md](ARCHITECTURE.md) for how it works and [STRUCTURE.md](STRUCTURE.md) for where things are.
+Commands and contribution rules are in the root README's [Development](../../README.md#development) and [Contributing](../../README.md#contributing-and-licence) sections; how it works is in [ARCHITECTURE.md](ARCHITECTURE.md).

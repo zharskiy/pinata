@@ -4,13 +4,15 @@
 
 **What the whole session has cost, in the footer, subagents at every depth included.**
 
-Part of [pinata](../../README.md) · [Quick start](#quick-start) · [Development](#development) · [Contributing](#contributing)
+Part of [pinata](../../README.md) · [Quick start](#quick-start) · [Development](#development)
 
 </div>
 
 ## Why
 
-Pi's own accounting covers the main session's messages. Background agents and other extensions spend money outside them, which that figure does not show. This extension adds the main session and everything other extensions spend on its behalf into one total. It keeps that total across resume, fork and handoff, and counts the parent session's spend once, when the forked or handed-off session is created. When the parent session file cannot be read it warns `pi-spending: could not read the parent session <file>; totals cover this session only`.
+Pi's own accounting covers the main session's messages. Background agents and other extensions spend money outside them, which that figure does not show. This extension adds the main session and everything other extensions spend on its behalf into one total.
+
+Totals never go down. It keeps that total across resume, fork and handoff, but a plain `/new` starts at zero. It counts the parent session's spend once, when the forked or handed-off session is created. When the parent session file cannot be read it warns `pi-spending: could not read the parent session <file>; totals cover this session only`.
 
 ## What it looks like
 
@@ -35,13 +37,4 @@ Start pi and try:
 
 ## Development
 
-```bash
-npm run test -- extensions/spending   # this extension's unit tests
-npm run check                         # typecheck, biome, knip, unit tests
-```
-
-The full set of commands is in the root README's [Development](../../README.md#development) section; rules for coding agents are in [AGENTS.md](../../AGENTS.md).
-
-## Contributing
-
-Issues and pull requests at [github.com/zharskiy/pinata](https://github.com/zharskiy/pinata) are welcome. Before changing code, read [ARCHITECTURE.md](ARCHITECTURE.md) for how it works and [STRUCTURE.md](STRUCTURE.md) for where things are.
+Commands and contribution rules are in the root README's [Development](../../README.md#development) and [Contributing](../../README.md#contributing-and-licence) sections; how it works is in [ARCHITECTURE.md](ARCHITECTURE.md).

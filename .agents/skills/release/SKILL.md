@@ -5,7 +5,8 @@ description: "Release the project end to end from the open release-please releas
 
 # Release
 
-release-please builds the changelog from commit subjects. That is a complete inventory of what went in, and a poor text for the person deciding whether to upgrade: PRs are merged with merge commits, so a PR's title is listed next to the commits it contains, a fix to a feature that was never released is listed as a bug fix, and each line says what a developer did, not what a user gets. This skill turns that inventory into notes for users, once per release, and then releases: asked to release, it runs from the first step to the published package without stopping for the user, who is not expected to open GitHub at all.
+release-please builds the changelog from commit subjects. That is a complete inventory of what went in, and a poor text for the person deciding whether to upgrade: PRs are merged with merge commits, so a PR's title is listed next to the commits it contains, a fix to a feature that was never released is listed as a bug fix, and each line says what a developer did, not what a user gets.
+This skill turns that inventory into notes for users, once per release, and then releases: asked to release, it runs from the first step to the published package without stopping for the user, who is not expected to open GitHub at all.
 
 It exists so that nobody has to craft history for the changelog's sake. Commits stay as they were pushed; the wording is fixed here, at the end.
 
@@ -33,7 +34,8 @@ gh pr list --label "autorelease: pending" --state open --json number,title,headR
 gh run list --workflow release.yml --branch main --limit 1 --json status,conclusion,headSha
 ```
 
-The release PR is the open one release-please labelled `autorelease: pending`, titled `chore(main): release X.Y.Z`; the user does not name it. If there is none once the `release` run for the head of `main` has finished, nothing releasable has been merged since the last tag: say so, with the last tag and the commits since it, and stop. The newest `release` run must be finished and must be for the head of `main`: while it is running, or when `main` has commits it has not seen, release-please is about to regenerate the PR and would overwrite the rewrite. Wait for it.
+The release PR is the open one release-please labelled `autorelease: pending`, titled `chore(main): release X.Y.Z`; the user does not name it. If there is none once the `release` run for the head of `main` has finished, nothing releasable has been merged since the last tag: say so, with the last tag and the commits since it, and stop.
+The newest `release` run must be finished and must be for the head of `main`: while it is running, or when `main` has commits it has not seen, release-please is about to regenerate the PR and would overwrite the rewrite. Wait for it.
 
 If the top commit of the release branch is not release-please's own (`gh pr view <n> --json commits`), the entry was already rewritten. Do it again only when the user asks; otherwise show what is there.
 
@@ -80,7 +82,8 @@ Write for someone who uses the project and has never seen its source. They scan 
 
 - The `## [X.Y.Z](…) (date)` line stays exactly as generated and stays the first line of the notes.
 - Sections in that order, with release-please's own headings, plus `### Performance Improvements` and `### Reverts` when the generated entry has them. A section without bullets is left out.
-- One bullet is one change as the user sees it, in one sentence, starting with a capital letter, without a full stop. Keep it short enough to scan, around twenty words before the links: the entry tells the reader that something changed and where, and the docs carry every option, condition and edge case. A bullet that grew long by absorbing other lines says the outcome, not the sum of their details; when it holds two things a user would look for separately, it is two bullets. Keep the bold scope: it tells the reader which extension or part is concerned. Put bullets of the same scope next to each other, the most important first.
+- One bullet is one change as the user sees it, in one sentence, starting with a capital letter, without a full stop. Keep it short enough to scan, around twenty words before the links: the entry tells the reader that something changed and where, and the docs carry every option, condition and edge case.
+  A bullet that grew long by absorbing other lines says the outcome, not the sum of their details; when it holds two things a user would look for separately, it is two bullets. Keep the bold scope: it tells the reader which extension or part is concerned. Put bullets of the same scope next to each other, the most important first.
 - Each bullet keeps the commit links release-please generated, copied as they are. A bullet that merges several lines carries the links of all of them, except that a merge commit's link goes when its PR's own commits are already linked. No PR links are added.
 - A release with a clear theme, or one that asks the user to do something on upgrade, may open with one or two plain sentences directly under the version line. Most releases need none.
 
@@ -152,7 +155,8 @@ gh api -X PUT "repos/{owner}/{repo}/contents/CHANGELOG.md" \
   -f content="$(base64 < "$TMP/CHANGELOG.md" | tr -d '\n')"
 ```
 
-The body goes first: the commit starts the CI run that compares the two, and it reads the body as it is at that moment. The contents API commits straight onto the release branch, so the local checkout and whatever branch the user is on stay as they are. The commit subject starts with `docs(changelog): ` for two reasons: release-please leaves the `docs` type out of the next changelog, and that prefix on the branch's top commit is how CI recognises a rewritten release PR. Nothing else on that branch is changed: not the version files, not `.release-please-manifest.json`, and neither the PR's title, its `autorelease: pending` label nor its branch name, since release-please finds the merged PR and its version through them.
+The body goes first: the commit starts the CI run that compares the two, and it reads the body as it is at that moment. The contents API commits straight onto the release branch, so the local checkout and whatever branch the user is on stay as they are.
+The commit subject starts with `docs(changelog): ` for two reasons: release-please leaves the `docs` type out of the next changelog, and that prefix on the branch's top commit is how CI recognises a rewritten release PR. Nothing else on that branch is changed: not the version files, not `.release-please-manifest.json`, and neither the PR's title, its `autorelease: pending` label nor its branch name, since release-please finds the merged PR and its version through them.
 
 Apply the rewrite without asking first: GitHub keeps the body's edit history, and until the merge release-please can regenerate the original.
 

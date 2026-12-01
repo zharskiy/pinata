@@ -1,6 +1,15 @@
 # command-aliases architecture
 
-- `index.ts` re-exports the default of `api/extension.ts`, which calls `createManagedExtension` with the namespace `pi-command-aliases` and one plugin, `commandAliasesPlugin` (`api/plugin.ts`). The plugin's `enable` wires the aliases to the host and returns nothing to undo: it ends without a `return`, which the manager reads as no teardown. No settings, no bus, no services.
-- `ALIASES` (`core/aliases.ts`) maps an alias to a built-in command, and `targetOf` returns the target of an editor text that is exactly an alias (`/continue` -> `/resume`, `/clear` -> `/new`, `/exit` -> `/quit`). pi runs built-ins in the editor's submit path before extension commands, so the alias is rewritten before pi sees it, through three `HostUi` calls implemented in `platform/pi-adapter/editor/input.ts`, all no-ops outside tui mode.
-- `onEditorSubmit`: a terminal input listener that, on the `tui.input.submit` key, swaps an editor text that is exactly an alias for its target before the key is processed. `mapCommandCompletion`: wraps the autocomplete provider so picking an alias in the slash menu inserts the target. Both are installed on session start.
-- Each alias is also a registered command. If it still runs, `submitEditor` waits one macrotask, sets the target as editor text and feeds Enter to the TUI's focused component (the TUI is captured through a widget factory that is removed at once); when no component takes input the extension notifies `Could not run <target>`. No state, no files.
+Gives three pi built-in commands a second name. `index.ts` re-exports `api/extension.ts`; the alias table is `core/aliases.ts` and the wiring `api/plugin.ts`.
+
+## Invariants
+
+- Every alias ends in pi's own built-in, never a reimplementation of it, by putting the target in the editor and letting pi submit it. Three paths cover the three ways an alias is reached:
+  - typed: `HostUi.onEditorSubmit` swaps an editor text that is exactly an alias for its target on the submit key, before pi processes the key;
+  - picked in the slash menu: `HostUi.mapCommandCompletion` makes the menu insert the target;
+  - run as a registered command anyway: `HostUi.submitEditor` sets the target as editor text and feeds Enter to the focused component, and the command reports an error when no component takes input.
+- The editor hooks are installed at every session start and are no-ops outside the interactive terminal.
+
+## Depends on
+
+- pi runs built-ins in the editor's submit path before extension commands, so the rewrite must happen in the terminal input listener, before the key reaches the editor. The adapter side is `platform/pi-adapter/editor/input.ts`.

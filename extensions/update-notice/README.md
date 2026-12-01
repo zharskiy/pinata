@@ -4,13 +4,15 @@
 
 **Your company's "Update Required" block and team changelog, drawn at session start like pi's own update notice.**
 
-Part of [pinata](../../README.md) · [Quick start](#quick-start) · [Development](#development) · [Contributing](#contributing)
+Part of [pinata](../../README.md) · [Quick start](#quick-start) · [Development](#development)
 
 </div>
 
 ## Why
 
-A company that pins pinata and pi wants developers to hear when the team moves to new versions, and to read what changed once they have updated. Pinata runs the company's `update.check` program in the background at each interactive launch and hands its answer to pi in `PINATA_SESSION_NOTICE`. This extension shows that answer in the session: a block for an available or required update, a line below the editor (the message's first line) while an update is required, and the team changelog once per entry. Without pinata, or without an `update.check`, it shows nothing.
+A company that pins pinata and pi wants developers to hear when the team moves to new versions, and to read what changed once they have updated. Pinata runs the company's `update.check` program in the background at each interactive launch and hands its answer to pi in `PINATA_SESSION_NOTICE`.
+
+This extension shows that answer in the session: a block for an available or required update, a line below the editor (the message's first line) while an update is required, and the team changelog once per entry. Without pinata, or without an `update.check`, it shows nothing.
 
 ## What it looks like
 
@@ -49,15 +51,4 @@ Set `update.check` in pinata's config (the [launcher configuration](../../launch
 
 ## Development
 
-```bash
-npm run test -- extensions/update-notice   # this extension's unit tests
-npm run check                              # typecheck, biome, knip, unit tests
-```
-
-The extension's name `pi-update-notice` is written once, as `NAMESPACE` in `api/plugin.ts`.
-
-The full set of commands is in the root README's [Development](../../README.md#development) section; rules for coding agents are in [AGENTS.md](../../AGENTS.md).
-
-## Contributing
-
-Issues and pull requests at [github.com/zharskiy/pinata](https://github.com/zharskiy/pinata) are welcome. Before changing code, read [ARCHITECTURE.md](ARCHITECTURE.md) for how it works and [STRUCTURE.md](STRUCTURE.md) for where things are.
+Commands and contribution rules are in the root README's [Development](../../README.md#development) and [Contributing](../../README.md#contributing-and-licence) sections; how it works is in [ARCHITECTURE.md](ARCHITECTURE.md).

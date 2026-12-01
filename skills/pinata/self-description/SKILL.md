@@ -13,9 +13,8 @@ Read only the part that covers the question and answer from it. Do not read ever
 
 `<name>` is one of the extension names in the description.
 
-- `../../../extensions/<name>/README.md`: what it does and how to use it. Start here.
-- `../../../extensions/<name>/ARCHITECTURE.md`: settings, config keys, defaults and exact behaviour, when the README does not answer.
-- `../../../extensions/<name>/STRUCTURE.md`: where its code is.
+- `../../../extensions/<name>/README.md`: what it does, how to use it, and its settings with their defaults. Start here.
+- `ARCHITECTURE.md` in the same folder, when it exists: internals and why it works as it does, for questions the README does not answer.
 
 ## The pinata command and its sandbox
 
@@ -29,4 +28,4 @@ These docs are long. List their headings first (`grep -n '^#' <file>`), then rea
 ## The package as a whole
 
 - `../../../README.md`: overview and install.
-- `../../../ARCHITECTURE.md` and `../../../STRUCTURE.md`: how pinata is built and where things are.
+- `../../../ARCHITECTURE.md`: how pinata is built, its parts and the files it writes.

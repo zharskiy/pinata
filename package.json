@@ -54,7 +54,6 @@
     "LICENSE",
     "CHANGELOG.md",
     "ARCHITECTURE.md",
-    "STRUCTURE.md",
     "AGENTS.md",
     "!**/tests/**"
   ],

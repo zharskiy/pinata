@@ -4,7 +4,7 @@
 
 **Tool calls as state rows: a glyph, a title and a one-line outcome you expand with `ctrl+o`.**
 
-Part of [pinata](../../README.md) · [Quick start](#quick-start) · [Development](#development) · [Contributing](#contributing)
+Part of [pinata](../../README.md) · [Quick start](#quick-start) · [Development](#development)
 
 </div>
 
@@ -34,7 +34,13 @@ A turn in the main session's transcript:
  The mean skipped the first value; both tests pass now.
 ```
 
-`ctrl+t` folds or shows the thinking, and pi remembers the choice. Once the work is done, a dim rule above the final answer says how long it took and sets the answer apart from the steps before it, if at least one tool ran; a turn that only answers gets none. It is drawn with the adapter's `labelledRule`, the same dim labelled line as session-limits' kept rule and the seam above a handed-off session. Work you started in the background, such as subagents, belongs to the same turn: replies the model gives while agents still run get no rule, the answer to the last results does, and a prompt you type meanwhile joins the turn. Stopping the run with Esc ends the turn without a rule; a turn that ends on an error still gets one, under the error, since there is no answer to put it above. A skill read keeps pi's `[skill]` look. A command that times out shows `timed out after Ns` on its title, also when its shell had exited and only background processes it started kept running.
+- `ctrl+t` folds or shows the thinking, and pi remembers the choice.
+- The `worked` rule sets the final answer apart from the steps before it and says how long the turn took. A turn that only answers, with no tool call, gets none.
+- Background work such as subagents belongs to the same turn: replies given while agents still run get no rule, the answer to their last results does, and a prompt you type meanwhile joins the turn.
+- Stopping with Esc ends the turn without a rule. A turn that ends on an error gets the rule under the error.
+- An edit expands to its diff with the changed words marked, a command to its output, a codemode script to each of its calls with duration and cost.
+- A command that times out shows `timed out after Ns` on its title.
+- MCP tools are titled `server/tool`. A tool from another extension that draws itself keeps its own look.
 
 ## Quick start
 
@@ -52,15 +58,4 @@ Give the model a task that touches files:
 
 ## Development
 
-```bash
-npm run test -- extensions/transcript   # this extension's unit tests
-npm run check                           # typecheck, biome, knip, unit tests
-```
-
-An expanded codemode row lists each call with its duration (from one second, as `1s` or `1m 5s`) and cost (`<$0.01` below a cent), in the same formats as the footer. A duration that cannot be computed is left off a row with its separator, and a turn whose length cannot be computed gets no `worked` rule.
-
-The full set of commands is in the root README's [Development](../../README.md#development) section; rules for coding agents are in [AGENTS.md](../../AGENTS.md).
-
-## Contributing
-
-Issues and pull requests at [github.com/zharskiy/pinata](https://github.com/zharskiy/pinata) are welcome. Before changing code, read [ARCHITECTURE.md](ARCHITECTURE.md) for how it works and [STRUCTURE.md](STRUCTURE.md) for where things are.
+Commands and contribution rules are in the root README's [Development](../../README.md#development) and [Contributing](../../README.md#contributing-and-licence) sections; how it works is in [ARCHITECTURE.md](ARCHITECTURE.md).

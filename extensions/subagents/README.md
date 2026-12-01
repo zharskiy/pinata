@@ -4,13 +4,17 @@
 
 **Background agents the main session runs, watches, messages and stops, each with its own context.**
 
-Part of [pinata](../../README.md) · [Quick start](#quick-start) · [Development](#development) · [Contributing](#contributing)
+Part of [pinata](../../README.md) · [Quick start](#quick-start) · [Settings](#settings) · [Development](#development)
 
 </div>
 
 ## Why
 
-A long task fills the main session's context with searches, edits and test output. This extension lets the main session delegate that work with `run_agent` to agents that run in the background, each with its own context. Every batch runs in the background: the caller, the main session or an agent that started agents of its own, is woken once per batch with all results, and the main session can check on, message and stop any agent. Until the model starts answering a batch's results, the work counts as still going, so the transcript's `worked` rule sits above the answer to the last results, not above a reply given while agents still run. Once session-limits has requested a handoff, results that arrive are not sent to the old session; they go into the new session's seed instead, and are sent as usual if the handoff is cancelled or fails. Nine starter agents ship with the package (`scout`, `planner`, `implementer`, `reviewer`, `verifier`, `shell`, `fetch`, `image` and `general`; an exactly described edit goes to `implementer`, and an agent file of yours whose `subagents` names an agent that is not loaded does not load itself; ask for the plan to be kept as a file and the planner writes it there; the implementer runs no checks: every change goes to the `reviewer` once, its fixes are not reviewed and the main session tells you so, then the project's checks run once, by the `verifier`, and once more after a fix if they fail; `general` starts only the cheap helpers, and the main session and the agents that start helpers share one guide on when and how to delegate), each handing off between 80k and 150k tokens, and you can add your own as Markdown files. The implementer reads the `pinata-code-style` skill before its first edit and writes by it; the skill ships with the package, so pi also lists it among the main session's skills, and a skill of the same name in your own skill folders takes its place (pi notes the collision at startup). After a handoff, `/fork` or `/clone` the new session lists the previous session's agents too, as finished agents you can open and read, also after you resume it; a saved agent record that points back into its own chain, from a damaged or hand-edited agents folder, shows the chain up to the loop instead of breaking the list. The handoff format is shared with session-limits, and an agent's handoff request and a successor's seed show in its view as the same rows. The agent view shows what the main session would show and nothing more: its header reads `working context 81.2k of 100k` in the footer's colours (warning past the soft level, bold error at the limit), the same `» handoff at 100k tokens · 81.2k used` notice appears above its hints while the agent runs past the soft level, a message you send it is a user row like its task, and a finished batch shows only as its block turning done; the agent itself is told nothing until its limit, when it is asked to hand off. The view of a chained agent shows every link's transcript in order, each closed by the same `── handed off · context limit ──` rule the main session draws after a handoff, with the successor's handoff row below it (it also holds the successor's copy of the task, so while that row is collapsed the task shows once, at the top), and keeps your place when a new link starts; a link it cannot read shows its error under the transcript, and a new link with nothing written yet only a dim note; what an agent is told to write is its own. After saving a handoff the agent ends without a reply; the tool row in its view shows the save. An agent that hands off while agents it started still run waits for them instead of stopping them, also when its context limit cut it off after the handoff was saved, and the agent that continues its work starts with all their results. An agent whose start or whose end the extension cannot process (for example a missing prompt file) ends `failed` with that error, and its caller is woken with it, instead of showing as queued or running forever. When the [prune](../prune/README.md) extension is enabled, it removes old agent runs with their sessions and handoff folders and keeps runs that still point at a worktree.
+A long task fills the main session's context with searches, edits and test output. With `run_agent` the main session hands that work to agents that run in the background, each with its own context, and is woken once per batch with all results. You can watch, message and stop any agent while it runs.
+
+Nine agents ship with the package: the leads `planner`, `implementer`, `reviewer` and `general`, which may start helpers, and the chores `scout`, `shell`, `fetch`, `image` and `verifier`.
+
+Every change goes to the `reviewer` once; fixes after that review are not reviewed again and the main session tells you so. Then the `verifier` runs the project's checks, once more after a fix if they fail. Ask for the plan as a file and the planner writes it there. The implementer writes by the `pinata-code-style` skill, which ships with the package; a skill of the same name in your own skill folders takes its place.
 
 ## What it looks like
 
@@ -24,48 +28,80 @@ A long task fills the main session's context with searches, edits and test outpu
        Stopped · 3s · 0 calls · worktree removed
 ```
 
-An agent that ran in a worktree ends its row with what became of it: `worktree removed`, `worktree removed; branch <branch> kept` or `worktree kept`; its view's header words it the same way after `Worktree`. Every surface names a state with the same word (`Stopping`, `Handed off`, `Stopped`).
+A panel below the editor lists running agents; `↓` selects one, `←` opens the full list.
 
 ## Quick start
 
 ```bash
-pi install npm:@zharskiy/pinata                    # the whole package
+pi install npm:@zharskiy/pinata                # the whole package
 pi -e ./pinata/extensions/subagents/index.ts   # this extension alone, from a checkout
 ```
 
-Start pi and try:
-
-| Try | What you see |
+| Try | What happens |
 |---|---|
-| Nothing running, empty prompt | The footer's hint row offers `← to list agents` (key dim, words muted), set as the `hint:subagents` status. |
-| Ask for work that splits well, like "find every place we parse dates and review them" | The main session calls `run_agent`, ends its turn and is woken with every result once the batch is done. An agent sees `run_agent` itself exactly when it may start agents: its definition grants some and it runs below `maxDepth`. An agent's `run_agent` normally ends its turn at once. |
-| `/agents` | The agents menu: view running and finished agents, agents of earlier runs included with the turns, tool calls, tokens and cost their `manifest.json` stores (a damaged `manifest.json` whose chain or caller links loop is repaired on load, so each agent is listed once, and a time it lacks is left out rather than shown as `NaN`), set up models and skills, create a new agent. `c` in an agent's view (hinted "c to copy request") copies its request (the provider payload) to the clipboard, through pi's own clipboard routes; over SSH this needs a terminal that accepts OSC 52 (set `PI_CLIPBOARD_OSC52=1` for a remote tmux attach). The letter keys (`x`, `shift+x`, `r`, `c`) also work in a Russian, Ukrainian or Belarusian layout, on the same physical keys. | A receipt whose elapsed time cannot be computed leaves out the time and its `Elapsed` label.
-| `/agents setup` | The main session proposes up to five skills for each lead agent (an agent that may start subagents, `general` included) from what it sees of the project (it asks first once some agent other than a chore has its skills set, Yes preselected), then a form with one tab per agent, leads on a `Leads` row and chores on a `Chores` row, shows the proposal to change or confirm: model, thinking level and, for leads, skills (a chore's skills are shown but fixed). Each tab lists the fields with a ` (changed)` mark and two preset rows, `Previous` (the settings the agent has now) and, for a lead with a proposal, `Suggested`; Enter on a preset applies it, and the one equal to the current choice reads ` (in use)`. The skills list starts with an `all` row that gives the agent every skill its caller has; type in any picker to filter it, and the description of the skill under the cursor shows below the list. An open picker fits inside the rows the fields, presets and info lines occupy under the agent's name, with the filter beside its title, so the form keeps one height at a given width across tabs and while any picker is open (the tab bar still wraps at narrow widths), and nothing shifts as you move between tabs, open a picker or scroll and filter it; the Submit tab lists each change as `name: field new (was old)`, every one that fits above the file choice, with `... (N more items)` on the last row only when they do not all fit. The one-line form, `/agents setup <agent> model=… thinking=… skills=…`, refuses `skills=` on a chore; its `skills=` and `agents.<name>.skills` in `pi-subagents.json` take skill names under the same rule as an agent file's `skills` (any name pi loads without a comma, whitespace or control character) (a name listed twice is kept once, with a warning), and `model=` takes `[provider/]id[:thinking]` or `inherit`; a settings `skills` value with a bad or unavailable name is reported and keeps only the valid, available names, none when nothing is left, never the agent file's skills. In a project you have not trusted it saves to your user file, `~/.pi/agent/pi-subagents.json`, which applies to every project; the project file is `.pi/pi-subagents.json`. Saving to the project creates `.pi/` when needed, with a `.pi/.gitignore` (`*`) that keeps it out of git; delete that file to track `.pi/`. After a proposal is saved, the main session tells you and suggests `/new` to free the tokens the setup took. |
-| `/agents create` | The main session asks what the new agent should do and writes its file. In pinata's sandbox the user agents come read-only from the host, so it writes only a project agent, in a trusted project; `/agents create <name>` without `project`, or in an untrusted project, is refused there with what to do instead. |
-| While agents run, "stop the reviewer, I changed my mind" | The main session calls `stop_agent` with the agent's id: it stops at once, with no grace period, and its result, with any partial output and the reason (`stopped by the main session: …`), still arrives with the rest of its batch. The main session does not restart it unless you ask. It stops only agents it started, and only when you ask or their work is no longer needed; an agent that starts agents of its own can stop those the same way. |
-| Put `"knowledgeTool": "<server>"` in `~/.pi/agent/pi-subagents.json`, naming one of your MCP servers, then start pi | The main session and every agent that can reach MCP tools are told to search that server before they search the files, when they do not already know where to look, and to pass what they learn on in briefs. Only your user file sets it, not a project's. The value is checked as a server name only, so a name with no such server gives text about a server that does not exist. To say it your own way, put your text in `~/.pi/agent/pi-subagents-knowledge.md`; `{{server}}` in it becomes the server's tool prefix. |
-| Esc in an empty prompt while agents run | Asks `Stop running agents?`: Yes stops them (running ones get their grace), No leaves them. Esc while pi is working interrupts pi first; press it again to stop agents. While agents run, use `/tree` instead of double Esc. With no agent running, Esc is pi's own. |
+| Ask for work that splits well, like "find every place we parse dates and review them" | The main session calls `run_agent`, ends its turn and is woken with every result once the batch is done. |
+| `/agents` | A menu: view running and finished agents, earlier runs of this session included, set up models and skills, or create an agent. In an agent's view, `r` expands the request sent to the model and `c` copies it. |
+| `/agents setup` | The main session proposes up to five skills per lead from what it sees of the project, then a form lets you change model, thinking level and, for leads, skills. One-line form: `/agents setup <agent> model=… thinking=… skills=…`. |
+| `/agents create` | The main session asks what the new agent should do and writes its file; run `/reload` afterwards. In pinata's sandbox the user agents dir is the host's and read-only, so it writes only project agents and refuses an untrusted project or a name without `project`. |
+| "stop the reviewer, I changed my mind" | The main session calls `stop_agent`; the agent stops at once and its partial output still arrives with its batch. |
+| Esc in an empty prompt while agents run | Asks whether to stop them. Stopped agents get `stopGraceSeconds` to answer a last message. While agents run, use `/tree` instead of double Esc. |
 
-<details>
-<summary>What you need</summary>
+Letter keys (`x`, `shift+x`, `r`, `c`) also work in Russian, Ukrainian and Belarusian layouts. Over SSH, copying needs a terminal that accepts OSC 52; set `PI_CLIPBOARD_OSC52=1` for a remote tmux attach.
 
-A model configured in pi. The shipped agents name specific models (the four leads share one, `reviewer` and `planner` at a higher thinking level than `implementer` and `general`; the chores share another); without credentials for those, pick one of your models per agent with `/agents setup`. An agent file without a `model` line runs on the main session's model.
+### Define your own agents
 
-</details>
+Agent files are Markdown with frontmatter, loaded from the shipped agents, then `~/.pi/agent/agents/`, then `.pi/agents/` of a trusted project. A later file replaces an earlier one of the same `name`. An agent whose `subagents` names an agent that is not loaded does not load.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `name` | required | Letters, digits, `-`, `_`; what `run_agent` is called with. |
+| `description` | required | When to use the agent. |
+| `model` | `inherit` | `provider/id[:thinking]`, or `inherit[:thinking]` for the main session's model. |
+| `limit` | required | Context limit in tokens, at least 5000; at the limit the agent writes a handoff and a successor continues. |
+| `tools` | required | Tool names, `[]` or `all`: the tools active in the main session when the agent starts. Any tool also brings `codemode` and `tool_search`; `fetch` must be named. |
+| `skills` | required | Skill names, `[]` or `all`: every skill of the agent's caller. An unavailable name warns and is skipped. |
+| `subagents` | required | Agent names it may start, `[]` or `all`: every other agent, never itself. |
+| `worktree` | `false` | `true` runs the agent in its own git worktree under `.pi/worktrees/`. |
+| `mcp` | `true` | `false` keeps MCP servers and tools out of the agent. |
+
+The file body is the agent's role prompt, appended after `prompts/base-system-prompt.md`, which owns the result contract (`Status:` and its sections). Write the role, its rules and its sections in the body, and no output format of its own.
+
+Shipped agents name specific models. Without credentials for them, pick one of your models per agent with `/agents setup`.
+
+### What you can rely on
+
+- Agents never ask you anything: dialogs are denied and an agent that needs a decision says so in its result.
+- An agent's handoff chain looks like one agent to its caller: one result, and any id of the chain reaches its live link.
+- An agent that hands off while its own helpers run waits for them; its successor starts with their results.
+- A worktree is removed without force, and its branch is deleted only when it has no new commits, so work is never thrown away. The agent's row says what became of it.
+- Results that arrive after session-limits asked for a handoff go into the new session's seed.
+- A save in `/agents setup` reaches agents started afterwards; running agents keep their settings.
+- The list keeps finished agents across `/reload` and resume, and a session started by a handoff, `/fork` or `/clone` also lists the previous session's agents. With [prune](../prune/README.md) on, old runs are removed with their sessions.
+
+## Settings
+
+`~/.pi/agent/pi-subagents.json`, overridden key by key by `.pi/pi-subagents.json` in a trusted project. Read at session start and after an `/agents setup` save.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `maxConcurrent` | `12` | Agents running at once across the whole tree; waiting agents hold no slot. |
+| `maxDepth` | `3` | Nesting depth, the main session being 1 (2 to 4). |
+| `maxChildrenPerAgent` | `6` | Agents one agent may start per run; the main session is not capped. |
+| `maxChainLength` | `3` | Links in one handoff chain. |
+| `softContextRatio` | `0.8` | Share of an agent's limit at which its view warns. |
+| `hardContextRatio` | `1.15` | Share of the limit past which an agent that has not handed off is stopped. |
+| `reserveTokens` | `16384` | Tokens kept free below the model window. |
+| `inlineResultChars` | `8000` | Result length shown inline; longer results point to a file. |
+| `stopGraceSeconds` | `60` | Grace after your stop, for a last message; `0` stops at once. |
+| `doneLingerMs`, `failedLingerMs` | `10000`, `30000` | How long finished and failed rows stay in the panel. |
+| `renderThrottleMs` | `250` | Minimum time between redraws. |
+| `fetchTimeoutSeconds`, `fetchMaxBytes`, `fetchMaxChars` | `20`, `5000000`, `40000` | Limits of the `fetch` tool. |
+| `agents` | `{}` | Per-agent overrides `{ "<name>": { "model", "thinking", "skills" } }`. Never widens a skills grant: invalid names are dropped. |
+| `disabledPlugins` | `[]` | User file only. Parts to switch off, such as `interrupt` or `agent-panel`. |
+| `knowledgeTool` | unset | User file only. An MCP server name; the main session and agents with MCP are told to search it first. `~/.pi/agent/pi-subagents-knowledge.md` replaces the text, with `{{server}}` for the tool prefix. |
+
+Saving to the project creates `.pi/` when needed with a `.pi/.gitignore` of `*`; delete that file to track `.pi/`. In an untrusted project `/agents setup` saves to the user file.
 
 ## Development
 
-```bash
-npm run test -- extensions/subagents   # this extension's unit tests
-npm run check                          # typecheck, biome, knip, unit tests
-PI_LIVE_MODEL=provider/id[:thinking] npm run test:live    # real agents, local only, costs money
-PI_LIVE_MODEL=provider/id[:thinking] npm run evals        # prompt-quality evals, local only, costs money
-```
-
-The runner sends every message to an agent through the adapter's one `ChildSession.send` (routed or custom, shown or hidden); its tests read what was sent from the fake child's `messages` and `hidden` lists.
-
-The full set of commands is in the root README's [Development](../../README.md#development) section; rules for coding agents are in [AGENTS.md](../../AGENTS.md).
-
-## Contributing
-
-Issues and pull requests at [github.com/zharskiy/pinata](https://github.com/zharskiy/pinata) are welcome. Before changing code, read [ARCHITECTURE.md](ARCHITECTURE.md) for how it works and [STRUCTURE.md](STRUCTURE.md) for where things are.
+Commands and contribution rules are in the root README's [Development](../../README.md#development) and [Contributing](../../README.md#contributing-and-licence) sections; how it works is in [ARCHITECTURE.md](ARCHITECTURE.md).

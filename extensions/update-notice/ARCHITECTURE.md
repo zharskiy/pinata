@@ -1,12 +1,16 @@
 # update-notice architecture
 
-- `index.ts` re-exports the default of `api/extension.ts`, which calls `createManagedExtension` with the namespace `NAMESPACE` (`pi-update-notice`, exported by `api/plugin.ts`) and one plugin, `updateNoticePlugin`. Its `enable` registers one `Host.onSessionStart` handler and returns nothing to undo. No managed settings, no bus, no services, no commands.
-- The input is `PINATA_SESSION_NOTICE`, which pinata sets on both launch paths: the JSON `{ status, message?, changelog?: { id, markdown, title? } }` that `launcher/cli/update-check.ts` built from the company check, or an empty string. The launcher already validated it, dropped unknown fields and stripped control characters, so the plugin trusts it: a guarded `JSON.parse` and a string `status` are all it checks, and an empty, absent or malformed value shows nothing and never throws.
-- The handler returns unless `SessionInfo.mode` is `tui`. Print, json and rpc modes show nothing, and the adapter never boots extensions in subagent sessions.
-- `required` sets `HostUi.setNotice("update-notice", …)` at every session start: `Update required: <message>`, or `Update required` without a message. The adapter releases notices at every `session_shutdown`, `/new`, `/resume`, `/fork` and `/reload` included, so the line is set again each time.
-- Only when `SessionInfo.reason` is `startup`, once per pi process:
-  - `available` or `required` calls `HostUi.showBanner({ tone: "warning", title: "Update Available" | "Update Required", markdown: message })`.
-  - A `changelog` whose `id` differs from the stored one (none stored counts as different) calls `showBanner({ tone: "plain", title: title ?? "Team Changelog", markdown })`, then stores the id.
-- The banner is the adapter's custom entry with a process-local nonce (`platform/pi-adapter/ui/banner.ts`). A later process draws nothing for it, so `pi -r` shows no block and no blank line. A chat rebuild in the same process (`/tree`, `/reload`, compaction) draws the block again on purpose; nothing dedupes it.
-- `core/settings.ts` keeps the seen id in `<agentDir>/pi-update-notice.json` as `{ "changelogSeen": "<id>" }`. `readSeen` uses `readText` and a guarded `JSON.parse` and accepts only a string; anything else counts as unseen. `saveSeen` writes the whole file with `writeSettingsFile` and returns an error string, which goes to `HostUi.notify` as a `pi-update-notice: cannot save <file>: <reason>` warning. The block still shows; it shows again at the next launch.
-- In pinata's sandbox the file is in the write-back table (`pi-update-notice.json`: `changelogSeen`), so the id reaches the host. When that row is excluded or write-back is off, the launcher drops `changelog` from the variable, so the block does not show at every launch. On `--no-sandbox` the host file is written directly.
+Shows the answer of the company's update check that pinata hands over in `PINATA_SESSION_NOTICE`. `index.ts` re-exports `api/extension.ts`; everything happens in one session-start handler in `api/plugin.ts`, and the seen changelog id lives in `core/settings.ts`. The adapter draws the blocks.
+
+## Invariants
+
+- The launcher (`launcher/cli/update-check.ts`) validates the check's output, drops unknown fields and strips control characters before setting the variable, so the extension trusts its shape: it only guards `JSON.parse` and a string `status`, and an empty, absent or malformed value shows nothing and never throws.
+- The required line is set at every session start, because the adapter releases notices at every session shutdown, which `/new`, `/resume`, `/fork` and `/reload` include. The blocks show only when `SessionInfo.reason` is `startup`, once per pi process.
+- A failed save of the seen id warns and the block still shows; it shows again at the next launch rather than never.
+- In pinata's sandbox the seen id reaches the host only through the write-back table row `pi-update-notice.json` `changelogSeen`. When that row is excluded or write-back is off, the launcher drops `changelog` from the variable, so a changelog that cannot be marked seen is never shown at every launch.
+
+## Depends on
+
+- The banner is an adapter custom entry tagged with a process-local nonce (`platform/pi-adapter/ui/banner.ts`). A later process draws nothing for it, so `pi -r` shows no block; a chat rebuild in the same process (`/tree`, `/reload`, compaction) draws it again on purpose.
+- Custom entries never enter the model's context.
+- The adapter boots no extension in subagent sessions, and the handler returns outside `tui` mode, so print, json and rpc runs show nothing.

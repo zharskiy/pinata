@@ -1,7 +1,7 @@
 # AGENTS.md
 
-- [ARCHITECTURE.md](ARCHITECTURE.md): how it works.
-- [STRUCTURE.md](STRUCTURE.md): where things are.
+- [ARCHITECTURE.md](ARCHITECTURE.md): layers, codemap, cross-module invariants, files written. Read a unit's own `ARCHITECTURE.md` before changing that unit.
+- [README.md](README.md#development): development setup.
 
 Checks:
 
@@ -10,13 +10,29 @@ Checks:
 - `npm run test:live`: real agents, local only, needs pi credentials and `PI_LIVE_MODEL`. Never run in CI.
 - `npm run evals`: prompt-quality evals in `test/evals/`, real agents, local only, needs pi credentials and `PI_LIVE_MODEL`; `PI_EVAL_RUNS` repeats each case. Never run in CI.
 
-Rules:
+Layers (enforced by biome and `test/architecture.test.ts`):
 
-- Only `platform/pi-adapter/` (including its tests in `platform/pi-adapter/tests/`), the test helpers in `test/framework/pi/` and pinata's `launcher/hostpi/*.mjs` assets (run as their own Node process against the host pi of host jobs (pi's managed install, else the pi of `npm install -g`, the only host pis pinata runs), imported by nothing) reference pi packages; everything else imports the adapter through `platform/pi-adapter/index.ts`; shipped code never imports `test/framework/`.
-- `common/<name>/` is pi-free code shared by extensions and pinata's `launcher/`: it imports only `node:*`, package dependencies and its own files, and everything else reaches it only through `common/<name>/index.ts`.
+- Only `platform/pi-adapter/`, `test/framework/pi/` and `launcher/hostpi/*.mjs` reference pi packages; everything else reaches pi through `platform/pi-adapter/index.ts`. Shipped code never imports `test/` or a `tests/` folder.
+- `common/<name>/` is pi-free: it imports only `node:*`, package dependencies and its own files, and others reach it only through its `index.ts`.
 - Extensions import each other only through `index.ts`.
-- No provider knowledge: no provider or model names in code or prompts. Pi handles providers; cost comes from pi's own usage figures. Only the shipped agent files (`model: provider/id:thinking`) name models.
-- Every file the extensions write lives under pi's agent dir or session dir (`~/.pi/agent` by default; among them prune's liveness markers (`<agentDir>/pi-prune/live/<session id>.<pid>.json` from a host pi, empty files in `<session folder>/.pi-prune/`) and `<agentDir>/pi-prune.json`, which `/prune` writes on the user's command when they pick an `Auto-prune` interval), except handoff documents (OS temp dir, `pi-handoff/<session id>/main-handoff.md` for the main session and `pi-handoff/<session id>/<agent id>-handoff.md` for agents), `worktree: true` agents (checkout under `<cwd>/.pi/worktrees/`, git's branch and `.git/worktrees` metadata), `<cwd>/.pi/.gitignore` (`*`, written only when one of these writers creates `.pi/`; write under `<cwd>/.pi/` only through `writeSettingsFile` or `ensureProjectSubdir` from `platform/shared`, never a hand-built `.pi` path), and two project files written on the user's command in a trusted project: `.pi/pi-subagents.json` (`/agents setup`, whose write may follow a model tool call once the user confirms the form) and `.pi/mcp.json` (`/mcp-import … project apply`, or the interactive `/mcp-import` picker). `/agents create` writes nothing: it briefs the main session, whose write tool creates `.pi/agents/<name>.md` or the user agent file. Apart from a `worktree: true` agent's checkout and branch, which subagents may remove, only prune deletes (pinata's host side runs the same sweep, `common/session-prune/`, once a day at launch), and only its liveness markers of an ended pi of its own side (host, or the same pinata launch), what is under `<agentDir>/sessions/` (in pinata's sandbox also the folder in `PI_CODING_AGENT_SESSION_DIR`) and the orphans named here: session files untouched for `days`, or for the days the user picks in `/prune` and confirms (nothing at the configured days while `pi-prune.json` has an error) and, after the file is gone, their agent runs and handoff folders; orphan runs in folders without their session file and in `<agentDir>/pi-subagents/<id>/`; handoff folders older than the cutoff; empty handoff folders older than a day, at session start. Never a session whose chain (sessions linked by `parentSession`, in either direction, at any depth) holds a live or fresh session (a session that only markers of another side or launch hold goes too when the user confirms that in `/prune`), worktree runs, worktrees, branches or anything behind a symbolic link. A session file with no readable header is never touched and neither are its agent runs; its handoff folder and `pi-subagents/<id>/` folder are judged by their own age because the id is unknown. Sessions outside `<agentDir>/sessions/` are not swept, and a handoff folder whose session lives elsewhere is judged by age. Exception: pinata's host side (`launcher/`) writes only what [Files written](launcher/ARCHITECTURE.md#files-written) lists; it may not import `platform/shared`, only `common/<name>/index.ts`. Its folder graph is fixed and checked by `test/architecture.test.ts`.
-- A change under `extensions/<name>/` or `launcher/`, outside its `tests/` folder and its own docs (`launcher/THREAT-MODEL.md` and `launcher/CONFIGURATION.md` count among them), comes with changes to that extension's or pinata's `README.md`, `ARCHITECTURE.md` and `STRUCTURE.md` and to the root `ARCHITECTURE.md` and `STRUCTURE.md`, enforced by `test/docs-sync.test.ts`; what to write there is the author's call.
-- Commit subjects are Conventional Commits: release-please turns them into the version and `CHANGELOG.md` ([RELEASING.md](RELEASING.md)). Mark a commit breaking (`!` or `BREAKING CHANGE:`) only when it breaks users. Never edit `CHANGELOG.md`, the `package.json` version or `.release-please-manifest.json` by hand; the one exception is the `release` skill (`.agents/skills/release/`), which rewrites the open release PR's changelog entry for readers and then merges that PR when the user asks to release (`/release`). Nothing else merges the release PR: the `release-notes` job of `ci.yml` blocks it until the skill has run.
-- Follow that convention, and beyond it do not spend thought on how to commit. The history does not have to read well, because the `release` skill rewrites the changelog wording at release time. A fix to an earlier commit is a new commit on top, with its own Conventional Commit subject. Never amend, squash, reorder, rebase or force-push commits that are already pushed in order to fold a fix into them or to tidy the history.
+- `launcher/` (pinata's host side) imports only `node:*`, its own files and `common/<name>/index.ts`, never `platform/`; its folder graph is fixed by the architecture test.
+
+Invariants no test checks:
+
+- No provider knowledge: no provider or model names in code or prompts. Pi handles providers; cost comes from pi's usage figures. Only the shipped agent files (`model: provider/id:thinking`) name models.
+- Extensions write only under pi's agent dir or session dir; the exceptions are listed in [ARCHITECTURE.md](ARCHITECTURE.md#files-written). Write under `<cwd>/.pi/` only through `writeSettingsFile` or `ensureProjectSubdir` from `platform/shared`, never a hand-built `.pi` path.
+- Only prune deletes, apart from a `worktree: true` agent's checkout and branch, which subagents may remove. What prune may and may never delete is in [common/session-prune/ARCHITECTURE.md](common/session-prune/ARCHITECTURE.md#safety); read it before touching deletion code.
+- Pinata's host side writes only what [launcher/ARCHITECTURE.md](launcher/ARCHITECTURE.md#files-written) lists.
+
+Docs:
+
+- Docs hold only what the code cannot say: why, cross-file invariants, behaviour of pi, Docker or the OS the code relies on, and the user contract.
+- Change a doc only when such a fact changes, and a unit's `README.md` when user-visible behaviour or settings change. Never narrate code, list files or record history.
+- `test/docs.test.ts` caps each doc's size and its lines at 500 characters, checks its links and checks that backticked repo paths exist. Over the cap, cut restatement; do not raise the cap.
+
+Commits:
+
+- Subjects are Conventional Commits; release-please turns them into the version and `CHANGELOG.md` ([RELEASING.md](RELEASING.md)). Mark a commit breaking (`!` or `BREAKING CHANGE:`) only when it breaks users.
+- Follow that convention, and beyond it do not spend thought on how to commit: the history need not read well, because the `release` skill rewrites the changelog wording.
+- Never edit `CHANGELOG.md`, the `package.json` version or `.release-please-manifest.json` by hand, and never merge the release PR: only the `release` skill (`/release`) does both.
+- A fix to an earlier commit is a new commit on top. Never amend, squash, reorder, rebase or force-push pushed commits to fold in a fix or tidy history.
