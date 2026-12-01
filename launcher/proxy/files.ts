@@ -1,4 +1,12 @@
 import type { CredentialRule } from "../config/index.ts";
+import {
+  HOST_MCP_NAME,
+  HOST_MCP_TARGETS,
+  type HostMcpRoute,
+  hostMcpName,
+  isHostMcpPath,
+  isJsonObject,
+} from "../shared/index.ts";
 
 export const DAEMON_FAILURE_TAG = "pinata-proxy failed:";
 
@@ -7,6 +15,7 @@ export interface EgressSettings {
   deny: string[];
   privateHosts: string[];
   derivedHosts: string[];
+  hostMcp: HostMcpRoute[];
 }
 
 export interface ProxyInput extends EgressSettings {
@@ -34,21 +43,55 @@ export const egressSettingsOf = (input: EgressSettings): EgressSettings => ({
   deny: input.deny,
   privateHosts: input.privateHosts,
   derivedHosts: input.derivedHosts,
+  hostMcp: input.hostMcp,
 });
 
 const isTextList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((entry) => typeof entry === "string");
 
+const isPort = (value: unknown) =>
+  Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 65535;
+
+const isHostMcpRoute = (value: unknown) =>
+  isJsonObject(value) &&
+  typeof value.name === "string" &&
+  HOST_MCP_NAME.test(value.name) &&
+  value.host === hostMcpName(value.name) &&
+  isHostMcpPath(value.path) &&
+  isJsonObject(value.target) &&
+  typeof value.target.host === "string" &&
+  HOST_MCP_TARGETS.includes(value.target.host) &&
+  isPort(value.target.port);
+
+const routesOf = (value: unknown): HostMcpRoute[] | undefined => {
+  if (value === undefined) {
+    return [];
+  }
+
+  return Array.isArray(value) && value.every(isHostMcpRoute)
+    ? value.map((route: HostMcpRoute) => ({
+        name: route.name,
+        host: route.host,
+        path: route.path,
+        target: { host: route.target.host, port: route.target.port },
+      }))
+    : undefined;
+};
+
 export const parseEgressSettings = (
   value: Record<string, unknown> | undefined,
-): EgressSettings | undefined =>
-  value !== undefined &&
-  isTextList(value.allow) &&
-  isTextList(value.deny) &&
-  isTextList(value.privateHosts) &&
-  isTextList(value.derivedHosts)
-    ? egressSettingsOf(value as unknown as EgressSettings)
+): EgressSettings | undefined => {
+  const hostMcp = routesOf(value?.hostMcp);
+
+  return value !== undefined &&
+    hostMcp !== undefined &&
+    isTextList(value.allow) &&
+    isTextList(value.deny) &&
+    isTextList(value.privateHosts) &&
+    isTextList(value.derivedHosts)
+    ? egressSettingsOf({ ...(value as unknown as EgressSettings), hostMcp })
     : undefined;
+};
 
 export interface DaemonInput {
   input: ProxyInput;

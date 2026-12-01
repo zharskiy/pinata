@@ -19,7 +19,7 @@ export const DEFAULT_READY_SECONDS = 60;
 export const defaultConfig = (): SandboxConfig => ({
   image: {},
   credentials: { rules: [], derive: { enabled: true } },
-  egress: { allow: [], deny: [], privateHosts: [] },
+  egress: { allow: [], deny: [], privateHosts: [], hostMcp: [] },
   tls: { extraCa: [] },
   mounts: { volumes: [], binds: [] },
   env: { allow: TERMINAL_VARIABLES, set: {} },

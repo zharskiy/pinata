@@ -102,7 +102,7 @@ describe("loadEffectiveConfig with the example config", () => {
     };
     const { config } = await loadWith(example);
 
-    expect(config.egress).toEqual(example.egress);
+    expect(config.egress).toEqual({ ...example.egress, hostMcp: [] });
     expect(config.credentials.rules).toEqual(example.credentials.rules);
     expect(config.credentials.derive.enabled).toBe(true);
     expect(config.tls.extraCa).toEqual([

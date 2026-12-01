@@ -13,7 +13,7 @@ import {
 import { createFakeBackend } from "../support/fake-backend.ts";
 import { runningContainer, tempDir, writeText } from "./fixtures.ts";
 
-const setup = async () => {
+const setup = async (seenChangelog?: string) => {
   const stateDir = await tempDir("write-back-state");
   const repoRoot = await tempDir("write-back-repo");
   const hostAgentDir = await tempDir("write-back-host");
@@ -29,6 +29,7 @@ const setup = async () => {
       workspaceRoot: repoRoot,
       allowlist,
       readTimeoutMs,
+      seenChangelog,
     });
   const sync = async (readTimeoutMs?: number, allowlist?: WriteBackTable) => {
     const { changes, notices } = await synced(readTimeoutMs, allowlist);
@@ -231,6 +232,23 @@ describe("syncVolumeFiles with a list that drops an added file", () => {
     expect(await env.sync()).toEqual({ changes: [], notices: [LIST_CHANGED] });
     expect(await env.sync()).toEqual({ changes: [], notices: [] });
     expect(await env.host("settings.json")).toEqual({ theme: "dark" });
+  });
+});
+
+describe("syncVolumeFiles with a seen changelog", () => {
+  it.each([
+    ["older", "1.6.0"],
+    ["absent", undefined],
+  ])("leaves the host's %s version alone when pi does not touch it", async (_case, version) => {
+    const env = await setup("1.7.0");
+
+    await env.writeHost("settings.json", { theme: "dark", lastChangelogVersion: version });
+
+    await env.sync();
+
+    expect(await env.sync()).toEqual({ changes: [], notices: [] });
+    expect((await env.host("settings.json"))?.lastChangelogVersion).toBe(version);
+    expect((await env.volume("settings.json"))?.lastChangelogVersion).toBe("1.7.0");
   });
 });
 

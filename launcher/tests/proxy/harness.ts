@@ -16,7 +16,7 @@ import { createProxyRuntime, type ProxyRuntime } from "../../proxy/runtime.ts";
 import type { SecretResolver, SecretResult } from "../../proxy/secrets/index.ts";
 import { type ProxyServer, startProxyServer } from "../../proxy/server.ts";
 import { type LauncherCa, openLauncherCa } from "../../proxy/tls-ca.ts";
-import { createProcessRunner } from "../../shared/index.ts";
+import { createProcessRunner, type HostMcpRoute } from "../../shared/index.ts";
 
 export const TEST_TOKEN = "c".repeat(64);
 
@@ -98,12 +98,13 @@ export interface TestPolicy {
 
 export const settingsOf = (
   policy: TestPolicy,
-  extra: { privateHosts?: string[]; derivedHosts?: string[] } = {},
+  extra: { privateHosts?: string[]; derivedHosts?: string[]; hostMcp?: HostMcpRoute[] } = {},
 ): EgressSettings => ({
   allow: policy.allow,
   deny: policy.deny ?? [],
   privateHosts: extra.privateHosts ?? [],
   derivedHosts: extra.derivedHosts ?? [],
+  hostMcp: extra.hostMcp ?? [],
 });
 
 export interface TestProxyOptions {
@@ -113,11 +114,13 @@ export interface TestProxyOptions {
   upstreamCa?: string;
   rules?: CredentialRule[];
   derivedHosts?: string[];
+  hostMcp?: HostMcpRoute[];
   resolver?: SecretResolver;
   privateHosts?: string[];
   ports?: () => Record<string, number>;
   dial?: Dialer;
   handshakeTimeoutMs?: number;
+  hostMcpWaitMs?: number;
 }
 
 export interface TestProxy {
@@ -146,6 +149,7 @@ export const startTestProxy = async (options: TestProxyOptions): Promise<TestPro
     upstreamCa: options.upstreamCa ?? ca.certPem,
     helloTimeoutMs: 500,
     handshakeTimeoutMs: options.handshakeTimeoutMs,
+    hostMcpWaitMs: options.hostMcpWaitMs,
   });
 
   return { proxy, log, runtime, token: TEST_TOKEN };

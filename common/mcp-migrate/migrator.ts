@@ -14,6 +14,7 @@ export type ConfigFile = {
   parse?: (text: string) => unknown;
   servers: (data: unknown) => Servers | string;
   note?: string;
+  convert?: (raw: Server, places: Places) => Conversion;
 };
 
 export type Migrator = {

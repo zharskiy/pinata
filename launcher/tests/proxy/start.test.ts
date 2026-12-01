@@ -47,6 +47,7 @@ const inputFor = async (overrides: Partial<ProxyInput> = {}): Promise<ProxyInput
   privateHosts: [],
   rules: [],
   derivedHosts: [],
+  hostMcp: [],
   envSecrets: { corp: SECRET },
   parentEnv: {},
   extraCa: false,
@@ -186,6 +187,20 @@ describe("ensureProxy", () => {
     expect(loosened).toEqual({ proxy: first.proxy, notices: [EGRESS_CHANGED] });
     expect(await denied(first.proxy.port, input.token, "kept.invalid")).toBeUndefined();
     expect(await denied(first.proxy.port, input.token, "added.invalid")).toBeUndefined();
+  }, 20_000);
+
+  it("publishes host MCP routes through egress.json without restarting the proxy", async () => {
+    const first = await ensure(await inputFor());
+    const route = {
+      name: "ide",
+      host: "ide.mcp.pinata.internal",
+      path: "/mcp",
+      target: { host: "localhost", port: 1 },
+    };
+    const routed = await ensure(await inputFor({ hostMcp: [route] }));
+
+    expect(routed.proxy).toEqual(first.proxy);
+    expect(JSON.parse(await readFile(files().egress, "utf8")).hostMcp).toEqual([route]);
   }, 20_000);
 
   it("names a changed egress.json only when other sessions in the sandbox are live", async () => {

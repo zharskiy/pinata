@@ -179,6 +179,7 @@ const settingsFor = async (input: SyncInput) => {
     : { packages: undefined, pins: [] };
   const written = sandboxSettings(
     pinned.packages === undefined ? prepared.settings : { ...prepared.settings, packages: pinned.packages },
+    input.seenChangelog,
   );
 
   return { name: SETTINGS_FILE_NAME, value: written, notices: prepared.notices, pins: pinned.pins };

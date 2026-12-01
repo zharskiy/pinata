@@ -34,6 +34,7 @@ const proxyInput = (deps: CliDeps, context: LaunchContext, host: HostSide): Inpu
     privateHosts: egress.privateHosts,
     rules: host.derived.rules,
     derivedHosts: host.derived.hosts,
+    hostMcp: host.derived.hostMcp,
     envSecrets: envSecretsFor(host.derived.rules, deps.env),
     parentEnv: parentProxyEnv(deps.env),
     ...(parentAuth === undefined ? {} : { parentAuth }),
@@ -141,6 +142,10 @@ const denialHint = (deps: CliDeps, denial: DenialRecord, target: string) => {
 
 const blockedText = (deps: CliDeps, denial: DenialRecord) => {
   const target = authorityOf(denial.host, denial.port);
+
+  if (denial.rule === "host-mcp") {
+    return `MCP server ${denial.host.split(".")[0]} on your Mac: ${denialHint(deps, denial, target)}`;
+  }
 
   return `${target} was blocked in the sandbox; ${denialHint(deps, denial, target)}`;
 };

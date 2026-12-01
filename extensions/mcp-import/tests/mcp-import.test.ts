@@ -103,6 +103,16 @@ describe("/mcp-import", () => {
     expect(host.notices[0].message).toContain("run /mcp-import claude apply to write them");
   });
 
+  it("skips a local legacy SSE server and points to pinata install", async () => {
+    const { host } = setup({ claude: { mcpServers: { jetbrains: { url: "http://localhost:64342/sse" } } } });
+
+    await host.runCommand("mcp-import", "claude");
+
+    expect(host.notices[0].message).toContain(
+      "run pinata install on your Mac, which finds its streamable HTTP URL (http://localhost:64342/mcp or http://localhost:64342/stream)",
+    );
+  });
+
   it("writes user-scope servers with apply and keeps existing ones", async () => {
     const { host, userFile } = setup({
       claude: { mcpServers: { docs: { type: "http", url: "https://x.test/mcp" }, kept: { command: "new" } } },
