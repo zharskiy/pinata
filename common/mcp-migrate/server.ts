@@ -194,7 +194,6 @@ export const dropUnknown = (raw: Server, known: string[], notes: string[], prefi
 };
 
 export const needsSignIn = (server: Server) =>
-  server.enabled !== false &&
   !isLoopbackUrl(server.url) &&
   typeof server.url === "string" &&
   !Object.keys(isPlainObject(server.headers) ? server.headers : {}).some(

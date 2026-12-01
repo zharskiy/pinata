@@ -90,6 +90,12 @@ const importServers = async (deps: CliDeps, steps: Steps) => {
     return;
   }
 
+  plan.skipped
+    .filter((skip) => !skip.present)
+    .forEach(({ name, origin, reason }) => {
+      steps.note(withoutControls(`Skipped MCP server ${name} from ${origin}: ${reason}`));
+    });
+
   if (plan.text === undefined) {
     return;
   }
@@ -117,12 +123,10 @@ const importServers = async (deps: CliDeps, steps: Steps) => {
       });
   }
 
-  (plan.repaired ?? []).forEach(({ name, from, to, disabled }) => {
-    const still = disabled ? `; it is still disabled, remove "enabled": false to use it` : "";
-
+  (plan.repaired ?? []).forEach(({ name, from, to }) => {
     steps.done(
       withoutControls(
-        `Repaired MCP server ${name} in ${label}: url ${from} became ${to}, which answered as an MCP server${still}`,
+        `Repaired MCP server ${name} in ${label}: url ${from} became ${to}, which answered as an MCP server`,
       ),
     );
   });

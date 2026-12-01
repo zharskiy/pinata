@@ -1,4 +1,4 @@
-import type { Conversion, Migrator, Origin, Places, Server } from "./migrator.ts";
+import type { Migrator, Origin, Places, Server } from "./migrator.ts";
 import { isLoopbackSse, isPlainObject, legacySse, sibling, sseSiblings } from "./server.ts";
 import { errorText, parseJson } from "./text.ts";
 
@@ -8,9 +8,7 @@ export type Skipped = { name: string; origin: string; reason: string; present?: 
 
 type Target = { label: string; text?: string };
 
-type Repaired = { name: string; from: string; to: string; disabled?: true };
-
-type Repair = Repaired & { server: Server };
+type Repaired = { name: string; from: string; to: string };
 
 export type Plan = {
   added: Entry[];
@@ -50,16 +48,12 @@ const parseTarget = (target: Target): Parsed | string => {
   }
 };
 
-const repairServer = (server: Server, url: string, enable: boolean): Server => {
-  const { enabled, ...rest } = server;
-
-  return enable ? { ...rest, url } : { ...server, url };
-};
-
-const mergeText = (parsed: Parsed, entries: readonly Entry[], repaired: readonly Repair[]) => {
+const mergeText = (parsed: Parsed, entries: readonly Entry[], repaired: readonly Repaired[]) => {
   const servers = {
     ...parsed.servers,
-    ...Object.fromEntries(repaired.map(({ name, server }) => [name, server])),
+    ...Object.fromEntries(
+      repaired.map(({ name, to }) => [name, { ...(parsed.servers[name] as Server), url: to }]),
+    ),
     ...Object.fromEntries(entries.map((entry) => [entry.name, entry.server])),
   };
 
@@ -68,44 +62,16 @@ const mergeText = (parsed: Parsed, entries: readonly Entry[], repaired: readonly
 
 const SSE_UNSUPPORTED = "uses the legacy SSE transport, which pi does not support";
 
-const settleSse = (
-  converted: Extract<Conversion, { server: Server }>,
-  working: Working | undefined,
-): { server: Server; notes: string[] } => {
-  const { server, notes, sse } = converted;
-
-  if (sse === undefined) {
-    return { server, notes };
+const sseSkip = (url: string, working: Working | undefined) => {
+  if (!isLoopbackSse(url)) {
+    return `${SSE_UNSUPPORTED}; add it by hand at its streamable HTTP URL, often ${sibling(url, "mcp")}`;
   }
 
-  const url = isLoopbackSse(sse) ? working?.[sse] : undefined;
+  const [mcp, stream] = sseSiblings(url);
 
-  if (url !== undefined) {
-    return {
-      server: { ...server, url },
-      notes: [...notes, `url ${sse} became ${url}, which answered as an MCP server`],
-    };
-  }
-
-  const disabled = { ...server, enabled: false };
-
-  if (!isLoopbackSse(sse)) {
-    return {
-      server: disabled,
-      notes: [
-        ...notes,
-        `${SSE_UNSUPPORTED}, so it was added disabled; set its url to the server's streamable HTTP URL, often ${sibling(sse, "mcp")}, then remove "enabled": false`,
-      ],
-    };
-  }
-
-  const [mcp, stream] = sseSiblings(sse);
-  const note =
-    working === undefined
-      ? `${SSE_UNSUPPORTED}, so it was added disabled; run pinata install on your Mac, which finds its streamable HTTP URL (${mcp} or ${stream}), or set the url by hand and remove "enabled": false`
-      : `${SSE_UNSUPPORTED}, and nothing answered at ${mcp} or ${stream}, so it was added disabled; start the app that serves it (a JetBrains IDE with its MCP server on) and run pinata install again`;
-
-  return { server: disabled, notes: [...notes, note] };
+  return working === undefined
+    ? `${SSE_UNSUPPORTED}; run pinata install on your Mac, which finds its streamable HTTP URL (${mcp} or ${stream})`
+    : `${SSE_UNSUPPORTED}, and nothing answered at ${mcp} or ${stream}; start the IDE with its MCP server on and run pinata install again`;
 };
 
 export const loopbackSseUrls = (origins: readonly Origin[], text: string) => {
@@ -190,54 +156,37 @@ export const planImport = (
       return skip(`pi treats it as the same server as "${twin.name}", imported above`);
     }
 
-    const converted = isPlainObject(candidate.raw)
-      ? candidate.convert(candidate.raw, places)
-      : { skip: "is not an object" };
+    const { raw } = candidate;
+    const converted = isPlainObject(raw) ? candidate.convert(raw, places) : { skip: "is not an object" };
 
     if ("skip" in converted) {
       return skip(converted.skip);
     }
 
-    const settled = settleSse(converted, working);
-    const notes = candidate.note ? [...settled.notes, candidate.note] : settled.notes;
+    const sse = isPlainObject(raw) && legacySse(raw) ? (raw.url as string) : undefined;
+    const to = sse === undefined ? undefined : working?.[sse];
 
-    return { ...plan, added: [...plan.added, { name, origin, server: settled.server, notes }] };
-  };
-
-  const enabledAt = (name: string, url: string) => {
-    const candidate = candidates.find((other) => other.name === name);
-    const converted =
-      candidate !== undefined && isPlainObject(candidate.raw)
-        ? candidate.convert(candidate.raw, places)
-        : undefined;
-
-    if (converted === undefined || "skip" in converted) {
-      return false;
+    if (sse !== undefined && to === undefined) {
+      return skip(sseSkip(sse, working));
     }
 
-    const { server } = settleSse(converted, working);
+    const moved = to === undefined ? [] : [`url ${sse} became ${to}, which answered as an MCP server`];
+    const notes = [...converted.notes, ...moved, ...(candidate.note ? [candidate.note] : [])];
+    const server = to === undefined ? converted.server : { ...converted.server, url: to };
 
-    return server.url === url && server.enabled !== false;
+    return { ...plan, added: [...plan.added, { name, origin, server, notes }] };
   };
 
   const plan = candidates.reduce<Plan>(step, { added: [], skipped: [] });
-  const repairs = Object.entries(parsed.servers).flatMap(([name, server]): Repair[] => {
-    if (!isPlainObject(server) || !legacySse(server) || !isLoopbackSse(server.url)) {
+  const repaired = Object.entries(parsed.servers).flatMap(([name, server]): Repaired[] => {
+    if (!isPlainObject(server) || !legacySse(server)) {
       return [];
     }
 
-    const to = working?.[server.url];
+    const to = working?.[server.url as string];
 
-    if (to === undefined) {
-      return [];
-    }
-
-    const fixed = repairServer(server, to, enabledAt(name, to));
-    const disabled = fixed.enabled === false ? { disabled: true as const } : {};
-
-    return [{ name, from: server.url, to, ...disabled, server: fixed }];
+    return to === undefined ? [] : [{ name, from: server.url as string, to }];
   });
-  const repaired = repairs.map(({ server, ...repair }) => repair);
 
   if (plan.added.length === 0 && repaired.length === 0) {
     return plan;
@@ -246,6 +195,6 @@ export const planImport = (
   return {
     ...plan,
     ...(repaired.length > 0 ? { repaired } : {}),
-    text: mergeText(parsed, plan.added, repairs),
+    text: mergeText(parsed, plan.added, repaired),
   };
 };

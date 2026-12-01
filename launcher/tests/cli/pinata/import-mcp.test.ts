@@ -338,26 +338,22 @@ describe("pinata install's import of a local legacy SSE server", () => {
     expect(await rerunPrints(pinata)).toBe(NOTHING_CHANGED);
   });
 
-  it("adds it disabled when nothing answers, then repairs it once the server is up", async () => {
+  it("skips it and says why while nothing answers, then imports it once the server is up", async () => {
     const port = await freePort();
     const sse = `http://127.0.0.1:${port}/sse`;
     const stream = `http://127.0.0.1:${port}/stream`;
     const pinata = await withSource(sse);
 
     expect(await pinata.run("install", "--yes")).toBe(0);
-    expect((await serversOf(pinata.mcpJson)).jetbrains).toEqual({ url: sse, enabled: false });
+    expect((await serversOf(pinata.mcpJson)).jetbrains).toBeUndefined();
     expect(pinata.harness.stdout()).toContain(
-      `  jetbrains: uses the legacy SSE transport, which pi does not support, and nothing answered at http://127.0.0.1:${port}/mcp or ${stream}, so it was added disabled; start the app that serves it (a JetBrains IDE with its MCP server on) and run pinata install again\n`,
+      `Skipped MCP server jetbrains from ~/.claude.json (user scope): uses the legacy SSE transport, which pi does not support, and nothing answered at http://127.0.0.1:${port}/mcp or ${stream}; start the IDE with its MCP server on and run pinata install again\n`,
     );
-    expect(await rerunPrints(pinata)).toBe(NOTHING_CHANGED);
 
     await upstream(port);
 
-    expect(await rerunPrints(pinata)).toContain(
-      `ok Repaired MCP server jetbrains in ~/.pi/agent/mcp.json: url ${sse} became ${stream}, which answered as an MCP server\n`,
-    );
+    expect(await rerunPrints(pinata)).toContain(`Imported MCP servers jetbrains from ~/.claude.json`);
     expect((await serversOf(pinata.mcpJson)).jetbrains).toEqual({ url: stream });
-    expect(await rerunPrints(pinata)).toBe(NOTHING_CHANGED);
   });
 
   it("repairs a hand-written entry without any source servers, keeping its other fields", async () => {
@@ -376,23 +372,7 @@ describe("pinata install's import of a local legacy SSE server", () => {
     expect(pinata.harness.stdout()).toContain("ok Repaired MCP server jetbrains in ~/.pi/agent/mcp.json");
   });
 
-  it("keeps a disabled hand-written entry disabled when it repairs it, and says so", async () => {
-    const port = await upstream();
-    const pinata = await createPinata({ vm: { inspect: async () => RUNNING } });
-    const mcpJson = join(pinata.harness.hostAgentDir, "mcp.json");
-    const sse = `http://127.0.0.1:${port}/sse`;
-    const stream = `http://127.0.0.1:${port}/stream`;
-
-    await writeJson(mcpJson, { mcpServers: { jetbrains: { url: sse, enabled: false } } });
-
-    expect(await pinata.run("install", "--yes")).toBe(0);
-    expect(await serversOf(mcpJson)).toEqual({ jetbrains: { url: stream, enabled: false } });
-    expect(pinata.harness.stdout()).toContain(
-      `ok Repaired MCP server jetbrains in ~/.pi/agent/mcp.json: url ${sse} became ${stream}, which answered as an MCP server; it is still disabled, remove "enabled": false to use it\n`,
-    );
-  });
-
-  it("never probes a remote SSE server and adds it disabled", async () => {
+  it("never probes a remote SSE server and skips it", async () => {
     await upstream();
 
     const before = upstream.requests;
@@ -400,12 +380,7 @@ describe("pinata install's import of a local legacy SSE server", () => {
 
     expect(await pinata.run("install", "--yes")).toBe(0);
     expect(upstream.requests).toBe(before);
-    expect((await serversOf(pinata.mcpJson)).jetbrains).toEqual({
-      url: "https://x.invalid/sse",
-      enabled: false,
-    });
-    expect(pinata.harness.stdout()).toContain(
-      `  jetbrains: uses the legacy SSE transport, which pi does not support, so it was added disabled; set its url to the server's streamable HTTP URL, often https://x.invalid/mcp, then remove "enabled": false\n`,
-    );
+    expect((await serversOf(pinata.mcpJson)).jetbrains).toBeUndefined();
+    expect(pinata.harness.stdout()).toContain("often https://x.invalid/mcp\n");
   });
 });

@@ -103,16 +103,14 @@ describe("/mcp-import", () => {
     expect(host.notices[0].message).toContain("run /mcp-import claude apply to write them");
   });
 
-  it("adds a local legacy SSE server disabled and points to pinata install", async () => {
+  it("skips a local legacy SSE server and points to pinata install", async () => {
     const { host } = setup({ claude: { mcpServers: { jetbrains: { url: "http://localhost:64342/sse" } } } });
 
     await host.runCommand("mcp-import", "claude");
 
-    expect(host.notices[0].message).toContain('"enabled": false');
     expect(host.notices[0].message).toContain(
       "run pinata install on your Mac, which finds its streamable HTTP URL (http://localhost:64342/mcp or http://localhost:64342/stream)",
     );
-    expect(host.notices[0].message).not.toContain("sign in with /mcp");
   });
 
   it("writes user-scope servers with apply and keeps existing ones", async () => {
@@ -321,20 +319,6 @@ describe("/mcp-import without arguments", () => {
       /^pi-mcp-import: added 2 servers to ~\/\.pi\/agent\/mcp\.json: github, docs\n/,
     );
     expect(host.notices[0].message).toContain("run /reload to connect them, then /mcp to check them");
-  });
-
-  it("marks a local legacy SSE server disabled, without a sign-in hint", async () => {
-    const { host } = setup({ claude: { mcpServers: { jetbrains: { url: "http://localhost:64342/sse" } } } });
-
-    const running = host.runCommand("mcp-import");
-
-    expect(line(host.form().render(120), "jetbrains")).toContain(
-      "http · http://localhost:64342/sse · disabled · 1 note",
-    );
-    expect(line(host.form().render(120), "jetbrains")).not.toContain("needs sign-in");
-
-    host.form().press(ESCAPE);
-    await running;
   });
 
   it("offers Codex as a source", async () => {

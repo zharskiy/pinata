@@ -71,24 +71,18 @@ describe("import plan", () => {
     ]);
   });
 
-  it("skips invalid names and adds a remote SSE server disabled, pointing to its /mcp url", () => {
+  it("skips invalid names and a remote SSE server, pointing to its /mcp url", () => {
     const plan = planImport(
       [origin("a", { "bad name": { command: "x" }, old: { type: "sse", url: "https://x.test/sse" } })],
       target(),
       places,
     );
 
-    expect(plan.added).toEqual([
-      {
-        name: "old",
-        origin: "a",
-        server: { url: "https://x.test/sse", enabled: false },
-        notes: [
-          'uses the legacy SSE transport, which pi does not support, so it was added disabled; set its url to the server\'s streamable HTTP URL, often https://x.test/mcp, then remove "enabled": false',
-        ],
-      },
-    ]);
-    expect(plan.skipped.map((skip) => skip.name)).toEqual(["bad name"]);
+    expect(plan.added).toEqual([]);
+    expect(plan.skipped.map((skip) => skip.name)).toEqual(["bad name", "old"]);
+    expect(plan.skipped[1].reason).toBe(
+      "uses the legacy SSE transport, which pi does not support; add it by hand at its streamable HTTP URL, often https://x.test/mcp",
+    );
   });
 
   it("skips a server entry that is not an object", () => {
@@ -153,22 +147,28 @@ describe("a local legacy SSE server", () => {
     expect(JSON.parse(plan.text ?? "")).toEqual({ mcpServers: { jetbrains: { url: STREAM } } });
   });
 
-  it("is added disabled, naming both urls tried, when nothing answered", () => {
+  it("is skipped, naming both urls tried, when nothing answered", () => {
     const plan = planImport(jetbrains(), target(), places, {});
 
-    expect(plan.added[0].server).toEqual({ url: SSE, enabled: false });
-    expect(plan.added[0].notes).toEqual([
-      `${UNSUPPORTED}, and nothing answered at http://localhost:64342/mcp or ${STREAM}, so it was added disabled; start the app that serves it (a JetBrains IDE with its MCP server on) and run pinata install again`,
-    ]);
+    expect(plan.added).toEqual([]);
+    expect(plan.skipped[0].reason).toBe(
+      `${UNSUPPORTED}, and nothing answered at http://localhost:64342/mcp or ${STREAM}; start the IDE with its MCP server on and run pinata install again`,
+    );
   });
 
-  it("is added disabled, pointing to pinata install, when the caller did not probe", () => {
+  it("is skipped, pointing to pinata install, when the caller did not probe", () => {
     const plan = planImport(jetbrains(), target(), places);
 
-    expect(plan.added[0].server).toEqual({ url: SSE, enabled: false });
-    expect(plan.added[0].notes).toEqual([
-      `${UNSUPPORTED}, so it was added disabled; run pinata install on your Mac, which finds its streamable HTTP URL (http://localhost:64342/mcp or ${STREAM}), or set the url by hand and remove "enabled": false`,
-    ]);
+    expect(plan.added).toEqual([]);
+    expect(plan.skipped[0].reason).toBe(
+      `${UNSUPPORTED}; run pinata install on your Mac, which finds its streamable HTTP URL (http://localhost:64342/mcp or ${STREAM})`,
+    );
+  });
+
+  it("is a plain url server when its type says streamable HTTP", () => {
+    const plan = planImport(jetbrains({ type: "http", url: SSE }), target(), places);
+
+    expect(plan.added[0].server).toEqual({ type: "http", url: SSE });
   });
 
   it("keeps a Codex server disabled at its source disabled at the new url", () => {
@@ -184,54 +184,8 @@ describe("a local legacy SSE server", () => {
 });
 
 describe("repair of a local legacy SSE entry", () => {
-  const repair = (
-    server: Record<string, unknown>,
-    working: Record<string, string> = { [SSE]: STREAM },
-    sources: ReturnType<typeof origin>[] = [],
-  ) => planImport(sources, target(JSON.stringify({ mcpServers: { jetbrains: server } })), places, working);
-
-  const source = (server: Record<string, unknown>, migrator: Migrator = claude) => [
-    origin("~/.claude.json", { jetbrains: server }, migrator),
-  ];
-
-  it("moves an entry added disabled to the url that answered and enables it when its source is enabled", () => {
-    const plan = repair({ url: SSE, enabled: false }, undefined, source({ url: SSE }));
-
-    expect(plan.repaired).toEqual([{ name: "jetbrains", from: SSE, to: STREAM }]);
-    expect(plan.added).toEqual([]);
-    expect(JSON.parse(plan.text ?? "")).toEqual({ mcpServers: { jetbrains: { url: STREAM } } });
-  });
-
-  it("enables an entry with headers when its source is enabled", () => {
-    const plan = repair(
-      { url: SSE, headers: { X: "y" }, enabled: false },
-      undefined,
-      source({ url: SSE, headers: { X: "y" } }),
-    );
-
-    expect(plan.repaired).toEqual([{ name: "jetbrains", from: SSE, to: STREAM }]);
-    expect(JSON.parse(plan.text ?? "").mcpServers.jetbrains).toEqual({ url: STREAM, headers: { X: "y" } });
-  });
-
-  it("keeps an entry disabled whose source is disabled, and says so", () => {
-    const plan = repair({ url: SSE, enabled: false }, undefined, source({ url: SSE, enabled: false }, codex));
-
-    expect(plan.repaired).toEqual([{ name: "jetbrains", from: SSE, to: STREAM, disabled: true }]);
-    expect(JSON.parse(plan.text ?? "").mcpServers.jetbrains).toEqual({ url: STREAM, enabled: false });
-  });
-
-  it("keeps a disabled entry without a source disabled, and says so", () => {
-    const plan = repair({ url: SSE, enabled: false });
-
-    expect(plan.repaired).toEqual([{ name: "jetbrains", from: SSE, to: STREAM, disabled: true }]);
-    expect(JSON.parse(plan.text ?? "").mcpServers.jetbrains).toEqual({ url: STREAM, enabled: false });
-  });
-
-  it("keeps an entry disabled whose source points elsewhere", () => {
-    const plan = repair({ url: SSE, enabled: false }, undefined, source({ url: "http://localhost:1/mcp" }));
-
-    expect(plan.repaired).toEqual([{ name: "jetbrains", from: SSE, to: STREAM, disabled: true }]);
-  });
+  const repair = (server: Record<string, unknown>, working: Record<string, string> = { [SSE]: STREAM }) =>
+    planImport([], target(JSON.stringify({ mcpServers: { jetbrains: server } })), places, working);
 
   it("changes only the url of a hand-written entry", () => {
     const plan = repair({ url: SSE, timeout: 5, headers: { X: "y" } });
@@ -244,7 +198,7 @@ describe("repair of a local legacy SSE entry", () => {
     });
   });
 
-  it("keeps enabled: false on an entry with other fields and no source", () => {
+  it("keeps enabled: false as it is", () => {
     const plan = repair({ url: SSE, enabled: false, timeout: 5 });
 
     expect(JSON.parse(plan.text ?? "").mcpServers.jetbrains).toEqual({
@@ -263,13 +217,6 @@ describe("repair of a local legacy SSE entry", () => {
 
   it("changes nothing when no url answered", () => {
     const plan = repair({ url: SSE, enabled: false }, {});
-
-    expect(plan.repaired).toBeUndefined();
-    expect(plan.text).toBeUndefined();
-  });
-
-  it("never repairs a remote entry", () => {
-    const plan = repair({ url: "https://x.test/sse" }, { "https://x.test/sse": "https://x.test/mcp" });
 
     expect(plan.repaired).toBeUndefined();
     expect(plan.text).toBeUndefined();
@@ -313,11 +260,10 @@ describe("sign-in hint", () => {
     expect(needsSignIn({ command: "srv" })).toBe(false);
   });
 
-  it("leaves out local and disabled servers", () => {
+  it("leaves out local servers", () => {
     expect(needsSignIn({ url: STREAM })).toBe(false);
     expect(needsSignIn({ url: "http://127.0.0.1:1/x" })).toBe(false);
     expect(needsSignIn({ url: "http://[::1]:1/" })).toBe(false);
-    expect(needsSignIn({ url: "https://x.test/mcp", enabled: false })).toBe(false);
     expect(needsSignIn({ url: "https://localhost.example.com/mcp" })).toBe(true);
   });
 });

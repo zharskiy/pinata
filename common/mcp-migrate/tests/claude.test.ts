@@ -99,30 +99,13 @@ describe("Claude Code entries", () => {
     });
   });
 
-  it("keeps an sse entry's url without its type and marks it as legacy SSE", () => {
+  it("keeps an sse entry's url without its type", () => {
     expect(convert({ type: "sse", url: "https://x.test/sse" })).toEqual({
       server: { url: "https://x.test/sse" },
       notes: [],
-      sse: "https://x.test/sse",
     });
     expect(convert({ type: "sse" })).toEqual({
       skip: "uses the legacy SSE transport, which pi does not support, and has no url",
-    });
-  });
-
-  it("marks a url ending in /sse as legacy SSE only without a type", () => {
-    expect(convert({ type: "http", url: "https://x.test/sse" })).toEqual({
-      server: { type: "http", url: "https://x.test/sse" },
-      notes: [],
-    });
-    expect(convert({ url: "https://x.test/sse" })).toMatchObject({ sse: "https://x.test/sse" });
-    expect(convert({ type: "http", url: "http://localhost:1/sse" })).toEqual({
-      server: { type: "http", url: "http://localhost:1/sse" },
-      notes: [],
-    });
-    expect(convert({ type: "streamable-http", url: "http://localhost:1/sse" })).toEqual({
-      server: { type: "streamable-http", url: "http://localhost:1/sse" },
-      notes: [],
     });
   });
 
@@ -139,7 +122,6 @@ describe("Claude Code entries", () => {
     ).toEqual({
       server: { url: "http://localhost:1/sse" },
       notes: [],
-      sse: "http://localhost:1/sse",
     });
   });
 

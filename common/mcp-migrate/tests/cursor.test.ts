@@ -76,12 +76,4 @@ describe("Cursor entries", () => {
       server: { env: { A: "${A:-b}" } },
     });
   });
-
-  it("marks a local url ending in /sse as legacy SSE", () => {
-    expect(convert({ url: "http://localhost:64342/sse" })).toEqual({
-      server: { url: "http://localhost:64342/sse" },
-      notes: [],
-      sse: "http://localhost:64342/sse",
-    });
-  });
 });
