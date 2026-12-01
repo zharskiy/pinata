@@ -77,7 +77,7 @@ The design pattern worth copying is the split between three layers: static warni
 
 ## Where pinata stands
 
-From [pinata-baseline](research/pinata-baseline.md). "Pi" means pi's own features, which this repository does not own.
+"Pi" means pi's own features, which this repository does not own.
 
 ### Reducing tokens and spend
 
@@ -90,7 +90,7 @@ From [pinata-baseline](research/pinata-baseline.md). "Pi" means pi's own feature
 | Subagent isolation | have | Own context, 8,000-character inline result, tool allowlists, depth, concurrency and chain limits | No turn, token or dollar budget per agent |
 | Tool surface | partly | Pi's `tool_search`, codemode and exposure modes; `/context` counts deferred tools at 0 | Per-agent MCP all or nothing; per-server filter planned, unbuilt |
 | Tool output size | partly | Agent result cap, `fetch` caps, shell chore logs to files; pi truncates built-in output | No `tool_result` handling for the main session |
-| Our own prompt size | partly | Visible in `/context` | No test or budget guards it; `main-session.md` alone is 5.7 KB on every request |
+| Our own prompt size | partly | Visible in `/context` | No test or budget guards it; `main-session.md` (about 4.2 KB) and the delegation guide `delegating.md` (about 4.3 KB, at the end of the `run_agent` description) ride on every request |
 | Spend limits | missing | Context and agent-count limits only | No spend or token budget, no cost alert |
 
 ### Auditing and tuning
@@ -101,7 +101,7 @@ From [pinata-baseline](research/pinata-baseline.md). "Pi" means pi's own feature
 | Cache visibility | partly | Hit rate in the footer (uncoloured) and `/context` (coloured at 70% and 30%) | No misses, no cause, no warm or cold state, no cache-write cost |
 | Cost reporting | partly | Footer and per-agent receipts from pi's figures; totals survive fork, resume and handoff | No per-model or per-agent-type view, no history, no command |
 | Setup audit | partly | `/agents setup` proposes models, thinking and skills per agent | Nothing flags a large `AGENTS.md`, upfront MCP tools, a big skill listing or oversized agent descriptions |
-| Diagnostics | partly | `pi sandbox doctor` for the launcher; settings warnings at start | Nothing for tokens |
+| Diagnostics | partly | `pinata doctor` for the launcher; settings warnings at start | Nothing for tokens |
 
 ## Candidates for this repository
 
@@ -113,10 +113,10 @@ Ordered by expected value against effort. All take cost only from pi's usage fig
 - Modelled on: `/usage` `Prompt cache (main)` and the status line `prompt_cache` object. Claude Code counts a miss when a request re-processes more than 5% and at least 2,000 tokens of what could have been read, with no compaction to explain it ([setup-diagnostics](research/setup-diagnostics.md) 3).
 - Evidence: rank 1 above. Users cannot fix what they cannot see, and Claude Code built this alongside a run of fixes for misses it found in its own client.
 - Where: the rule in `platform/shared` next to `cache-hit.ts`; display in `context` and `footer`.
-- Pi surface: available today. `lastRequestUsage()` gives cache read and write per request; `onModelSelect`, `onThinkingSelect` and `onCompact` mark expected or explained events; `contextFacts()` gives sections and tools to diff between requests; `onAssistantEnd` marks the end of each request (the handler takes its own timestamp). Cache-write cost comes from pi's `cost.cacheWrite`. A warm or cold state with time to expiry needs a new Host method that returns the model's cache lifetime (pi has per-model `promptCache` lifetimes, per the baseline); ship without it first.
+- Pi surface: available today. `lastRequestUsage()` gives cache read and write per request; `onModelSelect`, `onThinkingSelect` and `onCompact` mark expected or explained events; `contextFacts()` gives sections and tools to diff between requests; `onAssistantEnd` marks the end of each request (the handler takes its own timestamp). Cache-write cost comes from pi's `cost.cacheWrite`. A warm or cold state with time to expiry needs a new Host method that returns the model's cache lifetime (pi has per-model `promptCache` lifetimes); ship without it first.
 - Constraints: thresholds are fractions and token counts, not provider rules; the miss history lives in memory or as a session custom entry (session dir). Docs for `context`, `footer`, root.
 - Size: small to medium. Most of the work is cause attribution and tests with invented fixtures.
-- Add-on, same release: after `onModelSelect` or `onThinkingSelect` with a large warm context, a one-line notice that the next request re-sends about N tokens uncached. A confirmation before the switch, as Claude Code does, is not possible: pi's `model_select` and `thinking_level_select` only notify ([pi-capabilities.md](../enterprise-workflow/harness/pi-capabilities.md) line 27).
+- Add-on, same release: after `onModelSelect` or `onThinkingSelect` with a large warm context, a one-line notice that the next request re-sends about N tokens uncached. A confirmation before the switch, as Claude Code does, is not possible: pi's `model_select` and `thinking_level_select` only notify.
 
 ### 2. Waste hints under `/context`
 
@@ -132,7 +132,7 @@ Ordered by expected value against effort. All take cost only from pi's usage fig
 
 - What: a unit test that fails when a shipped prompt file or tool description grows past a stated budget: `prompts/main-session.md`, `base-system-prompt.md`, the `run_agent` description with all shipped agents, the handoff template, the `style` section. A short script prints the current sizes.
 - Modelled on: Claude Code's own trimming in its changelog (workflow tool description from 5.7K to about 1K tokens, `claude-api` skill from 200K+ to about 25K).
-- Evidence: rank 5. Our 5.7 KB main-session prompt is paid on every main-session request; growth today is caught by nobody.
+- Evidence: rank 5. Our main-session prompt (about 4.2 KB) is paid on every main-session request, and the 4.3 KB delegation guide on every request that offers `run_agent`; growth today is caught by nobody.
 - Where: `test/`, next to `docs-sync.test.ts`. Under the docs-sync rule a root test changes no extension docs.
 - Pi surface: none; reads files.
 - Constraints: none touched. The owner picks the budgets.
@@ -235,4 +235,3 @@ Merged from the fact sheets, limited to what bears on a decision.
 - [setup-diagnostics.md](research/setup-diagnostics.md): `/usage`, `/context`, `/doctor`, `/skill-doctor`, status line fields, automatic warnings, official guidance.
 - [binary-and-changelog.md](research/binary-and-changelog.md): flags, environment variables and settings keys in the 2.1.325 binary; changelog by theme.
 - [community-and-api.md](research/community-and-api.md): community tools with independent measurements, known cost traps, Claude API features and their portability.
-- [pinata-baseline.md](research/pinata-baseline.md): what this repository and pi already do per theme, and the AGENTS.md constraints.

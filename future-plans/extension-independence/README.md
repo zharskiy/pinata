@@ -1,6 +1,6 @@
 # Extension independence
 
-> Status: open, a refactoring plan for all fifteen extensions and the platform, research first. One of fifteen extensions checked; the platform audit done. Date: 2026-11-20, revised 2026-11-21 at `51f54c22`. Started on the `feat/retention` worktree at `c7e3f023`. It says what to look for, how, where shared knowledge should go, and in which order to move it. The direction is the owner's decision (section 1); the designs are not decided. Findings come from reading code; nobody ran pi to confirm them.
+> Status: open, a refactoring plan for all sixteen extensions and the platform, research first. One of sixteen extensions checked; the platform audit done. Date: 2026-11-20, revised 2026-11-21 at `51f54c22`. Started on the `feat/retention` worktree at `c7e3f023`. It says what to look for, how, where shared knowledge should go, and in which order to move it. The direction is the owner's decision (section 1); the designs are not decided. Findings come from reading code; nobody ran pi to confirm them.
 
 ## 1. The principle
 
@@ -37,9 +37,9 @@ Pi's own formats (the session header, `parentSession`, the sessions folder) are 
 
 1. **Research per extension.** Sections 4 and 5, one `findings/<x>.md` per extension. Prune is done.
 2. **Platform audit.** [platform-audit.md](platform-audit.md): every module of the four layers rated PURE, SHARED FORMAT, ONE EXTENSION'S or MIXED, with owner and destination. Done for code; the docs mentions are counted, not listed.
-3. **Contract and composition level.** Decide how an owner publishes knowledge (through its `index.ts`, from `api/`), where generic contracts live (types only, in the platform), and whether a composition root above the extensions is wanted. [footprint-declarations.md](footprint-declarations.md), section 3, works this out for the cleanup case. Needs the owner's answers to section 7.
-4. **Move knowledge back, extension by extension.** One PR per owner, moving its ONE EXTENSION'S modules out of `platform/` (the destinations column of [platform-audit.md](platform-audit.md)) and wiring its readers through `api/`. Order by harm: agent runs first (it can lose data, `findings/prune.md` #3), then spending's and session-limits' channels, footer's status prefixes, the `ui-kit` limit figures, the `pi-footer` key in the adapter, then platform docs.
-5. **Enforcement tests.** Section 9.
+3. **Contract and composition level.** Decide how an owner publishes knowledge (through its `index.ts`, from `api/`), where generic contracts live (types only, in the platform), and whether a composition root above the extensions is wanted. Needs the owner's answers to section 7.
+4. **Move knowledge back, extension by extension.** One PR per owner, moving its ONE EXTENSION'S modules out of `platform/` (the destinations column of [platform-audit.md](platform-audit.md)) and wiring its readers through `api/`. Order by harm: agent runs first (it can lose data, `findings/prune.md` row 1), then spending's and session-limits' channels, footer's status prefixes, the `ui-kit` limit figures, the `pi-footer` key in the adapter, then platform docs.
+5. **Enforcement tests.** Proposed in section 9; none is written yet.
 
 ## 4. Method, per extension
 
@@ -70,13 +70,14 @@ Do not run the extension against real data. Reading `~/.pi/agent` or the temp di
 | mcp-import | unchecked | |
 | model-default | unchecked | |
 | notifications | unchecked | |
-| prune | checked 2026-11-20, updated 2026-11-21 | [findings/prune.md](findings/prune.md) |
+| prune | checked 2026-11-20, trimmed 2026-12-01; its sweep engine is now `common/session-prune/` | [findings/prune.md](findings/prune.md) |
 | questionnaire | unchecked | |
 | session-limits | unchecked | |
 | spending | unchecked | |
 | style | unchecked | |
 | subagents | unchecked | |
 | transcript | unchecked | |
+| update-notice | unchecked | |
 | working-indicator | unchecked | |
 
 Leads for the unchecked ones. The channels and prefixes are now checked in code in [platform-audit.md](platform-audit.md), section 1; what each receiver does when the sender is off (kind D) is not. The footer reads session-limits' `session-limits:limits` channel and spending's `spending:totals`, and places statuses by footer's own `hint:` and `mirror:` prefixes, which subagents and spending write. Subagents holds results while session-limits hands off (`pi:handoff-pending`, `pi:held-results`). Spending counts subagents' cost from `spending:usage`.
@@ -112,21 +113,23 @@ Decision rules, in order:
 6. **Importing another extension's `index.ts`** is the way to reach rule 3 knowledge. No extension does it yet. It loads the owner's whole module graph (every `index.ts` re-exports `./api/extension.ts`), so import only pure values. If the owner wants no extension to name another, a composition root above the extensions does the importing instead (section 8, question 2).
 7. **Docs** say what an extension does alone. A mention of another extension says "if it is enabled". Platform docs name no extension.
 
-For cleanup-style knowledge, [footprint-declarations.md](footprint-declarations.md) applies these rules: each writer declares its footprint in its own `api/`, the types-only contract sits in `platform/shared/footprint/`, and prune keeps the generic engine. Its first step moves `platform/shared/agent-runs/agent-runs.ts`, added by PR #43 as an interim step, back to subagents.
+For cleanup-style knowledge the owner's idea stands: each extension declares what it leaves on disk (its footprint), so the sweeper does not restate it. The earlier design for it is withdrawn. It had prune's `api/` import a declaration from `extensions/subagents/index.ts`, but the sweep engine is now `common/session-prune/`, which pinata's launcher also runs, and `common/<name>/` may import nothing outside itself, while the launcher may import only `common/<name>/index.ts`. A new design has to fit that constraint. Until then `common/session-prune/paths.ts` keeps its own copy of the run layout ([findings/prune.md](findings/prune.md), row 1), and `platform/shared/agent-runs/agent-runs.ts`, added by PR #43 as an interim step, still holds subagents' layout.
 
 ## 8. Open questions for the owner
 
 1. Does a format with several writers and no single owner (the handoff protocol, the `pi:busy` and `pi:awaiting-input` channels) stay in `platform/shared` as "purely shareable", or must each have one owning extension? If one owner, subagents' `core/` loses direct access (rule 4).
-2. May a reader's `api/` import the owner's `index.ts` (rule 6), or do they want a composition root above the extensions, so that no extension names another? The root needs changes to `test/architecture.test.ts:442-447` and new Biome overrides. [footprint-declarations.md](footprint-declarations.md), section 3.3.
+2. May a reader's `api/` import the owner's `index.ts` (rule 6), or do they want a composition root above the extensions, so that no extension names another? The root needs changes to `test/architecture.test.ts:442-447` and new Biome overrides.
 3. A reader's `core/` that uses an owned format (footer's `core/segments.ts:8-9` uses `mainLimit` and `SpendingTotals`) cannot import it. Should `api/` pass the values and functions down, or may the reader keep its own copy of a type? A copy is the drift the plan wants to stop.
 4. Importing `index.ts` loads the owner's whole module graph. Should an extension be allowed a lighter published file (for example `extensions/<x>/api/published.ts` importable directly), which needs a Biome and architecture-test change?
-5. When an extension is disabled, should its old data still be cleaned up by another extension (static declarations allow it) or left alone until the owner is enabled again (runtime registration)? See [footprint-declarations.md](footprint-declarations.md), section 3.2.
-6. Should the liveness marker (prune finding #8) move into the extension manager, so that any loaded extension of this package marks its session as open?
+5. When an extension is disabled, should its old data still be cleaned up by another extension (static declarations allow it) or left alone until the owner is enabled again (runtime registration)?
+6. Should the liveness markers ([findings/prune.md](findings/prune.md), row 3) move into the extension manager, so that any loaded extension of this package marks its session as open?
 7. Should a test boot each extension alone, with every other one off, to catch kind D?
 
 Answered by the owner's rule and dropped: whether a shared module in `platform/shared` was enough for agent runs (no: it is one extension's layout), and whether platform docs may name the extension that first needed a feature (read as no; interpretation).
 
 ## 9. Enforcing it afterwards
+
+None of these tests exists; they are proposed.
 
 - An architecture test in `test/architecture.test.ts` that, for every extension, fails when its shipped files (outside `tests/` and its docs) contain another extension's namespace (`pi-<y>`) or folder name as a string. An allowlist names the cases decided as acceptable, each with a reason. The namespaces come from the extensions' own `NAMESPACE` or `namespace:` values, so a new extension is covered without editing the test.
 - The same test for `platform/`, code and docs: shipped files there never name an extension or an extension's namespace. Today it would fail on `platform/shared/agent-runs/agent-runs.ts:18`, `platform/shared/channels/host-channels.ts:10`, `:134`, `:178` and `platform/pi-adapter/ui/footer.ts:17`, among others.

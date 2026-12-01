@@ -8,7 +8,7 @@ Line references to `extensions/subagents/README.md` use the file's own line numb
 
 ### A.1 Shape: one pi package plus one script
 
-The company keeps one private repo, installed as a pi package. pi packages carry extensions, skills, prompt templates and themes only (pi docs `packages.md`, "Pi packages install and distribute extensions, skills, prompt templates, and themes"). So skills load from the package today. Agent files do not: subagents reads only its own `agents/`, `<agentDir>/agents` and a trusted project's `.pi/agents` (`extensions/subagents/src/plugins/agent-definitions/index.ts:42-48`, `src/model/paths.ts:15-17`). The example therefore ships a copy script for its one agent (see C.2).
+The company keeps one private repo, installed as a pi package. pi packages carry extensions, skills, prompt templates and themes only (pi docs `packages.md`, "Pi packages install and distribute extensions, skills, prompt templates, and themes"). So skills load from the package today. Agent files do not: subagents reads only its own `agents/`, `<agentDir>/agents` and a trusted project's `.pi/agents` (`extensions/subagents/src/plugins/agent-definitions/index.ts:42-48`, `src/model/paths.ts:15-17`). The example therefore ships a copy script for its one agent. Loading agents from a package was dropped by the owner, so the script stays.
 
 ```
 acme-pi/
@@ -31,7 +31,7 @@ acme-pi/
     workbench-AGENTS.md  WORKBENCH.md  requirements.md  contract.md  brief.md  pr-body.md
   scripts/
     workbench.sh                    clone repos into a workbench, create department branches
-    install-agents.sh               workaround: copy agents/ into <agentDir>/agents/acme/
+    install-agents.sh               copy agents/ into <agentDir>/agents/acme/
 ```
 
 ### A.2 Inventory
@@ -95,7 +95,7 @@ User-invoked skills carry `disable-model-invocation: true` (pi docs `skills.md`)
 
 Each workflow is one user-invoked skill. Its body holds a Markdown stage table (stage, who, output, gate) and a short paragraph per stage. Step skills hold the reusable practice. State lives in two places the company already controls: `WORKBENCH.md` and the tracker's statuses.
 
-Why not a declarative file the harness runs: every field such a file needs (stage ids, gates, tracker writes, artefact roots, department fan-out) is company-specific, so the harness would need a schema for things it must not know. The model already follows a Markdown table reliably, a gate is just "wait for the user's approval" in a conversation the main session owns, and resuming is "read the log, find the first open stage". A skill also composes: `epic` stage 5 runs `feature` once per department without any engine support for nested workflows. The cost is that nothing enforces stage order. With a developer in the loop that failure is visible and cheap, and the earlier research found prose gates adequate for this setting (q4-q8 report, "Risk in the owner's setting"). Mixed forms were rejected because a parsed header would bring back the loader and validator of `future-plans/01-workflows.md` for no gain.
+Why not a declarative file the harness runs: every field such a file needs (stage ids, gates, tracker writes, artefact roots, department fan-out) is company-specific, so the harness would need a schema for things it must not know. The model already follows a Markdown table reliably, a gate is just "wait for the user's approval" in a conversation the main session owns, and resuming is "read the log, find the first open stage". A skill also composes: `epic` stage 5 runs `feature` once per department without any engine support for nested workflows. The cost is that nothing enforces stage order. With a developer in the loop that failure is visible and cheap, and earlier research, since removed, found prose gates adequate for this setting. Mixed forms were rejected because a parsed header would bring back the loader and validator of the dropped workflow engine for no gain.
 
 ### B.2 Where outputs live
 
@@ -146,13 +146,13 @@ Status words: **exists** (cite), **planned** (spec), **missing**, **not needed**
 
 1. **Skills from a company package, available to the main session and passable to agents.** Exists. pi loads package skills (pi docs `packages.md`); subagents passes the main session's skill files to children (`core/adapter/pi-child.ts:195-206`, README:87-89).
 
-2. **Agent files from a company package path.** Missing. Loader dirs are fixed (`src/plugins/agent-definitions/index.ts:42-48`, `src/model/paths.ts:15-17`). Symlinking a company folder into `<agentDir>/agents/` does not help: the walk uses `readdirSync(..., { withFileTypes: true })` and keeps only `isDirectory()` and `isFile()` entries (`src/plugins/agent-definitions/loader.ts:168-177`), so a symlinked subfolder is skipped. Workaround in the example: `install-agents.sh` copies files, which goes stale after each package update. Smallest fix: an `agentDirs` list in the user `pi-subagents.json`, loaded as a source between user and project (or follow symlinks in the walk). `future-plans/00-overview.md:86-102` assumed this worked.
+2. **Agent files from a company package path.** Dropped by the owner as excessive. Agents are installed by script into the user agent dir or `.pi/agents` (A.1).
 
-3. **`cwd` per `run_agent` item.** Missing in the tool schema (`src/plugins/run-agent/tools.ts:144-172`, `additionalProperties: false`), though `SpawnSpec.cwd` exists (`core/adapter/contract.ts:333`) and the child session already starts there (`core/adapter/pi-child.ts:198,230`). Placement always uses the session cwd unless the agent is a worktree agent (`placement.ts:27-32`). Needed so an agent in `be/order-service` loads that repo's and the department's AGENTS.md and project settings, and so `implementer` and `verifier` run commands in the repo. Without it, briefs pass absolute paths and tell the agent which AGENTS.md to read; that is fine for scouts and adequate for occasional local work. Planned in `future-plans/04-workspace-and-epic.md` "Where sessions run", but only the bare field is needed now: an absolute path or a path relative to the session cwd, inside the session cwd, with the session's trust. No workspace file, no branch logic, no worktree creation.
+3. **`cwd` per `run_agent` item.** Missing. Needed so an agent in `be/order-service` loads that repo's and the department's AGENTS.md and project settings, and so `implementer` and `verifier` run commands in the repo. Without it, briefs pass absolute paths and tell the agent which AGENTS.md to read; that is fine for scouts and adequate for occasional local work. Planned in [../../workflow-mechanics/cwd/spec.md](../../workflow-mechanics/cwd/spec.md): a path inside the session cwd, with trust checked per target directory as `../harness/harness-side.md` item 3 requires, not the session's trust. No workspace file, no branch logic, no worktree creation.
 
 4. **Verifier chore.** Exists: `extensions/subagents/agents/chores/verifier.md:1-21` and the routing line in `prompts/main-session.md:9`. The company passes the check command from `WORKBENCH.md` and the brief's criteria.
 
-5. **Workflow files loaded by the harness, a stage or gate engine, `start_workflow`/`finish_stage`.** Not needed. Workflows are skills (B.1). Recommend dropping the engine part of `future-plans/01-workflows.md` ("Selection and execution", loader, tools, state).
+5. **Workflow files loaded by the harness, a stage or gate engine, `start_workflow`/`finish_stage`.** Not needed. Workflows are skills (B.1); the engine was dropped.
 
 6. **Gates that ask the user.** Exists. The main session's own turn waits for the user; the `questionnaire` tool covers rounds of choices (`extensions/questionnaire/README.md`, "What it does").
 
@@ -170,15 +170,13 @@ Status words: **exists** (cite), **planned** (spec), **missing**, **not needed**
 
 13. **Result contract and per-task skills for agent briefs.** Exists (README:89, README:101; `prompts/base-system-prompt.md:12-24`).
 
-14. **An `examples/company/` folder in this repo.** Not a harness feature, but the "value" the owner asks for: a tested, copyable starting point. Proposed content is `example/`.
+14. **A company example folder in this repo.** Not a harness feature, but the "value" the owner asks for: a tested, copyable starting point. Proposed content is `example/`.
 
-Net harness work: item 2 (must), item 3 (should, small), item 9 filter (could). Everything else is documentation and the example.
+Net harness work: item 3 (should, small), item 9 filter (could). Everything else is documentation and the example.
 
 ## D. Open decisions for the owner
 
-1. **How agents load from a company package.** Recommend an `agentDirs` setting in the user `pi-subagents.json`, read as a source between user and project. Alternatives: follow symlinks in the loader walk (smallest code, but relies on the user making the link), or discover an `agents/` folder inside installed pi packages (no setup, but subagents would have to know where pi installs packages, which is pi internals).
-
-2. **Scope of `cwd`.** Recommend: allowed only inside the session cwd (the workbench), inheriting the session's trust, no git side effects. Alternative: any path, with a trust check per target directory, which needs adapter work and a confirmation flow.
+Agent loading from a package (former 1) was dropped by the owner, and the scope of `cwd` (former 2) is an open decision in `../harness/harness-side.md` section 4, decisions 2 and 3. The numbers below are kept.
 
 3. **Who writes to the tracker.** Recommend the main session only, right after a user gate, with agents read-only by prose (and by filter once item 9 exists). Alternative: let `tech-lead` create tickets, which saves main-session context but puts writes where the user cannot confirm them (README:44).
 
@@ -186,4 +184,4 @@ Net harness work: item 2 (must), item 3 (should, small), item 9 filter (could). 
 
 5. **Feature without an epic.** Recommend a workbench keyed by the feature's own ticket key, same layout. Alternative: require every feature to sit under an epic.
 
-6. **Where the example lives.** Recommend `examples/company/` in this repo, not installed by `pi install`, with a README warning that it is a template. Alternative: a separate public repo, which keeps this package smaller but lets the example drift from the harness.
+6. **Where the example lives.** Recommend a folder under `examples/` in this repo, not installed by `pi install`, with a README warning that it is a template. The path is to be decided: `examples/company/` now holds the rollout example. Alternative: a separate public repo, which keeps this package smaller but lets the example drift from the harness.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copies the company agents into pi's agent dir. A workaround: pi-subagents loads agent files only from
+# Copies the company agents into pi's agent dir. This is how company agents are installed: pi-subagents loads agent files only from
 # its own folder, <agentDir>/agents and a trusted project's .pi/agents, and skips symlinked subfolders.
 # Rerun after every update of this package.
 set -euo pipefail

@@ -1,6 +1,6 @@
 # Launcher without bundled tools
 
-> Status: planned. Date: 2026-11-23. Nothing here is built yet; the footprint was read from the code on branch `fix/launcher-large-build-failures`.
+> Status: planned. Date: 2026-11-23. Nothing here is built yet; the footprint was read from the code.
 
 ## Aim
 
@@ -8,7 +8,7 @@ The sandbox image should carry only what every project needs: git, search tools,
 
 ## Precedent
 
-The GitHub CLI went first. The `gh` package, the derivation from gh's `hosts.yml`, the `derived:gh:*` rules, `GH_TOKEN`, the rendered `gh-hosts.yml`, the `!gh auth git-credential` helper and `GH_CONFIG_DIR` were removed together, with no compatibility layer and no runtime notice. [launcher/REMOVED-DEFAULTS.md](../../launcher/REMOVED-DEFAULTS.md#the-github-cli) shows how to get them back with `image.packages`, `env.set`, `credentials.rules` and `setup`. The same shape fits glab.
+The GitHub CLI went first. The `gh` package, the derivation from gh's `hosts.yml`, the `derived:gh:*` rules, `GH_TOKEN`, the rendered `gh-hosts.yml`, the `!gh auth git-credential` helper and `GH_CONFIG_DIR` were removed together, with no compatibility layer and no runtime notice. [launcher/CONFIGURATION.md](../../launcher/CONFIGURATION.md#the-github-cli) shows how to get them back with `image.packages`, `env.set`, `credentials.rules` and `setup`. The same shape fits glab.
 
 ## glab's footprint today
 
@@ -37,7 +37,7 @@ Real gaps, which the config cannot express:
 ## Open questions
 
 - Remove glab now, or wait until someone else uses the launcher with GitLab? The owner is the one user today.
-- Should `REMOVED-DEFAULTS.md` ship a ready `image.dockerfile` snippet with today's version and checksums, knowing it goes stale?
+- Should `launcher/CONFIGURATION.md` ship a ready `image.dockerfile` snippet with today's version and checksums, knowing it goes stale?
 - Is the lost guard on the secret command's path worth a general feature (refuse a rule command inside the sandbox roots) that covers every configured rule, gh and glab alike?
 - Should `setup` get a way to write a file with mode 0600 directly, so tool configs do not need `sh -c`?
 - Does `credentials.derive` keep any meaning once only provider, MCP, npm, pip and Maven credentials are derived, or should it be renamed?

@@ -2,7 +2,7 @@
 
 > Status edit, 2026-10-18: the owner dropped section 2.1 (agent files from pi packages) as excessive. Company agents are installed into the user agent dir or `.pi/agents`, for example by the example's `install-agents.sh`, which therefore stays. The workflow engine stays dropped too (item 5). Sections 2.2 to 2.4 remain planned; 2.2 is detailed in ../../workflow-mechanics/cwd/spec.md.
 
-Scope: verify section C of `../company/company-side.md`, design the harness changes that survive, and say what happens to `future-plans/`. Read on branch `feat/verifier-chore` (5a3846f). "pi dist" means `node_modules/@earendil-works/pi-coding-agent/dist/` (pi 1.3.0). Paths without a prefix are under `extensions/subagents/`.
+Scope: verify section C of `../company/company-side.md` and design the harness changes that survive. "pi dist" means `node_modules/@earendil-works/pi-coding-agent/dist/`. Paths without a prefix are under `extensions/subagents/`. Line references are from an older pi and an older layout of this repository and were not refreshed.
 
 ## 1. Verification of section C
 
@@ -21,7 +21,7 @@ Scope: verify section C of `../company/company-side.md`, design the harness chan
 | 11 | Artefact root | not needed | **not needed** |
 | 12 | Workspace extension | not needed beyond 3 | **not needed beyond 3** |
 | 13 | Result contract, per-task skills | exists | **exists** |
-| 14 | `examples/company/` | not a feature | agreed |
+| 14 | Company example folder | not a feature | agreed |
 
 ### Item 1: package skills
 
@@ -41,9 +41,7 @@ Caveats the company document should state:
 
 ### Item 2: agent files from a package
 
-Missing, confirmed. Load dirs are builtin, `<agentDir>/agents`, and `.pi/agents` when trusted (`src/plugins/agent-definitions/index.ts:42-48`, `src/model/paths.ts:15-17`). The walk keeps only `isDirectory()` and `isFile()` entries (`src/plugins/agent-definitions/loader.ts:168-177`), so symlinks are skipped.
-
-Correction to D.1 of the company document: option (b) does not need pi internals. pi exports `DefaultPackageManager` (pi dist `index.d.ts:17`), whose `listConfiguredPackages()` returns each configured package with its scope and `installedPath` (pi dist `core/package-manager.js:759-781`, path logic `:672-688` for npm, git and local sources). A call from `core/adapter` is a supported API, not a guess at install folders. Section 2.1 recommends (b).
+Missing, and dropped by the owner on 2026-10-18 as excessive. Company agents are installed into the user agent dir or a project's `.pi/agents`.
 
 ### Item 3: `cwd`
 
@@ -96,48 +94,7 @@ Three changes and one sentence; 2.1 is dropped, so two changes and one sentence 
 
 ### 2.1 Agent files from pi packages (dropped)
 
-**Dropped by the owner on 2026-10-18: excessive.** Company agents are installed into the user agent dir or a project's `.pi/agents`, for example by the example's `install-agents.sh`. The design below is kept for reference only.
-
-**Contract.** A pi package lists agent folders in its own `package.json`:
-
-```json
-{ "pi": { "skills": ["./skills"] }, "pi-subagents": { "agents": ["./agents"] } }
-```
-
-- `pi-subagents.agents` is a list of paths relative to the package root. Each folder is walked like `<agentDir>/agents` (subfolders included).
-- No setting is needed. Installing the package with `pi install` is enough; `/reload` picks up changes.
-- Order of sources, later wins: builtin, user-scope packages, `<agentDir>/agents`, project-scope packages (trusted project only), `.pi/agents` (trusted only). A user can still override a package agent with a same-named file or with `agents.<name>` in `pi-subagents.json`.
-- New `AgentSource` value `"package"` (`src/model/types.ts:80`); `/agents setup` sorts package agents with "your own agents" (`src/plugins/agent-setup/index.ts:25`).
-- Warnings, through the existing `notifyOnce` (`src/plugins/agent-definitions/index.ts:21-26`):
-  - `pi-subagents: package <source>: pi-subagents.agents must be a list of relative paths; ignored`
-  - `pi-subagents: package <source>: agents path "<p>" leaves the package; ignored`
-  - `pi-subagents: package <source>: agents folder <path> not found`
-  - invalid agent files report as today (`index.ts:57-63`).
-
-**Where it plugs in.**
-
-- `core/adapter/contract.ts:265-297`: new `Host.packages(): { source: string; scope: "user" | "project"; path: string }[]`, only installed packages.
-- `core/adapter/pi-adapter.ts`: implement it with `new DefaultPackageManager({ cwd, agentDir, settingsManager: SettingsManager.create(cwd, agentDir, { projectTrusted }) }).listConfiguredPackages()`, dropping entries without `installedPath`. This is the only pi import, and it stays in the adapter.
-- `extensions/subagents/src/model/paths.ts`: a pi-free `packageAgentDirs(packages)` that reads each `package.json`, validates the key and resolves paths inside the root.
-- `src/plugins/agent-definitions/index.ts:42-48`: insert the package dirs into `dirs` in the order above; project-scope ones only when `info.projectTrusted`.
-
-Rules respected: only `core/adapter` imports pi; subagents reads plain JSON files; no extension imports another; the key names no provider. Nothing is written, so the file rule in AGENTS.md is untouched.
-
-**Alternatives.**
-
-- (a) `agentDirs` list in the user `pi-subagents.json`. Simple and pi-free. Rejected as the main path: the user must type the install folder, which differs for npm, git and local installs and is pi's business; a fresh machine needs a manual step; two places describe one package. Worth keeping in reserve for agent folders that are not packages, but nobody asked for that.
-- (b) Package discovery, chosen. Zero setup, follows pi's own model (packages carry resources, trust gates project packages), and the API exists. Cost: one adapter method. Why an explicit key and not a conventional `agents/` folder: other ecosystems ship `agents/*.md` with a different frontmatter (for example Claude Code plugins); a convention would turn every such package into a stream of "invalid agent file" warnings.
-- (c) Follow symlinks in the loader walk. About ten lines (`statSync` on symlink entries plus a realpath set against loops), and pi's own resource walk follows file symlinks (pi dist `core/package-manager.js:180, :222, :244`). Rejected as the main path because it needs a manual link per machine. Worth doing anyway as a small consistency fix; see decision 6.
-
-**Tests** (`extensions/subagents/test/`, plus `core/test/adapter/`):
-
-- `model/paths.test.ts`: "reads pi-subagents.agents from a package.json", "ignores a path that leaves the package root", "ignores a package without the key", "reports a non-list value".
-- `plugins/agent-definitions/agent-definitions.test.ts`: "loads agents from a user-scope package between builtin and the user dir", "a user agent file overrides a package agent of the same name", "skips project-scope package agents in an untrusted project", "applies agents.<name> overrides to a package agent", "tags package agents with source package".
-- `plugins/agent-setup/agent-setup.test.ts`: "lists package agents with the user's own agents".
-- `core/test/adapter/pi-adapter.test.ts`: "packages() returns installed user and project packages with their paths" (temp agent dir with a local-path package in `settings.json`), "packages() leaves out project packages when the project is not trusted".
-- The fake host in `test/helpers/harness.ts` gets a `packages` stub.
-
-**Size.** About 8 files touched, 80 lines of code, 150 lines of tests, 20 lines of docs (README sources list, ARCHITECTURE adapter section, STRUCTURE).
+Dropped by the owner on 2026-10-18 as excessive. Company agents are installed into the user agent dir or a project's `.pi/agents`, for example by the example's `install-agents.sh`. The design was removed; the number stays because other documents cite 2.2 to 2.4.
 
 ### 2.2 `cwd` on `run_agent`
 
@@ -225,34 +182,11 @@ One sentence at the end of `prompts/main-session.md:1`, quoted in item 7. Update
 
 ## 3. What happens to future-plans
 
-| File | Verdict | Reason |
-|---|---|---|
-| `00-overview.md` | rewrite | Its eight decisions, delivery order and `company-conventions/` layout assume harness-side workflows, workspace and guards; replace with one page: harness primitives, company side elsewhere, the list below. |
-| `01-workflows.md` | drop | Engine, workflow files and `start_workflow`/`finish_stage` are company territory as skills (company-side B.1). The verifier part shipped in 5a3846f. The `(shape: no verification)` note was never built and is not needed. |
-| `02-plan-mode.md` | drop | Owner decision. |
-| `03-idle-handoff.md` | drop | Owner decision. |
-| `04-workspace-and-epic.md` | drop | Owner decision; its only surviving piece, `cwd`, is now 2.2 and much smaller (no repo names, no worktree on first use, no `pi-workspace.json`). |
-| `05-code-exploration.md` | drop | Owner decision; a code map is a company skill if anyone wants one. |
-| `06-project-rules.md` | drop | Owner decision on guards; `tools`/`mcp` overrides are not needed (item 10); the MCP filter is 2.3. |
-| `README.md` | rewrite | Index of the new short list. |
-| `workflows.html` | drop | Rendering of the old plan. |
-| `research/` | keep as archive | Evidence still cited (pi capabilities, process catalogue); mark it as background for the dropped specs. `spec-review.md` reviews the dropped draft and can go. |
-
-Proposed deliverables, in order:
-
-0. Verifier chore and complexity-based routing. Done (5a3846f).
-1. `cwd` on `run_agent` with per-target trust (2.2). Should.
-2. Main prompt precedence sentence (2.4). Tiny, independent, removes the routing conflict for any skill-driven workflow.
-3. MCP server and tool filter (2.3). Could; ship when a company agent with tracker access exists.
-4. `examples/company/` from `../company/example/`, with `install-agents.sh`, plus README notes: user-scope install, global `mcp.json`, SYSTEM.md is replaced. Depends on 1.
-
-Agent files from pi packages (2.1) was here as a Must; the owner dropped it as excessive, so companies install agent files with a script such as `install-agents.sh`.
-
-Each ships alone with docs and `npm run check` green.
+Removed: it triaged files deleted long ago. The delivery order is in [../../README.md](../../README.md#delivery-order).
 
 ## 4. Open decisions for the owner
 
-1. **Agent loading.** Decided 2026-10-18: dropped, agents are installed by script into the user agent dir or `.pi/agents`. The original recommendation follows. Recommend package discovery with an explicit `pi-subagents.agents` key in the package's `package.json`. Alternative: an `agentDirs` setting (no adapter change, but the user types pi's install path). Changes the adapter contract (new `Host.packages()`).
+1. **Agent loading.** Decided 2026-10-18: dropped, agents are installed by script into the user agent dir or `.pi/agents`.
 2. **Target trust for `cwd`.** Recommend per-target trust from pi's trust store, falling back to untrusted, with a note in the result. Alternative: inherit the session flag (simpler, but runs project extensions pi would have asked about).
 3. **Bounds of `cwd`.** Recommend inside the session cwd only. Alternative: any path, which needs per-directory settings and agent sources and pulls back part of spec 04.
 4. **Nested default.** Recommend that agents without `cwd` run in their caller's cwd. Alternative: always the session cwd.
