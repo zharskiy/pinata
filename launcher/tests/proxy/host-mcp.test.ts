@@ -367,7 +367,7 @@ describe("host MCP routes", () => {
 
     expect(response.statusCode).toBe(502);
     expect(JSON.parse(body).error).toBe(
-      `localhost:${port} on your Mac did not answer; start the IDE with its MCP server on, or fix the server's url in mcp.json on your Mac`,
+      `localhost:${port} did not answer; start the IDE with its MCP server on, or fix the server's url in mcp.json on your Mac`,
     );
     expect(await denialsSince(since)).toContainEqual(
       expect.objectContaining({ host: "jetbrains.mcp.pinata.internal", port: 80, rule: "host-mcp" }),

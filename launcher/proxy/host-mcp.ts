@@ -69,7 +69,7 @@ const sameRoute = (one: HostMcpRoute, other: HostMcpRoute) =>
   one.target.port === other.target.port;
 
 const deadUpstream = (route: HostMcpRoute) =>
-  `${targetOf(route)} on your Mac did not answer; start the IDE with its MCP server on, or fix the server's url in mcp.json on your Mac`;
+  `${targetOf(route)} did not answer; start the IDE with its MCP server on, or fix the server's url in mcp.json on your Mac`;
 
 export const createHostMcp = (options: HostMcpOptions) => {
   const routes = new WeakMap<Socket, HostMcpRoute>();
