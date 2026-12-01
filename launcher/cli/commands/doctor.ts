@@ -19,11 +19,11 @@ import { type DenialRecord, readHealth } from "../../proxy/index.ts";
 import { errorMessage, LauncherError } from "../../shared/index.ts";
 import { hostBinds } from "../../workspace/index.ts";
 import { type LaunchContext, openContext } from "../context.ts";
-import { type CliDeps, colorOf, hostAgentDirOf, isTerminal, lineSink, writeLines } from "../deps.ts";
+import { type CliDeps, colorOf, hostAgentDirOf, lineSink, writeLines } from "../deps.ts";
 import { resolveJobPi } from "../host-pi.ts";
 import { hostSessionsOf } from "../host-sessions.ts";
 import { type Sandbox, type Stage, type StageOutcome, withSandbox } from "../launch.ts";
-import { unicodeOf } from "../prompt/terminal.ts";
+import { progressEllipsis, progressLineOf } from "../progress-line.ts";
 import { denialAdvice, deniedTargets, type SandboxProxy, sandboxDenials } from "../sandbox-proxy.ts";
 import { glyphsShown } from "../steps.ts";
 import {
@@ -92,8 +92,6 @@ interface Run {
 
 const NOTICE_PREFIX = "pinata: ";
 
-const ERASE_LINE = "\r\u001b[2K";
-
 const stageLabel = (stage: Stage) => (stage === "host" ? "host side" : stage);
 
 const stageSection = (stage: Stage): Section =>
@@ -105,27 +103,17 @@ const withoutPrefix = (line: string) =>
 const capitalised = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 
 const progressLine = (deps: CliDeps): Progress => {
-  if (!isTerminal(deps.stderr) || deps.env.TERM === "dumb") {
+  const live = progressLineOf(deps);
+
+  if (live === undefined) {
     return { line: () => undefined, clear: () => undefined };
   }
 
-  const state = { shown: false };
-  const width = Math.max(1, deps.terminal.columns - 1);
-  const ellipsis = unicodeOf(deps.env) ? "…" : "...";
+  const ellipsis = progressEllipsis(deps.env);
 
   return {
-    line: (text) => {
-      state.shown = true;
-
-      deps.stderr.write(`${ERASE_LINE}${`${ellipsis} ${capitalised(withoutPrefix(text))}`.slice(0, width)}`);
-    },
-    clear: () => {
-      if (state.shown) {
-        state.shown = false;
-
-        deps.stderr.write(ERASE_LINE);
-      }
-    },
+    line: (text) => live.draw(`${ellipsis} ${capitalised(withoutPrefix(text))}`),
+    clear: live.clear,
   };
 };
 

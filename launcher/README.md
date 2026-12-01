@@ -124,7 +124,7 @@ The `pi` script then runs this checkout's sources, `~/.local/bin/pinata` links t
    cd ~/code/my-app && pi
    ```
 
-   The first launch builds the sandbox image, which takes a few minutes. Behind a proxy that inspects TLS it fails until [`tls.extraCa`](CONFIGURATION.md#corporate-proxy-and-tls-inspection) names the proxy's CA, which `pinata doctor` prints. When the image must be rebuilt, for example after a pi update, the launch prints `preparing the sandbox, one time` and takes a few minutes.
+   The first launch builds the sandbox image, which takes a few minutes. Behind a proxy that inspects TLS it fails until [`tls.extraCa`](CONFIGURATION.md#corporate-proxy-and-tls-inspection) names the proxy's CA, which `pinata doctor` prints. When the image must be rebuilt, for example after a pi update, the launch prints `preparing the sandbox, one time` and takes a few minutes; at a terminal the build steps share one line rewritten in place, erased when the build ends.
 
 2. Work as usual. A tool that reaches a host that is not allowed gets an error page saying what to do.
 
