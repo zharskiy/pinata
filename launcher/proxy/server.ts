@@ -3,7 +3,7 @@ import type { AddressInfo, Socket } from "node:net";
 import { userInfo } from "node:os";
 import type { Duplex } from "node:stream";
 import { authorityOf, matchesPattern, normalizeHost, TLS_PORT } from "../config/index.ts";
-import { LauncherError } from "../shared/index.ts";
+import { type HostMcpRoute, LauncherError } from "../shared/index.ts";
 import type { AccessLogEntry } from "./access-log.ts";
 import { createDenialPages } from "./denial-page.ts";
 import { createDenials, isHinted, type RecordAccess } from "./denials.ts";
@@ -11,7 +11,7 @@ import { type DialAccess, type Dialer, ResolutionTimeoutError, RestrictedAddress
 import type { EgressSettings } from "./files.ts";
 import { createHostMcp } from "./host-mcp.ts";
 import { createInterceptor } from "./intercept.ts";
-import { compilePolicy, type EgressDecider } from "./policy.ts";
+import { compilePolicy, type Denial, type EgressDecider } from "./policy.ts";
 import { createPreambleGate } from "./preamble.ts";
 import { ESTABLISHED, rawReply, statusLine } from "./replies.ts";
 import { HTTP_PORT, parseAuthority } from "./request-target.ts";
@@ -36,6 +36,7 @@ export interface ProxyServerOptions {
   upstreamCa?: string | string[];
   helloTimeoutMs?: number;
   handshakeTimeoutMs?: number;
+  hostMcpWaitMs?: number;
 }
 
 export interface ProxyServer {
@@ -124,7 +125,23 @@ export const startProxyServer = async (options: ProxyServerOptions): Promise<Pro
   const tunnel = createTunnel({ dial: dial.dial, track, record, denials, helloTimeoutMs });
   const routes = createRoutes(denials);
   const listening = { port: 0 };
-  const hostMcp = createHostMcp({ denials, record, ownPort: () => listening.port });
+  const routeFor = async (host: string): Promise<{ route?: HostMcpRoute; denied?: Denial }> => {
+    const { settings, extras } = await options.runtime.egress();
+    const route = settings.hostMcp.find((each) => each.host === host);
+    const decision = compiledFor(settings).decide({ host, port: HTTP_PORT }, extras);
+
+    return route !== undefined && !decision.allowed && decision.rule === "egress.deny"
+      ? { denied: decision }
+      : { route };
+  };
+
+  const hostMcp = createHostMcp({
+    denials,
+    record,
+    ownPort: () => listening.port,
+    waitMs: options.hostMcpWaitMs,
+    current: async (host) => (await routeFor(host)).route,
+  });
 
   const resolutionProblem = (host: string, access: DialAccess) =>
     dial.checkAddresses(host, access).then(
@@ -143,15 +160,18 @@ export const startProxyServer = async (options: ProxyServerOptions): Promise<Pro
 
     const host = normalizeHost(target.host);
     const { port } = target;
-    const route =
-      port === HTTP_PORT
-        ? (await options.runtime.egress()).settings.hostMcp.find((each) => each.host === host)
-        : undefined;
+    const hosted = port === HTTP_PORT ? await routeFor(host) : {};
 
-    if (route !== undefined) {
+    if (hosted.denied !== undefined) {
+      denials.refuse(client, host, hosted.denied, { port });
+
+      return;
+    }
+
+    if (hosted.route !== undefined) {
       client.write(ESTABLISHED);
 
-      hostMcp.serve(client, route, head);
+      hostMcp.serve(client, hosted.route, head);
 
       return;
     }

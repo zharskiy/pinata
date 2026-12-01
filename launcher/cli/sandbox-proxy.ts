@@ -149,7 +149,7 @@ const denialHint = (deps: CliDeps, denial: DenialRecord, target: string) => {
 const blockedText = (deps: CliDeps, denial: DenialRecord) => {
   const target = authorityOf(denial.host, denial.port);
 
-  if (denial.rule === "host-mcp") {
+  if (denial.rule === "host-mcp" || denial.rule === "host-mcp.refused") {
     return `MCP server ${denial.host.split(".")[0]} on your Mac: ${denialHint(deps, denial, target)}`;
   }
 

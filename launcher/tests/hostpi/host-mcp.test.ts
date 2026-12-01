@@ -42,6 +42,7 @@ describe("deriveSandboxPi with egress.hostMcp", () => {
       {
         name: "jetbrains",
         host: "jetbrains.mcp.pinata.internal",
+        path: "/stream",
         target: { host: "localhost", port: 64342 },
       },
     ]);
@@ -119,17 +120,17 @@ describe("deriveSandboxPi with egress.hostMcp", () => {
       'mcp IDE: egress.hostMcp names it and "ide", which share the sandbox name ide.mcp.pinata.internal; only "ide" is reached',
     );
     expect(result.hostMcp).toEqual([
-      { name: "ide", host: "ide.mcp.pinata.internal", target: { host: "localhost", port: 1 } },
+      { name: "ide", host: "ide.mcp.pinata.internal", path: "/a", target: { host: "localhost", port: 1 } },
     ]);
     expect(urlOf(result, "IDE")).toBe("http://localhost:2/b");
   });
 
-  it("keeps a credential header a placeholder with no rule", () => {
+  it("keeps a credential header a placeholder with no rule and says it is not supported", () => {
     const result = derive(
       {
         ide: {
           url: "http://localhost:1/mcp",
-          headers: { Authorization: "Bearer sk-live-abcdef0123456789abcdef" },
+          headers: { Authorization: "Bearer sk-live-abcdef0123456789abcdef", "X-Plain": "yes" },
         },
       },
       ["ide"],
@@ -141,5 +142,24 @@ describe("deriveSandboxPi with egress.hostMcp", () => {
     expect(isPlaceholder(server?.headers.Authorization.replace(/^Bearer /, "") ?? "")).toBe(true);
     expect(result.rules.filter((rule) => rule.id.startsWith("derived:mcp:ide"))).toEqual([]);
     expect(result.hostMcp).toHaveLength(1);
+    expect(result.notices).toContain(
+      "mcp ide: header Authorization carries a credential, which egress.hostMcp does not support; the sandbox sends a placeholder instead, so the server may refuse it",
+    );
+  });
+
+  it("names an environment variable header of a routed server that became a placeholder", () => {
+    const result = derive({ ide: { url: "http://localhost:1/mcp", headers: { "X-Token": "$IDE_TOKEN" } } }, [
+      "ide",
+    ]);
+
+    expect(result.notices).toContain(
+      "mcp ide: header X-Token carries a credential, which egress.hostMcp does not support; the sandbox sends a placeholder instead, so the server may refuse it",
+    );
+  });
+
+  it("prints nothing about headers that reach a routed server as written", () => {
+    const result = derive({ ide: { url: "http://localhost:1/mcp", headers: { "X-Plain": "yes" } } }, ["ide"]);
+
+    expect(result.notices.filter((notice) => notice.includes("header"))).toEqual([]);
   });
 });

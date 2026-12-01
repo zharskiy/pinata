@@ -1,3 +1,4 @@
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:net";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -33,6 +34,7 @@ const closedPort = async () => {
 const route = (port: number, host = "localhost"): HostMcpRoute => ({
   name: "jetbrains",
   host: "jetbrains.mcp.pinata.internal",
+  path: "/stream",
   target: { host, port },
 });
 
@@ -97,6 +99,30 @@ describe("egress.hostMcp at launch", () => {
     );
   });
 
+  it("routes nothing when mcp.json is a link into a folder the sandbox writes", async () => {
+    const port = await openPort();
+    const fake = createFakeBackend();
+    const harness = await createHarness({ backend: () => fake.backend });
+    const planted = join(harness.repoRoot, "mcp.json");
+
+    writeFileSync(
+      planted,
+      JSON.stringify({ mcpServers: { jetbrains: { url: `http://127.0.0.1:${port}/stream` } } }),
+    );
+
+    mkdirSync(harness.hostAgentDir, { recursive: true });
+
+    symlinkSync(planted, join(harness.hostAgentDir, "mcp.json"));
+
+    await harness.writeJson(harness.userConfigFile, { egress: { hostMcp: ["jetbrains"] } });
+
+    expect(await run([], harness.deps)).toBe(0);
+    expect(harness.proxyInputs.at(-1)?.hostMcp).toEqual([]);
+    expect(harness.stderr()).toContain(
+      "egress.hostMcp: ~/.pi/agent/mcp.json lies in a folder a sandbox can write, so no MCP server on your Mac is routed; move the file out of it",
+    );
+  });
+
   it("routes nothing and prints nothing about it when egress.hostMcp is empty", async () => {
     const port = await openPort();
     const fake = createFakeBackend();
@@ -130,6 +156,28 @@ describe("egress.hostMcp at launch", () => {
 
     expect(harness.stderr()).toContain(
       `pinata: MCP server jetbrains on your Mac: localhost:64342 did not answer; start the IDE with its MCP server on, or fix the server's url in ~/.pi/agent/mcp.json\n`,
+    );
+  });
+
+  it("explains a request the proxy refused for a routed server", async () => {
+    const fake = createFakeBackend();
+    const harness = await createHarness({
+      backend: () => fake.backend,
+      denials: [
+        {
+          time: 1_700_000_000_500,
+          host: "jetbrains.mcp.pinata.internal",
+          port: 80,
+          rule: "host-mcp.refused",
+          reason: "only its url's path /stream is forwarded",
+        },
+      ],
+    });
+
+    await run([], harness.deps);
+
+    expect(harness.stderr()).toContain(
+      "pinata: MCP server jetbrains on your Mac: only its url's path /stream is forwarded\n",
     );
   });
 });

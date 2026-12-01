@@ -32,6 +32,7 @@ export const hostMcpRoute = (name: string, server: JsonObject): HostMcpResult =>
   const route = {
     name,
     host: hostMcpName(name),
+    path: url.pathname,
     target: { host: url.hostname, port: Number(url.port) || 80 },
   };
 

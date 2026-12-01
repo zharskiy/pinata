@@ -6,6 +6,7 @@ const base = { allow: [], deny: [], privateHosts: [], derivedHosts: [] };
 const route = {
   name: "jetbrains",
   host: "jetbrains.mcp.pinata.internal",
+  path: "/stream",
   target: { host: "localhost", port: 64342 },
 };
 
@@ -25,6 +26,12 @@ describe("egress.json host MCP routes", () => {
     ["port 0", { ...route, target: { host: "localhost", port: 0 } }],
     ["a port above 65535", { ...route, target: { host: "localhost", port: 65536 } }],
     ["a fractional port", { ...route, target: { host: "localhost", port: 1.5 } }],
+    ["no path", { ...route, path: undefined }],
+    ["a relative path", { ...route, path: "stream" }],
+    ["a path with a query", { ...route, path: "/stream?x=1" }],
+    ["a path with a fragment", { ...route, path: "/stream#x" }],
+    ["a path with a space", { ...route, path: "/a b" }],
+    ["a path with a control character", { ...route, path: "/a\r\nX: y" }],
   ])("refuses the whole file for %s", (_label, bad) => {
     expect(parseEgressSettings({ ...base, hostMcp: [route, bad] })).toBeUndefined();
   });

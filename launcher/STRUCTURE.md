@@ -272,7 +272,7 @@ proxy/idle.ts                  the idle exit
 proxy/files.ts                 proxy input, live egress settings and record types
 proxy/client.ts                pinata's client to a proxy
 proxy/server.ts                the proxy server behind the preamble gate, CONNECT dispatch (host MCP routes before the port-80 refusal) and the resolved-address check
-proxy/host-mcp.ts              the internal HTTP server a host MCP route's tunnel is handed to: forwards to the route's loopback target with its Host, without Origin or forwarding headers, refuses upgrades and CONNECT, records a dead target as a host-mcp denial
+proxy/host-mcp.ts              the internal HTTP server a host MCP route's tunnel is handed to: rechecks the live route per request, forwards only its path, caps requests per route, closes idle tunnels, forwards to the route's loopback target with its Host, without Origin or forwarding headers, refuses upgrades and CONNECT, records a dead target as a host-mcp denial
 proxy/preamble.ts              the preamble line: the gate on the raw socket and the host-side connect that sends it
 proxy/routes.ts                /healthz and /denials
 proxy/policy.ts                CONNECT decisions and restricted addresses

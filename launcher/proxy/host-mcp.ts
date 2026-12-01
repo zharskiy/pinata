@@ -15,9 +15,17 @@ interface HostMcpOptions {
   denials: Denials;
   record: RecordAccess;
   ownPort: () => number;
+  current: (host: string) => Promise<HostMcpRoute | undefined>;
+  waitMs?: number;
 }
 
 const RULE = "host-mcp";
+
+const REFUSED = "host-mcp.refused";
+
+const MAX_REQUESTS = 64;
+
+const WAIT_MS = 10_000;
 
 const HOP_BY_HOP = new Set([
   "connection",
@@ -69,17 +77,59 @@ const pathOf = (url: string | undefined) => {
 
 const targetOf = (route: HostMcpRoute) => `${route.target.host}:${route.target.port}`;
 
+const sameRoute = (one: HostMcpRoute, other: HostMcpRoute) =>
+  one.name === other.name &&
+  one.path === other.path &&
+  one.target.host === other.target.host &&
+  one.target.port === other.target.port;
+
 const deadUpstream = (route: HostMcpRoute) =>
   `${targetOf(route)} on your Mac did not answer; start the IDE with its MCP server on, or fix the server's url in mcp.json on your Mac`;
 
 export const createHostMcp = (options: HostMcpOptions) => {
   const routes = new WeakMap<Socket, HostMcpRoute>();
+  const waits = new WeakMap<Socket, NodeJS.Timeout>();
+  const busy = new Map<Socket | string, number>();
 
   const refuseRaw = (socket: Duplex, error: string) => {
     socket.end(rawReply(statusLine(403), { error }));
   };
 
-  const forward = (request: IncomingMessage, response: ServerResponse, route: HostMcpRoute) => {
+  const refuse = (
+    response: ServerResponse,
+    route: HostMcpRoute,
+    status: number,
+    error: string,
+    extra: Record<string, string> = {},
+  ) => {
+    options.denials.note(route.host, { rule: REFUSED, reason: error }, { port: 80 });
+
+    sendJson(response, status, { error }, extra);
+  };
+
+  const wait = (socket: Socket) => {
+    clearTimeout(waits.get(socket));
+
+    waits.set(socket, setTimeout(() => socket.destroy(), options.waitMs ?? WAIT_MS).unref());
+  };
+
+  const hold = (key: Socket | string, response: ServerResponse, done: () => void = () => undefined) => {
+    busy.set(key, (busy.get(key) ?? 0) + 1);
+
+    response.once("close", () => {
+      const left = (busy.get(key) ?? 1) - 1;
+
+      if (left === 0) {
+        busy.delete(key);
+      } else {
+        busy.set(key, left);
+      }
+
+      done();
+    });
+  };
+
+  const forward = async (request: IncomingMessage, response: ServerResponse, route: HostMcpRoute) => {
     const path = pathOf(request.url);
 
     if (path === undefined) {
@@ -87,6 +137,30 @@ export const createHostMcp = (options: HostMcpOptions) => {
 
       return;
     }
+
+    const current = await options.current(route.host);
+
+    if (current === undefined || !sameRoute(current, route)) {
+      refuse(response, route, 403, `egress.hostMcp no longer routes it to ${targetOf(route)}`, {
+        connection: "close",
+      });
+
+      return;
+    }
+
+    if (path.split("?")[0] !== route.path) {
+      refuse(response, route, 403, `only its url's path ${route.path} is forwarded`);
+
+      return;
+    }
+
+    if ((busy.get(route.host) ?? 0) >= MAX_REQUESTS) {
+      refuse(response, route, 429, `more than ${MAX_REQUESTS} requests at once`);
+
+      return;
+    }
+
+    hold(route.host, response);
 
     if (request.headers.upgrade !== undefined) {
       sendJson(response, 403, { error: "upgrades are not forwarded" });
@@ -184,7 +258,8 @@ export const createHostMcp = (options: HostMcpOptions) => {
   };
 
   const server = createServer({ requestTimeout: 0 }, (request, response) => {
-    const route = routes.get(request.socket);
+    const socket = request.socket;
+    const route = routes.get(socket);
 
     if (route === undefined) {
       response.destroy();
@@ -192,11 +267,19 @@ export const createHostMcp = (options: HostMcpOptions) => {
       return;
     }
 
-    try {
-      forward(request, response, route);
-    } catch {
-      sendJson(response, 400, { error: "the request could not be forwarded" });
-    }
+    clearTimeout(waits.get(socket));
+
+    hold(socket, response, () => {
+      if (!busy.has(socket) && !socket.destroyed) {
+        wait(socket);
+      }
+    });
+
+    forward(request, response, route).catch(() => {
+      if (!response.headersSent) {
+        sendJson(response, 400, { error: "the request could not be forwarded" });
+      }
+    });
   });
 
   server.on("upgrade", (_request: IncomingMessage, socket: Duplex) => {
@@ -219,6 +302,10 @@ export const createHostMcp = (options: HostMcpOptions) => {
     }
 
     socket.setNoDelay(true);
+
+    socket.once("close", () => clearTimeout(waits.get(socket)));
+
+    wait(socket);
 
     server.emit("connection", socket);
   };

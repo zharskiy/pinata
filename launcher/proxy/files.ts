@@ -4,6 +4,7 @@ import {
   HOST_MCP_TARGETS,
   type HostMcpRoute,
   hostMcpName,
+  isHostMcpPath,
   isJsonObject,
 } from "../shared/index.ts";
 
@@ -56,6 +57,7 @@ const isHostMcpRoute = (value: unknown) =>
   typeof value.name === "string" &&
   HOST_MCP_NAME.test(value.name) &&
   value.host === hostMcpName(value.name) &&
+  isHostMcpPath(value.path) &&
   isJsonObject(value.target) &&
   typeof value.target.host === "string" &&
   HOST_MCP_TARGETS.includes(value.target.host) &&
@@ -70,6 +72,7 @@ const routesOf = (value: unknown): HostMcpRoute[] | undefined => {
     ? value.map((route: HostMcpRoute) => ({
         name: route.name,
         host: route.host,
+        path: route.path,
         target: { host: route.target.host, port: route.target.port },
       }))
     : undefined;

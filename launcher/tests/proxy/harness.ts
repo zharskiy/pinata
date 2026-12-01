@@ -120,6 +120,7 @@ export interface TestProxyOptions {
   ports?: () => Record<string, number>;
   dial?: Dialer;
   handshakeTimeoutMs?: number;
+  hostMcpWaitMs?: number;
 }
 
 export interface TestProxy {
@@ -148,6 +149,7 @@ export const startTestProxy = async (options: TestProxyOptions): Promise<TestPro
     upstreamCa: options.upstreamCa ?? ca.certPem,
     helloTimeoutMs: 500,
     handshakeTimeoutMs: options.handshakeTimeoutMs,
+    hostMcpWaitMs: options.hostMcpWaitMs,
   });
 
   return { proxy, log, runtime, token: TEST_TOKEN };

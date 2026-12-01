@@ -191,7 +191,12 @@ describe("ensureProxy", () => {
 
   it("publishes host MCP routes through egress.json without restarting the proxy", async () => {
     const first = await ensure(await inputFor());
-    const route = { name: "ide", host: "ide.mcp.pinata.internal", target: { host: "localhost", port: 1 } };
+    const route = {
+      name: "ide",
+      host: "ide.mcp.pinata.internal",
+      path: "/mcp",
+      target: { host: "localhost", port: 1 },
+    };
     const routed = await ensure(await inputFor({ hostMcp: [route] }));
 
     expect(routed.proxy).toEqual(first.proxy);
