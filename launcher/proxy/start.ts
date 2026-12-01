@@ -118,6 +118,7 @@ const proxyInputHash = async (stateDir: string, input: ProxyInput) => {
     deny: _deny,
     privateHosts: _privateHosts,
     derivedHosts: _derivedHosts,
+    hostMcp: _hostMcp,
     ...rest
   } = input;
   const salt = await ensureSalt(stateDir);

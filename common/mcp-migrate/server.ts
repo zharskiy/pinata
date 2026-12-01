@@ -15,9 +15,41 @@ const VARIABLE = /\$\{[^}]*\}/;
 export const isStringRecord = (value: unknown): value is Record<string, string> =>
   isPlainObject(value) && Object.values(value).every((item) => typeof item === "string");
 
+const LOOPBACK_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
+
+const isLoopbackUrl = (url: unknown) => {
+  if (typeof url !== "string" || !URL.canParse(url)) {
+    return false;
+  }
+
+  const { protocol, hostname } = new URL(url);
+
+  return ["http:", "https:"].includes(protocol) && LOOPBACK_HOSTS.includes(hostname);
+};
+
+const lastSegment = (url: string) =>
+  URL.canParse(url) ? new URL(url).pathname.replace(/\/+$/, "").split("/").at(-1)?.toLowerCase() : undefined;
+
+export const isLoopbackSse = (url: unknown): url is string =>
+  isLoopbackUrl(url) && lastSegment(url as string) === "sse";
+
+export const sibling = (url: string, leaf: string) => {
+  const { origin, pathname } = new URL(url);
+  const segments = pathname.replace(/\/+$/, "").split("/");
+  const kept = segments.at(-1)?.toLowerCase() === "sse" ? segments.slice(0, -1) : segments;
+
+  return `${origin}${[...kept, leaf].join("/")}`;
+};
+
+export const sseSiblings = (url: string) => [sibling(url, "mcp"), sibling(url, "stream")];
+
+export const legacySse = (raw: Server) =>
+  typeof raw.url === "string" &&
+  (raw.type === "sse" || (raw.type === undefined && lastSegment(raw.url) === "sse"));
+
 const transportSkip = (type: unknown) => {
   if (type === "sse") {
-    return "uses the legacy SSE transport, which pi does not support; use the server's streamable HTTP URL (often /mcp instead of /sse)";
+    return "uses the legacy SSE transport, which pi does not support, and has no url";
   }
 
   if (type === "ws") {
@@ -31,6 +63,10 @@ const transportSkip = (type: unknown) => {
 };
 
 export const pick = (raw: Server): Server | string => {
+  if (raw.type === "sse" && typeof raw.url === "string") {
+    return pick({ ...raw, type: undefined, command: undefined });
+  }
+
   if (raw.type !== undefined && !PI_TYPES.includes(raw.type as string)) {
     return transportSkip(raw.type);
   }
@@ -158,6 +194,7 @@ export const dropUnknown = (raw: Server, known: string[], notes: string[], prefi
 };
 
 export const needsSignIn = (server: Server) =>
+  !isLoopbackUrl(server.url) &&
   typeof server.url === "string" &&
   !Object.keys(isPlainObject(server.headers) ? server.headers : {}).some(
     (key) => key.toLowerCase() === "authorization",

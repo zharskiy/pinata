@@ -46,7 +46,7 @@ export const findServers = (migrator: Migrator, scope: Scope, places: Places): F
               label: spec.label,
               servers,
               ...(spec.note ? { note: spec.note } : {}),
-              convert: migrator.convert,
+              convert: spec.convert ?? migrator.convert,
             },
           ],
     ),

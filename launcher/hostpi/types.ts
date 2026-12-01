@@ -1,6 +1,7 @@
 import type { CredentialRule, DeriveConfig } from "../config/index.ts";
 import type {
   CommandRunner,
+  HostMcpRoute,
   IniSection,
   JsonObject,
   MavenRepository,
@@ -86,6 +87,7 @@ export interface DeriveInput {
   providerHosts: ProviderHosts;
   manual: CredentialRule[];
   egress?: string[];
+  hostMcp?: string[];
   salt: string;
   env: Record<string, string | undefined>;
   derive: DeriveConfig;
@@ -104,6 +106,7 @@ export interface DerivedSandboxPi {
   tools: DerivedTools;
   oauthServers: McpOAuthServer[];
   notices: string[];
+  hostMcp: HostMcpRoute[];
 }
 
 export interface HostPi {

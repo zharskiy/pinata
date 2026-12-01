@@ -61,7 +61,7 @@ export const deriveSandboxPi = (input: DeriveInput): DerivedSandboxPi => {
     env: input.env,
   });
   const modelsSection = deriveModels(context, { ...models, providers }, input.providerHosts);
-  const mcp = deriveMcp(context, objectOr(input.files.mcp), auth.credentials);
+  const mcp = deriveMcp(context, objectOr(input.files.mcp), auth.credentials, input.hostMcp ?? []);
   const manual = input.manual;
   const tools = input.tools ?? { value: emptyTools(), rules: [], notices: [], registries: [] };
   const derived = keptDerived(
@@ -91,5 +91,6 @@ export const deriveSandboxPi = (input: DeriveInput): DerivedSandboxPi => {
       "mcpOAuth" in rule.secret ? [{ name: rule.secret.mcpOAuth.server, url: rule.secret.mcpOAuth.url }] : [],
     ),
     notices: [...new Set(notices)],
+    hostMcp: mcp.routes,
   };
 };

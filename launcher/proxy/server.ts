@@ -9,10 +9,11 @@ import { createDenialPages } from "./denial-page.ts";
 import { createDenials, isHinted, type RecordAccess } from "./denials.ts";
 import { type DialAccess, type Dialer, ResolutionTimeoutError, RestrictedAddressError } from "./dial.ts";
 import type { EgressSettings } from "./files.ts";
+import { createHostMcp } from "./host-mcp.ts";
 import { createInterceptor } from "./intercept.ts";
 import { compilePolicy, type EgressDecider } from "./policy.ts";
 import { createPreambleGate } from "./preamble.ts";
-import { rawReply, statusLine } from "./replies.ts";
+import { ESTABLISHED, rawReply, statusLine } from "./replies.ts";
 import { HTTP_PORT, parseAuthority } from "./request-target.ts";
 import { createRoutes, PLAIN_HTTP } from "./routes.ts";
 import type { ProxyRuntime } from "./runtime.ts";
@@ -35,6 +36,7 @@ export interface ProxyServerOptions {
   upstreamCa?: string | string[];
   helloTimeoutMs?: number;
   handshakeTimeoutMs?: number;
+  hostMcpWaitMs?: number;
 }
 
 export interface ProxyServer {
@@ -122,6 +124,9 @@ export const startProxyServer = async (options: ProxyServerOptions): Promise<Pro
   });
   const tunnel = createTunnel({ dial: dial.dial, track, record, denials, helloTimeoutMs });
   const routes = createRoutes(denials);
+  const routeFor = async (host: string) =>
+    (await options.runtime.egress()).settings.hostMcp.find((each) => each.host === host);
+  const hostMcp = createHostMcp({ denials, record, waitMs: options.hostMcpWaitMs, current: routeFor });
 
   const resolutionProblem = (host: string, access: DialAccess) =>
     dial.checkAddresses(host, access).then(
@@ -140,6 +145,15 @@ export const startProxyServer = async (options: ProxyServerOptions): Promise<Pro
 
     const host = normalizeHost(target.host);
     const { port } = target;
+    const route = port === HTTP_PORT ? await routeFor(host) : undefined;
+
+    if (route !== undefined) {
+      client.write(ESTABLISHED);
+
+      hostMcp.serve(client, route, head);
+
+      return;
+    }
 
     if (port === HTTP_PORT) {
       denials.refuse(client, host, PLAIN_HTTP, { port });
@@ -236,6 +250,8 @@ export const startProxyServer = async (options: ProxyServerOptions): Promise<Pro
     await options.resolver.close();
 
     terminator.close();
+
+    hostMcp.close();
 
     await new Promise<void>((resolve) => {
       sockets.forEach((socket) => {

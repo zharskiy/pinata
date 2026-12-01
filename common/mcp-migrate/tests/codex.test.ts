@@ -57,7 +57,7 @@ describe("Codex files", () => {
             oauth: { client_id: "id" },
           },
         },
-        convert: codex.convert,
+        convert: expect.any(Function),
       },
     ]);
   });
@@ -85,6 +85,49 @@ describe("Codex files", () => {
     ]);
   });
 
+  it("skips the Codex app's own servers in the user file and keeps the user's", () => {
+    const { home, cwd, env, codexHome } = places();
+    const app = {
+      command: "./Codex Computer Use.app/Contents/MacOS/client",
+      args: ["mcp"],
+      cwd: ".",
+      enabled: false,
+    };
+    const own = [
+      { command: "./bin/tool", cwd: "/work" },
+      { command: "../tool", cwd: "~/tools" },
+      { command: "tool", cwd: "." },
+      { command: "/opt/tool", cwd: "." },
+    ];
+
+    mkdirSync(codexHome);
+    writeFileSync(join(codexHome, "config.toml"), "");
+
+    const [origin] = findServers(codex, "user", { home, cwd, env }).origins;
+
+    expect(origin?.convert(app, fixed)).toEqual({
+      skip: "is part of the Codex app: its command and cwd are relative to a folder the app supplies",
+    });
+    expect(origin?.convert({ ...app, cwd: "sub" }, fixed)).toMatchObject({ skip: expect.any(String) });
+    own.forEach((raw) => {
+      expect(origin?.convert(raw, fixed)).toMatchObject({ server: raw });
+    });
+  });
+
+  it("keeps a project server whose command and cwd are relative to the project", () => {
+    const { home, cwd, env } = places();
+
+    mkdirSync(join(cwd, ".codex"));
+    writeFileSync(join(cwd, ".codex", "config.toml"), "");
+
+    const [origin] = findServers(codex, "project", { home, cwd, env }).origins;
+
+    expect(origin?.convert({ command: "./bin/tool", cwd: "." }, fixed)).toEqual({
+      server: { command: "./bin/tool", cwd: "." },
+      notes: [],
+    });
+  });
+
   it("reports bad TOML by line and column without quoting the file", () => {
     const { home, cwd, env, codexHome } = places();
 
@@ -110,7 +153,7 @@ describe("Codex files", () => {
     writeFileSync(join(codexHome, "config.toml"), 'model = "x"\n');
 
     expect(findServers(codex, "user", { home, cwd, env }).origins).toEqual([
-      { label: "~/.codex/config.toml", servers: {}, convert: codex.convert },
+      { label: "~/.codex/config.toml", servers: {}, convert: expect.any(Function) },
     ]);
   });
 });

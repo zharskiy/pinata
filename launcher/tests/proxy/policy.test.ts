@@ -180,7 +180,7 @@ describe("decideConnect with deny, rule hosts and extra entries", () => {
   });
 
   it("allows pi.dev on 443 by default, not its subdomains or other ports, unless egress.deny names it", () => {
-    const allow = egressAllowList({ allow: [], deny: [], privateHosts: [] });
+    const allow = egressAllowList({ allow: [], deny: [], privateHosts: [], hostMcp: [] });
     const decide = (host: string, port: number, deny: string[] = []) =>
       decideConnect({ host, port }, { allow, deny });
 

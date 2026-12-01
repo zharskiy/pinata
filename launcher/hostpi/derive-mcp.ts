@@ -1,16 +1,17 @@
 import { isAbsolute, join } from "node:path";
-import { isJsonObject, isSecretShapedValue } from "../shared/index.ts";
+import { type HostMcpRoute, isJsonObject, isSecretShapedValue } from "../shared/index.ts";
 import type { ProviderCredentials } from "./derive-auth.ts";
 import { type Endpoint, endpointOf, hasQueryCredential, strippedUrl } from "./endpoints.ts";
 import { deriveHeaders } from "./headers.ts";
+import { hostMcpRoute, routedNames } from "./host-mcp.ts";
 import { objectOr } from "./json.ts";
 import { isDisabledServer, oauthTarget, providerAuthOf } from "./mcp-auth.ts";
 import { type DeriveContext, mergeSections, placeholderOf, rulesFor, type Section } from "./rules.ts";
 import type { JsonObject } from "./types.ts";
 
-type ServerSection = Section<[string, unknown]> & { dropped?: boolean };
+type ServerSection = Section<[string, unknown]> & { dropped?: boolean; route?: HostMcpRoute };
 
-export type McpSection = Section<JsonObject>;
+export type McpSection = Section<JsonObject> & { routes: HostMcpRoute[] };
 
 const isHttpServer = (server: JsonObject) => typeof server.url === "string";
 
@@ -76,6 +77,7 @@ const httpServer = (
   name: string,
   server: JsonObject,
   credentials: ProviderCredentials,
+  routed: boolean,
 ): ServerSection => {
   const stripped = strippedUrl(`mcp ${name}`, `mcpServers.${name}.url`, server.url);
   const url = String(stripped.value);
@@ -95,6 +97,25 @@ const httpServer = (
     server.headers,
   );
 
+  const hosted = routed ? hostMcpRoute(name, server) : undefined;
+
+  if (hosted !== undefined && "route" in hosted) {
+    const local = { ...rest, url: hosted.url };
+    const { host, port } = hosted.route.target;
+
+    return {
+      value: [name, headers.value === undefined ? local : { ...local, headers: headers.value }],
+      rules: [],
+      notices: [
+        ...headers.notices,
+        `mcp ${name}: the sandbox reaches ${host}:${port} on your Mac through egress.hostMcp`,
+      ],
+      route: hosted.route,
+    };
+  }
+
+  const hostedNotices = hosted === undefined ? [] : [hosted.notice];
+
   if (!("endpoint" in result)) {
     const reason =
       "local" in result
@@ -104,7 +125,7 @@ const httpServer = (
     return {
       value: [name, headers.value === undefined ? rest : { ...rest, headers: headers.value }],
       rules: [],
-      notices: [...stripped.notices, `mcp ${name}: ${reason}`, ...headers.notices],
+      notices: [...stripped.notices, ...hostedNotices, `mcp ${name}: ${reason}`, ...headers.notices],
     };
   }
 
@@ -120,7 +141,7 @@ const httpServer = (
         : { ...rest, headers: { ...headers.value, ...extra } },
     ],
     rules,
-    notices: [...stripped.notices, ...headers.notices, ...(bearer?.notices ?? [])],
+    notices: [...stripped.notices, ...hostedNotices, ...headers.notices, ...(bearer?.notices ?? [])],
   };
 };
 
@@ -297,6 +318,7 @@ const serverSection = (
   name: string,
   server: unknown,
   credentials: ProviderCredentials,
+  routed: Set<string>,
 ): ServerSection => {
   if (!isJsonObject(server)) {
     return { value: [name, server], rules: [], notices: [] };
@@ -312,7 +334,7 @@ const serverSection = (
   }
 
   if (isHttpServer(server)) {
-    return httpServer(context, name, server, credentials);
+    return httpServer(context, name, server, credentials, routed.has(name));
   }
 
   return isStdioServer(server)
@@ -324,15 +346,20 @@ export const deriveMcp = (
   context: DeriveContext,
   mcp: JsonObject,
   credentials: ProviderCredentials,
+  hostMcp: string[],
 ): McpSection => {
-  const sections = Object.entries(objectOr(mcp.mcpServers)).map(([name, server]) =>
-    serverSection(context, name, server, credentials),
+  const servers = objectOr(mcp.mcpServers);
+  const opted = routedNames(servers, hostMcp, join(context.agentDir, "mcp.json"));
+  const sections = Object.entries(servers).map(([name, server]) =>
+    serverSection(context, name, server, credentials, opted.routed),
   );
-  const merged = mergeSections(sections.filter((section) => section.dropped !== true));
+  const kept = sections.filter((section) => section.dropped !== true);
+  const merged = mergeSections(kept);
 
   return {
     value: { ...mcp, mcpServers: Object.fromEntries(merged.values) },
-    notices: sections.flatMap((section) => section.notices),
+    notices: [...opted.notices, ...sections.flatMap((section) => section.notices)],
     rules: merged.rules,
+    routes: kept.flatMap((section) => (section.route === undefined ? [] : [section.route])),
   };
 };

@@ -5,7 +5,7 @@ type ConfigOverrides = Omit<Partial<SandboxConfig>, "mounts"> & { mounts?: Parti
 export const sandboxConfig = ({ mounts, ...overrides }: ConfigOverrides = {}): SandboxConfig => ({
   image: {},
   credentials: { rules: [], derive: { enabled: true } },
-  egress: { allow: ["registry.npmjs.org"], deny: [], privateHosts: [] },
+  egress: { allow: ["registry.npmjs.org"], deny: [], privateHosts: [], hostMcp: [] },
   tls: { extraCa: [] },
   mounts: { volumes: [], binds: [], ...mounts },
   setup: [],

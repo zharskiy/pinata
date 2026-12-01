@@ -97,7 +97,8 @@ cli/pinata/run.ts              pinata: the one command table, install (--yes, --
 cli/pinata/host.ts             the package name, the preflight (root, Node, colima installed with brew when missing), host pi run captured, the busy refusal, the checkout or npm-copy check and the package sources in pi's settings.json
 cli/pinata/install.ts          pinata install: host pi requirement, pi install of the package, the MCP import, the pi script, the shell blocks, the git block, the open-file limit, then pinata init, and the closing block (installed, or nothing changed)
 cli/pinata/update.ts           pinata update: checkout refusal, strict config load, then update.command (root, busy and sandbox-writable refusals, run in the home) or host pi requirement, preflight, npm install -g of the package and the new copy's pinata install --yes --no-mcp-import
-cli/pinata/import-mcp.ts       importMcpServers: the user-scope MCP import of pinata install (common/mcp-migrate) without sources a sandbox can write, its ✔ line, notes and warnings, the atomic write of <agent dir>/mcp.json
+cli/pinata/import-mcp.ts       importMcpServers: the user-scope MCP import of pinata install (common/mcp-migrate) without sources a sandbox can write, the probe of local /sse urls, its ✔ lines (imported, repaired), notes, skips and warnings, the atomic write of <agent dir>/mcp.json
+cli/pinata/mcp-probe.ts        probeMcp and workingUrls: one direct MCP initialize POST to the /mcp, then /stream sibling of a local /sse url (1.5 s), the answer's check (the event that answers the request, past priming events and notifications) and a best-effort DELETE of the session it opened
 cli/pinata/uninstall.ts        pinata uninstall: busy refusal, releaseSandbox (each folder released, then under the ground and launch registry locks a second session count, the proxy stopped and the teardown it is given, silent unless a folder's session started meanwhile), removeSandbox (releaseSandbox with the colima profile deleted under its locks and the VM lock, shared with restart), the link, pi remove (a warning instead without a host pi), the shell blocks, the git block, the kern.maxfiles boot job, the guarded state dir, npm uninstall -g, the closing block of what was kept; --sandbox skips the pinata link, pi remove, the shell and git blocks, the boot job and npm uninstall -g
 cli/pinata/shim.ts             ~/.local/bin/pi: what may be replaced, pinata's pi script (shimScript, piLauncherOf, isCurrentShim) and an older pinata's link, the recorded managed link and its restore; ~/.local/bin/pinata of a checkout, pinata's only when it points at launcher/bin/pinata-dev.js
 cli/pinata/path-block.ts       setBlock, the marked block writer (latin1 file, UTF-8 body, appended or put first after a byte-order mark, cut byte for byte, markers with or without a carriage return, written through a link by a temp file renamed over its target); the shell block in ~/.zshrc, ~/.bashrc and ~/.bash_profile: the PATH line and GIT_OPTIONAL_LOCKS=0
@@ -211,7 +212,8 @@ hostpi/files.ts                reads the host pi files
 hostpi/derive.ts               deriveSandboxPi: sandbox files, rules and notices
 hostpi/derive-auth.ts          auth.json entries and provider keys
 hostpi/derive-models.ts        models.json providers and models
-hostpi/derive-mcp.ts           mcp.json servers
+hostpi/derive-mcp.ts           mcp.json servers, the egress.hostMcp ones rewritten to their sandbox name with their route
+hostpi/host-mcp.ts             which egress.hostMcp names a host mcp.json server qualifies for, its sandbox url and route, and the notices for the rest
 hostpi/derive-tools.ts         the host tool derivers together
 hostpi/headers.ts              header values to placeholders and secret sources, credential-shaped values
 hostpi/rules.ts                placeholders and rules per identity
@@ -269,7 +271,8 @@ proxy/start.ts                 start, reuse and stop of the install's proxy (an 
 proxy/idle.ts                  the idle exit
 proxy/files.ts                 proxy input, live egress settings and record types
 proxy/client.ts                pinata's client to a proxy
-proxy/server.ts                the proxy server behind the preamble gate, CONNECT dispatch and the resolved-address check
+proxy/server.ts                the proxy server behind the preamble gate, CONNECT dispatch (host MCP routes before the port-80 refusal) and the resolved-address check
+proxy/host-mcp.ts              the internal HTTP server a host MCP route's tunnel is handed to: rechecks the live route per request, forwards only its path, closes idle tunnels, forwards to the route's loopback target with its Host, without Origin or forwarding headers, refuses upgrades and CONNECT, records a dead target as a host-mcp denial
 proxy/preamble.ts              the preamble line: the gate on the raw socket and the host-side connect that sends it
 proxy/routes.ts                /healthz and /denials
 proxy/policy.ts                CONNECT decisions and restricted addresses
@@ -308,6 +311,7 @@ shared/index.ts                public surface
 shared/errors.ts               LauncherError and error messages
 shared/command-runner.ts       the CommandRunner interface and the real runner
 shared/hash.ts                 hashes and the 12-hex short hash
+shared/host-mcp.ts             the host MCP route type, the name pattern, the sandbox host under mcp.pinata.internal, the loopback targets and the dial host
 shared/json-file.ts            JSON file reading and writing
 shared/atomic-write.ts         atomic, create-only and random-hex file writes
 shared/file-lock.ts            the lock primitives with their once-only waiting callback and abort signal, the take-only-if-free form and the form that retries every 250 ms until a skip test holds
@@ -494,7 +498,8 @@ tests/cli/list.test.ts               pinata list
 tests/cli/pinata/support.ts          a pinata run over the CLI harness: npm prefix, package folder, host pi install and remove writing settings.json, the captured colima delete and global npm, and a fake Mac's kern.maxfiles and boot job behind sudo
 tests/cli/pinata/install.test.ts     pinata install
 tests/cli/pinata/shim.test.ts        pinata's pi script run with sh: the recorded launcher with a quoted path, and the stop that runs no other pi
-tests/cli/pinata/import-mcp.test.ts  pinata install's MCP import: every app, reruns, existing servers, --no-mcp-import, bad and unwritable files, refusals, modes, links, CODEX_HOME, sandbox-writable sources, printed text
+tests/cli/pinata/mcp-probe.test.ts   the MCP probe against a local HTTP server: JSON and event-stream answers, non-MCP answers, sibling order, a closed port, the time limit, Host, the initialize body and the session DELETE, [::1]
+tests/cli/pinata/import-mcp.test.ts  pinata install's MCP import: every app, reruns, existing servers, local legacy SSE servers (imported at the url that answered, skipped, repaired), --no-mcp-import, bad and unwritable files, refusals, modes, links, CODEX_HOME, sandbox-writable sources, printed text
 tests/cli/pinata/git-settings.test.ts  the git block: which global file, byte-order mark, CRLF markers, links, unwritable files, and git reading it
 tests/cli/pinata/update.test.ts      pinata update: the npm path, update.command and its refusals
 tests/cli/pinata/uninstall.test.ts   pinata uninstall

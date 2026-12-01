@@ -2,6 +2,7 @@ import {
   errorMessage,
   GUEST_HOME,
   guestReservedOver,
+  HOST_MCP_NAME,
   isJsonObject,
   isLauncherSetVariable,
   isNeverWritten,
@@ -175,6 +176,9 @@ const template: Check = (value) =>
   value.includes(SECRET_MARKER) ? undefined : `must contain ${SECRET_MARKER}`;
 
 const jsonPointer: Check = (value) => (JSON_POINTER.test(value) ? undefined : "must be a JSON pointer");
+
+const mcpServerName: Check = (value) =>
+  HOST_MCP_NAME.test(value) ? undefined : "is not an MCP server name (letters, digits, _ and -, at most 63)";
 
 const aptPackage: Check = (value) => (APT_PACKAGE.test(value) ? undefined : "must be a package name");
 
@@ -763,6 +767,7 @@ const CONFIG_SPEC: ObjectSpec = {
       allow: list(egressEntry),
       deny: list(egressEntry),
       privateHosts: list(hostPattern),
+      hostMcp: namedList(mcpServerName),
     }),
     tls: shape({ extraCa: { type: "array", items: EXTRA_CA } }),
     workspaceRoot: namedText(workspaceRootPath),

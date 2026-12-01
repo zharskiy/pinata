@@ -1,4 +1,4 @@
-import { join, resolve } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 import { parse, TomlError } from "smol-toml";
 import type { ConfigFile, Conversion, Migrator, Places, Scope, Server } from "../migrator.ts";
 import {
@@ -164,6 +164,17 @@ const convertCodex = (raw: Server): Conversion => {
   return { server: picked, notes };
 };
 
+const isRelativePath = (value: unknown) =>
+  typeof value === "string" && value !== "" && !isAbsolute(value) && !value.startsWith("~");
+
+const pluginRelative = (raw: Server) =>
+  typeof raw.command === "string" && /^\.\.?[\\/]/.test(raw.command) && isRelativePath(raw.cwd);
+
+const convertUserCodex = (raw: Server): Conversion =>
+  pluginRelative(raw)
+    ? { skip: "is part of the Codex app: its command and cwd are relative to a folder the app supplies" }
+    : convertCodex(raw);
+
 const files = (scope: Scope, { home, cwd, env }: Places): ConfigFile[] => {
   const user = scope === "user";
   const path = user
@@ -176,6 +187,7 @@ const files = (scope: Scope, { home, cwd, env }: Places): ConfigFile[] => {
       path,
       parse: parseToml,
       servers: codexServers,
+      ...(user ? { convert: convertUserCodex } : {}),
     },
   ];
 };
