@@ -53,6 +53,7 @@ import { signInMcpServers } from "./mcp-sign-in.ts";
 import { writeOnce } from "./notices.ts";
 import { maxFilesNotice } from "./pinata/open-files.ts";
 import { runSetup, withAgentLock, withPrepareLock } from "./prepare.ts";
+import { type ProgressOutput, progressOutputOf } from "./progress-line.ts";
 import { openSandboxProxy, reportDenials, type SandboxProxy, sandboxDenials } from "./sandbox-proxy.ts";
 import { sweepOrphans } from "./sweep.ts";
 import { startUpdateCheck, type UpdateCheck } from "./update-check.ts";
@@ -117,6 +118,7 @@ interface SandboxInput {
   cancelled: AbortSignal;
   staged: Staged;
   progress: Progress;
+  output: ProgressOutput;
   writeBack: boolean;
   allowlist: WriteBackTable;
   binds: HostBind[];
@@ -187,7 +189,7 @@ const prepareImage = (
   deps: CliDeps,
   context: LaunchContext,
   backend: Backend,
-  parts: { host: HostSide; progress: Progress },
+  parts: { host: HostSide; output: ProgressOutput },
 ): Promise<SandboxImage> =>
   ensureSandboxImage({
     backend,
@@ -197,10 +199,10 @@ const prepareImage = (
     trustPem: parts.host.trust.extraPemPath,
     proxyCaPem: parts.host.trust.caCertPath,
     piVersion: parts.host.pi.version,
-    preparing: () => parts.progress(PREPARING),
-    waiting: () => parts.progress("pinata: waiting for the image build in another session"),
-    progress: (step) => parts.progress(`pinata: build: ${step}`),
-  });
+    preparing: () => parts.output.line(PREPARING),
+    waiting: () => parts.output.line("pinata: waiting for the image build in another session"),
+    progress: (step) => parts.output.status(`pinata: build: ${step}`),
+  }).finally(parts.output.settle);
 
 const sandboxRoute = async (input: PreparedInput, proxy: SandboxProxy, imageId: string) => {
   const lock = { stateDir: input.context.stateDir, signal: input.cancelled, progress: input.progress };
@@ -467,7 +469,7 @@ const prepareSandbox = async (input: PreparedInput) => {
   const { host } = input.prepared;
   const pending = [
     openSandboxProxy(deps, context, host, { launch, progress, signal: cancelled }),
-    prepareImage(deps, context, backend, { host, progress }),
+    prepareImage(deps, context, backend, { host, output: input.output }),
   ] as const;
   const files = handled(prepareFiles(input));
 
@@ -516,7 +518,7 @@ const prepareSandbox = async (input: PreparedInput) => {
   return { prepared, proxy };
 };
 
-const firstSignal = (deps: CliDeps) => {
+const firstSignal = (deps: CliDeps, say: Progress) => {
   const source = deps.signals ?? process;
   const listeners = new Map<NodeJS.Signals, () => void>();
   const stop = () => {
@@ -531,7 +533,7 @@ const firstSignal = (deps: CliDeps) => {
       const listener = () => {
         stop();
 
-        writeLine(deps.stderr, STOPPING);
+        say(STOPPING);
 
         resolve(name);
       };
@@ -545,7 +547,7 @@ const firstSignal = (deps: CliDeps) => {
   return { received, stop };
 };
 
-const shielded = async <T>(deps: CliDeps, action: (signal: AbortSignal) => Promise<T>) => {
+const shielded = async <T>(deps: CliDeps, say: Progress, action: (signal: AbortSignal) => Promise<T>) => {
   const source = deps.signals ?? process;
   const skip = new AbortController();
   const unlisten = () => {
@@ -558,7 +560,7 @@ const shielded = async <T>(deps: CliDeps, action: (signal: AbortSignal) => Promi
 
     unlisten();
 
-    writeLine(deps.stderr, SKIPPING_WAITS);
+    say(SKIPPING_WAITS);
   };
 
   PREPARATION_SIGNALS.forEach((name) => {
@@ -644,7 +646,7 @@ export const withSandbox = async (
   use: (sandbox: Sandbox) => Promise<number>,
   {
     report = () => undefined,
-    progress = (line) => writeLine(deps.stderr, line),
+    progress: given,
     signIn = true,
     share = true,
     denials = reportDenials(deps),
@@ -664,6 +666,10 @@ export const withSandbox = async (
   const volumeSources = probe ? [] : hostVolumeSources(context.effective.config.mounts.volumes, guard);
   const forwarded = forwardedOf(deps, context);
   const staged = stagedWith(report);
+  const output =
+    given === undefined ? progressOutputOf(deps) : { line: given, status: given, settle: () => undefined };
+  const progress = output.line;
+  const say = given === undefined ? progress : (line: string) => writeLine(deps.stderr, line);
   const launch = await beginLaunch(deps, context, progress);
   const ended: {
     signal?: ReturnType<typeof firstSignal>;
@@ -674,7 +680,7 @@ export const withSandbox = async (
   } = {};
 
   try {
-    const signal = firstSignal(deps);
+    const signal = firstSignal(deps, say);
 
     ended.signal = signal;
 
@@ -691,6 +697,7 @@ export const withSandbox = async (
         cancelled: cancel.signal,
         staged,
         progress,
+        output,
         writeBack,
         allowlist,
         binds,
@@ -733,7 +740,7 @@ export const withSandbox = async (
   } finally {
     ended.signal?.stop();
 
-    await shielded(deps, async (skipWaits) => {
+    await shielded(deps, say, async (skipWaits) => {
       await ended.watch?.stop();
 
       await ended.unwinding;

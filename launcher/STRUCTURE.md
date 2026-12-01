@@ -32,12 +32,13 @@ cli/run.ts                     the pi command: intercept or launch, and the pina
 cli/deps.ts                    the dependencies every command gets, and the shared terminal helpers (TTY and colour checks, a line sink)
 cli/steps.ts                   the output of install, update, uninstall, stop, restart, status, list, config, egress and init --yes: one line per step, the pending line at a terminal, children run captured with their output shown on failure, the closing block with its continuation rows, whether glyphs show
 cli/index.ts                   public surface
-cli/launch.ts                  the pi pipeline with its stages and progress lines, the update check's failure line before pi starts or when it exits, the pi version whose changelog the sandbox counts as seen when update.check is set, the proxy route and the install's services under the ground lock inside the preparation lock, the file cache watch while pi runs, and withSandbox for the doctor
+cli/launch.ts                  the pi pipeline with its stages and progress lines (the build steps on one line at a terminal), the update check's failure line before pi starts or when it exits, the pi version whose changelog the sandbox counts as seen when update.check is set, the proxy route and the install's services under the ground lock inside the preparation lock, the file cache watch while pi runs, and withSandbox for the doctor
 cli/context.ts                 the launch context: the folder to mount, the guard and the workspaceRoot required for the sandbox before the search and the host check (checkHostRoot) for --no-sandbox, config, discovery, the git dir check after it and the mounted root
 cli/vm.ts                      VM start (only with a share plan, the workspaceRoot shares when stopped), the one reconcile of shares and size, trust store, the automatic VM size and the host limits (one clamp), the memory check against the automatic size when vm.memoryGiB is unset, the VM paths a launch needs, the workspaceRoot share list and its nesting check, the VM's busy check from cli/busy.ts
 cli/clipboard.ts               the host clipboard of a launch: pbcopy for copies, osascript for a Ctrl+V file path or PNG
 cli/launch-notices.ts          the launch notice texts, the host-file flag notice, the project skill link notice and the proxy stage detail
 cli/terminal.ts                the host terminal: streams, size read at use, resize
+cli/progress-line.ts           the stderr line redrawn in place at a terminal, cut to its width: the doctor's progress and a launch's build steps
 cli/prompt/types.ts            the prompt, spec, key, terminal session and ui types of pinata init
 cli/prompt/terminal.ts         finding the terminal (/dev/tty) and its restore, the ui options (glyphs, colour), the timers
 cli/prompt/keys.ts             key decoding, ctrl checks, the key listener and dropping keys typed ahead
