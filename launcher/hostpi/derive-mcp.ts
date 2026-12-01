@@ -101,21 +101,15 @@ const httpServer = (
 
   if (hosted !== undefined && "route" in hosted) {
     const local = { ...rest, url: hosted.url };
-    const original = objectOr(server.headers);
-    const replaced = Object.entries(headers.value ?? {})
-      .filter(([key, value]) => value !== original[key])
-      .map(([key]) => key);
-    const unsent =
-      replaced.length === 0
-        ? []
-        : [
-            `mcp ${name}: header ${replaced.join(", ")} carries a credential, which egress.hostMcp does not support; the sandbox sends a placeholder instead, so the server may refuse it`,
-          ];
+    const { host, port } = hosted.route.target;
 
     return {
       value: [name, headers.value === undefined ? local : { ...local, headers: headers.value }],
       rules: [],
-      notices: [...headers.notices, ...unsent],
+      notices: [
+        ...headers.notices,
+        `mcp ${name}: the sandbox reaches ${host}:${port} on your Mac through egress.hostMcp`,
+      ],
       route: hosted.route,
     };
   }

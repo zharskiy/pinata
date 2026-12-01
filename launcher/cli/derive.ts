@@ -13,7 +13,6 @@ import { ensureSalt, isWithin, realOrResolved, settleAll } from "../shared/index
 import { sandboxWriteRoots } from "../workspace/index.ts";
 import type { LaunchContext } from "./context.ts";
 import { type CliDeps, hostAgentDirOf } from "./deps.ts";
-import { checkHostMcp } from "./host-mcp-check.ts";
 import { sandboxReachOf } from "./host-pi.ts";
 import { tilde } from "./steps.ts";
 
@@ -81,9 +80,7 @@ const deriveFor = async (deps: CliDeps, context: LaunchContext, files: HostPiFil
     derive: config.credentials.derive,
   });
 
-  const reach = await checkHostMcp(derived.hostMcp, tilde(deps, join(hostAgentDirOf(deps), "mcp.json")));
-
-  return { derived, notices: [...providers.notices, ...refused, ...derived.notices, ...reach] };
+  return { derived, notices: [...providers.notices, ...refused, ...derived.notices] };
 };
 
 export const prepareHostSide = async (

@@ -67,7 +67,6 @@ cli/prune-sessions.ts          the daily session prune: common/session-prune/'s 
 cli/derive.ts                  the host side of a launch: host pi files, derivation (host tools exclude the sandbox roots), the CAs the image trusts, notices
 cli/sandbox-proxy.ts           the install's proxy input and token, opened under the ground lock, and the denial summary at exit with a reason and fix per kind (also the doctor's rule hints and blocked warnings)
 cli/mcp-sign-in.ts             the launch-start MCP sign-in on the host
-cli/host-mcp-check.ts          the launch's 300 ms TCP check of each host MCP route and its reminder or dead-port notice
 cli/host-sessions.ts           host sessions for a launch: choice, preparation, sweeps, share probe
 cli/intercept.ts               pi install, uninstall, remove, mcp, every update, config, auth, help, --list-models, --export and --version run on the host
 cli/host-routes.ts             which command lines start no session: help, version, auth, config without -l, --list-models, --export
@@ -272,7 +271,7 @@ proxy/idle.ts                  the idle exit
 proxy/files.ts                 proxy input, live egress settings and record types
 proxy/client.ts                pinata's client to a proxy
 proxy/server.ts                the proxy server behind the preamble gate, CONNECT dispatch (host MCP routes before the port-80 refusal) and the resolved-address check
-proxy/host-mcp.ts              the internal HTTP server a host MCP route's tunnel is handed to: rechecks the live route per request, forwards only its path, caps requests per route, closes idle tunnels, forwards to the route's loopback target with its Host, without Origin or forwarding headers, refuses upgrades and CONNECT, records a dead target as a host-mcp denial
+proxy/host-mcp.ts              the internal HTTP server a host MCP route's tunnel is handed to: rechecks the live route per request, forwards only its path, closes idle tunnels, forwards to the route's loopback target with its Host, without Origin or forwarding headers, refuses upgrades and CONNECT, records a dead target as a host-mcp denial
 proxy/preamble.ts              the preamble line: the gate on the raw socket and the host-side connect that sends it
 proxy/routes.ts                /healthz and /denials
 proxy/policy.ts                CONNECT decisions and restricted addresses

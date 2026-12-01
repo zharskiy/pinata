@@ -1,7 +1,7 @@
 import { request as httpRequest, type IncomingMessage, type OutgoingHttpHeaders } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { sseSiblings } from "../../../common/mcp-migrate/index.ts";
-import { isJsonObject } from "../../shared/index.ts";
+import { dialHost, isJsonObject } from "../../shared/index.ts";
 import { launcherVersion } from "../versions.ts";
 
 const LIMIT_MS = 1500;
@@ -23,7 +23,7 @@ const dial = <T>(
   new Promise<T | undefined>((resolve) => {
     const request = (url.protocol === "https:" ? httpsRequest : httpRequest)(
       {
-        host: url.hostname.replace(/^\[(.*)\]$/, "$1"),
+        host: dialHost(url.hostname),
         port: url.port,
         path: `${url.pathname}${url.search}`,
         method,

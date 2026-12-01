@@ -73,12 +73,12 @@ const token = () => state.proxy?.token ?? "";
 
 const WAIT_MS = 400;
 
-const writeEgress = async (hostMcp: HostMcpRoute[], deny: string[] = []) => {
+const writeEgress = async (hostMcp: HostMcpRoute[]) => {
   const path = stateLayout(state.stateDir).proxy.egress;
 
   await mkdir(dirname(path), { recursive: true });
 
-  await writeFile(`${path}.tmp`, JSON.stringify(settingsOf({ allow: [], deny }, { hostMcp })));
+  await writeFile(`${path}.tmp`, JSON.stringify(settingsOf({ allow: [] }, { hostMcp })));
 
   await rename(`${path}.tmp`, path);
 };
@@ -251,16 +251,14 @@ describe("host MCP routes", () => {
     ).toEqual([]);
   });
 
-  it("never lets a foreign Host or an absolute URL choose the destination or reach the upstream", async () => {
+  it("refuses an absolute URL, so it never chooses the destination", async () => {
     const answer = await rawExchange(
-      "GET http://evil.example:9/stream?q=1 HTTP/1.1\r\nHost: evil.example:9\r\nConnection: close\r\n\r\n",
+      "GET http://evil.example:9/stream HTTP/1.1\r\nHost: evil.example:9\r\nConnection: close\r\n\r\n",
     );
 
-    expect(answer).toMatch(/^HTTP\/1\.1 200/);
-    expect(state.seen).toHaveLength(1);
-    expect(state.seen[0]?.url).toBe("/stream?q=1");
-    expect(state.seen[0]?.headers.host).toBe(`localhost:${portOf(state.upstream as Server)}`);
-    expect(JSON.stringify(state.seen[0]?.headers)).not.toContain("evil.example");
+    expect(answer).toMatch(/^HTTP\/1\.1 403/);
+    expect(answer).toContain("only its url's path /stream is forwarded");
+    expect(state.seen).toEqual([]);
   });
 
   it("does not follow an upstream redirect", async () => {
@@ -417,14 +415,6 @@ describe("host MCP routes", () => {
     expect(answer).toContain("CONNECT is not forwarded");
   });
 
-  it("does not forward to the proxy's own port", async () => {
-    await writeEgress([routeTo("jetbrains", proxyPort(), "127.0.0.1")]);
-
-    const { response } = await send({ path: "/stream" });
-
-    expect(response.statusCode).toBe(502);
-  });
-
   it("reaches a new port once egress.json names it", async () => {
     const other = createServer((_request, response) => response.end("moved"));
 
@@ -470,11 +460,6 @@ describe("host MCP routes", () => {
       "moved to another path",
       async () => writeEgress([routeTo("jetbrains", portOf(state.upstream as Server), "localhost", "/mcp")]),
     ],
-    [
-      "denied",
-      async () =>
-        writeEgress([routeTo("jetbrains", portOf(state.upstream as Server))], ["mcp.pinata.internal"]),
-    ],
   ])("refuses and closes a tunnel opened before its route was %s", async (_label, change) => {
     const reply = await tunnel();
     const rest = readRest(reply.socket);
@@ -495,23 +480,8 @@ describe("host MCP routes", () => {
     expect(text).toMatch(/HTTP\/1\.1 403[\s\S]*egress\.hostMcp no longer routes it to localhost:/);
     expect(state.seen).toHaveLength(1);
     expect(await denialsSince(since)).toContainEqual(
-      expect.objectContaining({ host: "jetbrains.mcp.pinata.internal", port: 80, rule: "host-mcp.refused" }),
+      expect.objectContaining({ host: "jetbrains.mcp.pinata.internal", port: 80, rule: "host-mcp" }),
     );
-  });
-
-  it("refuses a CONNECT to a routed name that egress.deny covers", async () => {
-    await writeEgress([routeTo("jetbrains", portOf(state.upstream as Server))], ["mcp.pinata.internal"]);
-
-    const since = Date.now();
-    const reply = await tunnel();
-
-    reply.socket.destroy();
-
-    expect(reply.status).toBe(403);
-    expect(await denialsSince(since)).toContainEqual(
-      expect.objectContaining({ host: "jetbrains.mcp.pinata.internal", port: 80, rule: "egress.deny" }),
-    );
-    expect(state.seen).toEqual([]);
   });
 
   it.each(["/", "/stream/", "/streams", "/mcp", "/Stream", "/a/../stream", "/%73tream"])(
@@ -524,7 +494,7 @@ describe("host MCP routes", () => {
       expect(answer).toContain("only its url's path /stream is forwarded");
       expect(state.seen).toEqual([]);
       expect(await denialsSince(since)).toContainEqual(
-        expect.objectContaining({ host: "jetbrains.mcp.pinata.internal", rule: "host-mcp.refused" }),
+        expect.objectContaining({ host: "jetbrains.mcp.pinata.internal", rule: "host-mcp" }),
       );
     },
   );
@@ -571,49 +541,6 @@ describe("host MCP routes", () => {
     reply.socket.write("GET /stream HTTP/1.1\r\nHost: x\r\n\r\n");
 
     expect(await rest).toMatch(/^HTTP\/1\.1 200[\s\S]*ok$/);
-  });
-
-  it("answers 429 beyond the per-route limit of requests at once and serves again after", async () => {
-    const held: ServerResponse[] = [];
-
-    state.handler = (_request, response) => {
-      held.push(response);
-
-      response.writeHead(200, { "content-type": "text/event-stream" });
-
-      response.write("data: open\n\n");
-    };
-
-    const streams = await Promise.all(
-      Array.from({ length: 64 }, async () => {
-        const reply = await tunnel();
-
-        reply.socket.write("GET /stream HTTP/1.1\r\nHost: x\r\n\r\n");
-
-        return reply.socket;
-      }),
-    );
-
-    await waitFor(() => (held.length === 64 ? true : undefined));
-
-    const since = Date.now();
-    const refused = await rawExchange("GET /stream HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n");
-
-    expect(refused).toMatch(/^HTTP\/1\.1 429/);
-    expect(refused).toContain("more than 64 requests at once");
-    expect(await denialsSince(since)).toContainEqual(
-      expect.objectContaining({ host: "jetbrains.mcp.pinata.internal", rule: "host-mcp.refused" }),
-    );
-
-    streams.forEach((socket) => {
-      socket.destroy();
-    });
-
-    await waitFor(() => (state.closed.length === 64 ? true : undefined));
-
-    state.handler = (_request, response) => response.end("ok");
-
-    expect((await send({ path: "/stream" })).body).toBe("ok");
   });
 
   it("dials an IPv6 target without brackets and sends it bracketed in Host", async () => {

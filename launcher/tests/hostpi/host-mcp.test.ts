@@ -46,7 +46,9 @@ describe("deriveSandboxPi with egress.hostMcp", () => {
         target: { host: "localhost", port: 64342 },
       },
     ]);
-    expect(result.notices.filter((notice) => notice.startsWith("mcp jetbrains"))).toEqual([]);
+    expect(result.notices.filter((notice) => notice.startsWith("mcp jetbrains"))).toEqual([
+      "mcp jetbrains: the sandbox reaches localhost:64342 on your Mac through egress.hostMcp",
+    ]);
     expect(
       result.hosts.filter((host) => host.includes("localhost") || host.includes("pinata.internal")),
     ).toEqual([]);
@@ -125,7 +127,7 @@ describe("deriveSandboxPi with egress.hostMcp", () => {
     expect(urlOf(result, "IDE")).toBe("http://localhost:2/b");
   });
 
-  it("keeps a credential header a placeholder with no rule and says it is not supported", () => {
+  it("keeps a credential header a placeholder with no rule", () => {
     const result = derive(
       {
         ide: {
@@ -142,24 +144,5 @@ describe("deriveSandboxPi with egress.hostMcp", () => {
     expect(isPlaceholder(server?.headers.Authorization.replace(/^Bearer /, "") ?? "")).toBe(true);
     expect(result.rules.filter((rule) => rule.id.startsWith("derived:mcp:ide"))).toEqual([]);
     expect(result.hostMcp).toHaveLength(1);
-    expect(result.notices).toContain(
-      "mcp ide: header Authorization carries a credential, which egress.hostMcp does not support; the sandbox sends a placeholder instead, so the server may refuse it",
-    );
-  });
-
-  it("names an environment variable header of a routed server that became a placeholder", () => {
-    const result = derive({ ide: { url: "http://localhost:1/mcp", headers: { "X-Token": "$IDE_TOKEN" } } }, [
-      "ide",
-    ]);
-
-    expect(result.notices).toContain(
-      "mcp ide: header X-Token carries a credential, which egress.hostMcp does not support; the sandbox sends a placeholder instead, so the server may refuse it",
-    );
-  });
-
-  it("prints nothing about headers that reach a routed server as written", () => {
-    const result = derive({ ide: { url: "http://localhost:1/mcp", headers: { "X-Plain": "yes" } } }, ["ide"]);
-
-    expect(result.notices.filter((notice) => notice.includes("header"))).toEqual([]);
   });
 });

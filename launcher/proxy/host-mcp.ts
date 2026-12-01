@@ -14,16 +14,11 @@ import { rawReply, sendJson, statusLine } from "./replies.ts";
 interface HostMcpOptions {
   denials: Denials;
   record: RecordAccess;
-  ownPort: () => number;
   current: (host: string) => Promise<HostMcpRoute | undefined>;
   waitMs?: number;
 }
 
 const RULE = "host-mcp";
-
-const REFUSED = "host-mcp.refused";
-
-const MAX_REQUESTS = 64;
 
 const WAIT_MS = 10_000;
 
@@ -65,16 +60,6 @@ const returnedHeaders = (headers: IncomingHttpHeaders) => {
   return Object.fromEntries(Object.entries(headers).filter(([name]) => !isHopByHop(name, tokens)));
 };
 
-const pathOf = (url: string | undefined) => {
-  if (url?.startsWith("/") === true) {
-    return url;
-  }
-
-  const absolute = url !== undefined && URL.canParse(url) ? new URL(url) : undefined;
-
-  return absolute?.protocol === "http:" ? `${absolute.pathname}${absolute.search}` : undefined;
-};
-
 const targetOf = (route: HostMcpRoute) => `${route.target.host}:${route.target.port}`;
 
 const sameRoute = (one: HostMcpRoute, other: HostMcpRoute) =>
@@ -89,22 +74,16 @@ const deadUpstream = (route: HostMcpRoute) =>
 export const createHostMcp = (options: HostMcpOptions) => {
   const routes = new WeakMap<Socket, HostMcpRoute>();
   const waits = new WeakMap<Socket, NodeJS.Timeout>();
-  const busy = new Map<Socket | string, number>();
+  const busy = new WeakMap<Socket, number>();
 
   const refuseRaw = (socket: Duplex, error: string) => {
     socket.end(rawReply(statusLine(403), { error }));
   };
 
-  const refuse = (
-    response: ServerResponse,
-    route: HostMcpRoute,
-    status: number,
-    error: string,
-    extra: Record<string, string> = {},
-  ) => {
-    options.denials.note(route.host, { rule: REFUSED, reason: error }, { port: 80 });
+  const refuse = (response: ServerResponse, route: HostMcpRoute, error: string, extra = {}) => {
+    options.denials.note(route.host, { rule: RULE, reason: error }, { port: 80 });
 
-    sendJson(response, status, { error }, extra);
+    sendJson(response, 403, { error }, extra);
   };
 
   const wait = (socket: Socket) => {
@@ -113,35 +92,12 @@ export const createHostMcp = (options: HostMcpOptions) => {
     waits.set(socket, setTimeout(() => socket.destroy(), options.waitMs ?? WAIT_MS).unref());
   };
 
-  const hold = (key: Socket | string, response: ServerResponse, done: () => void = () => undefined) => {
-    busy.set(key, (busy.get(key) ?? 0) + 1);
-
-    response.once("close", () => {
-      const left = (busy.get(key) ?? 1) - 1;
-
-      if (left === 0) {
-        busy.delete(key);
-      } else {
-        busy.set(key, left);
-      }
-
-      done();
-    });
-  };
-
   const forward = async (request: IncomingMessage, response: ServerResponse, route: HostMcpRoute) => {
-    const path = pathOf(request.url);
-
-    if (path === undefined) {
-      sendJson(response, 400, { error: "the request needs an origin-form path" });
-
-      return;
-    }
-
+    const path = request.url ?? "";
     const current = await options.current(route.host);
 
     if (current === undefined || !sameRoute(current, route)) {
-      refuse(response, route, 403, `egress.hostMcp no longer routes it to ${targetOf(route)}`, {
+      refuse(response, route, `egress.hostMcp no longer routes it to ${targetOf(route)}`, {
         connection: "close",
       });
 
@@ -149,27 +105,13 @@ export const createHostMcp = (options: HostMcpOptions) => {
     }
 
     if (path.split("?")[0] !== route.path) {
-      refuse(response, route, 403, `only its url's path ${route.path} is forwarded`);
+      refuse(response, route, `only its url's path ${route.path} is forwarded`);
 
       return;
     }
-
-    if ((busy.get(route.host) ?? 0) >= MAX_REQUESTS) {
-      refuse(response, route, 429, `more than ${MAX_REQUESTS} requests at once`);
-
-      return;
-    }
-
-    hold(route.host, response);
 
     if (request.headers.upgrade !== undefined) {
       sendJson(response, 403, { error: "upgrades are not forwarded" });
-
-      return;
-    }
-
-    if (route.target.port === options.ownPort()) {
-      sendJson(response, 502, { error: `${targetOf(route)} is the proxy itself` });
 
       return;
     }
@@ -224,11 +166,7 @@ export const createHostMcp = (options: HostMcpOptions) => {
         return;
       }
 
-      options.denials.note(
-        route.host,
-        { rule: RULE, reason: `${targetOf(route)} did not answer` },
-        { port: 80 },
-      );
+      options.denials.note(route.host, { rule: RULE, reason: deadUpstream(route) }, { port: 80 });
 
       options.record({
         host: route.host,
@@ -269,8 +207,14 @@ export const createHostMcp = (options: HostMcpOptions) => {
 
     clearTimeout(waits.get(socket));
 
-    hold(socket, response, () => {
-      if (!busy.has(socket) && !socket.destroyed) {
+    busy.set(socket, (busy.get(socket) ?? 0) + 1);
+
+    response.once("close", () => {
+      const left = (busy.get(socket) ?? 1) - 1;
+
+      busy.set(socket, left);
+
+      if (left === 0 && !socket.destroyed) {
         wait(socket);
       }
     });

@@ -148,12 +148,12 @@ Your Mac's `localhost` is out of reach from the sandbox, so an MCP server that r
 ```
 
 - The name is the server's name in `~/.pi/agent/mcp.json`. That server must be enabled and its url plain `http` on `localhost`, `127.0.0.1` or `[::1]`; any other gets a line at launch and stays out of reach.
-- Inside the sandbox its url reads `http://jetbrains.mcp.pinata.internal/stream`: the same path and query under a name the proxy sends to the host and port of your url, and nowhere else. The proxy forwards only that path, with any query; a request for another path gets `403`. It serves at most 64 requests of one server at once (`429` beyond), and closes a connection that sends no request for 10 seconds; a response stream in progress is never cut.
+- Inside the sandbox its url reads `http://jetbrains.mcp.pinata.internal/stream`: the same path and query under a name the proxy sends to the host and port of your url, and nowhere else. The proxy forwards only that path, with any query; a request for another path gets `403`. It closes a connection that sends no request for 10 seconds; a response stream in progress is never cut.
 - If `~/.pi/agent/mcp.json`, or the file it links to, lies in a folder a sandbox can write (the workspace root, say), no server is routed and the launch says so.
-- `egress.deny` wins: a server whose sandbox name it covers (`mcp.pinata.internal` covers them all) is refused.
-- Every launch prints a line per server: that the sandbox reaches it, or that nothing answers on its port, with what to do. A request to a server that does not answer prints `MCP server jetbrains on your Mac: … did not answer` when pi exits.
-- A fix to the url in `~/.pi/agent/mcp.json` applies at the next launch, to every session. Removing the name from `egress.hostMcp`, or covering it with `egress.deny`, reaches the proxy when the next launch rewrites its `egress.json`; until then every running session keeps the route. From then on the proxy refuses every new request to it with `403`, on a connection already open too, and closes that connection; a response stream that started before runs until it ends.
-- A credential header of the server stays a placeholder that nothing fills, so a server that needs one does not authenticate; the launch names each such header.
+- `egress.allow` and `egress.deny` do not apply to these servers; removing the name from `egress.hostMcp` is what ends the reach.
+- Every launch prints a line per server: that the sandbox reaches its host and port. A request to a server that does not answer prints `MCP server jetbrains on your Mac: … did not answer` when pi exits.
+- A fix to the url in `~/.pi/agent/mcp.json` applies at the next launch, to every session. Removing the name from `egress.hostMcp` reaches the proxy when the next launch rewrites its `egress.json`; until then every running session keeps the route. From then on the proxy refuses every new request to it with `403`, on a connection already open too, and closes that connection; a response stream that started before runs until it ends.
+- A credential header of the server stays a placeholder that nothing fills, so a server that needs one does not authenticate.
 - pi drops a response stream that sends nothing for 5 minutes and opens it again. pi's own `httpIdleTimeoutMs` setting lifts that limit.
 
 **This lets the sandbox act on your Mac as you.** Every process in every session, services included, can call the server. A JetBrains IDE's tools read and edit files in every project it has open, inside the workspace root or not, and what they read can leave through any allowed host. If the IDE offers a terminal or run-configuration tool, the sandbox can run any command on your Mac: read pinata's CA key, your credentials and config, and change the config that defines the sandbox. Only the IDE's own confirmations stand in the way. Read [the threat model](THREAT-MODEL.md) before you turn it on.
@@ -192,7 +192,7 @@ A blocked request gets a 403 page that says what to do. When pi exits, pinata pr
 | the host did not answer | `it could not be reached: <reason>` |
 | a credential could not be fetched | `it could not authenticate: <reason>` |
 | a provider login on the host is missing or expired | `log in again with pi --no-sandbox and /login` |
-| an MCP server of `egress.hostMcp` did not answer (printed as `MCP server <name> on your Mac: <host>:<port> did not answer`) | `start the IDE with its MCP server on, or fix the server's url in ~/.pi/agent/mcp.json` |
+| an MCP server of `egress.hostMcp` did not answer (printed as `MCP server <name> on your Mac: <host>:<port> did not answer`) | `start the IDE with its MCP server on, or fix the server's url in mcp.json on your Mac` |
 
 Any other case prints the proxy's own reason.
 
