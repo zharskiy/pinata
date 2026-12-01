@@ -45,18 +45,14 @@ The workspace lives in a volume on the VM's disk, mounted in containers at the s
 | R1 | What others who built this learned (DDEV, Docker Desktop, Okteto, DevSpace and others); other engines; security of syncing with a less trusted side. | done, see below |
 | R3 | Syncthing as the engine (how Okteto embeds it, what it needs, what breaks). | done, see below |
 | R2 | Git internals behind S1; how IntelliJ IDEA behaves when files change underneath it. | done, see below |
-| C1 | What pinata assumes and promises about the workspace today, what a redesign must keep, what it can delete. | done, see below |
 | R4 | Survey of popular GitHub projects: how agent sandboxes and dev tools get a local repository into a VM or container and back; other two-way sync tools; git-native mirroring; the IDE opening the VM copy. | done, see below |
 | S4 | Can both Unison ends come from package managers (Debian `apt` in the image, Homebrew on the Mac) and work together; does pinata already have a container exec with attached input and output to carry the link. | done: works, except the watchers, see below |
 | S5 | Linux-side watcher: Node `fs.watch` against Unison's own `unison-fsmonitor`, at 300,000 files; cost of building Unison from source in the image. | done: Unison's own watcher |
 | S6 | How exposed today's layout (everything on the share) is to the rename hazard found by S1, whether `core.checkStat=minimal` and `core.trustctime=false` remove the background index rewrites there, a realistic 5-minute IDE-against-agent rate, and IDEA's default for optional locks. | done: settings help, hazard stays |
 | S7 | End-to-end rehearsal of the composed design on a small tree: composition, deletion paths, conflict policies, stop, worktrees, ignore rules, review drills. | done: works with conditions |
-| C2 | Pinata's launch structure for the plan (roots, shares, containers, helper rail, teardown order, notices, volumes, worktree code, exec rail). | done, see below |
 | R5 | File-sharing layers that do not cost one host open file per file seen (libkrun/krunkit, 9p, sshfs, NFS, others), and reported workarounds for Apple's virtiofs. Could make the redesign unnecessary for the open-file problem. | done, see below |
 | R6 | VM clock after the Mac sleeps (lima source, issue trackers, local offset). | done |
 | R7 | Lima's built-in copy mode, `limactl shell --sync` (source read at 2.3.0, local attempt). | done: not usable here |
-| C3 | Re-check of the plan and of C1/C2 against the head of PR 83. | done |
-| C4 | Launcher rail facts for the plan's attachment points, read on `main` after PR 83 merged. | done |
 | V1 | Independent review of draft 1 of the plan. | done: sound with changes |
 | V2 | Second independent review, of draft 3, against the code on `main`. | done: sound with changes |
 | A1 | Architecture plan: draft 4 in [attempt-1-architecture.md](attempt-1-architecture.md), written against `main` after PR 83, with both reviews and every measurement folded in. | done, awaiting the owner's decisions |
@@ -169,38 +165,6 @@ Nothing found replaces the design. What the field does:
 - **Apple's virtiofs has no setting and no fix:** Apple closed the report as fixed in macOS 15, it still reproduces on macOS 26. The only workaround others report as working is the guest cache drop pinata already uses (one report: 137,808 open files down to 983). Raising the limits "only delays failure" (reporter in apple/container#1097).
 - Verdict: no file-sharing layer makes the redesign unnecessary today. krunkit is the one to watch.
 
-### C1: what pinata assumes today (code and docs read in the worktree)
-
-Must not break:
-
-- **Volumes are treated as caches.** `pinata restart` removes every volume of the install, a daily sweep removes volumes whose labelled root is gone, and uninstall deletes the VM's data. A workspace volume holding work that has not reached the Mac must be flushed first or exempt.
-- **Host writes stay inside the root**, follow no link, pass a real-path and letter-case check, and are listed in "Files written" (`launcher/ARCHITECTURE.md`). Today pinata writes only empty mount points into the workspace.
-- **Git must work for every repository under the root**, not only the launch repository. Nothing lists those repositories today (only `pinata init` counts `.git` entries two levels deep).
-- **`.pi/` project files must keep crossing** (`pi-subagents.json`, `mcp.json`, `agents/*.md`). `.pi/` is git-ignored (`.pi/.gitignore` holds `*`), so "git-ignored files stay on their side" cannot be the rule.
-- **Subagent worktrees** are created inside the container at `<cwd>/.pi/worktrees/<id>`; their branch and metadata land in the Mac's `.git` with absolute paths.
-- **Same absolute paths** for the session cwd, resource paths, pasted paths and pi's arguments. `visibleInside` (`host-paths.ts`) counts only a same-path bind as visible and needs to learn the volume.
-- **Nothing in the repository configures the sandbox** (threat model). Ignore rules read from `.gitignore`, which the agent can edit, would bend that. Pinata also never runs git on the host, because the sandbox can write `.git/config`.
-- **Read-only binds**, the refusal of binds that overlap the root, the locks and liveness rules, several launches, repositories and installs on one VM.
-
-Already accepted, not a regression: nothing protects `.git/hooks` or `.git/config` from the sandbox today; the threat model states it ("Host git and host tools run what it wrote").
-
-Could be deleted: the overlay scan, markers, walk, caps and notices, `mounts.autoOverlays`, cache volume names and their pruning, the overlay parts of status, help and restart (about 370 lines plus tests and docs); probably mount point creation and `created.json`. `mounts.volumes` stays (home caches, volumes shared with services).
-
-Rails that exist for a helper process: the proxy is started detached, records itself in the state dir, exits when no launch is live, is stopped by the idle sweep and by `pinata stop`, and shows in `status`. A second helper can follow the same pattern. Pinata ships no binary into the VM today; colima is installed with `brew` when missing; the image is built in the VM.
-
-### C2: pinata's launch structure (read in code)
-
-- **One workspace root per install.** `workspaceRoot` must be set and must contain the launch's repository; the container gets exactly one writable workspace bind, the root at the same path (`launcher/container/spec.ts:254`, `launcher/workspace/roots.ts:163-208`). So one volume and one mirror per install.
-- **The VM shares the root writable** by virtiofs (`launcher/cli/vm.ts:146-163`). It can stay as the source of the `.git` binds.
-- **Containers:** one agent container per launch, a sleeper into which pi is exec'ed, user `pi` uid 1000. Pinata already keeps long-lived containers of its own per install (relay, pod), so a mirror container fits an existing pattern.
-- **Helper rail:** the proxy helper is one per install, started detached, recorded in the state dir, exits after two empty 30 s checks, stopped by `removeGround`. `pinata stop`, `restart` and uninstall each have a point before the VM stops where a final sync fits (`stop.ts:14-26`, `restart.ts:361-362`, `pinata/uninstall.ts:45-48`).
-- **No runtime notice channel:** launch notices print to stderr before pi starts; nothing shows the user a message during a session. A conflict policy cannot rely on telling the user at once.
-- **Volumes:** all carry install labels; `pinata restart` removes every one of them (after a y/N when data is at stake); the daily sweep removes those labelled with a root that is gone.
-- **Git config in the container:** a per-user `~/.gitconfig` is already rendered at launch (`launcher/provision/render.ts:161-184`); the three settings can go there. No `/etc/gitconfig`, no `safe.directory` today.
-- **Subagent worktrees** are made by pi inside the container with `git worktree add -b … <cwd>/.pi/worktrees/…` and removed with `git worktree remove` (`extensions/subagents/core/run-agent/worktree.ts:37-81`); no lock is used.
-- **Exec rail:** `Backend.exec(spec, io)` already supports attached input and raw output (`launcher/backend/colima/exec-session.ts:236-282`).
-- **File-cache watch:** runs per launch, samples every 10 s, drops the guest cache at `min(maxfilesperproc/2, maxfiles/4)`. With only `.git` read through the share it should rarely fire; no change planned.
-
 ### S5: the Linux-side watcher (measured, 300,009 files, 38,311 directories)
 
 | | Node `fs.watch` script | Unison's `unison-fsmonitor` |
@@ -280,34 +244,6 @@ S7b, the order "container first, then the pass" on a new volume with no sync sta
 
 Consequences for the plan: state inside the volume is a rule; a pass is needed wherever the helper is stopped right after work; the order is container, hand-over, pass (S7b); conflict policy `prefer = newer` with `copyonconflict`; a folder deleted on one side takes kept-out folders with it on the other.
 
-### C3: re-check against PR 83 (`feat/pinata-commands`, read at 8256cd80)
-
-C1 and C2 were read in the worktree, which sits at the PR's 7th commit (7a6f7317), 20 commits behind its head, with no commits of its own. What differs at the head:
-
-- `pinata restart` (`cli/commands/restart.ts:49-63`): refuses while sessions run, checks settings and VM size, then `colima delete --force --data`, then creates the VM. No options, no question. `forgetVm` (:13-20) removes the rendered files, the sync folder and the image record from the state folder; the rest stays.
-- `pinata uninstall` and `uninstall --sandbox` (`cli/pinata/uninstall.ts:152-188`) delete the VM through the same `removeSandbox` (:61-83) and then remove the whole state folder. `pinata stop` removes nothing.
-- The one place to run something in the VM before it is deleted: inside `removeSandbox`, before `deleteVm`. `removeGround` has already stopped the proxy by then; the step is skipped when no VM exists; a stopped VM would have to be started.
-- Volumes are removed in one place only, the daily collection (`cli/sweep.ts:203-220`): unused volumes that carry a `pinata.repo-root` label whose root is gone. There is no selective wipe any more.
-- Names: colima profile `pinata`, socket `~/.colima/pinata/docker.sock`, state `<agentDir>/pinata/state`, config `<agentDir>/pinata/config.json`, variables `PINATA_*`.
-- Output: commands print steps through `stepsOf` (`cli/steps.ts`; a task can update its pending text). A launch still prints `pinata: …` lines once per distinct text (`cli/notices.ts`). No channel during a session.
-- Config: `REPLACED_KEYS` and `REMOVED-DEFAULTS.md` are gone; an unknown key is a plain error. `mounts.autoOverlays` and the overlay files are unchanged.
-- State: `stateLayout` in `shared/state-layout.ts`; nothing collects entries it does not name.
-- Homebrew: only `pinata install` checks and installs (`preflight`, `cli/pinata/host.ts`).
-- Unchanged: the workspace bind (`container/spec.ts:254`), VM shares and mount type, agent container, proxy rail, ground teardown, file-cache watch, exec rail, subagent worktree code.
-- The branch on this machine is two commits ahead of the PR on GitHub (c1cf1994, 8256cd80).
-
-### C4: launcher rail facts (`main` at dbd9539c; PR 83 merged, `launcher/` identical to 8256cd80)
-
-- **Root.** The workspace bind is `bind(workspaceRoot, workspaceRoot)` of `context.mountedRoot` (`container/spec.ts:254`, `cli/context.ts:48-57`). A normal launch requires `workspaceRoot` and the cwd's repository must lie inside it, so all launches of an install share one root. Container labels `pinata.repo-root` and `pinata.repo-hash` hold the cwd's repository, not the root.
-- **Proxy helper.** One per install. A launch finds it through a record file checked by pid and process start (`shared/liveness.ts`), health-checks it, and restarts it on a changed input hash only when no other launch is live. `watchIdle` counts live launch records every 30 s and exits after two empty checks. `stopProxy` sends SIGTERM and kills after 4 s.
-- **Ground stop.** `sweepOrphans` ends with `stopIdleGround` when no launch is live, and runs at the end of every launch and in `pinata stop`: the proxy is stopped in the foreground when the last launch ends. `pinata stop` refuses while sessions run.
-- **Hand-over.** `handOverVolumes` (`container/lifecycle.ts:222-241`) runs a non-recursive `chown -h 1000:1000` as root in the agent container after it starts, over `ownedPaths` (`container/spec.ts:277-283`). The container has the CHOWN capability only.
-- **Launch order** (`cli/launch.ts`): VM, host sweep, proxy and image in parallel, then under `withPrepareLock` network, services, notices, `startLaunchContainer` (volumes ensured, mount points, create, start, hand-over), container setup, then pi. After pi: denials printed, settings written back, `finishLaunch` (container removed, sweep).
-- **Dead with the overlay scan:** `walk.ts`, `overlay-scan.ts`, `overlay-markers.ts` are imported only by each other and `workspace/discover.ts`; `pinata.repo-root` is put on cache volumes only, so the daily volume collection would select nothing; `pruneCacheVolumes` and the cache-path label go too. `ensureMountPoints` and `created.json` serve volumes nested in a writable same-path bind.
-- **Volumes.** `ensureVolume` is idempotent and does not say whether it created the volume.
-
-Consequences for the plan: one helper per install with the root in its input hash; passes run by commands in the foreground, the helper only watches and is left to its idle watch when the last launch ends; pass at `pinata stop` and before the VM is deleted; docker-made folders handed over by the existing chown step; order container, then pass, then pi; a "volume exists" backend call so the Mac-side state is cleared before a volume is created.
-
 ### R6: the VM's clock after the Mac sleeps
 
 - Lima's host agent sends the Mac's time to the guest every 10 s; the guest agent steps its clock when the difference passes 100 ms (`pkg/hostagent/timesync.go`, `pkg/guestagent/api/server/server.go`; since lima 2.1.0, January 2026). This machine: colima 0.10.3, lima 2.3.0. Read in source.
@@ -339,7 +275,7 @@ Verdict: sound with changes. Taken into draft 2:
 
 Not taken: keeping the workspace volume across `pinata restart`; a clock check in the helper.
 
-Note: the review found no notes files for R1 to R5 and C1 in the scratchpad; their results exist only in this file.
+Note: the review found no notes files for R1 to R5 in the scratchpad; their results exist only in this file.
 
 ### S6: the git hazard in today's layout (measured unless marked)
 
@@ -404,7 +340,7 @@ Answered:
 - Which rule decides what stays on its side? A fixed list of names; folders holding tracked files are exempted (plan).
 - How far does the guest clock drift? Under 0.1 s awake; wrong for about 10 s after waking (R6).
 - What becomes of subagent worktrees? They stay in the volume; their branches are in the shared `.git` (S1, plan).
-- Which engine, how installed and supervised? Unison from Homebrew on the Mac and built from pinned source in the image, with its own watcher there; run by a helper on the proxy's rail (S3, S4, S5, C2, plan).
+- Which engine, how installed and supervised? Unison from Homebrew on the Mac and built from pinned source in the image, with its own watcher there; run by a helper on the proxy's rail (S3, S4, S5, plan).
 
 ## Decisions
 
@@ -414,15 +350,3 @@ Answered:
 | 2026-11-24 | No legacy VM coverage, no backwards compatibility. |
 | 2026-11-24 | Research and an architecture plan first; no implementation until asked. |
 | 2026-11-24 | Engine: Unison. Mutagen ruled out by measurement; Syncthing kept as fallback only. (Research conclusion, not yet confirmed by the owner.) |
-
-## Spike artefacts: removed 2026-11-24
-
-- [x] Throwaway folders under `.claude/worktrees/`: `_spike-git/`, `_spike-git-today/`, `_spike-mirror/`, `_spike-mirror-backup/`.
-- [x] Every spike volume, container and image: the `pi-sandbox` VM was deleted with its data disk on the owner's instruction (`colima delete --profile pi-sandbox --force --data`). The `default` and `pinata` VMs were not touched.
-- [x] Symlink `/private/tmp/claude-502/s2m`.
-- [x] The session scratchpad (11 GB: binaries, test trees, tool state, notes, the manifest).
-- [x] Homebrew developer mode switched off again (`brew developer off`, on the owner's instruction).
-
-The prototype files (connection script, Mac watcher, profile, Unison build stage) were removed too, on the owner's instruction; what they proved is in the S5, S7 and S7b sections above.
-
-Left as found: the research worktree `.claude/worktrees/host-open-files` (branch `fix/launcher-host-open-files`, no commits of its own, behind `main`); to be recreated from `main` when implementation starts.

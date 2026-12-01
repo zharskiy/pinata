@@ -1,8 +1,10 @@
 # Bounding the Mac's open files for the workspace share: result of phase 2
 
+Superseded: the owner decided that the code moves to the VM's own disk ([node-modules-and-git](../../node-modules-and-git/README.md)), so this device will not be built. The lab and notes files this document was built from were removed; git history has them.
+
 Evidence marks, as in the notes: "measured" ([V]), "tested with N cases", "read in source" ([S]) and "guessed" ([G]).
 File names are relative to this folder. Ratios are ours divided by Apple's share, so below 1 is faster.
-Where three labs measured the same thing, the latest wins: Lab L (`lab-l-polling-notes.md`) over Lab K (`lab-k-build-gap-notes.md`) over Lab J (`lab-j-build-notes.md`). Lab N (`lab-n-parallel-create-notes.md`) adds parallel loads to the same configuration. Lab M (`lab-m-multiqueue-notes.md`) measured a second configuration on a newer kernel; its figures are kept apart.
+Where three labs measured the same thing, the latest wins: Lab L over Lab K over Lab J. Lab N adds parallel loads to the same configuration. Lab M measured a second configuration on a newer kernel; its figures are kept apart.
 
 Terms used throughout:
 - Descriptor: an open-file entry in a Mac process. Counted two ways: the number of lines `lsof -p <pid>` prints for a process (this includes mapped libraries, so it overstates open files a little), and `kern.num_files`, the Mac-wide count whose limit `kern.maxfiles` is 122,880 on this Mac.
@@ -31,11 +33,11 @@ The other criteria not met:
 - Criterion 7: it rests on tests (277 cases, 26M fuzzed requests), not on proof. Four known windows remain, and a C server of ours now sits on the trust boundary.
 - Criterion 8: the host side is not built. It needs our own lima driver in place of colima (guessed at 4 to 7 weeks) and macOS 27.
 
-Docker question. Replacing colima with Docker Desktop fails criterion 7 in every mode: one shared VM per user that shares `/Users` and more by default, with no way for pinata to pin the VM type, file sharing, kernel or trust store. With Apple's framework it runs the same Apple server (48,242 Mac descriptors after a walk of 67k files). Its other two file servers bound the descriptors but cost speed (gRPC FUSE: untar 5 times longer) or correctness (Docker VMM, in Beta: two processes appending to one file lose about 2 % of lines). Details under "Options compared" (`lab-i-docker-notes.md`). Docker Engine inside colima is what pinata runs today, so swapping the docker CLI changes nothing: the share is a property of the VM, not of docker.
+Docker question. Replacing colima with Docker Desktop fails criterion 7 in every mode: one shared VM per user that shares `/Users` and more by default, with no way for pinata to pin the VM type, file sharing, kernel or trust store. With Apple's framework it runs the same Apple server (48,242 Mac descriptors after a walk of 67k files). Its other two file servers bound the descriptors but cost speed (gRPC FUSE: untar 5 times longer) or correctness (Docker VMM, in Beta: two processes appending to one file lose about 2 % of lines). Details under "Options compared" (Lab I). Docker Engine inside colima is what pinata runs today, so swapping the docker CLI changes nothing: the share is a property of the VM, not of docker.
 
 ## The eight criteria
 
-Quoted from `track.md`:
+Quoted from the research log (removed; see git history):
 
 1. Host descriptors held for the share do not grow with the number of files the guest has cached, for any number of VMs.
 2. No guest-visible errors or stalls under the hardest load we have (eight parallel walkers).
@@ -64,23 +66,23 @@ The phase-1 option: raise `kern.maxfiles`, plus a "governor", a guest script tha
 | Docker VMM | met: ceiling about 8,300 | met: 3 runs, probe ≤ 45 ms | not shown: other harness, no build³ | met: 12 ms worst⁴ | met | met | not met: shares `/Users` | not met: Beta, unpinnable |
 | Our own virtio-fs device | met: 10 with 151k cached | met: 11 runs, 0 errors | not met: (a) build 1.020, two untars 1.156; (b) eight `ls -lR` 1.29, four untars 1.20 | partly: IDEA not run | met | met | tested, not proven | not met: driver not built |
 
-¹ lima started krunkit (`lab-c-notes.md`); colima cannot start it with virtiofs. The chosen design drops colima too, so that alone is no reason.
-² Untar took 46.6 s against 41.3 to 41.4 s for Apple's share under colima, but in a different script and guest, which `lab-i-docker-notes.md` judges comparable within 10 to 20 %.
+¹ lima started krunkit (Lab C); colima cannot start it with virtiofs. The chosen design drops colima too, so that alone is no reason.
+² Untar took 46.6 s against 41.3 to 41.4 s for Apple's share under colima, but in a different script and guest, which Lab I judged comparable within 10 to 20 %.
 ³ Docker's linuxkit kernel 7.0.14, not interleaved with Apple's share in the same VM: cold `stat` walk 0.6 s against about 2.7 s, untar 14.7 s against about 42 s. No Maven build was run there.
 ⁴ Its timeouts are 3,600 s, with invalidations pushed from the Mac. A missed event would leave the guest stale for up to an hour. That was not tested.
 
 Why each other option is out:
 
 - **Apple's virtiofs today.** It keeps one Mac descriptor per cached guest inode and purges only at 55,296 (`notes-vz-internals.md`, read in source).
-  - +50,895 descriptors with 130,257 files cached (`notes-custom-device.md`, measured); 38 to 53,631 with 151,516 (Lab K).
-  - Two VMs filled the Mac table to 121,549 of 122,880 (`track.md`, measured).
+  - +50,895 descriptors with 130,257 files cached (measured); 38 to 53,631 with 151,516 (Lab K).
+  - Two VMs filled the Mac table to 121,549 of 122,880 (measured).
   - Eight walkers: 321 to 592 error lines per run and probes of 4.6 to 4.8 s (Lab J, 5 runs); 31 to 268 lines and 3.0 to 4.6 s (Lab L, 3 runs).
 - **Phase-1 limits plus governor** (`proposal.md`). It raises `kern.maxfiles`, which fails criterion 6 by design.
   - Under eight walkers it froze the containers 25 to 26 times in 30 s, 260 to 290 ms each.
   - A set above the budget is walked cold every time: 2.3 to 2.8 times as long as a warm walk.
   - `git status` above the budget took 4.8 to 5.4 s with the proposed governor against 0.24 to 0.28 s (Lab F, measured at a budget of 30,000 only; 4.1 to 7.9 s in Labs D and E, with an earlier governor without the freeze).
 - **Hidden Apple setting.** None exists. The purge point is `kern.maxfilesperproc × 9/10`, read once through `sysctlbyname`. The only override is a test hook in the process that nothing writes. No environment variable, preference or boot argument is read (`notes-vz-internals.md`, read in source).
-- **Kernel NFS** (Network File System, the Mac's built-in server; `notes-nfs.md`).
+- **Kernel NFS** (Network File System, the Mac's built-in server).
   - The Mac resolves a file handle against the whole volume, with no check that the file lies under the export (read in source). Whether a guest with root can forge a valid handle depends on the APFS file id layout, which is closed source (guessed; `forge-probe.py` would settle it and was not run).
   - A rescue exists on paper: export only the root of a volume that holds nothing but the share, so a forged handle reaches only the share (read in source, plus guess).
   - Under lima's user-mode network the guest arrives as 127.0.0.1, so the export is open to every local user and every user-mode VM (read in source). vzNAT would give the guest its own address to export to (guessed).
@@ -88,9 +90,9 @@ Why each other option is out:
 - **krunkit** (a VM program built on libkrun). Lab H, krunkit 1.3.2 and libkrun 1.19.8, measured:
   - Its descriptors grew from 320 to 16,404 during a git commit, because it holds one per unlinked file until the guest forgets it.
   - 2.3 times slower on a git commit, 2.8 on cold reads, 5.4 on a warm `stat` walk. Cause: an attribute timeout of 0. A git commit sent 1,950,484 requests against 634,143, of them 1,382,657 GETATTR against 62,003.
-  - The timeout of 0 comes from its default "simplified" permission mode. The "complete" mode has 5 s attribute timeouts, but stores owner and mode in an extended attribute and creates Mac files as 0600 (`notes-krunkit.md`, read in source, not measured). On paper that fails criteria 4 and 5.
+  - The timeout of 0 comes from its default "simplified" permission mode. The "complete" mode has 5 s attribute timeouts, but stores owner and mode in an extended attribute and creates Mac files as 0600 (read in source, not measured). On paper that fails criteria 4 and 5.
   - Unlinking a FIFO hangs the share. A Mac rename-replace reads as missing for 4.77 s against 0.72 s (Lab C).
-- **Docker Desktop**, all three modes (`lab-i-docker-notes.md`). It changes the file server only if Docker VMM is picked, and every mode fails the boundary:
+- **Docker Desktop**, all three modes (Lab I). It changes the file server only if Docker VMM is picked, and every mode fails the boundary:
   - One Docker Desktop VM per user, and one engine, carries all of the user's containers. pinata's sandbox would sit next to every other container of the user, and a privileged container of the user would see it.
   - That VM shares `/Users`, `/Volumes`, `/private`, `/tmp` and `/var/folders` by default, so root in it reaches `~/.ssh` and `~/.pi/agent`. The `filesharingDirectories` key could narrow the list, but it is user-global, it would break the user's other Docker work, and it was not tested.
   - pinata can pin neither the VM type, the file sharing, the kernel (linuxkit 7.0.14) nor the trust store. The CA install into the VM has no supported path (only a privileged container).
@@ -101,19 +103,19 @@ Why each other option is out:
 
 ## The chosen design
 
-The device. macOS 27 adds `VZCustomVirtioDeviceConfiguration`. A program gives it a virtio device id and queue sizes. When the guest signals that a queue holds new requests (a "kick"), the framework calls the program back through `VZCustomVirtioDeviceDelegateProvider`. The program takes requests with `nextElement` and answers with `returnToQueue`, which is also the only signal to the guest: the API has no interrupt call. It needs only the `com.apple.security.virtualization` entitlement with ad-hoc signing (`notes-vz-custom-api.md`, measured).
+The device. macOS 27 adds `VZCustomVirtioDeviceConfiguration`. A program gives it a virtio device id and queue sizes. When the guest signals that a queue holds new requests (a "kick"), the framework calls the program back through `VZCustomVirtioDeviceDelegateProvider`. The program takes requests with `nextElement` and answers with `returnToQueue`, which is also the only signal to the guest: the API has no interrupt call. It needs only the `com.apple.security.virtualization` entitlement with ad-hoc signing (measured).
 
 The guest. We announce device id 26, virtio-fs. The stock Ubuntu 24.04 kernel 6.8.0-117 binds its ordinary `virtiofs` driver and mounts the share by tag. No guest change is needed (measured).
 
-Where the server runs. The callback runs in the process that owns the `VZVirtualMachine`. Under lima that is the driver process the host agent starts. So our server runs in lima's driver process, unsandboxed, where Apple's runs inside Apple's own VM service (`notes-shipping.md`, read in source). Because the process is ours, it could be sandboxed to the share root; Apple's server cannot be (`notes-custom-device.md`, guessed, not tried).
+Where the server runs. The callback runs in the process that owns the `VZVirtualMachine`. Under lima that is the driver process the host agent starts. So our server runs in lima's driver process, unsandboxed, where Apple's runs inside Apple's own VM service (read in source). Because the process is ours, it could be sandboxed to the share root; Apple's server cannot be (guessed, not tried).
 
 Addressing without descriptors. A node's identity is (device, inode, type) and its place is (parent node, name). Each request rebuilds the path from the root and calls the `*at` form of the system call on the one root descriptor. The server holds no directory descriptor between requests. If the Mac renames something, the server finds the node again with `fsgetpath` and accepts the answer only if it starts with the root's path from `F_GETPATH`. Apple's `/.vol` paths and `openbyid_np` are not used.
 
-Confinement. Every lookup uses `AT_RESOLVE_BENEATH` and `AT_SYMLINK_NOFOLLOW_ANY` (or the `O_`, `RENAME_` and `XATTR_` forms of these flags). So no path can leave the root and no symbolic link is followed on the Mac. Extended-attribute calls run with the thread's working directory set to the root descriptor (`pthread_fchdir_np`). Calls that make a new entry (`mkdirat`, `symlinkat`, `mkfifoat`, bind, CREATE) run on a fresh `O_SEARCH` open of the parent beneath the root, after checking its identity and that the name is one valid component. READLINK opens the link beneath the root with `O_SYMLINK` and reads it with `freadlink`. Set-id bits are neither shown nor taken (`setid=0`). These flags cost 613 to 850 ns per GETATTR against 1,043 to 1,326 ns before (`notes-hardening.md`, measured).
+Confinement. Every lookup uses `AT_RESOLVE_BENEATH` and `AT_SYMLINK_NOFOLLOW_ANY` (or the `O_`, `RENAME_` and `XATTR_` forms of these flags). So no path can leave the root and no symbolic link is followed on the Mac. Extended-attribute calls run with the thread's working directory set to the root descriptor (`pthread_fchdir_np`). Calls that make a new entry (`mkdirat`, `symlinkat`, `mkfifoat`, bind, CREATE) run on a fresh `O_SEARCH` open of the parent beneath the root, after checking its identity and that the name is one valid component. READLINK opens the link beneath the root with `O_SYMLINK` and reads it with `freadlink`. Set-id bits are neither shown nor taken (`setid=0`). These flags cost 613 to 850 ns per GETATTR against 1,043 to 1,326 ns before (measured).
 
 The handle cap. The server raises its own descriptor limit to 8,192 with `setrlimit` and allows at most 4,096 open handles. Beyond that, OPEN, CREATE and OPENDIR answer ENFILE. A CREATE refused at the cap now refuses before it makes the file (fixed in Lab K; a new confinement case, and its negative control fails). The worst case is about 5,400 descriptors per VM (read in source), whatever the number of cached files.
 
-Coherence. Ubuntu 24.04's 6.8 virtiofs driver has no notification queue, so the server cannot push an invalidation (`notes-custom-device.md`, read in source; newer kernels can, see "Future levers"). It answers instead with short validity times:
+Coherence. Ubuntu 24.04's 6.8 virtiofs driver has no notification queue, so the server cannot push an invalidation (read in source; newer kernels can, see "Future levers"). It answers instead with short validity times:
 - names and folder attributes: 1 s, as Apple's server does;
 - a regular file's attributes: min(1 s, now minus its change time) (`adapt_ttl=1`), so a file just edited on the Mac is checked again at once;
 - a node removed on the Mac answers ESTALE (`stale_gone=1`), so Linux looks the name up again at once. Apple's server keeps serving the old node until the 1 s timeout ends.
@@ -126,7 +128,7 @@ The server has two configurations, measured below:
 - (a) stock kernel 6.8, one request queue: `mode=serial xattr=1 no_flush=1 killpriv=2 keep_cache=3 spin_us=50 spin_solo=8 adapt_ttl=1 stale_gone=1 xattr_memo=1 spin_empty=0 spin_hit=90`.
 - (b) stock kernel 7.0, four request queues: the same plus `spin_allq=1`, runner `--queues 4` (see "Four request queues on kernel 7.0").
 
-- `mode=serial`: requests are answered one at a time by one serving thread. Two threads calling `returnToQueue` at once on the same queue stalled it for good, once, after about 11,400 requests (`notes-custom-device.md`, cause unknown).
+- `mode=serial`: requests are answered one at a time by one serving thread. Two threads calling `returnToQueue` at once on the same queue stalled it for good, once, after about 11,400 requests (cause unknown).
 - `xattr=1` serves extended attributes. `no_flush=1` answers FLUSH once with "not supported", so the guest stops sending it; the server holds no remote locks a FLUSH would release. `xattr_memo=1` remembers "no visible extended attribute" for a node until its change time moves.
 - Polling. Each kick reaches our process as a message from Apple's VM service, and each answer goes back the same way: two process hops per request. To save the wake-up for the next request, the server keeps checking the ring for 50 µs after an answer (`spin_us=50`). It does so only while the last 8 or more requests came from the same guest thread, read from the FUSE header (`spin_solo=8`): a lone thread issuing requests back to back, as tar or rm do.
 
@@ -220,7 +222,7 @@ Conformance (`conform.sh`, Lab L): 40 pass and 6 fail on ours, 39 and 7 on Apple
 
 ### Several untars at once (Lab N)
 
-Agents often run several create-heavy jobs at once, and one serving thread answers them all. Lab N measured that on configuration (a): a fresh VM of the same recipe on 6.8.0-117, one request queue, the settings under "Settings" (`lab-n-parallel-create-notes.md`, measured). Each run: drop the guest's caches, start N `tar xf` of the 151,516-entry tarball at once into N folders, time until all finish, then N `rm -rf` at once. Ours was remounted before each run. Orders ours/Apple's, Apple's/ours, ours/Apple's. ms.
+Agents often run several create-heavy jobs at once, and one serving thread answers them all. Lab N measured that on configuration (a): a fresh VM of the same recipe on 6.8.0-117, one request queue, the settings under "Settings" (measured). Each run: drop the guest's caches, start N `tar xf` of the 151,516-entry tarball at once into N folders, time until all finish, then N `rm -rf` at once. Ours was remounted before each run. Orders ours/Apple's, Apple's/ours, ours/Apple's. ms.
 
 | Load | Ours, runs | Apple's, runs | Ours | Apple's | Ratio |
 |---|---|---|---|---|---|
@@ -302,7 +304,7 @@ What is left (Lab L): the 6 to 11 µs per small request described above. The pol
 
 Why it was tried. All virtio interrupts of both shares land on guest CPU0, and untar on ours was 21 % slower than Apple's when tar ran there (Lab L, measured). Apple's device has one request queue on any kernel, so it cannot spread its interrupts. Ours can declare several queues. If each guest CPU had its own queue, each answer would interrupt the CPU that asked.
 
-Facts (`lab-m-multiqueue-notes.md`):
+Facts (Lab M):
 - The Linux virtio-fs driver maps CPUs to request queues from v6.10. The code is absent at v6.9 and the same in v7.0 (read in source). On 6.8 four queues are created, but only the first is used and all vectors sit on CPU0 (measured).
 - Ubuntu 24.04's stock hardware-enablement kernel, `linux-generic-hwe-24.04`, is 7.0.0-44; the 26.04 cloud image has 7.0.0-43 (measured). A stock newer kernel meets criterion 8; a custom one would not.
 - With four queues declared on 7.0, each queue gets one interrupt vector on its own CPU, and a loop pinned to CPU k raises its interrupts on CPU k (measured).
@@ -328,7 +330,7 @@ Same VM recipe (4 vCPUs, 4 GiB), booted on 7.0.0-44, both shares on 7.0. ms. Fiv
 | Eight walkers, error lines | 0 0 | 1,134 16 | | | |
 | Eight walkers, longest probe | 0.4 0.3 | 1,325 1,131 | | | |
 
-Medians of two runs are their mean. Ours' untar is 36.5 to 36.9 s wherever tar runs. Apple's is 29.7 s with tar on CPU0, the CPU of its one interrupt, and 45.5 s elsewhere. In a traced unpinned untar (1 per share), tar spent 4.2 s of system time on ours against 8.9 s on Apple's, the guest counted 4 against 268 interrupt jiffies, and time outside requests was 5.2 s against 18.8 s (measured). Apple's share on 7.0 still gave "Too many open files" under the walkers, so the 7.0 kernel alone does not explain the clean walker runs under Docker's 7.0.14 kernel (`lab-i-docker-notes.md`).
+Medians of two runs are their mean. Ours' untar is 36.5 to 36.9 s wherever tar runs. Apple's is 29.7 s with tar on CPU0, the CPU of its one interrupt, and 45.5 s elsewhere. In a traced unpinned untar (1 per share), tar spent 4.2 s of system time on ours against 8.9 s on Apple's, the guest counted 4 against 268 interrupt jiffies, and time outside requests was 5.2 s against 18.8 s (measured). Apple's share on 7.0 still gave "Too many open files" under the walkers, so the 7.0 kernel alone does not explain the clean walker runs under Docker's 7.0.14 kernel (Lab I).
 
 Two new regressions, both caused by the four queues and both of unknown cause:
 - Eight parallel `ls -lR`: 1.29 (a pair of single runs gave 18,164 against 14,120 ms, also 1.29). With one queue on 7.0 ours took 13,451 ms against Apple's 14,082 (1 run). Ruled out (measured, 1 run each): polling (`spin_us=0`: 18.2 s) and the thread count (a thread per queue: 17.4 s). Our process's CPU rose from 7.9 to 14.0 s and the VM process's from 21.4 to 33.7 s. Guessed: more notifications per request when eight walkers spread over four queues.
@@ -348,7 +350,7 @@ Conclusion: four queues are a trade, not a win. They remove the interrupt-CPU ef
 
 1. **Met for caching in one VM, with a cap.**
    - Evidence: 10 lsof lines with 151,516 entries cached and `kern.num_files` flat (Lab K, 1 walk). 24 lsof lines at peak over the kit, 232 during builds (Lab J). During four untars at once, `kern.num_files` peaked at 11,910 on ours against 66,925 on Apple's (Lab N).
-   - The original server held 5 plus 5 for two VMs with 260,514 files cached and the Mac-wide count flat at 6,638 (`notes-custom-device.md`, measured).
+   - The original server held 5 plus 5 for two VMs with 260,514 files cached and the Mac-wide count flat at 6,638 (measured).
    - Limit: two VMs were not tested with the hardened server. Open handles still count: up to 4,096 per VM, about 5,400 descriptors at worst (read in source).
 2. **Met for the loads run.**
    - Evidence: 0 error lines in 11 walker runs on 6.8 (5 in Lab J, 3 in K, 3 in L), longest probe 8.5 ms, and in 2 runs on 7.0 with four queues (Lab M, probes 0.3 and 0.4 ms). All builds exited 0 with no error line (6 in Lab J, 10 in K's final rounds, 10 in L's). Every parallel untar and removal in Lab N exited 0 with no error line and no new kernel message.
@@ -382,20 +384,20 @@ Conclusion: four queues are a trade, not a win. They remove the interrupt-CPU ef
    - The guest side is met: stock kernel, ordinary driver (measured).
    - The host side does not exist yet: our lima driver is unbuilt, lima's driver API is experimental, the Go binding's version is unreleased, and it needs macOS 27.
 
-`notes-custom-device.md` reports criterion 7 met for 142 of 142 cases and all eight criteria met. A later review in `track.md` found the original server writes outside the share after a move-out (reproduced in Lab J: 3 entries). This document uses the hardened figures only.
+The study of the original server reported criterion 7 met for 142 of 142 cases and all eight criteria met. A later review found the original server writes outside the share after a move-out (reproduced in Lab J: 3 entries). This document uses the hardened figures only.
 
 ## Costs and what is not proven
 
 - **Per-request latency.** Each guest request crosses from Apple's VM service to our process, and its answer crosses back: two process hops.
-  - One caller (`notes-custom-device.md`, original server, measured): 36.5 to 36.7 µs without polling, 27.6 to 29.4 µs with it, against 15.1 to 17.8 µs on Apple's.
+  - One caller (original server, measured): 36.5 to 36.7 µs without polling, 27.6 to 29.4 µs with it, against 15.1 to 17.8 µs on Apple's.
   - On the interrupt CPU, small operations take 6 to 11 µs more than on Apple's (Lab L, 1 traced untar). On 7.0 with four queues, 6 to 12 µs (Lab M, 1 traced untar per share).
   - Apple's API offers no way around the hops. Longer timeouts would cut LOOKUP and GETATTR requests, but would weaken criterion 4; not tried.
 - **Four request queues are a trade.** On 7.0 they make one untar 19 % faster but eight parallel `ls -lR` 29 % slower and four untars at once 20 % slower, causes not measured (Lab M; see "Four request queues on kernel 7.0").
 - **Mac CPU of polling.** Configuration (a): +2.7 % per build, +69 % per untar round, +57 % per walker run for 15 times the passes (Lab L); four untars at once +3.3 % (Lab N). Configuration (b): +3.1 % per build, +35 % per untar, +52 % for four untars at once (Lab M). Power and heat on battery were not measured.
 - **macOS 27 only.** The API does not exist before it. Apple silicon only; Intel was not checked.
-- **Our own lima driver, colima dropped.** colima accepts only `qemu`, `vz` and `krunkit`. Plan: a patched copy of lima's vz driver (about 2,000 lines of Go) started through `limactl`, and a pinata lima template that redoes colima's provisioning (image, docker install and updates, docker socket, data disk). Guessed at 2 to 4 weeks for the driver and 2 to 3 weeks for the lima backend (`notes-shipping.md`).
+- **Our own lima driver, colima dropped.** colima accepts only `qemu`, `vz` and `krunkit`. Plan: a patched copy of lima's vz driver (about 2,000 lines of Go) started through `limactl`, and a pinata lima template that redoes colima's provisioning (image, docker install and updates, docker socket, data disk). Guessed at 2 to 4 weeks for the driver and 2 to 3 weeks for the lima backend.
 - **A C server on the trust boundary.** It runs inside lima's driver process on the Mac, unsandboxed. A crash stops the VM. A memory error a guest could trigger would run as the user on the Mac. Fuzzing ran under UBSan with malloc guards; an ASan build hangs at start on this macOS.
-- **Confinement windows left** (`notes-hardening.md`, read in source):
+- **Confinement windows left** (read in source):
   1. One new entry can land in a folder the Mac moves out between the parent's open and the call. Microseconds; not seen in 20,000 raced requests.
   2. Root-relative calls after a check can reach the wrong object inside the share. This is a coherence issue, not an escape.
   3. An open handle keeps its object after the Mac moves it out of the share. A strict mode is designed, not built.
@@ -423,55 +425,17 @@ Future levers, outside the criteria today:
 ## What only Apple can fix
 
 Apple's built-in server already has what it needs to stay bounded (`notes-vz-internals.md`, read in source):
-- It purges cached descriptors only when it holds `kern.maxfilesperproc × 9/10` of them, 55,296 on this Mac. That threshold is a fraction of the per-process limit and applies per VM, so two VMs together can approach the Mac-wide limit of 122,880 (they reached 121,549, `track.md`, measured).
+- It purges cached descriptors only when it holds `kern.maxfilesperproc × 9/10` of them, 55,296 on this Mac. That threshold is a fraction of the per-process limit and applies per VM, so two VMs together can approach the Mac-wide limit of 122,880 (they reached 121,549, measured).
 - It can already reopen a purged node by file id (`openbyid_np`, then the saved path), and every guest OPEN already goes through that call.
 
 So it would only need to close descriptors it is not using, for example after a short idle time or at a small fixed count. The guest would see the same files; the cost would be one reopen per later request on such a node. That would give a result with no cost on any criterion: Apple's speed, Apple's coherence, Apple's place on the trust boundary, stock colima. Filing a feedback report with Apple is the one path to it. This is our suggestion, not something measured or tried.
 
-## Path to shipping
-
-`notes-shipping.md` gives the parts, not an order. This order puts the cheapest test of each risk first.
-
-1. **Ship configuration (a) first.** Stock kernel 6.8, one request queue, the settings under "Settings". Keep `--queues` as a switch, off by default. State the remaining gap to users (2 % on the build, up to 16 % on two untars at once). Fallback: keep Apple's share.
-   - Multi-queue (configuration (b)) comes later, behind that switch, once its two regressions (eight parallel `ls -lR` 1.29, four untars at once 1.20) are explained and fixed, and once it is clear why 7.0 itself is slower. Would show criterion 3 met on the loads where (b) is faster. Fallback: stay on (a).
-2. **Fix what review found.** The LOOKUP parent check, the strict mode for open handles, a sandbox for the server, and the `returnToQueue` stall (report it to Apple). Then fuzz again. Proves criterion 7 has no known hole. Fallback: none; this must hold before users get it.
-3. **Repeat the tests not yet run on the hardened server.** Two VMs at once, a soak of several hours, polling power on battery, IDEA watching guest edits, and a non-APFS volume. Proves criteria 1, 2 and 4 for this build. Fallback: Apple's share.
-4. **Build the lima driver.** Copy lima's vz driver, port it to Code-Hex/vz v4 at a pinned commit, attach our device with the same mount tags, and redo the space escaping of `05-lima-mounts.sh`. Needs the macOS 27 SDK; this Mac has 26.1. Proves that a VM starts under lima with our share. Fallback: lima's `override.yaml` with our `vmType` under colima (a hack, not tried), or a fork of v3.8.0 with our own Objective-C.
-5. **Replace colima with a lima backend in pinata.** A lima template, provisioning, the docker socket and context, docs and the threat model. Proves criterion 8 on a clean Mac. Fallback: keep colima with Apple's share.
-6. **Distribute.** A prebuilt darwin-arm64 binary in an optional npm dependency, ad-hoc signed, built on the `xcode-27` runner (in preview); `brew install lima` in `pinata install`; a pinned lima version range. Proves install and update. Fallback: a self-hosted macOS 27 runner.
-7. **Run it on the failing machine** with the whole workspace, Maven and IDEA. Proves the original complaint is gone. Fallback: Apple's share and the phase-1 proposal.
-
-On macOS before 27, `notes-shipping.md` has pinata refuse to start. This document instead proposes the phase-1 proposal (`proposal.md`) as the fallback there; the owner decides.
-
 ## Where the evidence is
 
-Neither the prototype code nor the raw run outputs that the lab notes cite are in the repository. Paths that start with `prototype/` in these documents do not resolve. The lab notes carry the tables with every run, and the documents describe what the code does.
+Neither the prototype code nor the raw run outputs are in the repository. Paths that start with `prototype/` in these documents do not resolve.
 
-- `track.md`: the criteria, the plan, review findings and summaries per task.
-- `proposal.md`: phase 1, Mac limits plus the guest governor.
-- `lab-a-notes.md` to `lab-g-notes.md`: phase-1 labs on Apple's share and the governor.
-- `lab-h-notes.md`: Apple's baseline and krunkit with request counts.
-- `lab-i-docker-notes.md`: Docker Desktop in three file-sharing modes.
-- `lab-j-build-notes.md`: the hardened server against Apple's share, first Maven build and kit.
-- `lab-k-build-gap-notes.md`: `killpriv=2`, `keep_cache=3`, polling runs, descriptors with 151k cached, file events.
-- `lab-l-polling-notes.md`: the empty-notification bug, the polling rule, the untar variance, the final rounds of configuration (a).
-- `lab-m-multiqueue-notes.md`: four request queues on kernel 7.0 (configuration (b)), the kernel comparison, the stall test of a thread per queue.
-- `lab-n-parallel-create-notes.md`: two and four untars at once on kernel 6.8 with one queue, serving-thread load, descriptor peaks.
-- Raw files per lab, in `prototype/share-kit/`:
-  - `baseline-build/`: Lab J (conformance, kit, open-5000 test, traces, running notes).
-  - `baseline-build-2/`: Lab K (per-run runner stats of every trial and of the five final rounds, `times.tsv`, coherence, file events, fuzz and confinement output).
-  - `baseline-build-3/`: Lab L (`raw/times.tsv`, `raw/kit/kit.tsv`, coherence, conformance, confinement; `scripts/`).
-  - `baseline-build-4/`: Lab M (`raw/times.tsv`, `raw/rounds.tsv`, `raw/kit/kit.tsv`, `raw/stress-qt1.txt` for the stall test, `raw/runner.log`; `scripts/`).
-  - `baseline-build-5/`: Lab N (`raw/times.tsv`, runner stats, bpftrace and `kern.num_files` peaks per run; `scripts/`).
+- `proposal.md`: phase 1, Mac limits plus the guest governor (decided against), with the figures of labs A and D to G.
+- `lab-b-notes.md`: phase-1 lab B, a `node_modules` copy on Apple's share, on reverse sshfs and on the VM's own disk.
 - `notes-vz-internals.md`: Apple's server read in its binary; no hidden setting.
-- `notes-vz-custom-api.md`: the macOS 27 custom virtio device API.
-- `notes-custom-device.md`: the original server, latency, two VMs, the `returnToQueue` stall.
-- `notes-hardening.md`: the confinement design, its tests, fuzzing and the windows left.
-- `notes-shipping.md`: lima driver, colima, Code-Hex/vz, distribution, risks.
-- `notes-nfs.md`: the Mac's NFS server and why it fails the boundary.
-- `notes-krunkit.md`, `notes-kernel.md`, `notes-ecosystem.md`: krunkit, guest kernel options, other projects.
-- `prototype/vzfs-hardened/`: the hardened server (`fsserver.c`), the VM runner (`main.m`), the API header (`vz27.h`), the fuzzer (`fuzz.c`), `build.sh`.
-- `prototype/vzfs/`: the original server; superseded, unsafe when the Mac moves a folder out (`prototype/vzfs/SUPERSEDED.md`).
-- `prototype/share-kit/`: the test kit (`bench.sh`, `conform.sh`, `coherence.py`, `loads-c.sh`, `helpers/`, `hostbench/`) and the baselines for Apple's share, krunkit and the builds.
-- `prototype/nfs-lab/`: NFS setup and forged-handle probe, not run.
-- `prototype/share-governor-backpressure.sh`, `prototype/pinata-share-governor.service`: the phase-1 governor.
+
+The notes of labs A and D to G and the kernel notes were removed; git history has them.

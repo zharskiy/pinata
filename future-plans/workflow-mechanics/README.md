@@ -6,8 +6,9 @@ Where an agent runs and how its work gets back to the main session. Two plans li
 
 | Document | Status | What it holds |
 |---|---|---|
-| [cwd/spec.md](cwd/spec.md) | planned | `cwd` on `run_agent`: a directory under the session cwd, trust checked per target. Its rule on `worktree: true` with `cwd` is subject to worktrees.md. cwd/research/ keeps the dropped workspace and epic research as evidence. |
+| [cwd/spec.md](cwd/spec.md) | planned | `cwd` on `run_agent`: a directory under the session cwd, trust checked per target. Its rule on `worktree: true` with `cwd` is subject to worktrees.md. |
 | [worktrees.md](worktrees.md) | open, to be decided | How agent worktrees work today, what is weak, the use cases to choose between and the design questions, with no choice made. Ends with the questions the owner answers before a spec. |
+| [worktrees-prior-art.md](worktrees-prior-art.md) | research | What other tools do with agent worktrees: pitfalls, setup (`.worktreeinclude`, `baseRef`) and a sweep that keeps unpushed work. Kept from the dropped workspace and epic research. |
 
 ## Questions that span both
 

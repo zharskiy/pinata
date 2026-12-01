@@ -1,6 +1,6 @@
 # Synced workspace: architecture plan
 
-Status: **draft 4**, 2026-11-24. Written against `main` after PR 83 merged (dbd9539c). Revised after two independent reviews, an end-to-end rehearsal (S7), a check of the launcher's rails (C4) and the studies R6, R7 and S5. All measurements are in. Every "measured" below has its numbers in [attempt-1-progress.md](attempt-1-progress.md). Nothing here is implemented.
+Status: **draft 4**, 2026-11-24. Written against `main` after PR 83 merged (dbd9539c). Revised after two independent reviews, an end-to-end rehearsal (S7), a check of the launcher's rails and the studies R6, R7 and S5. All measurements are in. Every "measured" below has its numbers in [attempt-1-progress.md](attempt-1-progress.md). Nothing here is implemented, apart from the git settings pinata now applies on the Mac and in the container (see "Git").
 
 ## The idea in one paragraph
 
@@ -65,7 +65,7 @@ All four rules are measured. Other `.pi/` files cross.
   - `core.ignorecase=false`: the shared config says `true` for the Mac's disk, which is wrong for the volume and hides files there.
   - `safe.directory=*`: the share shows changing owners.
   - `GIT_OPTIONAL_LOCKS=0`: the agent's `git status` never takes the index lock, so it cannot make a commit on the Mac fail.
-- **Mac settings**, recommended in the README and not written by pinata: the same two `core` settings in the global git configuration, and `GIT_OPTIONAL_LOCKS=0` in the shell profile. The two settings make an index written by one side valid for the other; without them every `git status` on either side rewrites every entry (measured in today's layout on 40,000 files: 0.8 s on the Mac, 4 s in the container, each time). The variable stops `git status` in a Mac terminal from rewriting the index behind the agent's back, which it otherwise does after most container writes (96 of 144 statuses; with the variable 0 of 30). IDEA has run git this way since 2019.1 (read in its source).
+- **Mac settings**, which pinata now writes itself (`launcher/cli/pinata/git-block.ts`): the same two `core` settings in the global git configuration, and `GIT_OPTIONAL_LOCKS=0` in the shell profile. The two settings make an index written by one side valid for the other; without them every `git status` on either side rewrites every entry (measured in today's layout on 40,000 files: 0.8 s on the Mac, 4 s in the container, each time). The variable stops `git status` in a Mac terminal from rewriting the index behind the agent's back, which it otherwise does after most container writes (96 of 144 statuses; with the variable 0 of 30). IDEA has run git this way since 2019.1 (read in its source).
 - **Listing repositories.** From the root downward, a directory that has a `.git` directory is a repository and is not entered; other directories are entered, skipping the unsynced names, to a small depth. Host side, `lstat` only, no git run.
 - **Who owns what in the volume.** The mirror runs as the sandbox user, and docker creates missing mount points as root: on a first launch the root and every repository folder (measured: the mirror then fails with "Permission denied"). pinata's existing hand-over step, a non-recursive `chown` run as root in the agent container right after it starts, gains the root, each repository folder and the folders between. The `.git` stubs stay root's and are never chowned (in the agent container that path is the Mac's `.git`); Unison ignores a stub and can still remove one when the Mac deletes the repository (measured). The whole order (new volume, container, hand-over, git query on the empty tree, pass, watch) was rehearsed: pass code 0, trees equal, `git status` clean, the Mac's `.git` untouched. The rehearsal's container had docker's default capabilities; pinata's has only CHOWN, which is the one `chown` needs (inferred).
 
@@ -120,12 +120,6 @@ Two edges, measured:
 - **`.git`** stays writable by the sandbox, hooks and configuration included, exactly as today. `rm -rf` of a repository in the container empties the Mac's `.git` through the bind, as it does today through the share (measured). The threat model already states this.
 - **Git on the host:** unchanged, pinata runs none.
 
-## What is deleted
-
-- The overlay scan and everything only it uses (checked by import): `workspace/overlay-scan.ts`, `workspace/overlay-markers.ts`, `workspace/walk.ts`, their use in `workspace/discover.ts`, `overlayVolume` and the cache volume names, `pruneCacheVolumes`, the daily volume collection (`pruneVolumes` and its helpers in `cli/sweep.ts`, which select only cache volumes), the `pinata.cache-path` label, `overlayNotices`, the overlay rows of `pinata status`, and `mounts.autoOverlays`. An unknown config key is already a plain error, so the removed key needs no hint.
-- Mount point creation on the host (`ensureMountPoints`) and `created.json` with its sweep: they exist for volumes nested in the workspace bind, which is gone. To confirm when building that no configured bind still needs them.
-- The README advice to raise both open-file limits, which makes the failure worse.
-
 ## What is deliberately not covered
 
 - A `.git` that is a file (submodules, a linked worktree made on the Mac inside the root). It does not cross, so that folder is not a repository on the Linux side.
@@ -161,7 +155,7 @@ Lima's own `limactl shell --sync` is this model: copy in before the command, sho
 1. **Default unsynced names:** `node_modules` and `target` only (proposed). Others are added per install: `out` (IDEA's build output), `build`, `dist`, `.angular`, `.next`, `.gradle`, `.venv`. A frontend build folder that is left off is copied both ways and indexed by the editor.
 2. **Conflict policy:** newer wins with a kept copy (proposed, measured), or skip and report.
 3. **Submodules:** whether any repository under the root uses them. If so the listing must walk inside repositories, which costs a full directory walk of the root at launch.
-4. **Mac git settings:** a README recommendation only (proposed), or also a check in `pinata doctor`. They also help today, before any of this is built.
+4. **Mac git settings:** settled. pinata applies them itself (`launcher/cli/pinata/git-block.ts`).
 5. **The question in `pinata restart`:** asked only when a pass fails or when checkouts or repositories exist only in the sandbox (proposed), or never, with the command refusing instead.
 
 ## Build order
@@ -172,7 +166,7 @@ Rails first.
 1. Image and install: the Unison build stage; the Homebrew step.
 2. Mirror core as its own folder (`launcher/mirror/`, with its row in the folder table and in `test/architecture.test.ts`): profile, connection script, Mac watcher, one pass with its exit codes, the pass from empty state. Testable against a container without the rest.
 3. Volume and helper, all under the ground lock: the volume with its label and two folders; the launch's pass; helper start, idle exit and its own stop; the pass and the check before the VM is deleted; the status line. Testable on a volume that no agent container mounts yet.
-4. The switch and the deletions in one step: container spec mounts the volume and the `.git` binds; the git settings in the container's environment (`core.ignorecase=false` is wrong while the workspace is still the share); repository listing; hand-over paths; tracked-folder exemption; then the overlay scan, `mounts.autoOverlays` and the README advice go.
+4. The switch: container spec mounts the volume and the `.git` binds; the git settings in the container's environment (`core.ignorecase=false` is wrong while the workspace is still the share); repository listing; hand-over paths; tracked-folder exemption.
 
 Docs change with every step (launcher and root `README`, `ARCHITECTURE`, `STRUCTURE`; `THREAT-MODEL` and `CONFIGURATION`; "Files written").
 
@@ -194,24 +188,3 @@ Docs change with every step (launcher and root `README`, `ARCHITECTURE`, `STRUCT
 | Notices and steps | a launch prints `pinata: …` lines (`launcher/cli/launch.ts:349`, `:381`); commands use `stepsOf` (`launcher/cli/steps.ts`) |
 | VM shares | unchanged (`launcher/cli/vm.ts:140-155`): the root stays shared with the VM, but containers bind only `.git` folders from it |
 
-## Changes
-
-**Draft 4**, from the second independent review, each finding checked in the code or the tracker:
-
-- The helper's stop is its own function: inside `removeGround` it would run at the end of the last launch and cut the idle minute.
-- The mirror's steps run under the install-wide ground lock; the prepare lock is per repository.
-- A code 3 with state on one end only is repaired by a pass from empty state; this replaced the "does the volume exist" call and the clear-then-create order. Before the VM is deleted every code 3 gets that second pass, so `restart` no longer offers a blind choice.
-- Before the VM is deleted pinata looks for subagent checkouts and sandbox-made repositories, which exist only in the volume, and covers every workspace volume, not only the configured root's.
-- A launch on another root while other launches are live is refused; a changed exemption list restarts the helper at once.
-- The volume's folders are made sure of on every launch that finds no helper, so a crash while creating them cannot block later launches.
-- The pass at `pinata stop` is cut; the git environment moved to build step 4.
-- From S6 and S7c: the Mac git settings are a README recommendation with measured numbers; the half-second limit names the silent empty commit and its rate; the claim that Unison stays inside its root is measured.
-
-**Draft 3.**
-
-- From PR 83: `pinata restart` deletes the whole VM without asking, so the guarded step moved to just before the VM is deleted and gained a y/N only when the pass fails; restart's higher cost is a known limit; Unison is installed by `pinata install`; state is declared in the layout and cleared by `forgetVm`; the old-key hint is gone.
-- From the rehearsal (S7): the deletion rules, host names, subpath mount, exemption rule, environment settings and conflict policy are measured, not proposed; new limit 8 and the folder-deletion rule; worktree locking measured and dropped for good.
-- From the rail check (C4): a normal launch's root is always `workspaceRoot`, so one helper per install with the root in its inputs; passes are run by commands in the foreground and the helper only watches; the helper lingers a minute after the last launch instead of being stopped, so no pass is needed at the end of a launch, only at `pinata stop` and before the VM is deleted; docker-made folders are handed over by the existing chown step, and the tracked exemptions are known before the first pass, so the order is container, then pass, then pi; the dead-code list is checked by import.
-- From S5: Unison and its watcher are built from source in the image. From R7: lima's copy mode noted under the later mode.
-
-**Draft 2**, from the independent review: sync state moved into the volume and the three deletion rules written out; volume keyed by root; fixed Unison host names; mirror container per connection instead of long-lived; status reduced to one line and the launch notice; tracked folders exempted automatically instead of a notice; `core.ignorecase` and the other settings moved to the environment; JetBrains temporary names ignored; the Mac watcher filters unsynced names; "Files written" covers Unison's temporary files; step 0 added and the switch merged with the deletions. Rejected: keeping the workspace volume across `pinata restart` (restart is the way out of a broken mirror), and a clock check in the helper (lima already corrects within 10 s).

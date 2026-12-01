@@ -4,7 +4,7 @@
 
 ## 1. What exists today
 
-One switch: `worktree: true` in an agent `.md` file. The `run_agent` call cannot set it, and neither can `.pi/pi-subagents.json`. No shipped agent uses it; the shipped chores and the reviewer say `worktree: false`. Code: `extensions/subagents/core/run-agent/worktree.ts` and `placement.ts`; tests in `extensions/subagents/tests/plugins/run-agent/worktree.test.ts`; behaviour in the [Worktrees section of the subagents ARCHITECTURE.md](../../extensions/subagents/ARCHITECTURE.md#worktrees).
+One switch: `worktree: true` in an agent `.md` file. The `run_agent` call cannot set it, and neither can `.pi/pi-subagents.json`. No shipped agent uses it; all nine shipped agents say `worktree: false`. Code: `extensions/subagents/core/run-agent/worktree.ts` and `placement.ts`; tests in `extensions/subagents/tests/plugins/run-agent/worktree.test.ts`; behaviour in the [Worktrees section of the subagents ARCHITECTURE.md](../../extensions/subagents/ARCHITECTURE.md#worktrees).
 
 - You write an agent file with `worktree: true` and the main session starts that agent. This happens: git makes the branch `pi-agents/<agent id>-<stamp>` and a checkout at `<session cwd>/.pi/worktrees/<agent id>-<stamp>` from the HEAD commit. The agent runs there, in the same subfolder the session cwd is in.
 - You have uncommitted edits and start such an agent. This happens: the agent does not see them. It sees the last commit.
@@ -66,7 +66,7 @@ Options and trade-offs, no choice made.
 - The diff in the result, or a patch file in the session dir: the main session can read and apply it. Large diffs hit the inline result limit, and a patch may not apply to a moved checkout.
 - Automatic merge or cherry-pick into the current branch: no manual step. It touches your checkout without asking, conflicts with your edits, and needs an order when several agents finish together. Hard to undo.
 
-Whichever is chosen, the agent has to commit for most of these to work. That is a rule in the agent body (the [implementer-agent](../implementer-agent/README.md) plan does this on the Claude Code side) or something the harness does for it at the end.
+Whichever is chosen, the agent has to commit for most of these to work. That is a rule in the agent body or something the harness does for it at the end.
 
 **Who cleans up, and when.**
 - At the end (today): handles the clean cases. Leaves the rest.

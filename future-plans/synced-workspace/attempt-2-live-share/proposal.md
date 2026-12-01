@@ -1,6 +1,8 @@
 # Open files and the sandbox VM: findings and proposal
 
-2026-11-25. Measured on the research Mac: macOS 27.2, Apple silicon, 16 GB, `kern.maxfiles` 122,880, `kern.maxfilesperproc` 61,440, colima 0.10.3, guest Ubuntu 24.04 with kernel 6.8. Raw results are in the notes files of this folder; `track.md` is the log.
+2026-11-25. Measured on the research Mac: macOS 27.2, Apple silicon, 16 GB, `kern.maxfiles` 122,880, `kern.maxfilesperproc` 61,440, colima 0.10.3, guest Ubuntu 24.04 with kernel 6.8. The letters A to G name the labs. Of their raw notes only lab B's (`lab-b-notes.md`) is kept; the other lab notes and the research log were removed (git history has them).
+
+Decided: the owner will not build the guest governor of layer 2. It stays here as research. The Mac-limit half of layer 1 shipped in another form: pinata sets a fixed `kern.maxfiles` of 1,048,576 and leaves `kern.maxfilesperproc` unchanged (`launcher/cli/pinata/open-files.ts`).
 
 ## The answer in short
 
@@ -287,37 +289,6 @@ Relief today, before any code change: install the LaunchDaemon above when that M
 | Raising only `kern.maxfiles` on every Mac | Part of layer 1 | Right for 16 GB. On a 64 GB Mac it leaves one VM's ceiling at 221,184, next to the vnode table. It is the alternative where lowering the allowance would hurt other VMs; not measured |
 | A custom virtio-fs device (new in macOS 27) | Later | Large engineering |
 | Docker synchronized file shares; OrbStack | No | Paid, tied to Docker Desktop and built on Mutagen; closed, paid and not colima |
-
-## Implementation outline
-
-Both layers, in order. Paths are under `launcher/`; lines are at commit `ce7c680e`.
-
-1. **`backend/colima/file-cache.ts`** (298 lines).
-   - Rewrite `fileLimitsOf` (80). Today it takes two values by position and returns the watcher's threshold, `min(perProcess / 2, total / 4)`; the check needs the three limits and `kern.num_files`.
-   - Keep the rest of the reading half: `LSOF`, `SYSCTL`, `countOf` (108), `holdersOf` (118), `knownHolder` (128, the fallback of `discover`), `discover` (140), `readLimits` (168), `read` (252).
-   - Delete the releasing half: `RELEASE_COMMAND` (8), `SAMPLE_INTERVAL_MS` (10), `REDISCOVER_INTERVAL_MS` (12), `RELEASE_INTERVAL_MS` (14), `RELEASE_TIMEOUT_MS` (18), `FileCacheTick` (22), `FileCacheGuard` (41–44, which has only `tick` and `settled`), `Ticker` and `realTicker` (51–68), `sample` (156), `release` (180), `locked` (204), `tick` (218), `settled` (248), `watchFileCache` (270–298), and with them the `shell`, `lockIfFree` and `now` dependencies.
-   - Add `kern.num_files` and `kern.maxvnodes` to the `sysctl` read, and a probe that lists the VZ VM processes with `/bin/ps -axo pid=,comm=` (the tool `shared/process-start.ts:12` already uses) and counts each through `countOf`. `discover` already finds pinata's VM as the process that holds the VM's disk; the rest of the list are the other VMs.
-2. **`backend/colima/vm.ts`.** Shrink the import at 37; drop `withDirectoryLockIfFree` (10, 218), the `now` and `ticker` options (68–69) and `watchFileCache` (490). The guard at 214–221 keeps `runner`, `diskPaths` and `alive`.
-3. **`backend/types.ts`.** Delete `VmWatch` (174–176) and `watchFileCache?` (187). Extend `VmFileCache` (180) with the table's use and limit, the per-process limit and the other VMs as `{ pid, count }[]`. Update the exports in `backend/index.ts` (28, 36).
-4. **`cli/launch.ts`.** Remove the `VmWatch` import (2), the `watch` field (624), its start (673–674) and stop (681). Add the check beside `trustVm` (573–576), with the helper in `cli/vm.ts` next to `trustVm` (214) and the warning in the style of `launch.ts:695`. It never blocks; a probe that fails is silent.
-5. **Config key.** `vm.cachedFiles` (a whole number, `0` or more; unset means the formula) replaces `vm.releaseFileCache` in `config/types.ts:55`, `config/defaults.ts:27`, `config/validate.ts:810` and `schema/sandbox-config.schema.json:811–814`. Unknown keys are an error (`config/shape.ts:109–116`), so a config that still sets `vm.releaseFileCache` is rejected: "is not a known key". No shim, because the problem statement says no backwards compatibility is required. Whether the commit carries the breaking marker is the owner's call under `AGENTS.md`.
-6. **The governor in the guest.**
-   - Assets: the two prototype files under `backend/colima/`, with the fixes of "Before the prototype ships", read through `launcherRoot()` like `image/entrypoint.sh`.
-   - `backend/colima/share-governor.ts`, modelled on `vm-trust.ts` (157 lines). The budget is `vm.cachedFiles`, or `min(50,000, 0.8 × kern.maxfilesperproc)` from step 1's `sysctl` read. Hash the script, the unit and the budget. Early in `ensureRunning` (`vm.ts:279–283`) read the installed hash through `colima ssh`. When it differs: take the VM lock, check again, write `/usr/local/libexec/pinata/share-governor-backpressure.sh`, `/etc/systemd/system/pinata-share-governor.service` (the budget in its `Environment=` line) and the marker `/etc/pinata/share-governor.sha256`, then `systemctl daemon-reload` and `enable` and `restart` the unit. Budget `0`: `disable --now` and remove the three files. Warn, never block. In Lab D an install took 0.31 to 0.41 s and a check 0.15 to 0.17 s.
-   - `ensureGovernor?` and `readGovernor?` in `backend/types.ts`, called from `cli/vm.ts` beside `trustVm`.
-   - Known complications: the unit runs whenever the VM boots, also without pinata, and pauses every container in that VM at each prune, not only pinata's; two installs with different budgets would replace each other in turn; doctor must read and never install.
-7. **Doctor.** In `cli/commands/doctor.ts` rewrite `fileCacheCheck` and its texts (215–308): the `file cache` row (678–682) now shows the governor (running or not, its budget, the guest's count, or `off`), and a new `open files` row shows layer 1. Add the row to `LAYOUT` (`doctor-checks.ts:30`; its `file cache` entry is line 39) and `HIDDEN_WHEN_OK` (`doctor-view.ts:20`). Optionally add both to `status.ts:85–96`.
-8. **Cleanup.** `withDirectoryLockIfFree` (`shared/file-lock.ts:367`, `shared/index.ts:8`) loses its only caller in shipped code (`backend/colima/vm.ts:218`). Its tests still import it (`tests/shared/file-lock.test.ts:15, 299, 307`), so knip will not name it: remove it together with those tests. The `LockOutcome` re-export (`shared/index.ts:5`) loses its only importer (`file-cache.ts:1, 36`); remove it too if nothing else uses it.
-9. **Tests.**
-   - `tests/backend/colima-file-cache.test.ts` (729 lines): drop the release (451–535), watch (537–594) and colima watch (596–729) cases. Add the invariant cases: one VM at defaults holds, two VMs at defaults warn with the command, a raised table holds, a failed probe reads as unreadable.
-   - `tests/cli/doctor.test.ts` 1112–1359 and the `file cache` case in `tests/cli/doctor-report.test.ts`: rewrite for the two rows.
-   - `tests/cli/launch-flow.test.ts:411–433` and `tests/cli/launch-wiring.test.ts:396–439`: the watcher cases become the warning cases.
-   - `tests/config/vm.test.ts:6–15`, `tests/config/merge.test.ts:46`, `tests/support/sandbox-config.ts:15`: the old key becomes the new one.
-   - The governor: install cases like `tests/backend/colima-trust.test.ts`, and the script run under `sh` like `tests/image/entrypoint.test.ts:149–170`.
-   - Seams: `createFakeRunner` (`tests/support/fake-runner.ts:34`) and `createFakeBackend` (`tests/support/fake-backend.ts:441–451`).
-10. **Docs**, which `test/docs-sync.test.ts` requires together with the code: `README.md` 194 and 277; `CONFIGURATION.md` 26, 80 and 378–384 (the "File cache" section describes the governor and its price, and an "Open files" section the limits); `ARCHITECTURE.md` 62, 65, 221 and "Files written" (below); `STRUCTURE.md` 35, 83, 164, 390, 455, 503; `THREAT-MODEL.md` 48 and 90 (the watcher's rows go; the governor's come: a root unit in the VM that pauses its containers); the root `ARCHITECTURE.md:65` and `STRUCTURE.md:32`.
-
-Rules from `AGENTS.md` that apply: `launcher/` may not import `platform/shared`; no hand-built `.pi` path is needed; the commit subject is a Conventional Commit (the breaking marker for the removed key is the owner's call) and `CHANGELOG.md` is not edited by hand; `npm run check` before finishing. And "Files written" (`launcher/ARCHITECTURE.md:246`) is the one list of what the launcher writes. Layer 1 adds no file, since the user installs the plist. Layer 2 writes three files inside the VM, so the list gets an "Inside the VM" entry next to "Inside the container". The trust store's files in the VM are described at `ARCHITECTURE.md:59` but are not in that list today; the new entry can name both.
 
 ## Later
 

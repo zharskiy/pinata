@@ -21,7 +21,7 @@ A `run_agent` item can name the directory its agent runs in, so one agent can wo
 
 ## Details
 
-Contract, error texts, where it plugs in, alternatives considered, tests and size are in [../../enterprise-workflow/harness/harness-side.md](../../enterprise-workflow/harness/harness-side.md), section 2.2 and item 3 of section 1. Background on worktrees and cross-repo work is in [research/workspace-and-epic.md](research/workspace-and-epic.md) and [research/q2-q3-workspace.md](research/q2-q3-workspace.md); both describe the dropped workspace design and are kept as evidence only.
+Contract, error texts, where it plugs in, alternatives considered, tests and size are in [../../enterprise-workflow/harness/harness-side.md](../../enterprise-workflow/harness/harness-side.md), section 2.2 and item 3 of section 1. What other tools do with worktrees is in [../worktrees-prior-art.md](../worktrees-prior-art.md).
 
 ## Acceptance checks
 

@@ -16,7 +16,7 @@ An example of what a company builds on top of pinata. Nothing here is loaded by 
 | `skills/requirements-interview`, `write-spec`, `write-contract`, `task-briefs`, `review-axes` | steps the workflows call |
 | `templates/` | artefact templates |
 | `scripts/workbench.sh` | clones repos into a workbench, creates branches |
-| `scripts/install-agents.sh` | copies `agents/` into pi's agent dir (needed until the harness can load agents from a package) |
+| `scripts/install-agents.sh` | copies `agents/` into pi's agent dir, the way company agents are installed (the harness does not load agents from a package) |
 
 ## Install
 

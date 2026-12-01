@@ -4,10 +4,10 @@ The owner's end state for `node_modules` and `.git`: the code under `workspaceRo
 
 ## The state
 
-The agent works on a checkout on the VM's disk, at the root's own path. Two forms are researched, both in [synced-workspace/](../synced-workspace/README.md#the-two-attempts):
+The agent works on a checkout on the VM's disk, at the root's own path. Two forms are researched, both by attempt 1 of [synced-workspace/](../synced-workspace/README.md#the-two-attempts):
 
 - **A synced copy.** A sync program keeps a VM-disk copy and the Mac folder equal in both directions, over its own connection, never through the share. The Mac's files stay live for the IDE, a moment late. This is attempt 1's plan ([attempt-1-architecture.md](../synced-workspace/attempt-1-architecture.md)).
-- **A clone in the VM.** The checkout is filled by a clone inside the VM, with no copy back; work reaches the Mac as fetched branches. This is attempt 1's "Later: workspace not on the Mac at all" mode and design E of [git.md](research/git.md#e-separate-clone-in-the-vm). Its open question is the editor.
+- **A clone in the VM.** The checkout is filled by a clone inside the VM, with no copy back; work reaches the Mac as fetched branches. This is attempt 1's ["Later: workspace not on the Mac at all"](../synced-workspace/attempt-1-architecture.md#later-workspace-not-on-the-mac-at-all) mode and design E of [git.md](research/git.md#e-separate-clone-in-the-vm). Its open question is the editor.
 
 What crosses the share then is small and fixed: the session dir, pinata's render dir, configured binds, and in the synced form each repository's `.git`.
 
