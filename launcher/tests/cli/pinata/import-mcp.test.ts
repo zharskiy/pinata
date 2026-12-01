@@ -1,6 +1,8 @@
 import { chmod, lstat, mkdir, readFile, stat, symlink } from "node:fs/promises";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import type { VmInspect } from "../../../backend/index.ts";
 import { exists, tempDir, writeJson, writeText } from "../../support/temp-dir.ts";
 import { createPinata, writePackages } from "./support.ts";
@@ -31,6 +33,49 @@ const setUp = async () => {
 };
 
 const serversOf = async (file: string) => JSON.parse(await readFile(file, "utf8")).mcpServers;
+
+const INITIALIZED = {
+  jsonrpc: "2.0",
+  id: 1,
+  result: { protocolVersion: "2025-03-26", capabilities: {}, serverInfo: { name: "IDE", version: "1" } },
+};
+
+const upstreams: Server[] = [];
+
+afterEach(async () => {
+  await Promise.all(upstreams.splice(0).map((server) => new Promise((resolve) => server.close(resolve))));
+});
+
+const upstream = async (port = 0) => {
+  const server = createServer((request, response) => {
+    upstream.requests += 1;
+
+    if (request.url !== "/stream" || request.method !== "POST") {
+      response.writeHead(404).end();
+
+      return;
+    }
+
+    response.writeHead(200, { "Content-Type": "application/json" });
+    response.end(JSON.stringify(INITIALIZED));
+  });
+
+  upstreams.push(server);
+
+  await new Promise<void>((resolve) => server.listen(port, "127.0.0.1", resolve));
+
+  return (server.address() as AddressInfo).port;
+};
+
+upstream.requests = 0;
+
+const freePort = async () => {
+  const port = await upstream();
+
+  await new Promise((resolve) => upstreams.pop()?.close(resolve));
+
+  return port;
+};
 
 describe("pinata install's MCP import", () => {
   it("imports the user-scope servers of every app into the host agent dir's mcp.json", async () => {
@@ -258,6 +303,93 @@ describe("pinata install's MCP import", () => {
     expect(await serversOf(pinata.mcpJson)).toEqual({ github: GITHUB, linear: LINEAR });
     expect(pinata.harness.stdout()).toContain(
       `\n! ${join(codexHome, "config.toml")} is in a folder a sandbox can write; its MCP servers were not imported\n`,
+    );
+  });
+});
+
+describe("pinata install's import of a local legacy SSE server", () => {
+  const withSource = async (url: string) => {
+    const pinata = await setUp();
+
+    await writeJson(join(pinata.home, ".claude.json"), { mcpServers: { jetbrains: { url } } });
+
+    return pinata;
+  };
+
+  const rerunPrints = async (pinata: Awaited<ReturnType<typeof setUp>>) => {
+    const printed = pinata.harness.stdout().length;
+
+    expect(await pinata.run("install", "--yes")).toBe(0);
+
+    return pinata.harness.stdout().slice(printed);
+  };
+
+  it("imports it at the sibling url that answered as an MCP server", async () => {
+    const port = await upstream();
+    const sse = `http://127.0.0.1:${port}/sse`;
+    const stream = `http://127.0.0.1:${port}/stream`;
+    const pinata = await withSource(sse);
+
+    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect((await serversOf(pinata.mcpJson)).jetbrains).toEqual({ url: stream });
+    expect(pinata.harness.stdout()).toContain(
+      `  jetbrains: url ${sse} became ${stream}, which answered as an MCP server\n`,
+    );
+    expect(await rerunPrints(pinata)).toBe(NOTHING_CHANGED);
+  });
+
+  it("adds it disabled when nothing answers, then repairs it once the server is up", async () => {
+    const port = await freePort();
+    const sse = `http://127.0.0.1:${port}/sse`;
+    const stream = `http://127.0.0.1:${port}/stream`;
+    const pinata = await withSource(sse);
+
+    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect((await serversOf(pinata.mcpJson)).jetbrains).toEqual({ url: sse, enabled: false });
+    expect(pinata.harness.stdout()).toContain(
+      `  jetbrains: uses the legacy SSE transport, which pi does not support, and nothing answered at http://127.0.0.1:${port}/mcp or ${stream}, so it was added disabled; start the app that serves it (a JetBrains IDE with its MCP server on) and run pinata install again\n`,
+    );
+    expect(await rerunPrints(pinata)).toBe(NOTHING_CHANGED);
+
+    await upstream(port);
+
+    expect(await rerunPrints(pinata)).toContain(
+      `ok Repaired MCP server jetbrains in ~/.pi/agent/mcp.json: url ${sse} became ${stream}, which answered as an MCP server\n`,
+    );
+    expect((await serversOf(pinata.mcpJson)).jetbrains).toEqual({ url: stream });
+    expect(await rerunPrints(pinata)).toBe(NOTHING_CHANGED);
+  });
+
+  it("repairs a hand-written entry without any source servers, keeping its other fields", async () => {
+    const port = await upstream();
+    const pinata = await createPinata({ vm: { inspect: async () => RUNNING } });
+    const mcpJson = join(pinata.harness.hostAgentDir, "mcp.json");
+
+    await writeJson(mcpJson, {
+      mcpServers: { jetbrains: { url: `http://127.0.0.1:${port}/sse`, timeout: 5 } },
+    });
+
+    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await serversOf(mcpJson)).toEqual({
+      jetbrains: { url: `http://127.0.0.1:${port}/stream`, timeout: 5 },
+    });
+    expect(pinata.harness.stdout()).toContain("ok Repaired MCP server jetbrains in ~/.pi/agent/mcp.json");
+  });
+
+  it("never probes a remote SSE server and adds it disabled", async () => {
+    await upstream();
+
+    const before = upstream.requests;
+    const pinata = await withSource("https://x.invalid/sse");
+
+    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(upstream.requests).toBe(before);
+    expect((await serversOf(pinata.mcpJson)).jetbrains).toEqual({
+      url: "https://x.invalid/sse",
+      enabled: false,
+    });
+    expect(pinata.harness.stdout()).toContain(
+      `  jetbrains: uses the legacy SSE transport, which pi does not support, so it was added disabled; set its url to the server's streamable HTTP URL, often https://x.invalid/mcp, then remove "enabled": false\n`,
     );
   });
 });

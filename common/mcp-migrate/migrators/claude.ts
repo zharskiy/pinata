@@ -2,7 +2,15 @@ import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import { mcpServers } from "../find.ts";
 import type { ConfigFile, Conversion, Migrator, Places, Scope, Server } from "../migrator.ts";
-import { dropUnknown, escapeCommands, isPlainObject, mapStrings, pick, warnUnexpanded } from "../server.ts";
+import {
+  dropUnknown,
+  escapeCommands,
+  isPlainObject,
+  legacySse,
+  mapStrings,
+  pick,
+  warnUnexpanded,
+} from "../server.ts";
 
 const CLAUDE_KEYS = [
   "type",
@@ -106,7 +114,7 @@ const convertClaude = (raw: Server): Conversion => {
   warnUnexpanded(picked, notes);
   dropUnknown(raw, CLAUDE_KEYS, notes);
 
-  return { server: picked, notes };
+  return { server: picked, notes, ...(legacySse(raw) ? { sse: raw.url as string } : {}) };
 };
 
 const claudeLocalServers = (data: unknown, dirs: readonly string[]): Record<string, unknown> | string => {

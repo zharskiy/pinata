@@ -1,5 +1,5 @@
-import type { Migrator, Origin, Places, Server } from "./migrator.ts";
-import { isPlainObject } from "./server.ts";
+import type { Conversion, Migrator, Origin, Places, Server } from "./migrator.ts";
+import { isLoopbackSse, isPlainObject, sibling, sseSiblings } from "./server.ts";
 import { errorText, parseJson } from "./text.ts";
 
 export type Entry = { name: string; origin: string; server: Server; notes: string[] };
@@ -8,7 +8,17 @@ export type Skipped = { name: string; origin: string; reason: string; present?: 
 
 type Target = { label: string; text?: string };
 
-export type Plan = { added: Entry[]; skipped: Skipped[]; text?: string; error?: string };
+type Repaired = { name: string; from: string; to: string };
+
+export type Plan = {
+  added: Entry[];
+  skipped: Skipped[];
+  repaired?: Repaired[];
+  text?: string;
+  error?: string;
+};
+
+type Working = Record<string, string>;
 
 type Parsed = { config: Record<string, unknown>; servers: Record<string, unknown>; indent: string };
 
@@ -38,18 +48,97 @@ const parseTarget = (target: Target): Parsed | string => {
   }
 };
 
-const mergeText = (parsed: Parsed, entries: readonly Entry[]) => {
+const repairServer = (server: Server, url: string) => {
+  const { enabled, ...rest } = server;
+  const exact = enabled === false && Object.keys(server).length === 2;
+
+  return exact ? { ...rest, url } : { ...server, url };
+};
+
+const mergeText = (parsed: Parsed, entries: readonly Entry[], repaired: readonly Repaired[]) => {
   const servers = {
     ...parsed.servers,
+    ...Object.fromEntries(
+      repaired.map(({ name, to }) => [name, repairServer(parsed.servers[name] as Server, to)]),
+    ),
     ...Object.fromEntries(entries.map((entry) => [entry.name, entry.server])),
   };
 
   return `${JSON.stringify({ ...parsed.config, mcpServers: servers }, null, parsed.indent)}\n`;
 };
 
+const SSE_UNSUPPORTED = "uses the legacy SSE transport, which pi does not support";
+
+const settleSse = (
+  converted: Extract<Conversion, { server: Server }>,
+  working: Working | undefined,
+): { server: Server; notes: string[] } => {
+  const { server, notes, sse } = converted;
+
+  if (sse === undefined) {
+    return { server, notes };
+  }
+
+  const url = isLoopbackSse(sse) ? working?.[sse] : undefined;
+
+  if (url !== undefined) {
+    return {
+      server: { ...server, url },
+      notes: [...notes, `url ${sse} became ${url}, which answered as an MCP server`],
+    };
+  }
+
+  const disabled = { ...server, enabled: false };
+
+  if (!isLoopbackSse(sse)) {
+    return {
+      server: disabled,
+      notes: [
+        ...notes,
+        `${SSE_UNSUPPORTED}, so it was added disabled; set its url to the server's streamable HTTP URL, often ${sibling(sse, "mcp")}, then remove "enabled": false`,
+      ],
+    };
+  }
+
+  const [mcp, stream] = sseSiblings(sse);
+  const note =
+    working === undefined
+      ? `${SSE_UNSUPPORTED}, so it was added disabled; run pinata install on your Mac, which finds its streamable HTTP URL (${mcp} or ${stream}), or set the url by hand and remove "enabled": false`
+      : `${SSE_UNSUPPORTED}, and nothing answered at ${mcp} or ${stream}, so it was added disabled; start the app that serves it (a JetBrains IDE with its MCP server on) and run pinata install again`;
+
+  return { server: disabled, notes: [...notes, note] };
+};
+
+export const loopbackSseUrls = (origins: readonly Origin[], text: string) => {
+  const parsed = parseTarget({ label: "", text });
+
+  if (typeof parsed === "string") {
+    return [];
+  }
+
+  const servers = [
+    ...origins.flatMap((origin) => Object.values(origin.servers)),
+    ...Object.values(parsed.servers),
+  ];
+
+  return [
+    ...new Set(
+      servers
+        .filter(isPlainObject)
+        .map((server) => server.url)
+        .filter(isLoopbackSse),
+    ),
+  ];
+};
+
 type Candidate = { name: string; origin: string; raw: unknown; note?: string; convert: Migrator["convert"] };
 
-export const planImport = (origins: readonly Origin[], target: Target, places: Places): Plan => {
+export const planImport = (
+  origins: readonly Origin[],
+  target: Target,
+  places: Places,
+  working?: Working,
+): Plan => {
   const parsed = parseTarget(target);
 
   if (typeof parsed === "string") {
@@ -109,12 +198,26 @@ export const planImport = (origins: readonly Origin[], target: Target, places: P
       return skip(converted.skip);
     }
 
-    const notes = candidate.note ? [...converted.notes, candidate.note] : converted.notes;
+    const settled = settleSse(converted, working);
+    const notes = candidate.note ? [...settled.notes, candidate.note] : settled.notes;
 
-    return { ...plan, added: [...plan.added, { name, origin, server: converted.server, notes }] };
+    return { ...plan, added: [...plan.added, { name, origin, server: settled.server, notes }] };
   };
 
   const plan = candidates.reduce<Plan>(step, { added: [], skipped: [] });
+  const repaired = Object.entries(parsed.servers).flatMap(([name, server]) =>
+    isPlainObject(server) && isLoopbackSse(server.url) && working?.[server.url] !== undefined
+      ? [{ name, from: server.url, to: working[server.url] }]
+      : [],
+  );
 
-  return plan.added.length > 0 ? { ...plan, text: mergeText(parsed, plan.added) } : plan;
+  if (plan.added.length === 0 && repaired.length === 0) {
+    return plan;
+  }
+
+  return {
+    ...plan,
+    ...(repaired.length > 0 ? { repaired } : {}),
+    text: mergeText(parsed, plan.added, repaired),
+  };
 };

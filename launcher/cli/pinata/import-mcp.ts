@@ -1,6 +1,12 @@
 import { stat } from "node:fs/promises";
 import { join, sep } from "node:path";
-import { findServers, MIGRATORS, type Migrator, planImport } from "../../../common/mcp-migrate/index.ts";
+import {
+  findServers,
+  loopbackSseUrls,
+  MIGRATORS,
+  type Migrator,
+  planImport,
+} from "../../../common/mcp-migrate/index.ts";
 import {
   errorMessage,
   isWithin,
@@ -14,6 +20,7 @@ import { type CliDeps, hostAgentDirOf } from "../deps.ts";
 import { sandboxReachOf } from "../host-pi.ts";
 import { withoutControls } from "../prompt/style.ts";
 import { type Steps, tilde } from "../steps.ts";
+import { workingUrls } from "./mcp-probe.ts";
 
 const NEW_MODE = 0o600;
 
@@ -56,15 +63,16 @@ const importServers = async (deps: CliDeps, steps: Steps) => {
     });
 
   const origins = found.flatMap((each) => each.origins);
-
-  if (!origins.some((origin) => Object.keys(origin.servers).length > 0)) {
-    return;
-  }
-
+  const sourced = origins.some((origin) => Object.keys(origin.servers).length > 0);
   const file = join(hostAgentDirOf(deps), "mcp.json");
   const label = tilde(deps, file);
   const real = await realOrResolved(file);
   const text = await readText(real).catch(() => null);
+  const urls = text === null ? [] : loopbackSseUrls(origins, text ?? "");
+
+  if (!sourced && urls.length === 0) {
+    return;
+  }
 
   if (text === null) {
     steps.warn(`${label}: cannot be read; no MCP servers imported`);
@@ -72,7 +80,7 @@ const importServers = async (deps: CliDeps, steps: Steps) => {
     return;
   }
 
-  const plan = planImport(origins, { label, text }, places);
+  const plan = planImport(origins, { label, text }, places, await workingUrls(urls));
 
   if (plan.error) {
     steps.warn(
@@ -96,16 +104,26 @@ const importServers = async (deps: CliDeps, steps: Steps) => {
     return;
   }
 
-  const names = plan.added.map((entry) => entry.name).join(", ");
-  const sources = [...new Set(plan.added.map((entry) => entry.origin))].join(", ");
+  if (plan.added.length > 0) {
+    const names = plan.added.map((entry) => entry.name).join(", ");
+    const sources = [...new Set(plan.added.map((entry) => entry.origin))].join(", ");
 
-  steps.done(`Imported MCP servers ${names} from ${withoutControls(sources)} into ${label}`);
+    steps.done(`Imported MCP servers ${names} from ${withoutControls(sources)} into ${label}`);
 
-  plan.added
-    .flatMap((entry) => entry.notes.map((note) => `  ${entry.name}: ${withoutControls(note)}`))
-    .forEach((line) => {
-      steps.note(line);
-    });
+    plan.added
+      .flatMap((entry) => entry.notes.map((note) => `  ${entry.name}: ${withoutControls(note)}`))
+      .forEach((line) => {
+        steps.note(line);
+      });
+  }
+
+  (plan.repaired ?? []).forEach(({ name, from, to }) => {
+    steps.done(
+      withoutControls(
+        `Repaired MCP server ${name} in ${label}: url ${from} became ${to}, which answered as an MCP server`,
+      ),
+    );
+  });
 };
 
 export const importMcpServers = (deps: CliDeps, steps: Steps) =>

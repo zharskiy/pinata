@@ -1,7 +1,15 @@
 import { join, sep } from "node:path";
 import { mcpServers } from "../find.ts";
 import type { ConfigFile, Conversion, Migrator, Places, Scope, Server } from "../migrator.ts";
-import { dropUnknown, escapeCommands, mapStrings, pick, strings, warnUnexpanded } from "../server.ts";
+import {
+  dropUnknown,
+  escapeCommands,
+  legacySse,
+  mapStrings,
+  pick,
+  strings,
+  warnUnexpanded,
+} from "../server.ts";
 
 const CURSOR_KEYS = ["type", "command", "args", "env", "cwd", "url", "headers", "envFile", "auth"];
 
@@ -63,7 +71,7 @@ const convertCursor = (raw: Server, places: Places): Conversion => {
   warnUnexpanded(picked, notes);
   dropUnknown(raw, CURSOR_KEYS, notes);
 
-  return { server: picked, notes };
+  return { server: picked, notes, ...(legacySse(raw) ? { sse: raw.url as string } : {}) };
 };
 
 const files = (scope: Scope, { home, cwd }: Places): ConfigFile[] =>

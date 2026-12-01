@@ -280,4 +280,13 @@ describe("Codex entries", () => {
       notes: ["dropped type, http_headers_helper, startup_timeout_sec: pi has no such field"],
     });
   });
+
+  it("marks a url ending in /sse as legacy SSE by its path alone", () => {
+    expect(convert({ url: "http://localhost:64342/sse" })).toEqual({
+      server: { url: "http://localhost:64342/sse" },
+      notes: [],
+      sse: "http://localhost:64342/sse",
+    });
+    expect(convert({ type: "sse", url: "https://x.test/mcp" })).not.toHaveProperty("sse");
+  });
 });

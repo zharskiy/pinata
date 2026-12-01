@@ -42,6 +42,7 @@ const serverDescription = (entry: Entry) => {
   const notes = entry.notes.length;
   const parts = [
     transport(entry),
+    ...(entry.server.enabled === false ? ["disabled"] : []),
     ...(needsSignIn(entry.server) ? ["needs sign-in"] : []),
     ...(notes > 0 ? [counted(notes, "note")] : []),
   ];

@@ -1,0 +1,214 @@
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
+import { createServer as createTcpServer } from "node:net";
+import { afterEach, describe, expect, it } from "vitest";
+import { probeMcp, workingUrls } from "../../../cli/pinata/mcp-probe.ts";
+
+const RESULT = {
+  jsonrpc: "2.0",
+  id: 1,
+  result: {
+    protocolVersion: "2025-03-26",
+    capabilities: { tools: { listChanged: true } },
+    serverInfo: { name: "Test MCP Server", version: "1" },
+  },
+};
+
+type Seen = { method?: string; url?: string; headers: IncomingMessage["headers"]; body: string };
+
+type Handler = (request: IncomingMessage, response: ServerResponse) => void;
+
+const servers: Server[] = [];
+
+afterEach(async () => {
+  await Promise.all(
+    servers.splice(0).map(
+      (server) =>
+        new Promise((resolve) => {
+          server.closeAllConnections();
+          server.close(resolve);
+        }),
+    ),
+  );
+});
+
+const upstream = async (handler: Handler, host = "127.0.0.1") => {
+  const seen: Seen[] = [];
+  const server = createServer((request, response) => {
+    const chunks: Buffer[] = [];
+
+    request.on("data", (chunk: Buffer) => chunks.push(chunk));
+    request.on("end", () => {
+      seen.push({
+        method: request.method,
+        url: request.url,
+        headers: request.headers,
+        body: Buffer.concat(chunks).toString(),
+      });
+      handler(request, response);
+    });
+  });
+
+  servers.push(server);
+
+  await new Promise<void>((resolve) => server.listen(0, host, resolve));
+
+  return { seen, port: (server.address() as AddressInfo).port };
+};
+
+const json = (response: ServerResponse, body: unknown, headers: Record<string, string> = {}) => {
+  response.writeHead(200, { "Content-Type": "application/json", ...headers });
+  response.end(JSON.stringify(body));
+};
+
+const at =
+  (paths: Record<string, Handler>): Handler =>
+  (request, response) => {
+    const handler = paths[request.url ?? ""];
+
+    if (handler === undefined) {
+      response.writeHead(404).end();
+
+      return;
+    }
+
+    handler(request, response);
+  };
+
+const answer: Handler = (_request, response) => json(response, RESULT);
+
+const loopbackSix = await new Promise<boolean>((resolve) => {
+  const probe = createTcpServer();
+
+  probe.once("error", () => resolve(false));
+
+  probe.listen(0, "::1", () => probe.close(() => resolve(true)));
+});
+
+const closedPort = async () => {
+  const probe = createTcpServer();
+
+  await new Promise<void>((resolve) => probe.listen(0, "127.0.0.1", resolve));
+
+  const { port } = probe.address() as AddressInfo;
+
+  await new Promise((resolve) => probe.close(resolve));
+
+  return port;
+};
+
+describe("the MCP probe", () => {
+  it("finds the /stream sibling of a local /sse url that answers initialize as JSON", async () => {
+    const { port } = await upstream(at({ "/stream": answer }));
+    const sse = `http://127.0.0.1:${port}/sse`;
+
+    expect(await workingUrls([sse])).toEqual({ [sse]: `http://127.0.0.1:${port}/stream` });
+  });
+
+  it("accepts an initialize answer sent as an event stream", async () => {
+    const { port } = await upstream((_request, response) => {
+      response.writeHead(200, { "Content-Type": "text/event-stream" });
+      response.write(`event: message\ndata: ${JSON.stringify(RESULT)}\n\n`);
+    });
+
+    expect(await probeMcp(`http://127.0.0.1:${port}/mcp`)).toBe(true);
+  });
+
+  it("rejects a 200 that is not an MCP initialize answer", async () => {
+    const bodies: [string, string][] = [
+      ["application/json", '{"ok":true}'],
+      ["text/html", "<html><body>hello</body></html>"],
+      ["application/json", JSON.stringify({ result: { protocolVersion: "2025-03-26" } })],
+    ];
+    const { port } = await upstream((request, response) => {
+      const [type, body] = bodies[Number(request.url?.slice(1))];
+
+      response.writeHead(200, { "Content-Type": type });
+      response.end(body);
+    });
+
+    expect(
+      await Promise.all(bodies.map((_, index) => probeMcp(`http://127.0.0.1:${port}/${index}`))),
+    ).toEqual([false, false, false]);
+  });
+
+  it("tries /stream when /mcp is not found", async () => {
+    const { port, seen } = await upstream(at({ "/stream": answer }));
+    const sse = `http://127.0.0.1:${port}/sse`;
+
+    expect(await workingUrls([sse])).toEqual({ [sse]: `http://127.0.0.1:${port}/stream` });
+    expect(seen.map((each) => each.url)).toEqual(["/mcp", "/stream"]);
+  });
+
+  it("prefers /mcp when both answer", async () => {
+    const { port, seen } = await upstream(at({ "/mcp": answer, "/stream": answer }));
+    const sse = `http://127.0.0.1:${port}/sse`;
+
+    expect(await workingUrls([sse])).toEqual({ [sse]: `http://127.0.0.1:${port}/mcp` });
+    expect(seen.map((each) => each.url)).toEqual(["/mcp"]);
+  });
+
+  it("finds nothing at once on a closed port", async () => {
+    const started = Date.now();
+
+    expect(await workingUrls([`http://127.0.0.1:${await closedPort()}/sse`])).toEqual({});
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
+  it("gives up on a server that never answers within the limit", async () => {
+    const { port } = await upstream(() => undefined);
+    const started = Date.now();
+
+    expect(await workingUrls([`http://127.0.0.1:${port}/sse`], 200)).toEqual({});
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
+  it("sends one initialize with the url's own Host, then closes the session it opened", async () => {
+    const { port, seen } = await upstream((request, response) => {
+      if (request.method === "DELETE") {
+        response.writeHead(200).end();
+
+        return;
+      }
+
+      json(response, RESULT, { "mcp-session-id": "session-1" });
+    });
+
+    expect(await probeMcp(`http://127.0.0.1:${port}/stream`)).toBe(true);
+    expect(seen.map((each) => [each.method, each.url])).toEqual([
+      ["POST", "/stream"],
+      ["DELETE", "/stream"],
+    ]);
+    expect(seen[0].headers.host).toBe(`127.0.0.1:${port}`);
+    expect(seen[0].headers.accept).toBe("application/json, text/event-stream");
+    expect(JSON.parse(seen[0].body)).toMatchObject({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: { protocolVersion: "2025-03-26", clientInfo: { name: "pinata" } },
+    });
+    expect(seen[1].headers["mcp-session-id"]).toBe("session-1");
+  });
+
+  it("still counts a server whose session close fails", async () => {
+    const { port } = await upstream((request, response) => {
+      if (request.method === "DELETE") {
+        response.destroy();
+
+        return;
+      }
+
+      json(response, RESULT, { "mcp-session-id": "session-1" });
+    });
+
+    expect(await probeMcp(`http://127.0.0.1:${port}/stream`)).toBe(true);
+  });
+
+  it.skipIf(!loopbackSix)("dials an IPv6 loopback url without its brackets", async () => {
+    const { port, seen } = await upstream(at({ "/mcp": answer }), "::1");
+    const sse = `http://[::1]:${port}/sse`;
+
+    expect(await workingUrls([sse])).toEqual({ [sse]: `http://[::1]:${port}/mcp` });
+    expect(seen[0].headers.host).toBe(`[::1]:${port}`);
+  });
+});

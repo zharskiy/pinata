@@ -7,6 +7,7 @@ import {
   isPlainObject,
   isStringArray,
   isStringRecord,
+  legacySse,
   mapStrings,
   pick,
 } from "../server.ts";
@@ -129,7 +130,8 @@ const convertCodex = (raw: Server): Conversion => {
     return { skip: `is Codex's own helper: its env sets ${ownVariable}` };
   }
 
-  const picked = pick(codexShape(raw));
+  const shape = codexShape(raw);
+  const picked = pick(shape);
 
   if (typeof picked === "string") {
     return { skip: picked };
@@ -161,7 +163,7 @@ const convertCodex = (raw: Server): Conversion => {
 
   dropUnknown(raw, http ? CODEX_HTTP_KEYS : CODEX_STDIO_KEYS, notes);
 
-  return { server: picked, notes };
+  return { server: picked, notes, ...(legacySse(shape) ? { sse: shape.url as string } : {}) };
 };
 
 const isRelativePath = (value: unknown) =>

@@ -99,10 +99,29 @@ describe("Claude Code entries", () => {
     });
   });
 
-  it("skips sse and ws entries", () => {
+  it("keeps an sse entry's url without its type and marks it as legacy SSE", () => {
     expect(convert({ type: "sse", url: "https://x.test/sse" })).toEqual({
-      skip: expect.stringMatching(/legacy SSE/),
+      server: { url: "https://x.test/sse" },
+      notes: [],
+      sse: "https://x.test/sse",
     });
+    expect(convert({ type: "sse" })).toEqual({
+      skip: "uses the legacy SSE transport, which pi does not support, and has no url",
+    });
+  });
+
+  it("marks a url ending in /sse as legacy SSE only without a type, or on a loopback host", () => {
+    expect(convert({ type: "http", url: "https://x.test/sse" })).toEqual({
+      server: { type: "http", url: "https://x.test/sse" },
+      notes: [],
+    });
+    expect(convert({ url: "https://x.test/sse" })).toMatchObject({ sse: "https://x.test/sse" });
+    expect(convert({ type: "http", url: "http://localhost:1/sse" })).toMatchObject({
+      sse: "http://localhost:1/sse",
+    });
+  });
+
+  it("skips ws entries and unknown types", () => {
     expect(convert({ type: "ws", url: "wss://x.test" })).toEqual({
       skip: expect.stringMatching(/WebSocket/),
     });

@@ -6,7 +6,7 @@ export type Servers = Record<string, unknown>;
 
 export type Server = Record<string, unknown>;
 
-export type Conversion = { server: Server; notes: string[] } | { skip: string };
+export type Conversion = { server: Server; notes: string[]; sse?: string } | { skip: string };
 
 export type ConfigFile = {
   label: string;
