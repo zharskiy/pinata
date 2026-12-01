@@ -42,6 +42,7 @@ export interface SyncInput {
   workspaceRoot: string;
   allowlist: WriteBackTable;
   hostHome?: string;
+  seenChangelog?: string;
   refreshPackages?: boolean;
   othersLive?: () => Promise<boolean>;
   readTimeoutMs?: number;

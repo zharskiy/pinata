@@ -225,6 +225,7 @@ interface VolumeSync {
   hostAgentDir: string;
   writeBack: boolean;
   allowlist: WriteBackTable;
+  seenChangelog?: string;
   refreshPackages?: boolean;
   othersLive?: () => Promise<boolean>;
 }
@@ -243,12 +244,16 @@ const syncVolume = async (deps: CliDeps, context: LaunchContext, backend: Backen
   return packages;
 };
 
+const seenChangelogOf = (context: LaunchContext, pi: HostPi) =>
+  context.effective.config.update.check === undefined ? undefined : pi.version;
+
 const syncAgentFiles = (input: PreparedInput, containerId: string) =>
   syncVolume(input.deps, input.context, input.backend, {
     containerId,
     hostAgentDir: input.prepared.host.hostAgentDir,
     writeBack: input.writeBack,
     allowlist: input.allowlist,
+    seenChangelog: seenChangelogOf(input.context, input.prepared.host.pi),
     refreshPackages: true,
     othersLive: input.othersLive,
   });
@@ -721,7 +726,13 @@ export const withSandbox = async (
     const { prepared, proxy, host } = outcome.ready;
 
     ended.proxy = proxy;
-    ended.sync = { containerId: prepared.containerId, hostAgentDir: host.hostAgentDir, writeBack, allowlist };
+    ended.sync = {
+      containerId: prepared.containerId,
+      hostAgentDir: host.hostAgentDir,
+      writeBack,
+      allowlist,
+      seenChangelog: seenChangelogOf(context, host.pi),
+    };
     ended.watch =
       !probe && context.effective.config.vm.releaseFileCache ? backend.vm.watchFileCache?.() : undefined;
 

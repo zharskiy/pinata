@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { run, runPinata } from "../../cli/index.ts";
+import { testedPiVersion } from "../../cli/versions.ts";
 import { createFakeBackend, createHarness, isPiSession } from "./harness.ts";
 
 type Edit = (write: (name: string, value: unknown) => Promise<void>) => Promise<void>;
@@ -199,5 +200,37 @@ describe("writing sandbox settings back to the host", () => {
     expect(code).toBe(5);
     expect(stderr).toContain("pinata: warning: settings.json was not written back");
     expect(await env.host("settings.json")).toEqual({ defaultModel: "p/a" });
+  });
+});
+
+describe("pi's changelog in the sandbox", () => {
+  const launchSeeing = async (config: object) => {
+    const env = await setup();
+    const seen: { version?: unknown } = {};
+
+    await env.harness.writeJson(env.harness.userConfigFile, config);
+    await env.harness.writeJson(join(env.harness.hostAgentDir, "settings.json"), {
+      lastChangelogVersion: "0.1.0",
+    });
+
+    const { stderr } = await env.launchWith(async () => {
+      seen.version = JSON.parse((await env.fake.guestFile("settings.json")) ?? "{}").lastChangelogVersion;
+    });
+
+    return { env, seen, stderr };
+  };
+
+  it("counts the running pi's changelog as seen when update.check is configured, and leaves the host's", async () => {
+    const { env, seen, stderr } = await launchSeeing({ update: { check: [process.execPath, "-e", ""] } });
+
+    expect(seen.version).toBe(await testedPiVersion());
+    expect(stderr).not.toContain("lastChangelogVersion");
+    expect(await env.host("settings.json")).toEqual({ lastChangelogVersion: "0.1.0" });
+  });
+
+  it("hands pi the host's version without update.check", async () => {
+    const { seen } = await launchSeeing({});
+
+    expect(seen.version).toBe("0.1.0");
   });
 });
