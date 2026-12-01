@@ -1,7 +1,8 @@
+import { EventEmitter } from "node:events";
 import { chmod, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { LABELS } from "../../backend/index.ts";
+import { type Backend, LABELS } from "../../backend/index.ts";
 import { openContext } from "../../cli/context.ts";
 import { run } from "../../cli/index.ts";
 import { LauncherError } from "../../shared/index.ts";
@@ -57,6 +58,79 @@ describe("pi [args]", () => {
 
     expect(last?.command.slice(-3)).toEqual(["pi", "chat", "hello"]);
     expect(last?.command).toContain(harness.cwd);
+  });
+
+  describe("at a terminal", () => {
+    const ERASE = "\r\u001b[2K";
+
+    const screenOf = (text: string) =>
+      text.split("\n").map((line) => line.slice(line.lastIndexOf("\r") + 1).replaceAll("\u001b[2K", ""));
+
+    const terminalLaunch = async (
+      build: (report: (step: string) => void, signals: EventEmitter) => Promise<void>,
+    ) => {
+      const signals = new EventEmitter();
+      const fake = createFakeBackend({ exec: (spec) => (isPiSession(spec) ? 3 : 0) });
+      const backend: Backend = {
+        ...fake.backend,
+        buildImage: async (contextDir, tag, options = {}) => {
+          await build((step) => options.progress?.(step), signals);
+
+          return fake.backend.buildImage(contextDir, tag, { ...options, progress: undefined });
+        },
+      };
+      const harness = await createHarness({ backend: () => backend });
+
+      harness.deps.signals = signals;
+
+      (harness.deps.stderr as { isTTY?: boolean }).isTTY = true;
+
+      const code = await run([], harness.deps);
+
+      return { code, stderr: harness.stderr() };
+    };
+
+    it("draws the build steps in place on one line and erases it when the build ends", async () => {
+      const { code, stderr } = await terminalLaunch(async (report) => {
+        ["Step 1/3", "Step 2/3", "Step 3/3"].forEach(report);
+      });
+
+      expect(code).toBe(3);
+      expect(stderr).toContain(
+        `${PREPARING}\n${ERASE}pinata: build: Step 1/3${ERASE}pinata: build: Step 2/3${ERASE}pinata: build: Step 3/3${ERASE}`,
+      );
+      expect(screenOf(stderr).filter((line) => line.includes("pinata: build:"))).toEqual([]);
+    });
+
+    it("erases the step line when the build fails, so the error starts on its own line", async () => {
+      const { code, stderr } = await terminalLaunch(async (report) => {
+        report("Step 1/3");
+
+        throw new LauncherError("the build broke");
+      });
+
+      expect(code).toBe(1);
+      expect(stderr).toContain(`${ERASE}pinata: build: Step 1/3${ERASE}`);
+      expect(screenOf(stderr)).toContain("pinata: the build broke");
+      expect(screenOf(stderr).filter((line) => line.includes("pinata: build:"))).toEqual([]);
+    });
+
+    it("prints the stop line on its own line above the step line on Ctrl-C during the build", async () => {
+      const { code, stderr } = await terminalLaunch(async (report, signals) => {
+        report("Step 1/3");
+
+        signals.emit("SIGINT");
+
+        report("Step 2/3");
+      });
+
+      expect(code).toBe(130);
+      expect(stderr).toContain(
+        `${ERASE}pinata: build: Step 1/3${ERASE}pinata: stopping after the current step\n${ERASE}pinata: build: Step 1/3${ERASE}pinata: build: Step 2/3`,
+      );
+      expect(screenOf(stderr)).toContain("pinata: stopping after the current step");
+      expect(screenOf(stderr).filter((line) => line.includes("pinata: build:"))).toEqual([]);
+    });
   });
 
   it("mounts the repository at its host path, routes through the proxy and trusts the launcher CA without a credential rule, for the denial page", async () => {
