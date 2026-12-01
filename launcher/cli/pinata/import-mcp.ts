@@ -117,10 +117,12 @@ const importServers = async (deps: CliDeps, steps: Steps) => {
       });
   }
 
-  (plan.repaired ?? []).forEach(({ name, from, to }) => {
+  (plan.repaired ?? []).forEach(({ name, from, to, disabled }) => {
+    const still = disabled ? `; it is still disabled, remove "enabled": false to use it` : "";
+
     steps.done(
       withoutControls(
-        `Repaired MCP server ${name} in ${label}: url ${from} became ${to}, which answered as an MCP server`,
+        `Repaired MCP server ${name} in ${label}: url ${from} became ${to}, which answered as an MCP server${still}`,
       ),
     );
   });

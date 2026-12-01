@@ -44,22 +44,39 @@ const dial = <T>(
     request.end(body);
   });
 
-const firstMessage = (type: string, text: string, ended: boolean) => {
-  const data = type.includes("text/event-stream")
-    ? /^data:(.*)\r?\n/m.exec(ended ? `${text}\n` : text)?.[1]
-    : ended
-      ? text
-      : undefined;
+const REQUEST_ID = 1;
 
-  if (data === undefined) {
-    return ended ? null : undefined;
-  }
+const answered = (message: unknown) =>
+  isJsonObject(message) &&
+  message.id === REQUEST_ID &&
+  isJsonObject(message.result) &&
+  typeof message.result.protocolVersion === "string" &&
+  isJsonObject(message.result.serverInfo);
 
+const parse = (data: string): unknown => {
   try {
-    return JSON.parse(data) as unknown;
+    return JSON.parse(data);
   } catch {
-    return null;
+    return undefined;
   }
+};
+
+const eventData = (event: string) =>
+  event
+    .split("\n")
+    .filter((line) => line.startsWith("data:"))
+    .map((line) => line.slice(5).replace(/^ /, ""))
+    .join("\n");
+
+const firstMessage = (type: string, text: string, ended: boolean) => {
+  if (!type.includes("text/event-stream")) {
+    return ended ? (parse(text) ?? null) : undefined;
+  }
+
+  const events = text.replace(/\r\n?/g, "\n").split("\n\n");
+  const hit = (ended ? events : events.slice(0, -1)).map(eventData).map(parse).find(answered);
+
+  return hit ?? (ended ? null : undefined);
 };
 
 const readAnswer = (response: IncomingMessage, settle: (value: Answer | undefined) => void) => {
@@ -88,16 +105,10 @@ const readAnswer = (response: IncomingMessage, settle: (value: Answer | undefine
   response.on("end", () => settle(answer(firstMessage(type, Buffer.concat(chunks).toString("utf8"), true))));
 };
 
-const answered = (message: unknown) =>
-  isJsonObject(message) &&
-  isJsonObject(message.result) &&
-  typeof message.result.protocolVersion === "string" &&
-  isJsonObject(message.result.serverInfo);
-
 const initialize = async () =>
   JSON.stringify({
     jsonrpc: "2.0",
-    id: 1,
+    id: REQUEST_ID,
     method: "initialize",
     params: {
       protocolVersion: PROTOCOL_VERSION,

@@ -114,11 +114,25 @@ describe("the MCP probe", () => {
     expect(await probeMcp(`http://127.0.0.1:${port}/mcp`)).toBe(true);
   });
 
+  it("reads past a priming event and a notification to the initialize answer", async () => {
+    const { port } = await upstream((_request, response) => {
+      response.writeHead(200, { "Content-Type": "text/event-stream" });
+      response.write("id: 0\r\ndata:\r\n\r\n");
+      response.write(`data: ${JSON.stringify({ jsonrpc: "2.0", method: "notifications/message" })}\n\n`);
+      response.write(`data: ${JSON.stringify({ ...RESULT, id: 7 })}\n\n`);
+      response.write(`event: message\ndata: ${JSON.stringify(RESULT)}`);
+      setTimeout(() => response.write("\n\n"), 50);
+    });
+
+    expect(await probeMcp(`http://127.0.0.1:${port}/mcp`)).toBe(true);
+  });
+
   it("rejects a 200 that is not an MCP initialize answer", async () => {
     const bodies: [string, string][] = [
       ["application/json", '{"ok":true}'],
       ["text/html", "<html><body>hello</body></html>"],
       ["application/json", JSON.stringify({ result: { protocolVersion: "2025-03-26" } })],
+      ["application/json", JSON.stringify({ ...RESULT, id: 2 })],
     ];
     const { port } = await upstream((request, response) => {
       const [type, body] = bodies[Number(request.url?.slice(1))];
@@ -129,7 +143,7 @@ describe("the MCP probe", () => {
 
     expect(
       await Promise.all(bodies.map((_, index) => probeMcp(`http://127.0.0.1:${port}/${index}`))),
-    ).toEqual([false, false, false]);
+    ).toEqual([false, false, false, false]);
   });
 
   it("tries /stream when /mcp is not found", async () => {

@@ -376,6 +376,22 @@ describe("pinata install's import of a local legacy SSE server", () => {
     expect(pinata.harness.stdout()).toContain("ok Repaired MCP server jetbrains in ~/.pi/agent/mcp.json");
   });
 
+  it("keeps a disabled hand-written entry disabled when it repairs it, and says so", async () => {
+    const port = await upstream();
+    const pinata = await createPinata({ vm: { inspect: async () => RUNNING } });
+    const mcpJson = join(pinata.harness.hostAgentDir, "mcp.json");
+    const sse = `http://127.0.0.1:${port}/sse`;
+    const stream = `http://127.0.0.1:${port}/stream`;
+
+    await writeJson(mcpJson, { mcpServers: { jetbrains: { url: sse, enabled: false } } });
+
+    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await serversOf(mcpJson)).toEqual({ jetbrains: { url: stream, enabled: false } });
+    expect(pinata.harness.stdout()).toContain(
+      `ok Repaired MCP server jetbrains in ~/.pi/agent/mcp.json: url ${sse} became ${stream}, which answered as an MCP server; it is still disabled, remove "enabled": false to use it\n`,
+    );
+  });
+
   it("never probes a remote SSE server and adds it disabled", async () => {
     await upstream();
 

@@ -184,20 +184,59 @@ describe("a local legacy SSE server", () => {
 });
 
 describe("repair of a local legacy SSE entry", () => {
-  const repair = (server: Record<string, unknown>, working: Record<string, string> = { [SSE]: STREAM }) =>
-    planImport([], target(JSON.stringify({ mcpServers: { jetbrains: server } })), places, working);
+  const repair = (
+    server: Record<string, unknown>,
+    working: Record<string, string> = { [SSE]: STREAM },
+    sources: ReturnType<typeof origin>[] = [],
+  ) => planImport(sources, target(JSON.stringify({ mcpServers: { jetbrains: server } })), places, working);
 
-  it("moves an entry added disabled to the url that answered and enables it", () => {
-    const plan = repair({ url: SSE, enabled: false });
+  const source = (server: Record<string, unknown>, migrator: Migrator = claude) => [
+    origin("~/.claude.json", { jetbrains: server }, migrator),
+  ];
+
+  it("moves an entry added disabled to the url that answered and enables it when its source is enabled", () => {
+    const plan = repair({ url: SSE, enabled: false }, undefined, source({ url: SSE }));
 
     expect(plan.repaired).toEqual([{ name: "jetbrains", from: SSE, to: STREAM }]);
     expect(plan.added).toEqual([]);
     expect(JSON.parse(plan.text ?? "")).toEqual({ mcpServers: { jetbrains: { url: STREAM } } });
   });
 
+  it("enables an entry with headers when its source is enabled", () => {
+    const plan = repair(
+      { url: SSE, headers: { X: "y" }, enabled: false },
+      undefined,
+      source({ url: SSE, headers: { X: "y" } }),
+    );
+
+    expect(plan.repaired).toEqual([{ name: "jetbrains", from: SSE, to: STREAM }]);
+    expect(JSON.parse(plan.text ?? "").mcpServers.jetbrains).toEqual({ url: STREAM, headers: { X: "y" } });
+  });
+
+  it("keeps an entry disabled whose source is disabled, and says so", () => {
+    const plan = repair({ url: SSE, enabled: false }, undefined, source({ url: SSE, enabled: false }, codex));
+
+    expect(plan.repaired).toEqual([{ name: "jetbrains", from: SSE, to: STREAM, disabled: true }]);
+    expect(JSON.parse(plan.text ?? "").mcpServers.jetbrains).toEqual({ url: STREAM, enabled: false });
+  });
+
+  it("keeps a disabled entry without a source disabled, and says so", () => {
+    const plan = repair({ url: SSE, enabled: false });
+
+    expect(plan.repaired).toEqual([{ name: "jetbrains", from: SSE, to: STREAM, disabled: true }]);
+    expect(JSON.parse(plan.text ?? "").mcpServers.jetbrains).toEqual({ url: STREAM, enabled: false });
+  });
+
+  it("keeps an entry disabled whose source points elsewhere", () => {
+    const plan = repair({ url: SSE, enabled: false }, undefined, source({ url: "http://localhost:1/mcp" }));
+
+    expect(plan.repaired).toEqual([{ name: "jetbrains", from: SSE, to: STREAM, disabled: true }]);
+  });
+
   it("changes only the url of a hand-written entry", () => {
     const plan = repair({ url: SSE, timeout: 5, headers: { X: "y" } });
 
+    expect(plan.repaired).toEqual([{ name: "jetbrains", from: SSE, to: STREAM }]);
     expect(JSON.parse(plan.text ?? "").mcpServers.jetbrains).toEqual({
       url: STREAM,
       timeout: 5,
@@ -205,7 +244,7 @@ describe("repair of a local legacy SSE entry", () => {
     });
   });
 
-  it("keeps enabled: false on an entry with other fields", () => {
+  it("keeps enabled: false on an entry with other fields and no source", () => {
     const plan = repair({ url: SSE, enabled: false, timeout: 5 });
 
     expect(JSON.parse(plan.text ?? "").mcpServers.jetbrains).toEqual({
@@ -213,6 +252,13 @@ describe("repair of a local legacy SSE entry", () => {
       enabled: false,
       timeout: 5,
     });
+  });
+
+  it("leaves an entry with an explicit streamable HTTP type alone", () => {
+    const plan = repair({ type: "http", url: SSE });
+
+    expect(plan.repaired).toBeUndefined();
+    expect(plan.text).toBeUndefined();
   });
 
   it("changes nothing when no url answered", () => {
@@ -238,6 +284,7 @@ describe("loopback SSE urls", () => {
         two: { url: "http://127.0.0.1:1/SSE/" },
         remote: { url: "https://x.test/sse" },
         other: { url: "http://localhost/mcp" },
+        typed: { type: "http", url: "http://localhost:9/sse" },
         stdio: { command: "x" },
       }),
     ];

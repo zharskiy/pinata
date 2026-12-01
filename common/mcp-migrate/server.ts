@@ -45,9 +45,7 @@ export const sseSiblings = (url: string) => [sibling(url, "mcp"), sibling(url, "
 
 export const legacySse = (raw: Server) =>
   typeof raw.url === "string" &&
-  (raw.type === "sse" ||
-    isLoopbackSse(raw.url) ||
-    (raw.type === undefined && lastSegment(raw.url) === "sse"));
+  (raw.type === "sse" || (raw.type === undefined && lastSegment(raw.url) === "sse"));
 
 const transportSkip = (type: unknown) => {
   if (type === "sse") {
@@ -66,7 +64,7 @@ const transportSkip = (type: unknown) => {
 
 export const pick = (raw: Server): Server | string => {
   if (raw.type === "sse" && typeof raw.url === "string") {
-    return pick({ ...raw, type: undefined });
+    return pick({ ...raw, type: undefined, command: undefined });
   }
 
   if (raw.type !== undefined && !PI_TYPES.includes(raw.type as string)) {

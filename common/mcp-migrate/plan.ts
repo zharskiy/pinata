@@ -1,5 +1,5 @@
 import type { Conversion, Migrator, Origin, Places, Server } from "./migrator.ts";
-import { isLoopbackSse, isPlainObject, sibling, sseSiblings } from "./server.ts";
+import { isLoopbackSse, isPlainObject, legacySse, sibling, sseSiblings } from "./server.ts";
 import { errorText, parseJson } from "./text.ts";
 
 export type Entry = { name: string; origin: string; server: Server; notes: string[] };
@@ -8,7 +8,9 @@ export type Skipped = { name: string; origin: string; reason: string; present?: 
 
 type Target = { label: string; text?: string };
 
-type Repaired = { name: string; from: string; to: string };
+type Repaired = { name: string; from: string; to: string; disabled?: true };
+
+type Repair = Repaired & { server: Server };
 
 export type Plan = {
   added: Entry[];
@@ -48,19 +50,16 @@ const parseTarget = (target: Target): Parsed | string => {
   }
 };
 
-const repairServer = (server: Server, url: string) => {
+const repairServer = (server: Server, url: string, enable: boolean): Server => {
   const { enabled, ...rest } = server;
-  const exact = enabled === false && Object.keys(server).length === 2;
 
-  return exact ? { ...rest, url } : { ...server, url };
+  return enable ? { ...rest, url } : { ...server, url };
 };
 
-const mergeText = (parsed: Parsed, entries: readonly Entry[], repaired: readonly Repaired[]) => {
+const mergeText = (parsed: Parsed, entries: readonly Entry[], repaired: readonly Repair[]) => {
   const servers = {
     ...parsed.servers,
-    ...Object.fromEntries(
-      repaired.map(({ name, to }) => [name, repairServer(parsed.servers[name] as Server, to)]),
-    ),
+    ...Object.fromEntries(repaired.map(({ name, server }) => [name, server])),
     ...Object.fromEntries(entries.map((entry) => [entry.name, entry.server])),
   };
 
@@ -125,6 +124,7 @@ export const loopbackSseUrls = (origins: readonly Origin[], text: string) => {
     ...new Set(
       servers
         .filter(isPlainObject)
+        .filter(legacySse)
         .map((server) => server.url)
         .filter(isLoopbackSse),
     ),
@@ -204,12 +204,40 @@ export const planImport = (
     return { ...plan, added: [...plan.added, { name, origin, server: settled.server, notes }] };
   };
 
+  const enabledAt = (name: string, url: string) => {
+    const candidate = candidates.find((other) => other.name === name);
+    const converted =
+      candidate !== undefined && isPlainObject(candidate.raw)
+        ? candidate.convert(candidate.raw, places)
+        : undefined;
+
+    if (converted === undefined || "skip" in converted) {
+      return false;
+    }
+
+    const { server } = settleSse(converted, working);
+
+    return server.url === url && server.enabled !== false;
+  };
+
   const plan = candidates.reduce<Plan>(step, { added: [], skipped: [] });
-  const repaired = Object.entries(parsed.servers).flatMap(([name, server]) =>
-    isPlainObject(server) && isLoopbackSse(server.url) && working?.[server.url] !== undefined
-      ? [{ name, from: server.url, to: working[server.url] }]
-      : [],
-  );
+  const repairs = Object.entries(parsed.servers).flatMap(([name, server]): Repair[] => {
+    if (!isPlainObject(server) || !legacySse(server) || !isLoopbackSse(server.url)) {
+      return [];
+    }
+
+    const to = working?.[server.url];
+
+    if (to === undefined) {
+      return [];
+    }
+
+    const fixed = repairServer(server, to, enabledAt(name, to));
+    const disabled = fixed.enabled === false ? { disabled: true as const } : {};
+
+    return [{ name, from: server.url, to, ...disabled, server: fixed }];
+  });
+  const repaired = repairs.map(({ server, ...repair }) => repair);
 
   if (plan.added.length === 0 && repaired.length === 0) {
     return plan;
@@ -218,6 +246,6 @@ export const planImport = (
   return {
     ...plan,
     ...(repaired.length > 0 ? { repaired } : {}),
-    text: mergeText(parsed, plan.added, repaired),
+    text: mergeText(parsed, plan.added, repairs),
   };
 };

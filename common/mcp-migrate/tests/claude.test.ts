@@ -110,13 +110,35 @@ describe("Claude Code entries", () => {
     });
   });
 
-  it("marks a url ending in /sse as legacy SSE only without a type, or on a loopback host", () => {
+  it("marks a url ending in /sse as legacy SSE only without a type", () => {
     expect(convert({ type: "http", url: "https://x.test/sse" })).toEqual({
       server: { type: "http", url: "https://x.test/sse" },
       notes: [],
     });
     expect(convert({ url: "https://x.test/sse" })).toMatchObject({ sse: "https://x.test/sse" });
-    expect(convert({ type: "http", url: "http://localhost:1/sse" })).toMatchObject({
+    expect(convert({ type: "http", url: "http://localhost:1/sse" })).toEqual({
+      server: { type: "http", url: "http://localhost:1/sse" },
+      notes: [],
+    });
+    expect(convert({ type: "streamable-http", url: "http://localhost:1/sse" })).toEqual({
+      server: { type: "streamable-http", url: "http://localhost:1/sse" },
+      notes: [],
+    });
+  });
+
+  it("writes an sse entry with a stray command as a url server only", () => {
+    expect(
+      convert({
+        type: "sse",
+        url: "http://localhost:1/sse",
+        command: "x",
+        args: ["a"],
+        env: { A: "b" },
+        cwd: "/w",
+      }),
+    ).toEqual({
+      server: { url: "http://localhost:1/sse" },
+      notes: [],
       sse: "http://localhost:1/sse",
     });
   });
