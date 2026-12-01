@@ -5,24 +5,15 @@
 
 ### Features
 
-* **launcher:** let the sandbox reach MCP servers on the Mac's loopback that egress.hostMcp names ([fca82a1](https://github.com/zharskiy/pinata/commit/fca82a19aa056078bb612728d4fc6297fdf06ee1))
-* **launcher:** show the image build as one progress line ([a0cb927](https://github.com/zharskiy/pinata/commit/a0cb92742150c586cec5a7adf29c853866682355))
-* **launcher:** show the image build as one progress line ([638037f](https://github.com/zharskiy/pinata/commit/638037f2e4fd14ec170a9338ecb4cbc36ad9d17c))
-* **launcher:** support a JetBrains IDE's MCP server and skip the Codex app's own servers on import ([563a0e5](https://github.com/zharskiy/pinata/commit/563a0e5182f570453aed42f5ebff00a6cb4cc643))
-* **mcp-import:** import a local legacy-SSE MCP server at its streamable HTTP URL ([54c205b](https://github.com/zharskiy/pinata/commit/54c205b119860187b1f7b8f2dfb6f2ef22d22cb1))
-* **subagents:** point agents at a company knowledge MCP server ([82ff39d](https://github.com/zharskiy/pinata/commit/82ff39d16c5928884f8d4d9df9baae863ccbcf75))
-* **subagents:** point agents at a company knowledge MCP server ([9dd48bf](https://github.com/zharskiy/pinata/commit/9dd48bf0c664673a9e9c84a1666be8e343dce9c3))
+* **launcher:** `egress.hostMcp` lets pi in the sandbox use the MCP servers you name on your Mac's `localhost`, such as a JetBrains IDE's; off by default, because it lets the sandbox act on your Mac ([fca82a1](https://github.com/zharskiy/pinata/commit/fca82a19aa056078bb612728d4fc6297fdf06ee1), [bcaa65d](https://github.com/zharskiy/pinata/commit/bcaa65d89c021259ca48104b288b02642db65ed3), [7e64b7d](https://github.com/zharskiy/pinata/commit/7e64b7d6c87db7ccffb5d00a21a3e2468949aac5), [d0b8af3](https://github.com/zharskiy/pinata/commit/d0b8af3c01431569a7c7e348bf96a3cb06fb326a))
+* **launcher:** At a terminal the image build shows its steps on one line rewritten in place instead of a line per step ([638037f](https://github.com/zharskiy/pinata/commit/638037f2e4fd14ec170a9338ecb4cbc36ad9d17c))
+* **mcp-import:** `pinata install` imports a local legacy SSE server, such as a JetBrains IDE's, at its working streamable HTTP URL and repairs an existing `/sse` entry ([54c205b](https://github.com/zharskiy/pinata/commit/54c205b119860187b1f7b8f2dfb6f2ef22d22cb1), [d6f3f67](https://github.com/zharskiy/pinata/commit/d6f3f67fa49dffb75bb3ac318b8c367fc7a54676), [fb91168](https://github.com/zharskiy/pinata/commit/fb911685e6e6baae59964e31754dce948567af3b))
+* **subagents:** `knowledgeTool` in `~/.pi/agent/pi-subagents.json` names a company knowledge MCP server that the main session and agents search before the files ([9dd48bf](https://github.com/zharskiy/pinata/commit/9dd48bf0c664673a9e9c84a1666be8e343dce9c3), [ba23913](https://github.com/zharskiy/pinata/commit/ba2391302b3f4405df8c53701efd92912e1c5fcf))
 
 
 ### Bug Fixes
 
-* **launcher:** confine a host MCP route to its url path and recheck it per request ([bcaa65d](https://github.com/zharskiy/pinata/commit/bcaa65d89c021259ca48104b288b02642db65ed3))
-* **launcher:** drop the host MCP port check, request cap and egress.deny override ([7e64b7d](https://github.com/zharskiy/pinata/commit/7e64b7d6c87db7ccffb5d00a21a3e2468949aac5))
-* **launcher:** say once where a dead host MCP port is ([d0b8af3](https://github.com/zharskiy/pinata/commit/d0b8af3c01431569a7c7e348bf96a3cb06fb326a))
-* **mcp-import:** keep a repaired SSE server's own state and read every probe answer ([d6f3f67](https://github.com/zharskiy/pinata/commit/d6f3f67fa49dffb75bb3ac318b8c367fc7a54676))
-* **mcp-import:** leave the Codex app's own servers out of the import ([88062c0](https://github.com/zharskiy/pinata/commit/88062c096c272306c0f988ebdec2113f79d6d826))
-* **mcp-import:** skip a legacy SSE server without a verified url instead of adding it disabled ([fb91168](https://github.com/zharskiy/pinata/commit/fb911685e6e6baae59964e31754dce948567af3b))
-* **subagents:** search the knowledge server before the files ([ba23913](https://github.com/zharskiy/pinata/commit/ba2391302b3f4405df8c53701efd92912e1c5fcf))
+* **mcp-import:** The Codex app's own bundled servers are no longer imported; each is skipped with its reason ([88062c0](https://github.com/zharskiy/pinata/commit/88062c096c272306c0f988ebdec2113f79d6d826))
 
 ## [1.4.0](https://github.com/zharskiy/pinata/compare/v1.3.0...v1.4.0) (2026-11-30)
 
