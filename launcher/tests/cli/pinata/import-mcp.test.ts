@@ -145,6 +145,26 @@ describe("pinata install's MCP import", () => {
     expect(await serversOf(elsewhere)).toEqual({ github: GITHUB, linear: LINEAR, docs: DOCS });
   });
 
+  it("leaves out the Codex app's own servers and imports the user's", async () => {
+    const pinata = await setUp();
+
+    await writeText(
+      join(pinata.home, ".codex", "config.toml"),
+      [
+        "[mcp_servers.computer-use]",
+        'command = "./Codex Computer Use.app/Contents/MacOS/client"',
+        'args = ["mcp"]',
+        'cwd = "."',
+        "enabled = false",
+        "[mcp_servers.docs]",
+        'command = "docs"',
+      ].join("\n"),
+    );
+
+    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await serversOf(pinata.mcpJson)).toEqual({ github: GITHUB, linear: LINEAR, docs: DOCS });
+  });
+
   it("reads Codex's user file from CODEX_HOME", async () => {
     const codexHome = await tempDir("codex");
     const pinata = await createPinata({

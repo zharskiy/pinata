@@ -6,10 +6,10 @@ Pi-free code that reads the MCP server configs of Claude Code, Cursor and Codex 
 
 `migrator.ts` holds the types. A `Migrator` is `{ id, name, files(scope, places), convert(raw, places) }`:
 
-- `files` names the config files of one `Scope` (`user` or `project`) as `ConfigFile`s: a `label`, a `path`, an optional `parse` (JSON when absent), `servers(data)` (the server table, or an error text) and an optional `note`.
+- `files` names the config files of one `Scope` (`user` or `project`) as `ConfigFile`s: a `label`, a `path`, an optional `parse` (JSON when absent), `servers(data)` (the server table, or an error text), an optional `note` and an optional `convert` that replaces the migrator's for that file.
 - `convert` turns one raw server into a `Conversion`: `{ server, notes }` or `{ skip }` with the reason.
 - `Places` is `{ home, cwd, env }`; the callers pass it in, so nothing here reads the process environment.
-- `Found` is what `findServers` returns: the `origins`, the `checked` labels and the `problems`. An `Origin` is one config file that was read: its `label`, its `servers`, its `note` and the `convert` of its migrator.
+- `Found` is what `findServers` returns: the `origins`, the `checked` labels and the `problems`. An `Origin` is one config file that was read: its `label`, its `servers`, its `note` and the file's `convert`, else its migrator's.
 - `MIGRATORS` in `index.ts` is the registry: Claude Code, Cursor, Codex.
 
 ## Flow
@@ -27,6 +27,8 @@ The import is additive. The target's other keys, its existing servers and its in
 - it is not an object, or its migrator returns `{ skip }`.
 
 An origin's `note` is added to the notes of each server it contributes.
+
+Codex's user file has its own `convert`: a stdio entry whose `command` starts with `./` or `../` and whose `cwd` is relative belongs to the Codex app (its paths point into a folder the app supplies, such as a bundled plugin's) and is skipped. The project file keeps such entries, since there they are relative to the project.
 
 `needsSignIn(server)` is true for an HTTP server without an `Authorization` header.
 
