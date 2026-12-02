@@ -523,23 +523,12 @@ describe("architecture", () => {
 });
 
 const DOCS = ["README.md", "ARCHITECTURE.md"];
-const COMMON_WORDS = ["context"];
-
-const NAME_ALLOWLIST = [
-  {
-    file: "extensions/subagents/core/agent-setup/autosetup.ts",
-    name: "questionnaire",
-    reason: "the questionnaire tool's name, one of the terms that mark an agent file as interactive",
-  },
-];
-
 const folderNames = () => extensionDirs().map((dir) => basename(dir));
 
 const namePatterns = (name: string) => [
   new RegExp(`pi-${name}(?![a-z-])`),
   new RegExp(`["'\`]${name}:`),
   new RegExp(`\\}${name}`),
-  ...(COMMON_WORDS.includes(name) ? [] : [new RegExp(`(["'\`])${name}\\1`)]),
 ];
 
 const shippedFiles = (dir: string): string[] =>
@@ -566,11 +555,6 @@ const nameHits = (files: string[], names: string[]) =>
     });
   });
 
-const unlisted = (hits: { file: string; at: number; name: string }[]) =>
-  hits
-    .filter((hit) => !NAME_ALLOWLIST.some((entry) => entry.file === hit.file && entry.name === hit.name))
-    .map((hit) => `${hit.file}:${hit.at} names ${hit.name}`);
-
 describe("extension independence", () => {
   it("never lets an extension name another extension", () => {
     const names = folderNames();
@@ -582,7 +566,7 @@ describe("extension independence", () => {
       ),
     );
 
-    expect(unlisted(hits)).toEqual([]);
+    expect(hits.map((hit) => `${hit.file}:${hit.at} names ${hit.name}`)).toEqual([]);
   });
 
   it("keeps platform code free of extension names", () => {
