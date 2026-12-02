@@ -34,6 +34,8 @@ const tempRoot = () => {
 
 const LIMITS = DEFAULT_LIMITS;
 
+const held = (text: string) => `Held results:\n\n${text}`;
+
 const afterHandoff = (seed = "") => {
   const at = seed.indexOf(VALID_HANDOFF);
 
@@ -1371,8 +1373,8 @@ describe("handoff pending and held results", () => {
     const { host, turn, saveHandoff, hold, seed } = watch();
 
     turn(76_000);
-    hold("first result");
-    hold("first result\n\n---\n\nsecond result");
+    hold(held("first result"));
+    hold(held("first result\n\n---\n\nsecond result"));
     hold("other result", "other-source");
     saveHandoff(VALID_HANDOFF);
     host.settle();
@@ -1406,7 +1408,7 @@ describe("handoff pending and held results", () => {
     expect(host.dispatched).toEqual([]);
 
     busy(false);
-    hold("late batch result");
+    hold(held("late batch result"));
     await flush();
     await flush();
 
@@ -1609,7 +1611,7 @@ describe("messages typed during a handoff", () => {
     const { host, turn, saveHandoff } = setup();
 
     turn(76_000);
-    host.emit(HELD_RESULTS_CHANNEL, { source: "pi-subagents", text: "late result" });
+    host.emit(HELD_RESULTS_CHANNEL, { source: "pi-subagents", text: held("late result") });
     host.input("use the faster option");
     saveHandoff(VALID_HANDOFF);
     host.settle();

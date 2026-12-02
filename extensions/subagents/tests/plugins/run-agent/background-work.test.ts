@@ -179,7 +179,14 @@ describe("held results while a handoff is pending", () => {
     await finish(0, "held result");
 
     expect(host.hidden).toEqual([]);
-    expect(held()).toEqual([{ source: "pi-subagents", text: expect.stringContaining("held result") }]);
+    expect(held()).toEqual([
+      {
+        source: "pi-subagents",
+        text: expect.stringMatching(
+          /^Batch results that arrived while the handoff was pending:\n\n.*held result/s,
+        ),
+      },
+    ]);
     expect(counts()).toEqual([1]);
   });
 

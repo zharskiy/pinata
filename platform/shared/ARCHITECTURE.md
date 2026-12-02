@@ -20,7 +20,7 @@ The channel names and payload parsers live in `channels/host-channels.ts`. Two l
 
 - `pi:busy` `{ source, busy }`: work a source runs is still going (subagents, while any agent is open). Session-limits holds its session switch and notifications its idle notice on it, both through `trackBusy`.
 - `pi:background-work` `{ source, count }`: results that will reach the main session on their own and that it has not answered yet (subagents counts background batches until the model starts the reply after their wake). A consumer keeps the last count per source and treats the session as settled only when every count is 0. A source drops a unit no later than the start of the reply that answers it, so a count read at that reply's end is current.
-- `pi:handoff-pending` and `pi:held-results`: while session-limits has a handoff pending, subagents holds its results back instead of starting a run and publishes them as one text, which session-limits carries into the new session's seed.
+- `pi:handoff-pending` and `pi:held-results`: while a handoff is pending, a source holds back results that would start a run and publishes all it holds as one text with its own heading, which the handoff carries into the new session's seed as it is.
 - `pi:usage`: a source reports what it spent on the session's behalf. `source` is a display label; reports are cumulative per `(source, id)`, and the latest one that is ahead wins.
 - `pi:session-cost`: the session's cost for display. The total includes every part, so a consumer draws it without adding anything up.
 - `pi:context-budget`: where the main session's context should hand off. Each mark is `min(window × ratio, tokens)`, computed only by `budgetLimit`, so it follows the current window without a republish.

@@ -15,6 +15,10 @@ export type Outbox = {
 
 export const joinTexts = (texts: string[]) => texts.join("\n\n---\n\n");
 
+const HELD_HEADING = "Batch results that arrived while the handoff was pending:";
+
+export const heldText = (texts: string[]) => [HELD_HEADING, joinTexts(texts)].join("\n\n");
+
 export const wakeMessage = (texts: string[]): CustomMessage => ({
   customType: `${NAMESPACE}:wake`,
   text: joinTexts(texts),
