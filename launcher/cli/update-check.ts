@@ -32,9 +32,15 @@ export interface UpdateCheck {
   notice(changelog: boolean): string;
   failure(): string | undefined;
   stop(): void;
+  done(): Promise<void>;
 }
 
-const NO_CHECK: UpdateCheck = { notice: () => "", failure: () => undefined, stop: () => undefined };
+const NO_CHECK: UpdateCheck = {
+  notice: () => "",
+  failure: () => undefined,
+  stop: () => undefined,
+  done: () => Promise.resolve(),
+};
 
 const isText = (value: unknown): value is string => typeof value === "string";
 
@@ -158,6 +164,8 @@ export const startUpdateCheck = async (
 
   child.on("error", () => fail("not started"));
 
+  let saving = Promise.resolve();
+
   child.on("close", (code, signal) => {
     kill();
 
@@ -183,7 +191,7 @@ export const startUpdateCheck = async (
 
     settle(result);
 
-    writeFileAtomic(file, JSON.stringify({ pinata, pi: pi.version, result })).catch(() => undefined);
+    saving = writeFileAtomic(file, JSON.stringify({ pinata, pi: pi.version, result })).catch(() => undefined);
   });
 
   const last = () => {
@@ -208,9 +216,10 @@ export const startUpdateCheck = async (
     },
     failure: () => run.failed,
     stop: () => {
-      clearTimeout(timer);
+      settle(undefined);
 
       kill();
     },
+    done: () => saving,
   };
 };
