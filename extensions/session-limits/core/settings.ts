@@ -1,4 +1,9 @@
-import { type ContextBudget, type SettingsSchema, WORKING_CONTEXT } from "../../../platform/shared/index.ts";
+import {
+  type ContextBudget,
+  MAX_BUDGET_TOKENS,
+  type SettingsSchema,
+  WORKING_CONTEXT,
+} from "../../../platform/shared/index.ts";
 
 export const NAMESPACE = "pi-session-limits";
 
@@ -8,7 +13,7 @@ export type Limits = { softRatio: number; hardRatio: number; softTokens: number;
 
 const ratio = { type: "number", min: 0, max: 1, minExclusive: true } as const;
 
-const tokens = { type: "number", min: 0, max: 100_000_000, minExclusive: true } as const;
+const tokens = { type: "number", min: 0, max: MAX_BUDGET_TOKENS, minExclusive: true } as const;
 
 export const limitsSchema: Required<SettingsSchema<Limits>> = {
   softRatio: ratio,

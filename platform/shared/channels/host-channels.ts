@@ -167,7 +167,7 @@ export const parseSessionCost = (data: unknown): SessionCost | undefined => {
 
 export const CONTEXT_BUDGET_CHANNEL = "pi:context-budget";
 
-const MAX_BUDGET_TOKENS = 100_000_000;
+export const MAX_BUDGET_TOKENS = 100_000_000;
 
 const isBudgetMark = (value: unknown): value is ContextBudget["warn"] =>
   isPlainObject(value) &&
