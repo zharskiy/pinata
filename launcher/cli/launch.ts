@@ -794,7 +794,7 @@ const startPi = (
   });
 };
 
-const endCheck = (deps: CliDeps, check: UpdateCheck, shown: string | undefined) => {
+const endCheck = async (deps: CliDeps, check: UpdateCheck, shown: string | undefined) => {
   const failure = check.failure();
 
   check.stop();
@@ -802,6 +802,8 @@ const endCheck = (deps: CliDeps, check: UpdateCheck, shown: string | undefined) 
   if (shown === undefined && failure !== undefined) {
     writeNotices(deps, [failure]);
   }
+
+  await check.done();
 };
 
 export const launch = async (args: string[], deps: CliDeps) => {
@@ -824,7 +826,7 @@ export const launch = async (args: string[], deps: CliDeps) => {
 
       return await runHostPi(deps, context, pi, piArgs, { PINATA_SESSION_NOTICE: check.notice(true) });
     } finally {
-      endCheck(deps, check, shown);
+      await endCheck(deps, check, shown);
     }
   }
 
@@ -852,6 +854,6 @@ export const launch = async (args: string[], deps: CliDeps) => {
       { writeBack: true, piArgs },
     );
   } finally {
-    endCheck(deps, check, shown);
+    await endCheck(deps, check, shown);
   }
 };

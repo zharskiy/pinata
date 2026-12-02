@@ -1,5 +1,7 @@
-import { readFile, realpath } from "node:fs/promises";
-import { join } from "node:path";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { readdir, readFile, realpath } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { describe, expect, it, vi } from "vitest";
 import type { LaunchContext } from "../../cli/context.ts";
@@ -57,11 +59,35 @@ const settled = async (script: string, timeoutMs?: number) => {
     timeout: 10_000,
   });
 
+  await started.check.done();
+
   return started;
 };
 
+const pause = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+const isZombie = (pidFile: string) => {
+  try {
+    const pid = readFileSync(pidFile, "utf8");
+
+    return execFileSync("ps", ["-o", "stat=", "-p", pid], { encoding: "utf8" }).trim().startsWith("Z");
+  } catch {
+    return false;
+  }
+};
+
+const blockUntilZombie = (pidFile: string, deadline = Date.now() + 10_000): void => {
+  if (isZombie(pidFile) || Date.now() > deadline) {
+    return;
+  }
+
+  pause(10);
+
+  blockUntilZombie(pidFile, deadline);
+};
+
 describe("update.check", () => {
-  it("settles on valid output and writes the last result", async () => {
+  it("settles on valid output and has written the last result, with no temporary file left, once done", async () => {
     const result = {
       status: "required",
       message: "update",
@@ -71,16 +97,12 @@ describe("update.check", () => {
 
     expect(JSON.parse(check.notice(true))).toEqual(result);
     expect(check.failure()).toBeUndefined();
-
-    await vi.waitFor(
-      async () =>
-        expect(JSON.parse(await readFile(last, "utf8"))).toEqual({
-          pinata: await launcherVersion(),
-          pi: "1.7.0",
-          result,
-        }),
-      { timeout: 10_000 },
-    );
+    expect(JSON.parse(await readFile(last, "utf8"))).toEqual({
+      pinata: await launcherVersion(),
+      pi: "1.7.0",
+      result,
+    });
+    expect(await readdir(dirname(last))).toEqual([basename(last)]);
   });
 
   it.each<[string, string, number?]>([
@@ -149,7 +171,32 @@ ${SLEEPING}`,
 
     check.stop();
 
+    await check.done();
+
     await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow(), { timeout: 10_000 });
+  });
+
+  it("writes no last result when stop() comes after a valid exit but before the close", async () => {
+    const pidFile = join(await tempDir("exited"), "pid");
+    const { check, last } = await startCheck(
+      `import { writeFileSync } from "node:fs";
+${printing({ status: "current" })}
+writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));`,
+    );
+
+    blockUntilZombie(pidFile);
+
+    expect(isZombie(pidFile)).toBe(true);
+
+    vi.mocked(signalGroup).mockClear();
+
+    check.stop();
+
+    await vi.waitFor(() => expect(signalGroup).toHaveBeenCalledTimes(2), { timeout: 10_000 });
+
+    await check.done();
+
+    expect(await readdir(dirname(last)).catch(() => [])).toEqual([]);
   });
 
   it("does not signal a group again when stop() runs after the check closed", async () => {
