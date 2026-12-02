@@ -6,7 +6,7 @@ Adds the main session's cost and what other extensions report spending on its be
 
 - Main cost is `sumUsage` over every entry of every branch of the session file, as priced by pi, plus the last `pi-spending:main-offset` entry.
 - Other sources report on `pi:usage { source, id, usage }`. Subagents forwards each agent's own usage at any depth with `source: "agents"`.
-- Each refresh publishes `spending:totals`, which the footer draws, and sets the `mirror:spending` status for pi's default footer.
+- Each refresh publishes `pi:session-cost`, the total and its labelled parts (none until a source spent something), and sets the `mirror:spending` status for pi's default footer.
 
 ## Invariants
 

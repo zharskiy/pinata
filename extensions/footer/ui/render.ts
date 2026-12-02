@@ -7,13 +7,11 @@ import {
   type ThemeToken,
 } from "../../../platform/pi-adapter/index.ts";
 import {
-  agentsSpend,
   DOT,
   formatMoney,
   formatPercent,
   formatTokens,
-  type SpendingTotals,
-  sessionSpend,
+  type SessionCost,
   WORKING_CONTEXT,
 } from "../../../platform/shared/index.ts";
 import { keyHints, limitFigure, limitTail, NO_MODEL } from "../../../platform/ui-kit/index.ts";
@@ -88,9 +86,9 @@ const cacheSegments = (theme: ThemeLike, cache: number | undefined): Segment[] =
     : [{ text: `${theme.fg("dim", "cache ")}${theme.fg("muted", percent)}`, drop: 3 }];
 };
 
-const totalSegment = (theme: ThemeLike, totals: SpendingTotals, labelled: boolean): Segment => {
-  const { subscription } = totals;
-  const figure = theme.fg(subscription ? "muted" : "text", formatMoney(sessionSpend(totals).cost));
+const totalSegment = (theme: ThemeLike, cost: SessionCost, labelled: boolean): Segment => {
+  const { subscription } = cost;
+  const figure = theme.fg(subscription ? "muted" : "text", formatMoney(cost.total.cost));
   const form = (label: boolean, suffix: string) =>
     `${figure}${label ? theme.fg("dim", " total") : ""}${suffix ? theme.fg("dim", suffix) : ""}`;
   const tail = subscription ? SUBSCRIPTION_SHORT : "";
@@ -101,27 +99,28 @@ const totalSegment = (theme: ThemeLike, totals: SpendingTotals, labelled: boolea
   return subscription ? { text: form(labelled, SUBSCRIPTION), drop: 2, next: labelledForm } : labelledForm;
 };
 
-const moneySegments = (theme: ThemeLike, totals: SpendingTotals | undefined): Segment[] => {
-  if (!totals) {
+const moneySegments = (theme: ThemeLike, cost: SessionCost | undefined): Segment[] => {
+  if (!cost) {
     return [];
   }
 
-  const agentsCost = agentsSpend(totals).cost;
   const tokens = {
-    text: `${theme.fg("muted", formatTokens(sessionSpend(totals).tokens))}${theme.fg("dim", " tokens")}`,
+    text: `${theme.fg("muted", formatTokens(cost.total.tokens))}${theme.fg("dim", " tokens")}`,
     drop: 1,
   };
+
+  if (cost.parts.length === 0) {
+    return [tokens, totalSegment(theme, cost, false)];
+  }
+
   const split = {
-    text: [
-      `${theme.fg("muted", formatMoney(totals.main.cost))}${theme.fg("dim", " main")}`,
-      `${theme.fg("muted", formatMoney(agentsCost))}${theme.fg("dim", " agents")}`,
-    ].join(theme.fg("dim", DOT)),
+    text: cost.parts
+      .map((part) => `${theme.fg("muted", formatMoney(part.cost))}${theme.fg("dim", ` ${part.label}`)}`)
+      .join(theme.fg("dim", DOT)),
     drop: 4,
   };
 
-  return agentsCost > 0
-    ? [tokens, split, totalSegment(theme, totals, true)]
-    : [tokens, totalSegment(theme, totals, false)];
+  return [tokens, split, totalSegment(theme, cost, true)];
 };
 
 const hintRow = (theme: ThemeLike, state: FooterState, hints: string[], width: number) => {
@@ -143,7 +142,7 @@ export const renderFooter = (theme: ThemeLike, state: FooterState, data: FooterD
   ];
   const lines = [
     spread(theme, place, modelSegments(theme, state.model, state.thinking), room),
-    spread(theme, context, moneySegments(theme, state.totals), room),
+    spread(theme, context, moneySegments(theme, state.cost), room),
     ...hintRow(theme, state, hintTexts(data.statuses), room),
     ...(status.length > 0 ? ["", ...status] : []),
   ];

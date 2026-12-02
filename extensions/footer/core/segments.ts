@@ -6,7 +6,7 @@ import {
   limitLevel,
   MIRROR_STATUS_PREFIX,
   mainLimit,
-  type SpendingTotals,
+  type SessionCost,
   sessionCacheHit,
 } from "../../../platform/shared/index.ts";
 
@@ -17,7 +17,7 @@ export type FooterState = {
   cycleKey: string;
   cwd: string;
   sessionName: string | undefined;
-  totals: SpendingTotals | undefined;
+  cost: SessionCost | undefined;
   cache: number | undefined;
   limits: Limits | undefined;
 };
@@ -26,7 +26,7 @@ export const footerState = (
   host: Host,
   cwd: string,
   cycleKey: string,
-  totals: SpendingTotals | undefined,
+  cost: SessionCost | undefined,
   limits: Limits | undefined,
 ): FooterState => ({
   context: host.context(),
@@ -35,7 +35,7 @@ export const footerState = (
   cycleKey,
   cwd,
   sessionName: host.sessionName(),
-  totals,
+  cost,
   cache: sessionCacheHit(host.mainRequestUsage()),
   limits,
 });

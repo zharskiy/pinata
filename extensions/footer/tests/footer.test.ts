@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LIMITS_CHANNEL, TOTALS_CHANNEL } from "../../../platform/shared/index.ts";
+import { LIMITS_CHANNEL, SESSION_COST_CHANNEL } from "../../../platform/shared/index.ts";
 import {
   createFakeAgentRuntime,
   createFakeHost,
@@ -48,12 +48,15 @@ describe("footer", () => {
     expect(lines()[2]).toBe(" context 50.0k of 200k · cache 87%");
   });
 
-  it("shows the published totals and refreshes", () => {
+  it("shows the published session cost and refreshes", () => {
     const { host, lines } = setup();
 
-    host.emit(TOTALS_CHANNEL, {
-      main: { cost: 1.5, tokens: 40_000 },
-      sources: [{ source: "agents", cost: 0.5, tokens: 10_000 }],
+    host.emit(SESSION_COST_CHANNEL, {
+      total: { cost: 2, tokens: 50_000 },
+      parts: [
+        { label: "main", cost: 1.5, tokens: 40_000 },
+        { label: "agents", cost: 0.5, tokens: 10_000 },
+      ],
       subscription: false,
     });
 
@@ -63,17 +66,17 @@ describe("footer", () => {
     );
   });
 
-  it("ignores malformed totals", () => {
+  it("ignores a malformed session cost", () => {
     const { host, lines } = setup();
 
-    host.emit(TOTALS_CHANNEL, { main: { cost: -1, tokens: 0 }, sources: [], subscription: false });
-    host.emit(TOTALS_CHANNEL, {
-      main: { cost: 1, tokens: 0 },
-      sources: [{ cost: 1, tokens: 0 }],
+    host.emit(SESSION_COST_CHANNEL, { total: { cost: -1, tokens: 0 }, parts: [], subscription: false });
+    host.emit(SESSION_COST_CHANNEL, {
+      total: { cost: 1, tokens: 0 },
+      parts: [{ cost: 1, tokens: 0 }],
       subscription: false,
     });
-    host.emit(TOTALS_CHANNEL, { main: { cost: 1, tokens: 0 }, sources: [] });
-    host.emit(TOTALS_CHANNEL, null);
+    host.emit(SESSION_COST_CHANNEL, { total: { cost: 1, tokens: 0 }, parts: [] });
+    host.emit(SESSION_COST_CHANNEL, null);
 
     expect(host.footerRefreshes).toBe(0);
     expect(lines()[2]).toBe(" context 50.0k of 200k");

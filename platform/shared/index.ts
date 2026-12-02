@@ -11,7 +11,6 @@ export {
 export { cacheHitPercent, reportedCache, sessionCacheHit } from "./cache-hit.ts";
 export {
   AWAITING_INPUT_CHANNEL,
-  agentsSpend,
   BACKGROUND_WORK_CHANNEL,
   BUSY_CHANNEL,
   HANDOFF_PENDING_CHANNEL,
@@ -22,11 +21,10 @@ export {
   parseHandoffPending,
   parseHeldResults,
   parseLimits,
-  parseTotals,
+  parseSessionCost,
   parseUsageReport,
-  type SpendingTotals,
-  sessionSpend,
-  TOTALS_CHANNEL,
+  SESSION_COST_CHANNEL,
+  type SessionCost,
   trackBusy,
   USAGE_CHANNEL,
   type UsageReport,

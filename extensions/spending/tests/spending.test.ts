@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseTotals, TOTALS_CHANNEL, USAGE_CHANNEL } from "../../../platform/shared/index.ts";
+import { parseSessionCost, SESSION_COST_CHANNEL, USAGE_CHANNEL } from "../../../platform/shared/index.ts";
 import {
   createFakeAgentRuntime,
   createFakeHost,
@@ -33,9 +33,10 @@ const setup = (subscription = false) => {
 
   const usageEntries = () => host.entries.filter((entry) => entry.customType === USAGE_ENTRY);
 
-  const lastTotals = () => host.published.filter((entry) => entry.channel === TOTALS_CHANNEL).at(-1)?.data;
+  const lastCost = () =>
+    host.published.filter((entry) => entry.channel === SESSION_COST_CHANNEL).at(-1)?.data;
 
-  return { host, report, usageEntries, lastTotals };
+  return { host, report, usageEntries, lastCost };
 };
 
 describe("spending", () => {
@@ -241,41 +242,44 @@ describe("spending", () => {
     expect(resumed.statuses.get(STATUS_KEY)).toBe("main $0.00 · agents $0.60 · total $0.60");
   });
 
-  it("publishes the totals with chargeable tokens on every refresh", () => {
-    const { host, report, lastTotals } = setup();
+  it("publishes the session cost with chargeable tokens on every refresh", () => {
+    const { host, report, lastCost } = setup();
 
-    expect(lastTotals()).toEqual({ main: { cost: 0, tokens: 0 }, sources: [], subscription: false });
+    expect(lastCost()).toEqual({ total: { cost: 0, tokens: 0 }, parts: [], subscription: false });
 
     host.usage = usageTotals(1, 1000);
     report("agents", "a1", 0.5);
 
-    expect(lastTotals()).toEqual({
-      main: { cost: 1, tokens: 3000 },
-      sources: [{ source: "agents", cost: 0.5, tokens: 300 }],
+    expect(lastCost()).toEqual({
+      total: { cost: 1.5, tokens: 3300 },
+      parts: [
+        { label: "main", cost: 1, tokens: 3000 },
+        { label: "agents", cost: 0.5, tokens: 300 },
+      ],
       subscription: false,
     });
-    expect(parseTotals(lastTotals())).toEqual(lastTotals());
+    expect(parseSessionCost(lastCost())).toEqual(lastCost());
   });
 
   it("publishes the totals on turn end", () => {
-    const { host, lastTotals } = setup();
-    const published = () => host.published.filter((entry) => entry.channel === TOTALS_CHANNEL).length;
+    const { host, lastCost } = setup();
+    const published = () => host.published.filter((entry) => entry.channel === SESSION_COST_CHANNEL).length;
 
     host.usage = usageTotals(2);
     host.turnEnd({ tokens: 1, window: 2 });
 
     expect(published()).toBe(2);
-    expect(lastTotals()).toEqual({ main: { cost: 2, tokens: 300 }, sources: [], subscription: false });
+    expect(lastCost()).toEqual({ total: { cost: 2, tokens: 300 }, parts: [], subscription: false });
   });
 
   it("marks subscription sessions in the published totals", () => {
-    const { lastTotals } = setup(true);
+    const { lastCost } = setup(true);
 
-    expect(lastTotals()).toEqual({ main: { cost: 0, tokens: 0 }, sources: [], subscription: true });
+    expect(lastCost()).toEqual({ total: { cost: 0, tokens: 0 }, parts: [], subscription: true });
   });
 
   it("counts cache writes and ignores pi's own token total", () => {
-    const { host, lastTotals } = setup();
+    const { host, lastCost } = setup();
 
     host.usage = {
       input: 10,
@@ -287,7 +291,7 @@ describe("spending", () => {
     };
     host.settle();
 
-    expect(lastTotals()).toEqual({ main: { cost: 0.5, tokens: 100 }, sources: [], subscription: false });
+    expect(lastCost()).toEqual({ total: { cost: 0.5, tokens: 100 }, parts: [], subscription: false });
   });
 
   it("keeps the main tokens across a handoff switch", () => {
@@ -296,7 +300,8 @@ describe("spending", () => {
       usage: usageTotals(1, 1000),
     };
     const next = createFakeHost();
-    const lastTotals = () => next.published.filter((entry) => entry.channel === TOTALS_CHANNEL).at(-1)?.data;
+    const lastCost = () =>
+      next.published.filter((entry) => entry.channel === SESSION_COST_CHANNEL).at(-1)?.data;
 
     next.files.set("/sessions/previous.jsonl", previous);
     bootSpending(next);
@@ -304,7 +309,7 @@ describe("spending", () => {
     next.usage = usageTotals(0.25, 100);
     next.settle();
 
-    expect(lastTotals()).toEqual({ main: { cost: 1.25, tokens: 3800 }, sources: [], subscription: false });
+    expect(lastCost()).toEqual({ total: { cost: 1.25, tokens: 3800 }, parts: [], subscription: false });
   });
 
   it("persists a report that arrives while the main session is idle at once", () => {
@@ -385,6 +390,8 @@ describe("spending", () => {
     host.start();
 
     expect(host.statuses.get(STATUS_KEY)).toBe("main $1.00 · agents $0.20 · total $1.20");
-    expect(host.published.at(-1)?.data).toMatchObject({ main: { cost: 1, tokens: 300 } });
+    expect(host.published.at(-1)?.data).toMatchObject({
+      parts: [{ label: "main", cost: 1, tokens: 300 }, {}],
+    });
   });
 });

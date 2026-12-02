@@ -22,6 +22,7 @@ The channel names and payload parsers live in `channels/host-channels.ts`. Two l
 - `pi:background-work` `{ source, count }`: results that will reach the main session on their own and that it has not answered yet (subagents counts background batches until the model starts the reply after their wake). A consumer keeps the last count per source and treats the session as settled only when every count is 0. A source drops a unit no later than the start of the reply that answers it, so a count read at that reply's end is current.
 - `pi:handoff-pending` and `pi:held-results`: while session-limits has a handoff pending, subagents holds its results back instead of starting a run and publishes them as one text, which session-limits carries into the new session's seed.
 - `pi:usage`: a source reports what it spent on the session's behalf. `source` is a display label; reports are cumulative per `(source, id)`, and the latest one that is ahead wins.
+- `pi:session-cost`: the session's cost for display. The total includes every part, so a consumer draws it without adding anything up.
 - `pi:awaiting-input`: a source waiting for the user outside pi's own dialogs (see notifications).
 - `channels/status-keys.ts` holds status-key roles, never concrete keys: `hint:` statuses go to the footer's hint row and `mirror:` statuses mirror a figure the footer draws itself, so it hides them.
 

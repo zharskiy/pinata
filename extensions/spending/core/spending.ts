@@ -1,6 +1,6 @@
 import { basename } from "node:path";
 import type { Host, UsageTotals } from "../../../platform/pi-adapter/index.ts";
-import { isFiniteNumber, parseUsageReport, type SpendingTotals } from "../../../platform/shared/index.ts";
+import { isFiniteNumber, parseUsageReport, type SessionCost } from "../../../platform/shared/index.ts";
 import { CONTINUATION_MARKER, createLedger, USAGE_ENTRY } from "./ledger.ts";
 
 export const NAMESPACE = "pi-spending";
@@ -9,7 +9,16 @@ const MAIN_OFFSET_ENTRY = `${NAMESPACE}:main-offset`;
 
 const MAIN_TOKENS_OFFSET_ENTRY = `${NAMESPACE}:main-tokens-offset`;
 
+const MAIN_LABEL = "main";
+
 const chargeable = (usage: UsageTotals) => usage.input + usage.output + usage.cacheRead + usage.cacheWrite;
+
+type Spend = SessionCost["total"];
+
+const sessionSpend = (spends: readonly Spend[]): Spend => ({
+  cost: spends.reduce((sum, spend) => sum + spend.cost, 0),
+  tokens: spends.reduce((sum, spend) => sum + spend.tokens, 0),
+});
 
 export const createSpending = (host: Host) => {
   let costOffset = 0;
@@ -87,17 +96,25 @@ export const createSpending = (host: Host) => {
     return true;
   };
 
-  const totals = (): SpendingTotals => {
+  const sessionCost = (): SessionCost => {
     const own = host.sessionUsage();
+    const main = {
+      label: MAIN_LABEL,
+      cost: costOffset + own.cost.total,
+      tokens: tokensOffset + chargeable(own),
+    };
+    const sources = ledger
+      .totals()
+      .map(({ source, usage }) => ({ label: source, cost: usage.cost.total, tokens: chargeable(usage) }));
+
+    const parts = [main, ...sources];
 
     return {
-      main: { cost: costOffset + own.cost.total, tokens: tokensOffset + chargeable(own) },
-      sources: ledger
-        .totals()
-        .map(({ source, usage }) => ({ source, cost: usage.cost.total, tokens: chargeable(usage) })),
+      total: sessionSpend(parts),
+      parts: sources.some((source) => source.cost > 0) ? parts : [],
       subscription: host.session().subscription,
     };
   };
 
-  return { restore, record, totals, persist: ledger.persist };
+  return { restore, record, sessionCost, persist: ledger.persist };
 };

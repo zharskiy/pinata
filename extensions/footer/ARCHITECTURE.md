@@ -4,7 +4,7 @@ Replaces pi's footer with a status block below the editor. Entry: `api/plugin.ts
 
 ## Invariants
 
-- Cost and tokens come only from spending's `spending:totals` payload, summed with `sessionSpend` and `agentsSpend` from `platform/shared`, so the footer's total always equals spending's. The money segments stay hidden until spending publishes.
+- Cost and tokens come only from the `pi:session-cost` payload, drawn as published: the footer adds nothing up, so its total always equals the publisher's, and the split shows the payload's own labels. The money segments stay hidden until a publisher speaks.
 - The footer has no threshold policy of its own. The context base and tone come from session-limits' published settings through the shared `mainLimit` and `limitLevel`, the same evaluator session-limits decides with, so the two never disagree. Without that payload the base is the model window and the figure is untoned.
 - The footer knows only two status key prefixes, never another extension's key: `hint:` statuses join the hint row and `mirror:` statuses are left out because they repeat a figure the footer draws itself.
 - A render reads only cheap live host values and the last channel payloads, because pi renders the footer often; the adapter memoises `context()` and `mainRequestUsage()`.
