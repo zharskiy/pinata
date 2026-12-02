@@ -538,6 +538,36 @@ describe("colima images", () => {
     expect(engine.images.get("pinata:dev")?.Id).toBe(built.id);
   });
 
+  it("archives the build context without extended attributes", async () => {
+    const engine = await startEngine();
+    const context = await temporaryDir();
+    const processRunner = createProcessRunner();
+    const tarCalls: string[][] = [];
+
+    await writeFile(join(context, "Dockerfile"), "FROM scratch\n");
+
+    const backend = createColimaBackend({
+      home: "/nonexistent",
+      stateDir: "/nonexistent",
+      socketPath: engine.socketPath,
+      runner: {
+        ...processRunner,
+        run: (file, args, options) => {
+          if (file === "tar") {
+            tarCalls.push(args);
+          }
+
+          return processRunner.run(file, args, options);
+        },
+      },
+    });
+
+    await backend.buildImage(context, "pinata:plain");
+
+    expect(tarCalls).toHaveLength(1);
+    expect(tarCalls[0]).toContain("--no-xattrs");
+  });
+
   const failingBuild = async (output: string[], error: string) => {
     const engine = await startEngine({ failBuild: { output, error } });
     const context = await temporaryDir();
