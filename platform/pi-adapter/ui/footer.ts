@@ -14,7 +14,7 @@ import { drawNoticesIn, noticeLines, syncNotices } from "./notices.ts";
 import { themeLike } from "./theme-bridge.ts";
 import type { HostState } from "./tui-context.ts";
 
-export const FOOTER_WIDGET_KEY = "pi-footer";
+export const FOOTER_WIDGET_KEY = "pi-adapter:footer";
 
 export const createFooterSetter = (tuiCtx: () => ExtensionContext | undefined): WidgetUi["setFooter"] => {
   let footerTui: TUI | undefined;
