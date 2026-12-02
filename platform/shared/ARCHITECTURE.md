@@ -1,6 +1,6 @@
 # shared architecture
 
-Pi-free, theme-free, host-free helpers that more than one extension, or an extension's `core/`, needs: the plugin contract, settings files, `<cwd>/.pi/`, the handoff format, the agent-run layout, the cross-extension channels and plain text helpers. `index.ts` is the only import surface.
+Pi-free, theme-free, host-free helpers that more than one extension, or an extension's `core/`, needs: the plugin contract, settings files, `<cwd>/.pi/`, the handoff format, the cross-extension channels and plain text helpers. `index.ts` is the only import surface.
 
 ## Invariants
 
@@ -9,7 +9,7 @@ Pi-free, theme-free, host-free helpers that more than one extension, or an exten
 - `writeSettingsFile` and `ensureProjectSubdir` are the only ways to write under `<cwd>/.pi/`; nothing checks this mechanically, so never build a `.pi` path by hand to write to. When either creates `.pi/` it writes `.pi/.gitignore` with `*`, which keeps pinata's files out of the user's repository.
 - `.pi/.gitignore` is never written over, and an existing `.pi/` is left alone, so a user who deletes that file to track `.pi/` does not get it back. `ensureProjectSubdir` with `ignored` also gives the folder its own `.gitignore`, which keeps it out of git even under a tracked `.pi/` (worktrees use it).
 - Settings are the user file `<agentDir>/<file>` overridden key by key by `<cwd>/.pi/<file>`, and the project file is read only in a trusted project. `settingsPath` is the single choice between the two paths, shared by the reader, the writer, mcp-import and subagents. A setting that a committed project file must not set for everyone, such as prune's `days`, is read with the file scope `"user"`: the project file is then ignored and reported.
-- Formats that two extensions share live here because extensions never import each other's internals: the handoff document, prompt, tool and seam label (session-limits and subagents), and the agent-run layout and keep rule `runRules` (subagents writes runs). A run whose worktree cleanup is not `removed` must be kept. `common/session-prune/` keeps its own copy of the run and handoff layout, since `common/` may not import `platform/`; `test/session-prune.test.ts` pins the two copies equal.
+- Formats that two extensions share live here because extensions never import each other's internals: the handoff document, prompt, tool and seam label (session-limits and subagents). `common/session-prune/` keeps its own copy of the handoff layout, since `common/` may not import `platform/`; `test/session-prune.test.ts` pins the two copies equal.
 - `writeHandoffFile` recreates the folder and writes once more when the folder vanished between the two steps, because prune may clear an empty handoff folder from another process.
 - `formatDuration` and `formatPercent` return `""`, and `formatCost` returns `undefined`, for a value that is not a finite number, and every caller then leaves out that figure with its label, brackets or separator, so a missing figure never prints as `NaN` or a stray label.
 - `pinataSandbox` is the one reader of pinata's environment variables; prune, mcp-import and subagents take its result as a dependency so their tests pass their own.

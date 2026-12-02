@@ -4,8 +4,8 @@ import type {
   CustomMessage,
   RoutedMessage,
 } from "../../../../platform/pi-adapter/index.ts";
-import type { RunCleanup } from "../../../../platform/shared/index.ts";
 import { AGENT_SCOPE_ALL, type AgentFrontmatter, type Grant } from "./agent-schema.ts";
+import type { RunCleanup } from "./paths.ts";
 
 export const MAIN_CALLER = "main";
 
