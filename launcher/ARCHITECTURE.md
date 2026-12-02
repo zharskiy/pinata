@@ -110,6 +110,7 @@ The Dockerfile is ordered for the engine's layer cache, from what changes least 
 - Pinata's CA comes after the pi install, because a new install draws a new CA and pi need not be downloaded again for it.
 - `trust-jdk.sh` is copied before the user's `image.dockerfile` lines, so they can call it.
 - A parent proxy with credentials is never passed to the build, since build arguments would bake them into the image; a build still succeeds while the steps it reaches are cached, since those need no network. A loopback parent proxy host is rewritten to `host.lima.internal`.
+- The build context is archived with `--no-xattrs`: macOS can tag new files with `com.apple.provenance`, bsdtar archives attributes by default, and the engine rejects them when unpacking.
 - `image.json` is written only after a build or reuse succeeds, so a failed build keeps the last image current.
 
 ### Agent files sync

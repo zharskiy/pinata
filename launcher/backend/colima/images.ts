@@ -125,7 +125,7 @@ export const createImageOperations = (client: EngineClient, runner: CommandRunne
   };
 
   const archiveContext = async (contextDir: string, tarPath: string) => {
-    const result = await runner.run("tar", ["-c", "-f", tarPath, "-C", contextDir, "."], {
+    const result = await runner.run("tar", ["-c", "--no-xattrs", "-f", tarPath, "-C", contextDir, "."], {
       env: { COPYFILE_DISABLE: "1" },
     });
 
