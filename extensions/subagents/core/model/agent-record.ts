@@ -1,3 +1,4 @@
+import type { RunCleanup } from "../../../../common/session-prune/index.ts";
 import type {
   AnyToolSpec,
   ContextSnapshot,
@@ -5,7 +6,6 @@ import type {
   RoutedMessage,
 } from "../../../../platform/pi-adapter/index.ts";
 import { AGENT_SCOPE_ALL, type AgentFrontmatter, type Grant } from "./agent-schema.ts";
-import type { RunCleanup } from "./paths.ts";
 
 export const MAIN_CALLER = "main";
 

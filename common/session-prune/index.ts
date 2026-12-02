@@ -1,6 +1,15 @@
 export { clearLaunchMarkers, type Side } from "./folder-markers.ts";
 export { claimMarkers, pidAlive, readLive, releaseMarkers } from "./live-markers.ts";
-export { fallbackStemsRoot, handoffRoot, RUN_MANIFEST, runRules, runsDir, sessionStem } from "./paths.ts";
+export {
+  fallbackStemsRoot,
+  handoffRoot,
+  RUN_MANIFEST,
+  type RunCleanup,
+  type RunManifest,
+  runRules,
+  runsDir,
+  sessionStem,
+} from "./paths.ts";
 export { planIntervals, pruneConfirmed, sweep } from "./prune.ts";
 export {
   DAYS,
