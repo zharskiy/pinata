@@ -5,14 +5,12 @@
 
 ### Features
 
-* **subagents:** run the implementer on the other leads' model ([1f13f74](https://github.com/zharskiy/pinata/commit/1f13f74a8c23edcac643035bd038bd123abc4257))
-* **subagents:** run the implementer on the other leads' model ([846753d](https://github.com/zharskiy/pinata/commit/846753d81d3c32bdc6d011102993bde99db446a4))
+* **subagents:** The shipped `implementer` agent now runs on the same model as `reviewer`, `planner` and `general`, at medium thinking ([846753d](https://github.com/zharskiy/pinata/commit/846753d81d3c32bdc6d011102993bde99db446a4))
 
 
 ### Bug Fixes
 
-* **launcher:** keep extended attributes out of the image build context ([b17a5eb](https://github.com/zharskiy/pinata/commit/b17a5eba28e35829d30346e16ffb6003a1007e26))
-* **launcher:** keep extended attributes out of the image build context ([a6fadf2](https://github.com/zharskiy/pinata/commit/a6fadf2bf17a7491cda57695c7940f97ab9cacdc))
+* **launcher:** The one-time sandbox image build no longer fails on some Macs with `lsetxattr /extra-ca: … operation not supported` ([a6fadf2](https://github.com/zharskiy/pinata/commit/a6fadf2bf17a7491cda57695c7940f97ab9cacdc))
 
 ## [1.5.0](https://github.com/zharskiy/pinata/compare/v1.4.0...v1.5.0) (2026-12-01)
 
