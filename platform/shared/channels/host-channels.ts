@@ -7,7 +7,7 @@ export const BUSY_CHANNEL = "pi:busy";
 
 export const BACKGROUND_WORK_CHANNEL = "pi:background-work";
 
-export const USAGE_CHANNEL = "spending:usage";
+export const USAGE_CHANNEL = "pi:usage";
 
 export const AWAITING_INPUT_CHANNEL = "pi:awaiting-input";
 
