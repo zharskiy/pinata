@@ -521,3 +521,93 @@ describe("architecture", () => {
     expect(offenders).toEqual([]);
   });
 });
+
+const DOCS = ["README.md", "ARCHITECTURE.md"];
+const COMMON_WORDS = ["context"];
+
+const NAME_ALLOWLIST = [
+  {
+    file: "extensions/subagents/core/agent-setup/autosetup.ts",
+    name: "questionnaire",
+    reason: "the questionnaire tool's name, one of the terms that mark an agent file as interactive",
+  },
+];
+
+const folderNames = () => extensionDirs().map((dir) => basename(dir));
+
+const namePatterns = (name: string) => [
+  new RegExp(`pi-${name}(?![a-z-])`),
+  new RegExp(`["'\`]${name}:`),
+  new RegExp(`\\}${name}`),
+  ...(COMMON_WORDS.includes(name) ? [] : [new RegExp(`(["'\`])${name}\\1`)]),
+];
+
+const shippedFiles = (dir: string): string[] =>
+  entriesOf(dir).flatMap((path) => {
+    if (exists(path)) {
+      return basename(path) === "tests" ? [] : shippedFiles(path);
+    }
+
+    return DOCS.includes(basename(path)) ? [] : [path];
+  });
+
+const nameHits = (files: string[], names: string[]) =>
+  files.flatMap((file) => {
+    const lines = readFileSync(file, "utf8").split("\n");
+    const path = relative(ROOT, file).split(sep).join(posix.sep);
+
+    return names.flatMap((name) => {
+      const patterns = namePatterns(name);
+
+      return lines
+        .map((line, index) => ({ line, at: index + 1 }))
+        .filter(({ line }) => patterns.some((pattern) => pattern.test(line)))
+        .map(({ at }) => ({ file: path, at, name }));
+    });
+  });
+
+const unlisted = (hits: { file: string; at: number; name: string }[]) =>
+  hits
+    .filter((hit) => !NAME_ALLOWLIST.some((entry) => entry.file === hit.file && entry.name === hit.name))
+    .map((hit) => `${hit.file}:${hit.at} names ${hit.name}`);
+
+describe("extension independence", () => {
+  it("never lets an extension name another extension", () => {
+    const names = folderNames();
+
+    const hits = extensionDirs().flatMap((dir) =>
+      nameHits(
+        shippedFiles(dir),
+        names.filter((name) => name !== basename(dir)),
+      ),
+    );
+
+    expect(unlisted(hits)).toEqual([]);
+  });
+
+  it("keeps platform code free of extension names", () => {
+    const hits = nameHits(shippedFiles(PLATFORM), folderNames());
+
+    const channels = sourceFiles(join(PLATFORM, "shared", "channels")).flatMap((file) =>
+      [...readFileSync(file, "utf8").matchAll(/export const \w+_CHANNEL = "([^"]*)"/g)].map(
+        (match) => match[1],
+      ),
+    );
+
+    expect(hits.map((hit) => `${hit.file}:${hit.at} names ${hit.name}`)).toEqual([]);
+    expect(channels.length).toBeGreaterThan(0);
+    expect(channels.filter((channel) => !channel.startsWith("pi:"))).toEqual([]);
+  });
+
+  it("names every extension pi-<folder>", async () => {
+    const namespaces = await Promise.all(
+      extensionDirs().map(async (dir) => {
+        const entry = await import(join(dir, "index.ts"));
+
+        return [basename(dir), entry.default.options.namespace];
+      }),
+    );
+
+    expect(namespaces.filter(([name, namespace]) => namespace !== `pi-${name}`)).toEqual([]);
+  });
+});
