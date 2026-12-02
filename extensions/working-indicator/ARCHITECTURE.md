@@ -1,9 +1,17 @@
 # working-indicator architecture
 
-- `index.ts` re-exports the default of `api/extension.ts`, which calls `createManagedExtension` with the namespace `pi-working-indicator` and one plugin, `workingIndicatorPlugin` (`api/plugin.ts`). The plugin's `enable` registers the host handlers and returns nothing to undo: it ends without a `return`, which the manager reads as no teardown; the tick stops in its own shutdown handler. No settings, no bus, no services.
-- Active only in `tui` mode. The spinner is pi's own braille spinner; the extension never replaces it (the contract has no call to), so pi keeps colouring its frames with the editor's border colour (thinking level, bash mode).
-- The clock counts the current prompt (one agent run), not a turn. The first `Host.onAgentStart` of a run (skipped outside `tui`, so no interval runs in other modes) records the start (`startRun`, `core/indicator-state.ts`) and reads pi's `app.interrupt` key once through `HostUi.keyText`; repeated `agent_start`s inside the run (retry, compaction, continuation) are ignored. An unref'd interval rewrites `HostUi.setWorkingMessage` every `TICK_MS` (1 s), even while the row is hidden and only when the text changed, as `<verb> · <elapsed> (<key> to interrupt)` (`workingText` and `interruptHint`, which takes the `(key to interrupt)` text from ui-kit's `keyHintText`, `ui/indicator-text.ts`): the time from 1 s on in `formatDuration`'s format (`12s`, `1m 5s`), the hint dim.
-- The verb comes from `VERBS` (`ui/indicator-text.ts`): `pickVerb` picks one at random when a run starts and the one-second tick picks another every `VERB_MS` (8 s, `rotateVerb`), so the verb stays put between rotations and through every phase; the message is the bare verb (`Pondering`), since pi's spinner already animates before it. The message names no tool; the transcript's tool rows do. pi cuts the line on a narrow terminal. `workingText` leaves out the elapsed time and its ` · ` when the duration formats as empty (not finite).
-- The row is drawn by pi inside the input's top rule (the composer's editor embeds it), not in a separate line above the editor.
-- Visibility follows `Host.onPhase` (`isVisibleIn`): entering `writing` calls `HostUi.setWorkingVisible(false)`, and leaving it calls `setWorkingVisible(true)`; the tick kept the message current while hidden. pi re-shows the row at once while a run is active (`isStreaming`), so the row returns as soon as assistant text stops, in the same turn. Only transitions call pi, so a run without text never toggles it. `onPhase("idle")` (after the `onIdle` handlers of `agent_settled`) stops the interval, restores pi's visibility flag if it was hidden, and restores pi's default message. Shutdown stops the interval and clears the message; pi resets the flag itself on session switch and reload.
-- Only the main session drives it: phases come from the main session's pi events, child sessions run in their own `AgentSession` with no-op working UI, and the extension subscribes to no bus or channel. Nothing is persisted.
+Replaces pi's working message with a rotating verb, the elapsed time of the prompt and the interrupt hint. `index.ts` re-exports `api/extension.ts`; the wiring is `api/plugin.ts`.
+
+## Invariants
+
+- The clock counts one prompt (one agent run), not a turn: only the first `Host.onAgentStart` of a run starts it, and the retries, compactions and continuations inside the run are ignored. It stops at the `idle` phase.
+- The extension sets only pi's working message and its visibility, never the spinner, so pi keeps animating and colouring it with the editor's border colour.
+- Visibility is called only on phase transitions into and out of `writing`, so a run that writes no text never toggles it. The tick keeps the message current while it is hidden.
+- Only the main session drives it: child sessions run with a no-op working UI, and the extension listens to no channel.
+
+## Depends on
+
+- `setWorkingVisible(true)` re-shows pi's row at once only while pi is streaming, which is what makes the row return as soon as assistant text stops, in the same turn.
+- pi draws the working row inside the editor's top rule when the editor embeds the working status (see the composer), not on a line above the editor; on a narrow terminal pi cuts the line.
+- The interrupt key comes from pi's `app.interrupt` binding through `HostUi.keyText`, read once per run, so a rebound key shows correctly.
+- pi resets the working message and the visibility flag itself on reload and session switch (`resetExtensionUI`), so shutdown only stops the interval and clears the message.

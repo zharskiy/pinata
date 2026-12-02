@@ -59,7 +59,6 @@ const EXTENSION_ENTRIES = [
   "agents",
   "README.md",
   "ARCHITECTURE.md",
-  "STRUCTURE.md",
 ];
 const MAX_DEPTH = 3;
 const SOURCE_FILE = /\.(?:[cm]?[jt]s|[jt]sx)$/;

@@ -35,11 +35,14 @@ Keep the caret so users on a newer patch still install. `peerDependencies` stay 
 
 ## 3. Read the changelog, all of it between old and new
 
-The changelog ships with the package: `node_modules/@earendil-works/pi-coding-agent/CHANGELOG.md` (pi-ai and pi-tui have none; their changes are in the same file). Read every entry from the version above the old one down to the new one, not only the latest heading, because a skipped minor release has its own breaking changes. If the local file is missing or truncated, use `https://github.com/earendil-works/pi/blob/main/packages/coding-agent/CHANGELOG.md` and the releases page of `https://github.com/earendil-works/pi`.
+The changelog ships with the package: `node_modules/@earendil-works/pi-coding-agent/CHANGELOG.md` (pi-ai and pi-tui have none; their changes are in the same file).
+Read every entry from the version above the old one down to the new one, not only the latest heading, because a skipped minor release has its own breaking changes. If the local file is missing or truncated, use `https://github.com/earendil-works/pi/blob/main/packages/coding-agent/CHANGELOG.md` and the releases page of `https://github.com/earendil-works/pi`.
 
 Sort every entry into one of three buckets. Be generous with the first two: an entry that looks unrelated often renames something the adapter imports.
 
-- **May break us.** Anything under Changed, Removed, Deprecated or Breaking, plus any Fixed entry about behaviour the adapter relies on (session files, usage figures, keybindings, theme, tool rendering, extension lifecycle). Check it against what we actually import: the named imports in `platform/pi-adapter/**` and `test/framework/pi/**` (grep for each symbol the entry mentions, including inside multi-line `import {` blocks), and the pi commands and files the extensions use (settings, session directory, agent dir). New or changed CLI flags and subcommands belong here too: pinata runs only the command lines `launcher/cli/host-routes.ts` recognises with host pi and starts a sandbox for everything else, so a new command that starts no session silently costs a sandbox launch, and a changed one may no longer match.
+- **May break us.** Anything under Changed, Removed, Deprecated or Breaking, plus any Fixed entry about behaviour the adapter relies on (session files, usage figures, keybindings, theme, tool rendering, extension lifecycle).
+  Check it against what we actually import: the named imports in `platform/pi-adapter/**` and `test/framework/pi/**` (grep for each symbol the entry mentions, including inside multi-line `import {` blocks), and the pi commands and files the extensions use (settings, session directory, agent dir).
+  New or changed CLI flags and subcommands belong here too: pinata runs only the command lines `launcher/cli/host-routes.ts` recognises with host pi and starts a sandbox for everything else, so a new command that starts no session silently costs a sandbox launch, and a changed one may no longer match.
 - **May replace something we built.** New Features and Added entries that overlap with an extension's job. The list of extensions and what each does is in the root `README.md` and `ARCHITECTURE.md`; compare each new capability against that list, not against your memory of pi.
 - **Irrelevant.** Everything else. Name them in the report with one word so the user can see they were considered.
 
@@ -57,7 +60,7 @@ For each "may replace something we built" entry, decide one of:
 - **Adopt partially.** Pi covers the mechanism but not the behaviour (for example pi adds a primitive our extension already has a richer version of). Use pi's piece underneath and keep our layer on top. Say in the report which part stayed ours and why.
 - **Defer.** Adopting would change what the user sees, or pi's version is incomplete for our use. Record the entry, the reason and what pi would need to add, in the report. Deferring is a user decision when behaviour is at stake, so ask before dropping a reuse that would be a clear win otherwise.
 
-Reuse that touches `extensions/<name>/` code must come with that extension's `README.md`, `ARCHITECTURE.md` and `STRUCTURE.md` and the root `ARCHITECTURE.md` and `STRUCTURE.md` in the same diff; `test/docs-sync.test.ts` fails otherwise. Describe what changed structurally, such as "the X is now pi's Y, wrapped by the adapter".
+Docs change only where a fact they hold changes. A pi behaviour the adapter now relies on, or no longer needs to work around, goes in `platform/pi-adapter/ARCHITECTURE.md` under "Depends on", with the conformance test that pins it. An extension's docs change only when a non-derivable fact in them changes, such as "the X is now pi's Y, wrapped by the adapter" in its `ARCHITECTURE.md`; its README only if what the user sees changed, which an upgrade must not do.
 
 ## 6. Update pi on this machine
 
@@ -69,9 +72,13 @@ Check how pi is installed before touching it:
 readlink "$(command -v pi)"; head -2 "$(command -v pi)"; cat ~/.pi/agent/install/managed-install.json 2>/dev/null
 ```
 
-`pi` on PATH may be pinata: `~/.local/bin/pi` a wrapper that execs `launcher/bin/pi-dev.js` of a checkout, or a link to `launcher/bin/pi.js` of the npm package. Then `readlink` says nothing about pi; the real managed install is `~/.pi/agent/install/` (`current-version`, `releases/`) with its own entrypoint `~/.pi/agent/bin/pi`, and without one the host pi is the npm global install at `$(npm root -g)/@earendil-works/pi-coding-agent` with its link `$(npm prefix -g)/bin/pi`, which pinata's `PATH` entry shadows.
+`pi` on PATH may be pinata: `~/.local/bin/pi` a wrapper that execs `launcher/bin/pi-dev.js` of a checkout, or a link to `launcher/bin/pi.js` of the npm package.
+Then `readlink` says nothing about pi; the real managed install is `~/.pi/agent/install/` (`current-version`, `releases/`) with its own entrypoint `~/.pi/agent/bin/pi`, and without one the host pi is the npm global install at `$(npm root -g)/@earendil-works/pi-coding-agent` with its link `$(npm prefix -g)/bin/pi`, which pinata's `PATH` entry shadows.
 
-A managed install (`managed-install.json` present) updates itself with `pi update` (which is `pi update --self`; `--force` reinstalls when already current). Through pinata a bare `pi update` runs the host pi's own update on the host, and the sandbox image follows that version at the next launch, which rebuilds it for a few minutes. An npm global install uses `npm install -g --ignore-scripts @earendil-works/pi-coding-agent@<v>` (pinata runs it as the host pi when there is no managed install, and its image follows it too); a Nix install is the user's to update, say so. Afterwards `pi --version` must print the new version. Then start the real binary once in this repo and quit, so that extension load errors against it are seen rather than assumed: `~/.pi/agent/bin/pi` (or `"$(npm prefix -g)/bin/pi"` for an npm global install, or `pi` when it is not pinata), since `pi` through pinata starts a sandbox instead.
+A managed install (`managed-install.json` present) updates itself with `pi update` (which is `pi update --self`; `--force` reinstalls when already current). Through pinata a bare `pi update` runs the host pi's own update on the host, and the sandbox image follows that version at the next launch, which rebuilds it for a few minutes.
+An npm global install uses `npm install -g --ignore-scripts @earendil-works/pi-coding-agent@<v>` (pinata runs it as the host pi when there is no managed install, and its image follows it too); a Nix install is the user's to update, say so.
+
+Afterwards `pi --version` must print the new version. Then start the real binary once in this repo and quit, so that extension load errors against it are seen rather than assumed: `~/.pi/agent/bin/pi` (or `"$(npm prefix -g)/bin/pi"` for an npm global install, or `pi` when it is not pinata), since `pi` through pinata starts a sandbox instead.
 
 ## 7. Verify and hand over
 

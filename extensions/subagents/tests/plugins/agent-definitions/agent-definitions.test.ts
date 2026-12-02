@@ -655,15 +655,14 @@ describe("definition loading", () => {
       });
   });
 
-  it("documents the frontmatter schema in the ARCHITECTURE.md table, row by row", () => {
-    const architecture = readFileSync(join(PACKAGE_ROOT, "ARCHITECTURE.md"), "utf8");
-    const table = architecture.slice(architecture.indexOf("| Field |")).split("\n\n")[0];
+  it("documents the frontmatter schema in the README.md table, row by row", () => {
+    const readme = readFileSync(join(PACKAGE_ROOT, "README.md"), "utf8");
+    const table = readme.slice(readme.indexOf("| Field |")).split("\n\n")[0];
 
-    const rows = Array.from(table.matchAll(/^\| `(\w+)` \| (.*) \| (.*) \| (.*) \|$/gm), (match) => ({
+    const rows = Array.from(table.matchAll(/^\| `(\w+)` \| (.*) \| (.*) \|$/gm), (match) => ({
       key: match[1],
-      type: match[2],
-      required: match[3],
-      meaning: match[4],
+      required: match[2],
+      meaning: match[3],
     }));
 
     expect(rows.map((row) => row.key)).toEqual(FRONTMATTER_FIELDS.map((spec) => spec.key));
@@ -672,7 +671,7 @@ describe("definition loading", () => {
       const row = rows[index];
 
       expect(row.required === "required").toBe(spec.required);
-      expect(row.type.includes("`all`")).toBe(spec.kind === "list");
+      expect(row.meaning.includes("`all`")).toBe(spec.kind === "list");
       expect(spec.allMeaning === undefined || row.meaning.includes(`\`all\`: ${spec.allMeaning}`)).toBe(true);
     });
   });

@@ -4,13 +4,15 @@
 
 **Switches the output style of the main session with one command.**
 
-Part of [pinata](../../README.md) · [Quick start](#quick-start) · [Development](#development) · [Contributing](#contributing)
+Part of [pinata](../../README.md) · [Quick start](#quick-start) · [Settings](#settings) · [Development](#development)
 
 </div>
 
 ## Why
 
-This extension switches the output style of the main session. Subagents are unaffected: they keep the prompt their agent file gives them. The shipped `concise` style is on by default. It asks for short, result-first replies in Simplified Technical English (ASD-STE100): short sentences, simple words, active voice, and no future-tense announcements of the next step. The engineering work stays as thorough as usual. The style is its own section of the system prompt, so pi's prompt and your own additions stay as they are. Your choice survives new sessions: it is saved in `~/.pi/agent/pi-style.json`, and a `.pi/pi-style.json` in a trusted project wins over it at session start.
+This extension switches the output style of the main session. Subagents are unaffected: they keep the prompt their agent file gives them. The shipped `concise` style is on by default.
+
+It asks for short, result-first replies in Simplified Technical English (ASD-STE100): short sentences, simple words, active voice, and no future-tense announcements of the next step. The engineering work stays as thorough as usual. The style is its own section of the system prompt, so pi's prompt and your own additions stay as they are.
 
 ## What it looks like
 
@@ -39,19 +41,20 @@ Pick a style in the interactive TUI:
 | Try | What you see |
 |---|---|
 | Start pi | The main session answers in `concise` style until you pick another. Subagents are unaffected. |
-| `/style` | The list of styles in place of the editor. |
+| `/style` | The list of styles in place of the editor. Outside the interactive TUI it names the current and the available styles. |
 | `/style normal` | The style is removed and pi's default replies return, in this and later sessions. |
 | `/style concise` | The short, result-first replies return from the next run, in this and later sessions. |
 
+A new style takes effect from the next run; a reply already running finishes in the old one.
+
+## Settings
+
+`<agent dir>/pi-style.json`, which `/style` writes for you. A `.pi/pi-style.json` in a trusted project wins over it at every session start; picking a style while one is set applies it until the next session start and warns.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `style` | `"concise"` | The style of the main session: a shipped style name or `"normal"` for none. An unknown name is reported and ignored. |
+
 ## Development
 
-```bash
-npm run test -- extensions/style   # this extension's unit tests
-npm run check                      # typecheck, biome, knip, unit tests
-```
-
-The full set of commands is in the root README's [Development](../../README.md#development) section; rules for coding agents are in [AGENTS.md](../../AGENTS.md).
-
-## Contributing
-
-Issues and pull requests at [github.com/zharskiy/pinata](https://github.com/zharskiy/pinata) are welcome. Before changing code, read [ARCHITECTURE.md](ARCHITECTURE.md) for how it works and [STRUCTURE.md](STRUCTURE.md) for where things are.
+Commands and contribution rules are in the root README's [Development](../../README.md#development) and [Contributing](../../README.md#contributing-and-licence) sections; how it works is in [ARCHITECTURE.md](ARCHITECTURE.md).

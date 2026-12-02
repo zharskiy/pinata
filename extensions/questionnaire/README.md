@@ -4,7 +4,7 @@
 
 **A `questionnaire` tool for the main session's model: a batch of multiple-choice questions in one inline form, your answers in one tool result.**
 
-Part of [pinata](../../README.md) · [Quick start](#quick-start) · [Development](#development) · [Contributing](#contributing)
+Part of [pinata](../../README.md) · [Quick start](#quick-start) · [Development](#development)
 
 </div>
 
@@ -41,19 +41,9 @@ The model opens the form; you answer it with the keyboard:
 | Pick an answer per question and submit | `✓ questionnaire · 2 questions` in the transcript, your answers under it. |
 | Press `Enter` on the Submit tab before every question is answered | Nothing: it submits only once all questions are answered. |
 | Pick `Type something.` | A text field for your own answer. `Enter` saves it. |
+| Several questions | `Tab` and arrow keys move between question tabs and a Submit tab; digits pick an option. |
 | Press `Esc` | `⊘ questionnaire · cancelled`. The model picks a sensible default or stops. |
 
 ## Development
 
-```bash
-npm run test -- extensions/questionnaire   # this extension's unit tests
-npm run check                              # typecheck, biome, knip, unit tests
-```
-
-The extension's name `pi-questionnaire` is written once, as `NAMESPACE` in `core/questionnaire.ts`, which is also the source of its waiting signal.
-
-The full set of commands is in the root README's [Development](../../README.md#development) section; rules for coding agents are in [AGENTS.md](../../AGENTS.md).
-
-## Contributing
-
-Issues and pull requests at [github.com/zharskiy/pinata](https://github.com/zharskiy/pinata) are welcome. Before changing code, read [ARCHITECTURE.md](ARCHITECTURE.md) for how it works and [STRUCTURE.md](STRUCTURE.md) for where things are.
+Commands and contribution rules are in the root README's [Development](../../README.md#development) and [Contributing](../../README.md#contributing-and-licence) sections; how it works is in [ARCHITECTURE.md](ARCHITECTURE.md).
