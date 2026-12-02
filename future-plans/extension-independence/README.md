@@ -1,137 +1,170 @@
 # Extension independence
 
-> Status: open, a refactoring plan for all sixteen extensions and the platform, research first. One of sixteen extensions checked; the platform audit done. Date: 2026-11-20, revised 2026-11-21 at `51f54c22`. Started on the `feat/retention` worktree at `c7e3f023`. It says what to look for, how, where shared knowledge should go, and in which order to move it. The direction is the owner's decision (section 1); the designs are not decided. Findings come from reading code; nobody ran pi to confirm them.
+> Status: plan decided, not started. Date: 2026-12-02, at `823a71c1`. All sixteen extensions and the platform were audited (section 10). Facts below were read from code at that commit; nothing was run in pi. Items marked "owner decides" need an answer before code is written.
 
 ## 1. The principle
 
-The owner's words: extensions ideally should know nothing about each other. It should be possible to enable and disable extensions individually. If some extensions are coupled, it is better to move common logic to the upper level. The extension manager is that common upper level.
+The owner's words: "extensions ideally should know nothing about each other… enable and disable extensions individually… move common logic to the upper level. The extension manager is that common upper level."
 
-Their rule for the platform, also in their words: "platform/shared must be having something purely shareable, not something specific to an extensions, reflect that in the plan. so we'll be refactoring the whole list of extensions".
+And for the platform: "platform/shared must be having something purely shareable, not something specific to an extensions, reflect that in the plan. so we'll be refactoring the whole list of extensions".
 
-How this plan reads the rule (interpretation, not the owner's words):
+The four rules this plan implements:
 
-- Code under `platform/` is generic. It names no extension and encodes no format, layout, setting, channel or rule that one extension owns.
-- Knowledge one extension owns lives in that extension, and others reach it through its `index.ts`.
-- This holds for all four platform layers, not only `platform/shared`, and for their docs.
-- A format that two extensions write, with no single owner (the handoff protocol), is not settled by the rule's words; see section 8, question 1.
+1. No extension imports or names another.
+2. Every cross-extension contract is named by capability, lives in `platform/shared`, names no extension and works with zero, one or many counterparts. Payloads describe themselves: labels and computed values travel in the data.
+3. Knowledge only one extension understands moves into that extension.
+4. Each extension alone starts, runs a session and shuts down. Tests enforce rules 1-3; rule 4 follows from them and is not booted per extension (section 6).
 
-Why it matters:
+Why: each extension is its own `pi.extensions` entry in `package.json`, so a user can turn any of them off; shared knowledge in the wrong place drifts silently.
 
-- Each extension is its own entry in `package.json` `pi.extensions` (`package.json:48-65`), so pi loads them one by one and a user can turn any of them off (pi's resource config, `pi config`, see `launcher/README.md:162`). An extension that silently relies on another breaks, or does the wrong thing, when the user does that.
-- Knowledge that two extensions share drifts. When the owner changes a format, the copy in the other extension keeps the old one and nothing fails until data is lost.
-- The layers already exist: `platform/pi-adapter` (pi knowledge), `platform/shared` (generic helpers), `platform/ui-kit` (generic widgets), `platform/extension-manager` (the plugin runtime every extension boots on). See the root `ARCHITECTURE.md:8-18`. None of them may import an extension (`biome.json:63`, `:187`, `:259`, `:331`).
+## 2. Verified facts the design rests on
 
-## 2. What counts as knowing about another extension
+- Channels in `platform/shared/channels/host-channels.ts`: six are already neutral (`pi:busy`, `pi:background-work`, `pi:awaiting-input`, `pi:handoff-pending`, `pi:held-results`, and the `hint:`/`mirror:` status prefixes in `platform/shared/channels/status-keys.ts`). Three name an owner: `spending:usage` (:10), `spending:totals` (:134), `session-limits:limits` (:178).
+- `spending:totals` carries `SpendingTotals {main, sources, subscription}`; the footer derives "agents" spend with `agentsSpend` and the total with `sessionSpend` (`extensions/footer/ui/render.ts:91-125`). The consumer does the producer's arithmetic.
+- `session-limits:limits` carries session-limits' raw settings (`Limits`, validated by `limitsSchema` from `platform/shared/handoff/handoff-limit.ts:4-10`). The footer recomputes the mark with `mainLimit` on every render (`extensions/footer/core/segments.ts:63-66`) and labels it with `WORKING_CONTEXT` (`extensions/footer/ui/render.ts:71`).
+- The context window changes when the model changes. The adapter's `onModelSelect` skips restores (`platform/pi-adapter/runtime/host.ts:539-551`) and session-limits reads the window only at turn end (`extensions/session-limits/core/limits.ts:569-574`). No hook fires on every window change.
+- Spending persists usage reports as `pi-spending:usage` entries and re-reads them with `parseUsageReport` (`extensions/spending/core/ledger.ts:59`). Stored entries carry `source: "agents"`. The usage payload shape and that label cannot change without a migration.
+- The handoff seed persists `{from: "agent", id, link}` in child session files (`extensions/subagents/core/run-agent/runner.ts:500-507`); `platform/ui-kit/handoff-rows.ts:26-33` renders it.
+- `platform/shared/agent-runs/agent-runs.ts` is subagents' run layout (`RUN_MANIFEST`, `RunManifest`, `RunCleanup`, `runsDir`, `sessionRunsDir`, `sessionStem`, `fallbackStemsRoot` with the literal `pi-subagents`). `common/session-prune/paths.ts` keeps its own copy; `test/session-prune.test.ts:22-58` pins the two together.
+- Session-limits frames held subagent results with `HELD_HEADING = "Batch results…"` (`extensions/session-limits/core/handoff.ts:21-24`): one producer's vocabulary inside the consumer.
+- `extensions/subagents/core/agent-setup/autosetup.ts:15` lists `"questionnaire"` among the words that mark a tool as user-asking.
+- The adapter names its footer widget `"pi-footer"` (`platform/pi-adapter/ui/footer.ts:17`), the footer extension's namespace. Nothing reads the key back.
+- A name scan of shipped extension files (tests and docs excluded) finds no other cross-name. Bare words collide: `"context"` is a diff kind, a receipt kind and a patch field, so a test cannot ban bare folder names.
+- Each extension's default export is a `ManagedExtension`; `test/framework/extension-harness.ts:48-58` boots one alone on a fake host.
 
-| Kind | Example | How to find it |
-|---|---|---|
-| A. Imports | `import … from "../../subagents/index.ts"` | grep, Biome already bans inner files |
-| B. On-disk layouts another extension owns | prune reading `<stem>/agents/<id>/manifest.json`, which subagents writes | folder and file names in path joins |
-| C. Names, strings, setting keys, record fields, constants copied instead of imported | the literal `"pi-subagents"`, a manifest field `worktree.cleanup` | grep for every other extension's namespace and key names |
-| D. Runtime assumptions that another extension is on | waiting for a bus message nobody sends when the sender is off; assuming a cleaner runs | read `api/plugin.ts`, every `subscribe`, `require`, `has` |
-| E. Reverse leaks into the platform | a `platform/` module that holds one extension's format, layout, setting or channel, or exists only for one extension; platform docs that name an extension | grep `platform/` for the extension's names; [platform-audit.md](platform-audit.md) |
+## 3. Decided design
 
-Pi's own formats (the session header, `parentSession`, the sessions folder) are not another extension's knowledge. Read them through the adapter. A format in `platform/shared` that one extension owns (for example `spending:totals`, `platform/shared/channels/host-channels.ts:134`) is no longer fine under the owner's rule: it is kind E, even when every reader imports it. A format with several writers and no owner waits on section 8, question 1.
+The platform keeps the hold protocol, the busy and background-work signals, the `hint:`/`mirror:` status roles and the handoff library. Only extension vocabulary inside them goes. Contracts are channels with a parse function beside them, as today.
 
-## 3. Phases
+Rejected, with reasons:
 
-1. **Research per extension.** Sections 4 and 5, one `findings/<x>.md` per extension. Prune is done.
-2. **Platform audit.** [platform-audit.md](platform-audit.md): every module of the four layers rated PURE, SHARED FORMAT, ONE EXTENSION'S or MIXED, with owner and destination. Done for code; the docs mentions are counted, not listed.
-3. **Contract and composition level.** Decide how an owner publishes knowledge (through its `index.ts`, from `api/`), where generic contracts live (types only, in the platform), and whether a composition root above the extensions is wanted. Needs the owner's answers to section 7.
-4. **Move knowledge back, extension by extension.** One PR per owner, moving its ONE EXTENSION'S modules out of `platform/` (the destinations column of [platform-audit.md](platform-audit.md)) and wiring its readers through `api/`. Order by harm: agent runs first (it can lose data, `findings/prune.md` row 1), then spending's and session-limits' channels, footer's status prefixes, the `ui-kit` limit figures, the `pi-footer` key in the adapter, then platform docs.
-5. **Enforcement tests.** Proposed in section 9; none is written yet.
+- Owners publish their contracts through `index.ts`: makes the consumer import the producer, which breaks rule 1 and disabling.
+- A composition root above the extensions: one place knowing everybody loses per-extension disabling and contradicts the manager being the upper level.
+- A footprint declaration (each extension declaring channels, files, statuses): a mechanism the manager would have to enforce, for problems the tests in section 6 already catch.
+- Publishing absolute token marks for the context budget: needs a republish on every window change, which no hook provides, so the footer would lag after a model switch.
 
-## 4. Method, per extension
+Mechanisms I was tempted to add and did not: a footer-segment channel; a status-role API in the adapter; an adapter window-change hook; "interactive" metadata on tools; widget ordering; a last-value replay bus; a legacy reader for the seed.
 
-Run these from the repository root. Replace `<x>` with the extension's folder name. Use plain `grep`; if a shell hook shortens output, run it raw.
+## 4. Changes, relation by relation
 
-1. List the extensions: `ls extensions` and the `pi.extensions` list in `package.json`. Note every other extension's namespace: `grep -rn 'NAMESPACE =\|namespace:' extensions/*/api extensions/*/core --include='*.ts'`.
-2. Imports (kind A): `grep -rn 'from "' extensions/<x> --include='*.ts' | grep -v /tests/ | grep -v '"node:'`. Anything under `extensions/` other than `<x>` is a finding.
-3. Strings (kind C): for each other extension `<y>`, grep `<x>` for its namespace (`pi-<y>`), its folder name, its setting keys (from `extensions/<y>/core/settings.ts` or its `api/extension.ts`), its custom entry types (`<namespace>:<kind>`) and its status keys: `grep -rn -i -E 'pi-<y>|<y>|<key1>|<key2>' extensions/<x> --include='*.ts' --include='*.md'`. Also grep for generic words that hint at another extension's data: `agents`, `manifest`, `handoff`, `worktree`, `branch`, `subagent`, `limit`, `spending`, `usage`, `footer`, `hint:`, `mirror:`.
-4. On-disk layouts (kind B): `grep -n -E 'join\(|readdir|opendir|readFile|lstat|rm\(|unlink|writeFile' -r extensions/<x> --include='*.ts' | grep -v /tests/`. For every path it builds, find who writes that path (grep the path parts across `extensions/` and `platform/`). The writer is the owner.
-5. For every finding, open the owner's definition and note `file:line`. Check whether the owner exports it through `platform/shared/index.ts`, `platform/pi-adapter/index.ts` or its own `index.ts`.
-6. Runtime (kind D): read `extensions/<x>/api/plugin.ts` (or `api/plugins/*.ts`). For every `host.subscribe`, `host.publish`, `services.require`, `has`, every custom entry type it reads and every file it reads that it did not write, answer: what happens when the other side is disabled? Then the other way: grep every other extension for `<x>`'s names, to see whether one relies on `<x>` being on.
-7. Reverse leaks (kind E): `grep -rn -i '<x>' platform --include='*.ts' --include='*.md'`. For a feature branch, also `git diff origin/main...HEAD --stat -- . ':!extensions/<x>'` and read each hunk.
-8. Platform ownership: what in `platform/` exists only for this extension, and what of this extension's knowledge sits in `platform/`? Start from the rows of [platform-audit.md](platform-audit.md) that name `<x>` as a user or owner. For each, list who reads it and from which layer (`api/`, `core/`, `ui/`): a reader's `core/` and `ui/` cannot import `<x>` (`biome.json:567-569`), so the move needs a value passed down from `api/`.
-9. Existing checks: `biome.json` (`noRestrictedImports` per folder) and `test/architecture.test.ts` cover imports only. Note anything the extension does that they would not catch.
-10. Write `findings/<x>.md` in the format of section 6 and tick the checklist below.
+### Subagents to spending: usage
 
-Do not run the extension against real data. Reading `~/.pi/agent` or the temp dir is not needed for this check.
+- `spending:usage` becomes `pi:usage`. The constant keeps its name `USAGE_CHANNEL`; the payload `UsageReport {source, id, usage}` and `parseUsageReport` stay byte for byte, because spending persists them.
+- The contract text in `platform/shared/channels/host-channels.ts` says: `source` is a display label; reports are cumulative per `(source, id)`; the latest one that is ahead wins.
+- Producer `extensions/subagents/api/plugins/usage-report.ts:9` keeps `source: "agents"`. Consumer `extensions/spending/api/plugin.ts:27` is unchanged apart from the value.
 
-## 5. Checklist
+### Spending to footer: session cost
 
-| Item | Status | Findings |
-|---|---|---|
-| platform audit | code checked 2026-11-21 | [platform-audit.md](platform-audit.md) |
-| command-aliases | unchecked | |
-| composer | unchecked | |
-| context | unchecked | |
-| footer | unchecked | |
-| mcp-import | unchecked | |
-| model-default | unchecked | |
-| notifications | unchecked | |
-| prune | checked 2026-11-20, trimmed 2026-12-01; its sweep engine is now `common/session-prune/` | [findings/prune.md](findings/prune.md) |
-| questionnaire | unchecked | |
-| session-limits | unchecked | |
-| spending | unchecked | |
-| style | unchecked | |
-| subagents | unchecked | |
-| transcript | unchecked | |
-| update-notice | unchecked | |
-| working-indicator | unchecked | |
+- `spending:totals` becomes `pi:session-cost` (`SESSION_COST_CHANNEL`), payload `SessionCost = { total: Spend; parts: { label: string; cost: number; tokens: number }[]; subscription: boolean }`, parsed by `parseSessionCost`. `Spend` stays.
+- `parts` is empty unless some source has cost above zero; otherwise it is `[{label: "main", …main}, …one per source]`. The total includes every part.
+- Removed from the platform: `SpendingTotals`, `agentsSpend`, `parseTotals`, `TOTALS_CHANNEL`. `sessionSpend` moves into `extensions/spending/core/spending.ts`, which builds `SessionCost` at :90-100.
+- Producer `extensions/spending/api/plugin.ts:24` publishes `SessionCost`. `extensions/spending/ui/footer-text.ts` renders from the same parts.
+- Consumer: `extensions/footer/api/plugin.ts:24` watches `SESSION_COST_CHANNEL` with `parseSessionCost`; `FooterState.totals` (`extensions/footer/core/segments.ts:20`) becomes `cost: SessionCost | undefined`.
+- Display unchanged: `extensions/footer/ui/render.ts` takes tokens from `total.tokens` and the total from `total.cost`. When `parts` is non-empty the split segment is each part as `$cost label` joined by the dot, with the total labelled " total", same drop order. With "agents" as the only source this prints exactly today's `$1.50 main · $0.50 agents · $2.00 total`.
 
-Leads for the unchecked ones. The channels and prefixes are now checked in code in [platform-audit.md](platform-audit.md), section 1; what each receiver does when the sender is off (kind D) is not. The footer reads session-limits' `session-limits:limits` channel and spending's `spending:totals`, and places statuses by footer's own `hint:` and `mirror:` prefixes, which subagents and spending write. Subagents holds results while session-limits hands off (`pi:handoff-pending`, `pi:held-results`). Spending counts subagents' cost from `spending:usage`.
+### Session-limits to footer: context budget
 
-## 6. Findings file format
+- `session-limits:limits` becomes `pi:context-budget` (`CONTEXT_BUDGET_CHANNEL`), payload `ContextBudget = { label: string; warn: { ratio: number; tokens: number }; request: { ratio: number; tokens: number } }`, parsed by `parseContextBudget` (a plain guard like the others, not the settings schema). It keeps the bounds `parseLimits` has today: each ratio in (0, 1], each token count in (0, 1e8]; `extensions/footer/tests/footer.test.ts` expects an out-of-range ratio to be rejected.
+- The contract defines each mark as `min(window × ratio, tokens)`. A neutral helper `budgetLimit(window, budget): HandoffLimit | undefined` in `platform/shared/handoff/handoff-limit.ts` replaces `mainLimit` and is the only copy of the formula.
+- `Limits`, `limitsSchema` and `DEFAULT_LIMITS` move into `extensions/session-limits/core/settings.ts`; the settings file shape does not change. Session-limits maps its settings to a `ContextBudget` with label `WORKING_CONTEXT` and uses `budgetLimit` itself at `extensions/session-limits/core/limits.ts:119`, `:569-574` and `extensions/session-limits/ui/threshold-text.ts:20-22`. It publishes the budget where it published limits (`extensions/session-limits/api/plugin.ts:52-54`).
+- Consumer: `extensions/footer/core/segments.ts:63-66` computes `budgetLimit(context.window, budget)` live and returns the budget's label with the base; `extensions/footer/ui/render.ts:71` prints that label instead of importing `WORKING_CONTEXT`. Output stays `working context 50.0k of 120k`.
+- Owner decides: ratios in the payload keep the footer live across model switches. The alternative is absolute marks plus a new adapter hook for every window change.
 
-One file per extension: `findings/<extension>.md`. It opens with the date and commit checked and a one-sentence verdict. Then:
+### Level scale and `platform/ui-kit/context-limit.ts`
 
-- **Imports**: the grep and its result.
-- **Findings table** with these columns: `#`, what it knows, where (`file:line`), owner of that knowledge (`file:line`), rating, proposed decoupling, size.
-- **Reverse direction** table: changes in `platform/` or other extensions that exist for this one, and this extension's knowledge that sits in `platform/` (method step 8).
-- **With another extension disabled**: one line per related extension, and one for this extension disabled.
-- **Not checked**: what was left open.
+`HandoffLimit`, `LimitLevel`, `limitLevel`, `WORKING_CONTEXT` and `workingContextText` stay in the shared handoff library: they are handoff vocabulary that subagents, session-limits and the footer all render. `platform/ui-kit/context-limit.ts` keeps its code; `limitLine` having one caller today does not make it one extension's knowledge. Only its doc stops naming callers.
 
-Ratings:
+### Subagents to session-limits: the hold
 
-- **REAL COUPLING**: the extension restates or relies on something another extension owns. A change there breaks or harms this one.
-- **ACCEPTABLE**: shared through the owner's `index.ts`, a generic platform module or the adapter as intended, or pi's own format; say why.
-- **NOT COUPLING**: looks related but is not.
-- **RISK**: not coupling to another extension, but an assumption that breaks when extensions are turned on and off one by one.
+The hold protocol stays. Subagents puts `HELD_HEADING` at the start of the text it publishes on `pi:held-results` (`extensions/subagents/api/plugins/run-agent.ts:61`); subagents joins heading and text with `"\n\n"` and does not trim the held text, and session-limits' `withLateResults` joins `[text.trim(), ...late]` with no heading of its own. Seed text is identical to what `withLateResults` builds today with one holder.
 
-`findings/prune.md` is the worked example.
+### Handoff seed
 
-## 7. Where shared knowledge should go
+Keep `{from: "agent"}` and "handoff from agent X · link N". It is persisted in session files, "agent" is protocol vocabulary rather than an extension name, and renaming it would need a legacy reader. Owner confirms.
 
-Decision rules, in order:
+### Subagents to prune: run layout
 
-1. **Pi's formats** (session files and headers, the sessions folder, agent dir paths): `platform/pi-adapter`. No extension restates them.
-2. **Generic mechanisms and contracts** (guards, text layout, settings files, the plugin contract, a types-only contract such as a footprint): `platform/shared` or `platform/ui-kit`. They name no extension and hold no extension's data.
-3. **A format, layout, setting or channel one extension owns** (the agent run folder, `spending:totals`, `session-limits:limits`, the `hint:` prefix): in the owner's folder, published from its `api/` and re-exported by its `index.ts` (`test/architecture.test.ts:450`). Readers import it in their own `api/` (`biome.json:447`) and pass values to their `core/` and `ui/`, which may not import another extension (`biome.json:567-569`). Not in `platform/`.
-4. **A format written by two extensions with no single owner** (the handoff protocol: `platform/shared/handoff/`, written by session-limits and subagents): undecided, section 8, question 1. Neither writer can own it today, because subagents uses it in `core/` (`extensions/subagents/core/model/paths.ts:12`).
-5. **Behaviour every extension needs from the runtime** (which sessions are open, one record per process, settings loading): `platform/extension-manager`, as a generic mechanism, so it holds whenever any extension is loaded.
-6. **Importing another extension's `index.ts`** is the way to reach rule 3 knowledge. No extension does it yet. It loads the owner's whole module graph (every `index.ts` re-exports `./api/extension.ts`), so import only pure values. If the owner wants no extension to name another, a composition root above the extensions does the importing instead (section 8, question 2).
-7. **Docs** say what an extension does alone. A mention of another extension says "if it is enabled". Platform docs name no extension.
+- `RUN_MANIFEST`, `RunManifest`, `RunCleanup`, `sessionStem`, `runsDir`, `fallbackStemsRoot` and `sessionRunsDir` move into `extensions/subagents/core/model/paths.ts`, which already imports two of them. `platform/shared/agent-runs/` and `platform/shared/tests/agent-runs.test.ts` are deleted; `runRules` stays only in `common/session-prune/paths.ts`.
+- The pin moves into a new test in subagents' tests/ folder. It imports `common/session-prune/index.ts` and compares its paths against what subagents actually writes through (`agentsDirFor`, `MANIFEST_FILE`), asserts equal paths and manifest name, and runs common's `runRules` over manifests written `satisfies RunManifest` against an expectation typed `Record<RunCleanup, boolean>`, so a new cleanup value fails typecheck. It must fail on a path change, a renamed manifest field and a new cleanup value.
+- `test/session-prune.test.ts` drops only its run-layout pins; the handoff pin (`handoffRoot`/`handoffPath` against shared) and the days-rule tests stay. `extensions/prune/tests/support/session-layout.ts:3` imports from `common/session-prune/index.ts`.
 
-For cleanup-style knowledge the owner's idea stands: each extension declares what it leaves on disk (its footprint), so the sweeper does not restate it. The earlier design for it is withdrawn. It had prune's `api/` import a declaration from `extensions/subagents/index.ts`, but the sweep engine is now `common/session-prune/`, which pinata's launcher also runs, and `common/<name>/` may import nothing outside itself, while the launcher may import only `common/<name>/index.ts`. A new design has to fit that constraint. Until then `common/session-prune/paths.ts` keeps its own copy of the run layout ([findings/prune.md](findings/prune.md), row 1), and `platform/shared/agent-runs/agent-runs.ts`, added by PR #43 as an interim step, still holds subagents' layout.
+### Subagents names questionnaire
 
-## 8. Open questions for the owner
+Allowlisted, not changed: the word list in `extensions/subagents/core/agent-setup/autosetup.ts:15` describes tools that ask the user, from any source. Tool metadata would be a new mechanism for one word.
 
-1. Does a format with several writers and no single owner (the handoff protocol, the `pi:busy` and `pi:awaiting-input` channels) stay in `platform/shared` as "purely shareable", or must each have one owning extension? If one owner, subagents' `core/` loses direct access (rule 4).
-2. May a reader's `api/` import the owner's `index.ts` (rule 6), or do they want a composition root above the extensions, so that no extension names another? The root needs changes to `test/architecture.test.ts:442-447` and new Biome overrides.
-3. A reader's `core/` that uses an owned format (footer's `core/segments.ts:8-9` uses `mainLimit` and `SpendingTotals`) cannot import it. Should `api/` pass the values and functions down, or may the reader keep its own copy of a type? A copy is the drift the plan wants to stop.
-4. Importing `index.ts` loads the owner's whole module graph. Should an extension be allowed a lighter published file (for example `extensions/<x>/api/published.ts` importable directly), which needs a Biome and architecture-test change?
-5. When an extension is disabled, should its old data still be cleaned up by another extension (static declarations allow it) or left alone until the owner is enabled again (runtime registration)?
-6. Should the liveness markers ([findings/prune.md](findings/prune.md), row 3) move into the extension manager, so that any loaded extension of this package marks its session as open?
-7. Should a test boot each extension alone, with every other one off, to catch kind D?
+### Adapter footer key
 
-Answered by the owner's rule and dropped: whether a shared module in `platform/shared` was enough for agent runs (no: it is one extension's layout), and whether platform docs may name the extension that first needed a feature (read as no; interpretation).
+`FOOTER_WIDGET_KEY` becomes `"pi-adapter:footer"` (`platform/pi-adapter/ui/footer.ts:17`; `platform/pi-adapter/tests/footer.test.ts` uses the constant). The fake host's own key in `test/framework/fake-host.ts:154` is test-only and stays.
 
-## 9. Enforcing it afterwards
+## 5. Steps and commits
 
-None of these tests exists; they are proposed.
+One branch, one PR. Each commit keeps `npm run check` green and updates, in the same commit, the docs it falsifies: among them `extensions/footer/ARCHITECTURE.md:7-8`, `extensions/session-limits/ARCHITECTURE.md:29,38`, `platform/shared/ARCHITECTURE.md:3,12`, `common/session-prune/ARCHITECTURE.md:60`, `platform/ui-kit/ARCHITECTURE.md:18`. All are `refactor` or `test`/`docs`; nothing is user-visible, so nothing is breaking.
 
-- An architecture test in `test/architecture.test.ts` that, for every extension, fails when its shipped files (outside `tests/` and its docs) contain another extension's namespace (`pi-<y>`) or folder name as a string. An allowlist names the cases decided as acceptable, each with a reason. The namespaces come from the extensions' own `NAMESPACE` or `namespace:` values, so a new extension is covered without editing the test.
-- The same test for `platform/`, code and docs: shipped files there never name an extension or an extension's namespace. Today it would fail on `platform/shared/agent-runs/agent-runs.ts:18`, `platform/shared/channels/host-channels.ts:10`, `:134`, `:178` and `platform/pi-adapter/ui/footer.ts:17`, among others.
-- A boot test that starts each extension alone on the fake host (`startExtension` in `test/framework/`) and runs a session start and shutdown without errors.
-- Biome's `noRestrictedImports` already covers kind A; nothing more is needed there.
+1. `refactor(shared): name the usage channel pi:usage` — `platform/shared/channels/host-channels.ts`, `platform/shared/ARCHITECTURE.md`, spending's `ARCHITECTURE.md`. A few lines.
+2. `refactor(spending): publish session cost as labelled parts` — `host-channels.ts`, `platform/shared/index.ts`, `platform/shared/tests/host-channels.test.ts`; spending core/spending.ts, api/plugin.ts, ui/footer-text.ts and both tests; footer api/plugin.ts, core/segments.ts, ui/render.ts and both tests. About 150 lines.
+3. `refactor(session-limits): publish a context budget with its label` — `host-channels.ts`, `handoff-limit.ts`, `platform/shared/index.ts`, `platform/shared/tests/handoff-limit.test.ts`, `host-channels.test.ts`; session-limits api/extension.ts, api/plugin.ts, core/settings.ts, core/limits.ts, ui/threshold-text.ts, tests/publish.test.ts; footer core/segments.ts, ui/render.ts, both tests. About 150 lines.
+4. `refactor(subagents): carry the held-results heading in the held text` — `run-agent.ts`, session-limits core/handoff.ts and their tests. About 20 lines.
+5. `refactor(subagents): own the agent run layout` — `extensions/subagents/core/model/paths.ts`, core/agent-registry/registry.ts, core/model/agent-record.ts, a new pin test in subagents' tests; delete `platform/shared/agent-runs/` and its test; `platform/shared/index.ts`; `test/session-prune.test.ts`; `extensions/prune/tests/support/session-layout.ts`; `common/session-prune/ARCHITECTURE.md`. About 150 lines, mostly moved.
+6. `refactor(pi-adapter): give the footer widget an adapter-owned key` — `platform/pi-adapter/ui/footer.ts`. One line.
+7. `docs: drop extension names from platform docs` — section 7. Docs only, and only wording no code step falsified.
+8. `test: enforce extension independence` — `test/architecture.test.ts`. About 100 lines. Last, because it fails until 1-7 land.
+
+## 6. Enforcement tests
+
+In `test/architecture.test.ts`, sharing one matcher. For every extension folder `y`: its namespace `pi-<y>` not followed by `[a-z-]`; a channel or entry prefix `<y>:` only at the start of a string literal (a quote or backtick, then `<y>:`), since a bare `<y>:` hits about 90 object keys such as `context:`; `}<y>` inside a template literal, so a key built as `${PREFIX}spending` is caught; a quoted string literal equal to `<y>`. The literal rule skips `context`, the one folder name that is also a common word in shipped code (diff kind, receipt kind, record field).
+
+1. "never lets an extension name another extension": scans each extension's shipped files (everything outside tests/, minus `README.md` and `ARCHITECTURE.md`) for every other folder's patterns. Allowlist, each entry with its reason: `extensions/subagents/core/agent-setup/autosetup.ts` naming `questionnaire`.
+2. "keeps platform code free of extension names": scans shipped `platform/` files for every folder's patterns, empty allowlist; and asserts every exported `*_CHANNEL` value in `platform/shared/channels/` starts with `pi:`.
+3. "names every extension pi-<folder>": imports each folder's default from extensions/<y>/index.ts and asserts its namespace is `pi-<y>`, which makes the matcher's namespace rule complete.
+
+No boot-each-extension-alone test: no extension imports another, so a missing counterpart only leaves a channel silent, and booting prune's default export would run a real sweep against real folders.
+
+With the anchored rules, the hits on `823a71c1` are `extensions/subagents/core/agent-setup/autosetup.ts:15`, `platform/pi-adapter/ui/footer.ts:17`, `platform/shared/agent-runs/agent-runs.ts:18` and `platform/shared/channels/host-channels.ts:10,134,178`, plus any the template rule adds.
+
+Not tested, on purpose: platform docs (bare names collide with words; section 7 fixes them by hand) and launcher copies of settings file names.
+
+## 7. Docs
+
+- `platform/shared/ARCHITECTURE.md`: remove the extension names (subagents, prune, session-limits, footer, notifications, mcp-import); describe each channel by capability and its invariants only (reports are cumulative per (source, id); the total includes every part; each mark is min(window × ratio, tokens)), not payload fields; drop the agent-runs section.
+- `platform/ui-kit/ARCHITECTURE.md` and `platform/pi-adapter/ARCHITECTURE.md`: describe callers by role, not name.
+- Root `ARCHITECTURE.md`: the codemap line on channels says capability contracts, no owners.
+- `extensions/footer/ARCHITECTURE.md`, `extensions/spending/ARCHITECTURE.md` (lines 8-9), `extensions/session-limits/ARCHITECTURE.md` (lines 29, 38): the channel each publishes or reads, by contract.
+- READMEs that say "if it is enabled" about another extension (spending tagline, `extensions/footer/README.md` lines 13 and 48, `extensions/session-limits/README.md` line 17, `extensions/transcript/README.md` line 39): user contract, so they may keep naming the companion; reword only where they state a dependency that no longer exists.
+- `common/session-prune/ARCHITECTURE.md`: the run layout is pinned against subagents' copy.
+
+## 8. Confirm by running
+
+- `npm run check` after every commit.
+- The footer's exact strings in `extensions/footer/tests/footer.test.ts` pass unchanged after steps 2 and 3; any edit there means the display changed.
+- Spending's ledger test reloads a stored `pi-spending:usage` entry after step 1.
+- Optional by hand: `pi` with only the footer enabled, then with footer, spending and session-limits, and switch models mid-session to see the budget follow.
+
+## 9. Out of scope
+
+- Launcher copies of settings file names (a drift test only if cheap).
+- Replaying the last value to late subscribers.
+- The footer showing no cost when spending is off: that is the contract with zero producers.
+- Liveness markers.
+- Widget order.
+
+## 10. Checklist
+
+Every extension audited; findings per extension:
+
+- [x] [command-aliases](findings/command-aliases.md)
+- [x] [composer](findings/composer.md)
+- [x] [context](findings/context.md)
+- [x] [footer](findings/footer.md)
+- [x] [mcp-import](findings/mcp-import.md)
+- [x] [model-default](findings/model-default.md)
+- [x] [notifications](findings/notifications.md)
+- [x] [prune](findings/prune.md)
+- [x] [questionnaire](findings/questionnaire.md)
+- [x] [session-limits](findings/session-limits.md)
+- [x] [spending](findings/spending.md)
+- [x] [style](findings/style.md)
+- [x] [subagents](findings/subagents.md)
+- [x] [transcript](findings/transcript.md)
+- [x] [update-notice](findings/update-notice.md)
+- [x] [working-indicator](findings/working-indicator.md)
+- [x] [Platform audit](platform-audit.md)
