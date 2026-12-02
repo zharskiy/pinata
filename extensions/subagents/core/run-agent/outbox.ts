@@ -17,7 +17,8 @@ export const joinTexts = (texts: string[]) => texts.join("\n\n---\n\n");
 
 const HELD_HEADING = "Batch results that arrived while the handoff was pending:";
 
-export const heldText = (texts: string[]) => [HELD_HEADING, joinTexts(texts)].join("\n\n");
+export const heldText = (texts: string[]) =>
+  texts.length === 0 ? "" : [HELD_HEADING, joinTexts(texts)].join("\n\n");
 
 export const wakeMessage = (texts: string[]): CustomMessage => ({
   customType: `${NAMESPACE}:wake`,
