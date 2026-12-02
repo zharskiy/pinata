@@ -9,11 +9,11 @@ The theme-aware rendering pieces the extensions share: rows, marks, key hints, l
 - A mark is read by shape first and colour second, one single-column glyph per state. A stopped or cancelled call is `muted`, not an error colour, because a call the user stopped needs no attention.
 - Hints use pi's grammar, `key to verb` with pi's lower-case key names, and a hint whose key is unbound is left out rather than drawn without a key.
 - In a row title the duration drops first and the arguments are cut before the target; a path target is cut at its start so the file name stays.
-- Session-limits and subagents both register the handoff request and seed renderers from `handoff-rows.ts` for the same custom types, so each draws the rows when the other is off. With both on, the adapter keeps one registration, which draws the same thing.
+- Every extension that hands off registers the handoff request and seed renderers from `handoff-rows.ts` for the same custom types, so the rows are drawn whichever of them is on. With several on, the adapter keeps one registration, which draws the same thing.
 - Letter keys in the multi-select (`a`, `n`) match on `KeyPress.shortcut`, so they also work in a non-Latin keyboard layout.
 - `{ slots: true }` on the scrolled lists keeps the list at a fixed height whatever is hidden or filtered, for forms whose height must not jump.
 
 ## Non-obvious files
 
-- `context-limit.ts`: the look of the context limit figure and the handoff notice, shared by the footer, session-limits and the subagents agent view; the plain text lives in `platform/shared`.
+- `context-limit.ts`: the look of the context limit figure and the handoff notice, shared by every view that shows the main or an agent's context limit; the plain text lives in `platform/shared`.
 - `cache-tone.ts`: only the colour of the cache rate; the rate is computed in `platform/shared/cache-hit.ts`.

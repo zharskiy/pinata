@@ -9,7 +9,7 @@ Replaces pi's footer with a status block below the editor. Entry: `api/plugin.ts
 - The footer knows only two status key prefixes, never another extension's key: `hint:` statuses join the hint row and `mirror:` statuses are left out because they repeat a figure the footer draws itself.
 - A render reads only cheap live host values and the last channel payloads, because pi renders the footer often; the adapter memoises `context()` and `mainRequestUsage()`.
 - The footer draws every `HostUi.setNotice` notice as its first lines, between the editor and the block. Notices are not statuses, so the status lines never repeat them.
-- Hue marks state only: the context figure turns warning or error at the session-limits thresholds, the thinking level carries its level's colour, and nothing else is coloured.
+- Hue marks state only: the context figure turns warning or error at the published budget's marks, the thinking level carries its level's colour, and nothing else is coloured.
 
 ## Depends on
 
