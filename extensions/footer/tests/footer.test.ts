@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LIMITS_CHANNEL, SESSION_COST_CHANNEL } from "../../../platform/shared/index.ts";
+import { CONTEXT_BUDGET_CHANNEL, SESSION_COST_CHANNEL } from "../../../platform/shared/index.ts";
 import {
   createFakeAgentRuntime,
   createFakeHost,
@@ -104,24 +104,28 @@ describe("footer", () => {
 });
 
 describe("footer handoff limits", () => {
-  const limits = { softRatio: 0.45, hardRatio: 0.6, softTokens: 125_000, hardTokens: 175_000 };
+  const budget = {
+    label: "working context",
+    warn: { ratio: 0.45, tokens: 125_000 },
+    request: { ratio: 0.6, tokens: 175_000 },
+  };
 
-  it("shows the context against the handoff point once session-limits publishes", () => {
+  it("shows the context against the handoff point once a context budget is published", () => {
     const { host, lines } = setup();
 
     expect(lines()[2]).toBe(" context 50.0k of 200k");
 
-    host.emit(LIMITS_CHANNEL, limits);
+    host.emit(CONTEXT_BUDGET_CHANNEL, budget);
 
     expect(host.footerRefreshes).toBe(1);
     expect(lines()[2]).toBe(" working context 50.0k of 120k");
   });
 
-  it("ignores malformed limits", () => {
+  it("ignores a malformed budget", () => {
     const { host, lines } = setup();
 
-    host.emit(LIMITS_CHANNEL, { ...limits, hardRatio: 2 });
-    host.emit(LIMITS_CHANNEL, null);
+    host.emit(CONTEXT_BUDGET_CHANNEL, { ...budget, request: { ratio: 2, tokens: 175_000 } });
+    host.emit(CONTEXT_BUDGET_CHANNEL, null);
 
     expect(host.footerRefreshes).toBe(0);
     expect(lines()[2]).toBe(" context 50.0k of 200k");

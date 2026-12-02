@@ -13,14 +13,14 @@ export {
   AWAITING_INPUT_CHANNEL,
   BACKGROUND_WORK_CHANNEL,
   BUSY_CHANNEL,
+  CONTEXT_BUDGET_CHANNEL,
   HANDOFF_PENDING_CHANNEL,
   HELD_RESULTS_CHANNEL,
-  LIMITS_CHANNEL,
   parseAwaitingInput,
   parseBackgroundWork,
+  parseContextBudget,
   parseHandoffPending,
   parseHeldResults,
-  parseLimits,
   parseSessionCost,
   parseUsageReport,
   SESSION_COST_CHANNEL,
@@ -46,12 +46,11 @@ export {
 } from "./handoff/handoff-document.ts";
 export { writeHandoffFile } from "./handoff/handoff-file.ts";
 export {
+  budgetLimit,
+  type ContextBudget,
   type HandoffLimit,
   type LimitLevel,
-  type Limits,
   limitLevel,
-  limitsSchema,
-  mainLimit,
   WORKING_CONTEXT,
   workingContextText,
 } from "./handoff/handoff-limit.ts";

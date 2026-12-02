@@ -1,10 +1,9 @@
 import type { Host } from "../../../platform/pi-adapter/index.ts";
 import {
+  CONTEXT_BUDGET_CHANNEL,
   HANDOFF_REQUEST_TYPE,
   HANDOFF_SEED_TYPE,
   handoffTool,
-  LIMITS_CHANNEL,
-  type Limits,
   type Plugin,
 } from "../../../platform/shared/index.ts";
 import {
@@ -15,6 +14,7 @@ import {
 import { validateMainHandoff } from "../core/handoff.ts";
 import { KEPT_MESSAGE_ENTRY, KEPT_RULE_ENTRY } from "../core/kept-entries.ts";
 import { watchLimits } from "../core/limits.ts";
+import { contextBudget, type Limits } from "../core/settings.ts";
 import { keptMessage, keptRule } from "../ui/kept-entries.ts";
 import { segmentFor } from "../ui/threshold-text.ts";
 
@@ -50,7 +50,7 @@ export const sessionLimitsPlugin: Plugin<never, never, Limits> = {
     createLimits({ host, limits: () => settings });
 
     host.onSessionStart(() => {
-      host.publish(LIMITS_CHANNEL, { ...settings });
+      host.publish(CONTEXT_BUDGET_CHANNEL, contextBudget(settings));
     });
   },
 };

@@ -35,7 +35,7 @@ const state = (patch: Partial<FooterState> = {}): FooterState => ({
   sessionName: undefined,
   cost: plainTotals,
   cache: undefined,
-  limits: undefined,
+  budget: undefined,
   ...patch,
 });
 
@@ -140,10 +140,14 @@ describe("renderFooter colours", () => {
   });
 
   it("never colours the cost", () => {
-    const limits = { softRatio: 0.45, hardRatio: 0.6, softTokens: 125_000, hardTokens: 175_000 };
+    const budget = {
+      label: "working context",
+      warn: { ratio: 0.45, tokens: 125_000 },
+      request: { ratio: 0.6, tokens: 175_000 },
+    };
     const { painted } = paint({
       cost: withAgents,
-      limits,
+      budget,
       context: { tokens: 190_000, window: 272_000, percent: 70 },
     });
     const errors = painted.filter(({ token }) => token === "error").map(({ text }) => text);
@@ -409,11 +413,15 @@ describe("renderFooter while working", () => {
 });
 
 describe("renderFooter with handoff limits", () => {
-  const limits = { softRatio: 0.45, hardRatio: 0.6, softTokens: 125_000, hardTokens: 175_000 };
+  const budget = {
+    label: "working context",
+    warn: { ratio: 0.45, tokens: 125_000 },
+    request: { ratio: 0.6, tokens: 175_000 },
+  };
   const window = 272_000;
   const withLimits = (tokens: number): Partial<FooterState> => ({
     context: { tokens, window, percent: (tokens / window) * 100 },
-    limits,
+    budget,
   });
 
   it("measures the context against the handoff point", () => {

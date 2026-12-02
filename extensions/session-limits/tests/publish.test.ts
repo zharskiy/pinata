@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { RunMode } from "../../../platform/pi-adapter/index.ts";
-import { LIMITS_CHANNEL } from "../../../platform/shared/index.ts";
+import { CONTEXT_BUDGET_CHANNEL } from "../../../platform/shared/index.ts";
 import {
   createFakeAgentRuntime,
   createFakeHost,
@@ -10,14 +10,14 @@ import {
   useTempDirs,
 } from "../../../test/framework/index.ts";
 import sessionLimits from "../api/extension.ts";
-import { DEFAULT_LIMITS, SETTINGS_FILE } from "../core/settings.ts";
+import { contextBudget, DEFAULT_LIMITS, SETTINGS_FILE } from "../core/settings.ts";
 
 const temp = useTempDirs();
 
 const settings = { softRatio: 0.5, hardRatio: 0.7, softTokens: 100_000, hardTokens: 150_000 };
 
 const published = (host: ReturnType<typeof createFakeHost>) =>
-  host.published.filter(({ channel }) => channel === LIMITS_CHANNEL).map(({ data }) => data);
+  host.published.filter(({ channel }) => channel === CONTEXT_BUDGET_CHANNEL).map(({ data }) => data);
 
 const boot = (mode: RunMode) => {
   const host = createFakeHost({ mode });
@@ -28,8 +28,14 @@ const boot = (mode: RunMode) => {
 };
 
 describe("session-limits publishing", () => {
-  it("publishes its settings on session start", () => {
-    expect(boot("tui")).toEqual([settings]);
+  it("publishes its context budget on session start", () => {
+    expect(boot("tui")).toEqual([
+      {
+        label: "working context",
+        warn: { ratio: 0.5, tokens: 100_000 },
+        request: { ratio: 0.7, tokens: 150_000 },
+      },
+    ]);
   });
 
   it("publishes nothing outside the conversational modes", () => {
@@ -37,7 +43,7 @@ describe("session-limits publishing", () => {
     expect(boot("json")).toEqual([]);
   });
 
-  it("publishes the settings reloaded at each new session start", () => {
+  it("publishes the budget of the settings reloaded at each new session start", () => {
     const root = temp.make("pi-session-limits-publish-");
     const agentDir = join(root, "agent");
     const host = createFakeHost({ cwd: join(root, "project"), agentDir, projectTrusted: false });
@@ -47,6 +53,9 @@ describe("session-limits publishing", () => {
     writeFileSync(join(agentDir, SETTINGS_FILE), JSON.stringify({ softRatio: 0.3, hardRatio: 0.4 }));
     host.start();
 
-    expect(published(host)).toEqual([DEFAULT_LIMITS, { ...DEFAULT_LIMITS, softRatio: 0.3, hardRatio: 0.4 }]);
+    expect(published(host)).toEqual([
+      contextBudget(DEFAULT_LIMITS),
+      contextBudget({ ...DEFAULT_LIMITS, softRatio: 0.3, hardRatio: 0.4 }),
+    ]);
   });
 });

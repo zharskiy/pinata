@@ -12,7 +12,6 @@ import {
   formatPercent,
   formatTokens,
   type SessionCost,
-  WORKING_CONTEXT,
 } from "../../../platform/shared/index.ts";
 import { keyHints, limitFigure, limitTail, NO_MODEL } from "../../../platform/ui-kit/index.ts";
 import {
@@ -66,7 +65,7 @@ const modelSegments = (theme: ThemeLike, model: ModelInfo | undefined, thinking:
 };
 
 const contextSegments = (theme: ThemeLike, context: ContextSnapshot, base: ContextBase): Segment[] => {
-  const label = theme.fg("dim", base.level ? WORKING_CONTEXT : "context");
+  const label = theme.fg("dim", base.label ?? "context");
 
   if (context.tokens === null || base.base <= 0) {
     return [{ text: `${label} ${theme.fg("muted", "?")}`, drop: NEVER }];

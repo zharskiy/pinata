@@ -4,15 +4,15 @@ import {
   AWAITING_INPUT_CHANNEL,
   BACKGROUND_WORK_CHANNEL,
   BUSY_CHANNEL,
+  CONTEXT_BUDGET_CHANNEL,
   HANDOFF_PENDING_CHANNEL,
   HELD_RESULTS_CHANNEL,
-  LIMITS_CHANNEL,
   parseAwaitingInput,
   parseBackgroundWork,
   parseBusySignal,
+  parseContextBudget,
   parseHandoffPending,
   parseHeldResults,
-  parseLimits,
   parseSessionCost,
   parseUsageReport,
   trackBusy,
@@ -215,30 +215,33 @@ describe("parseSessionCost", () => {
   });
 });
 
-describe("parseLimits", () => {
-  const limits = { softRatio: 0.45, hardRatio: 0.6, softTokens: 125_000, hardTokens: 175_000 };
+describe("parseContextBudget", () => {
+  const budget = {
+    label: "working context",
+    warn: { ratio: 0.45, tokens: 125_000 },
+    request: { ratio: 0.6, tokens: 175_000 },
+  };
+  const request = (mark: object) => ({ ...budget, request: { ...budget.request, ...mark } });
 
-  it("names the channel session-limits:limits", () => {
-    expect(LIMITS_CHANNEL).toBe("session-limits:limits");
+  it("names the channel pi:context-budget", () => {
+    expect(CONTEXT_BUDGET_CHANNEL).toBe("pi:context-budget");
   });
 
-  it("accepts the defaults and ratios up to 1", () => {
-    expect(parseLimits({ ...limits, extra: true })).toEqual(limits);
-    expect(parseLimits({ ...limits, hardRatio: 1 })).toEqual({ ...limits, hardRatio: 1 });
+  it("accepts a labelled budget and ratios up to 1", () => {
+    expect(parseContextBudget({ ...budget, extra: true })).toEqual(budget);
+    expect(parseContextBudget(request({ ratio: 1 }))).toEqual(request({ ratio: 1 }));
+    expect(parseContextBudget(request({ tokens: 100_000_000 }))).toEqual(request({ tokens: 100_000_000 }));
   });
 
   it("ignores malformed payloads", () => {
-    expect(parseLimits(undefined)).toBeUndefined();
-    expect(parseLimits({ ...limits, softRatio: undefined })).toBeUndefined();
-    expect(parseLimits({ ...limits, softTokens: "125000" })).toBeUndefined();
-    expect(parseLimits({ ...limits, softRatio: 0 })).toBeUndefined();
-    expect(parseLimits({ ...limits, hardRatio: 1.1 })).toBeUndefined();
-    expect(parseLimits({ ...limits, hardTokens: -1 })).toBeUndefined();
-    expect(parseLimits({ ...limits, hardTokens: Number.NaN })).toBeUndefined();
-    expect(parseLimits({ ...limits, hardTokens: 100_000_001 })).toBeUndefined();
-    expect(parseLimits({ ...limits, hardTokens: 100_000_000 })).toEqual({
-      ...limits,
-      hardTokens: 100_000_000,
-    });
+    expect(parseContextBudget(undefined)).toBeUndefined();
+    expect(parseContextBudget({ ...budget, label: "" })).toBeUndefined();
+    expect(parseContextBudget({ ...budget, warn: undefined })).toBeUndefined();
+    expect(parseContextBudget({ ...budget, warn: { ratio: 0.45, tokens: "125000" } })).toBeUndefined();
+    expect(parseContextBudget(request({ ratio: 0 }))).toBeUndefined();
+    expect(parseContextBudget(request({ ratio: 1.1 }))).toBeUndefined();
+    expect(parseContextBudget(request({ tokens: -1 }))).toBeUndefined();
+    expect(parseContextBudget(request({ tokens: Number.NaN }))).toBeUndefined();
+    expect(parseContextBudget(request({ tokens: 100_000_001 }))).toBeUndefined();
   });
 });

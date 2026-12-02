@@ -1,7 +1,6 @@
 import type { UsageTotals } from "../../pi-adapter/index.ts";
 import { isFiniteNumber, isPlainObject } from "../guards.ts";
-import { type Limits, limitsSchema } from "../handoff/handoff-limit.ts";
-import { parseSettings } from "../plugin/settings-files.ts";
+import type { ContextBudget } from "../handoff/handoff-limit.ts";
 
 export const BUSY_CHANNEL = "pi:busy";
 
@@ -166,11 +165,32 @@ export const parseSessionCost = (data: unknown): SessionCost | undefined => {
   };
 };
 
-export const LIMITS_CHANNEL = "session-limits:limits";
+export const CONTEXT_BUDGET_CHANNEL = "pi:context-budget";
 
-export const parseLimits = (data: unknown): Limits | undefined => {
-  const { patch, errors } = parseSettings(limitsSchema, data, LIMITS_CHANNEL);
-  const complete = Object.keys(limitsSchema).every((key) => key in patch);
+const MAX_BUDGET_TOKENS = 100_000_000;
 
-  return errors.length === 0 && complete ? (patch as Limits) : undefined;
+const isBudgetMark = (value: unknown): value is ContextBudget["warn"] =>
+  isPlainObject(value) &&
+  isFiniteNumber(value.ratio) &&
+  value.ratio > 0 &&
+  value.ratio <= 1 &&
+  isFiniteNumber(value.tokens) &&
+  value.tokens > 0 &&
+  value.tokens <= MAX_BUDGET_TOKENS;
+
+export const parseContextBudget = (data: unknown): ContextBudget | undefined => {
+  if (
+    !isPlainObject(data) ||
+    !isLabel(data.label) ||
+    !isBudgetMark(data.warn) ||
+    !isBudgetMark(data.request)
+  ) {
+    return undefined;
+  }
+
+  return {
+    label: data.label,
+    warn: { ratio: data.warn.ratio, tokens: data.warn.tokens },
+    request: { ratio: data.request.ratio, tokens: data.request.tokens },
+  };
 };
