@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.6.0](https://github.com/zharskiy/pinata/compare/v1.5.0...v1.6.0) (2026-12-02)
+
+
+### Features
+
+* **subagents:** The shipped `implementer` agent now runs on the same model as `reviewer`, `planner` and `general`, at medium thinking ([846753d](https://github.com/zharskiy/pinata/commit/846753d81d3c32bdc6d011102993bde99db446a4))
+
+
+### Bug Fixes
+
+* **launcher:** The one-time sandbox image build no longer fails on some Macs with `lsetxattr /extra-ca: … operation not supported` ([a6fadf2](https://github.com/zharskiy/pinata/commit/a6fadf2bf17a7491cda57695c7940f97ab9cacdc))
+
 ## [1.5.0](https://github.com/zharskiy/pinata/compare/v1.4.0...v1.5.0) (2026-12-01)
 
 
