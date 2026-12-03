@@ -462,6 +462,21 @@ describe("pinata help and version", () => {
     ]);
   });
 
+  it("says in the uninstall help what stays", async () => {
+    const harness = await createHarness();
+
+    expect(await runPinata(["help"], harness.deps)).toBe(0);
+    expect(
+      harness
+        .stdout()
+        .split("\n")
+        .filter((line) => line.startsWith("pinata uninstall"))
+        .map((line) => line.replace(/ {2,}/, "  ")),
+    ).toEqual([
+      "pinata uninstall [--sandbox]  remove the sandbox VM, pinata's state, its links, its shell and git config blocks and its package in host pi; your config, sessions, pi and colima stay; --sandbox removes only the sandbox VM, the pi script and pinata's state, so pi runs host pi",
+    ]);
+  });
+
   it("prints usage for help and for a bare pinata", async () => {
     const harness = await createHarness();
 

@@ -629,7 +629,7 @@ describe("the VM shares with workspaceRoot set, at the edges", () => {
 
     expect(await run0(context)).toBe(1);
     expect(context.harness.stderr()).toContain(
-      `pinata: config: workspaceRoot: the sandbox VM shares ${repoRoot} and ${store}, which nest`,
+      `pinata: config: workspaceRoot: the sandbox VM shares ${repoRoot} and ${store}, which nest, and colima refuses nested shares`,
     );
     expect(context.colimaCalls()).toEqual([]);
   });
@@ -663,6 +663,7 @@ describe("the VM shares with workspaceRoot set, at the edges", () => {
       status: "warn",
       detail:
         "colima's lima.yaml of profile pinata could not be read, so the shares of the sandbox VM are unknown",
+      hint: "check that colima can start the profile, then run pi once while no other pi session runs",
     });
   });
 

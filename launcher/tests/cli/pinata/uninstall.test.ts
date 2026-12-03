@@ -33,6 +33,9 @@ describe("pinata uninstall", () => {
 
     expect(await pinata.run("uninstall")).toBe(0);
     expect(pinata.lines()).toContain("colima delete --profile pinata --force --data");
+    expect(
+      pinata.harness.calls.filter((call) => call.file === "colima").map((call) => call.options.env),
+    ).toEqual([{ COLIMA_HOME: join(pinata.home, ".colima") }]);
     expect(await exists(pinata.shim)).toBe(false);
     expect(await pinata.packages()).toEqual(["npm:other"]);
     expect(await exists(pinata.harness.stateDir)).toBe(false);
