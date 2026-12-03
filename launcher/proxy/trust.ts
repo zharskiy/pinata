@@ -1,4 +1,4 @@
-import { X509Certificate } from "node:crypto";
+import type { X509Certificate } from "node:crypto";
 import { homedir } from "node:os";
 import { readTextOrUndefined } from "../../helpers/index.ts";
 import type { ExtraCa } from "../config/index.ts";
@@ -6,6 +6,7 @@ import {
   type CommandRunner,
   expandHome,
   LauncherError,
+  parsedCertificate,
   pemCertificates,
   stateLayout,
   writeLauncherFile,
@@ -37,17 +38,9 @@ const PUBLIC_MODE = 0o644;
 
 const FILE_HINT = 'export the CA to a PEM file and list it as { "file": "~/ca.pem" }';
 
-const parsed = (pem: string) => {
-  try {
-    return new X509Certificate(pem);
-  } catch {
-    return undefined;
-  }
-};
-
 const certificatesIn = (text: string) =>
   pemCertificates(text).flatMap((pem) => {
-    const certificate = parsed(pem);
+    const certificate = parsedCertificate(pem);
 
     return certificate === undefined ? [] : [{ pem, certificate }];
   });
