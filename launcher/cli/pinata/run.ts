@@ -6,7 +6,7 @@ import { configCommand } from "../commands/config.ts";
 import { doctorCommand } from "../commands/doctor.ts";
 import { VERBOSE_FLAG } from "../commands/doctor-checks.ts";
 import { egressCommand } from "../commands/egress.ts";
-import { helpCommand, usageOf } from "../commands/help.ts";
+import { helpCommand, isHelpFlag, usageOf } from "../commands/help.ts";
 import { initCommand, YES_FLAG } from "../commands/init.ts";
 import { listCommand } from "../commands/list.ts";
 import { assertOptions } from "../commands/options.ts";
@@ -24,8 +24,6 @@ interface Command {
   run: (deps: CliDeps, args: string[], packageDir: string) => Promise<number> | number;
   options?: string[] | "parsed";
 }
-
-const HELP_FLAGS = ["-h", "--help"];
 
 const SANDBOX_FLAG = "--sandbox";
 
@@ -101,7 +99,7 @@ const dispatch = (deps: CliDeps, [name = "help", ...args]: string[], packageDir:
     throw new LauncherError(`unknown command "pinata ${name}"`, "pinata help");
   }
 
-  if (args.some((arg) => HELP_FLAGS.includes(arg))) {
+  if (args.some(isHelpFlag)) {
     return helpCommand(deps);
   }
 
