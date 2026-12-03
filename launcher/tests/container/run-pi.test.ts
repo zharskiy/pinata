@@ -95,7 +95,10 @@ describe("runPi", () => {
     expect(fake.execs[0]?.spec).toEqual({
       containerId: "container-9",
       command: ["sh", "-c", expect.stringMatching(PI_WRAPPER), "sh", "/work/repo/src", "pi", "--model", "x"],
-      env: { PINATA_LAUNCH_ID: expect.stringMatching(/^[0-9a-f]{16}$/) },
+      env: {
+        PINATA_LAUNCH_ID: expect.stringMatching(/^[0-9a-f]{16}$/),
+        PI_PRUNE_LAUNCH: expect.stringMatching(/^[0-9a-f]{16}$/),
+      },
       workdir: "/work/repo",
     });
     expect(fake.execs[0]?.tty).toBe(true);
@@ -123,6 +126,7 @@ describe("runPi", () => {
       TERM: "xterm-256color",
       PINATA_DEBUG: "1",
       PINATA_LAUNCH_ID: "0123456789abcdef",
+      PI_PRUNE_LAUNCH: "0123456789abcdef",
     });
   });
 

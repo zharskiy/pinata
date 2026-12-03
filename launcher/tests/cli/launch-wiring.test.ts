@@ -535,6 +535,7 @@ describe("the update check at launch", () => {
     expect(noticeOf(fake)).toBe("");
     expect(harness.calls.find((call) => call.interactive)?.options.env).toEqual({
       PINATA_SESSION_NOTICE: "",
+      PI_UPDATE_NOTICE_JSON: "",
     });
     expect(await exists(pidFile)).toBe(false);
   });

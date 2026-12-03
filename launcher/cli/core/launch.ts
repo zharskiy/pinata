@@ -1,9 +1,5 @@
 import { constants } from "node:os";
-import {
-  CHANGELOG_SEEN,
-  LAUNCH_ID_VARIABLE,
-  SESSION_NOTICE_VARIABLE,
-} from "../../../common/sandbox-contract/index.ts";
+import { CHANGELOG_SEEN, launchSettings, noticeSettings } from "../../../common/sandbox-contract/index.ts";
 import {
   guestPathOf,
   type SandboxConfig,
@@ -453,7 +449,7 @@ const setupContainer = (input: PreparedInput, containerId: string) => {
     backend,
     containerId,
     commands: context.effective.config.setup,
-    env: { ...input.forwarded.env, [LAUNCH_ID_VARIABLE]: launch.launchId },
+    env: { ...input.forwarded.env, ...launchSettings(launch.launchId) },
     workdir: context.workspace.repoRoot,
     stdout: deps.stdout,
     stderr: deps.stderr,
@@ -797,7 +793,7 @@ const startPi = (
     backend: sandbox.backend,
     containerId: sandbox.containerId,
     piArgs,
-    env: { ...sandbox.forwarded.env, [SESSION_NOTICE_VARIABLE]: check.notice(seen) },
+    env: { ...sandbox.forwarded.env, ...noticeSettings(check.notice(seen)) },
     launchId: sandbox.launch.launchId,
     workspace: context.workspace,
     terminal: deps.terminal,
@@ -836,7 +832,7 @@ export const launch = async (args: string[], deps: CliDeps) => {
         [shown].filter((line) => line !== undefined),
       );
 
-      return await runHostPi(deps, context, pi, piArgs, { [SESSION_NOTICE_VARIABLE]: check.notice(true) });
+      return await runHostPi(deps, context, pi, piArgs, noticeSettings(check.notice(true)));
     } finally {
       await endCheck(deps, check, shown);
     }

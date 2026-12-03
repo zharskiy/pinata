@@ -1,5 +1,5 @@
 import { dirname, resolve } from "node:path";
-import { SANDBOX_VALUE, SANDBOX_VARIABLE } from "../../common/sandbox-contract/index.ts";
+import { CONTAINER_SETTINGS } from "../../common/sandbox-contract/index.ts";
 import type { SandboxConfig } from "../config/index.ts";
 import {
   type ContainerSpec,
@@ -143,7 +143,7 @@ const sandboxEnv = (input: ContainerSpecInput) => ({
   CARGO_HTTP_CAINFO: GUEST_CA_BUNDLE,
   GIT_SSL_CAINFO: GUEST_CA_BUNDLE,
   GIT_TERMINAL_PROMPT: "0",
-  [SANDBOX_VARIABLE]: SANDBOX_VALUE,
+  ...CONTAINER_SETTINGS,
   PINATA_STATUS: GUEST_PATHS.statusFile,
   PI_SKIP_VERSION_CHECK: "1",
   PI_TELEMETRY: "0",
