@@ -1,4 +1,4 @@
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -35,8 +35,16 @@ const holds = (target: string, path: string) => target === path || isStrictlyIns
 
 const followsLastLink = (path: string) => ["", ".", ".."].includes(path.split(sep).at(-1) ?? "");
 
+const isPlainEntry = (path: string) => {
+  const entry = lstatSync(path, { throwIfNoEntry: false });
+
+  return entry !== undefined && !entry.isSymbolicLink();
+};
+
 const removedPath = (path: string) =>
-  followsLastLink(path) ? realOrSelf(path) : join(realOrSelf(dirname(path)), basename(path));
+  followsLastLink(path) || isPlainEntry(path)
+    ? realOrSelf(path)
+    : join(realOrSelf(dirname(path)), basename(path));
 
 const refuse = (written: string, reason: string) => {
   throw new Error(`Refused a recursive removal of ${written}: ${reason}`);

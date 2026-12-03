@@ -3,6 +3,7 @@ import * as fsNamespace from "node:fs";
 import fs, {
   existsSync,
   lstatSync,
+  mkdirSync,
   mkdtempSync,
   realpathSync,
   rmdirSync,
@@ -11,8 +12,8 @@ import fs, {
 } from "node:fs";
 import { rmdir as rmdirPromise, rm as rmPromise } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { basename, dirname, join, resolve } from "node:path";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { guardRecursiveRemovals, guardWorkingCopy } from "../removal-guard.ts";
 
 type Removal = (path: string) => Promise<unknown>;
@@ -266,7 +267,48 @@ describe("a recursive removal through a symlink", () => {
   });
 });
 
+const upperCased = (path: string) => join(dirname(path), basename(path).toUpperCase());
+
+const tempIsCaseInsensitive = (() => {
+  const probe = mkdtempSync(join(tmpdir(), "removal-guard-case-"));
+  const insensitive = existsSync(upperCased(probe));
+
+  rmdirSync(probe);
+
+  return insensitive;
+})();
+
+const guardsWithCwd = async (cwd: string) => {
+  vi.spyOn(process, "cwd").mockReturnValue(cwd);
+
+  vi.resetModules();
+
+  return import("../removal-guard.ts");
+};
+
 describe("the working copy rule", () => {
+  it.runIf(tempIsCaseInsensitive)(
+    "refuses the working copy named in another letter case on a case-insensitive volume",
+    async () => {
+      const standIn = mkdtempSync(join(tmpdir(), "removal-guard-repo-"));
+
+      onTestFinished(() => {
+        vi.restoreAllMocks();
+
+        rmSync(standIn, RECURSIVE);
+      });
+
+      mkdirSync(join(standIn, ".git"));
+
+      const { guardWorkingCopy: guardStandIn } = await guardsWithCwd(standIn);
+      const modules = fakeModules(guardStandIn);
+
+      await expectRefused(modules, upperCased(standIn), "it holds the working copy");
+
+      expect(modules.removed).toEqual([]);
+    },
+  );
+
   const refused = {
     "the cwd": process.cwd(),
     ".": ".",
