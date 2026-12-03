@@ -1,4 +1,5 @@
 import { posix } from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import { errorMessage, isPlainObject, parseJsonOrUndefined } from "../../../helpers/index.ts";
 import { type CredentialRule, fillTemplate, TLS_PORT } from "../../config/index.ts";
 import { execCapture } from "../../engine/index.ts";
@@ -226,14 +227,11 @@ export const checkNoRoute = async (target: ProbeTarget) => {
     : passed(`no direct route to the internet (tried ${ROUTE_TARGET})`);
 };
 
-const ANSI_ESCAPE = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
-
 const CONNECTED_SERVER = /^\s*\S.*: connected, \d+ tools? \(/;
 
 const connectedCount = (stdout: string) =>
-  stdout
+  stripVTControlCharacters(stdout)
     .split("\n")
-    .map((line) => line.replace(ANSI_ESCAPE, ""))
     .filter((line) => CONNECTED_SERVER.test(line)).length;
 
 const mcpListed = (count: number) =>
