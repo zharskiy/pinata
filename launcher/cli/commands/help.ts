@@ -1,6 +1,10 @@
 import { VM_TOOL } from "../../vm/index.ts";
 import { type CliDeps, writeLines } from "../core/deps.ts";
 
+export const HELP_FLAGS = ["--help", "-h"];
+
+export const isHelpFlag = (arg: string) => HELP_FLAGS.includes(arg);
+
 const COMMANDS: Array<[string, string]> = [
   ["pi [args...]", "run pi in the sandbox for this repository; pi's exit code is pinata's"],
   ["pi --no-sandbox [args...]", "run host pi, outside the sandbox"],

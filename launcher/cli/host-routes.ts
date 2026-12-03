@@ -1,6 +1,6 @@
-export type HostRoute = { kind: "version" } | { kind: "empty-dir" | "cwd"; args: string[] };
+import { HELP_FLAGS, isHelpFlag } from "./commands/help.ts";
 
-const HELP_FLAGS = ["--help", "-h"];
+export type HostRoute = { kind: "version" } | { kind: "empty-dir" | "cwd"; args: string[] };
 
 const VERSION_FLAGS = ["--version", "-v"];
 
@@ -10,7 +10,7 @@ const HELP_COMMANDS = new Set(["install", "remove", "uninstall", "update", "list
 
 const LOCAL_FLAGS = ["-l", "--local"];
 
-const isHelpFlag = (arg: string) => HELP_FLAGS.includes(arg);
+export const hasLocalFlag = (args: string[]) => args.some((arg) => LOCAL_FLAGS.includes(arg));
 
 const isValue = (arg: string) => !arg.startsWith("-") && !arg.startsWith("@");
 
@@ -29,8 +29,7 @@ const isExport = ([flag, file, output, ...extra]: string[]) =>
   (output === undefined || isValue(output)) &&
   extra.length === 0;
 
-const isUserConfig = (command: string, args: string[]) =>
-  command === "config" && !args.some((arg) => LOCAL_FLAGS.includes(arg));
+const isUserConfig = (command: string, args: string[]) => command === "config" && !hasLocalFlag(args);
 
 const onlyFlag = (argv: string[], flags: string[]) => argv.length === 1 && flags.includes(argv[0] ?? "");
 
