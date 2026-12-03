@@ -1,3 +1,4 @@
+import { mergeSections } from "./rules.ts";
 import { deriveGitIdentity } from "./tools/git.ts";
 import { deriveGlab, glabEnv } from "./tools/glab.ts";
 import { deriveMaven } from "./tools/maven.ts";
@@ -24,7 +25,7 @@ export const deriveHostTools = async (input: ToolsInput): Promise<ToolsSection> 
   }
 
   const { git, glab, npmrc, pip, maven } = await credentialsOf(input);
-  const sections = [git, glab, npmrc, pip, maven];
+  const { rules, notices } = mergeSections<unknown>([git, glab, npmrc, pip, maven]);
 
   return {
     value: {
@@ -35,8 +36,8 @@ export const deriveHostTools = async (input: ToolsInput): Promise<ToolsSection> 
       git: git.value,
       env: glabEnv(glab.value),
     },
-    rules: sections.flatMap((section) => section.rules),
-    notices: sections.flatMap((section) => section.notices),
+    rules,
+    notices,
     registries: [...npmrc.registries, ...pip.registries, ...maven.registries],
   };
 };
