@@ -52,7 +52,7 @@ shared
 
 | Rule | Checked by |
 | --- | --- |
-| Each block and each `cli/` node imports exactly the edges `LAUNCHER_GRAPH` and `CLI_GRAPH` list, and each block edge points to a lower row of `LAUNCHER_ROWS` | `test/architecture.test.ts` |
+| Each block and each `cli/` node imports exactly the edges `LAUNCHER_GRAPH` and `CLI_GRAPH` list, and each block edge points to a lower row of `LAUNCHER_ROWS` | `test/architecture.test.ts`; lint, by `biome.json` overrides the test holds equal to both graphs (`bin/` aside) |
 | Shipped code imports only by a plain string literal, outside `hostpi/*.mjs` | `test/architecture.test.ts` |
 | Only `vm/` holds Colima knowledge, apart from `.colima` among the protected home folders; the rest prints what `vm/` exports | `test/architecture.test.ts` |
 | Only `engine/` holds Docker Engine API names | `test/architecture.test.ts` |
