@@ -64,6 +64,7 @@ export {
   type SettingsLocation,
   type SettingsSchema,
   type SettingsScope,
+  saveUserSettings,
   settingsPath,
   writeSettingsFile,
 } from "./plugin/settings-files.ts";

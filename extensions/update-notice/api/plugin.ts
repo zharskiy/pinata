@@ -1,3 +1,4 @@
+import { parseJsonOrUndefined } from "../../../helpers/index.ts";
 import type { Host } from "../../../platform/pi-adapter/index.ts";
 import type { Plugin } from "../../../platform/shared/index.ts";
 import { readSeen, saveSeen } from "../core/settings.ts";
@@ -13,13 +14,9 @@ interface SessionNotice {
 const TITLES: Record<string, string> = { available: "Update Available", required: "Update Required" };
 
 const noticeOf = (text: string | undefined) => {
-  try {
-    const notice = JSON.parse(text ?? "");
+  const notice = parseJsonOrUndefined(text ?? "") as SessionNotice | null | undefined;
 
-    return typeof notice?.status === "string" ? (notice as SessionNotice) : undefined;
-  } catch {
-    return undefined;
-  }
+  return typeof notice?.status === "string" ? notice : undefined;
 };
 
 export const createUpdateNotice = (host: Host) => {

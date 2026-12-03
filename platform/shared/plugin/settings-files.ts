@@ -146,6 +146,19 @@ export const writeSettingsFile = (
   return path;
 };
 
+export const saveUserSettings = (
+  location: Pick<SettingsLocation, "agentDir" | "cwd">,
+  file: string,
+  settings: Record<string, unknown>,
+): string | undefined => {
+  try {
+    writeSettingsFile(location, "user", file, `${JSON.stringify(settings, null, 2)}\n`);
+    return undefined;
+  } catch (error) {
+    return `cannot save ${settingsPath(location, "user", file)}: ${errorMessage(error)}`;
+  }
+};
+
 export type FileScope = "user";
 
 const readProjectFile = <T>(

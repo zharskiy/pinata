@@ -1,11 +1,9 @@
 import { DAYS, DEFAULT_DAYS, SETTINGS_FILE } from "../../../common/session-prune/index.ts";
-import { errorMessage } from "../../../helpers/index.ts";
 import {
   loadSettingsFiles,
   type SettingsLocation,
   type SettingsSchema,
-  settingsPath,
-  writeSettingsFile,
+  saveUserSettings,
 } from "../../../platform/shared/index.ts";
 
 export type PruneSettings = { days: number };
@@ -19,11 +17,5 @@ export const settingsSpec = { defaults: () => defaults, schema, file: SETTINGS_F
 export const loadDays = (location: SettingsLocation) =>
   loadSettingsFiles(schema, defaults, SETTINGS_FILE, location, settingsSpec.scope);
 
-export const saveDays = (location: SettingsLocation, days: number): string | undefined => {
-  try {
-    writeSettingsFile(location, "user", SETTINGS_FILE, `${JSON.stringify({ days }, null, 2)}\n`);
-    return undefined;
-  } catch (error) {
-    return `cannot save ${settingsPath(location, "user", SETTINGS_FILE)}: ${errorMessage(error)}`;
-  }
-};
+export const saveDays = (location: SettingsLocation, days: number) =>
+  saveUserSettings(location, SETTINGS_FILE, { days });
