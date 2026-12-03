@@ -34,6 +34,12 @@ or {
   `isWithin($one, $other) || isWithin($other, $one)` as $hit where {
     register_diagnostic(span=$hit, message="Use pathsOverlap from helpers/index.ts. The boundary is deliberate: helpers/ owns this shape, rather than suppress this or edit biome.json.")
   },
+  or {
+    `URL.canParse($value) ? new URL($value) : undefined`,
+    `typeof $value === "string" && URL.canParse($value) ? new URL($value) : undefined`
+  } as $hit where {
+    register_diagnostic(span=$hit, message="Use parsedUrl from helpers/index.ts. The boundary is deliberate: helpers/ owns this shape, rather than suppress this or edit biome.json.")
+  },
   `$items.reduce($step, Promise.resolve())` as $hit where {
     register_diagnostic(span=$hit, message="Use inSequence from helpers/index.ts. The boundary is deliberate: helpers/ owns this shape, rather than suppress this or edit biome.json.")
   }

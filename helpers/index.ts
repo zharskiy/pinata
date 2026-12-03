@@ -10,3 +10,4 @@ export { isProcessAlive, signalExitCode } from "./process.ts";
 export { inSequence, pollUntil, settlesWithin, valueWithin } from "./promise.ts";
 export { splitGraphemes } from "./text.ts";
 export { timerSlot } from "./timers.ts";
+export { parsedUrl } from "./url.ts";

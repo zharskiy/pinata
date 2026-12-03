@@ -1,4 +1,4 @@
-import { isPlainObject } from "../../helpers/index.ts";
+import { isPlainObject, parsedUrl } from "../../helpers/index.ts";
 import type { JsonObject } from "../shared/index.ts";
 
 export const sourceOfEntry = (entry: unknown) => {
@@ -19,14 +19,6 @@ export const isRemoteSource = (source: string) => source.startsWith("npm:") || G
 const URL_IN_SOURCE = /^((?:git:)?)([a-z][a-z0-9+.-]*:\/\/.*)$/i;
 
 const WEB_PROTOCOLS = new Set(["http:", "https:"]);
-
-const parsedUrl = (text: string) => {
-  try {
-    return new URL(text);
-  } catch {
-    return undefined;
-  }
-};
 
 const carriesCredential = (url: URL) =>
   url.password !== "" || (url.username !== "" && WEB_PROTOCOLS.has(url.protocol));

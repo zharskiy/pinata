@@ -1,4 +1,4 @@
-import { parseJsonOrUndefined } from "../../helpers/index.ts";
+import { parsedUrl, parseJsonOrUndefined } from "../../helpers/index.ts";
 import { INI_KEY, iniValue } from "./ini.ts";
 import { mavenServerSecret } from "./maven-xml.ts";
 import { npmrcValue } from "./npmrc.ts";
@@ -21,21 +21,21 @@ const PLAIN_KEY = /^[^\s=]+$/;
 const SELECTOR = /^\[([^=\]]+)=(.*)\]$/;
 
 const urlPasswordOf = (value: string | undefined) => {
-  if (value === undefined || !URL.canParse(value)) {
+  const password = parsedUrl(value)?.password;
+
+  if (password === undefined) {
     return undefined;
   }
-
-  const password = new URL(value).password;
 
   return password === "" ? undefined : decodeURIComponent(password);
 };
 
 const urlUsernameOf = (value: string | undefined) => {
-  if (value === undefined || !URL.canParse(value)) {
+  const username = parsedUrl(value)?.username;
+
+  if (username === undefined) {
     return undefined;
   }
-
-  const username = new URL(value).username;
 
   return username === "" ? undefined : decodeURIComponent(username);
 };
