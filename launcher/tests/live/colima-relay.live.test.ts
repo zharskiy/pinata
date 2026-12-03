@@ -102,7 +102,7 @@ describe.skipIf(!enabled)("colima egress relay (live)", () => {
       env: {},
       workdir: "/",
       readOnlyRoot: true,
-      tmpfs: ["/tmp"],
+      tmpfs: [{ path: "/tmp", mode: "1777" }],
       init: true,
       resources: { pids: 4096 },
       capabilities: ["CHOWN"],

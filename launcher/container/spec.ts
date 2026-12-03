@@ -60,7 +60,7 @@ interface GuestBind {
 
 const GUEST_CA_BUNDLE = GUEST_PATHS.caBundle;
 
-const SHARED_TMPFS = "mode=1777,exec";
+const SHARED_TMPFS = { mode: "1777", exec: true };
 
 const bind = (source: string, target: string, readOnly: boolean): MountSpec => ({
   source,
@@ -277,7 +277,10 @@ export const buildContainerSpec = (input: ContainerSpecInput): LauncherContainer
     },
     workdir: workspace.repoRoot,
     readOnlyRoot: true,
-    tmpfs: [`/tmp:${SHARED_TMPFS}`, `${GUEST_HOME}:${SHARED_TMPFS}`],
+    tmpfs: [
+      { path: "/tmp", ...SHARED_TMPFS },
+      { path: GUEST_HOME, ...SHARED_TMPFS },
+    ],
     init: true,
     resources: {
       cpus: config.resources.cpus,

@@ -103,7 +103,10 @@ const baseSpec: ContainerSpec = {
   env: { TERM: "xterm-256color", PI_OFFLINE: "1" },
   workdir: "/work/repo",
   readOnlyRoot: true,
-  tmpfs: ["/tmp", "/home/pi:mode=1777"],
+  tmpfs: [
+    { path: "/tmp", mode: "1777" },
+    { path: "/home/pi", mode: "1777" },
+  ],
   init: true,
   resources: { cpus: 2, memoryGiB: 4, pids: 4096 },
   capabilities: ["CHOWN"],

@@ -85,7 +85,7 @@ export const runBackendConformance = (
     env: { PINATA_CONFORMANCE: "1" },
     workdir: "/",
     readOnlyRoot: true,
-    tmpfs: ["/tmp"],
+    tmpfs: [{ path: "/tmp", mode: "1777" }],
     init: true,
     resources: { cpus: 1, memoryGiB: 0.25, pids: 4096 },
     capabilities: ["CHOWN"],

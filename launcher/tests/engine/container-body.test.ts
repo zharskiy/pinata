@@ -14,7 +14,10 @@ const AGENT: ContainerSpec = {
   env: { HOME: "/home/pi", A: "b=c" },
   workdir: "/repo",
   readOnlyRoot: true,
-  tmpfs: ["/tmp:mode=1777,exec", "/run"],
+  tmpfs: [
+    { path: "/tmp", mode: "1777", exec: true },
+    { path: "/run", mode: "755" },
+  ],
   init: true,
   resources: { cpus: 1.5, memoryGiB: 2, pids: 4096, openFiles: 1024, shmMiB: 64 },
   capabilities: ["CHOWN"],
@@ -26,7 +29,7 @@ const AGENT_BODY =
   '"Env":["HOME=/home/pi","A=b=c"],"WorkingDir":"/repo","HostConfig":{"Mounts":[' +
   '{"Type":"bind","Source":"/repo","Target":"/repo","ReadOnly":false},' +
   '{"Type":"volume","Source":"vol","Target":"/home/pi","ReadOnly":false}],' +
-  '"NetworkMode":"pinata-net-abc","ReadonlyRootfs":true,"Tmpfs":{"/tmp":"mode=1777,exec","/run":""},' +
+  '"NetworkMode":"pinata-net-abc","ReadonlyRootfs":true,"Tmpfs":{"/tmp":"mode=1777,exec","/run":"mode=755"},' +
   '"Init":true,"AutoRemove":true,"CapDrop":["ALL"],"CapAdd":["CHOWN"],"SecurityOpt":["no-new-privileges"],' +
   '"PidsLimit":4096,"Ulimits":[{"Name":"nofile","Soft":1024,"Hard":1024}],' +
   '"NanoCpus":1500000000,"Memory":2147483648,"ShmSize":67108864}}';
@@ -57,7 +60,7 @@ describe("container body", () => {
       env: {},
       workdir: undefined,
       network: { kind: "container", id: "pod-id" },
-      tmpfs: ["/tmp:mode=1777,exec"],
+      tmpfs: [{ path: "/tmp", mode: "1777", exec: true }],
       resources: { pids: 4096 },
       user: "1000:1000",
       entrypoint: ["sh", "-c"],

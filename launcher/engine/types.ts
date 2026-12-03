@@ -10,6 +10,12 @@ export type NetworkRef =
   | { kind: "internal"; name: string; alias?: string }
   | { kind: "container"; id: string };
 
+export interface TmpfsMount {
+  path: string;
+  mode: string;
+  exec?: boolean;
+}
+
 interface ContainerResources {
   cpus?: number;
   memoryGiB?: number;
@@ -27,7 +33,7 @@ export interface ContainerSpec {
   env: Record<string, string>;
   workdir?: string;
   readOnlyRoot: boolean;
-  tmpfs: string[];
+  tmpfs: TmpfsMount[];
   init: boolean;
   resources: ContainerResources;
   user?: string;

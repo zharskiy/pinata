@@ -10,7 +10,15 @@ import {
 import { ROOT_EXEC_ENV } from "../../container/lifecycle.ts";
 import { configVolumeName } from "../../container/names.ts";
 import { decide } from "../../container/services.ts";
-import { type ContainerSummary, installIdOf, LABELS, roleOf, SERVICES_ALIAS } from "../../engine/index.ts";
+import {
+  type ContainerSpec,
+  type ContainerSummary,
+  installIdOf,
+  LABELS,
+  roleOf,
+  SERVICES_ALIAS,
+} from "../../engine/index.ts";
+import { createdBodyOf } from "../support/engine-body.ts";
 import { createFakeBackend, FAKE_INSTALL, FAKE_NETWORK } from "../support/fake-backend.ts";
 
 const STATE = "/state";
@@ -75,7 +83,22 @@ const started = async (fake: Fake, fields: Partial<ServicesInput> = {}) => {
   return podOf(fake);
 };
 
+const tmpfsSent = async (entry: { spec?: ContainerSpec } | undefined) =>
+  JSON.stringify((await createdBodyOf(entry?.spec as ContainerSpec)).HostConfig.Tmpfs);
+
 describe("ensureServices", () => {
+  it("sends the engine each pod and service tmpfs mount as mode 1777", async () => {
+    const fake = createFakeBackend();
+
+    await ensureServices(inputOf(fake).input);
+
+    const [podEntry, dbEntry, cacheEntry] = fake.created;
+
+    expect(await tmpfsSent(podEntry)).toBe('{"/tmp":"mode=1777"}');
+    expect(await tmpfsSent(dbEntry)).toBe('{"/tmp":"mode=1777","/run/db":"mode=1777"}');
+    expect(await tmpfsSent(cacheEntry)).toBe('{"/tmp":"mode=1777"}');
+  });
+
   it("starts one pod for the install on its own network, then the services in order, each joined to the pod and confined", async () => {
     const fake = createFakeBackend();
     const { input, lines } = inputOf(fake);
@@ -107,7 +130,10 @@ describe("ensureServices", () => {
       user: "70:70",
       env: { DB_MODE: "local" },
       mounts: [{ kind: "volume", source: dbVolume, target: "/var/lib/db" }],
-      tmpfs: ["/tmp:mode=1777", "/run/db:mode=1777"],
+      tmpfs: [
+        { path: "/tmp", mode: "1777" },
+        { path: "/run/db", mode: "1777" },
+      ],
       capabilities: [],
       readOnlyRoot: true,
       init: true,
@@ -115,7 +141,11 @@ describe("ensureServices", () => {
       resources: { pids: 4096, memoryGiB: 1 },
       labels: { [LABELS.role]: "service", [LABELS.serviceName]: "db" },
     });
-    expect(cacheEntry?.spec).toMatchObject({ user: "1000:1000", env: {}, tmpfs: ["/tmp:mode=1777"] });
+    expect(cacheEntry?.spec).toMatchObject({
+      user: "1000:1000",
+      env: {},
+      tmpfs: [{ path: "/tmp", mode: "1777" }],
+    });
     expect(dbEntry?.spec?.labels[LABELS.repoHash]).toBeUndefined();
     expect(fake.volumes.has(dbVolume)).toBe(true);
     expect(fake.volumeLabels.get(dbVolume)).toEqual({

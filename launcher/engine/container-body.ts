@@ -5,6 +5,7 @@ import type {
   ContainerSummary,
   MountSpec,
   NetworkRef,
+  TmpfsMount,
 } from "./types.ts";
 
 export interface EngineContainer {
@@ -35,11 +36,10 @@ const mountOf = (mount: MountSpec) => ({
   ReadOnly: mount.readOnly,
 });
 
-const tmpfsEntry = (entry: string) => {
-  const [path = entry, ...options] = entry.split(":");
-
-  return [path, options.join(":")];
-};
+const tmpfsEntry = (mount: TmpfsMount) => [
+  mount.path,
+  [`mode=${mount.mode}`, ...(mount.exec === true ? ["exec"] : [])].join(","),
+];
 
 const networkModeOf = (network: NetworkRef) => {
   if (network.kind === "container") {

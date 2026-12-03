@@ -58,7 +58,7 @@ const POD_PIDS = 64;
 
 const POD_VOLUMES = "/pinata/service-volumes";
 
-const SERVICE_TMPFS = "mode=1777";
+const SERVICE_TMPFS = { mode: "1777" };
 
 const CHANGED_NOTICE =
   "pinata: the services in the config changed; they restart once every pi session has ended";
@@ -125,7 +125,7 @@ const podSpec = (
   network: { kind: "internal", name: network, alias: SERVICES_ALIAS },
   env: {},
   readOnlyRoot: true,
-  tmpfs: [`/tmp:${SERVICE_TMPFS}`],
+  tmpfs: [{ path: "/tmp", ...SERVICE_TMPFS }],
   init: true,
   resources: { pids: POD_PIDS },
   user: POD_USER,
@@ -143,7 +143,7 @@ const serviceSpec = (install: string, service: ResolvedService, pod: string): Co
   network: { kind: "container", id: pod },
   env: service.env,
   readOnlyRoot: true,
-  tmpfs: service.tmpfs.map((path) => `${path}:${SERVICE_TMPFS}`),
+  tmpfs: service.tmpfs.map((path) => ({ path, ...SERVICE_TMPFS })),
   init: true,
   resources: { pids: DEFAULT_PIDS, memoryGiB: service.memoryGiB, shmMiB: service.shmMiB },
   user: service.user,
