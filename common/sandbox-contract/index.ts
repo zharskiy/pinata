@@ -4,7 +4,6 @@ export {
   launchSettings,
   NOTICE_STATUSES,
   noticeSettings,
-  type PinataSandbox,
   pinataSandbox,
   SANDBOX_SETTING_NAMES,
   SESSION_NOTICE_VARIABLE,

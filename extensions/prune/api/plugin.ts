@@ -1,5 +1,4 @@
 import { randomBytes } from "node:crypto";
-import type { PinataSandbox } from "../../../common/sandbox-contract/index.ts";
 import {
   claimMarkers,
   itemsOf,
@@ -18,7 +17,7 @@ import { registerPrune } from "./prune-command.ts";
 export type PruneDeps = {
   handoffRoot: string;
   isAlive: (pid: number) => boolean;
-  sandbox: PinataSandbox | undefined;
+  sandbox: { sessionDir?: string; launchId?: string } | undefined;
   process: { swept: boolean; markers?: string[] };
 };
 
