@@ -87,13 +87,9 @@ const credentialSection = (
     variable === undefined
       ? { file: join(input.home, ".npmrc"), format: "npmrc", key: entry.key }
       : { env: variable };
-  const pathPrefix = pathPrefixOf(path);
-
   return {
     value: [{ key: entry.key, value }],
-    rules: rulesFor(identity, [target.endpoint], { placeholder, secret }).map((rule) =>
-      pathPrefix === undefined ? rule : { ...rule, pathPrefix },
-    ),
+    rules: rulesFor(identity, [target.endpoint], { placeholder, secret, pathPrefix: pathPrefixOf(path) }),
     notices: [],
   };
 };

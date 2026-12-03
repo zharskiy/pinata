@@ -75,14 +75,13 @@ export const urlCredentialSection = (input: ToolsInput, credential: UrlCredentia
     parsed.password = placeholder;
   }
 
-  const pathPrefix = credential.pathPrefix?.(parsed.pathname);
-
   return {
     value: parsed.href,
     rules: rulesFor(credential.identity, [result.endpoint], {
       placeholder,
       secret: { ...credential.secret, ...part },
-    }).map((rule) => (pathPrefix === undefined ? rule : { ...rule, pathPrefix })),
+      pathPrefix: credential.pathPrefix?.(parsed.pathname),
+    }),
     notices: [],
   };
 };
