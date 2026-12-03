@@ -8,7 +8,7 @@ import { type CliDeps, onClosedOutput, pathsOf } from "./core/deps.ts";
 import { hostTerminal } from "./core/terminal.ts";
 import { runPinata } from "./pinata/run.ts";
 import { openDevTty } from "./prompt/terminal.ts";
-import { renderFailure, run } from "./run.ts";
+import { exitCodeOf, run } from "./run.ts";
 
 const GIB = 1024 ** 3;
 
@@ -58,14 +58,10 @@ onClosedOutput([process.stdout, process.stderr], () => process.emit("SIGTERM"));
 
 const isPinata = basename(process.argv[1] ?? "").startsWith("pinata");
 
-const main = async () => {
+const main = () => {
   const args = process.argv.slice(2);
 
-  try {
-    return isPinata ? await runPinata(args, realDeps()) : await run(args, realDeps());
-  } catch (error) {
-    return renderFailure(error, process.stderr);
-  }
+  return exitCodeOf(process.stderr, () => (isPinata ? runPinata(args, realDeps()) : run(args, realDeps())));
 };
 
 await exitWith(await main());
