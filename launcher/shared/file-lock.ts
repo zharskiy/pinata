@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { link, mkdir, open, rename, rm, rmdir, stat, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { errorMessage, isProcessAlive } from "../../helpers/index.ts";
+import { errorMessage, hasErrorCode, isProcessAlive } from "../../helpers/index.ts";
 import { LauncherError } from "./errors.ts";
 import { isLive, processMark } from "./liveness.ts";
 
@@ -35,8 +35,6 @@ const DEFAULT_RETRY_MS = 25;
 const WAITING_RETRY_MS = 250;
 
 const PRIVATE_MODE = 0o600;
-
-const isCode = (error: unknown, code: string) => (error as NodeJS.ErrnoException).code === code;
 
 const settingsOf = (options: FileLockOptions): LockSettings => ({
   retryMs: options.retryMs ?? DEFAULT_RETRY_MS,
@@ -202,7 +200,7 @@ const createPidLock = async (path: string): Promise<string | undefined> => {
 
     return (await snapshotOf(draft))?.mark;
   } catch (error) {
-    if (isCode(error, "EEXIST")) {
+    if (hasErrorCode(error, "EEXIST")) {
       return undefined;
     }
 

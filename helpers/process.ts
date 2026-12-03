@@ -1,9 +1,11 @@
+import { hasErrorCode } from "./errors.ts";
+
 export const isProcessAlive = (pid: number) => {
   try {
     process.kill(pid, 0);
 
     return true;
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
+    return hasErrorCode(error, "EPERM");
   }
 };

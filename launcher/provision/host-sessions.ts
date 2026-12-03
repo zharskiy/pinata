@@ -13,7 +13,7 @@ import {
 } from "node:fs/promises";
 import { basename, isAbsolute, join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
-import { errorMessage, parseJsonOrUndefined } from "../../helpers/index.ts";
+import { errorMessage, hasErrorCode, parseJsonOrUndefined } from "../../helpers/index.ts";
 import { type Engine, execCapture } from "../engine/index.ts";
 import { isWithin, lstatOrUndefined, PI_SESSION_DIR_VARIABLE, sameEntry } from "../shared/index.ts";
 import { inPool } from "./pool.ts";
@@ -195,11 +195,11 @@ const readVerdict = async (path: string, info: Stats, repoRoot: string): Promise
   }
 };
 
-const isGone = (error: unknown) => (error as NodeJS.ErrnoException | undefined)?.code === "ENOENT";
-
 const verdictOf = (path: string, info: Stats, repoRoot: string): Promise<Verdict | undefined> =>
   readVerdict(path, info, repoRoot).catch((error: unknown) =>
-    isGone(error) ? undefined : { keep: false, reason: `could not be read (${errorMessage(error)})` },
+    hasErrorCode(error, "ENOENT")
+      ? undefined
+      : { keep: false, reason: `could not be read (${errorMessage(error)})` },
   );
 
 const rejectedName = (path: string) => `${path}${REJECTED_SUFFIX}-${randomBytes(4).toString("hex")}`;
