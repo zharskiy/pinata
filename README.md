@@ -45,7 +45,7 @@ pi install ./pinata                                # from a local checkout; add 
 pi -e ./pinata/extensions/<name>/index.ts          # one extension for a single run, from a checkout; git pull, then /reload in pi
 ```
 
-To run pi in the sandbox with them, install with `pinata` instead ([Sandbox](#sandbox)).
+To run pi in the sandbox with them, install with `pinata` instead ([Sandbox](#sandbox)), and update with `pinata update`, which keeps pinata and the extensions on one version.
 
 The package installs two skills, `pinata-self-description` and `pinata-code-style` (the code style the [subagents](extensions/subagents/README.md) implementer writes by, which pi lists for the main session too), and these extensions:
 
