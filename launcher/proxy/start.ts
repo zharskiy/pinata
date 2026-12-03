@@ -1,8 +1,8 @@
 import { type ChildProcess, type SpawnOptions, spawn as spawnProcess } from "node:child_process";
 import { createHmac } from "node:crypto";
-import { closeSync, openSync, statSync } from "node:fs";
+import { closeSync, openSync } from "node:fs";
 import { mkdir, open, rm } from "node:fs/promises";
-import { pollUntil, readTextOrUndefined } from "../../helpers/index.ts";
+import { fileSizeOrZero, pollUntil, readTextOrUndefined } from "../../helpers/index.ts";
 import {
   type CommandRunner,
   createProcessRunner,
@@ -144,14 +144,6 @@ const isHealthyWithRetries = async (record: ProxyRecord, token: string) => {
   return healthy ?? false;
 };
 
-const sizeOf = (path: string) => {
-  try {
-    return statSync(path).size;
-  } catch {
-    return 0;
-  }
-};
-
 const failureSince = async (path: string, offset: number) => {
   const handle = await open(path, "r").catch(() => undefined);
 
@@ -184,7 +176,7 @@ const spawnDaemon = (options: EnsureProxyOptions, inputHash: string) => {
 
   capLog(files.log, PROXY_LOG_LIMIT);
 
-  const offset = sizeOf(files.log);
+  const offset = fileSizeOrZero(files.log);
   const log = openSync(files.log, "a", PRIVATE_MODE);
   const child = (options.spawn ?? spawnProcess)(
     process.execPath,

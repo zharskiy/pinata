@@ -16,6 +16,14 @@ export const readTextIfExists = async (path: string) => {
   }
 };
 
+export const fileSizeOrZero = (path: string) => {
+  try {
+    return statSync(path).size;
+  } catch {
+    return 0;
+  }
+};
+
 export const isDirectory = async (path: string) =>
   (await stat(path).catch(() => undefined))?.isDirectory() === true;
 
