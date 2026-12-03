@@ -1,6 +1,6 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { errorMessage } from "../../../../helpers/index.ts";
+import { errorMessage, writeFileAtomicSync } from "../../../../helpers/index.ts";
 import {
   cutChars,
   elapsedOf,
@@ -37,7 +37,7 @@ export const storeResult = (record: AgentRecord, text: string): StoredResult => 
 
   try {
     mkdirSync(record.dir, { recursive: true });
-    writeFileSync(resultPath, text.endsWith("\n") ? text : `${text}\n`);
+    writeFileAtomicSync(resultPath, text.endsWith("\n") ? text : `${text}\n`);
 
     return { resultText: text, resultPath };
   } catch (error) {

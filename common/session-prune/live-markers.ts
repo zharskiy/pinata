@@ -1,6 +1,11 @@
-import { lstatSync, mkdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
-import { isPlainObject, parseJsonOrUndefined, readTextOrUndefined } from "../../helpers/index.ts";
+import {
+  isPlainObject,
+  parseJsonOrUndefined,
+  readTextOrUndefined,
+  writeFileAtomicSync,
+} from "../../helpers/index.ts";
 import {
   folderMarkerOf,
   readFolderMarkers,
@@ -34,7 +39,6 @@ type Marker = { id: string; pid: number; file?: unknown; parentSession?: unknown
 export const liveDir = (agentDir: string) => join(agentDir, NAMESPACE, "live");
 
 const writeMarker = (path: string, info: Current) => {
-  const temp = `${path}.tmp`;
   const marker = {
     id: info.id,
     pid: process.pid,
@@ -49,13 +53,10 @@ const writeMarker = (path: string, info: Current) => {
       return false;
     }
 
-    writeFileSync(temp, JSON.stringify(marker));
-    renameSync(temp, path);
+    writeFileAtomicSync(path, JSON.stringify(marker));
 
     return true;
   } catch {
-    removeMarker(temp);
-
     return false;
   }
 };

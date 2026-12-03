@@ -8,7 +8,7 @@ import {
   planImport,
 } from "../../../common/mcp-migrate/index.ts";
 import { errorMessage } from "../../../helpers/index.ts";
-import { readText, realOrResolved, writeFileAtomic } from "../../shared/index.ts";
+import { readText, realOrResolved, writeLauncherFile } from "../../shared/index.ts";
 import { sandboxWriteRootOf, sandboxWriteRoots } from "../../workspace/index.ts";
 import { type CliDeps, hostAgentDirOf } from "../core/deps.ts";
 import { sandboxReachOf } from "../core/host-pi.ts";
@@ -94,7 +94,7 @@ const importServers = async (deps: CliDeps, steps: Steps) => {
   }
 
   try {
-    await writeFileAtomic(real, plan.text, { mode: await modeOf(real) });
+    await writeLauncherFile(real, plan.text, { mode: await modeOf(real) });
   } catch (error) {
     steps.warn(
       `${label}: cannot be written (${withoutControls(errorMessage(error))}); no MCP servers imported`,

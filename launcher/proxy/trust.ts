@@ -8,7 +8,7 @@ import {
   LauncherError,
   pemCertificates,
   stateLayout,
-  writeFileAtomic,
+  writeLauncherFile,
 } from "../shared/index.ts";
 import { openLauncherCa } from "./tls-ca.ts";
 
@@ -183,7 +183,7 @@ const writeIfChanged = async (path: string, text: string) => {
   const current = await readTextOrUndefined(path);
 
   if (current !== text) {
-    await writeFileAtomic(path, text, { mode: PUBLIC_MODE });
+    await writeLauncherFile(path, text, { mode: PUBLIC_MODE });
   }
 };
 

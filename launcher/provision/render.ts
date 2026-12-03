@@ -15,7 +15,7 @@ import {
   RENDER_STATUS_FILE,
   stateLayout,
   withFileLock,
-  writeFileAtomic,
+  writeLauncherFile,
   xmlLines,
 } from "../shared/index.ts";
 import { statusFile } from "./status.ts";
@@ -286,7 +286,7 @@ const writeChanged = async (dir: string, tree: Tree) => {
       const path = join(dir, relative);
 
       if (!(await isCurrent(path, file.data, file.mode))) {
-        await writeFileAtomic(path, file.data, { mode: file.mode });
+        await writeLauncherFile(path, file.data, { mode: file.mode });
       }
     }),
   );

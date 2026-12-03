@@ -1,5 +1,6 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { writeFileAtomicSync } from "../../helpers/index.ts";
 
 const PROJECT_DIR = ".pi";
 
@@ -26,6 +27,17 @@ const ensureProjectDir = (cwd: string) => {
   }
 };
 
+const realPathOrSelf = (path: string) => {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
+};
+
+export const writeThroughLink = (path: string, text: string) =>
+  writeFileAtomicSync(realPathOrSelf(path), text);
+
 export const projectPath = (cwd: string, relativePath = "") => join(cwd, PROJECT_DIR, relativePath);
 
 export const ensureProjectSubdir = (cwd: string, relativePath: string, { ignored = false } = {}) => {
@@ -47,7 +59,7 @@ export const writeProjectFile = (cwd: string, relativePath: string, text: string
 
   ensureProjectSubdir(cwd, dirname(relativePath));
 
-  writeFileSync(path, text);
+  writeThroughLink(path, text);
 
   return path;
 };

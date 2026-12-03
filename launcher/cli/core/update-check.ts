@@ -5,7 +5,7 @@ import { errorMessage, isPlainObject, parseJsonOrUndefined } from "../../../help
 import { MAX_WRITE_BACK_CHARS } from "../../config/index.ts";
 import type { HostPi } from "../../hostpi/index.ts";
 import { signalGroup } from "../../proxy/index.ts";
-import { isControlChar, type JsonObject, stateLayout, writeFileAtomic } from "../../shared/index.ts";
+import { isControlChar, type JsonObject, stateLayout, writeLauncherFile } from "../../shared/index.ts";
 import type { LaunchContext } from "./context.ts";
 import { type CliDeps, isTerminal } from "./deps.ts";
 import { refuseSandboxWritable } from "./host-pi.ts";
@@ -184,7 +184,9 @@ export const startUpdateCheck = async (
 
     settle(result);
 
-    saving = writeFileAtomic(file, JSON.stringify({ pinata, pi: pi.version, result })).catch(() => undefined);
+    saving = writeLauncherFile(file, JSON.stringify({ pinata, pi: pi.version, result })).catch(
+      () => undefined,
+    );
   });
 
   const last = () => {

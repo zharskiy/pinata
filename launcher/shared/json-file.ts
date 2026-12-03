@@ -5,7 +5,7 @@ import {
   readTextIfExists,
   readTextOrUndefined,
 } from "../../helpers/index.ts";
-import { writeFileAtomic } from "./atomic-write.ts";
+import { writeLauncherFile } from "./atomic-write.ts";
 import { LauncherError } from "./errors.ts";
 
 export type JsonObject = Record<string, unknown>;
@@ -48,4 +48,4 @@ export const readJsonFile = async <T>(path: string): Promise<T | undefined> => {
 export const jsonText = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
 
 export const writeJsonFile = (path: string, value: unknown, options: WriteJsonOptions = {}) =>
-  writeFileAtomic(path, jsonText(value), options);
+  writeLauncherFile(path, jsonText(value), options);
