@@ -1,9 +1,10 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmod, lstat, mkdir, readdir, readFile, realpath, stat, symlink, truncate } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, realpath, stat, symlink, truncate } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { prepareHostSessions, probeHostSessions, sweepHostSessions } from "../../provision/index.ts";
 import { createFakeBackend } from "../support/fake-backend.ts";
+import { exists } from "../support/temp-dir.ts";
 import { runningContainer, tempDir, writeText } from "./fixtures.ts";
 
 const PRIVATE = 0o700;
@@ -11,12 +12,6 @@ const PRIVATE = 0o700;
 const MODE_BITS = 0o777;
 
 const modeOf = async (path: string) => (await stat(path)).mode & MODE_BITS;
-
-const exists = (path: string) =>
-  lstat(path).then(
-    () => true,
-    () => false,
-  );
 
 const header = (cwd: string) =>
   `${JSON.stringify({ type: "session", id: "abc", cwd })}\n{"type":"message"}\n`;

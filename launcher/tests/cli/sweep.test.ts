@@ -1,4 +1,4 @@
-import { chmod, lstat, mkdir, readdir, readFile, realpath, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { sweepOrphans } from "../../cli/core/sweep.ts";
@@ -7,14 +7,8 @@ import { LABELS } from "../../engine/index.ts";
 import { readGrants } from "../../grants/index.ts";
 import { endLaunch, liveLaunches, newLaunchId, registerLaunch } from "../../launches/index.ts";
 import { processMark, repoRecordOf, sha256Hex, stateLayout, writeRepoRecord } from "../../shared/index.ts";
-import { tempDir } from "../support/temp-dir.ts";
+import { exists, tempDir } from "../support/temp-dir.ts";
 import { createFakeBackend, createHarness, sweepNow } from "./harness.ts";
-
-const exists = (path: string) =>
-  lstat(path).then(
-    () => true,
-    () => false,
-  );
 
 const DEAD_PID = 2 ** 22 + 4321;
 

@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import { lstat, mkdir, realpath, symlink, writeFile } from "node:fs/promises";
+import { mkdir, realpath, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -13,7 +13,7 @@ import { liveLaunches } from "../../launches/index.ts";
 import { LauncherError } from "../../shared/index.ts";
 import type { VmPath, VmTarget } from "../../vm/index.ts";
 import { hostSessionsDir } from "../../workspace/index.ts";
-import { tempDir } from "../support/temp-dir.ts";
+import { exists, tempDir } from "../support/temp-dir.ts";
 import { createFakeBackend, createHarness, piSessions, renderDirOf } from "./harness.ts";
 
 const STOPPING = "pinata: stopping after the current step\n";
@@ -34,12 +34,6 @@ const waitFor = (ready: () => boolean) =>
       () => true,
       () => false,
     );
-
-const exists = (path: string) =>
-  lstat(path).then(
-    () => true,
-    () => false,
-  );
 
 const occurrences = (text: string, part: string) => text.split(part).length - 1;
 

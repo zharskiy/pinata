@@ -15,18 +15,12 @@ import { liveLaunches, registerLaunch } from "../../launches/index.ts";
 import { processMark, sha256Hex, stateLayout } from "../../shared/index.ts";
 import type { HostSessions } from "../../workspace/index.ts";
 import { FAKE_NETWORK } from "../support/fake-backend.ts";
-import { tempDir, writeText } from "../support/temp-dir.ts";
+import { exists, tempDir, writeText } from "../support/temp-dir.ts";
 import { createFakeBackend, createHarness, piSessions, sweepNow } from "./harness.ts";
 
 const OFF: HostSessions = { off: "sessions.host is off", notice: false };
 
 const OTHER_LAUNCH = "00000000000000aa";
-
-const exists = (path: string) =>
-  lstat(path).then(
-    () => true,
-    () => false,
-  );
 
 const filesUnder = async (dir: string): Promise<string[]> => {
   const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
