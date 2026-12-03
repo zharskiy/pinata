@@ -1,11 +1,19 @@
 import { randomUUID } from "node:crypto";
 import * as fsNamespace from "node:fs";
-import fs, { existsSync, mkdtempSync, realpathSync, rmdirSync, rmSync } from "node:fs";
+import fs, {
+  existsSync,
+  lstatSync,
+  mkdtempSync,
+  realpathSync,
+  rmdirSync,
+  rmSync,
+  symlinkSync,
+} from "node:fs";
 import { rmdir as rmdirPromise, rm as rmPromise } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { guardRecursiveRemovals } from "../removal-guard.ts";
+import { guardRecursiveRemovals, guardWorkingCopy } from "../removal-guard.ts";
 
 type Removal = (path: string) => Promise<unknown>;
 
@@ -43,7 +51,11 @@ const absentRelative = () => `removal-guard-absent-${randomUUID()}`;
 
 const absentBesideTemp = () => join(dirname(tmpdir()), `removal-guard-absent-${randomUUID()}`);
 
-const fakeModules = () => {
+type Guard = typeof guardRecursiveRemovals;
+
+const repoRoot = resolve(import.meta.dirname, "..", "..", "..");
+
+const fakeModules = (guardModules: Guard = guardRecursiveRemovals) => {
   const removed: unknown[] = [];
   const record = (...args: unknown[]) => {
     removed.push(args[0]);
@@ -51,7 +63,7 @@ const fakeModules = () => {
   const sync = { rm: record, rmSync: record, rmdir: record, rmdirSync: record };
   const promises = { rm: record, rmdir: record };
 
-  guardRecursiveRemovals(sync, promises);
+  guardModules(sync, promises);
 
   const forms: Record<string, (path: string) => unknown> = {
     rm: (path) => sync.rm(path, RECURSIVE),
@@ -140,5 +152,145 @@ describe("guardRecursiveRemovals", () => {
     sync.rmSync(".");
 
     expect(removed).toEqual(["."]);
+  });
+});
+
+const tempLink = (target: string) => {
+  const link = join(mkdtempSync(join(tmpdir(), "removal-guard-")), "link");
+
+  symlinkSync(target, link);
+
+  return link;
+};
+
+const guardsWithTemp = async (temp: string) => {
+  vi.stubEnv("TMPDIR", temp);
+
+  vi.resetModules();
+
+  const guards = await import("../removal-guard.ts");
+
+  vi.unstubAllEnvs();
+
+  return guards;
+};
+
+const throughGuard = (guardModules: Guard) => {
+  const removeForReal = (...args: Parameters<typeof rmSync>) => rmSync(...args);
+  const sync = { rm: removeForReal, rmSync: removeForReal, rmdir: removeForReal, rmdirSync: removeForReal };
+
+  guardModules(sync, { rm: removeForReal, rmdir: removeForReal });
+
+  return sync.rmSync;
+};
+
+describe("a recursive removal through a symlink", () => {
+  const outsideTemp = dirname(realpathSync(tmpdir()));
+
+  it.each(["/", "/."])("refuses a link to a folder outside the temp dir written with %s", (ending) => {
+    const link = tempLink(outsideTemp);
+    const { forms, removed } = fakeModules();
+
+    Object.values(forms).forEach((remove) => {
+      expect(() => remove(`${link}${ending}`)).toThrow("Refused a recursive removal");
+    });
+
+    expect(removed).toEqual([]);
+  });
+
+  it("passes a link to a folder outside the temp dir written without an ending, which removes only the link", () => {
+    const link = tempLink(outsideTemp);
+    const { forms, removed } = fakeModules();
+
+    Object.values(forms).forEach((remove) => {
+      remove(link);
+    });
+
+    expect(removed).toEqual(Object.keys(forms).map(() => link));
+  });
+
+  it("refuses a parent reached through a link", () => {
+    const link = tempLink(outsideTemp);
+    const { forms, removed } = fakeModules();
+
+    expect(() => forms.rmSync(join(link, "..", "absent"))).not.toThrow();
+    expect(() => forms.rmSync(`${link}/../absent`)).toThrow("Refused a recursive removal");
+    expect(removed).toEqual([join(link, "..", "absent")]);
+  });
+
+  it("follows a real link with a trailing separator to its target and removes a plain one as a link", async () => {
+    const temp = mkdtempSync(join(tmpdir(), "removal-guard-temp-"));
+    const target = mkdtempSync(join(tmpdir(), "removal-guard-target-"));
+    const link = join(temp, "link");
+
+    symlinkSync(target, link);
+
+    const remove = throughGuard((await guardsWithTemp(temp)).guardRecursiveRemovals);
+
+    expect(() => remove(`${link}/`, RECURSIVE)).toThrow(refusal(link));
+    expect(existsSync(target)).toBe(true);
+
+    remove(link, RECURSIVE);
+
+    expect(() => lstatSync(link)).toThrow();
+    expect(existsSync(target)).toBe(true);
+
+    rmSync(temp, RECURSIVE);
+
+    rmSync(target, RECURSIVE);
+  });
+});
+
+describe("the working copy rule", () => {
+  const refused = {
+    "the cwd": process.cwd(),
+    ".": ".",
+    "..": "..",
+    "the repo root": repoRoot,
+    "the repo root with a trailing separator": `${repoRoot}/`,
+    "a folder holding the repo": dirname(repoRoot),
+    "the root": "/",
+    "a temp link to the repo root with a trailing separator": `${tempLink(repoRoot)}/`,
+  };
+  const passed = {
+    "a folder inside the repo": join(repoRoot, "node_modules", `absent-${randomUUID()}`),
+    "a folder beside the repo": join(dirname(repoRoot), `absent-${randomUUID()}`),
+    "a live cache folder": join(homedir(), ".cache", "pinata-live", `absent-${randomUUID()}`),
+    "a temp folder": join(tmpdir(), `absent-${randomUUID()}`),
+    "a temp link to the repo root": tempLink(repoRoot),
+  };
+
+  it.each(Object.entries(refused))("refuses every form for %s", (_, path) => {
+    const { forms, removed } = fakeModules(guardWorkingCopy);
+
+    Object.values(forms).forEach((remove) => {
+      expect(() => remove(path)).toThrow("it holds the working copy");
+    });
+
+    expect(removed).toEqual([]);
+  });
+
+  it.each(Object.entries(passed))("passes every form for %s", (_, path) => {
+    const { forms, removed } = fakeModules(guardWorkingCopy);
+
+    Object.values(forms).forEach((remove) => {
+      remove(path);
+    });
+
+    expect(removed).toEqual(Object.keys(forms).map(() => path));
+  });
+
+  it("wins over a temp dir that holds the repo", async () => {
+    const { guardRecursiveRemovals: guardWithRepoInTemp } = await guardsWithTemp(dirname(repoRoot));
+    const { forms, removed } = fakeModules(guardWithRepoInTemp);
+    const beside = join(dirname(repoRoot), `absent-${randomUUID()}`);
+
+    [repoRoot, process.cwd(), join(repoRoot, ".")].forEach((path) => {
+      expect(() => forms.rmSync(path)).toThrow("it holds the working copy");
+    });
+
+    forms.rmSync(beside);
+
+    expect(removed).toEqual([beside]);
   });
 });

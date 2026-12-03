@@ -268,9 +268,11 @@ describe("the ground lock and the install-wide services", () => {
 
     const second = run([], harness.deps);
 
-    await until(() => harness.stderr().includes(GROUND_WAITING));
-
-    teardown.open();
+    try {
+      await until(() => harness.stderr().includes(GROUND_WAITING));
+    } finally {
+      teardown.open();
+    }
 
     expect(await first).toBe(0);
     expect(await second).toBe(0);

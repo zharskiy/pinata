@@ -1,5 +1,5 @@
 import { posix } from "node:path";
-import { errorMessage, parseJsonOrUndefined } from "../../../helpers/index.ts";
+import { errorMessage, isPlainObject, parseJsonOrUndefined } from "../../../helpers/index.ts";
 import { type CredentialRule, fillTemplate, TLS_PORT } from "../../config/index.ts";
 import { execCapture } from "../../engine/index.ts";
 import { credentialHosts, probeHostSessions, readVolumeFile } from "../../provision/index.ts";
@@ -349,13 +349,13 @@ const askRule = async (target: ProbeTarget, rule: CredentialRule): Promise<RuleA
 };
 
 const gatewayReason = (body: string | undefined) => {
-  try {
-    const parsed = JSON.parse(body ?? "") as { error?: unknown };
+  const parsed = parseJsonOrUndefined(body ?? "");
 
-    return typeof parsed.error === "string" ? parsed.error : body;
-  } catch {
-    return body === undefined || body === "" ? "no reason given" : body;
+  if (isPlainObject(parsed) && typeof parsed.error === "string") {
+    return parsed.error;
   }
+
+  return body === undefined || body === "" ? "no reason given" : body;
 };
 
 export interface RuleHint {
