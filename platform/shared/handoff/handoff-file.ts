@@ -1,10 +1,10 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { hasErrorCode, writeFileAtomicSync } from "../../../helpers/index.ts";
+import { hasErrorCode } from "../../../helpers/index.ts";
 
 const write = (path: string, text: string) => {
   mkdirSync(dirname(path), { recursive: true });
-  writeFileAtomicSync(path, text);
+  writeFileSync(path, text);
 };
 
 export const writeHandoffFile = (path: string, text: string) => {
