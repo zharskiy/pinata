@@ -1,7 +1,7 @@
-import { access, mkdir } from "node:fs/promises";
+import { access } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { stateLayout } from "../../shared/index.ts";
+import { stateLayout, withFileLock } from "../../shared/index.ts";
 import {
   createFileCacheGuard,
   type FileCacheDeps,
@@ -649,17 +649,17 @@ describe("the colima VM's file cache watch", () => {
   it("does not wait for the VM lock while a launch holds it", async () => {
     const { home, vm, fire, fake, colimaCalls } = await setup();
 
-    await mkdir(stateLayout(home).vmLock, { recursive: true });
+    await withFileLock(stateLayout(home).vmLock, async () => {
+      const watch = vm.watchFileCache?.();
 
-    const watch = vm.watchFileCache?.();
+      fire();
 
-    fire();
+      await vi.waitFor(() => expect(fake.calls.filter((call) => call.file === SYSCTL)).toHaveLength(1));
 
-    await vi.waitFor(() => expect(fake.calls.filter((call) => call.file === SYSCTL)).toHaveLength(1));
+      await new Promise((done) => setTimeout(done, 50));
 
-    await new Promise((done) => setTimeout(done, 50));
-
-    await watch?.stop();
+      await watch?.stop();
+    });
 
     expect(colimaCalls()).toEqual([]);
   });

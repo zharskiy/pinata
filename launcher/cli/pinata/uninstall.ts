@@ -5,7 +5,7 @@ import {
   lstatOrUndefined,
   realOrResolved,
   stateLayout,
-  withDirectoryLock,
+  withFileLock,
 } from "../../shared/index.ts";
 import { busyText, VM_TOOL } from "../../vm/index.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf } from "../core/deps.ts";
@@ -72,7 +72,7 @@ export const removeSandbox = async (
 
   const released = () =>
     releaseSandbox(deps, steps.note, async () => {
-      await withDirectoryLock(stateLayout(pathsOf(deps).stateDir).vmLock, teardown, {
+      await withFileLock(stateLayout(pathsOf(deps).stateDir).vmLock, teardown, {
         timeoutMs: VM_LOCK_TIMEOUT_MS,
       });
 

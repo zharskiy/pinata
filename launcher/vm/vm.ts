@@ -1,16 +1,16 @@
-import { access, readFile } from "node:fs/promises";
+import { access } from "node:fs/promises";
 import { join } from "node:path";
+import { errorMessage, isProcessAlive, readTextOrUndefined } from "../../helpers/index.ts";
 import {
   type CommandRunner,
-  errorMessage,
   LauncherError,
   lastLine,
   stateLayout,
-  withDirectoryLock,
-  withDirectoryLockIfFree,
+  withFileLock,
+  withFileLockIfFree,
 } from "../shared/index.ts";
 import { vmSharesOf, vmSizeOfYaml } from "./colima-yaml.ts";
-import { createFileCacheGuard, processAlive, type Ticker, watchFileCache } from "./file-cache.ts";
+import { createFileCacheGuard, type Ticker, watchFileCache } from "./file-cache.ts";
 import {
   busyText,
   type Colima,
@@ -199,7 +199,7 @@ export const createVm = (options: ColimaVmOptions): Vm => {
     }, Promise.resolve(undefined));
 
   const withLock = <T>(action: () => Promise<T>) =>
-    withDirectoryLock(stateLayout(options.stateDir).vmLock, action, { timeoutMs: LOCK_TIMEOUT_MS });
+    withFileLock(stateLayout(options.stateDir).vmLock, action, { timeoutMs: LOCK_TIMEOUT_MS });
 
   const colima: Colima = {
     home,
@@ -216,8 +216,8 @@ export const createVm = (options: ColimaVmOptions): Vm => {
     runner,
     diskPaths: vmDiskPaths(home, profile),
     shell: vmShell,
-    lockIfFree: (action) => withDirectoryLockIfFree(stateLayout(options.stateDir).vmLock, action),
-    alive: processAlive,
+    lockIfFree: (action) => withFileLockIfFree(stateLayout(options.stateDir).vmLock, action),
+    alive: (pid) => isProcessAlive(Number(pid)),
     now: options.now ?? Date.now,
   });
 
@@ -229,7 +229,7 @@ export const createVm = (options: ColimaVmOptions): Vm => {
       () => false,
     );
 
-  const readProfileYaml = () => readFile(profileYaml, "utf8").catch(() => undefined);
+  const readProfileYaml = () => readTextOrUndefined(profileYaml);
 
   const running = async (failure: string) => {
     const result = await colimaRun(["status", "--profile", profile]).catch((error: unknown) => {
