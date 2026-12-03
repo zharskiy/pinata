@@ -1,7 +1,7 @@
 import { lstat, mkdir, readlink, realpath, stat } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { errorMessage, isPlainObject, readTextIfExists } from "../../../helpers/index.ts";
+import { errorMessage, isDirectory, isPlainObject, readTextIfExists } from "../../../helpers/index.ts";
 import { configProblem, withoutPath } from "../../config/index.ts";
 import { type JsonObject, LauncherError, writeLauncherFile } from "../../shared/index.ts";
 import type { VmSpec } from "../../vm/index.ts";
@@ -165,8 +165,6 @@ const modeOf = async (file: string) => {
   return info === undefined ? CONFIG_MODE : info.mode & PERMISSION_BITS;
 };
 
-const isFolder = async (path: string) => (await stat(path).catch(() => undefined))?.isDirectory() === true;
-
 const targetOf = async (file: string) => {
   const real = await realpath(file).catch(() => undefined);
 
@@ -182,7 +180,7 @@ const targetOf = async (file: string) => {
 
   const target = resolve(dirname(file), await readlink(file));
 
-  if (!(await isFolder(dirname(target)))) {
+  if (!(await isDirectory(dirname(target)))) {
     throw new LauncherError(
       `could not save ${file}: it is a link to ${target}, whose folder does not exist`,
       "create that folder, or replace the link with a file",

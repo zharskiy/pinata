@@ -1,7 +1,7 @@
-import { type Dirent, readdirSync, statSync } from "node:fs";
+import { type Dirent, readdirSync } from "node:fs";
 import { statfs } from "node:fs/promises";
 import { join } from "node:path";
-import { errorMessage, isPlainObject, signalExitCode } from "../../../helpers/index.ts";
+import { errorMessage, isDirectorySync, isPlainObject, signalExitCode } from "../../../helpers/index.ts";
 import { getPath, validateConfigFile } from "../../config/index.ts";
 import { LauncherError, launcherRoot, tildeForm } from "../../shared/index.ts";
 import type { VmApplied } from "../../vm/index.ts";
@@ -128,9 +128,7 @@ const effectsFor = (deps: CliDeps, context: SetupContext): ApplyEffects => ({
 });
 
 const isFolderEntry = (dir: string, entry: Dirent) =>
-  entry.isDirectory() ||
-  (entry.isSymbolicLink() &&
-    statSync(join(dir, entry.name), { throwIfNoEntry: false })?.isDirectory() === true);
+  entry.isDirectory() || (entry.isSymbolicLink() && isDirectorySync(join(dir, entry.name)));
 
 const folderNames = (dir: string) =>
   readdirSync(dir, { withFileTypes: true })

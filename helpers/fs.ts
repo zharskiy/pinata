@@ -1,5 +1,5 @@
 import { statSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { hasErrorCode } from "./errors.ts";
 
 export const readTextOrUndefined = (path: string) => readFile(path, "utf8").catch(() => undefined);
@@ -23,3 +23,9 @@ export const fileSizeOrZero = (path: string) => {
     return 0;
   }
 };
+
+export const isDirectory = async (path: string) =>
+  (await stat(path).catch(() => undefined))?.isDirectory() === true;
+
+export const isDirectorySync = (path: string) =>
+  statSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
