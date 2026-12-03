@@ -73,6 +73,7 @@ Ranked by lines and concepts removed against risk.
 - Larger version: the proxy daemon becomes the supervisor. Launches connect to it and it tears down shared resources when the last one disconnects. Removes the ground lock, part of the registry and the refcounting in the sweep.
 - Saves: 400-800 lines.
 - Tradeoff: invasive. 33 lock call sites and the lock-order invariants in `launcher/ARCHITECTURE.md`.
+- Known race, found in review: in `launcher/shared/file-lock.ts` the takeover of a dead holder's guard renames that guard aside (`moveAside`). Two processes that both saw the dead guard can each move aside a guard that a third process has just created, so after several unlucky interleavings two holders can coexist. It predates the duplication clean-up; the fix is a takeover that never renames a path that may be live, and it belongs with this redesign.
 - Confidence: medium.
 
 ### 6. Doctor
