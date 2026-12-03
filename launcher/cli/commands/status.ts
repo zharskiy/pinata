@@ -4,11 +4,11 @@ import { type ContainerSummary, installIdOf, isSession, LABELS, roleOf } from ".
 import { recordedImage } from "../../image/index.ts";
 import { type Launch, liveLaunches } from "../../launches/index.ts";
 import { LauncherError, repoRecordOf, shortHash } from "../../shared/index.ts";
-import type { Backend } from "../backend.ts";
-import { type LaunchContext, openContext } from "../context.ts";
-import { type CliDeps, reachableBackend } from "../deps.ts";
-import { stepsOf, tilde } from "../steps.ts";
-import { launcherVersion } from "../versions.ts";
+import type { Backend } from "../core/backend.ts";
+import { type LaunchContext, openContext } from "../core/context.ts";
+import { type CliDeps, reachableBackend } from "../core/deps.ts";
+import { stepsOf, tilde } from "../core/steps.ts";
+import { launcherVersion } from "../core/versions.ts";
 import { grantLines } from "./egress.ts";
 
 type Row = [string, string];

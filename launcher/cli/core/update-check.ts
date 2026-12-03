@@ -1,8 +1,8 @@
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { MAX_WRITE_BACK_CHARS } from "../config/index.ts";
-import type { HostPi } from "../hostpi/index.ts";
-import { signalGroup } from "../proxy/index.ts";
+import { MAX_WRITE_BACK_CHARS } from "../../config/index.ts";
+import type { HostPi } from "../../hostpi/index.ts";
+import { signalGroup } from "../../proxy/index.ts";
 import {
   errorMessage,
   isControlChar,
@@ -10,7 +10,7 @@ import {
   type JsonObject,
   stateLayout,
   writeFileAtomic,
-} from "../shared/index.ts";
+} from "../../shared/index.ts";
 import type { LaunchContext } from "./context.ts";
 import { type CliDeps, isTerminal } from "./deps.ts";
 import { refuseSandboxWritable } from "./host-pi.ts";

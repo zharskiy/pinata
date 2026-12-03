@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { egressAllowList } from "../config/index.ts";
+import { egressAllowList } from "../../config/index.ts";
 import {
   type DerivedSandboxPi,
   deriveHostTools,
@@ -7,10 +7,10 @@ import {
   type HostPi,
   type HostPiFiles,
   readProviderHosts,
-} from "../hostpi/index.ts";
-import type { TrustBundle } from "../proxy/index.ts";
-import { ensureSalt, isWithin, realOrResolved, settleAll } from "../shared/index.ts";
-import { sandboxWriteRoots } from "../workspace/index.ts";
+} from "../../hostpi/index.ts";
+import type { TrustBundle } from "../../proxy/index.ts";
+import { ensureSalt, isWithin, realOrResolved, settleAll } from "../../shared/index.ts";
+import { sandboxWriteRoots } from "../../workspace/index.ts";
 import type { LaunchContext } from "./context.ts";
 import { type CliDeps, hostAgentDirOf } from "./deps.ts";
 import { sandboxReachOf } from "./host-pi.ts";

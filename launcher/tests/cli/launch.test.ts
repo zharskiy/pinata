@@ -2,7 +2,7 @@ import { EventEmitter } from "node:events";
 import { chmod, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { openContext } from "../../cli/context.ts";
+import { openContext } from "../../cli/core/context.ts";
 import { type Backend, run } from "../../cli/index.ts";
 import { LABELS } from "../../engine/index.ts";
 import { LauncherError } from "../../shared/index.ts";

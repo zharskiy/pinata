@@ -7,10 +7,10 @@ Users read [README.md](README.md); keys are in [CONFIGURATION.md](CONFIGURATION.
 ## How it fits
 
 1. `cli/intercept.ts` and `cli/host-routes.ts` run host jobs (`install`, `update`, `mcp login`, `auth`, help, `--version`, ...) with the host pi and stop.
-2. `cli/context.ts` finds the folder, loads the one user config and checks `workspaceRoot` and the git dirs before any VM work.
+2. `cli/core/context.ts` finds the folder, loads the one user config and checks `workspaceRoot` and the git dirs before any VM work.
 3. The launch registers under the folder's preparation lock, so stop, restart and uninstall count it while it prepares.
-4. `cli/vm.ts` builds the share list and reconciles the VM's shares and size in at most one restart.
-5. `cli/derive.ts` turns the host pi files and tool configs into placeholder copies and credential rules, and collects the CAs.
+4. `cli/core/vm.ts` builds the share list and reconciles the VM's shares and size in at most one restart.
+5. `cli/core/derive.ts` turns the host pi files and tool configs into placeholder copies and credential rules, and collects the CAs.
 6. The proxy and the image are ensured in parallel with the render dir; the install's network, relay and services follow under the ground lock.
 7. The container is created under the agent lock, volumes are handed to `pi`, seeded, and `setup` runs.
 8. The agent files sync: write-back to the host first, then host settings into the volume, then missing extensions install.
@@ -26,7 +26,7 @@ Users read [README.md](README.md); keys are in [CONFIGURATION.md](CONFIGURATION.
 | `cli/commands/` | the sandbox commands: `init`, `status`, `list`, `doctor`, `config`, `egress`, `restart`, `stop` |
 | `cli/setup/`, `cli/prompt/` | `pinata init`: pure plan and apply core, and the terminal prompts |
 | `workspace/` | launch folder discovery, the mount guard, `workspaceRoot`, sandbox-writable roots |
-| `vm/` | the only code that knows Colima; it hands the engine its socket, host alias and hints, and the cli and `workspace/` the tool's commands and Colima-worded text; `cli/backend.ts` joins vm and engine |
+| `vm/` | the only code that knows Colima; it hands the engine its socket, host alias and hints, and the cli and `workspace/` the tool's commands and Colima-worded text; `cli/core/backend.ts` joins vm and engine |
 | `engine/` | the Docker Engine API over a socket it is handed; knows no Colima |
 | `hostpi/` | pure derivation of host pi files and host tools into placeholders and rules |
 | `provision/` | the render dir, the volume sync, write-back, package pinning and install |
@@ -36,13 +36,13 @@ Users read [README.md](README.md); keys are in [CONFIGURATION.md](CONFIGURATION.
 
 | File | Job |
 | --- | --- |
-| `cli/ground.ts` | the ground lock and the install-wide teardown of services, relay, network and proxy |
-| `cli/release.ts` | what the uninstall and restart release under the preparation, ground and registry locks |
-| `cli/busy.ts` | `busyLaunches` (this state dir) versus `vmSessions` (adds other installs' running agents) |
-| `cli/prepare.ts` | the preparation and agent locks, and the `setup` commands |
+| `cli/core/ground.ts` | the ground lock and the install-wide teardown of services, relay, network and proxy |
+| `cli/core/release.ts` | what the uninstall and restart release under the preparation, ground and registry locks |
+| `cli/core/busy.ts` | `busyLaunches` (this state dir) versus `vmSessions` (adds other installs' running agents) |
+| `cli/core/prepare.ts` | the preparation and agent locks, and the `setup` commands |
 | `cli/commands/tls-probe.ts` | a script run as its own Node process on the host and inside the container |
 | `cli/pinata/shim.ts` | `~/.local/bin/pi`, the script, and the pi link it may replace and restore |
-| `cli/pinata/open-files.ts` | `kern.maxfiles` and its boot job |
+| `cli/core/open-files.ts` | `kern.maxfiles` and its boot job |
 | `vm/vm-decision.ts` | the one VM decision shared by a launch and `pinata init` |
 | `engine/install.ts` | the install id and the install's network, relay and services names |
 | `workspace/sandbox-reach.ts` | `sandboxWriteRoots` and `hostLinkGuard` |

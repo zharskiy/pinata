@@ -6,12 +6,12 @@ import {
   type RunOptions,
   type RunResult,
   tildeForm,
-} from "../shared/index.ts";
+} from "../../shared/index.ts";
+import { asciiOf, elapsedOf, painterOf, truncate, withoutControls } from "../prompt/style.ts";
+import { HEARTBEAT_MS } from "../prompt/task.ts";
+import { colourOf, DEFAULT_COLUMNS, realTimers, unicodeOf } from "../prompt/terminal.ts";
+import type { Timers } from "../prompt/types.ts";
 import { type CliDeps, isTerminal, writeLine } from "./deps.ts";
-import { asciiOf, elapsedOf, painterOf, truncate, withoutControls } from "./prompt/style.ts";
-import { HEARTBEAT_MS } from "./prompt/task.ts";
-import { colourOf, DEFAULT_COLUMNS, realTimers, unicodeOf } from "./prompt/terminal.ts";
-import type { Timers } from "./prompt/types.ts";
 
 const TAIL_LINES = 20;
 

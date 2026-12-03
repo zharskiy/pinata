@@ -1,8 +1,8 @@
 import { Writable } from "node:stream";
 import { stripVTControlCharacters } from "node:util";
 import { describe, expect, it } from "vitest";
+import { ChildFailure, runQuietly, stepsOf } from "../../cli/core/steps.ts";
 import type { Timers } from "../../cli/prompt/types.ts";
-import { ChildFailure, runQuietly, stepsOf } from "../../cli/steps.ts";
 import type { CommandRunner } from "../../shared/index.ts";
 
 const streamOf = (tty: boolean) => {

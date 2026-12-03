@@ -10,7 +10,7 @@ import {
   isSecretName,
   lastLine,
 } from "../../shared/index.ts";
-import type { Backend } from "../backend.ts";
+import type { Backend } from "../core/backend.ts";
 import { type CheckResult, failed, type NamedCheck, passed, skipped } from "./doctor-checks.ts";
 
 export interface ProbeTarget {

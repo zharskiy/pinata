@@ -1,8 +1,8 @@
 import { lstat, mkdir, readFile, readlink, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { launcherVersion } from "../../../cli/core/versions.ts";
 import { shimScript } from "../../../cli/pinata/shim.ts";
-import { launcherVersion } from "../../../cli/versions.ts";
 import type { VmInspect } from "../../../vm/index.ts";
 import { exists } from "../../support/temp-dir.ts";
 import { createPinata } from "./support.ts";

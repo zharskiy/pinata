@@ -18,15 +18,15 @@ import {
   vmSizeText,
 } from "../../vm/index.ts";
 import { hostBinds } from "../../workspace/index.ts";
-import type { Backend } from "../backend.ts";
-import { type LaunchContext, openContext } from "../context.ts";
-import { type CliDeps, colorOf, hostAgentDirOf, lineSink, writeLines } from "../deps.ts";
-import { resolveJobPi } from "../host-pi.ts";
-import { hostSessionsOf } from "../host-sessions.ts";
-import { type Sandbox, type Stage, type StageOutcome, withSandbox } from "../launch.ts";
-import { progressEllipsis, progressLineOf } from "../progress-line.ts";
-import { denialAdvice, deniedTargets, type SandboxProxy, sandboxDenials } from "../sandbox-proxy.ts";
-import { glyphsShown } from "../steps.ts";
+import type { Backend } from "../core/backend.ts";
+import { type LaunchContext, openContext } from "../core/context.ts";
+import { type CliDeps, colorOf, hostAgentDirOf, lineSink, writeLines } from "../core/deps.ts";
+import { resolveJobPi } from "../core/host-pi.ts";
+import { hostSessionsOf } from "../core/host-sessions.ts";
+import { type Sandbox, type Stage, type StageOutcome, withSandbox } from "../core/launch.ts";
+import { progressEllipsis, progressLineOf } from "../core/progress-line.ts";
+import { denialAdvice, deniedTargets, type SandboxProxy, sandboxDenials } from "../core/sandbox-proxy.ts";
+import { glyphsShown } from "../core/steps.ts";
 import {
   assertMemoryFitsVm,
   assertVmFitsHost,
@@ -36,7 +36,7 @@ import {
   vmShareCoverage,
   vmSharesFor,
   vmTargetOf,
-} from "../vm.ts";
+} from "../core/vm.ts";
 import {
   type CheckResult,
   failed,

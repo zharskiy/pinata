@@ -7,11 +7,11 @@ import {
   realOrResolved,
 } from "../../shared/index.ts";
 import { busyText, VM_TOOL } from "../../vm/index.ts";
-import { vmSessions } from "../busy.ts";
-import { type CliDeps, hostAgentDirOf, pathsOf } from "../deps.ts";
+import { vmSessions } from "../core/busy.ts";
+import { type CliDeps, hostAgentDirOf, pathsOf } from "../core/deps.ts";
+import { ChildFailure, quietDeps, runQuietly, type Steps } from "../core/steps.ts";
+import { isOlderVersion, launcherVersion } from "../core/versions.ts";
 import { intercept } from "../intercept.ts";
-import { ChildFailure, quietDeps, runQuietly, type Steps } from "../steps.ts";
-import { isOlderVersion, launcherVersion } from "../versions.ts";
 
 export const PACKAGE = "@zharskiy/pinata";
 

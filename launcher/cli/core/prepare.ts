@@ -1,4 +1,4 @@
-import { othersLive } from "../launches/index.ts";
+import { othersLive } from "../../launches/index.ts";
 import {
   LauncherError,
   printable,
@@ -6,7 +6,7 @@ import {
   withFileLockIfFree,
   withFileLockUnless,
   withWaitingLock,
-} from "../shared/index.ts";
+} from "../../shared/index.ts";
 import type { Backend } from "./backend.ts";
 import { cleanupWaiting } from "./ground.ts";
 

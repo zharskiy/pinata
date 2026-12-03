@@ -1,5 +1,5 @@
 import { VM_TOOL } from "../../vm/index.ts";
-import { type CliDeps, writeLines } from "../deps.ts";
+import { type CliDeps, writeLines } from "../core/deps.ts";
 
 const COMMANDS: Array<[string, string]> = [
   ["pi [args...]", "run pi in the sandbox for this repository; pi's exit code is pinata's"],

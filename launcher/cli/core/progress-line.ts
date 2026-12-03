@@ -1,6 +1,6 @@
+import { truncate } from "../prompt/style.ts";
+import { unicodeOf } from "../prompt/terminal.ts";
 import { type CliDeps, isTerminal, writeLine } from "./deps.ts";
-import { truncate } from "./prompt/style.ts";
-import { unicodeOf } from "./prompt/terminal.ts";
 
 const ERASE_LINE = "\r\u001b[2K";
 

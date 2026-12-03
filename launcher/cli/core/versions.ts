@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { LauncherError, launcherRoot, readJsonFile } from "../shared/index.ts";
+import { LauncherError, launcherRoot, readJsonFile } from "../../shared/index.ts";
 
 interface PackageManifest {
   version?: string;

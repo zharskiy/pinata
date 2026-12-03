@@ -1,7 +1,7 @@
 import { type EffectiveConfig, type WriteBackListing, writeBackListing } from "../../config/index.ts";
-import { openContext } from "../context.ts";
-import { type CliDeps, pathsOf, writeLine } from "../deps.ts";
-import { stepsOf, tilde } from "../steps.ts";
+import { openContext } from "../core/context.ts";
+import { type CliDeps, pathsOf, writeLine } from "../core/deps.ts";
+import { stepsOf, tilde } from "../core/steps.ts";
 
 const keysFrom = (listing: WriteBackListing[string], source: string) =>
   Object.entries(listing)

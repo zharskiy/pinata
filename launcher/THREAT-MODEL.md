@@ -66,7 +66,7 @@ MCP secret names (`isMcpSecretName`): split at camelCase and non-alphanumerics; 
 | Volume copy reads outside its source | Pinata archives it without following links in any path component. | `container/archive.ts` | `container/archive.test.ts` |
 | Session dir mount points elsewhere | Mounted only as a real slug dir directly under the real sessions dir. | `workspace/pi-session-dir.ts` | `workspace/pi-session-dir.test.ts` |
 | Planted session misleads host pi | Outside-`cwd` sessions are renamed `.rejected-*`; links and special files are removed, not followed. | `provision/host-sessions.ts` | `provision/host-sessions.test.ts` |
-| Forged data makes host prune delete too much | Container-written data only keeps more ([safety](../common/session-prune/ARCHITECTURE.md#safety)). | `cli/prune-sessions.ts` | `cli/prune-sessions.test.ts` |
+| Forged data makes host prune delete too much | Container-written data only keeps more ([safety](../common/session-prune/ARCHITECTURE.md#safety)). | `cli/core/prune-sessions.ts` | `cli/prune-sessions.test.ts` |
 | Git dir outside the root | Refused before VM work. | `workspace/roots.ts` | `workspace/roots.test.ts` |
 | Service escapes confinement | No capabilities, read-only root, non-root uid, own `env`, egress only via the proxy. | `container/services.ts` | `container/services.test.ts` |
 
@@ -74,15 +74,15 @@ MCP secret names (`isMcpSecretName`): split at camelCase and non-alphanumerics; 
 
 | Threat | Mitigation | Enforced in | Test |
 | --- | --- | --- | --- |
-| Sandbox plants the host pi | Managed or npm global pi only; npm, package and entry outside sandbox-writable folders; links refused. | `hostpi/locate.ts`, `cli/host-pi.ts` | `cli/host-pi.test.ts` |
+| Sandbox plants the host pi | Managed or npm global pi only; npm, package and entry outside sandbox-writable folders; links refused. | `hostpi/locate.ts`, `cli/core/host-pi.ts` | `cli/host-pi.test.ts` |
 | Host-routed `pi` commands load sandbox code | Only exact command lines, run from an empty folder; `npm:` path specs refused. | `cli/host-routes.ts`, `cli/intercept.ts` | `cli/intercept.test.ts` |
 | `!command` runs a planted value | Only host agent-dir files are read, never a project `.pi/`; `git` and `glab` are never taken from sandbox-writable folders. | `hostpi/files.ts`, `hostpi/path-search.ts` | `hostpi/tools.test.ts` |
 | Host MCP route reaches more | Named host servers with loopback http URLs only; fixed target and path; no upgrade, redirect or inner CONNECT. | `proxy/host-mcp.ts`, `hostpi/host-mcp.ts` | `proxy/host-mcp.test.ts` |
 | MCP import reads a planted source | Sandbox-writable sources are skipped; only loopback `/sse` URLs are probed. | `cli/pinata/import-mcp.ts` | `cli/pinata/import-mcp.test.ts` |
-| `update.check`/`update.command` runs a planted program | An argv path in a sandbox-writable root is refused; output is filtered. | `cli/update-check.ts`, `cli/pinata/update.ts` | `cli/update-check.test.ts` |
-| Setup commands escape | They run in the agent container under its limits. | `cli/prepare.ts` | `cli/prepare.test.ts` |
-| Host root commands take sandbox input | Cache release, open-file `sudo` and git include are fixed text. | `vm/file-cache.ts`, `cli/pinata/open-files.ts` | `cli/pinata/open-files.test.ts` |
-| Clipboard moves data | OSC 52 copy only; paste copies in only one image path the sandbox cannot see. | `cli/clipboard.ts`, `container/clipboard.ts` | `container/clipboard.test.ts` |
+| `update.check`/`update.command` runs a planted program | An argv path in a sandbox-writable root is refused; output is filtered. | `cli/core/update-check.ts`, `cli/pinata/update.ts` | `cli/update-check.test.ts` |
+| Setup commands escape | They run in the agent container under its limits. | `cli/core/prepare.ts` | `cli/prepare.test.ts` |
+| Host root commands take sandbox input | Cache release, open-file `sudo` and git include are fixed text. | `vm/file-cache.ts`, `cli/core/open-files.ts` | `cli/pinata/open-files.test.ts` |
+| Clipboard moves data | OSC 52 copy only; paste copies in only one image path the sandbox cannot see. | `cli/core/clipboard.ts`, `container/clipboard.ts` | `container/clipboard.test.ts` |
 | `pi` runs unsandboxed | `~/.local/bin/pi` is a script that fails closed; doctor checks `PATH`. | `cli/pinata/shim.ts` | `cli/pinata/shim.test.ts` |
 
 ### Write-back
@@ -97,7 +97,7 @@ MCP secret names (`isMcpSecretName`): split at camelCase and non-alphanumerics; 
 | Threat | Mitigation | Enforced in | Test |
 | --- | --- | --- | --- |
 | One install touches another's objects | Only objects with its own install label are changed. | `engine/engine.ts`, `engine/networks.ts`, `engine/relay.ts`, `engine/volumes.ts` | `cli/installs.test.ts` |
-| Teardown hits a live launch | Launches register first; teardown takes the ground lock and counts live sessions, then deletes the token. | `cli/ground.ts` | `cli/ground-lock.test.ts` |
+| Teardown hits a live launch | Launches register first; teardown takes the ground lock and counts live sessions, then deletes the token. | `cli/core/ground.ts` | `cli/ground-lock.test.ts` |
 
 ## Accepted risks and known gaps
 

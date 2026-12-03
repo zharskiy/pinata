@@ -1,7 +1,7 @@
 import { mkdir, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { sweepOrphans } from "../../cli/sweep.ts";
+import { sweepOrphans } from "../../cli/core/sweep.ts";
 import { LABELS } from "../../engine/index.ts";
 import { newLaunchId, registerLaunch } from "../../launches/index.ts";
 import { processMark, sha256Hex, stateLayout } from "../../shared/index.ts";

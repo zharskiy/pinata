@@ -1,10 +1,10 @@
 import { stat } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
-import { clearLaunchMarkers } from "../../common/session-prune/index.ts";
-import { discardContainer, listLauncherContainers } from "../container/index.ts";
-import { type ContainerSummary, isSession, LABELS, roleOf } from "../engine/index.ts";
-import { collectImages, removeBuildLeftovers } from "../image/index.ts";
-import { type Launch, launchState, pruneLaunches, withLaunchLock } from "../launches/index.ts";
+import { clearLaunchMarkers } from "../../../common/session-prune/index.ts";
+import { discardContainer, listLauncherContainers } from "../../container/index.ts";
+import { type ContainerSummary, isSession, LABELS, roleOf } from "../../engine/index.ts";
+import { collectImages, removeBuildLeftovers } from "../../image/index.ts";
+import { type Launch, launchState, pruneLaunches, withLaunchLock } from "../../launches/index.ts";
 import {
   errorMessage,
   forgetRepo,
@@ -16,7 +16,7 @@ import {
   shortHash,
   stateLayout,
   writeJsonFile,
-} from "../shared/index.ts";
+} from "../../shared/index.ts";
 import type { Backend } from "./backend.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf, writeLine, writeNotices } from "./deps.ts";
 import { stopIdleGround } from "./ground.ts";

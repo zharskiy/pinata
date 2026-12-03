@@ -1,6 +1,6 @@
 # session-prune architecture
 
-Pi-free code that removes old pi sessions and what this package wrote for them: agent runs, handoff folders and liveness markers. `extensions/prune/` (the sweep at session start and `/prune`) and pinata's daily host prune (`launcher/cli/prune-sessions.ts`) both use it through `index.ts`. This file holds the deletion rule the root `AGENTS.md` points to.
+Pi-free code that removes old pi sessions and what this package wrote for them: agent runs, handoff folders and liveness markers. `extensions/prune/` (the sweep at session start and `/prune`) and pinata's daily host prune (`launcher/cli/core/prune-sessions.ts`) both use it through `index.ts`. This file holds the deletion rule the root `AGENTS.md` points to.
 
 ## How it fits
 

@@ -2,7 +2,7 @@ import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { CliDeps } from "../../cli/deps.ts";
+import type { CliDeps } from "../../cli/core/deps.ts";
 import { run } from "../../cli/index.ts";
 import type { ExecIo } from "../../engine/index.ts";
 import { createFakeBackend, createHarness, isPiSession } from "./harness.ts";

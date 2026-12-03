@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { BOOT_JOB, bootJobPlist, MAX_FILES_TARGET } from "../../../cli/pinata/open-files.ts";
+import { BOOT_JOB, bootJobPlist, MAX_FILES_TARGET } from "../../../cli/core/open-files.ts";
 import { runPinata } from "../../../cli/pinata/run.ts";
 import { LABELS } from "../../../engine/index.ts";
 import type { Vm } from "../../../vm/index.ts";

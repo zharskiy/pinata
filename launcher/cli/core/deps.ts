@@ -1,11 +1,11 @@
 import { Writable } from "node:stream";
-import type { ExtraCa } from "../config/index.ts";
-import type { HostTerminal, SignalSource } from "../container/index.ts";
-import type { DenialRecord, ProxyInput, ProxyRecord, ProxyStart, TrustBundle } from "../proxy/index.ts";
-import { type CommandRunner, hostAgentDir, launcherPaths } from "../shared/index.ts";
-import { engineUnreachable } from "../vm/index.ts";
+import type { ExtraCa } from "../../config/index.ts";
+import type { HostTerminal, SignalSource } from "../../container/index.ts";
+import type { DenialRecord, ProxyInput, ProxyRecord, ProxyStart, TrustBundle } from "../../proxy/index.ts";
+import { type CommandRunner, hostAgentDir, launcherPaths } from "../../shared/index.ts";
+import { engineUnreachable } from "../../vm/index.ts";
+import { colourOf, type TtyStreams } from "../prompt/terminal.ts";
 import type { Backend } from "./backend.ts";
-import { colourOf, type TtyStreams } from "./prompt/terminal.ts";
 
 interface ProxyRequest {
   stateDir: string;

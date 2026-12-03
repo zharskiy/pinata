@@ -1,6 +1,6 @@
 import { PassThrough, Writable } from "node:stream";
 import { describe, expect, it } from "vitest";
-import { progressLineOf, progressOutputOf } from "../../cli/progress-line.ts";
+import { progressLineOf, progressOutputOf } from "../../cli/core/progress-line.ts";
 
 const ERASE = "\r\u001b[2K";
 

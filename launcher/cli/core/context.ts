@@ -1,5 +1,5 @@
-import { type EffectiveConfig, loadEffectiveConfig } from "../config/index.ts";
-import { repoHash } from "../shared/index.ts";
+import { type EffectiveConfig, loadEffectiveConfig } from "../../config/index.ts";
+import { repoHash } from "../../shared/index.ts";
 import {
   assertSafeMounts,
   assertWithinHostRoot,
@@ -8,7 +8,7 @@ import {
   discoverWorkspace,
   type Workspace,
   workspaceFolder,
-} from "../workspace/index.ts";
+} from "../../workspace/index.ts";
 import type { Backend } from "./backend.ts";
 import { type CliDeps, pathsOf } from "./deps.ts";
 

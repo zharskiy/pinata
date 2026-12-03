@@ -1,10 +1,10 @@
 import { lstat, mkdir, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { pathsOf } from "../../cli/deps.ts";
-import { refuseSandboxWritable } from "../../cli/host-pi.ts";
+import { pathsOf } from "../../cli/core/deps.ts";
+import { refuseSandboxWritable } from "../../cli/core/host-pi.ts";
+import { testedPiVersion } from "../../cli/core/versions.ts";
 import { run } from "../../cli/index.ts";
-import { testedPiVersion } from "../../cli/versions.ts";
 import { repoHash, writeRepoRecord } from "../../shared/index.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
 import {

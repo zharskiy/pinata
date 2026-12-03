@@ -1,7 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
+import { BOOT_JOB, bootJobPlist, MAX_FILES_TARGET } from "../../../cli/core/open-files.ts";
 import { run } from "../../../cli/index.ts";
-import { BOOT_JOB, bootJobPlist, MAX_FILES_TARGET } from "../../../cli/pinata/open-files.ts";
 import { LauncherError, stateLayout } from "../../../shared/index.ts";
 import type { VmInspect } from "../../../vm/index.ts";
 import { argvOf } from "../../support/fake-runner.ts";

@@ -1,8 +1,8 @@
 import { type ContainerSummary, LABELS } from "../../engine/index.ts";
 import { repoRecordOf } from "../../shared/index.ts";
 import type { VmSpec } from "../../vm/index.ts";
-import { type CliDeps, pathsOf } from "../deps.ts";
-import { stepsOf, tilde } from "../steps.ts";
+import { type CliDeps, pathsOf } from "../core/deps.ts";
+import { stepsOf, tilde } from "../core/steps.ts";
 
 const sessionText = async (deps: CliDeps, container: ContainerSummary) => {
   const hash = container.labels[LABELS.repoHash];

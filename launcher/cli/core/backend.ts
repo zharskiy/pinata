@@ -1,6 +1,6 @@
-import { createEngine, type Engine, type EngineOptions } from "../engine/index.ts";
-import type { CommandRunner } from "../shared/index.ts";
-import { createVm, type Vm, vmEngineOptions } from "../vm/index.ts";
+import { createEngine, type Engine, type EngineOptions } from "../../engine/index.ts";
+import type { CommandRunner } from "../../shared/index.ts";
+import { createVm, type Vm, vmEngineOptions } from "../../vm/index.ts";
 
 export interface Backend extends Engine {
   vm: Vm;

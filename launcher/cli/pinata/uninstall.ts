@@ -8,14 +8,14 @@ import {
   withDirectoryLock,
 } from "../../shared/index.ts";
 import { busyText, VM_TOOL } from "../../vm/index.ts";
-import { type CliDeps, hostAgentDirOf, pathsOf } from "../deps.ts";
-import { removeGround } from "../ground.ts";
-import { resolveJobPi } from "../host-pi.ts";
-import { releaseRepos, withInstallReleased } from "../release.ts";
-import { runQuietly, type Steps, stepsOf, tilde } from "../steps.ts";
+import { type CliDeps, hostAgentDirOf, pathsOf } from "../core/deps.ts";
+import { removeGround } from "../core/ground.ts";
+import { resolveJobPi } from "../core/host-pi.ts";
+import { removeBootJob } from "../core/open-files.ts";
+import { releaseRepos, withInstallReleased } from "../core/release.ts";
+import { runQuietly, type Steps, stepsOf, tilde } from "../core/steps.ts";
 import { setGitBlock } from "./git-block.ts";
 import { hostPiQuietly, PACKAGE, piSources, refuseBusy } from "./host.ts";
-import { removeBootJob } from "./open-files.ts";
 import { setPathBlock } from "./path-block.ts";
 import { removePinataLink, removeShim } from "./shim.ts";
 

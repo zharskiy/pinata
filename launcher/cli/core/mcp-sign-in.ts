@@ -1,4 +1,4 @@
-import type { HostPi, McpOAuthServer } from "../hostpi/index.ts";
+import type { HostPi, McpOAuthServer } from "../../hostpi/index.ts";
 import {
   isFreshMcpToken,
   mcpAuthKey,
@@ -10,7 +10,7 @@ import {
   updateMcpLogin,
   withFileLockIfFree,
   withMcpLoginDir,
-} from "../shared/index.ts";
+} from "../../shared/index.ts";
 import type { LaunchContext } from "./context.ts";
 import { type CliDeps, hostAgentDirOf, isTerminal, writeLine } from "./deps.ts";
 import type { HostSide } from "./derive.ts";

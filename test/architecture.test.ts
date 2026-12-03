@@ -52,6 +52,14 @@ const LAUNCHER_GRAPH: Record<string, string[]> = {
   ],
   bin: ["cli"],
 };
+const CLI = join(LAUNCHER, "cli");
+const CLI_NODES = ["prompt", "core"];
+const CLI_SURFACE = "surface";
+const CLI_GRAPH: Record<string, string[]> = {
+  prompt: [],
+  core: ["prompt"],
+  [CLI_SURFACE]: ["core", "prompt"],
+};
 const CODE_ROOTS = [...LAYERS, EXTENSIONS, TEST, LAUNCHER, COMMON];
 const EXTENSION_ENTRIES = [
   "index.ts",
@@ -248,6 +256,33 @@ const launcherGraph = () => {
 
   return Object.fromEntries(
     folders.map((from) => [
+      from,
+      [...new Set(edges.filter((edge) => edge.from === from).map((edge) => edge.to))].sort(),
+    ]),
+  );
+};
+
+const cliNodeOf = (path: string) => {
+  const first = relative(CLI, path).split(sep)[0] ?? "";
+
+  return CLI_NODES.includes(first) ? first : CLI_SURFACE;
+};
+
+const cliGraph = () => {
+  const files = shippedLauncherFiles().filter(isInside(CLI));
+  const edges = files.flatMap((file) => {
+    const from = cliNodeOf(file);
+
+    return importsOf(file)
+      .filter(isInside(CLI))
+      .map(cliNodeOf)
+      .filter((to) => to !== from)
+      .map((to) => ({ from, to }));
+  });
+  const nodes = [...new Set(files.map(cliNodeOf))];
+
+  return Object.fromEntries(
+    nodes.map((from) => [
       from,
       [...new Set(edges.filter((edge) => edge.from === from).map((edge) => edge.to))].sort(),
     ]),
@@ -520,6 +555,10 @@ describe("architecture", () => {
 
   it("keeps the launcher folder graph to exactly the documented edges", () => {
     expect(launcherGraph()).toEqual(LAUNCHER_GRAPH);
+  });
+
+  it("keeps the cli node graph to exactly the documented edges", () => {
+    expect(cliGraph()).toEqual(CLI_GRAPH);
   });
 
   it(`keeps Colima knowledge inside launcher/${VM_FOLDER}/`, () => {

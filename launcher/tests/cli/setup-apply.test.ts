@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { stepsOf } from "../../cli/core/steps.ts";
 import { warningOf } from "../../cli/prompt/task.ts";
 import { Cancelled, type Detail, type Prompts } from "../../cli/prompt/types.ts";
 import { applyPlan, stepsFrontEnd, wizardFrontEnd } from "../../cli/setup/apply.ts";
 import type { Plan } from "../../cli/setup/types.ts";
-import { stepsOf } from "../../cli/steps.ts";
 import { LauncherError } from "../../shared/index.ts";
 import type { VmPhase } from "../../vm/index.ts";
 import { fakeTimers } from "./prompt/fake-tty.ts";

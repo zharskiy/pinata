@@ -1,4 +1,4 @@
-import { readJsonFile, sha256Hex, stateLayout, writeJsonFile } from "../shared/index.ts";
+import { readJsonFile, sha256Hex, stateLayout, writeJsonFile } from "../../shared/index.ts";
 import { type CliDeps, writeLines } from "./deps.ts";
 
 const KEPT = 64;

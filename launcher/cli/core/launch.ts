@@ -1,5 +1,10 @@
 import { constants } from "node:os";
-import { guestPathOf, type SandboxConfig, type WriteBackTable, writeBackTableOf } from "../config/index.ts";
+import {
+  guestPathOf,
+  type SandboxConfig,
+  type WriteBackTable,
+  writeBackTableOf,
+} from "../../config/index.ts";
 import {
   buildContainerSpec,
   configVolumes,
@@ -10,11 +15,11 @@ import {
   seedVolumes,
   startLaunchContainer,
   volumeSeeds,
-} from "../container/index.ts";
-import { GUEST_PROXY_HOST, GUEST_PROXY_PORT } from "../engine/index.ts";
-import { type HostPi, readHostPiFiles } from "../hostpi/index.ts";
-import { ensureSandboxImage, type SandboxImage } from "../image/index.ts";
-import type { Launch } from "../launches/index.ts";
+} from "../../container/index.ts";
+import { GUEST_PROXY_HOST, GUEST_PROXY_PORT } from "../../engine/index.ts";
+import { type HostPi, readHostPiFiles } from "../../hostpi/index.ts";
+import { ensureSandboxImage, type SandboxImage } from "../../image/index.ts";
+import type { Launch } from "../../launches/index.ts";
 import {
   installPackages,
   isPiOffline,
@@ -22,10 +27,10 @@ import {
   renderAgentDir,
   type SandboxStatusInput,
   syncVolumeFiles,
-} from "../provision/index.ts";
-import { type DenialRecord, preambleText } from "../proxy/index.ts";
-import { errorMessage, settleAll, stateLayout } from "../shared/index.ts";
-import type { VmWatch } from "../vm/index.ts";
+} from "../../provision/index.ts";
+import { type DenialRecord, preambleText } from "../../proxy/index.ts";
+import { errorMessage, settleAll, stateLayout } from "../../shared/index.ts";
+import type { VmWatch } from "../../vm/index.ts";
 import {
   confirmBinds,
   type HostBind,
@@ -34,7 +39,7 @@ import {
   hostLinkGuard,
   hostVolumeSources,
   type VolumeSource,
-} from "../workspace/index.ts";
+} from "../../workspace/index.ts";
 import type { Backend } from "./backend.ts";
 import { busyLaunches } from "./busy.ts";
 import { hostClipboard } from "./clipboard.ts";
@@ -53,7 +58,7 @@ import { hostPathNotices, projectSkillLinkNotices, proxyDetail } from "./launch-
 import { beginLaunch, finishLaunch } from "./launches.ts";
 import { signInMcpServers } from "./mcp-sign-in.ts";
 import { writeOnce } from "./notices.ts";
-import { maxFilesNotice } from "./pinata/open-files.ts";
+import { maxFilesNotice } from "./open-files.ts";
 import { runSetup, withAgentLock, withPrepareLock } from "./prepare.ts";
 import { type ProgressOutput, progressOutputOf } from "./progress-line.ts";
 import { openSandboxProxy, reportDenials, type SandboxProxy, sandboxDenials } from "./sandbox-proxy.ts";

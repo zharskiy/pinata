@@ -5,9 +5,11 @@ import { getPath, validateConfigFile } from "../../config/index.ts";
 import { errorMessage, isJsonObject, LauncherError, launcherRoot, tildeForm } from "../../shared/index.ts";
 import type { VmApplied } from "../../vm/index.ts";
 import { hostBinds } from "../../workspace/index.ts";
-import type { Backend } from "../backend.ts";
-import { vmSessions } from "../busy.ts";
-import { type CliDeps, pathsOf, writeNotices } from "../deps.ts";
+import type { Backend } from "../core/backend.ts";
+import { vmSessions } from "../core/busy.ts";
+import { type CliDeps, pathsOf, writeNotices } from "../core/deps.ts";
+import { type Steps, stepsOf } from "../core/steps.ts";
+import { assertVmFitsHost, prepareVmDirs, vmSharesFor } from "../core/vm.ts";
 import { createPlainPrompts } from "../prompt/plain.ts";
 import { createRichPrompts } from "../prompt/rich.ts";
 import { findTerminal, isSet, realTimers, withTerminal } from "../prompt/terminal.ts";
@@ -29,8 +31,6 @@ import type {
   SetupIo,
   SharePlan,
 } from "../setup/types.ts";
-import { type Steps, stepsOf } from "../steps.ts";
-import { assertVmFitsHost, prepareVmDirs, vmSharesFor } from "../vm.ts";
 
 export const YES_FLAG = "--yes";
 

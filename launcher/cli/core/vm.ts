@@ -1,9 +1,15 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { defaultVmMemoryProblem, type SandboxConfig, VM_BOUNDS } from "../config/index.ts";
-import { isWithin, LauncherError, outermostPaths, realOrResolvedSync, stateLayout } from "../shared/index.ts";
-import { VM_SHARE_RULES, type VmPath, type VmShare, type VmSpec, type VmTarget } from "../vm/index.ts";
-import { type HostBind, type HostSessions, requiredRoot, sharedRootOf } from "../workspace/index.ts";
+import { defaultVmMemoryProblem, type SandboxConfig, VM_BOUNDS } from "../../config/index.ts";
+import {
+  isWithin,
+  LauncherError,
+  outermostPaths,
+  realOrResolvedSync,
+  stateLayout,
+} from "../../shared/index.ts";
+import { VM_SHARE_RULES, type VmPath, type VmShare, type VmSpec, type VmTarget } from "../../vm/index.ts";
+import { type HostBind, type HostSessions, requiredRoot, sharedRootOf } from "../../workspace/index.ts";
 import type { Backend } from "./backend.ts";
 import { vmSessions } from "./busy.ts";
 import type { LaunchContext } from "./context.ts";

@@ -4,8 +4,8 @@ import { type AddressInfo, createServer as createNetServer, type Socket } from "
 import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
+import { testedPiVersion } from "../../cli/core/versions.ts";
 import { runPinata } from "../../cli/index.ts";
-import { testedPiVersion } from "../../cli/versions.ts";
 import { type ExecIo, type ExecSpec, LABELS } from "../../engine/index.ts";
 import { registerLaunch } from "../../launches/index.ts";
 import type { DenialRecord } from "../../proxy/index.ts";

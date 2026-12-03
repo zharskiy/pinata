@@ -7,7 +7,7 @@ import {
   startServices,
   stopIdleGround,
   withGroundLock,
-} from "../../cli/ground.ts";
+} from "../../cli/core/ground.ts";
 import { run, runPinata } from "../../cli/index.ts";
 import { roleOf } from "../../engine/index.ts";
 import { newLaunchId, registerLaunch } from "../../launches/index.ts";

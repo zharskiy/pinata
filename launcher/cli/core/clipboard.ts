@@ -1,4 +1,4 @@
-import type { ClipboardContent, HostClipboard, LauncherContainerSpec } from "../container/index.ts";
+import type { ClipboardContent, HostClipboard, LauncherContainerSpec } from "../../container/index.ts";
 import type { LaunchContext } from "./context.ts";
 import type { CliDeps } from "./deps.ts";
 

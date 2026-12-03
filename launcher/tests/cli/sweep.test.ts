@@ -1,8 +1,8 @@
 import { chmod, lstat, mkdir, readdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { sweepOrphans } from "../../cli/core/sweep.ts";
 import { type Backend, runPinata } from "../../cli/index.ts";
-import { sweepOrphans } from "../../cli/sweep.ts";
 import { LABELS } from "../../engine/index.ts";
 import { readGrants } from "../../grants/index.ts";
 import { endLaunch, liveLaunches, newLaunchId, registerLaunch } from "../../launches/index.ts";

@@ -2,8 +2,8 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expandHome, PI_AGENT_DIR_VARIABLE, realOrResolved, withMcpLoginDir } from "../shared/index.ts";
 import { isSandboxWritable } from "../workspace/index.ts";
-import { type CliDeps, hostAgentDirOf, pathsOf, writeLine } from "./deps.ts";
-import { requireJobPi, resolveJobPi, sandboxReachOf, spawnHostJob } from "./host-pi.ts";
+import { type CliDeps, hostAgentDirOf, pathsOf, writeLine } from "./core/deps.ts";
+import { requireJobPi, resolveJobPi, sandboxReachOf, spawnHostJob } from "./core/host-pi.ts";
 import { type HostRoute, hostRoute } from "./host-routes.ts";
 
 const LOCAL_FLAGS = ["-l", "--local"];

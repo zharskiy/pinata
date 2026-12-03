@@ -1,7 +1,7 @@
-import { vmSessions } from "../busy.ts";
-import { type CliDeps, pathsOf } from "../deps.ts";
-import { stepsOf } from "../steps.ts";
-import { sweepOrphans } from "../sweep.ts";
+import { vmSessions } from "../core/busy.ts";
+import { type CliDeps, pathsOf } from "../core/deps.ts";
+import { stepsOf } from "../core/steps.ts";
+import { sweepOrphans } from "../core/sweep.ts";
 
 const NOTHING_TO_STOP = {
   absent: "There is no sandbox VM to stop.",

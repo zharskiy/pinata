@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { testedPiVersion } from "../../cli/core/versions.ts";
 import { run, runPinata } from "../../cli/index.ts";
-import { testedPiVersion } from "../../cli/versions.ts";
 import { createFakeBackend, createHarness, isPiSession } from "./harness.ts";
 
 type Edit = (write: (name: string, value: unknown) => Promise<void>) => Promise<void>;

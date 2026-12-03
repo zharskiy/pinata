@@ -1,9 +1,9 @@
 import { realpath } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { loadEffectiveConfig, type SandboxConfig } from "../config/index.ts";
-import { type HostPi, locateManagedPi, locateNpmPi } from "../hostpi/index.ts";
-import { isWithin, LauncherError } from "../shared/index.ts";
-import { sandboxWriteRoots } from "../workspace/index.ts";
+import { loadEffectiveConfig, type SandboxConfig } from "../../config/index.ts";
+import { type HostPi, locateManagedPi, locateNpmPi } from "../../hostpi/index.ts";
+import { isWithin, LauncherError } from "../../shared/index.ts";
+import { sandboxWriteRoots } from "../../workspace/index.ts";
 import type { LaunchContext } from "./context.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf, writeLine } from "./deps.ts";
 import { sweepForHostPi } from "./host-sessions.ts";

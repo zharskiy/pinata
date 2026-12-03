@@ -1,8 +1,8 @@
 import { access, readdir, realpath } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
-import { visibleInside } from "../container/index.ts";
-import type { MountSpec } from "../engine/index.ts";
-import { isWithin, lstatOrUndefined, realOrResolved } from "../shared/index.ts";
+import { visibleInside } from "../../container/index.ts";
+import type { MountSpec } from "../../engine/index.ts";
+import { isWithin, lstatOrUndefined, realOrResolved } from "../../shared/index.ts";
 import type { SandboxProxy } from "./sandbox-proxy.ts";
 
 export const proxyDetail = (proxy: SandboxProxy) => `pid ${proxy.proxy.pid} port ${proxy.proxy.port}`;

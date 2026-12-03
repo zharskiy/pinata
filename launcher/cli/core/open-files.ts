@@ -1,7 +1,7 @@
 import { LauncherError } from "../../shared/index.ts";
-import { type CliDeps, isTerminal } from "../deps.ts";
 import { isSet } from "../prompt/terminal.ts";
-import { runQuietly, type Steps } from "../steps.ts";
+import { type CliDeps, isTerminal } from "./deps.ts";
+import { runQuietly, type Steps } from "./steps.ts";
 
 export const MAX_FILES_TARGET = 1_048_576;
 

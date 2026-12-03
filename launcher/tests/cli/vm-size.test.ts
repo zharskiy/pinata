@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { recommendedVmSize } from "../../cli/vm.ts";
+import { recommendedVmSize } from "../../cli/core/vm.ts";
 
 const SAMPLES: Array<[number, number, { cpus: number; memoryGiB: number }]> = [
   [1, 2, { cpus: 2, memoryGiB: 4 }],
