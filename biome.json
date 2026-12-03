@@ -1680,6 +1680,36 @@
           }
         }
       }
+    },
+    {
+      "includes": [
+        "launcher/**",
+        "common/**",
+        "platform/**",
+        "extensions/**",
+        "!launcher/vm/**",
+        "!**/tests/**"
+      ],
+      "plugins": ["./test/lint/launcher-vm.grit"]
+    },
+    {
+      "includes": ["launcher/**", "!launcher/engine/**", "!launcher/tests/**"],
+      "plugins": ["./test/lint/launcher-engine.grit"]
+    },
+    {
+      "includes": [
+        "launcher/**",
+        "platform/**",
+        "extensions/**",
+        "common/**",
+        "!common/sandbox-contract/**",
+        "!**/tests/**"
+      ],
+      "plugins": ["./test/lint/sandbox-contract.grit"]
+    },
+    {
+      "includes": ["launcher/**", "!launcher/config/write-back-table.ts", "!launcher/tests/**"],
+      "plugins": ["./test/lint/launcher-extension-names.grit"]
     }
   ]
 }

@@ -1,0 +1,22 @@
+language js
+
+or {
+  or {
+    JsStringLiteralExpression(),
+    JsTemplateChunkElement(),
+    JsLiteralMemberName(),
+    JsName(),
+    JsReferenceIdentifier(),
+    JsIdentifierBinding()
+  } as $token where {
+    $token <: r"(?s).*(?:\b(?:HostConfig|NetworkMode|NetworkingConfig|EndpointsConfig|CapAdd|CapDrop|SecurityOpt|Tmpfs|ReadonlyRootfs|PidsLimit|NanoCpus|AutoRemove)\b|com\.docker\.).*"
+  },
+  or {
+    JsStringLiteralExpression(),
+    JsTemplateExpression()
+  } as $token where {
+    $token <: r"(?s)[\x22'\x60](?:/(?:containers|images|networks|volumes|exec|build|_ping)\b|container:).*"
+  }
+} as $token where {
+  register_diagnostic(span=$token, message="Docker Engine API names belong in launcher/engine/; elsewhere call what engine/index.ts exports. The boundary is deliberate: see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json.")
+}

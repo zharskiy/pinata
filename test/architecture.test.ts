@@ -982,6 +982,13 @@ describe("extension independence", () => {
     ).not.toEqual([]);
   });
 
+  it("lists every extension, and only those, in each name alternation of the launcher extension-name lint plugin", () => {
+    const plugin = readFileSync(join(TEST, "lint", "launcher-extension-names.grit"), "utf8");
+    const alternations = [...plugin.matchAll(/\(\?:((?:[a-z-]+\|)+[a-z-]+)\)/g)].map((match) => match[1]);
+
+    expect(alternations).toEqual(Array(3).fill([...folderNames()].sort().join("|")));
+  });
+
   it("recognises an extension name in launcher code followed by a dash or dot, not inside a longer word", () => {
     const patterns = launcherNamePatterns(["subagents", "prune"]);
     const matches = (sample: string) => patterns.some((pattern) => pattern.test(sample));

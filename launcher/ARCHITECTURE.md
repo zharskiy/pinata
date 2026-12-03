@@ -54,10 +54,10 @@ shared
 | --- | --- |
 | Each block and each `cli/` node imports exactly the edges `LAUNCHER_GRAPH` and `CLI_GRAPH` list, and each block edge points to a lower row of `LAUNCHER_ROWS` | `test/architecture.test.ts`; lint, by `biome.json` overrides the test holds equal to both graphs (`bin/` aside) |
 | Shipped code imports only by a plain string literal, outside `hostpi/*.mjs` | `test/architecture.test.ts` |
-| Only `vm/` holds Colima knowledge, apart from `.colima` among the protected home folders; the rest prints what `vm/` exports | `test/architecture.test.ts` |
-| Only `engine/` holds Docker Engine API names | `test/architecture.test.ts` |
-| The sandbox variables and the seen-changelog file and key are defined once, in `common/sandbox-contract/`, for the launcher and the extensions | `test/architecture.test.ts` |
-| Extension names appear in launcher code only in `config/write-back-table.ts`, whose files and keys match each extension's settings | `test/architecture.test.ts`, `test/write-back.test.ts` |
+| Only `vm/` holds Colima knowledge, apart from `.colima` among the protected home folders; the rest prints what `vm/` exports | `test/architecture.test.ts`; lint in TS and JS, by `test/lint/launcher-vm.grit` |
+| Only `engine/` holds Docker Engine API names | `test/architecture.test.ts`; lint in TS and JS, by `test/lint/launcher-engine.grit` |
+| The sandbox variables and the seen-changelog file and key are defined once, in `common/sandbox-contract/`, for the launcher and the extensions | `test/architecture.test.ts`; lint in TS and JS, by `test/lint/sandbox-contract.grit` |
+| Extension names appear in launcher code only in `config/write-back-table.ts`, whose files and keys match each extension's settings | `test/architecture.test.ts`, `test/write-back.test.ts`; lint in TS and JS, by `test/lint/launcher-extension-names.grit` |
 
 ## Non-obvious files
 
