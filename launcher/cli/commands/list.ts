@@ -1,3 +1,4 @@
+import { counted } from "../../../helpers/index.ts";
 import { type ContainerSummary, LABELS } from "../../engine/index.ts";
 import { repoRecordOf } from "../../shared/index.ts";
 import type { VmSpec } from "../../vm/index.ts";
@@ -13,7 +14,7 @@ const sessionText = async (deps: CliDeps, container: ContainerSummary) => {
 };
 
 const sizeText = (size: VmSpec | undefined) =>
-  size === undefined ? "" : ` with ${size.cpus} CPUs and ${size.memoryGiB} GiB of memory`;
+  size === undefined ? "" : ` with ${counted(size.cpus, "CPU")} and ${size.memoryGiB} GiB of memory`;
 
 export const listCommand = async (deps: CliDeps) => {
   const steps = stepsOf(deps);

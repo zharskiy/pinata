@@ -119,7 +119,7 @@ const guardOf = (host: HostState, overrides: Partial<FileCacheDeps> = {}) => {
 
 const discoveries = (calls: FakeCall[]) => calls.filter((call) => call.args[2] === "-t").length;
 
-const counted = (calls: FakeCall[]) =>
+const countedPids = (calls: FakeCall[]) =>
   calls.filter((call) => call.args[2] === "-p").map((call) => call.args[3]);
 
 const manualTicker = () => {
@@ -205,8 +205,8 @@ describe("the VM process", () => {
 
     await guard.tick();
 
-    expect(counted(calls).slice(0, 3).sort()).toEqual(["300", "700", "800"]);
-    expect(counted(calls).at(-1)).toBe("700");
+    expect(countedPids(calls).slice(0, 3).sort()).toEqual(["300", "700", "800"]);
+    expect(countedPids(calls).at(-1)).toBe("700");
   });
 
   it("is found again when the cached process is gone, as after a VM restart", async () => {
@@ -220,7 +220,7 @@ describe("the VM process", () => {
 
     expect(await guard.tick()).toBe("below");
     expect(discoveries(calls)).toBe(2);
-    expect(counted(calls).at(-1)).toBe("900");
+    expect(countedPids(calls).at(-1)).toBe("900");
   });
 
   it("is found again every 5 minutes, so a wrong process found first does not switch the release off", async () => {
@@ -252,7 +252,7 @@ describe("the VM process", () => {
       [LSOF, "-n", "-P", "-t", DISK],
       [LSOF, "-n", "-P", "-t", LEGACY_DISK],
     ]);
-    expect(counted(calls)).toEqual(["700"]);
+    expect(countedPids(calls)).toEqual(["700"]);
   });
 
   it("is counted once when it holds several of the disks", async () => {
@@ -260,7 +260,7 @@ describe("the VM process", () => {
     const { guard, calls } = guardOf(host, { diskPaths: [DISK, LEGACY_DISK] });
 
     expect(await guard.tick()).toBe("below");
-    expect(counted(calls)).toEqual(["700"]);
+    expect(countedPids(calls)).toEqual(["700"]);
   });
 
   it("does nothing when no process holds the VM's disk", async () => {
@@ -371,7 +371,7 @@ describe("a lookup of the VM process that fails", () => {
     clock.advance(REDISCOVER_INTERVAL_MS);
 
     expect(await guard.tick()).toBe("below");
-    expect(counted(calls).at(-1)).toBe("900");
+    expect(countedPids(calls).at(-1)).toBe("900");
   });
 
   it("finds nothing when no process is known", async () => {

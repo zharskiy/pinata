@@ -1,5 +1,6 @@
+import { counted } from "../../../../helpers/index.ts";
 import type { ThemeToken } from "../../../../platform/pi-adapter/index.ts";
-import { counted, DOT, formatCost, formatDuration, formatTokens } from "../../../../platform/shared/index.ts";
+import { DOT, formatCost, formatDuration, formatTokens } from "../../../../platform/shared/index.ts";
 import type { AgentRecord, AgentState } from "../model/agent-record.ts";
 
 export const formatCalls = (count: number): string => counted(count, "call");

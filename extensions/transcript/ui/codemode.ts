@@ -3,7 +3,16 @@ import type { ThemeLike } from "../../../platform/pi-adapter/index.ts";
 import { DOT, formatCost, formatDuration } from "../../../platform/shared/index.ts";
 import { type Mark, row, TITLE_COLUMN } from "../../../platform/ui-kit/index.ts";
 import { errorRows, outputLines, wrappedRows } from "./output.ts";
-import { bold, type Context, counted, failed, type Look, MORE, resultText, textArg } from "./tool-look.ts";
+import {
+  bold,
+  type Context,
+  failed,
+  type Look,
+  MORE,
+  paintedCount,
+  resultText,
+  textArg,
+} from "./tool-look.ts";
 
 type Call = {
   name: string;
@@ -55,12 +64,12 @@ const callRow = (call: Call, room: number, theme: ThemeLike) => {
 const summary = (calls: Call[], lines: number, theme: ThemeLike) => {
   const broken = calls.filter((call) => call.status === "error").length;
   const ran = [
-    ...(calls.length > 0 ? [counted(calls.length, "call", theme)] : []),
+    ...(calls.length > 0 ? [paintedCount(calls.length, "call", theme)] : []),
     ...(broken > 0 ? [theme.fg("error", `${broken} failed`)] : []),
   ];
   const parts = [
     ...(ran.length > 0 ? [ran.join(theme.fg("muted", ", "))] : []),
-    ...(lines > 0 ? [`${counted(lines, "line", theme)}${theme.fg("muted", " of output")}`] : []),
+    ...(lines > 0 ? [`${paintedCount(lines, "line", theme)}${theme.fg("muted", " of output")}`] : []),
   ];
 
   return parts.length > 0 ? parts.join(theme.fg("muted", DOT)) : undefined;
@@ -98,7 +107,7 @@ const outcome = (context: Context, room: number, theme: ThemeLike, reasonShown: 
   const calls = callsOf(context);
 
   if (view.isPartial) {
-    return { lines: calls.length > 0 ? [counted(calls.length, "call", theme)] : [] };
+    return { lines: calls.length > 0 ? [paintedCount(calls.length, "call", theme)] : [] };
   }
 
   const output = outputLines(scriptOutput(context));

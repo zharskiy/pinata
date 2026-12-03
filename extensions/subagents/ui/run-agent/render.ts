@@ -1,5 +1,6 @@
+import { noun } from "../../../../helpers/index.ts";
 import type { ThemeLike, ToolRenderState, ToolResult } from "../../../../platform/pi-adapter/index.ts";
-import { DOT, noun } from "../../../../platform/shared/index.ts";
+import { DOT } from "../../../../platform/shared/index.ts";
 import {
   countLine,
   expandHint,

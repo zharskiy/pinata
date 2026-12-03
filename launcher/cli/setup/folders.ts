@@ -112,7 +112,7 @@ const isSpent = (state: ScanState, limits: ScanLimits, started: number) =>
   state.entries >= limits.maxEntries ||
   limits.now() - started >= limits.budgetMs;
 
-const counted = (state: ScanState, path: string, mtimeMs: number): ScanState => ({
+const repoFound = (state: ScanState, path: string, mtimeMs: number): ScanState => ({
   ...state,
   repos: state.repos + 1,
   latest: state.latest === undefined || mtimeMs > state.latest.mtimeMs ? { path, mtimeMs } : state.latest,
@@ -126,7 +126,7 @@ const visit = async (state: ScanState, dir: string, depth: number, limits: ScanL
   const mtimeMs = await gitTime(dir);
 
   if (mtimeMs !== undefined) {
-    return counted(state, dir, mtimeMs);
+    return repoFound(state, dir, mtimeMs);
   }
 
   return depth === 0 ? state : visitChildren(state, dir, depth - 1, limits, started);

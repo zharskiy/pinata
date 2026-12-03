@@ -1,3 +1,4 @@
+import { counted } from "../../helpers/index.ts";
 import type { Engine } from "../engine/index.ts";
 import { readJsonObject, writeJsonFile } from "../shared/index.ts";
 import { isVolumeGitDir, type PackagePin } from "./host-packages.ts";
@@ -28,7 +29,7 @@ const DEFERRED_NOTICE =
   "sandbox packages follow the host: git packages refresh at the next launch (another session is running)";
 
 const refreshNotice = (count: number) =>
-  `sandbox packages follow the host: reinstalling ${count} ${count === 1 ? "package" : "packages"}`;
+  `sandbox packages follow the host: reinstalling ${counted(count, "package")}`;
 
 const changedSince = (previous: Map<string, string> | undefined) => (pin: PackagePin) => {
   const before = previous?.get(pin.identity);

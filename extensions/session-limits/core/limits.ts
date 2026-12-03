@@ -1,4 +1,4 @@
-import { errorMessage, timerSlot } from "../../../helpers/index.ts";
+import { errorMessage, noun, timerSlot } from "../../../helpers/index.ts";
 import type {
   ContextSnapshot,
   Host,
@@ -138,7 +138,7 @@ export const watchLimits = ({ host, limits, segment, releaseDelayMs = 1_000 }: L
     }
 
     host.ui.notify(
-      `${count === 1 ? "An image" : `${count} images`} attached during the handoff ${reason}; attach ${count === 1 ? "it" : "them"} again.`,
+      `${count === 1 ? "An image" : `${count} images`} attached during the handoff ${reason}; attach ${noun(count, "it", "them")} again.`,
       "warning",
     );
   };

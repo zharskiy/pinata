@@ -1,5 +1,5 @@
 import { stripVTControlCharacters } from "node:util";
-import { errorMessage } from "../../helpers/index.ts";
+import { counted, errorMessage } from "../../helpers/index.ts";
 import { type Engine, execCapture } from "../engine/index.ts";
 import { readJsonObject, sha256Hex, writeJsonFile } from "../shared/index.ts";
 import { isRemoteSource, withoutSourceCredential } from "./package-source.ts";
@@ -148,7 +148,7 @@ const failureReason = (stderr: string, source: string) => {
 };
 
 const installingNotice = (count: number) =>
-  `installing ${count} ${count === 1 ? "extension" : "extensions"} in the shared pi folder; this can take a few minutes`;
+  `installing ${counted(count, "extension")} in the shared pi folder; this can take a few minutes`;
 
 const stillMissingNotice = (source: string, reason: string | undefined) =>
   `warning: ${shownSource(source)} could not be installed in the shared pi folder${reason === undefined ? "" : ` (${reason})`}; pi tries again when it starts`;

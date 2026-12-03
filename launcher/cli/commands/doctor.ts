@@ -1,4 +1,4 @@
-import { errorMessage } from "../../../helpers/index.ts";
+import { counted, errorMessage } from "../../../helpers/index.ts";
 import { authorityOf, type CredentialRule, TLS_PORT } from "../../config/index.ts";
 import { LABELS } from "../../engine/index.ts";
 import { readHostPiFiles } from "../../hostpi/index.ts";
@@ -186,8 +186,8 @@ const sizeCheck = async (deps: CliDeps, context: LaunchContext, sandbox: Sandbox
     return skipped(VM_TEXT.sizeUnknown, { neutral: true });
   }
 
-  const current = `profile ${ENGINE_PROFILE} has ${size.cpus} CPUs and ${gibText(size.memoryGiB)}`;
-  const brief = `${size.cpus} CPUs, ${gibText(size.memoryGiB)}`;
+  const current = `profile ${ENGINE_PROFILE} has ${counted(size.cpus, "CPU")} and ${gibText(size.memoryGiB)}`;
+  const brief = `${counted(size.cpus, "CPU")}, ${gibText(size.memoryGiB)}`;
   const target = vmTargetOf(context.effective.config.vm);
 
   if (Object.keys(target).length > 0) {
@@ -197,7 +197,7 @@ const sizeCheck = async (deps: CliDeps, context: LaunchContext, sandbox: Sandbox
   const recommended = recommendedVmSize(deps.machine.cpus, deps.machine.memoryGiB);
 
   return isBelow(size, recommended)
-    ? warned(`${current}, below ${recommended.cpus} CPUs and ${recommended.memoryGiB} GiB`, {
+    ? warned(`${current}, below ${counted(recommended.cpus, "CPU")} and ${recommended.memoryGiB} GiB`, {
         hint: "choose Custom for the VM size in pinata init, or set vm in the config, while no other pi session runs",
       })
     : passed(current, { brief });

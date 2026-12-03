@@ -1,6 +1,6 @@
 import { posix } from "node:path";
 import { stripVTControlCharacters } from "node:util";
-import { errorMessage, isPlainObject, parseJsonOrUndefined } from "../../../helpers/index.ts";
+import { counted, errorMessage, isPlainObject, noun, parseJsonOrUndefined } from "../../../helpers/index.ts";
 import { type CredentialRule, fillTemplate, TLS_PORT } from "../../config/index.ts";
 import { execCapture } from "../../engine/index.ts";
 import { credentialHosts, probeHostSessions, readVolumeFile } from "../../provision/index.ts";
@@ -209,10 +209,9 @@ export const sweepCredentials = async (
 
   return problems.length === 0
     ? cleanSweep(skippedSetNames(entries, configured))
-    : failed(
-        `${problems.length} finding${problems.length === 1 ? "" : "s"} in the environment, auth.json or mcp.json`,
-        { reasons: problems },
-      );
+    : failed(`${counted(problems.length, "finding")} in the environment, auth.json or mcp.json`, {
+        reasons: problems,
+      });
 };
 
 export const checkNoRoute = async (target: ProbeTarget) => {
@@ -240,7 +239,7 @@ const mcpListed = (count: number) =>
     count === 0
       ? {}
       : {
-          brief: `${count} MCP server${count === 1 ? "" : "s"} connect${count === 1 ? "s" : ""} from the sandbox`,
+          brief: `${counted(count, "MCP server")} ${noun(count, "connects", "connect")} from the sandbox`,
         },
   );
 

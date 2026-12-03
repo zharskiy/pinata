@@ -1,5 +1,6 @@
+import { counted } from "../../../helpers/index.ts";
 import { type EntryRender, labelledRule, type ThemeLike } from "../../../platform/pi-adapter/index.ts";
-import { counted, DOT } from "../../../platform/shared/index.ts";
+import { DOT } from "../../../platform/shared/index.ts";
 import { HANDOFF_COMMAND } from "../core/handoff.ts";
 import { type KeptRule, parseKeptMessage, parseKeptRule } from "../core/kept-entries.ts";
 

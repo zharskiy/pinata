@@ -1,5 +1,5 @@
 import { type Entry, needsSignIn, type Plan, type Skipped } from "../../../common/mcp-migrate/index.ts";
-import { counted } from "../../../platform/shared/index.ts";
+import { counted } from "../../../helpers/index.ts";
 import type { ImportArgs } from "../core/args.ts";
 import { MCP_FILE } from "../core/import-flow.ts";
 

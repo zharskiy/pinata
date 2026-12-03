@@ -25,13 +25,13 @@ import { skillRow } from "./skill.ts";
 import {
   bold,
   type Context,
-  counted,
   failed,
   fileFailure,
   firstLineFailure,
   type Look,
   type Outcome,
   orError,
+  paintedCount,
   resultText,
   stopped,
   type Title,
@@ -70,7 +70,7 @@ const readLine = (context: Context, theme: ThemeLike) => {
     return theme.fg("muted", "Image");
   }
 
-  return counted(outputLines(resultText(context)).length, "line", theme);
+  return paintedCount(outputLines(resultText(context)).length, "line", theme);
 };
 
 const diffBody =
@@ -86,9 +86,9 @@ const editDiff = (context: Context) => {
 
 const changeLine = (added: number, removed: number, theme: ThemeLike) =>
   [
-    ...(added > 0 ? [`${theme.fg("muted", "Added ")}${counted(added, "line", theme)}`] : []),
+    ...(added > 0 ? [`${theme.fg("muted", "Added ")}${paintedCount(added, "line", theme)}`] : []),
     ...(removed > 0
-      ? [`${theme.fg("muted", added > 0 ? "removed " : "Removed ")}${counted(removed, "line", theme)}`]
+      ? [`${theme.fg("muted", added > 0 ? "removed " : "Removed ")}${paintedCount(removed, "line", theme)}`]
       : []),
   ].join(theme.fg("muted", ", "));
 
@@ -119,7 +119,7 @@ const writeOutcome = orError((context, _room, theme): Outcome => {
   const rows = content.map((text, index): DiffLine => ({ kind: "added", num: String(index + 1), text }));
 
   return {
-    lines: [counted(content.length, "line", theme)],
+    lines: [paintedCount(content.length, "line", theme)],
     hint: true,
     body: context.view.expanded ? diffBody(rows) : undefined,
   };
@@ -130,7 +130,7 @@ const found =
     const text = resultText(context);
     const count = listedCount(text, empty);
 
-    return count === 0 ? theme.fg("muted", none) : counted(count, word, theme, plural);
+    return count === 0 ? theme.fg("muted", none) : paintedCount(count, word, theme, plural);
   };
 
 const grepTitle = (context: Context, theme: ThemeLike): Title | undefined => {

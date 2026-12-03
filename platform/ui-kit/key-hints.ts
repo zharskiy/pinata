@@ -1,5 +1,6 @@
+import { noun } from "../../helpers/index.ts";
 import { fullRule, PAD, type ThemeLike } from "../pi-adapter/index.ts";
-import { DOT, ELLIPSIS, noun, padded } from "../shared/index.ts";
+import { DOT, ELLIPSIS, padded } from "../shared/index.ts";
 import type { Styled } from "./row.ts";
 
 export const EXPAND_BINDING = "app.tools.expand";

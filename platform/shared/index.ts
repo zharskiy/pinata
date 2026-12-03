@@ -70,14 +70,12 @@ export {
 } from "./plugin/settings-files.ts";
 export { ensureProjectSubdir, projectPath } from "./project-dir.ts";
 export {
-  counted,
   formatCost,
   formatDuration,
   formatMoney,
   formatPercent,
   formatTokens,
   formatWindow,
-  noun,
   shortPath,
 } from "./text/format.ts";
 export { type FrontmatterValue, parseFrontmatter } from "./text/front-matter.ts";

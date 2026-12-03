@@ -1,3 +1,4 @@
+import { counted } from "../../../helpers/index.ts";
 import { authorityOf, matchesDenyEntry, parseEntry, parseHostEntry, TLS_PORT } from "../../config/index.ts";
 import { addGrant, type Grant, readGrants, revokeGrants } from "../../grants/index.ts";
 import { LauncherError } from "../../shared/index.ts";
@@ -86,7 +87,7 @@ const revoke = async (deps: CliDeps, args: string[]) => {
     return 0;
   }
 
-  stepsOf(deps).done(`Revoked ${count} grant${count === 1 ? "" : "s"} for ${text}`);
+  stepsOf(deps).done(`Revoked ${counted(count, "grant")} for ${text}`);
 
   return 0;
 };

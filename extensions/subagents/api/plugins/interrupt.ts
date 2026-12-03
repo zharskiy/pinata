@@ -1,5 +1,4 @@
-import { errorMessage } from "../../../../helpers/index.ts";
-import { counted } from "../../../../platform/shared/index.ts";
+import { counted, errorMessage, noun } from "../../../../helpers/index.ts";
 import { stoppableAgents } from "../../core/components/tree.ts";
 import { NAMESPACE } from "../../core/model/paths.ts";
 import type { Plugin } from "../../core/model/plugin.ts";
@@ -11,7 +10,7 @@ const stillRunningText = (ids: string[]) => {
   const more = ids.length - shown.length;
   const names = more > 0 ? `${shown.join(", ")} and ${more} more` : shown.join(", ");
 
-  return `${counted(ids.length, "agent")} ${ids.length === 1 ? "is" : "are"} still running: ${names}.`;
+  return `${counted(ids.length, "agent")} ${noun(ids.length, "is", "are")} still running: ${names}.`;
 };
 
 export const interruptPlugin: Plugin = {
