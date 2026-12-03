@@ -1,5 +1,4 @@
 import { join, resolve } from "node:path";
-import { busyText } from "../../backend/index.ts";
 import {
   isJsonObject,
   LauncherError,
@@ -7,6 +6,7 @@ import {
   readJsonObject,
   realOrResolved,
 } from "../../shared/index.ts";
+import { busyText } from "../../vm/index.ts";
 import { vmSessions } from "../busy.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf } from "../deps.ts";
 import { intercept } from "../intercept.ts";

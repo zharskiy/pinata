@@ -1,5 +1,5 @@
 import { posix } from "node:path";
-import { type Engine, execCapture } from "../backend/index.ts";
+import { type Engine, execCapture } from "../engine/index.ts";
 import type { JsonObject } from "../hostpi/index.ts";
 import { errorMessage, GUEST_PATHS, jsonText, LauncherError } from "../shared/index.ts";
 import { parseVolumeText } from "./write-back.ts";

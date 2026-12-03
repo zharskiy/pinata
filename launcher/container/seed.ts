@@ -1,7 +1,7 @@
 import { realpath, stat } from "node:fs/promises";
 import { Writable } from "node:stream";
-import { type Engine, execCapture } from "../backend/index.ts";
 import type { SandboxConfig } from "../config/index.ts";
+import { type Engine, execCapture } from "../engine/index.ts";
 import {
   errorMessage,
   LauncherError,

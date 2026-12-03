@@ -4,15 +4,16 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createBackend, execCapture, installIdOf, LABELS } from "../../backend/index.ts";
+import { createBackend } from "../../cli/index.ts";
 import {
   type LauncherContainerSpec,
   removeLaunchContainer,
   startLaunchContainer,
 } from "../../container/index.ts";
+import { execCapture, installIdOf, LABELS } from "../../engine/index.ts";
 import { ensureSandboxImage } from "../../image/index.ts";
 import { createProcessRunner, launcherRoot } from "../../shared/index.ts";
-import { runBackendConformance } from "../backend/conformance.ts";
+import { runBackendConformance } from "../engine/conformance.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
 import { listNetworks, removeNetwork } from "./harness/engine.ts";
 import { liveRoot } from "./harness/sandbox.ts";

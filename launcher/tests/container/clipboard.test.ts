@@ -3,8 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import type { Backend, ExecIo, ExecSpec, MountSpec } from "../../backend/index.ts";
+import type { Backend } from "../../cli/index.ts";
 import { type ClipboardContent, copyTee, pasteBridge } from "../../container/clipboard.ts";
+import type { ExecIo, ExecSpec, MountSpec } from "../../engine/index.ts";
 
 const readFailures = vi.hoisted(() => new Map<string, string>());
 

@@ -1,6 +1,6 @@
 import { lstat, mkdir, readdir, readFile, realpath, rm, stat } from "node:fs/promises";
 import { join, posix } from "node:path";
-import { GUEST_PROXY_HOST, GUEST_PROXY_PORT } from "../backend/index.ts";
+import { GUEST_PROXY_HOST, GUEST_PROXY_PORT } from "../engine/index.ts";
 import type { DerivedTools, GlabHost } from "../hostpi/index.ts";
 import {
   escapeXml,

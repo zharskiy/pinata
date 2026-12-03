@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { BuildOptions } from "../../backend/index.ts";
+import type { BuildOptions } from "../../engine/index.ts";
 import { ensureSandboxImage } from "../../image/index.ts";
 import { LauncherError } from "../../shared/index.ts";
 import { createFakeBackend } from "../support/fake-backend.ts";

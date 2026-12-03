@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { ExecIo, ExecSpec } from "../../backend/index.ts";
 import { checkMcp, checkMcpAuthSweep, sweepCredentials } from "../../cli/commands/doctor-probes.ts";
+import type { ExecIo, ExecSpec } from "../../engine/index.ts";
 import { runningContainer, tempDir } from "../provision/fixtures.ts";
 import { createFakeBackend } from "../support/fake-backend.ts";
 

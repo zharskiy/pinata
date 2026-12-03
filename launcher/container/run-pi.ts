@@ -1,6 +1,6 @@
 import { constants } from "node:os";
 import { Writable } from "node:stream";
-import type { Engine, TerminalSize } from "../backend/index.ts";
+import type { Engine, TerminalSize } from "../engine/index.ts";
 import type { Workspace } from "../workspace/index.ts";
 import { copyTee, type HostClipboard, pasteBridge } from "./clipboard.ts";
 

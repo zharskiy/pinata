@@ -1,4 +1,4 @@
-import { type ContainerSummary, type Engine, execCapture, isSession, LABELS } from "../backend/index.ts";
+import { type ContainerSummary, type Engine, execCapture, isSession, LABELS } from "../engine/index.ts";
 import { errorMessage, GUEST_PATHS, LauncherError } from "../shared/index.ts";
 import type { LauncherContainerSpec } from "./spec.ts";
 

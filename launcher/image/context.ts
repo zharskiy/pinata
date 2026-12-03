@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, rm, rmdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { type Engine, type ImageInfo, installIdOf, LABELS } from "../backend/index.ts";
+import { type Engine, type ImageInfo, installIdOf, LABELS } from "../engine/index.ts";
 import { launcherRoot, stateLayout } from "../shared/index.ts";
 import { buildProxy } from "./build-proxy.ts";
 import { CA_DIRS } from "./trust.ts";

@@ -1,4 +1,5 @@
 import { dirname, resolve } from "node:path";
+import type { SandboxConfig } from "../config/index.ts";
 import {
   type ContainerSpec,
   type ImageInfo,
@@ -6,8 +7,7 @@ import {
   type MountSpec,
   type NetworkRef,
   SERVICES_ALIAS,
-} from "../backend/index.ts";
-import type { SandboxConfig } from "../config/index.ts";
+} from "../engine/index.ts";
 import {
   GUEST_HOME,
   GUEST_PATHS,

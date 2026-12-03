@@ -2,7 +2,6 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { installIdOf, type MountSpec } from "../../backend/index.ts";
 import {
   buildContainerSpec,
   forwardedEnv,
@@ -11,6 +10,7 @@ import {
   volumePlan,
 } from "../../container/index.ts";
 import type { ContainerSpecInput } from "../../container/spec.ts";
+import { installIdOf, type MountSpec } from "../../engine/index.ts";
 import { isLauncherSetVariable, sha256Hex } from "../../shared/index.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
 

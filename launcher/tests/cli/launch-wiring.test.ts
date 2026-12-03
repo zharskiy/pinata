@@ -1,9 +1,9 @@
 import { lstat, mkdir, readFile, realpath, rm, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { LABELS, type RelayRequest } from "../../backend/index.ts";
 import { run } from "../../cli/index.ts";
 import { launcherVersion, testedPiVersion } from "../../cli/versions.ts";
+import { LABELS, type RelayRequest } from "../../engine/index.ts";
 import type { DenialRecord } from "../../proxy/index.ts";
 import { repoHash, sha256Hex, stateLayout, writeRepoRecord } from "../../shared/index.ts";
 import { expectNoLeak } from "../support/expect-no-leak.ts";

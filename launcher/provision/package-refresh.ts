@@ -1,4 +1,4 @@
-import type { Engine } from "../backend/index.ts";
+import type { Engine } from "../engine/index.ts";
 import { readJsonObject, writeJsonFile } from "../shared/index.ts";
 import { isVolumeGitDir, type PackagePin } from "./host-packages.ts";
 import { removeVolumeDirs } from "./volume.ts";

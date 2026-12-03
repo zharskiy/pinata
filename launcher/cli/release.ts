@@ -1,6 +1,6 @@
-import type { VmBusy } from "../backend/index.ts";
 import { othersLive, withLaunchLock } from "../launches/index.ts";
 import { knownRepos } from "../shared/index.ts";
+import type { VmBusy } from "../vm/index.ts";
 import { vmSessions } from "./busy.ts";
 import { type CliDeps, writeLine } from "./deps.ts";
 import { withGroundLock } from "./ground.ts";

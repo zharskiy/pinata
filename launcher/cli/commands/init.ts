@@ -1,10 +1,11 @@
 import { type Dirent, readdirSync, statSync } from "node:fs";
 import { statfs } from "node:fs/promises";
 import { join } from "node:path";
-import type { Backend, VmApplied } from "../../backend/index.ts";
 import { getPath, validateConfigFile } from "../../config/index.ts";
 import { errorMessage, isJsonObject, LauncherError, launcherRoot } from "../../shared/index.ts";
+import type { VmApplied } from "../../vm/index.ts";
 import { hostBinds } from "../../workspace/index.ts";
+import type { Backend } from "../backend.ts";
 import { vmSessions } from "../busy.ts";
 import { type CliDeps, pathsOf, writeNotices } from "../deps.ts";
 import { createPlainPrompts } from "../prompt/plain.ts";

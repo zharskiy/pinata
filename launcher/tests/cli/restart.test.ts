@@ -1,7 +1,8 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import { LABELS, type VmInspect } from "../../backend/index.ts";
+import { LABELS } from "../../engine/index.ts";
 import { LauncherError, stateLayout } from "../../shared/index.ts";
+import type { VmInspect } from "../../vm/index.ts";
 import { exists } from "../support/temp-dir.ts";
 import { createPinata } from "./pinata/support.ts";
 

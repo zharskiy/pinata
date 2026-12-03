@@ -1,4 +1,4 @@
-import { type Engine, type ImageSummary, installIdOf, LABELS } from "../backend/index.ts";
+import { type Engine, type ImageSummary, installIdOf, LABELS } from "../engine/index.ts";
 import { shortHash, stateLayout, withFileLockIfFree } from "../shared/index.ts";
 import { recordedImage } from "./record.ts";
 

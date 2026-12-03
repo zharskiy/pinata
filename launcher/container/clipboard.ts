@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { readFile, realpath, stat } from "node:fs/promises";
 import { extname } from "node:path";
 import { PassThrough, Writable } from "node:stream";
-import { type Engine, execCapture, type MountSpec } from "../backend/index.ts";
+import { type Engine, execCapture, type MountSpec } from "../engine/index.ts";
 import { visibleInside } from "./host-paths.ts";
 
 export type ClipboardContent = { image: Buffer } | { file: string };

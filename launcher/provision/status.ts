@@ -1,4 +1,4 @@
-import { GUEST_PROXY_HOST, GUEST_PROXY_PORT } from "../backend/index.ts";
+import { GUEST_PROXY_HOST, GUEST_PROXY_PORT } from "../engine/index.ts";
 import { jsonText } from "../shared/index.ts";
 import type { SandboxStatusInput } from "./types.ts";
 

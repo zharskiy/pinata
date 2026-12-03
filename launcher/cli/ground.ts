@@ -1,4 +1,3 @@
-import { type Backend, installIdOf, networkName, roleOf } from "../backend/index.ts";
 import {
   discardContainer,
   ensureServices,
@@ -6,8 +5,10 @@ import {
   type ServicesInput,
   stopServices,
 } from "../container/index.ts";
+import { installIdOf, networkName, roleOf } from "../engine/index.ts";
 import { removeProxyToken } from "../proxy/index.ts";
 import { stateLayout, withFileLockUnless, withWaitingLock } from "../shared/index.ts";
+import type { Backend } from "./backend.ts";
 import { busyLaunches } from "./busy.ts";
 import { type CliDeps, pathsOf, writeLine } from "./deps.ts";
 

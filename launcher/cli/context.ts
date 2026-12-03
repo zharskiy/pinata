@@ -1,4 +1,3 @@
-import type { Backend } from "../backend/index.ts";
 import { type EffectiveConfig, loadEffectiveConfig } from "../config/index.ts";
 import { repoHash } from "../shared/index.ts";
 import {
@@ -10,6 +9,7 @@ import {
   type Workspace,
   workspaceFolder,
 } from "../workspace/index.ts";
+import type { Backend } from "./backend.ts";
 import { type CliDeps, pathsOf } from "./deps.ts";
 
 export interface LaunchContext {

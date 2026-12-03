@@ -1,5 +1,5 @@
-import type { VmPhase } from "../../backend/index.ts";
 import { errorMessage, LauncherError } from "../../shared/index.ts";
+import type { VmPhase } from "../../vm/index.ts";
 import { elapsedOf } from "../prompt/style.ts";
 import { Cancelled, type NotePlace, type Timers } from "../prompt/types.ts";
 import type { Steps } from "../steps.ts";

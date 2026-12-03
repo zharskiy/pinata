@@ -1,5 +1,6 @@
-import type { Backend, VmBusy } from "../backend/index.ts";
 import { liveLaunches } from "../launches/index.ts";
+import type { VmBusy } from "../vm/index.ts";
+import type { Backend } from "./backend.ts";
 
 export const busyLaunches = async (stateDir: string, except?: string) =>
   (await liveLaunches(stateDir)).filter((launch) => launch.launchId !== except).length;

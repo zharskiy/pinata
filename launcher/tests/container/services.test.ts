@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { type ContainerSummary, installIdOf, LABELS, roleOf, SERVICES_ALIAS } from "../../backend/index.ts";
 import type { ServiceEntry } from "../../config/index.ts";
 import {
   ensureServices,
@@ -11,6 +10,7 @@ import {
 import { ROOT_EXEC_ENV } from "../../container/lifecycle.ts";
 import { configVolumeName } from "../../container/names.ts";
 import { decide } from "../../container/services.ts";
+import { type ContainerSummary, installIdOf, LABELS, roleOf, SERVICES_ALIAS } from "../../engine/index.ts";
 import { createFakeBackend, FAKE_INSTALL, FAKE_NETWORK } from "../support/fake-backend.ts";
 
 const STATE = "/state";

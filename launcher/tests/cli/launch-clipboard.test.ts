@@ -2,9 +2,9 @@ import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { ExecIo } from "../../backend/index.ts";
 import type { CliDeps } from "../../cli/deps.ts";
 import { run } from "../../cli/index.ts";
+import type { ExecIo } from "../../engine/index.ts";
 import { createFakeBackend, createHarness, isPiSession } from "./harness.ts";
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);

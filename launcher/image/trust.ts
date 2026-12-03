@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { GUEST_PROXY_HOST, GUEST_PROXY_PORT } from "../backend/index.ts";
+import { GUEST_PROXY_HOST, GUEST_PROXY_PORT } from "../engine/index.ts";
 import { nonProxyHosts, pemCertificates, sha256Hex, shortHash } from "../shared/index.ts";
 
 interface CaSources {

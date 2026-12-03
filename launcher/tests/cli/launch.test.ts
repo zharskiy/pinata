@@ -2,9 +2,9 @@ import { EventEmitter } from "node:events";
 import { chmod, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { type Backend, LABELS } from "../../backend/index.ts";
 import { openContext } from "../../cli/context.ts";
-import { run } from "../../cli/index.ts";
+import { type Backend, run } from "../../cli/index.ts";
+import { LABELS } from "../../engine/index.ts";
 import { LauncherError } from "../../shared/index.ts";
 import { FAKE_NETWORK } from "../support/fake-backend.ts";
 import {

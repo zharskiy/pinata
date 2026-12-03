@@ -1,8 +1,9 @@
 import { access, chmod, mkdir, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { Backend, ExecIo, ExecSpec } from "../../backend/index.ts";
+import type { Backend } from "../../cli/index.ts";
 import { BUILT_IN_WRITE_BACK } from "../../config/index.ts";
+import type { ExecIo, ExecSpec } from "../../engine/index.ts";
 import { syncVolumeFiles } from "../../provision/index.ts";
 import { readJsonObject, stateLayout } from "../../shared/index.ts";
 import { createFakeBackend } from "../support/fake-backend.ts";

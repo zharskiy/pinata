@@ -5,13 +5,8 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  type Backend,
-  createBackend,
-  GUEST_PROXY_HOST,
-  GUEST_PROXY_PORT,
-  LABELS,
-} from "../../backend/index.ts";
+import { type Backend, createBackend } from "../../cli/index.ts";
+import { GUEST_PROXY_HOST, GUEST_PROXY_PORT, LABELS } from "../../engine/index.ts";
 import { createProcessRunner } from "../../shared/index.ts";
 
 const RELAY_IMAGE = "pinata-relay-test:node";

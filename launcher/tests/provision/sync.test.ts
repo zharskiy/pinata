@@ -1,8 +1,8 @@
 import { chmod, lstat, readFile, rm, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { execCapture } from "../../backend/index.ts";
 import { BUILT_IN_WRITE_BACK, type WriteBackTable } from "../../config/index.ts";
+import { execCapture } from "../../engine/index.ts";
 import { syncVolumeFiles } from "../../provision/index.ts";
 import { GUEST_PATHS, readJsonObject, stateLayout } from "../../shared/index.ts";
 import { createFakeBackend } from "../support/fake-backend.ts";

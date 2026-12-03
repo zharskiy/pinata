@@ -1,9 +1,9 @@
 import { statfs } from "node:fs/promises";
 import { availableParallelism, homedir, totalmem } from "node:os";
 import { basename } from "node:path";
-import { createBackend } from "../backend/index.ts";
 import { ensureProxy, ensureTrustBundle, readDenials, readProxy, stopProxy } from "../proxy/index.ts";
 import { createProcessRunner } from "../shared/index.ts";
+import { createBackend } from "./backend.ts";
 import { type CliDeps, onClosedOutput, pathsOf } from "./deps.ts";
 import { runPinata } from "./pinata/run.ts";
 import { openDevTty } from "./prompt/terminal.ts";

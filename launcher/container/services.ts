@@ -1,6 +1,12 @@
 import { Writable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
 import {
+  DEFAULT_PIDS,
+  DEFAULT_READY_SECONDS,
+  DEFAULT_SERVICE_USER,
+  type ServiceEntry,
+} from "../config/index.ts";
+import {
   type ContainerSpec,
   type ContainerSummary,
   type Engine,
@@ -9,13 +15,7 @@ import {
   type MountSpec,
   roleOf,
   SERVICES_ALIAS,
-} from "../backend/index.ts";
-import {
-  DEFAULT_PIDS,
-  DEFAULT_READY_SECONDS,
-  DEFAULT_SERVICE_USER,
-  type ServiceEntry,
-} from "../config/index.ts";
+} from "../engine/index.ts";
 import { errorMessage, LauncherError, stableHash } from "../shared/index.ts";
 import { chownRoots, discardContainer } from "./lifecycle.ts";
 import { configVolumeName, podName, serviceContainerName } from "./names.ts";

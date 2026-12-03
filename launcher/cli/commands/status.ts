@@ -1,16 +1,10 @@
 import { isAbsolute } from "node:path";
-import {
-  type Backend,
-  type ContainerSummary,
-  installIdOf,
-  isSession,
-  LABELS,
-  roleOf,
-} from "../../backend/index.ts";
 import { agentVolumeName, installServices, mountedVolumes } from "../../container/index.ts";
+import { type ContainerSummary, installIdOf, isSession, LABELS, roleOf } from "../../engine/index.ts";
 import { recordedImage } from "../../image/index.ts";
 import { type Launch, liveLaunches } from "../../launches/index.ts";
 import { LauncherError, repoRecordOf, shortHash } from "../../shared/index.ts";
+import type { Backend } from "../backend.ts";
 import { type LaunchContext, openContext } from "../context.ts";
 import { type CliDeps, reachableBackend } from "../deps.ts";
 import { stepsOf, tilde } from "../steps.ts";

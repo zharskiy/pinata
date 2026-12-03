@@ -1,4 +1,4 @@
-import type { VmSpec } from "../../backend/index.ts";
+import type { VmSpec } from "../../vm/index.ts";
 import { BACK, Cancelled, type Choice, type Reply } from "../prompt/types.ts";
 import { applyPlan, noteOf, wizardFrontEnd } from "./apply.ts";
 import { VM_KEYS } from "./document.ts";

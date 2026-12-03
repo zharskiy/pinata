@@ -1,7 +1,7 @@
 import { X509Certificate } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { execCapture } from "../../backend/index.ts";
+import { execCapture } from "../../engine/index.ts";
 import { bypassesParent, parentRouteFor } from "../../proxy/index.ts";
 import { errorMessage, lastLine, launcherEntry, pemCertificates, stateLayout } from "../../shared/index.ts";
 import type { LaunchContext } from "../context.ts";

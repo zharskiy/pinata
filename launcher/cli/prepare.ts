@@ -1,4 +1,3 @@
-import type { Backend } from "../backend/index.ts";
 import { othersLive } from "../launches/index.ts";
 import {
   LauncherError,
@@ -8,6 +7,7 @@ import {
   withFileLockUnless,
   withWaitingLock,
 } from "../shared/index.ts";
+import type { Backend } from "./backend.ts";
 import { cleanupWaiting } from "./ground.ts";
 
 export const PREPARE_WAITING = "pinata: waiting for another pi session of this folder to finish preparing";

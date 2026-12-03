@@ -1,6 +1,5 @@
 import { rm, rmdir } from "node:fs/promises";
 import { join, relative } from "node:path";
-import { busyText, ENGINE_PROFILE } from "../../backend/index.ts";
 import {
   LauncherError,
   lstatOrUndefined,
@@ -8,6 +7,7 @@ import {
   stateLayout,
   withDirectoryLock,
 } from "../../shared/index.ts";
+import { busyText, ENGINE_PROFILE } from "../../vm/index.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf } from "../deps.ts";
 import { removeGround } from "../ground.ts";
 import { resolveJobPi } from "../host-pi.ts";

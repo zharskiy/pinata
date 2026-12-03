@@ -2,8 +2,8 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, readlink, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { VmInspect } from "../../../backend/index.ts";
 import { LauncherError, stateLayout } from "../../../shared/index.ts";
+import type { VmInspect } from "../../../vm/index.ts";
 import { exists } from "../../support/temp-dir.ts";
 import { createPinata, writePackages } from "./support.ts";
 

@@ -1,6 +1,6 @@
-import type { VmShare, VmSpec } from "../../backend/index.ts";
 import { readDocument } from "../../cli/setup/document.ts";
 import type { ConfigDocument, FolderCandidate, HostFacts, VmFacts } from "../../cli/setup/types.ts";
+import type { VmShare, VmSpec } from "../../vm/index.ts";
 
 export const HOME = "/Users/me";
 

@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Writable } from "node:stream";
-import { createBackend } from "../../../backend/index.ts";
+import { createBackend } from "../../../cli/index.ts";
 import { createProcessRunner } from "../../../shared/index.ts";
 import { engineSocket } from "./engine.ts";
 import type { LiveSandbox } from "./sandbox.ts";

@@ -7,11 +7,12 @@ import {
   readLive,
   sweep,
 } from "../../common/session-prune/index.ts";
-import { type Backend, LABELS } from "../backend/index.ts";
 import { listLauncherContainers } from "../container/index.ts";
+import { LABELS } from "../engine/index.ts";
 import { launchState } from "../launches/index.ts";
 import { errorMessage, repoRecordOf } from "../shared/index.ts";
 import { hostSessionsDir } from "../workspace/index.ts";
+import type { Backend } from "./backend.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf, writeNotices } from "./deps.ts";
 
 const counted = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;

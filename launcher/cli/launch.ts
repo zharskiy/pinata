@@ -1,5 +1,4 @@
 import { constants } from "node:os";
-import { type Backend, GUEST_PROXY_HOST, GUEST_PROXY_PORT, type VmWatch } from "../backend/index.ts";
 import { guestPathOf, type SandboxConfig, type WriteBackTable, writeBackTableOf } from "../config/index.ts";
 import {
   buildContainerSpec,
@@ -12,6 +11,7 @@ import {
   startLaunchContainer,
   volumeSeeds,
 } from "../container/index.ts";
+import { GUEST_PROXY_HOST, GUEST_PROXY_PORT } from "../engine/index.ts";
 import { type HostPi, readHostPiFiles } from "../hostpi/index.ts";
 import { ensureSandboxImage, type SandboxImage } from "../image/index.ts";
 import type { Launch } from "../launches/index.ts";
@@ -25,6 +25,7 @@ import {
 } from "../provision/index.ts";
 import { type DenialRecord, preambleText } from "../proxy/index.ts";
 import { errorMessage, settleAll, stateLayout } from "../shared/index.ts";
+import type { VmWatch } from "../vm/index.ts";
 import {
   confirmBinds,
   type HostBind,
@@ -34,6 +35,7 @@ import {
   hostVolumeSources,
   type VolumeSource,
 } from "../workspace/index.ts";
+import type { Backend } from "./backend.ts";
 import { busyLaunches } from "./busy.ts";
 import { hostClipboard } from "./clipboard.ts";
 import { checkHostRoot, type LaunchContext, openContext } from "./context.ts";

@@ -1,8 +1,8 @@
 import { spawn } from "node:child_process";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
+import { type Backend, NO_ROUTE_PROBE } from "../../cli/index.ts";
 import type {
-  Backend,
   ContainerSpec,
   ContainerState,
   ContainerSummary,
@@ -11,11 +11,10 @@ import type {
   ImageInfo,
   ImageSummary,
   TerminalSize,
-  Vm,
-} from "../../backend/index.ts";
-import { LABELS, networkName, relayName } from "../../backend/index.ts";
-import { NO_ROUTE_PROBE } from "../../cli/index.ts";
+} from "../../engine/index.ts";
+import { LABELS, networkName, relayName } from "../../engine/index.ts";
 import { GUEST_PATHS, LauncherError } from "../../shared/index.ts";
+import type { Vm } from "../../vm/index.ts";
 import { fakeUidOf, isFakeScript, runFakeScript } from "./fake-engine.ts";
 
 interface FakeContainer {

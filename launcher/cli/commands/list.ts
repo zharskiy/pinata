@@ -1,5 +1,6 @@
-import { type ContainerSummary, LABELS, type VmSpec } from "../../backend/index.ts";
+import { type ContainerSummary, LABELS } from "../../engine/index.ts";
 import { repoRecordOf } from "../../shared/index.ts";
+import type { VmSpec } from "../../vm/index.ts";
 import { type CliDeps, pathsOf } from "../deps.ts";
 import { stepsOf, tilde } from "../steps.ts";
 

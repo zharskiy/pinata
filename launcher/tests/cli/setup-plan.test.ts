@@ -1,7 +1,6 @@
 import { mkdir, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { VmShare } from "../../backend/index.ts";
 import {
   answersForYes,
   editedConfig,
@@ -16,6 +15,7 @@ import {
   vmBounds,
 } from "../../cli/setup/plan.ts";
 import type { Answers, FolderCandidate, HostFacts } from "../../cli/setup/types.ts";
+import type { VmShare } from "../../vm/index.ts";
 import { tempDir } from "../support/temp-dir.ts";
 import {
   AUTOMATIC_SIZE,

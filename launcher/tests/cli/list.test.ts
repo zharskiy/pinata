@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { type ContainerState, LABELS, type VmInspect } from "../../backend/index.ts";
 import { runPinata } from "../../cli/index.ts";
+import { type ContainerState, LABELS } from "../../engine/index.ts";
 import { sha256Hex, stateLayout } from "../../shared/index.ts";
+import type { VmInspect } from "../../vm/index.ts";
 import { createFakeBackend, createHarness } from "./harness.ts";
 
 const SIZE = { cpus: 4, memoryGiB: 8, diskGiB: 60 };

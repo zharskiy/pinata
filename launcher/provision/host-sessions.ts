@@ -13,7 +13,7 @@ import {
 } from "node:fs/promises";
 import { basename, isAbsolute, join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
-import { type Engine, execCapture } from "../backend/index.ts";
+import { type Engine, execCapture } from "../engine/index.ts";
 import {
   errorMessage,
   isWithin,

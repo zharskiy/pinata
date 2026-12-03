@@ -1,6 +1,6 @@
 import { join } from "node:path";
-import type { Backend } from "../../backend/index.ts";
 import { errorMessage } from "../../shared/index.ts";
+import type { Backend } from "../backend.ts";
 import { vmSessions } from "../busy.ts";
 import { recommendedVmSize } from "../vm.ts";
 import { folderCandidates, unscannedCandidates } from "./folders.ts";

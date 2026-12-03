@@ -1,9 +1,9 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { installIdOf, LABELS } from "../../backend/index.ts";
 import { run, runPinata } from "../../cli/index.ts";
 import { agentVolumeName, volumePlan } from "../../container/index.ts";
+import { installIdOf, LABELS } from "../../engine/index.ts";
 import { registerLaunch } from "../../launches/index.ts";
 import {
   launcherRoot,

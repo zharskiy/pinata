@@ -1,5 +1,5 @@
-import type { Engine } from "../backend/index.ts";
 import type { WriteBackTable } from "../config/index.ts";
+import type { Engine } from "../engine/index.ts";
 import type { DerivedSandboxPi } from "../hostpi/index.ts";
 
 export interface SandboxStatusInput {

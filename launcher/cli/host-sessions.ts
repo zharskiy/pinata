@@ -1,4 +1,4 @@
-import { type Backend, isSession, LABELS } from "../backend/index.ts";
+import { isSession, LABELS } from "../engine/index.ts";
 import { othersLive } from "../launches/index.ts";
 import { prepareHostSessions, probeHostSessions, sweepHostSessions } from "../provision/index.ts";
 import { errorMessage, LauncherError } from "../shared/index.ts";
@@ -8,6 +8,7 @@ import {
   hostSessionsChoice,
   hostSessionsDir,
 } from "../workspace/index.ts";
+import type { Backend } from "./backend.ts";
 import type { LaunchContext } from "./context.ts";
 import { type CliDeps, hostAgentDirOf, reachableBackend, writeLine, writeNotices } from "./deps.ts";
 import { whenNotPreparing } from "./prepare.ts";

@@ -1,7 +1,7 @@
 import { mkdir, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { execCapture } from "../../backend/index.ts";
+import { execCapture } from "../../engine/index.ts";
 import { readVolumeFile } from "../../provision/index.ts";
 import { VolumeUnchangedError, writeVolumeFile } from "../../provision/volume.ts";
 import { GUEST_PATHS } from "../../shared/index.ts";
