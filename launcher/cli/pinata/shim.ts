@@ -2,8 +2,8 @@ import { mkdir, readFile, readlink, realpath, rm, symlink, writeFile } from "nod
 import { dirname, join } from "node:path";
 import { isExecutable, locateManagedPi } from "../../hostpi/index.ts";
 import { LauncherError, lstatOrUndefined, realOrResolved } from "../../shared/index.ts";
-import { type CliDeps, hostAgentDirOf, pathsOf } from "../deps.ts";
-import { type Steps, tilde } from "../steps.ts";
+import { type CliDeps, hostAgentDirOf, pathsOf } from "../core/deps.ts";
+import { type Steps, tilde } from "../core/steps.ts";
 import { PACKAGE } from "./host.ts";
 
 const linkPath = async (deps: CliDeps, name: string) =>

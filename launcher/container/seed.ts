@@ -1,7 +1,7 @@
 import { realpath, stat } from "node:fs/promises";
 import { Writable } from "node:stream";
-import { type Backend, execCapture } from "../backend/index.ts";
 import type { SandboxConfig } from "../config/index.ts";
+import { type Engine, execCapture } from "../engine/index.ts";
 import {
   errorMessage,
   LauncherError,
@@ -24,7 +24,7 @@ export interface VolumeSeed {
 }
 
 export interface SeedInput {
-  backend: Backend;
+  backend: Engine;
   containerId: string;
   stateDir: string;
   seeds: VolumeSeed[];

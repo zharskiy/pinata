@@ -1,7 +1,7 @@
 import { errorMessage, LauncherError } from "../shared/index.ts";
-import { type CliDeps, writeLine } from "./deps.ts";
+import { type CliDeps, writeLine } from "./core/deps.ts";
+import { launch } from "./core/launch.ts";
 import { intercept } from "./intercept.ts";
-import { launch } from "./launch.ts";
 
 const UNEXPECTED_EXIT = 70;
 

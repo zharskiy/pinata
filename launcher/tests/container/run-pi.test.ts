@@ -6,8 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { describe, expect, it } from "vitest";
-import type { ExecIo, ExecSpec, TerminalSize } from "../../backend/index.ts";
 import { type HostTerminal, runPi } from "../../container/index.ts";
+import type { ExecIo, ExecSpec, TerminalSize } from "../../engine/index.ts";
 import { createFakeBackend } from "../support/fake-backend.ts";
 
 const workspace = {

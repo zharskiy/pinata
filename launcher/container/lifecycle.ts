@@ -1,9 +1,9 @@
-import { type Backend, type ContainerSummary, execCapture, isSession, LABELS } from "../backend/index.ts";
+import { type ContainerSummary, type Engine, execCapture, isSession, LABELS } from "../engine/index.ts";
 import { errorMessage, GUEST_PATHS, LauncherError } from "../shared/index.ts";
 import type { LauncherContainerSpec } from "./spec.ts";
 
 export interface LaunchContainerInput {
-  backend: Backend;
+  backend: Engine;
   spec: LauncherContainerSpec;
   afterCreate?: (id: string) => Promise<void>;
 }
@@ -16,7 +16,7 @@ export interface LaunchContainer {
 const STOP_SECONDS = 3;
 
 export const discardContainer = async (
-  backend: Backend,
+  backend: Engine,
   container: ContainerSummary,
   seconds = STOP_SECONDS,
 ) => {
@@ -68,7 +68,7 @@ const handoverScript = (owner: string) => `/bin/chown -h ${owner} "$@"`;
 
 const HANDOVER_SCRIPT = `${handoverScript(DEFAULT_OWNER)} && : > ${GUEST_PATHS.handover}`;
 
-export const chownRoots = (backend: Backend, id: string, owner: string, paths: string[]) =>
+export const chownRoots = (backend: Engine, id: string, owner: string, paths: string[]) =>
   execCapture(backend, {
     containerId: id,
     command: [ROOT_SHELL, "-c", handoverScript(owner), "sh", ...paths],
@@ -99,7 +99,7 @@ const HANDOVER_HINT = "run pinata doctor, and check the targets in mounts.volume
 
 const STARTUP_HINT = "run pinata doctor";
 
-const handOverVolumes = async (backend: Backend, id: string, spec: LauncherContainerSpec) => {
+const handOverVolumes = async (backend: Engine, id: string, spec: LauncherContainerSpec) => {
   if (spec.ownedPaths.length === 0) {
     return;
   }
@@ -120,7 +120,7 @@ const handOverVolumes = async (backend: Backend, id: string, spec: LauncherConta
   }
 };
 
-const awaitEntrypoint = async (backend: Backend, id: string) => {
+const awaitEntrypoint = async (backend: Engine, id: string) => {
   const result = await execCapture(
     backend,
     { containerId: id, command: ["sh", "-c", READY_SCRIPT], env: {}, workdir: "/" },
@@ -150,7 +150,7 @@ const awaitEntrypoint = async (backend: Backend, id: string) => {
   }
 };
 
-const isStillRunning = (backend: Backend, id: string) =>
+const isStillRunning = (backend: Engine, id: string) =>
   backend.inspectContainer(id).then(
     (container) => container?.state === "running",
     () => true,
@@ -195,7 +195,7 @@ export const startLaunchContainer = async (input: LaunchContainerInput): Promise
   return { id, spec };
 };
 
-export const removeLaunchContainer = async (backend: Backend, launchId: string) => {
+export const removeLaunchContainer = async (backend: Engine, launchId: string) => {
   const sessions = (await backend.findContainers({ [LABELS.launchId]: launchId })).filter((container) =>
     isSession(container.labels),
   );
@@ -205,4 +205,4 @@ export const removeLaunchContainer = async (backend: Backend, launchId: string) 
   return sessions;
 };
 
-export const listLauncherContainers = (backend: Backend) => backend.findContainers({});
+export const listLauncherContainers = (backend: Engine) => backend.findContainers({});

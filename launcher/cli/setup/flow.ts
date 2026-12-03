@@ -1,8 +1,9 @@
-import type { VmSpec } from "../../backend/index.ts";
+import { tildeForm } from "../../shared/index.ts";
+import type { VmSpec } from "../../vm/index.ts";
 import { BACK, Cancelled, type Choice, type Reply } from "../prompt/types.ts";
 import { applyPlan, noteOf, wizardFrontEnd } from "./apply.ts";
 import { VM_KEYS } from "./document.ts";
-import { tildeForm, typedRootProblem } from "./folders.ts";
+import { typedRootProblem } from "./folders.ts";
 import { firstRunSteps, initialAnswers, isPlanEmpty, planOf, vmBounds } from "./plan.ts";
 import { createReview, SECTION_LABELS } from "./review.ts";
 import {

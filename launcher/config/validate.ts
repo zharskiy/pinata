@@ -5,19 +5,14 @@ import {
   HOST_MCP_NAME,
   isJsonObject,
   isLauncherSetVariable,
-  isNeverWritten,
   isSecretName,
   isToolConfigKey,
   isWithin,
   LauncherError,
-  MAX_WRITE_BACK_CHARS,
   PLACEHOLDER_PREFIX,
   printable,
   TOOL_CONFIG_FORMATS,
   type ToolConfigFormat,
-  type ValueType,
-  valueSpecProblem,
-  writeBackFileProblem,
 } from "../shared/index.ts";
 import { DEFAULT_SERVICE_USER } from "./defaults.ts";
 import { parseHostEntry, SECRET_MARKER } from "./egress-entry.ts";
@@ -40,6 +35,13 @@ import {
 } from "./shape.ts";
 import type { UserConfig, VolumeEntry } from "./types.ts";
 import { builtInKeysOf } from "./write-back.ts";
+import {
+  isNeverWritten,
+  MAX_WRITE_BACK_CHARS,
+  type ValueType,
+  valueSpecProblem,
+  writeBackFileProblem,
+} from "./write-back-table.ts";
 
 export const MAX_PORT = 65535;
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { installIdOf, LABELS } from "../../backend/index.ts";
+import { installIdOf, LABELS } from "../../engine/index.ts";
 import { collectImages } from "../../image/index.ts";
 import { stateLayout, withFileLock, writeJsonFile } from "../../shared/index.ts";
 import { createFakeBackend } from "../support/fake-backend.ts";

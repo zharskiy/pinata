@@ -13,15 +13,15 @@ import {
 } from "../../hostpi/index.ts";
 import { errorMessage, isFreshMcpToken, realOrResolved } from "../../shared/index.ts";
 import { assertHostSessionsDir } from "../../workspace/index.ts";
-import type { LaunchContext } from "../context.ts";
-import { type CliDeps, hostAgentDirOf } from "../deps.ts";
-import { providerHostsOf } from "../derive.ts";
-import { missingPi, resolveJobPi } from "../host-pi.ts";
-import { hostSessionsOf } from "../host-sessions.ts";
-import { MAX_FILES_TARGET, readMaxFiles } from "../pinata/open-files.ts";
+import type { LaunchContext } from "../core/context.ts";
+import { type CliDeps, hostAgentDirOf } from "../core/deps.ts";
+import { providerHostsOf } from "../core/derive.ts";
+import { missingPi, resolveJobPi } from "../core/host-pi.ts";
+import { hostSessionsOf } from "../core/host-sessions.ts";
+import { MAX_FILES_TARGET, readMaxFiles } from "../core/open-files.ts";
+import { tilde } from "../core/steps.ts";
+import { isOlderVersion, testedPiVersion } from "../core/versions.ts";
 import { isCurrentShim, piLauncherOf, shimPath } from "../pinata/shim.ts";
-import { tilde } from "../steps.ts";
-import { isOlderVersion, testedPiVersion } from "../versions.ts";
 import {
   type CheckResult,
   failed,

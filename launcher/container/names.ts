@@ -1,4 +1,4 @@
-import { installIdOf } from "../backend/index.ts";
+import { installIdOf } from "../engine/index.ts";
 import { repoHash, sha256Hex, shortHash } from "../shared/index.ts";
 
 const shortRepoHash = (repoRoot: string) => shortHash(repoHash(repoRoot));

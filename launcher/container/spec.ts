@@ -1,4 +1,6 @@
 import { dirname, resolve } from "node:path";
+import { SANDBOX_VALUE, SANDBOX_VARIABLE } from "../../common/sandbox-contract/index.ts";
+import type { SandboxConfig } from "../config/index.ts";
 import {
   type ContainerSpec,
   type ImageInfo,
@@ -6,8 +8,7 @@ import {
   type MountSpec,
   type NetworkRef,
   SERVICES_ALIAS,
-} from "../backend/index.ts";
-import type { SandboxConfig } from "../config/index.ts";
+} from "../engine/index.ts";
 import {
   GUEST_HOME,
   GUEST_PATHS,
@@ -59,7 +60,7 @@ interface GuestBind {
 
 const GUEST_CA_BUNDLE = GUEST_PATHS.caBundle;
 
-const SHARED_TMPFS = "mode=1777,exec";
+const SHARED_TMPFS = { mode: "1777", exec: true };
 
 const bind = (source: string, target: string, readOnly: boolean): MountSpec => ({
   source,
@@ -142,7 +143,7 @@ const sandboxEnv = (input: ContainerSpecInput) => ({
   CARGO_HTTP_CAINFO: GUEST_CA_BUNDLE,
   GIT_SSL_CAINFO: GUEST_CA_BUNDLE,
   GIT_TERMINAL_PROMPT: "0",
-  PINATA: "1",
+  [SANDBOX_VARIABLE]: SANDBOX_VALUE,
   PINATA_STATUS: GUEST_PATHS.statusFile,
   PI_SKIP_VERSION_CHECK: "1",
   PI_TELEMETRY: "0",
@@ -276,7 +277,10 @@ export const buildContainerSpec = (input: ContainerSpecInput): LauncherContainer
     },
     workdir: workspace.repoRoot,
     readOnlyRoot: true,
-    tmpfs: [`/tmp:${SHARED_TMPFS}`, `${GUEST_HOME}:${SHARED_TMPFS}`],
+    tmpfs: [
+      { path: "/tmp", ...SHARED_TMPFS },
+      { path: GUEST_HOME, ...SHARED_TMPFS },
+    ],
     init: true,
     resources: {
       cpus: config.resources.cpus,

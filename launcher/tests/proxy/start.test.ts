@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { endLaunch, newLaunchId, registerLaunch, withLaunchLock } from "../../grants/index.ts";
+import { endLaunch, newLaunchId, registerLaunch, withLaunchLock } from "../../launches/index.ts";
 import { watchIdle } from "../../proxy/idle.ts";
 import {
   ensureProxy,

@@ -1,5 +1,5 @@
 import { posix } from "node:path";
-import { type Backend, execCapture } from "../backend/index.ts";
+import { type Engine, execCapture } from "../engine/index.ts";
 import type { JsonObject } from "../hostpi/index.ts";
 import { errorMessage, GUEST_PATHS, jsonText, LauncherError } from "../shared/index.ts";
 import { parseVolumeText } from "./write-back.ts";
@@ -61,7 +61,7 @@ interface ScriptOptions {
 }
 
 const runScript = (
-  backend: Backend,
+  backend: Engine,
   containerId: string,
   script: string,
   args: string[],
@@ -75,7 +75,7 @@ const runScript = (
   );
 
 export const writeVolumeFile = async (
-  backend: Backend,
+  backend: Engine,
   containerId: string,
   name: string,
   value: JsonObject,
@@ -97,7 +97,7 @@ export const writeVolumeFile = async (
 };
 
 export const readVolumeText = async (
-  backend: Backend,
+  backend: Engine,
   containerId: string,
   name: string,
   maxBytes: number,
@@ -125,7 +125,7 @@ export const readVolumeText = async (
 };
 
 export const readVolumeFile = async (
-  backend: Backend,
+  backend: Engine,
   containerId: string,
   name: string,
   timeoutMs = READ_TIMEOUT_MS,
@@ -142,7 +142,7 @@ export const readVolumeFile = async (
 };
 
 export const removeVolumeDirs = async (
-  backend: Backend,
+  backend: Engine,
   containerId: string,
   names: string[],
   timeoutMs = REMOVE_TIMEOUT_MS,
@@ -168,7 +168,7 @@ export const removeVolumeDirs = async (
   }
 };
 
-export const removeVolumeFile = async (backend: Backend, containerId: string, name: string) => {
+export const removeVolumeFile = async (backend: Engine, containerId: string, name: string) => {
   const result = await runScript(backend, containerId, REMOVE_SCRIPT, [guestPath(name)]);
 
   if (result.code !== 0) {

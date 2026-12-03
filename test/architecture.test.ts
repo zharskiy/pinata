@@ -26,27 +26,47 @@ const LAUNCHER_TEST_SUPPORT = "support";
 const LAUNCHER_GRAPH: Record<string, string[]> = {
   shared: [],
   config: ["shared"],
-  workspace: ["shared"],
-  backend: ["shared"],
-  proxy: ["config", "grants", "shared"],
-  container: ["backend", "config", "shared", "workspace"],
-  image: ["backend", "config", "shared"],
+  workspace: ["shared", "vm"],
+  vm: ["shared"],
+  engine: ["shared"],
+  proxy: ["config", "grants", "launches", "shared"],
+  container: ["config", "engine", "shared", "workspace"],
+  image: ["config", "engine", "shared"],
   hostpi: ["config", "shared"],
   grants: ["shared"],
-  provision: ["backend", "hostpi", "shared"],
+  launches: ["shared"],
+  provision: ["config", "engine", "hostpi", "shared"],
   cli: [
-    "backend",
     "config",
     "container",
+    "engine",
     "grants",
     "hostpi",
     "image",
+    "launches",
     "provision",
     "proxy",
     "shared",
+    "vm",
     "workspace",
   ],
   bin: ["cli"],
+};
+const LAUNCHER_ROWS = [
+  ["bin"],
+  ["cli"],
+  ["image", "container", "provision", "proxy"],
+  ["workspace", "hostpi"],
+  ["config", "grants", "launches", "vm", "engine"],
+  ["shared"],
+];
+const CLI = join(LAUNCHER, "cli");
+const CLI_NODES = ["prompt", "core"];
+const CLI_SURFACE = "surface";
+const CLI_GRAPH: Record<string, string[]> = {
+  prompt: [],
+  core: ["prompt"],
+  [CLI_SURFACE]: ["core", "prompt"],
 };
 const CODE_ROOTS = [...LAYERS, EXTENSIONS, TEST, LAUNCHER, COMMON];
 const EXTENSION_ENTRIES = [
@@ -109,12 +129,14 @@ const allFiles = () => CODE_ROOTS.flatMap(sourceFiles);
 
 const isInside = (dir: string) => (path: string) => path.startsWith(`${dir}${sep}`);
 
-const allSpecifiersOf = (file: string) =>
+const specifiersIn = (text: string) =>
   [
-    ...readFileSync(file, "utf8").matchAll(
-      /(?:import|export)[^"']*?from\s+["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)|import\s+["']([^"']+)["']/g,
+    ...text.matchAll(
+      /(?:import|export)[^"'`]*?from\s+["'`]([^"'`]+)["'`]|import\(\s*["'`]([^"'`]+)["'`]\s*\)|import\s+["'`]([^"'`]+)["'`]/g,
     ),
   ].map((match) => match[1] ?? match[2] ?? match[3] ?? "");
+
+const allSpecifiersOf = (file: string) => specifiersIn(readFileSync(file, "utf8"));
 
 const specifiersOf = (file: string) => allSpecifiersOf(file).filter((specifier) => specifier.startsWith("."));
 
@@ -249,6 +271,230 @@ const launcherGraph = () => {
     ]),
   );
 };
+
+const launcherRowOf = (block: string) => LAUNCHER_ROWS.findIndex((row) => row.includes(block));
+
+const DYNAMIC_IMPORT = /\bimport\s*\(/g;
+const PLAIN_IMPORT_ARGUMENT = /^\s*(?:"[^"]*"|'[^']*'|`[^`$]*`)\s*\)/;
+
+const nonLiteralImportLines = (text: string) =>
+  [...text.matchAll(DYNAMIC_IMPORT)]
+    .filter((match) => !PLAIN_IMPORT_ARGUMENT.test(text.slice((match.index ?? 0) + match[0].length)))
+    .map((match) => text.slice(0, match.index).split("\n").length);
+
+const nonLiteralImports = (file: string) =>
+  nonLiteralImportLines(readFileSync(file, "utf8")).map((at) => `${repoPathOf(file)}:${at}`);
+
+const cliNodeOf = (path: string) => {
+  const first = relative(CLI, path).split(sep)[0] ?? "";
+
+  return CLI_NODES.includes(first) ? first : CLI_SURFACE;
+};
+
+const cliGraph = () => {
+  const files = shippedLauncherFiles().filter(isInside(CLI));
+  const edges = files.flatMap((file) => {
+    const from = cliNodeOf(file);
+
+    return importsOf(file)
+      .filter(isInside(CLI))
+      .map(cliNodeOf)
+      .filter((to) => to !== from)
+      .map((to) => ({ from, to }));
+  });
+  const nodes = [...new Set(files.map(cliNodeOf))];
+
+  return Object.fromEntries(
+    nodes.map((from) => [
+      from,
+      [...new Set(edges.filter((edge) => edge.from === from).map((edge) => edge.to))].sort(),
+    ]),
+  );
+};
+
+const LINT_BOUNDARY =
+  "The boundary is deliberate: move the code to the block that owns it, see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json.";
+
+const listed = (items: string[], word: string) =>
+  items.length > 1 ? `${items.slice(0, -1).join(", ")} ${word} ${items.at(-1)}` : (items[0] ?? "");
+
+const restrictedImports = (includes: string, patterns: Array<{ group: string[]; message: string }>) => ({
+  includes: [includes],
+  linter: { rules: { style: { noRestrictedImports: { level: "error", options: { patterns } } } } },
+});
+
+const subfoldersOf = (dir: string) =>
+  entriesOf(dir)
+    .filter(exists)
+    .map((path) => basename(path))
+    .sort();
+
+const blockImportRule = (block: string) => {
+  const allowed = LAUNCHER_GRAPH[block] ?? [];
+  const reachable = [
+    "node:*",
+    "its own files",
+    ...allowed.map((other) => `${other}/index.ts`),
+    "common/<name>/index.ts",
+  ];
+
+  return {
+    group: [
+      "**",
+      "!node:*",
+      "!node:*/**",
+      "!./**",
+      "!../*.ts",
+      ...subfoldersOf(join(LAUNCHER, block)).map((folder) => `!../${folder}/**`),
+      ...allowed.map((other) => `!**/../${other}/index.ts`),
+      "!**/../common/*/index.ts",
+    ],
+    message: `${block}/ imports only ${listed(reachable, "and")}. ${LINT_BOUNDARY}`,
+  };
+};
+
+const cliSurfaceFolders = () => subfoldersOf(CLI).filter((name) => !CLI_NODES.includes(name));
+
+const cliNodeImportRule = (node: string) => {
+  const allowed = CLI_GRAPH[node] ?? [];
+  const forbidden = CLI_NODES.filter((other) => other !== node && !allowed.includes(other));
+  const surface = allowed.includes(CLI_SURFACE) ? [] : cliSurfaceFolders();
+  const folders = [...forbidden, ...surface];
+  const entries = surface.length > 0 ? ["../*.ts"] : [];
+  const named = [...folders.map((name) => `cli/${name}/`), ...entries.map(() => "a cli/ entry file")];
+
+  return {
+    group: [...folders.map((name) => `**/${name}/**`), ...entries],
+    message: `cli/${node}/ never imports ${listed(named, "or")}. ${LINT_BOUNDARY}`,
+  };
+};
+
+const launcherLintOverrides = () =>
+  Object.keys(LAUNCHER_GRAPH)
+    .filter((block) => !LAUNCHER_ENTRY_FOLDERS.includes(block))
+    .sort()
+    .flatMap((block) => [
+      restrictedImports(`launcher/${block}/**`, [blockImportRule(block)]),
+      ...(block === "cli"
+        ? CLI_NODES.map((node) =>
+            restrictedImports(`launcher/cli/${node}/**`, [blockImportRule(block), cliNodeImportRule(node)]),
+          )
+        : []),
+    ]);
+
+const LAUNCHER_LINT_INCLUDES = /^launcher\/.+\/\*\*$/;
+
+const biomeConfig = () =>
+  JSON.parse(readFileSync(join(ROOT, "biome.json"), "utf8")) as {
+    overrides: Array<{
+      includes: string[];
+      linter?: { rules?: { style?: { noRestrictedImports?: unknown } } };
+    }>;
+  };
+
+const LINT_SUPPRESSION =
+  /biome-ignore\S*\s+lint(?:\/plugin(?:\/[\w-]+)?|\/style(?:\/noRestrictedImports)?)?(?![\w/])/;
+
+const lintSuppressions = (files: string[]) =>
+  files.flatMap((file) =>
+    readFileSync(file, "utf8")
+      .split("\n")
+      .map((line, index) => ({ line, at: index + 1 }))
+      .filter(({ line }) => LINT_SUPPRESSION.test(line))
+      .map(({ at }) => `${repoPathOf(file)}:${at}`),
+  );
+
+const LAUNCHER_SCHEMA = /^schema\/[^/]+\.json$/;
+const VM_KNOWLEDGE = /colima|(?<![a-z])lima/i;
+const VM_FOLDER = "vm";
+const VM_KNOWLEDGE_ALLOWED = {
+  token: '".colima"',
+  files: ["config/validate.ts", "workspace/mounts.ts"],
+};
+const ENGINE_FOLDER = "engine";
+const ENGINE_API =
+  /\b(HostConfig|NetworkMode|NetworkingConfig|EndpointsConfig|CapAdd|CapDrop|SecurityOpt|Tmpfs|ReadonlyRootfs|PidsLimit|NanoCpus|AutoRemove)\b|["'`]\/(containers|images|networks|volumes|exec|build|_ping)\b|["'`]container:|com\.docker\./;
+
+const launcherPathOf = (file: string) => relative(LAUNCHER, file).split(sep).join(posix.sep);
+
+const repoPathOf = (file: string) => relative(ROOT, file).split(sep).join(posix.sep);
+
+const shippedLauncherTree = (dir: string): string[] =>
+  entriesOf(dir).flatMap((path) => {
+    if (exists(path)) {
+      return [LAUNCHER_TESTS, LAUNCHER_BUILD].includes(relative(LAUNCHER, path))
+        ? []
+        : shippedLauncherTree(path);
+    }
+
+    return path.endsWith(".md") ? [] : [path];
+  });
+
+const vmKnowledgeScanned = () => [
+  ...shippedLauncherTree(LAUNCHER).filter(
+    (file) => launcherFolderOf(file) !== VM_FOLDER && !LAUNCHER_SCHEMA.test(launcherPathOf(file)),
+  ),
+  ...[COMMON, PLATFORM, EXTENSIONS].flatMap(shippedFiles),
+];
+
+const withoutAllowedToken = (path: string, line: string) =>
+  VM_KNOWLEDGE_ALLOWED.files.includes(path) ? line.replaceAll(VM_KNOWLEDGE_ALLOWED.token, "") : line;
+
+const vmKnowledgeHits = (files: string[]) =>
+  files.flatMap((file) => {
+    const path = launcherPathOf(file);
+
+    return readFileSync(file, "utf8")
+      .split("\n")
+      .map((line, index) => ({ line: withoutAllowedToken(path, line), at: index + 1 }))
+      .filter(({ line }) => VM_KNOWLEDGE.test(line))
+      .map(({ at }) => `${repoPathOf(file)}:${at}`);
+  });
+
+const engineApiScanned = () =>
+  shippedLauncherTree(LAUNCHER).filter((file) => launcherFolderOf(file) !== ENGINE_FOLDER);
+
+const engineApiHits = (files: string[]) =>
+  files.flatMap((file) =>
+    readFileSync(file, "utf8")
+      .split("\n")
+      .map((line, index) => ({ line, at: index + 1 }))
+      .filter(({ line }) => ENGINE_API.test(line))
+      .map(({ at }) => `${repoPathOf(file)}:${at}`),
+  );
+
+const SANDBOX_CONTRACT = join(COMMON, "sandbox-contract");
+const SANDBOX_CONTRACT_NAMES = [
+  /\bPINATA_SESSION_NOTICE\b/,
+  /\bPINATA_LAUNCH_ID\b/,
+  /\bchangelogSeen\b/,
+  /pi-update-notice\.json/,
+  /["'`]PINATA["'`]/,
+  /\.PINATA\b/,
+  /\bPINATA\s*:/,
+  /\bPINATA=/,
+  /\$\{?PINATA\b/,
+];
+
+const namesSandboxContract = (line: string) => SANDBOX_CONTRACT_NAMES.some((pattern) => pattern.test(line));
+
+const sandboxContractScanned = () => [
+  ...shippedLauncherTree(LAUNCHER).filter((file) => !LAUNCHER_SCHEMA.test(launcherPathOf(file))),
+  ...[PLATFORM, EXTENSIONS, COMMON]
+    .flatMap(sourceFiles)
+    .filter(
+      (file) => !relative(ROOT, file).split(sep).includes("tests") && !isInside(SANDBOX_CONTRACT)(file),
+    ),
+];
+
+const sandboxContractHits = (files: string[]) =>
+  files.flatMap((file) =>
+    readFileSync(file, "utf8")
+      .split("\n")
+      .map((line, index) => ({ line, at: index + 1 }))
+      .filter(({ line }) => namesSandboxContract(line))
+      .map(({ at }) => `${relative(ROOT, file)}:${at}`),
+  );
 
 const testImportsOfOtherTestFolders = (file: string) => {
   const own = launcherTestFolderOf(file);
@@ -473,6 +719,156 @@ describe("architecture", () => {
     expect(launcherGraph()).toEqual(LAUNCHER_GRAPH);
   });
 
+  it("places every launcher block in exactly one layer row and points every edge to a lower row", () => {
+    const placed = LAUNCHER_ROWS.flat();
+    const sideways = Object.entries(LAUNCHER_GRAPH).flatMap(([from, targets]) =>
+      targets.filter((to) => launcherRowOf(to) <= launcherRowOf(from)).map((to) => `${from} -> ${to}`),
+    );
+
+    expect([...placed].sort()).toEqual(Object.keys(LAUNCHER_GRAPH).sort());
+    expect(new Set(placed).size).toBe(placed.length);
+    expect(sideways).toEqual([]);
+  });
+
+  it("imports in shipped launcher code only by a plain string literal, outside launcher/hostpi/*.mjs", () => {
+    const offenders = shippedLauncherFiles()
+      .filter((file) => !isLauncherPiAsset(file))
+      .flatMap(nonLiteralImports);
+
+    expect(offenders).toEqual([]);
+    expect(shippedLauncherFiles().filter(isLauncherPiAsset).flatMap(nonLiteralImports)).not.toEqual([]);
+  });
+
+  it("reads import specifiers in any quote and flags an import whose argument is not a plain string literal", () => {
+    const literal = "await import(`../vm/index.ts`);\nimport x from `../vm/index.ts`;";
+
+    expect(specifiersIn(literal)).toEqual(["../vm/index.ts", "../vm/index.ts"]);
+    expect(nonLiteralImportLines(literal)).toEqual([]);
+    expect(
+      nonLiteralImportLines("const a = 1;\nawait import(`../vm/` + name);\nawait import(target);"),
+    ).toEqual([2, 3]);
+  });
+
+  it("keeps the cli node graph to exactly the documented edges", () => {
+    expect(cliGraph()).toEqual(CLI_GRAPH);
+  });
+
+  it("never suppresses the import rules or the lint plugins", () => {
+    expect(lintSuppressions(allFiles().filter((file) => file !== import.meta.filename))).toEqual([]);
+  });
+
+  it("recognises a suppression that covers the import rules or a plugin, not one of another rule", () => {
+    const caught = [
+      "// biome-ignore lint: reason",
+      "// biome-ignore lint/plugin: reason",
+      "// biome-ignore lint/plugin/launcher-vm: reason",
+      "// biome-ignore-all lint/style: reason",
+      "/* biome-ignore-start lint/style/noRestrictedImports: reason */",
+    ];
+
+    expect(caught.filter((sample) => !LINT_SUPPRESSION.test(sample))).toEqual([]);
+    expect(LINT_SUPPRESSION.test("// biome-ignore lint/suspicious/noTemplateCurlyInString: reason")).toBe(
+      false,
+    );
+    expect(LINT_SUPPRESSION.test("// biome-ignore lint/style/useConst: reason")).toBe(false);
+  });
+
+  it("lints launcher imports with exactly the biome.json overrides LAUNCHER_GRAPH and CLI_GRAPH imply", () => {
+    const linted = biomeConfig().overrides.filter(
+      (override) =>
+        override.linter?.rules?.style?.noRestrictedImports !== undefined &&
+        override.includes.some((glob) => LAUNCHER_LINT_INCLUDES.test(glob)),
+    );
+
+    expect(linted).toEqual(launcherLintOverrides());
+  });
+
+  it(`keeps Colima knowledge in shipped code inside launcher/${VM_FOLDER}/, apart from the schema text users read and the protected ${VM_KNOWLEDGE_ALLOWED.token} credential directory`, () => {
+    const scanned = vmKnowledgeScanned();
+    const stale = VM_KNOWLEDGE_ALLOWED.files.filter(
+      (path) => !readFileSync(join(LAUNCHER, path), "utf8").includes(VM_KNOWLEDGE_ALLOWED.token),
+    );
+
+    expect(scanned.map(repoPathOf)).toEqual(
+      expect.arrayContaining([
+        "launcher/image/Dockerfile",
+        "launcher/cli/main.ts",
+        "common/session-prune/index.ts",
+        "platform/shared/index.ts",
+        "extensions/update-notice/api/plugin.ts",
+      ]),
+    );
+    expect(vmKnowledgeHits(scanned)).toEqual([]);
+    expect(stale).toEqual([]);
+  });
+
+  it("recognises Colima knowledge by its names, not by any word that holds lima", () => {
+    const caught = ["colima", "Colima", "limactl", "lima.yaml", "host.lima.internal"];
+
+    expect(caught.filter((sample) => !VM_KNOWLEDGE.test(sample))).toEqual([]);
+    expect(VM_KNOWLEDGE.test("pullImage")).toBe(false);
+  });
+
+  it(`keeps Docker Engine API knowledge in shipped launcher code inside launcher/${ENGINE_FOLDER}/`, () => {
+    const scanned = engineApiScanned();
+
+    expect(scanned.map(launcherPathOf)).toEqual(
+      expect.arrayContaining(["image/Dockerfile", "image/entrypoint.sh", "container/spec.ts", "cli/main.ts"]),
+    );
+    expect(engineApiHits(scanned)).toEqual([]);
+  });
+
+  it("recognises Docker Engine API knowledge by its fields, paths and labels, not by plain words", () => {
+    const caught = [
+      "HostConfig: {",
+      'NetworkMode: "container:abc",',
+      '"/containers/create"',
+      "`/images/abc/json`",
+      '"/_ping"',
+      '"com.docker.compose.project"',
+    ];
+
+    expect(caught.filter((sample) => !ENGINE_API.test(sample))).toEqual([]);
+    expect(ENGINE_API.test("const containers = images.map(build);")).toBe(false);
+    expect(ENGINE_API.test('"image/build.ts"')).toBe(false);
+  });
+
+  it("names the sandbox contract's variables and seen-changelog file only in common/sandbox-contract/", () => {
+    const scanned = sandboxContractScanned();
+
+    expect(scanned.map(repoPathOf)).toEqual(
+      expect.arrayContaining([
+        "launcher/cli/core/launch.ts",
+        "launcher/image/entrypoint.sh",
+        "launcher/image/Dockerfile",
+        "launcher/hostpi/provider-hosts.mjs",
+        "launcher/bin/pinata.js",
+        "extensions/update-notice/api/plugin.ts",
+      ]),
+    );
+    expect(sandboxContractHits(scanned)).toEqual([]);
+  });
+
+  it("recognises the sandbox contract's names, not other PINATA text", () => {
+    const caught = [
+      'PINATA: "1",',
+      "env.PINATA",
+      "PINATA_SESSION_NOTICE",
+      '"pi-update-notice.json"',
+      "changelogSeen",
+      '["PINATA=1"]',
+      'if [ -n "$PINATA_LAUNCH_ID" ]; then',
+      `test -n "\${PINATA:-}"`,
+    ];
+
+    expect(caught.filter((sample) => !namesSandboxContract(sample))).toEqual([]);
+    expect(namesSandboxContract('const PREAMBLE_PREFIX = "PINATA ";')).toBe(false);
+    expect(namesSandboxContract("PINATA_STATUS: GUEST_PATHS.statusFile,")).toBe(false);
+    expect(namesSandboxContract(`node "$forwarder" "$PINATA_SERVICES_HOST" \${PINATA_SERVICE_PORTS}`)).toBe(
+      false,
+    );
+  });
+
   it("never lets shipped launcher code import launcher/tests/", () => {
     const offenders = shippedLauncherFiles().flatMap((file) =>
       importsOf(file)
@@ -525,8 +921,8 @@ describe("architecture", () => {
 const DOCS = ["README.md", "ARCHITECTURE.md"];
 const folderNames = () => extensionDirs().map((dir) => basename(dir));
 
-const namePatterns = (name: string) => [
-  new RegExp(`pi-${name}(?![a-z-])`),
+const namePatterns = (name: string, end = "(?![a-z-])") => [
+  new RegExp(`pi-${name}${end}`),
   new RegExp(`["'\`]${name}:`),
   new RegExp(`\\}${name}`),
 ];
@@ -555,6 +951,29 @@ const nameHits = (files: string[], names: string[]) =>
     });
   });
 
+const LAUNCHER_EXTENSION_NAMES_FILE = "config/write-back-table.ts";
+
+const launcherNamePatterns = (names: string[]) => names.flatMap((name) => namePatterns(name, "\\b"));
+
+const launcherExtensionNameHits = (files: string[], names: string[]) => {
+  const patterns = launcherNamePatterns(names);
+
+  return files.flatMap((file) =>
+    readFileSync(file, "utf8")
+      .split("\n")
+      .map((line, index) => ({ line, at: index + 1 }))
+      .filter(({ line }) => patterns.some((pattern) => pattern.test(line)))
+      .map(({ at }) => `launcher/${launcherPathOf(file)}:${at}`),
+  );
+};
+
+const launcherExtensionNameScanned = () =>
+  shippedLauncherTree(LAUNCHER).filter((file) => {
+    const path = launcherPathOf(file);
+
+    return path !== LAUNCHER_EXTENSION_NAMES_FILE && !LAUNCHER_SCHEMA.test(path);
+  });
+
 describe("extension independence", () => {
   it("never lets an extension name another extension", () => {
     const names = folderNames();
@@ -581,6 +1000,35 @@ describe("extension independence", () => {
     expect(hits.map((hit) => `${hit.file}:${hit.at} names ${hit.name}`)).toEqual([]);
     expect(channels.length).toBeGreaterThan(0);
     expect(channels.filter((channel) => !channel.startsWith("pi:"))).toEqual([]);
+  });
+
+  it(`keeps extension names in shipped launcher code to the write-back allowlist launcher/${LAUNCHER_EXTENSION_NAMES_FILE} and the schema text it pins`, () => {
+    const scanned = launcherExtensionNameScanned();
+
+    expect(scanned.map(launcherPathOf)).toEqual(
+      expect.arrayContaining(["provision/render.ts", "cli/core/launch.ts", "image/Dockerfile"]),
+    );
+    expect(launcherExtensionNameHits(scanned, folderNames())).toEqual([]);
+    expect(
+      launcherExtensionNameHits([join(LAUNCHER, LAUNCHER_EXTENSION_NAMES_FILE)], folderNames()),
+    ).not.toEqual([]);
+  });
+
+  it("lists every extension, and only those, in each name alternation of the launcher extension-name lint plugin", () => {
+    const plugin = readFileSync(join(TEST, "lint", "launcher-extension-names.grit"), "utf8");
+    const alternations = [...plugin.matchAll(/\(\?:((?:[a-z-]+\|)+[a-z-]+)\)/g)].map((match) => match[1]);
+
+    expect(alternations).toEqual(Array(3).fill([...folderNames()].sort().join("|")));
+  });
+
+  it("recognises an extension name in launcher code followed by a dash or dot, not inside a longer word", () => {
+    const patterns = launcherNamePatterns(["subagents", "prune"]);
+    const matches = (sample: string) => patterns.some((pattern) => pattern.test(sample));
+
+    expect(
+      ["pi-subagents-knowledge.md", '"pi-prune.json"', "}prune"].filter((sample) => !matches(sample)),
+    ).toEqual([]);
+    expect(matches("pi-pruned")).toBe(false);
   });
 
   it("names every extension pi-<folder>", async () => {

@@ -248,8 +248,8 @@ describe("sharedRootOf", () => {
   });
 
   it.each([
-    ["a comma", (base: string) => join(base, "a,b"), 'holds "," or ":"'],
-    ["a colon", (base: string) => join(base, "a:b"), 'holds "," or ":"'],
+    ["a comma", (base: string) => join(base, "a,b"), 'holds "," or ":", which colima\'s --mount cannot take'],
+    ["a colon", (base: string) => join(base, "a:b"), 'holds "," or ":", which colima\'s --mount cannot take'],
     ["the home dir", (base: string) => join(base, "home"), "is the home dir or holds it"],
     ["an ancestor of the home dir", (base: string) => base, "is the home dir or holds it"],
     ["the agent dir", (base: string) => join(base, "home", ".pi", "agent"), "overlaps pi's directory"],

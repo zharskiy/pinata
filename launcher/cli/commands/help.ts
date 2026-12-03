@@ -1,4 +1,5 @@
-import { type CliDeps, writeLines } from "../deps.ts";
+import { VM_TOOL } from "../../vm/index.ts";
+import { type CliDeps, writeLines } from "../core/deps.ts";
 
 const COMMANDS: Array<[string, string]> = [
   ["pi [args...]", "run pi in the sandbox for this repository; pi's exit code is pinata's"],
@@ -19,7 +20,7 @@ const COMMANDS: Array<[string, string]> = [
   ["pinata update", "install the latest pinata with npm, then its pinata install --yes --no-mcp-import"],
   [
     "pinata uninstall [--sandbox]",
-    "remove the sandbox VM, pinata's state, its links, its shell and git config blocks and its package in host pi; your config, sessions, pi and colima stay; --sandbox removes only the sandbox VM, the pi script and pinata's state, so pi runs host pi",
+    `remove the sandbox VM, pinata's state, its links, its shell and git config blocks and its package in host pi; your config, sessions, pi and ${VM_TOOL.name} stay; --sandbox removes only the sandbox VM, the pi script and pinata's state, so pi runs host pi`,
   ],
   [
     "pinata init [--yes]",

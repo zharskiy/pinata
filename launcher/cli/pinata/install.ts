@@ -1,16 +1,16 @@
 import { join } from "node:path";
 import { readJsonObject } from "../../shared/index.ts";
 import { acceptAll, initCommand } from "../commands/init.ts";
-import { type CliDeps, isTerminal, pathsOf } from "../deps.ts";
-import { requireJobPi } from "../host-pi.ts";
+import { type CliDeps, isTerminal, pathsOf } from "../core/deps.ts";
+import { requireJobPi } from "../core/host-pi.ts";
+import { raiseMaxFiles } from "../core/open-files.ts";
+import { type Steps, stepsOf, tilde } from "../core/steps.ts";
+import { launcherVersion } from "../core/versions.ts";
 import { isSet } from "../prompt/terminal.ts";
 import { stepsFrontEnd } from "../setup/apply.ts";
-import { type Steps, stepsOf, tilde } from "../steps.ts";
-import { launcherVersion } from "../versions.ts";
 import { setGitBlock } from "./git-block.ts";
 import { hostPiQuietly, isCheckout, PACKAGE, piSources, preflight, refuseBusy } from "./host.ts";
 import { importMcpServers } from "./import-mcp.ts";
-import { raiseMaxFiles } from "./open-files.ts";
 import { setPathBlock } from "./path-block.ts";
 import {
   inspectPinataLink,

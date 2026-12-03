@@ -7,8 +7,9 @@ import { join } from "node:path";
 import { Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { createColimaBackend, installIdOf, isSession, LABELS } from "../../../backend/index.ts";
-import { endLaunch, newLaunchId, registerLaunch } from "../../../grants/index.ts";
+import { createBackend } from "../../../cli/index.ts";
+import { installIdOf, isSession, LABELS } from "../../../engine/index.ts";
+import { endLaunch, newLaunchId, registerLaunch } from "../../../launches/index.ts";
 import { stopProxy } from "../../../proxy/index.ts";
 import { createProcessRunner, processMark, stateLayout } from "../../../shared/index.ts";
 import { writeManagedPi } from "../../cli/harness.ts";
@@ -247,7 +248,7 @@ export const createLiveSandbox = async (name: string): Promise<LiveSandbox> => {
   });
 
   const holder = { released: false };
-  const backend = createColimaBackend({
+  const backend = createBackend({
     home: "",
     stateDir: "",
     socketPath: socket,

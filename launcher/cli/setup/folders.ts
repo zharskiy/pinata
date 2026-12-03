@@ -2,7 +2,17 @@ import type { Dirent } from "node:fs";
 import { readdirSync, statSync } from "node:fs";
 import { lstat, readdir, realpath, stat } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { expandHome, isWithin, printable, realOrResolved, realOrResolvedSync } from "../../shared/index.ts";
+import {
+  expandHome,
+  isHomeForm,
+  isWithin,
+  printable,
+  realOrResolved,
+  realOrResolvedSync,
+  tildeForm,
+  withoutTrailingSlash,
+} from "../../shared/index.ts";
+import { VM_SHARE_RULES } from "../../vm/index.ts";
 import {
   checkRoot,
   pathTextProblem,
@@ -69,24 +79,6 @@ const MAX_DETECTED = 8;
 const MAX_SUGGESTION_DISTANCE = 2;
 
 const DEFAULT_LIMITS: ScanLimits = { maxRepos: 50, maxEntries: 4000, budgetMs: 400, now: Date.now };
-
-const isHomeForm = (path: string) => path === "~" || path.startsWith("~/");
-
-const withoutTrailingSlash = (path: string) => (path.length > 1 ? path.replace(/\/+$/, "") : path);
-
-export const tildeForm = (path: string, home: string) => {
-  if (isHomeForm(path)) {
-    return withoutTrailingSlash(path);
-  }
-
-  const absolute = withoutTrailingSlash(resolve(path));
-
-  if (absolute === home) {
-    return "~";
-  }
-
-  return isWithin(absolute, home) ? `~/${relative(home, absolute)}` : absolute;
-};
 
 const shownPath = (path: string, home: string) => printable(tildeForm(path, home));
 
@@ -334,7 +326,7 @@ const guardMessage = (shown: string, problem: RootProblem, resolved = "") => {
   }
 
   if (problem.kind === "mount-syntax") {
-    return `${shown} has a "," or ":" in its name, which the VM cannot share. Rename it or choose another folder.`;
+    return VM_SHARE_RULES.unsharedName(shown);
   }
 
   if (problem.kind === "home") {

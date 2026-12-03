@@ -176,15 +176,15 @@ Docs change with every step (launcher and root `README`, `ARCHITECTURE`, `STRUCT
 | --- | --- |
 | Homebrew step for Unison | `preflight`, `launcher/cli/pinata/host.ts`, beside colima's |
 | Unison build stage, git environment | `launcher/image/Dockerfile`; `sandboxEnv`, `launcher/container/spec.ts` |
-| Volume and `.git` binds in place of the workspace bind | `launcher/container/spec.ts:254` (the bind of `context.mountedRoot`, `launcher/cli/context.ts:48-57`); names in `launcher/container/names.ts` |
-| Volume folders made sure of | one run of the mirror container's start command, before `startLaunchContainer` (`launcher/cli/launch.ts:373`) |
+| Volume and `.git` binds in place of the workspace bind | `launcher/container/spec.ts:254` (the bind of `context.mountedRoot`, `launcher/cli/core/context.ts:48-57`); names in `launcher/container/names.ts` |
+| Volume folders made sure of | one run of the mirror container's start command, before `startLaunchContainer` (`launcher/cli/core/launch.ts:373`) |
 | Hand-over of docker-made folders | `ownedPaths` (`launcher/container/spec.ts:277-283`), `handOverVolumes` (`launcher/container/lifecycle.ts:222-241`) |
-| Launch steps 1 to 3 | under `withGroundLock`, as `openSandboxProxy` does (`launcher/cli/sandbox-proxy.ts:84`); not `withPrepareLock`, which is per repository (`launcher/cli/prepare.ts:40-47`). Step 1 before `startLaunchContainer`, steps 2 and 3 after it and before `startPi` (`launcher/cli/launch.ts:704`). The ground lock is taken inside the prepare lock, never the other way round |
+| Launch steps 1 to 3 | under `withGroundLock`, as `openSandboxProxy` does (`launcher/cli/core/sandbox-proxy.ts:84`); not `withPrepareLock`, which is per repository (`launcher/cli/core/prepare.ts:40-47`). Step 1 before `startLaunchContainer`, steps 2 and 3 after it and before `startPi` (`launcher/cli/core/launch.ts:704`). The ground lock is taken inside the prepare lock, never the other way round |
 | Helper process | parts of the proxy helper: `spawnDaemon` (`launcher/proxy/start.ts:205`), record and `isLive` (`launcher/shared/liveness.ts`), input hash as in `ensureProxy`, `watchIdle` (`launcher/proxy/idle.ts:15`, counts live launch records), `terminateProcess` |
-| Helper stop | a function of its own, called from `pinata stop` (`launcher/cli/commands/stop.ts`, before `backend.vm.stop` at `:26`) and from `removeSandbox`. Not part of `removeGround`: `stopIdleGround` is `removeGround`, and it runs when the last launch ends (`launcher/cli/ground.ts:89-123`, `launcher/cli/launches.ts:103`), which would cut the idle minute |
+| Helper stop | a function of its own, called from `pinata stop` (`launcher/cli/commands/stop.ts`, before `backend.vm.stop` at `:26`) and from `removeSandbox`. Not part of `removeGround`: `stopIdleGround` is `removeGround`, and it runs when the last launch ends (`launcher/cli/core/ground.ts:89-123`, `launcher/cli/core/launches.ts:103`), which would cut the idle minute |
 | Pass and check before the VM is deleted | `removeSandbox`, before `deleteVm` (`launcher/cli/pinata/uninstall.ts:61-83`); the question comes before `steps.task` starts, not inside it |
 | Mirror container | must never count as a session or as an orphan where containers are listed (`refuseBusy`, `sweepOrphans`): to settle when building |
 | Per-root state | a builder in `stateLayout` (`launcher/shared/state-layout.ts`); listed in `forgetVm` (`launcher/cli/commands/restart.ts:13-20`). Nothing collects entries the layout does not name. |
-| Notices and steps | a launch prints `pinata: …` lines (`launcher/cli/launch.ts:349`, `:381`); commands use `stepsOf` (`launcher/cli/steps.ts`) |
-| VM shares | unchanged (`launcher/cli/vm.ts:140-155`): the root stays shared with the VM, but containers bind only `.git` folders from it |
+| Notices and steps | a launch prints `pinata: …` lines (`launcher/cli/core/launch.ts:349`, `:381`); commands use `stepsOf` (`launcher/cli/core/steps.ts`) |
+| VM shares | unchanged (`launcher/cli/core/vm.ts:140-155`): the root stays shared with the VM, but containers bind only `.git` folders from it |
 

@@ -1,0 +1,14 @@
+language js
+
+or {
+  JsStringLiteralExpression(),
+  JsTemplateChunkElement(),
+  JsLiteralMemberName(),
+  JsName(),
+  JsReferenceIdentifier(),
+  JsIdentifierBinding()
+} as $token where {
+  $token <: r"(?is).*(?:colima|(?:^|[^a-z])lima).*",
+  not $token <: r"\x22\.colima\x22",
+  register_diagnostic(span=$token, message="Colima and Lima knowledge belongs in launcher/vm/; elsewhere print or pass what vm/index.ts exports. The boundary is deliberate: see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json.")
+}

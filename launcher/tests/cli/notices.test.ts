@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { writeOnce } from "../../cli/notices.ts";
+import { writeOnce } from "../../cli/core/notices.ts";
 import { createHarness } from "./harness.ts";
 
 const NOTICE = "pinata: a notice";

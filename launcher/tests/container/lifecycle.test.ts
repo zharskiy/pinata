@@ -4,7 +4,6 @@ import { readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { type ExecIo, type ExecSpec, roleOf } from "../../backend/index.ts";
 import {
   listLauncherContainers,
   ROOT_EXEC_ENV,
@@ -12,6 +11,7 @@ import {
   startLaunchContainer,
 } from "../../container/lifecycle.ts";
 import { buildContainerSpec, type ContainerSpecInput } from "../../container/spec.ts";
+import { type ExecIo, type ExecSpec, roleOf } from "../../engine/index.ts";
 import { GUEST_PATHS, LauncherError } from "../../shared/index.ts";
 import { createFakeBackend, FAKE_INSTALL } from "../support/fake-backend.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";

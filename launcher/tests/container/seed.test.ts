@@ -2,7 +2,6 @@ import { execFileSync } from "node:child_process";
 import { chmod, mkdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { ContainerSpec, ExecSpec } from "../../backend/index.ts";
 import { configVolumeName } from "../../container/names.ts";
 import {
   extractCommand,
@@ -16,6 +15,7 @@ import {
   type VolumeSeed,
   volumeSeeds,
 } from "../../container/seed.ts";
+import type { ContainerSpec, ExecSpec } from "../../engine/index.ts";
 import { createFakeBackend, type FakeExec, stdinOf } from "../support/fake-backend.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
 import { tempDir } from "../support/temp-dir.ts";

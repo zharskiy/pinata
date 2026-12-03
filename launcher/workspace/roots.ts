@@ -8,6 +8,7 @@ import {
   printable,
   realOrResolvedSync,
 } from "../shared/index.ts";
+import { VM_SHARE_RULES } from "../vm/index.ts";
 import { protectedPaths } from "./mounts.ts";
 import { gitDirsOf, type Workspace } from "./types.ts";
 
@@ -37,8 +38,6 @@ interface Guarded {
   name: string;
   inside: boolean;
 }
-
-const MOUNT_SYNTAX = /[,:]/;
 
 const CONTROL_CHARACTER = /\p{Cc}/u;
 
@@ -86,7 +85,7 @@ export const pathTextProblem = (path: string): RootProblem | undefined => {
     return { kind: "control" };
   }
 
-  return MOUNT_SYNTAX.test(path) ? { kind: "mount-syntax" } : undefined;
+  return VM_SHARE_RULES.syntax.test(path) ? { kind: "mount-syntax" } : undefined;
 };
 
 export const shareProblem = (resolved: string, context: RootGuardContext): RootProblem | undefined => {
@@ -121,7 +120,7 @@ export const pathRefusal = (key: string, hint: string, root: string, problem: Ro
   }
 
   if (problem.kind === "mount-syntax") {
-    return refuse(root, 'holds "," or ":", which colima\'s --mount cannot take');
+    return refuse(root, VM_SHARE_RULES.syntaxRefusal);
   }
 
   return problem.kind === "home"

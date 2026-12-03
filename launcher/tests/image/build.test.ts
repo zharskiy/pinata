@@ -1,8 +1,8 @@
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { type BuildOptions, installIdOf } from "../../backend/index.ts";
 import type { SandboxConfig } from "../../config/index.ts";
+import { type BuildOptions, installIdOf } from "../../engine/index.ts";
 import { buildSandboxImage, sandboxInputs } from "../../image/build.ts";
 import { LauncherError } from "../../shared/index.ts";
 import { createFakeBackend } from "../support/fake-backend.ts";

@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { installIdOf, LABELS, roleOf, SERVICES_ALIAS } from "../../backend/index.ts";
 import { run, runPinata } from "../../cli/index.ts";
+import { installIdOf, LABELS, roleOf, SERVICES_ALIAS } from "../../engine/index.ts";
 import { FAKE_NETWORK } from "../support/fake-backend.ts";
 import { createFakeBackend, createHarness, holdLaunch, renderDirOf } from "./harness.ts";
 

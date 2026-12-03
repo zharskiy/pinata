@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import type { VmApplied } from "../../backend/index.ts";
 import { vmBounds } from "../../cli/setup/plan.ts";
 import {
   applyLines,
@@ -15,6 +14,7 @@ import {
   wrapped,
 } from "../../cli/setup/screens.ts";
 import type { Answers, Plan, RunningVm, VmAction } from "../../cli/setup/types.ts";
+import type { VmApplied } from "../../vm/index.ts";
 import { AUTOMATIC_SIZE, candidateOf, factsOf, runningVm } from "./setup-fixtures.ts";
 
 const FACTS = factsOf();

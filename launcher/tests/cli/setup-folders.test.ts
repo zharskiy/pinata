@@ -6,7 +6,6 @@ import {
   sameRoot,
   scanRepos,
   suggestionFor,
-  tildeForm,
   typedRootProblem,
   USUAL_FOLDERS,
   unscannedCandidates,
@@ -189,15 +188,6 @@ describe("scanRepos", () => {
       repos: 1,
       capped: true,
     });
-  });
-});
-
-describe("tildeForm", () => {
-  it("stores a path under the home as ~/ and others as typed, without a trailing slash", () => {
-    expect(tildeForm("/Users/me/work/", "/Users/me")).toBe("~/work");
-    expect(tildeForm("~/work/", "/Users/me")).toBe("~/work");
-    expect(tildeForm("/Volumes/Code/", "/Users/me")).toBe("/Volumes/Code");
-    expect(tildeForm("/Users/me", "/Users/me")).toBe("~");
   });
 });
 

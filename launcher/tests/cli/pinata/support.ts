@@ -1,8 +1,9 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { LABELS, type Vm } from "../../../backend/index.ts";
-import { BOOT_JOB, bootJobPlist, MAX_FILES_TARGET } from "../../../cli/pinata/open-files.ts";
+import { BOOT_JOB, bootJobPlist, MAX_FILES_TARGET } from "../../../cli/core/open-files.ts";
 import { runPinata } from "../../../cli/pinata/run.ts";
+import { LABELS } from "../../../engine/index.ts";
+import type { Vm } from "../../../vm/index.ts";
 import { argvOf, type FakeAnswer, type FakeCall } from "../../support/fake-runner.ts";
 import { createFakeBackend, createHarness, type HarnessOptions } from "../harness.ts";
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { installIdOf, LABELS, networkName, relayName } from "../../backend/index.ts";
 import { run, runPinata } from "../../cli/index.ts";
+import { installIdOf, LABELS, networkName, relayName } from "../../engine/index.ts";
 import { sha256Hex } from "../../shared/index.ts";
 import { createFakeBackend, createHarness, holdLaunch, sweepNow } from "./harness.ts";
 

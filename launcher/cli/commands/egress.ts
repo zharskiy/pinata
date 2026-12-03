@@ -1,9 +1,9 @@
 import { authorityOf, matchesDenyEntry, parseEntry, parseHostEntry, TLS_PORT } from "../../config/index.ts";
 import { addGrant, type Grant, readGrants, revokeGrants } from "../../grants/index.ts";
 import { LauncherError } from "../../shared/index.ts";
-import { type LaunchContext, openContext } from "../context.ts";
-import { type CliDeps, writeLines } from "../deps.ts";
-import { stepsOf } from "../steps.ts";
+import { type LaunchContext, openContext } from "../core/context.ts";
+import { type CliDeps, writeLines } from "../core/deps.ts";
+import { stepsOf } from "../core/steps.ts";
 import { usageOf } from "./help.ts";
 import { assertOptions } from "./options.ts";
 

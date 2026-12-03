@@ -29,8 +29,8 @@ Boundaries:
 | Tunnel to an allowed name carries another host | A ClientHello whose SNI differs from the CONNECT target, or has none, is refused. | `proxy/policy.ts` (`sniDenial`), `proxy/tunnel.ts` | `proxy/policy.test.ts` |
 | Metadata, localhost or private ranges, incl. DNS rebinding | Private and reserved addresses are refused before the tunnel and again at dial time. | `proxy/policy.ts`, `proxy/dial.ts` | `proxy/dial.test.ts` |
 | Plain HTTP skips the SNI check | Plain-HTTP requests and port-80 CONNECTs are refused, except host MCP routes. | `proxy/routes.ts` | `proxy/server.test.ts` |
-| A VM or host process uses the proxy | The proxy requires the token preamble; only the relay holds the token and serves only its install's subnet. | `proxy/preamble.ts`, `backend/colima/relay-script.ts` | `proxy/preamble.test.ts`, `backend/relay-script.test.ts` |
-| Container routes around the relay | The install network is internal with an isolated gateway: no default route, no outside DNS. | `backend/colima/networks.ts` | `backend/colima.test.ts` |
+| A VM or host process uses the proxy | The proxy requires the token preamble; only the relay holds the token and serves only its install's subnet. | `proxy/preamble.ts`, `engine/relay-script.ts` | `proxy/preamble.test.ts`, `engine/relay-script.test.ts` |
+| Container routes around the relay | The install network is internal with an isolated gateway: no default route, no outside DNS. | `engine/networks.ts` | `engine/engine.test.ts` |
 | Host config widens egress | Accepted; `credentials.derive` and `egress.deny` narrow it. | `hostpi/derive.ts` | `hostpi/derive.test.ts` |
 | Grants widen egress at run time | Only the host CLI writes grants; deny and the private check still apply. | `grants/store.ts`, `proxy/policy.ts` | `proxy/policy.test.ts`, `proxy/server.test.ts` |
 | Parent proxy leaks its credentials | They arrive on stdin and stay in memory; the proxy starts with a minimal environment. | `proxy/parent.ts`, `proxy/child-env.ts` | `proxy/child-env.test.ts` |
@@ -49,7 +49,7 @@ Boundaries:
 | Denial page certificate | Accepted: a denied CONNECT is accepted and gets a 403 page over TLS with a pinata-CA leaf for the denied name, so the container holds a pinata certificate for a host it may not reach. The host is never resolved or contacted; past the mint rate cap the answer is a plain 403. | `proxy/denial-page.ts`, `proxy/denials.ts` | `proxy/denial-page.test.ts` |
 | MCP OAuth tokens leak | They stay in host `mcp-auth.json`; the proxy injects the access token. | `proxy/secrets/mcp-oauth.ts` | `proxy/mcp-oauth.test.ts` |
 | Sandbox spams host sign-in tabs | Only a proxy-injected token that expired or was rejected starts `pi mcp login`, rate-limited per server. | `proxy/sign-in.ts` | `proxy/mcp-oauth.test.ts` |
-| Extra CA widens trust | Accepted: `tls.extraCa` comes only from the user's config and must be a valid CA. | `proxy/trust.ts`, `backend/colima/vm-trust.ts` | `proxy/trust.test.ts` |
+| Extra CA widens trust | Accepted: `tls.extraCa` comes only from the user's config and must be a valid CA. | `proxy/trust.ts`, `vm/vm-trust.ts` | `proxy/trust.test.ts` |
 
 MCP secret names (`isMcpSecretName`): split at camelCase and non-alphanumerics; never secret when the first or last segment is in `QUALIFIERS`; else secret when a segment is `pass`, `pat`, `jwt` or `dsn`, ends in a `SECRET_WORDS` word, or the last segment ends in `key`. Empty, boolean and numeric values are copied.
 
@@ -58,15 +58,15 @@ MCP secret names (`isMcpSecretName`): split at camelCase and non-alphanumerics; 
 | Threat | Mitigation | Enforced in | Test |
 | --- | --- | --- | --- |
 | Launch folder exposes the home or credentials | Refused when it is, holds or lies in a path of `protectedPaths`. | `workspace/guard.ts`, `workspace/mounts.ts` | `workspace/guard.test.ts` |
-| VM escape reaches files the host runs | The VM shares only the root, sessions, `<state>/vm` and bind folders; the root may not hold the home or overlap the protected lists. | `workspace/roots.ts`, `backend/colima/shares.ts` | `workspace/roots.test.ts` |
-| Privilege gain in the container | Unprivileged user, capabilities dropped but `CHOWN`, `no-new-privileges`, read-only root, pids limit. | `backend/colima/container-body.ts` | `backend/container-body.test.ts` |
+| VM escape reaches files the host runs | The VM shares only the root, sessions, `<state>/vm` and bind folders; the root may not hold the home or overlap the protected lists. | `workspace/roots.ts`, `vm/shares.ts` | `workspace/roots.test.ts` |
+| Privilege gain in the container | Unprivileged user, capabilities dropped but `CHOWN`, `no-new-privileges`, read-only root, pids limit. | `container/spec.ts` (`CHOWN`, read-only root, pids), `engine/container-body.ts` (drops the rest, `no-new-privileges`) | `engine/container-body.test.ts` |
 | Loader variables hijack pinata's root exec | Root execs override `PATH` and glibc's unsafe loader variables. | `container/lifecycle.ts` | `container/lifecycle.test.ts` |
 | A mount covers a credential store or a root-exec file | Targets may not cover system trees, `/home/pi`, `/tmp`, markers or `PRIVATE_HOME_PATHS`, nor nest. | `config/validate.ts` | `config/mounts.test.ts` |
 | Bind exposes a writable or protected path | Sources pass the root guard, overlap no writable mount or share, and are rechecked before create. | `workspace/binds.ts` | `workspace/binds.test.ts` |
 | Volume copy reads outside its source | Pinata archives it without following links in any path component. | `container/archive.ts` | `container/archive.test.ts` |
 | Session dir mount points elsewhere | Mounted only as a real slug dir directly under the real sessions dir. | `workspace/pi-session-dir.ts` | `workspace/pi-session-dir.test.ts` |
 | Planted session misleads host pi | Outside-`cwd` sessions are renamed `.rejected-*`; links and special files are removed, not followed. | `provision/host-sessions.ts` | `provision/host-sessions.test.ts` |
-| Forged data makes host prune delete too much | Container-written data only keeps more ([safety](../common/session-prune/ARCHITECTURE.md#safety)). | `cli/prune-sessions.ts` | `cli/prune-sessions.test.ts` |
+| Forged data makes host prune delete too much | Container-written data only keeps more ([safety](../common/session-prune/ARCHITECTURE.md#safety)). | `cli/core/prune-sessions.ts` | `cli/prune-sessions.test.ts` |
 | Git dir outside the root | Refused before VM work. | `workspace/roots.ts` | `workspace/roots.test.ts` |
 | Service escapes confinement | No capabilities, read-only root, non-root uid, own `env`, egress only via the proxy. | `container/services.ts` | `container/services.test.ts` |
 
@@ -74,30 +74,30 @@ MCP secret names (`isMcpSecretName`): split at camelCase and non-alphanumerics; 
 
 | Threat | Mitigation | Enforced in | Test |
 | --- | --- | --- | --- |
-| Sandbox plants the host pi | Managed or npm global pi only; npm, package and entry outside sandbox-writable folders; links refused. | `hostpi/locate.ts`, `cli/host-pi.ts` | `cli/host-pi.test.ts` |
+| Sandbox plants the host pi | Managed or npm global pi only; npm, package and entry outside sandbox-writable folders; links refused. | `hostpi/locate.ts`, `cli/core/host-pi.ts` | `cli/host-pi.test.ts` |
 | Host-routed `pi` commands load sandbox code | Only exact command lines, run from an empty folder; `npm:` path specs refused. | `cli/host-routes.ts`, `cli/intercept.ts` | `cli/intercept.test.ts` |
 | `!command` runs a planted value | Only host agent-dir files are read, never a project `.pi/`; `git` and `glab` are never taken from sandbox-writable folders. | `hostpi/files.ts`, `hostpi/path-search.ts` | `hostpi/tools.test.ts` |
 | Host MCP route reaches more | Named host servers with loopback http URLs only; fixed target and path; no upgrade, redirect or inner CONNECT. | `proxy/host-mcp.ts`, `hostpi/host-mcp.ts` | `proxy/host-mcp.test.ts` |
 | MCP import reads a planted source | Sandbox-writable sources are skipped; only loopback `/sse` URLs are probed. | `cli/pinata/import-mcp.ts` | `cli/pinata/import-mcp.test.ts` |
-| `update.check`/`update.command` runs a planted program | An argv path in a sandbox-writable root is refused; output is filtered. | `cli/update-check.ts`, `cli/pinata/update.ts` | `cli/update-check.test.ts` |
-| Setup commands escape | They run in the agent container under its limits. | `cli/prepare.ts` | `cli/prepare.test.ts` |
-| Host root commands take sandbox input | Cache release, open-file `sudo` and git include are fixed text. | `backend/colima/file-cache.ts`, `cli/pinata/open-files.ts` | `cli/pinata/open-files.test.ts` |
-| Clipboard moves data | OSC 52 copy only; paste copies in only one image path the sandbox cannot see. | `cli/clipboard.ts`, `container/clipboard.ts` | `container/clipboard.test.ts` |
+| `update.check`/`update.command` runs a planted program | An argv path in a sandbox-writable root is refused; output is filtered. | `cli/core/update-check.ts`, `cli/pinata/update.ts` | `cli/update-check.test.ts` |
+| Setup commands escape | They run in the agent container under its limits. | `cli/core/prepare.ts` | `cli/prepare.test.ts` |
+| Host root commands take sandbox input | Cache release, open-file `sudo` and git include are fixed text. | `vm/file-cache.ts`, `cli/core/open-files.ts` | `cli/pinata/open-files.test.ts` |
+| Clipboard moves data | OSC 52 copy only; paste copies in only one image path the sandbox cannot see. | `cli/core/clipboard.ts`, `container/clipboard.ts` | `container/clipboard.test.ts` |
 | `pi` runs unsandboxed | `~/.local/bin/pi` is a script that fails closed; doctor checks `PATH`. | `cli/pinata/shim.ts` | `cli/pinata/shim.test.ts` |
 
 ### Write-back
 
 | Threat | Mitigation | Enforced in | Test |
 | --- | --- | --- | --- |
-| Sandbox writes host code, credentials or trust | Allowlisted keys within the ceiling (`withinCeiling`), typed checks, table fixed per launch; the host writes and prints each change. | `shared/write-back-table.ts`, `provision/write-back.ts` | `provision/write-back.test.ts` |
+| Sandbox writes host code, credentials or trust | Allowlisted keys within the ceiling (`withinCeiling`), typed checks, table fixed per launch; the host writes and prints each change. | `config/write-back-table.ts`, `provision/write-back.ts` | `provision/write-back.test.ts` |
 | Volume settings reach the host | At launch the filtered host `settings.json` replaces the volume copy. | `provision/merge-settings.ts` | `provision/merge-settings.test.ts` |
 
 ### Lifecycle
 
 | Threat | Mitigation | Enforced in | Test |
 | --- | --- | --- | --- |
-| One install touches another's objects | Only objects with its own install label are changed. | `backend/colima/backend.ts`, `backend/colima/networks.ts`, `backend/colima/relay.ts`, `backend/colima/volumes.ts` | `cli/installs.test.ts` |
-| Teardown hits a live launch | Launches register first; teardown takes the ground lock and counts live sessions, then deletes the token. | `cli/ground.ts` | `cli/ground-lock.test.ts` |
+| One install touches another's objects | Only objects with its own install label are changed. | `engine/engine.ts`, `engine/networks.ts`, `engine/relay.ts`, `engine/volumes.ts` | `cli/installs.test.ts` |
+| Teardown hits a live launch | Launches register first; teardown takes the ground lock and counts live sessions, then deletes the token. | `cli/core/ground.ts` | `cli/ground-lock.test.ts` |
 
 ## Accepted risks and known gaps
 

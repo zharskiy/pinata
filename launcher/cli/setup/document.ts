@@ -1,7 +1,6 @@
 import { lstat, mkdir, readFile, readlink, realpath, stat } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import type { VmSpec } from "../../backend/index.ts";
 import { configProblem, withoutPath } from "../../config/index.ts";
 import {
   errorMessage,
@@ -10,6 +9,7 @@ import {
   LauncherError,
   writeFileAtomic,
 } from "../../shared/index.ts";
+import type { VmSpec } from "../../vm/index.ts";
 import type { Change, ConfigDocument, DocumentRead, Section } from "./types.ts";
 
 const DEFAULT_INDENT = "  ";

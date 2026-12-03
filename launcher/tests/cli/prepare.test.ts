@@ -3,7 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { PassThrough } from "node:stream";
 import { describe, expect, it } from "vitest";
-import { PREPARE_WAITING, runSetup, withPrepareLock } from "../../cli/prepare.ts";
+import { PREPARE_WAITING, runSetup, withPrepareLock } from "../../cli/core/prepare.ts";
 import { bootTime, stateLayout, withFileLock } from "../../shared/index.ts";
 import { runningContainer } from "../provision/fixtures.ts";
 import { createFakeBackend } from "../support/fake-backend.ts";

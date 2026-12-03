@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { LABELS } from "../../backend/index.ts";
 import { releaseSandbox } from "../../cli/pinata/uninstall.ts";
+import { LABELS } from "../../engine/index.ts";
 import { sha256Hex, stateLayout, withFileLock } from "../../shared/index.ts";
 import { createFakeBackend, createHarness, holdLaunch, unreachable } from "./harness.ts";
 

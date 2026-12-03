@@ -1,5 +1,5 @@
 import { stripVTControlCharacters } from "node:util";
-import { type Backend, execCapture } from "../backend/index.ts";
+import { type Engine, execCapture } from "../engine/index.ts";
 import { errorMessage, readJsonObject, sha256Hex, writeJsonFile } from "../shared/index.ts";
 import { isRemoteSource, withoutSourceCredential } from "./package-source.ts";
 import type { PackageChanges } from "./types.ts";
@@ -15,7 +15,7 @@ interface PiPackageList {
 }
 
 interface PackageInstallInput {
-  backend: Backend;
+  backend: Engine;
   containerId: string;
   env: Record<string, string>;
   packages?: PackageChanges;

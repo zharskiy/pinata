@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Writable } from "node:stream";
-import { createColimaBackend } from "../../../backend/index.ts";
+import { createBackend } from "../../../cli/index.ts";
 import { createProcessRunner } from "../../../shared/index.ts";
 import { engineSocket } from "./engine.ts";
 import type { LiveSandbox } from "./sandbox.ts";
@@ -47,7 +47,7 @@ const scanner = (secrets: Secrets) => {
 };
 
 const scanContainer = async (containerId: string, script: string, secrets: Secrets) => {
-  const backend = createColimaBackend({
+  const backend = createBackend({
     home: "",
     stateDir: "",
     socketPath: engineSocket ?? "",

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { installIdOf, networkName } from "../../backend/index.ts";
+import { installIdOf, networkName } from "../../engine/index.ts";
 import { listContainers, listNetworks } from "./harness/engine.ts";
 import { createLiveSandbox, type LiveSandbox, liveEnabled } from "./harness/sandbox.ts";
 import { fixtureConfig } from "./harness/scenario.ts";

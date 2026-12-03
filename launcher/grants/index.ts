@@ -1,12 +1,2 @@
-export {
-  endLaunch,
-  launchState,
-  liveLaunches,
-  newLaunchId,
-  othersLive,
-  pruneLaunches,
-  registerLaunch,
-  withLaunchLock,
-} from "./launches.ts";
 export { addGrant, readGrants, revokeGrants } from "./store.ts";
-export type { Grant, Launch } from "./types.ts";
+export type { Grant } from "./types.ts";

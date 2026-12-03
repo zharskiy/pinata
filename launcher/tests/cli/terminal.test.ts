@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { hostTerminal } from "../../cli/terminal.ts";
+import { hostTerminal } from "../../cli/core/terminal.ts";
 
 const original = { columns: process.stdout.columns, rows: process.stdout.rows };
 

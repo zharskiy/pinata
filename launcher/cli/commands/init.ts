@@ -1,12 +1,15 @@
 import { type Dirent, readdirSync, statSync } from "node:fs";
 import { statfs } from "node:fs/promises";
 import { join } from "node:path";
-import type { Backend, VmApplied } from "../../backend/index.ts";
 import { getPath, validateConfigFile } from "../../config/index.ts";
-import { errorMessage, isJsonObject, LauncherError, launcherRoot } from "../../shared/index.ts";
+import { errorMessage, isJsonObject, LauncherError, launcherRoot, tildeForm } from "../../shared/index.ts";
+import type { VmApplied } from "../../vm/index.ts";
 import { hostBinds } from "../../workspace/index.ts";
-import { vmSessions } from "../busy.ts";
-import { type CliDeps, pathsOf, writeNotices } from "../deps.ts";
+import type { Backend } from "../core/backend.ts";
+import { vmSessions } from "../core/busy.ts";
+import { type CliDeps, pathsOf, writeNotices } from "../core/deps.ts";
+import { type Steps, stepsOf } from "../core/steps.ts";
+import { assertVmFitsHost, prepareVmDirs, vmSharesFor } from "../core/vm.ts";
 import { createPlainPrompts } from "../prompt/plain.ts";
 import { createRichPrompts } from "../prompt/rich.ts";
 import { findTerminal, isSet, realTimers, withTerminal } from "../prompt/terminal.ts";
@@ -15,7 +18,6 @@ import { applyPlan, stepsFrontEnd } from "../setup/apply.ts";
 import { detectHost } from "../setup/detect.ts";
 import { readConfigText, readDocument, writeDocument } from "../setup/document.ts";
 import { runSetup, type SetupInput } from "../setup/flow.ts";
-import { tildeForm } from "../setup/folders.ts";
 import { answersForYes, configuredRoot, isFirstRun, NO_ROOT, planOf } from "../setup/plan.ts";
 import { invalidText, NOTHING_TO_DO, nextCommand } from "../setup/screens.ts";
 import type {
@@ -29,8 +31,6 @@ import type {
   SetupIo,
   SharePlan,
 } from "../setup/types.ts";
-import { type Steps, stepsOf } from "../steps.ts";
-import { assertVmFitsHost, prepareVmDirs, vmSharesFor } from "../vm.ts";
 
 export const YES_FLAG = "--yes";
 

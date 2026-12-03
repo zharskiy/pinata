@@ -1,16 +1,16 @@
 import { existsSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { describe, expect, it } from "vitest";
-import { roleOf } from "../../backend/index.ts";
 import {
   CLEANUP_WAITING,
   GROUND_WAITING,
   startServices,
   stopIdleGround,
   withGroundLock,
-} from "../../cli/ground.ts";
+} from "../../cli/core/ground.ts";
 import { run, runPinata } from "../../cli/index.ts";
-import { newLaunchId, registerLaunch } from "../../grants/index.ts";
+import { roleOf } from "../../engine/index.ts";
+import { newLaunchId, registerLaunch } from "../../launches/index.ts";
 import { processMark, stateLayout } from "../../shared/index.ts";
 import { createFakeBackend, FAKE_NETWORK, FAKE_RELAY } from "../support/fake-backend.ts";
 import { tempDir } from "../support/temp-dir.ts";

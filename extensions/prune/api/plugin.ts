@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import type { PinataSandbox } from "../../../common/sandbox-contract/index.ts";
 import {
   claimMarkers,
   itemsOf,
@@ -9,7 +10,7 @@ import {
   sweep,
 } from "../../../common/session-prune/index.ts";
 import type { SessionInfo } from "../../../platform/pi-adapter/index.ts";
-import type { PinataSandbox, Plugin } from "../../../platform/shared/index.ts";
+import type { Plugin } from "../../../platform/shared/index.ts";
 import type { PruneSettings } from "../core/settings.ts";
 import { abortedText, removedText, sweepFailedText } from "../ui/prune-report.ts";
 import { registerPrune } from "./prune-command.ts";

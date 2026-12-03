@@ -1,4 +1,4 @@
-import { type Backend, type ImageSummary, installIdOf, LABELS } from "../backend/index.ts";
+import { type Engine, type ImageSummary, installIdOf, LABELS } from "../engine/index.ts";
 import { shortHash, stateLayout, withFileLockIfFree } from "../shared/index.ts";
 import { recordedImage } from "./record.ts";
 
@@ -21,7 +21,7 @@ const isPinataTag = (tag: string) => PINATA_TAG_PREFIXES.some((prefix) => tag.st
 const removalsOf = (image: ImageSummary) =>
   image.tags.length === 0 ? [image.id] : image.tags.filter(isPinataTag);
 
-const removeInTurn = (backend: Backend, references: string[]) =>
+const removeInTurn = (backend: Engine, references: string[]) =>
   references.reduce(async (previous, reference) => {
     const removed = await previous;
 
@@ -31,7 +31,7 @@ const removeInTurn = (backend: Backend, references: string[]) =>
 const removedName = (reference: string) =>
   reference.startsWith("sha256:") ? shortHash(reference.replace(/^sha256:/, "")) : reference;
 
-export const removeStaleImages = async (backend: Backend, stateDir: string) => {
+export const removeStaleImages = async (backend: Engine, stateDir: string) => {
   const [images, current] = await Promise.all([backend.listImages(), recordedImage(stateDir)]);
   const install = installIdOf(stateDir);
   const now = nowSeconds();
@@ -47,7 +47,7 @@ export const removeStaleImages = async (backend: Backend, stateDir: string) => {
   return removed.flat().map(removedName);
 };
 
-export const collectImages = async (backend: Backend, stateDir: string) => {
+export const collectImages = async (backend: Engine, stateDir: string) => {
   const collected = await withFileLockIfFree(stateLayout(stateDir).buildLock, () =>
     removeStaleImages(backend, stateDir),
   );

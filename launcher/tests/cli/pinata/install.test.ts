@@ -1,9 +1,9 @@
 import { lstat, mkdir, readFile, readlink, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { VmInspect } from "../../../backend/index.ts";
+import { launcherVersion } from "../../../cli/core/versions.ts";
 import { shimScript } from "../../../cli/pinata/shim.ts";
-import { launcherVersion } from "../../../cli/versions.ts";
+import type { VmInspect } from "../../../vm/index.ts";
 import { exists } from "../../support/temp-dir.ts";
 import { createPinata } from "./support.ts";
 
@@ -69,6 +69,50 @@ describe("pinata install", () => {
         "",
       ].join("\n"),
     );
+    expect(await exists(pinata.shim)).toBe(false);
+  });
+
+  it("installs colima with brew when it is missing, with a pending line on a terminal, then reads its version", async () => {
+    const installed = { done: false };
+    const pinata = await createPinata({
+      vm: { inspect: async () => RUNNING },
+      answer: (call) => {
+        if (call.file === "brew" && call.args[0] === "install") {
+          installed.done = true;
+
+          return {};
+        }
+
+        return call.file === "colima" && call.args[0] === "version" && !installed.done
+          ? { code: 127 }
+          : undefined;
+      },
+    });
+
+    Object.assign(pinata.harness.deps.stdout, { isTTY: true, columns: 120 });
+
+    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(pinata.lines().filter((line) => /^(colima|brew install)/.test(line))).toEqual([
+      "colima version",
+      "brew install colima",
+      "colima version",
+    ]);
+    expect(pinata.harness.stdout()).toContain("Installing colima");
+    expect(pinata.harness.stdout()).toContain("Installed colima\n");
+  });
+
+  it.each([
+    ["colima version 0.8.4", "colima 0.8.4 is older than 0.9.0, run brew upgrade colima"],
+    ["colima version v0.8.4", "colima 0.8.4 is older than 0.9.0, run brew upgrade colima"],
+    ["something else", "colima unknown is older than 0.9.0, run brew upgrade colima"],
+  ])("refuses a colima that prints %j", async (version, message) => {
+    const pinata = await createPinata({
+      answer: (call) =>
+        call.file === "colima" && call.args[0] === "version" ? { stdout: `${version}\n` } : undefined,
+    });
+
+    expect(await pinata.run("install", "--yes")).toBe(1);
+    expect(pinata.harness.stderr()).toBe(`pinata: ${message}\n`);
     expect(await exists(pinata.shim)).toBe(false);
   });
 

@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { setPath } from "../../config/index.ts";
+import { BUILT_IN_WRITE_BACK, MAX_WRITE_BACK_CHARS, setPath } from "../../config/index.ts";
 import {
   configKeys,
   MAX_ANY_OF_DEPTH,
@@ -13,12 +13,10 @@ import {
   validateConfig,
 } from "../../config/validate.ts";
 import {
-  BUILT_IN_WRITE_BACK,
   GUEST_MARKERS,
   GUEST_MOUNT_POINTS,
   GUEST_TREES,
   LAUNCHER_SET_VARIABLES,
-  MAX_WRITE_BACK_CHARS,
   PROXY_VARIABLES,
 } from "../../shared/index.ts";
 

@@ -1,9 +1,9 @@
 import { access, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { ExecSpec } from "../../backend/index.ts";
 import { run } from "../../cli/index.ts";
-import { newLaunchId, registerLaunch } from "../../grants/index.ts";
+import type { ExecSpec } from "../../engine/index.ts";
+import { newLaunchId, registerLaunch } from "../../launches/index.ts";
 import { processMark, sha256Hex, stateLayout } from "../../shared/index.ts";
 import { createFakeBackend, createHarness, isPiSession } from "./harness.ts";
 

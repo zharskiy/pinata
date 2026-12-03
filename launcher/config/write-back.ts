@@ -1,5 +1,10 @@
-import { BUILT_IN_WRITE_BACK, type FileKeys, type ValueSpec, type WriteBackTable } from "../shared/index.ts";
 import type { ConfigSource, WriteBackConfig } from "./types.ts";
+import {
+  BUILT_IN_WRITE_BACK,
+  type FileKeys,
+  type ValueSpec,
+  type WriteBackTable,
+} from "./write-back-table.ts";
 
 interface WriteBackEntry {
   spec: ValueSpec;

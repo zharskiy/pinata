@@ -12,6 +12,7 @@ import {
   launcherRoot,
   realOrResolved,
   realOrResolvedSync,
+  tildeForm,
 } from "../../shared/index.ts";
 import { tempDir } from "../support/temp-dir.ts";
 
@@ -120,6 +121,15 @@ describe("expandHome", () => {
     expect(expandHome("~", home)).toBe(home);
     expect(expandHome("~/work", home)).toBe("/home/dev/work");
     expect(expandHome("/opt/~/x", home)).toBe("/opt/~/x");
+  });
+});
+
+describe("tildeForm", () => {
+  it("stores a path under the home as ~/ and others as typed, without a trailing slash", () => {
+    expect(tildeForm("/Users/me/work/", "/Users/me")).toBe("~/work");
+    expect(tildeForm("~/work/", "/Users/me")).toBe("~/work");
+    expect(tildeForm("/Volumes/Code/", "/Users/me")).toBe("/Volumes/Code");
+    expect(tildeForm("/Users/me", "/Users/me")).toBe("~");
   });
 });
 

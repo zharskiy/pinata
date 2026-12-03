@@ -1,7 +1,7 @@
 import { mkdir, readdir, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { pathsOf } from "../../cli/deps.ts";
+import { pathsOf } from "../../cli/core/deps.ts";
 import { run } from "../../cli/index.ts";
 import { repoHash, writeRepoRecord } from "../../shared/index.ts";
 import {

@@ -1,13 +1,13 @@
 import { rm } from "node:fs/promises";
 import { removeBuildLeftovers } from "../../image/index.ts";
 import { errorMessage, LauncherError, stateLayout } from "../../shared/index.ts";
-import { type CliDeps, pathsOf } from "../deps.ts";
+import { type CliDeps, pathsOf } from "../core/deps.ts";
+import { type Steps, stepsOf } from "../core/steps.ts";
 import { refuseBusy } from "../pinata/host.ts";
 import { removeSandbox } from "../pinata/uninstall.ts";
 import type { Timers } from "../prompt/types.ts";
 import { stepsFrontEnd } from "../setup/apply.ts";
 import type { ApplyEvent, HostFacts } from "../setup/types.ts";
-import { type Steps, stepsOf } from "../steps.ts";
 import { applyAll, type Planned, planAll } from "./init.ts";
 
 const forgetVm = (stateDir: string) => async () => {

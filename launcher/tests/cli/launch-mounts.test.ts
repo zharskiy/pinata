@@ -1,8 +1,8 @@
 import { mkdir, readFile, rename, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { VmPath } from "../../backend/index.ts";
 import { run, runPinata } from "../../cli/index.ts";
+import type { VmPath } from "../../vm/index.ts";
 import { hostSessionsDir } from "../../workspace/index.ts";
 import { git } from "../support/git.ts";
 import { createFakeBackend, createHarness, renderDirOf } from "./harness.ts";

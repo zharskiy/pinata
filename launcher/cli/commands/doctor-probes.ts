@@ -1,6 +1,6 @@
 import { posix } from "node:path";
-import { type Backend, execCapture } from "../../backend/index.ts";
 import { type CredentialRule, fillTemplate, TLS_PORT } from "../../config/index.ts";
+import { execCapture } from "../../engine/index.ts";
 import { credentialHosts, probeHostSessions, readVolumeFile } from "../../provision/index.ts";
 import {
   errorMessage,
@@ -10,6 +10,7 @@ import {
   isSecretName,
   lastLine,
 } from "../../shared/index.ts";
+import type { Backend } from "../core/backend.ts";
 import { type CheckResult, failed, type NamedCheck, passed, skipped } from "./doctor-checks.ts";
 
 export interface ProbeTarget {

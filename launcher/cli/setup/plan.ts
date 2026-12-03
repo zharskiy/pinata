@@ -1,8 +1,8 @@
-import { type VmShare, type VmSpec, vmDecision, whenBusy } from "../../backend/index.ts";
 import { configProblem, getPath, setPath, VM_BOUNDS, withoutPath } from "../../config/index.ts";
 import { type JsonObject, LauncherError } from "../../shared/index.ts";
+import { type VmShare, type VmSpec, vmDecision, whenBusy } from "../../vm/index.ts";
 import { checkRoot, type RootGuardContext, rootRefusal } from "../../workspace/index.ts";
-import { clamp, hostVmLimits } from "../vm.ts";
+import { clamp, hostVmLimits } from "../core/vm.ts";
 import { diffOf, isReindented, SECTIONS, serialise, VM_KEYS, WRITE_BACK_PATH } from "./document.ts";
 import { refusedRootMessage, rootFromEnv, sameRoot } from "./folders.ts";
 import type {

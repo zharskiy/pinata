@@ -1,6 +1,5 @@
 import { rm, rmdir } from "node:fs/promises";
 import { join, relative } from "node:path";
-import { busyText, ENGINE_PROFILE } from "../../backend/index.ts";
 import {
   LauncherError,
   lstatOrUndefined,
@@ -8,14 +7,15 @@ import {
   stateLayout,
   withDirectoryLock,
 } from "../../shared/index.ts";
-import { type CliDeps, hostAgentDirOf, pathsOf } from "../deps.ts";
-import { removeGround } from "../ground.ts";
-import { resolveJobPi } from "../host-pi.ts";
-import { releaseRepos, withInstallReleased } from "../release.ts";
-import { runQuietly, type Steps, stepsOf, tilde } from "../steps.ts";
+import { busyText, VM_TOOL } from "../../vm/index.ts";
+import { type CliDeps, hostAgentDirOf, pathsOf } from "../core/deps.ts";
+import { removeGround } from "../core/ground.ts";
+import { resolveJobPi } from "../core/host-pi.ts";
+import { removeBootJob } from "../core/open-files.ts";
+import { releaseRepos, withInstallReleased } from "../core/release.ts";
+import { runQuietly, type Steps, stepsOf, tilde } from "../core/steps.ts";
 import { setGitBlock } from "./git-block.ts";
 import { hostPiQuietly, PACKAGE, piSources, refuseBusy } from "./host.ts";
-import { removeBootJob } from "./open-files.ts";
 import { setPathBlock } from "./path-block.ts";
 import { removePinataLink, removeShim } from "./shim.ts";
 
@@ -55,9 +55,9 @@ const SANDBOX = {
 const VM_LOCK_TIMEOUT_MS = 180_000;
 
 const deleteVm = async (deps: CliDeps) => {
-  const env = { COLIMA_HOME: join(deps.home, ".colima") };
+  const { command, env } = VM_TOOL.remove(deps.home);
 
-  await runQuietly(deps, ["colima", "delete", "--profile", ENGINE_PROFILE, "--force", "--data"], { env });
+  await runQuietly(deps, command, { env });
 };
 
 export const removeSandbox = async (
@@ -187,7 +187,7 @@ export const uninstall = async (deps: CliDeps, packageDir: string, sandboxOnly: 
   steps.close("Pinata is uninstalled. Kept on purpose:", [
     ["Settings", tilde(deps, pathsOf(deps).userConfigFile)],
     ["pi sessions", tilde(deps, join(hostAgentDirOf(deps), "sessions"))],
-    ["pi, colima", "remove them yourself if you no longer need them"],
+    [`pi, ${VM_TOOL.name}`, "remove them yourself if you no longer need them"],
   ]);
 
   return 0;

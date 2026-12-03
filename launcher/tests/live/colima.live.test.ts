@@ -4,15 +4,16 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createColimaBackend, execCapture, installIdOf, LABELS } from "../../backend/index.ts";
+import { createBackend } from "../../cli/index.ts";
 import {
   type LauncherContainerSpec,
   removeLaunchContainer,
   startLaunchContainer,
 } from "../../container/index.ts";
+import { execCapture, installIdOf, LABELS } from "../../engine/index.ts";
 import { ensureSandboxImage } from "../../image/index.ts";
 import { createProcessRunner, launcherRoot } from "../../shared/index.ts";
-import { runBackendConformance } from "../backend/conformance.ts";
+import { runBackendConformance } from "../engine/conformance.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
 import { listNetworks, removeNetwork } from "./harness/engine.ts";
 import { liveRoot } from "./harness/sandbox.ts";
@@ -73,7 +74,7 @@ runBackendConformance(
   hooks,
   async () => {
     const runner = createProcessRunner();
-    const backend = createColimaBackend({ home: "", stateDir: "", socketPath: socketPath ?? "", runner });
+    const backend = createBackend({ home: "", stateDir: "", socketPath: socketPath ?? "", runner });
 
     await backend.pullImage(PULLABLE);
 
@@ -105,7 +106,7 @@ const OWNERSHIP_TARGET = "/home/pi/.cache/live";
 const SANDBOX_USER = "1000:1000";
 
 hooks.describe("colima volume ownership", () => {
-  const backend = createColimaBackend({
+  const backend = createBackend({
     home: "",
     stateDir: "",
     socketPath: socketPath ?? "",
@@ -130,7 +131,10 @@ hooks.describe("colima volume ownership", () => {
     env: {},
     workdir: "/",
     readOnlyRoot: true,
-    tmpfs: ["/tmp:mode=1777", "/home/pi:mode=1777"],
+    tmpfs: [
+      { path: "/tmp", mode: "1777" },
+      { path: "/home/pi", mode: "1777" },
+    ],
     init: true,
     resources: { cpus: 1, memoryGiB: 0.25, pids: 4096 },
     capabilities: ["CHOWN"],
@@ -168,7 +172,7 @@ hooks.describe("colima volume ownership", () => {
 const BINDS_CONTAINER = `pinata-live-binds-${randomBytes(4).toString("hex")}`;
 
 hooks.describe("colima read-only binds on the share", () => {
-  const backend = createColimaBackend({
+  const backend = createBackend({
     home: "",
     stateDir: "",
     socketPath: socketPath ?? "",
@@ -188,7 +192,7 @@ hooks.describe("colima read-only binds on the share", () => {
     env: {},
     workdir: "/",
     readOnlyRoot: true,
-    tmpfs: ["/tmp:mode=1777"],
+    tmpfs: [{ path: "/tmp", mode: "1777" }],
     init: true,
     resources: { cpus: 1, memoryGiB: 0.25, pids: 4096 },
     capabilities: ["CHOWN"],
@@ -275,7 +279,7 @@ const SHELL_TOOL_PROBE = [
 ].join("\n");
 
 hooks.describe("colima sandbox image missing-command hint", () => {
-  const backend = createColimaBackend({
+  const backend = createBackend({
     home: "",
     stateDir: "",
     socketPath: socketPath ?? "",
@@ -299,7 +303,10 @@ hooks.describe("colima sandbox image missing-command hint", () => {
     env: {},
     workdir: "/home/pi",
     readOnlyRoot: true,
-    tmpfs: ["/tmp:mode=1777", "/home/pi:mode=1777"],
+    tmpfs: [
+      { path: "/tmp", mode: "1777" },
+      { path: "/home/pi", mode: "1777" },
+    ],
     init: true,
     resources: { cpus: 1, memoryGiB: 0.5, pids: 4096 },
     capabilities: ["CHOWN"],

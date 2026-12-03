@@ -5,13 +5,13 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { PassThrough, Writable } from "node:stream";
 import { afterEach } from "vitest";
-import type { Backend, ExecSpec } from "../../backend/index.ts";
-import { pathsOf } from "../../cli/deps.ts";
-import type { CliDeps } from "../../cli/index.ts";
+import { pathsOf } from "../../cli/core/deps.ts";
+import { sweepOrphans } from "../../cli/core/sweep.ts";
+import { testedPiVersion } from "../../cli/core/versions.ts";
+import type { Backend, CliDeps } from "../../cli/index.ts";
 import { piLauncherOf, shimScript } from "../../cli/pinata/shim.ts";
-import { sweepOrphans } from "../../cli/sweep.ts";
-import { testedPiVersion } from "../../cli/versions.ts";
-import { newLaunchId, registerLaunch } from "../../grants/index.ts";
+import type { ExecSpec } from "../../engine/index.ts";
+import { newLaunchId, registerLaunch } from "../../launches/index.ts";
 import type { DenialRecord, ProxyInput, ProxyRecord } from "../../proxy/index.ts";
 import {
   LauncherError,

@@ -2,7 +2,6 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { installIdOf, type MountSpec } from "../../backend/index.ts";
 import {
   buildContainerSpec,
   forwardedEnv,
@@ -11,7 +10,9 @@ import {
   volumePlan,
 } from "../../container/index.ts";
 import type { ContainerSpecInput } from "../../container/spec.ts";
+import { installIdOf, type MountSpec } from "../../engine/index.ts";
 import { isLauncherSetVariable, sha256Hex } from "../../shared/index.ts";
+import { createdBodyOf } from "../support/engine-body.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
 
 const repoRoot = "/work/repo";
@@ -253,14 +254,25 @@ describe("buildContainerSpec", () => {
     const spec = buildContainerSpec(specInput());
 
     expect(spec.readOnlyRoot).toBe(true);
-    expect(spec.tmpfs.map((entry) => entry.split(":")[0])).toEqual(["/tmp", "/home/pi"]);
+    expect(spec.tmpfs.map((entry) => entry.path)).toEqual(["/tmp", "/home/pi"]);
     expect(spec.init).toBe(true);
   });
 
   it("lets programs run from /tmp and the home, which Docker mounts noexec by default", () => {
     const spec = buildContainerSpec(specInput());
 
-    expect(spec.tmpfs).toEqual(["/tmp:mode=1777,exec", "/home/pi:mode=1777,exec"]);
+    expect(spec.tmpfs).toEqual([
+      { path: "/tmp", mode: "1777", exec: true },
+      { path: "/home/pi", mode: "1777", exec: true },
+    ]);
+  });
+
+  it("sends the engine its tmpfs mounts as mode 1777 and exec", async () => {
+    const body = await createdBodyOf(buildContainerSpec(specInput()));
+
+    expect(JSON.stringify(body.HostConfig.Tmpfs)).toBe(
+      '{"/tmp":"mode=1777,exec","/home/pi":"mode=1777,exec"}',
+    );
   });
 
   it("joins the proxy route's network", () => {

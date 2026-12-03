@@ -5,13 +5,8 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  type Backend,
-  createColimaBackend,
-  GUEST_PROXY_HOST,
-  GUEST_PROXY_PORT,
-  LABELS,
-} from "../../backend/index.ts";
+import { type Backend, createBackend } from "../../cli/index.ts";
+import { GUEST_PROXY_HOST, GUEST_PROXY_PORT, LABELS } from "../../engine/index.ts";
 import { createProcessRunner } from "../../shared/index.ts";
 
 const RELAY_IMAGE = "pinata-relay-test:node";
@@ -52,7 +47,7 @@ const portOf = (server: Server) => {
 };
 
 describe.skipIf(!enabled)("colima egress relay (live)", () => {
-  const backend = createColimaBackend({
+  const backend = createBackend({
     home: "",
     stateDir: "",
     socketPath: socketPath ?? "",
@@ -107,7 +102,7 @@ describe.skipIf(!enabled)("colima egress relay (live)", () => {
       env: {},
       workdir: "/",
       readOnlyRoot: true,
-      tmpfs: ["/tmp"],
+      tmpfs: [{ path: "/tmp", mode: "1777" }],
       init: true,
       resources: { pids: 4096 },
       capabilities: ["CHOWN"],

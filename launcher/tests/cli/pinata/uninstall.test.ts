@@ -2,8 +2,8 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, readlink, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { VmInspect } from "../../../backend/index.ts";
 import { LauncherError, stateLayout } from "../../../shared/index.ts";
+import type { VmInspect } from "../../../vm/index.ts";
 import { exists } from "../../support/temp-dir.ts";
 import { createPinata, writePackages } from "./support.ts";
 
@@ -33,6 +33,9 @@ describe("pinata uninstall", () => {
 
     expect(await pinata.run("uninstall")).toBe(0);
     expect(pinata.lines()).toContain("colima delete --profile pinata --force --data");
+    expect(
+      pinata.harness.calls.filter((call) => call.file === "colima").map((call) => call.options.env),
+    ).toEqual([{ COLIMA_HOME: join(pinata.home, ".colima") }]);
     expect(await exists(pinata.shim)).toBe(false);
     expect(await pinata.packages()).toEqual(["npm:other"]);
     expect(await exists(pinata.harness.stateDir)).toBe(false);

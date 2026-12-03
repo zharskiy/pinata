@@ -1,6 +1,7 @@
 import { lstat, mkdir, readdir, readFile, realpath, rm, stat } from "node:fs/promises";
 import { join, posix } from "node:path";
-import { GUEST_PROXY_HOST, GUEST_PROXY_PORT } from "../backend/index.ts";
+import { SUBAGENTS_AGENTS_DIR, SUBAGENTS_KNOWLEDGE_FILE } from "../config/index.ts";
+import { GUEST_PROXY_HOST, GUEST_PROXY_PORT } from "../engine/index.ts";
 import type { DerivedTools, GlabHost } from "../hostpi/index.ts";
 import {
   escapeXml,
@@ -22,7 +23,7 @@ import { type HostSource, readHostEntries, type Tree } from "./tree.ts";
 import type { RenderInput, RenderResult } from "./types.ts";
 
 const RENDER_COPIED_ENTRIES = [
-  "agents",
+  SUBAGENTS_AGENTS_DIR,
   "prompts",
   "skills",
   "themes",
@@ -30,7 +31,7 @@ const RENDER_COPIED_ENTRIES = [
   "AGENTS.md",
   "SYSTEM.md",
   "keybindings.json",
-  "pi-subagents-knowledge.md",
+  SUBAGENTS_KNOWLEDGE_FILE,
 ] as const;
 
 const AGENTS_SKILLS_KEY = "agents-skills";

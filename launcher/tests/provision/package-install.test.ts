@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { ExecSpec } from "../../backend/index.ts";
+import type { ExecSpec } from "../../engine/index.ts";
 import { installPackages, isPiOffline } from "../../provision/index.ts";
 import { INSTALL_COMMAND, LIST_COMMAND, parsePiList } from "../../provision/package-install.ts";
 import { createFakeBackend } from "../support/fake-backend.ts";

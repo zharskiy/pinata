@@ -2,8 +2,8 @@ import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { gitValue } from "../../provision/index.ts";
 import { realOrResolved } from "../../shared/index.ts";
-import type { CliDeps } from "../deps.ts";
-import { type Steps, tilde } from "../steps.ts";
+import type { CliDeps } from "../core/deps.ts";
+import { type Steps, tilde } from "../core/steps.ts";
 import { type MarkedBlock, setBlock } from "./path-block.ts";
 
 export const gitSettingsFile = (packageDir: string) =>

@@ -1,7 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import type { VmInspect } from "../../../backend/index.ts";
 import { stateLayout } from "../../../shared/index.ts";
+import type { VmInspect } from "../../../vm/index.ts";
 import { createPinata } from "./support.ts";
 
 const RUNNING: VmInspect = { state: "running", size: { cpus: 4, memoryGiB: 8, diskGiB: 60 }, shares: [] };

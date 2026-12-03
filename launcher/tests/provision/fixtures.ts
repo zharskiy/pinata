@@ -1,4 +1,4 @@
-import type { Backend } from "../../backend/index.ts";
+import type { Backend } from "../../cli/index.ts";
 import type { HostLinkGuard, SandboxStatusInput } from "../../provision/types.ts";
 
 export { tempDir, writeText } from "../support/temp-dir.ts";

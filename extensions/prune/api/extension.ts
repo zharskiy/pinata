@@ -1,8 +1,8 @@
 import { resolve } from "node:path";
+import { pinataSandbox } from "../../../common/sandbox-contract/index.ts";
 import { handoffRoot, NAMESPACE, pidAlive } from "../../../common/session-prune/index.ts";
 import { createManagedExtension } from "../../../platform/extension-manager/index.ts";
 import { globalRecord } from "../../../platform/pi-adapter/index.ts";
-import { pinataSandbox } from "../../../platform/shared/index.ts";
 import { settingsSpec } from "../core/settings.ts";
 import { type PruneDeps, prunePlugin } from "./plugin.ts";
 

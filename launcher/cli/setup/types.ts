@@ -1,5 +1,5 @@
-import type { VmApplied, VmInspect, VmPhase, VmShare, VmSpec } from "../../backend/index.ts";
 import type { JsonObject } from "../../shared/index.ts";
+import type { VmApplied, VmInspect, VmPhase, VmShare, VmSpec } from "../../vm/index.ts";
 import type { Prompts } from "../prompt/types.ts";
 
 export type Section = "folders" | "vm" | "writeBack";

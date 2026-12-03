@@ -1,5 +1,5 @@
-import { installIdOf } from "../backend/index.ts";
 import { guestPathOf, type SandboxConfig, type ServiceEntry } from "../config/index.ts";
+import { installIdOf } from "../engine/index.ts";
 import { GUEST_PATHS } from "../shared/index.ts";
 import { agentVolumeName, configVolumeName } from "./names.ts";
 

@@ -1,14 +1,14 @@
 import { statfs } from "node:fs/promises";
 import { availableParallelism, homedir, totalmem } from "node:os";
 import { basename } from "node:path";
-import { createColimaBackend } from "../backend/index.ts";
 import { ensureProxy, ensureTrustBundle, readDenials, readProxy, stopProxy } from "../proxy/index.ts";
 import { createProcessRunner } from "../shared/index.ts";
-import { type CliDeps, onClosedOutput, pathsOf } from "./deps.ts";
+import { createBackend } from "./core/backend.ts";
+import { type CliDeps, onClosedOutput, pathsOf } from "./core/deps.ts";
+import { hostTerminal } from "./core/terminal.ts";
 import { runPinata } from "./pinata/run.ts";
 import { openDevTty } from "./prompt/terminal.ts";
 import { renderFailure, run } from "./run.ts";
-import { hostTerminal } from "./terminal.ts";
 
 const GIB = 1024 ** 3;
 
@@ -32,7 +32,7 @@ const realDeps = (): CliDeps => {
     platform,
     machine: { cpus: availableParallelism(), memoryGiB: totalmem() / GIB },
     statfs: (path) => statfs(path),
-    backend: () => createColimaBackend({ home, stateDir, runner }),
+    backend: () => createBackend({ home, stateDir, runner }),
     proxy: {
       ensure: (request) => ensureProxy({ ...request, runner }),
       read: readProxy,

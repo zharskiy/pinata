@@ -16,10 +16,10 @@ import {
   writeFileAtomic,
 } from "../../shared/index.ts";
 import { sandboxWriteRoots } from "../../workspace/index.ts";
-import { type CliDeps, hostAgentDirOf } from "../deps.ts";
-import { sandboxReachOf } from "../host-pi.ts";
+import { type CliDeps, hostAgentDirOf } from "../core/deps.ts";
+import { sandboxReachOf } from "../core/host-pi.ts";
+import { type Steps, tilde } from "../core/steps.ts";
 import { withoutControls } from "../prompt/style.ts";
-import { type Steps, tilde } from "../steps.ts";
 import { workingUrls } from "./mcp-probe.ts";
 
 const NEW_MODE = 0o600;

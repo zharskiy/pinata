@@ -2,7 +2,7 @@ import { request as httpRequest, type IncomingMessage, type OutgoingHttpHeaders 
 import { request as httpsRequest } from "node:https";
 import { sseSiblings } from "../../../common/mcp-migrate/index.ts";
 import { dialHost, isJsonObject } from "../../shared/index.ts";
-import { launcherVersion } from "../versions.ts";
+import { launcherVersion } from "../core/versions.ts";
 
 const LIMIT_MS = 1500;
 

@@ -1,9 +1,9 @@
 import { join } from "node:path";
 import { loadEffectiveConfig } from "../../config/index.ts";
 import { isJsonObject, LauncherError, readJsonObject } from "../../shared/index.ts";
-import { type CliDeps, pathsOf } from "../deps.ts";
-import { refuseSandboxWritable, requireJobPi } from "../host-pi.ts";
-import { runQuietly, stepsOf } from "../steps.ts";
+import { type CliDeps, pathsOf } from "../core/deps.ts";
+import { refuseSandboxWritable, requireJobPi } from "../core/host-pi.ts";
+import { runQuietly, stepsOf } from "../core/steps.ts";
 import { isCheckout, PACKAGE, preflight, refuseBusy, refuseRoot } from "./host.ts";
 
 export const update = async (deps: CliDeps, packageDir: string) => {

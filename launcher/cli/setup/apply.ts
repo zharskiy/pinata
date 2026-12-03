@@ -1,9 +1,8 @@
-import type { VmPhase } from "../../backend/index.ts";
-import { errorMessage, LauncherError } from "../../shared/index.ts";
+import { errorMessage, LauncherError, tildeForm } from "../../shared/index.ts";
+import type { VmPhase } from "../../vm/index.ts";
+import type { Steps } from "../core/steps.ts";
 import { elapsedOf } from "../prompt/style.ts";
 import { Cancelled, type NotePlace, type Timers } from "../prompt/types.ts";
-import type { Steps } from "../steps.ts";
-import { tildeForm } from "./folders.ts";
 import { isPlanEmpty } from "./plan.ts";
 import {
   eventLines,

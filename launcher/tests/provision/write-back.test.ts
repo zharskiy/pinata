@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { BUILT_IN_WRITE_BACK, type ValueSpec } from "../../config/index.ts";
 import {
   allowlistChanged,
   allowlistHash,
@@ -12,7 +13,6 @@ import {
   syncedFilesOf,
   syncedValues,
 } from "../../provision/write-back.ts";
-import { BUILT_IN_WRITE_BACK, type ValueSpec } from "../../shared/index.ts";
 
 const SYNCED_FILES = syncedFilesOf(BUILT_IN_WRITE_BACK);
 

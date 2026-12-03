@@ -3,7 +3,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import type { VmInspect } from "../../../backend/index.ts";
+import type { VmInspect } from "../../../vm/index.ts";
 import { exists, tempDir, writeJson, writeText } from "../../support/temp-dir.ts";
 import { createPinata, writePackages } from "./support.ts";
 

@@ -8,9 +8,9 @@ import { join } from "node:path";
 import { createServer as createTlsServer, type Server as TlsServer } from "node:tls";
 import { promisify } from "node:util";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import type { Backend, ExecIo, ExecSpec } from "../../backend/index.ts";
 import { readSandboxTls } from "../../cli/commands/doctor-tls.ts";
-import { runPinata } from "../../cli/index.ts";
+import { type Backend, runPinata } from "../../cli/index.ts";
+import type { ExecIo, ExecSpec } from "../../engine/index.ts";
 import type { FakeCall } from "../support/fake-runner.ts";
 import { createFakeBackend, createHarness, doctorCheck, isTlsProbeScript, unreachable } from "./harness.ts";
 

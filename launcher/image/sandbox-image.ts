@@ -1,6 +1,6 @@
 import { rm } from "node:fs/promises";
-import type { Backend } from "../backend/index.ts";
 import type { SandboxConfig } from "../config/index.ts";
+import type { Engine } from "../engine/index.ts";
 import { stateLayout, withFileLock, withFileLockIfFree } from "../shared/index.ts";
 import { buildSandboxImage, sandboxInputs } from "./build.ts";
 import type { ContextBuild } from "./context.ts";
@@ -8,7 +8,7 @@ import { removeStaleImages } from "./prune.ts";
 import { recordedImage, recordImage } from "./record.ts";
 
 export interface SandboxImageInput {
-  backend: Backend;
+  backend: Engine;
   config: SandboxConfig;
   stateDir: string;
   env?: Record<string, string | undefined>;
