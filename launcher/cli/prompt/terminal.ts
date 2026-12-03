@@ -1,5 +1,6 @@
 import { closeSync, openSync, writeSync } from "node:fs";
 import { ReadStream, WriteStream } from "node:tty";
+import { onSignals } from "../../../helpers/index.ts";
 import type { TerminalSession, Timers, Ui, UiInput, UiOutput } from "./types.ts";
 
 export interface TtyStreams {
@@ -247,21 +248,14 @@ export interface TerminalGuards {
 export const withTerminal = async <T>(ui: Ui, guards: TerminalGuards, run: () => Promise<T>): Promise<T> => {
   const restore = () => ui.session.restore();
 
-  const onTerm = () => {
-    restore();
+  const unlisten =
+    guards.signals === undefined
+      ? () => undefined
+      : onSignals(guards.signals, ["SIGTERM", "SIGHUP"], (signal) => {
+          restore();
 
-    guards.onSignal("SIGTERM");
-  };
-
-  const onHup = () => {
-    restore();
-
-    guards.onSignal("SIGHUP");
-  };
-
-  guards.signals?.on("SIGTERM", onTerm);
-
-  guards.signals?.on("SIGHUP", onHup);
+          guards.onSignal(signal);
+        });
 
   guards.exits?.on("exit", restore);
 
@@ -270,9 +264,7 @@ export const withTerminal = async <T>(ui: Ui, guards: TerminalGuards, run: () =>
   } finally {
     restore();
 
-    guards.signals?.off("SIGTERM", onTerm);
-
-    guards.signals?.off("SIGHUP", onHup);
+    unlisten();
 
     guards.exits?.off("exit", restore);
   }

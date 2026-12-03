@@ -1,5 +1,5 @@
 import { launchSettings, noticeSettings } from "../../../common/sandbox-contract/index.ts";
-import { signalExitCode } from "../../../helpers/index.ts";
+import { onSignals, signalExitCode } from "../../../helpers/index.ts";
 import {
   CHANGELOG_SEEN,
   guestPathOf,
@@ -517,52 +517,28 @@ const prepareSandbox = async (input: PreparedInput) => {
 };
 
 const firstSignal = (deps: CliDeps, say: Progress) => {
-  const source = deps.signals ?? process;
-  const listeners = new Map<NodeJS.Signals, () => void>();
-  const stop = () => {
-    listeners.forEach((listener, name) => {
-      source.off(name, listener);
-    });
-
-    listeners.clear();
-  };
+  const state: { stop: () => void } = { stop: () => undefined };
   const received = new Promise<NodeJS.Signals>((resolve) => {
-    PREPARATION_SIGNALS.forEach((name) => {
-      const listener = () => {
-        stop();
+    state.stop = onSignals(deps.signals ?? process, PREPARATION_SIGNALS, (name) => {
+      state.stop();
 
-        say(STOPPING);
+      say(STOPPING);
 
-        resolve(name);
-      };
-
-      listeners.set(name, listener);
-
-      source.on(name, listener);
+      resolve(name);
     });
   });
 
-  return { received, stop };
+  return { received, stop: () => state.stop() };
 };
 
 const shielded = async <T>(deps: CliDeps, say: Progress, action: (signal: AbortSignal) => Promise<T>) => {
-  const source = deps.signals ?? process;
   const skip = new AbortController();
-  const unlisten = () => {
-    PREPARATION_SIGNALS.forEach((name) => {
-      source.off(name, skipWaits);
-    });
-  };
-  const skipWaits = () => {
+  const unlisten = onSignals(deps.signals ?? process, PREPARATION_SIGNALS, () => {
     skip.abort();
 
     unlisten();
 
     say(SKIPPING_WAITS);
-  };
-
-  PREPARATION_SIGNALS.forEach((name) => {
-    source.on(name, skipWaits);
   });
 
   try {

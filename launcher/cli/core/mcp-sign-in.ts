@@ -1,4 +1,4 @@
-import { inSequence } from "../../../helpers/index.ts";
+import { inSequence, onSignals } from "../../../helpers/index.ts";
 import type { HostPi, McpOAuthServer } from "../../hostpi/index.ts";
 import {
   isFreshMcpToken,
@@ -37,10 +37,7 @@ const needsSignIn = async (host: HostSide, server: McpOAuthServer, now: number) 
 const runLogin = (deps: CliDeps, stateDir: string, pi: HostPi, server: McpOAuthServer) =>
   withMcpLoginDir(stateDir, async (cwd) => {
     const [file = "", ...args] = mcpLoginCommand(pi.command, server.name);
-    const signals = deps.signals ?? process;
-    const keepAlive = () => undefined;
-
-    signals.on("SIGINT", keepAlive);
+    const keepAlive = onSignals(deps.signals ?? process, ["SIGINT"], () => undefined);
 
     try {
       return await deps.runner.spawnInteractive(file, args, {
@@ -48,7 +45,7 @@ const runLogin = (deps: CliDeps, stateDir: string, pi: HostPi, server: McpOAuthS
         env: { [PI_AGENT_DIR_VARIABLE]: hostAgentDirOf(deps) },
       });
     } finally {
-      signals.off("SIGINT", keepAlive);
+      keepAlive();
     }
   });
 
