@@ -23,7 +23,7 @@ interface ProxyAsk {
 
 type ProxyAnswer = { ok: true; status: number; body: JsonObject | undefined } | { ok: false; error: string };
 
-const LISTEN_HOST = "127.0.0.1";
+export const LISTEN_HOST = "127.0.0.1";
 
 const HEALTH_TIMEOUT_MS = 500;
 
