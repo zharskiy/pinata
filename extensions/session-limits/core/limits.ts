@@ -1,4 +1,4 @@
-import { errorMessage } from "../../../helpers/index.ts";
+import { errorMessage, timerSlot } from "../../../helpers/index.ts";
 import type {
   ContextSnapshot,
   Host,
@@ -90,7 +90,7 @@ const textsOf = (messages: UserMessage[]) => messages.map((message) => message.t
 
 export const watchLimits = ({ host, limits, segment, releaseDelayMs = 1_000 }: LimitWatchOptions) => {
   const busy = trackBusy({
-    onBusy: () => cancelRelease(),
+    onBusy: () => releaseTimer.clear(),
     onQuiet: () => state.phase === "waiting" && release(),
   });
   const held = new Map<string, string>();
@@ -99,8 +99,8 @@ export const watchLimits = ({ host, limits, segment, releaseDelayMs = 1_000 }: L
   let turns = 0;
   let running = false;
   let switchRunning = false;
-  let releaseTimer: ReturnType<typeof setTimeout> | undefined;
-  let idlePoll: ReturnType<typeof setTimeout> | undefined;
+  const releaseTimer = timerSlot({ unref: false });
+  const idlePoll = timerSlot({ unref: false });
   let announced = false;
   let ruled: KeptRule["state"] | undefined;
   let tui = false;
@@ -424,19 +424,10 @@ export const watchLimits = ({ host, limits, segment, releaseDelayMs = 1_000 }: L
     refresh();
   };
 
-  const cancelRelease = () => {
-    clearTimeout(releaseTimer);
-    releaseTimer = undefined;
-  };
-
   const release = () => {
     const seen = turns;
 
-    cancelRelease();
-
-    releaseTimer = setTimeout(() => {
-      releaseTimer = undefined;
-
+    releaseTimer.arm(() => {
       if (state.phase !== "waiting" || turns !== seen || !host.isIdle()) {
         return;
       }
@@ -589,20 +580,15 @@ export const watchLimits = ({ host, limits, segment, releaseDelayMs = 1_000 }: L
     refresh();
   };
 
-  const stopIdlePoll = () => {
-    clearTimeout(idlePoll);
-    idlePoll = undefined;
-  };
-
   const releaseQueued = () => {
-    stopIdlePoll();
+    idlePoll.clear();
 
     if (state.phase !== "queued" || running) {
       return;
     }
 
     if (!host.isIdle()) {
-      idlePoll = setTimeout(releaseQueued, IDLE_POLL_MS);
+      idlePoll.arm(releaseQueued, IDLE_POLL_MS);
       return;
     }
 
@@ -612,12 +598,12 @@ export const watchLimits = ({ host, limits, segment, releaseDelayMs = 1_000 }: L
 
   host.onAgentStart(() => {
     running = true;
-    stopIdlePoll();
+    idlePoll.clear();
   });
 
   host.onIdle((info) => {
     running = false;
-    stopIdlePoll();
+    idlePoll.clear();
 
     abandonStalledSwitch();
 
@@ -648,8 +634,8 @@ export const watchLimits = ({ host, limits, segment, releaseDelayMs = 1_000 }: L
   });
 
   host.onSessionShutdown(() => {
-    cancelRelease();
-    stopIdlePoll();
+    releaseTimer.clear();
+    idlePoll.clear();
   });
 
   const target = (): HandoffTarget | undefined =>

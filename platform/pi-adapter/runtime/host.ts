@@ -5,7 +5,7 @@ import type {
   SessionManager,
 } from "@earendil-works/pi-coding-agent";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
-import { errorMessage, inSequence } from "../../../helpers/index.ts";
+import { errorMessage, inSequence, timerSlot } from "../../../helpers/index.ts";
 import { contextHost } from "../context/context-facts.ts";
 import { contextOf, sumUsage } from "../context/usage-math.ts";
 import { createEditorHooks } from "../editor/editor.ts";
@@ -168,7 +168,7 @@ export const createPiHost = (pi: ExtensionAPI, state: HostState): Host => {
   let phaseState = initialPhase();
   let runActive = false;
   const held: PiCustom[] = [];
-  let heldTimer: ReturnType<typeof setTimeout> | undefined;
+  const heldPoll = timerSlot({ unref: true });
   const editor = createEditorHooks(() => tuiContext(state));
   const notices = createNotices(state);
   const banner = createBanner(pi, state);
@@ -243,18 +243,12 @@ export const createPiHost = (pi: ExtensionAPI, state: HostState): Host => {
   const endsRun = (ctx: ExtensionContext, stopReason: string, toolCalls: number) =>
     toolCalls === 0 && stopReason === "stop" && !ctx.hasPendingMessages() && !followUpsQueued(sessionOf(ctx));
 
-  const stopHeldPoll = () => {
-    clearTimeout(heldTimer);
-    heldTimer = undefined;
-  };
-
   const pollHeld = () => {
-    heldTimer = setTimeout(deliverHeld, HELD_POLL_MS);
-    heldTimer.unref();
+    heldPoll.arm(deliverHeld, HELD_POLL_MS);
   };
 
   const deliverHeld = () => {
-    stopHeldPoll();
+    heldPoll.clear();
 
     if (!state.ctx || runActive || held.length === 0) {
       return;
@@ -297,7 +291,7 @@ export const createPiHost = (pi: ExtensionAPI, state: HostState): Host => {
       return;
     }
 
-    if (!heldTimer) {
+    if (!heldPoll.armed()) {
       pollHeld();
     }
   };
@@ -336,7 +330,7 @@ export const createPiHost = (pi: ExtensionAPI, state: HostState): Host => {
     runActive = false;
     held.length = 0;
     currentModel = undefined;
-    stopHeldPoll();
+    heldPoll.clear();
 
     if (state.ctx) {
       dropFollowUps(sessionOf(state.ctx));
@@ -378,7 +372,7 @@ export const createPiHost = (pi: ExtensionAPI, state: HostState): Host => {
   pi.on("agent_start", (_event, ctx) => {
     capture(ctx);
     runActive = true;
-    stopHeldPoll();
+    heldPoll.clear();
     held.splice(0).forEach((custom) => {
       followUp(ctx, custom);
     });

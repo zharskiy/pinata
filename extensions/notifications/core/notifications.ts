@@ -1,3 +1,4 @@
+import { timerSlot } from "../../../helpers/index.ts";
 import type { DialogEvent, NotifyChannel, RunMode } from "../../../platform/pi-adapter/index.ts";
 import { parseAwaitingInput, trackBusy } from "../../../platform/shared/index.ts";
 import type { NotificationSettings } from "./settings.ts";
@@ -10,29 +11,12 @@ const sourceKey = (source: string) => `source:${source}`;
 
 const dialogText = (title?: string) => (title ? `pi needs your input: ${title}` : "pi needs your input");
 
-const slot = () => {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-
-  const clear = () => {
-    clearTimeout(timer);
-    timer = undefined;
-  };
-
-  const arm = (run: () => void, ms: number) => {
-    clear();
-    timer = setTimeout(run, ms);
-    timer.unref?.();
-  };
-
-  return { arm, clear };
-};
-
 export const createNotifier = (
   settings: NotificationSettings,
   notify: (text: string, channel: NotifyChannel) => void,
 ) => {
-  const idle = slot();
-  const waitTimer = slot();
+  const idle = timerSlot({ unref: true });
+  const waitTimer = timerSlot({ unref: true });
   const waits = new Map<string, { title?: string; fired: boolean }>();
   let channel: NotifyChannel | undefined;
   let pending = false;
