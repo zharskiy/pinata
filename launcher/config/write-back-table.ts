@@ -22,6 +22,10 @@ export const SETTINGS_FILE_NAME = "settings.json";
 
 export const MAX_WRITE_BACK_CHARS = 512;
 
+export const SUBAGENTS_KNOWLEDGE_FILE = "pi-subagents-knowledge.md";
+
+export const SUBAGENTS_AGENTS_DIR = "agents";
+
 const EXTENSION_FILE = /^pi-[a-z0-9-]+\.json$/;
 
 const NEVER_WRITTEN_FILES = ["auth.json", "models.json", "mcp.json", "mcp-auth.json", "trust.json"];

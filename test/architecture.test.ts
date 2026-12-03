@@ -683,8 +683,8 @@ describe("architecture", () => {
 const DOCS = ["README.md", "ARCHITECTURE.md"];
 const folderNames = () => extensionDirs().map((dir) => basename(dir));
 
-const namePatterns = (name: string) => [
-  new RegExp(`pi-${name}(?![a-z-])`),
+const namePatterns = (name: string, end = "(?![a-z-])") => [
+  new RegExp(`pi-${name}${end}`),
   new RegExp(`["'\`]${name}:`),
   new RegExp(`\\}${name}`),
 ];
@@ -713,6 +713,35 @@ const nameHits = (files: string[], names: string[]) =>
     });
   });
 
+const LAUNCHER_EXTENSION_NAMES = {
+  allowed: "config/write-back-table.ts",
+  reason: "the write-back allowlist, which test/write-back.test.ts pins to the extensions",
+  excluded: /^schema\/[^/]+\.json$/,
+  excludedReason:
+    "the schema documents the table's files for users and must not change; launcher/tests/config/schema.test.ts pins it to the table",
+};
+
+const launcherNamePatterns = (names: string[]) => names.flatMap((name) => namePatterns(name, "\\b"));
+
+const launcherExtensionNameHits = (files: string[], names: string[]) => {
+  const patterns = launcherNamePatterns(names);
+
+  return files.flatMap((file) =>
+    readFileSync(file, "utf8")
+      .split("\n")
+      .map((line, index) => ({ line, at: index + 1 }))
+      .filter(({ line }) => patterns.some((pattern) => pattern.test(line)))
+      .map(({ at }) => `launcher/${launcherPathOf(file)}:${at}`),
+  );
+};
+
+const launcherExtensionNameScanned = () =>
+  shippedLauncherTree(LAUNCHER).filter((file) => {
+    const path = launcherPathOf(file);
+
+    return path !== LAUNCHER_EXTENSION_NAMES.allowed && !LAUNCHER_EXTENSION_NAMES.excluded.test(path);
+  });
+
 describe("extension independence", () => {
   it("never lets an extension name another extension", () => {
     const names = folderNames();
@@ -739,6 +768,28 @@ describe("extension independence", () => {
     expect(hits.map((hit) => `${hit.file}:${hit.at} names ${hit.name}`)).toEqual([]);
     expect(channels.length).toBeGreaterThan(0);
     expect(channels.filter((channel) => !channel.startsWith("pi:"))).toEqual([]);
+  });
+
+  it(`keeps extension names in shipped launcher code to launcher/${LAUNCHER_EXTENSION_NAMES.allowed}`, () => {
+    const scanned = launcherExtensionNameScanned();
+
+    expect(scanned.map(launcherPathOf)).toEqual(
+      expect.arrayContaining(["provision/render.ts", "cli/core/launch.ts", "image/Dockerfile"]),
+    );
+    expect(launcherExtensionNameHits(scanned, folderNames())).toEqual([]);
+    expect(
+      launcherExtensionNameHits([join(LAUNCHER, LAUNCHER_EXTENSION_NAMES.allowed)], folderNames()),
+    ).not.toEqual([]);
+  });
+
+  it("recognises an extension name in launcher code followed by a dash or dot, not inside a longer word", () => {
+    const patterns = launcherNamePatterns(["subagents", "prune"]);
+    const matches = (sample: string) => patterns.some((pattern) => pattern.test(sample));
+
+    expect(
+      ["pi-subagents-knowledge.md", '"pi-prune.json"', "}prune"].filter((sample) => !matches(sample)),
+    ).toEqual([]);
+    expect(matches("pi-pruned")).toBe(false);
   });
 
   it("names every extension pi-<folder>", async () => {

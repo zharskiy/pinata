@@ -37,6 +37,8 @@ export {
   MAX_WRITE_BACK_CHARS,
   NEVER_WRITTEN_KEYS,
   SETTINGS_FILE_NAME,
+  SUBAGENTS_AGENTS_DIR,
+  SUBAGENTS_KNOWLEDGE_FILE,
   withinCeiling,
   writeBackFileProblem,
 } from "./write-back-table.ts";

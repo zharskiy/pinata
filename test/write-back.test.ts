@@ -7,6 +7,8 @@ import {
   BUILT_IN_EXTENSION_FILES,
   BUILT_IN_WRITE_BACK,
   NEVER_WRITTEN_KEYS,
+  SUBAGENTS_AGENTS_DIR,
+  SUBAGENTS_KNOWLEDGE_FILE,
 } from "../launcher/config/index.ts";
 import { useTempDirs } from "./framework/index.ts";
 
@@ -71,6 +73,18 @@ describe("write-back table against the extensions", () => {
     expect(sourceLines(`extensions/${BY_DEFAULTS}/core/model/settings.ts`)).toContain(NAMESPACE_FILE);
     expect(BUILT_IN_EXTENSION_FILES).toContain(file);
     expect(tableKeys(file)).toEqual(sharedKeys(file, keysOf(await settingsOf(BY_DEFAULTS))));
+  });
+
+  it(`names ${BY_DEFAULTS}' knowledge file and user agents folder by the source lines that build them`, async () => {
+    const { namespace } = await optionsOf(BY_DEFAULTS);
+
+    expect(sourceLines(`extensions/${BY_DEFAULTS}/core/model/settings.ts`)).toContain(
+      `export const KNOWLEDGE_FILE = \`\${NAMESPACE}-knowledge.md\`;`,
+    );
+    expect(SUBAGENTS_KNOWLEDGE_FILE).toBe(`${namespace}-knowledge.md`);
+    expect(sourceLines(`extensions/${BY_DEFAULTS}/core/model/paths.ts`)).toContain(
+      `export const userAgentsDir = (info: Pick<SessionInfo, "agentDir">) => join(info.agentDir, "${SUBAGENTS_AGENTS_DIR}");`,
+    );
   });
 
   it(`names ${BY_TEXT}'s file and key by the source lines that define them`, async () => {
