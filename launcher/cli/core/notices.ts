@@ -10,7 +10,8 @@ const hashOf = (line: string) => sha256Hex(line).slice(0, HASH_LENGTH);
 const seenOf = (value: unknown) =>
   Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : [];
 
-export const writeOnce = async (deps: CliDeps, stateDir: string, lines: string[]) => {
+export const writeOnce = async (deps: CliDeps, stateDir: string, notices: string[]) => {
+  const lines = notices.map((notice) => `pinata: ${notice}`);
   const file = stateLayout(stateDir).seen;
   const seen = seenOf(await readJsonFile<unknown>(file).catch(() => undefined));
   const fresh = [...new Set(lines)].filter((line) => !seen.includes(hashOf(line)));
