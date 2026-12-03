@@ -1,2 +1,2 @@
 /** @public */
-export { default } from "./api/extension.ts";
+export { default, SETTINGS_FILE, styleSchema } from "./api/extension.ts";

@@ -3,6 +3,8 @@ import { createManagedExtension } from "../../../platform/extension-manager/inde
 import { NAMESPACE } from "../core/settings.ts";
 import { stylePlugin } from "./plugin.ts";
 
+export { SETTINGS_FILE, styleSchema } from "../core/settings.ts";
+
 export default createManagedExtension({
   namespace: NAMESPACE,
   root: resolve(import.meta.dirname, ".."),

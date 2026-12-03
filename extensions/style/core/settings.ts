@@ -13,7 +13,7 @@ export const NAMESPACE = "pi-style";
 
 export const SETTINGS_FILE = `${NAMESPACE}.json`;
 
-const styleSchema = (names: readonly string[]): SettingsSchema<StyleSettings> => ({
+export const styleSchema = (names: readonly string[]): SettingsSchema<StyleSettings> => ({
   style: { type: "choice", values: names },
 });
 

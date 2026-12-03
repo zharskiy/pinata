@@ -1,8 +1,15 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
-import { CHANGELOG_SEEN } from "../common/sandbox-contract/index.ts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { CHANGELOG_SEEN, SESSION_NOTICE_VARIABLE } from "../common/sandbox-contract/index.ts";
 import { INTERVALS, SETTINGS_FILE as PRUNE_FILE } from "../common/session-prune/index.ts";
+import { SETTINGS_FILE as STYLE_FILE, styleSchema } from "../extensions/style/index.ts";
+import {
+  KNOWLEDGE_FILE,
+  SETTINGS_FILE as SUBAGENTS_FILE,
+  userAgentsDir,
+} from "../extensions/subagents/index.ts";
+import updateNotice from "../extensions/update-notice/index.ts";
 import {
   BUILT_IN_EXTENSION_FILES,
   BUILT_IN_WRITE_BACK,
@@ -10,7 +17,7 @@ import {
   SUBAGENTS_AGENTS_DIR,
   SUBAGENTS_KNOWLEDGE_FILE,
 } from "../launcher/config/index.ts";
-import { useTempDirs } from "./framework/index.ts";
+import { createFakeAgentRuntime, createFakeHost, startExtension, useTempDirs } from "./framework/index.ts";
 
 type Settings = {
   file?: string;
@@ -22,12 +29,13 @@ type Options = { namespace: string; settings?: Settings };
 
 const ROOT = join(import.meta.dirname, "..");
 const BY_SETTINGS = ["notifications", "session-limits", "prune"];
-const BY_DEFAULTS = "subagents";
-const BY_TEXT = "style";
-const NOT_SHARED: Readonly<Record<string, readonly string[]>> = { "pi-subagents.json": ["customKnowledge"] };
-const NAMESPACE_FILE = `export const SETTINGS_FILE = \`\${NAMESPACE}.json\`;`;
+const NOT_SHARED: Readonly<Record<string, readonly string[]>> = { [SUBAGENTS_FILE]: ["customKnowledge"] };
 
 const temp = useTempDirs();
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 const optionsOf = async (folder: string): Promise<Options> =>
   (await import(join(ROOT, "extensions", folder, "index.ts"))).default.options;
@@ -51,9 +59,17 @@ const sharedKeys = (file: string, keys: string[]) =>
 const tableKeys = (file: string) =>
   [...Object.keys(BUILT_IN_WRITE_BACK[file] ?? {}), ...(NEVER_WRITTEN_KEYS[file] ?? [])].sort();
 
-const sourceLines = (path: string) => readFileSync(join(ROOT, path), "utf8").split("\n");
+const seenFileWritten = () => {
+  const host = createFakeHost({ mode: "tui", agentDir: temp.make() });
 
-const namespaceFile = async (folder: string) => `${(await optionsOf(folder)).namespace}.json`;
+  vi.stubEnv(
+    SESSION_NOTICE_VARIABLE,
+    JSON.stringify({ status: "current", changelog: { id: "seen", markdown: "-" } }),
+  );
+  startExtension({ extension: updateNotice, runtime: createFakeAgentRuntime(), host });
+
+  return JSON.parse(readFileSync(join(host.info.agentDir, CHANGELOG_SEEN.file), "utf8"));
+};
 
 describe("write-back table against the extensions", () => {
   it.each(BY_SETTINGS)(
@@ -67,37 +83,25 @@ describe("write-back table against the extensions", () => {
     },
   );
 
-  it(`names every key of ${BY_DEFAULTS}' exported defaults, and its file by the source line that builds it`, async () => {
-    const file = await namespaceFile(BY_DEFAULTS);
-
-    expect(sourceLines(`extensions/${BY_DEFAULTS}/core/model/settings.ts`)).toContain(NAMESPACE_FILE);
-    expect(BUILT_IN_EXTENSION_FILES).toContain(file);
-    expect(tableKeys(file)).toEqual(sharedKeys(file, keysOf(await settingsOf(BY_DEFAULTS))));
-  });
-
-  it(`names ${BY_DEFAULTS}' knowledge file and user agents folder by the source lines that build them`, async () => {
-    const { namespace } = await optionsOf(BY_DEFAULTS);
-
-    expect(sourceLines(`extensions/${BY_DEFAULTS}/core/model/settings.ts`)).toContain(
-      `export const KNOWLEDGE_FILE = \`\${NAMESPACE}-knowledge.md\`;`,
-    );
-    expect(SUBAGENTS_KNOWLEDGE_FILE).toBe(`${namespace}-knowledge.md`);
-    expect(sourceLines(`extensions/${BY_DEFAULTS}/core/model/paths.ts`)).toContain(
-      `export const userAgentsDir = (info: Pick<SessionInfo, "agentDir">) => join(info.agentDir, "${SUBAGENTS_AGENTS_DIR}");`,
+  it("names subagents' settings file and every key of its exported defaults", async () => {
+    expect(BUILT_IN_EXTENSION_FILES).toContain(SUBAGENTS_FILE);
+    expect(tableKeys(SUBAGENTS_FILE)).toEqual(
+      sharedKeys(SUBAGENTS_FILE, keysOf(await settingsOf("subagents"))),
     );
   });
 
-  it(`names ${BY_TEXT}'s file and key by the source lines that define them`, async () => {
-    const file = await namespaceFile(BY_TEXT);
-    const lines = sourceLines(`extensions/${BY_TEXT}/core/settings.ts`);
-
-    expect(lines).toContain(NAMESPACE_FILE);
-    expect(lines).toContain('  style: { type: "choice", values: names },');
-    expect(tableKeys(file)).toEqual(["style"]);
+  it("names subagents' knowledge file and user agents folder", () => {
+    expect(SUBAGENTS_KNOWLEDGE_FILE).toBe(KNOWLEDGE_FILE);
+    expect(userAgentsDir({ agentDir: "/x" })).toBe(join("/x", SUBAGENTS_AGENTS_DIR));
   });
 
-  it("names update-notice's file and key as the sandbox contract does", () => {
-    expect(tableKeys(CHANGELOG_SEEN.file)).toEqual([CHANGELOG_SEEN.key]);
+  it("names style's settings file and every key of its settings schema", () => {
+    expect(BUILT_IN_EXTENSION_FILES).toContain(STYLE_FILE);
+    expect(tableKeys(STYLE_FILE)).toEqual(Object.keys(styleSchema([])).sort());
+  });
+
+  it("names exactly the keys update-notice writes to its seen-changelog file", () => {
+    expect(tableKeys(CHANGELOG_SEEN.file)).toEqual(Object.keys(seenFileWritten()).sort());
   });
 
   it("caps prune's days at the session-prune intervals and off", () => {
@@ -108,10 +112,9 @@ describe("write-back table against the extensions", () => {
     const settingsFiles = await Promise.all(
       BY_SETTINGS.map(async (folder) => (await settingsOf(folder)).file),
     );
-    const namedFiles = await Promise.all([BY_DEFAULTS, BY_TEXT].map(namespaceFile));
 
     expect([...BUILT_IN_EXTENSION_FILES].sort()).toEqual(
-      [...settingsFiles, ...namedFiles, CHANGELOG_SEEN.file].sort(),
+      [...settingsFiles, SUBAGENTS_FILE, STYLE_FILE, CHANGELOG_SEEN.file].sort(),
     );
   });
 });
