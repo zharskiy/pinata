@@ -1,3 +1,4 @@
+import { errorMessage } from "../../../helpers/index.ts";
 import type {
   ContextSnapshot,
   Host,
@@ -8,7 +9,6 @@ import type {
 import {
   BUSY_CHANNEL,
   budgetLimit,
-  errorText,
   HANDOFF_PENDING_CHANNEL,
   HANDOFF_REQUEST_TYPE,
   HANDOFF_SEED_TYPE,
@@ -386,7 +386,7 @@ export const watchLimits = ({ host, limits, segment, releaseDelayMs = 1_000 }: L
       })
       .then(
         (accepted) => ({ accepted }),
-        (error: unknown) => ({ failure: errorText(error) }),
+        (error: unknown) => ({ failure: errorMessage(error) }),
       );
 
     if ("failure" in outcome) {

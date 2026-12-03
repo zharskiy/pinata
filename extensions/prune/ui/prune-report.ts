@@ -1,6 +1,7 @@
 import { itemsOf, NAMESPACE, type Removed, SETTINGS_FILE } from "../../../common/session-prune/index.ts";
+import { errorMessage } from "../../../helpers/index.ts";
 import { PAD, type RowLines } from "../../../platform/pi-adapter/index.ts";
-import { ELLIPSIS, errorText, noun } from "../../../platform/shared/index.ts";
+import { ELLIPSIS, noun } from "../../../platform/shared/index.ts";
 import { MARKS } from "../../../platform/ui-kit/index.ts";
 
 export const NO_TERMINAL = `${NAMESPACE}: /prune needs the interactive terminal; days in ${SETTINGS_FILE} sets automatic pruning`;
@@ -108,9 +109,9 @@ export const outcomeText = (removed: Removed, expected: Removed, days: number) =
 
 export const abortedText = (reason: string) => `${NAMESPACE}: nothing removed, ${reason}`;
 
-export const failedText = (error: unknown) => `${NAMESPACE}: prune failed, ${errorText(error)}`;
+export const failedText = (error: unknown) => `${NAMESPACE}: prune failed, ${errorMessage(error)}`;
 
-export const sweepFailedText = (error: unknown) => `${NAMESPACE}: sweep failed, ${errorText(error)}`;
+export const sweepFailedText = (error: unknown) => `${NAMESPACE}: sweep failed, ${errorMessage(error)}`;
 
 export const saveFailedText = (failure: string) => `${NAMESPACE}: ${failure}`;
 

@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readTextOrUndefined } from "../../../helpers/index.ts";
 import { hasUrlUserinfo, type ToolConfigFormat } from "../../shared/index.ts";
 import { type Endpoint, endpointOf, withoutUserinfo } from "../endpoints.ts";
 import { isInsideRoots } from "../path-search.ts";
@@ -9,10 +9,8 @@ export const PROBE_TIMEOUT_MS = 10_000;
 
 export const TOKEN_PROBE_TIMEOUT_MS = 30_000;
 
-export const readOptional = (path: string) => readFile(path, "utf8").catch(() => undefined);
-
 export const firstExisting = async (paths: string[]) => {
-  const texts = await Promise.all(paths.map(readOptional));
+  const texts = await Promise.all(paths.map((path) => readTextOrUndefined(path)));
   const index = texts.findIndex((text) => text !== undefined);
 
   return index < 0 ? undefined : { path: paths[index] ?? "", text: texts[index] ?? "" };

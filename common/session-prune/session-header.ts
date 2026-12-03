@@ -1,5 +1,5 @@
 import { open } from "node:fs/promises";
-import { isPlainObject, parsed } from "./guards.ts";
+import { isPlainObject, parseJsonOrUndefined } from "../../helpers/index.ts";
 
 export type SessionHeader = { id: string; parentSession?: string };
 
@@ -9,7 +9,7 @@ const HEADER_LIMIT = 64 * 1024;
 
 const headerOf = (line: string): SessionHeader | undefined => {
   const text = line.trim();
-  const entry = text === "" ? undefined : parsed(text);
+  const entry = text === "" ? undefined : parseJsonOrUndefined(text);
 
   if (!isPlainObject(entry) || entry.type !== "session" || typeof entry.id !== "string") {
     return undefined;

@@ -1,4 +1,4 @@
-import { isJsonObject } from "../shared/index.ts";
+import { isPlainObject } from "../../helpers/index.ts";
 
 export type Check = (value: string) => string | undefined;
 
@@ -102,7 +102,7 @@ const numberProblem = (spec: NumberSpec, value: unknown) => {
 };
 
 export const objectProblem = (spec: ObjectSpec, value: unknown, path: string): Problem | undefined => {
-  if (!isJsonObject(value)) {
+  if (!isPlainObject(value)) {
     return { path, problem: path === "" ? "must be a JSON object" : "must be an object" };
   }
 
@@ -126,7 +126,7 @@ export const objectProblem = (spec: ObjectSpec, value: unknown, path: string): P
 };
 
 const keyedProblem = (spec: Extract<Spec, { type: "keyed" }>, value: unknown, path: string) => {
-  if (!isJsonObject(value)) {
+  if (!isPlainObject(value)) {
     return { path, problem: "must be an object" };
   }
 
@@ -139,7 +139,7 @@ const keyedProblem = (spec: Extract<Spec, { type: "keyed" }>, value: unknown, pa
 };
 
 const mapProblem = (spec: Extract<Spec, { type: "map" }>, value: unknown, path: string) =>
-  isJsonObject(value)
+  isPlainObject(value)
     ? firstProblem(
         Object.entries(value).flatMap(([key, child]) => [
           () => at(keyPath(path, key), spec.key(key)),

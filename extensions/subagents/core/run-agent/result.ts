@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { errorText } from "../../../../platform/shared/index.ts";
+import { errorMessage } from "../../../../helpers/index.ts";
 import {
   cutChars,
   elapsedOf,
@@ -41,7 +41,7 @@ export const storeResult = (record: AgentRecord, text: string): StoredResult => 
 
     return { resultText: text, resultPath };
   } catch (error) {
-    return { resultText: text, error: `result file not written: ${errorText(error)}` };
+    return { resultText: text, error: `result file not written: ${errorMessage(error)}` };
   }
 };
 

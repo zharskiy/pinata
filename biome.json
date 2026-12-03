@@ -78,6 +78,10 @@
                   {
                     "group": ["**/test/framework/**", "**/evals/**", "**/test/**"],
                     "message": "Shipped code never imports test code."
+                  },
+                  {
+                    "group": ["**/helpers/**", "!**/helpers/index.ts"],
+                    "message": "Import helpers/ only through helpers/index.ts."
                   }
                 ]
               }
@@ -118,6 +122,10 @@
                   {
                     "group": ["../**"],
                     "message": "pi-adapter/types imports only other types/ files."
+                  },
+                  {
+                    "group": ["**/helpers/**", "!**/helpers/index.ts"],
+                    "message": "Import helpers/ only through helpers/index.ts."
                   }
                 ]
               }
@@ -154,6 +162,10 @@
                   {
                     "group": ["**/evals/**"],
                     "message": "Nothing imports test/evals/."
+                  },
+                  {
+                    "group": ["**/helpers/**", "!**/helpers/index.ts"],
+                    "message": "Import helpers/ only through helpers/index.ts."
                   }
                 ]
               }
@@ -190,6 +202,10 @@
                   {
                     "group": ["**/test/framework/**", "**/evals/**", "**/test/**"],
                     "message": "Shipped code never imports test code."
+                  },
+                  {
+                    "group": ["**/helpers/**", "!**/helpers/index.ts"],
+                    "message": "Import helpers/ only through helpers/index.ts."
                   }
                 ]
               }
@@ -226,6 +242,10 @@
                   {
                     "group": ["**/evals/**"],
                     "message": "Nothing imports test/evals/."
+                  },
+                  {
+                    "group": ["**/helpers/**", "!**/helpers/index.ts"],
+                    "message": "Import helpers/ only through helpers/index.ts."
                   }
                 ]
               }
@@ -262,6 +282,10 @@
                   {
                     "group": ["**/test/framework/**", "**/evals/**", "**/test/**"],
                     "message": "Shipped code never imports test code."
+                  },
+                  {
+                    "group": ["**/helpers/**", "!**/helpers/index.ts"],
+                    "message": "Import helpers/ only through helpers/index.ts."
                   }
                 ]
               }
@@ -298,6 +322,10 @@
                   {
                     "group": ["**/evals/**"],
                     "message": "Nothing imports test/evals/."
+                  },
+                  {
+                    "group": ["**/helpers/**", "!**/helpers/index.ts"],
+                    "message": "Import helpers/ only through helpers/index.ts."
                   }
                 ]
               }
@@ -334,6 +362,10 @@
                   {
                     "group": ["**/test/framework/**", "**/evals/**", "**/test/**"],
                     "message": "Shipped code never imports test code."
+                  },
+                  {
+                    "group": ["**/helpers/**", "!**/helpers/index.ts"],
+                    "message": "Import helpers/ only through helpers/index.ts."
                   }
                 ]
               }
@@ -370,6 +402,10 @@
                   {
                     "group": ["**/evals/**"],
                     "message": "Nothing imports test/evals/."
+                  },
+                  {
+                    "group": ["**/helpers/**", "!**/helpers/index.ts"],
+                    "message": "Import helpers/ only through helpers/index.ts."
                   }
                 ]
               }
@@ -410,6 +446,10 @@
                   {
                     "group": ["**/test/framework/**", "**/evals/**", "**/test/**"],
                     "message": "Shipped code never imports test code."
+                  },
+                  {
+                    "group": ["**/helpers/**", "!**/helpers/index.ts"],
+                    "message": "Import helpers/ only through helpers/index.ts."
                   }
                 ]
               }
@@ -450,6 +490,10 @@
                   {
                     "group": ["**/test/framework/**", "**/evals/**", "**/test/**"],
                     "message": "Shipped code never imports test code."
+                  },
+                  {
+                    "group": ["**/helpers/**", "!**/helpers/index.ts"],
+                    "message": "Import helpers/ only through helpers/index.ts."
                   }
                 ]
               }
@@ -490,6 +534,10 @@
                   {
                     "group": ["**/test/framework/**", "**/evals/**", "**/test/**"],
                     "message": "Shipped code never imports test code."
+                  },
+                  {
+                    "group": ["**/helpers/**", "!**/helpers/index.ts"],
+                    "message": "Import helpers/ only through helpers/index.ts."
                   }
                 ]
               }
@@ -530,6 +578,10 @@
                   {
                     "group": ["**/test/framework/**", "**/evals/**", "**/test/**"],
                     "message": "Shipped code never imports test code."
+                  },
+                  {
+                    "group": ["**/helpers/**", "!**/helpers/index.ts"],
+                    "message": "Import helpers/ only through helpers/index.ts."
                   }
                 ]
               }
@@ -574,6 +626,10 @@
                   {
                     "group": ["../ui", "../ui/**", "../api", "../api/**", "../index.ts"],
                     "message": "core/ must not import ui/, api/ or the extension's index.ts (R7)."
+                  },
+                  {
+                    "group": ["**/helpers/**", "!**/helpers/index.ts"],
+                    "message": "Import helpers/ only through helpers/index.ts."
                   }
                 ]
               }
@@ -618,6 +674,10 @@
                   {
                     "group": ["../../ui", "../../ui/**", "../../api", "../../api/**", "../../index.ts"],
                     "message": "core/ must not import ui/, api/ or the extension's index.ts (R7)."
+                  },
+                  {
+                    "group": ["**/helpers/**", "!**/helpers/index.ts"],
+                    "message": "Import helpers/ only through helpers/index.ts."
                   }
                 ]
               }
@@ -668,6 +728,10 @@
                       "../../../index.ts"
                     ],
                     "message": "core/ must not import ui/, api/ or the extension's index.ts (R7)."
+                  },
+                  {
+                    "group": ["**/helpers/**", "!**/helpers/index.ts"],
+                    "message": "Import helpers/ only through helpers/index.ts."
                   }
                 ]
               }
@@ -712,6 +776,10 @@
                   {
                     "group": ["../api", "../api/**", "../index.ts"],
                     "message": "ui/ must not import api/ or the extension's index.ts (R8)."
+                  },
+                  {
+                    "group": ["**/helpers/**", "!**/helpers/index.ts"],
+                    "message": "Import helpers/ only through helpers/index.ts."
                   }
                 ]
               }
@@ -756,6 +824,10 @@
                   {
                     "group": ["../../api", "../../api/**", "../../index.ts"],
                     "message": "ui/ must not import api/ or the extension's index.ts (R8)."
+                  },
+                  {
+                    "group": ["**/helpers/**", "!**/helpers/index.ts"],
+                    "message": "Import helpers/ only through helpers/index.ts."
                   }
                 ]
               }
@@ -800,6 +872,10 @@
                   {
                     "group": ["../../../api", "../../../api/**", "../../../index.ts"],
                     "message": "ui/ must not import api/ or the extension's index.ts (R8)."
+                  },
+                  {
+                    "group": ["**/helpers/**", "!**/helpers/index.ts"],
+                    "message": "Import helpers/ only through helpers/index.ts."
                   }
                 ]
               }
@@ -840,6 +916,10 @@
                   {
                     "group": ["**/evals/**"],
                     "message": "Nothing imports test/evals/."
+                  },
+                  {
+                    "group": ["**/helpers/**", "!**/helpers/index.ts"],
+                    "message": "Import helpers/ only through helpers/index.ts."
                   }
                 ]
               }
@@ -880,6 +960,10 @@
                   {
                     "group": ["**/evals/**"],
                     "message": "Nothing imports test/evals/."
+                  },
+                  {
+                    "group": ["**/helpers/**", "!**/helpers/index.ts"],
+                    "message": "Import helpers/ only through helpers/index.ts."
                   }
                 ]
               }
@@ -920,6 +1004,10 @@
                   {
                     "group": ["**/evals/**"],
                     "message": "Nothing imports test/evals/."
+                  },
+                  {
+                    "group": ["**/helpers/**", "!**/helpers/index.ts"],
+                    "message": "Import helpers/ only through helpers/index.ts."
                   }
                 ]
               }
@@ -960,6 +1048,10 @@
                   {
                     "group": ["**/evals/**"],
                     "message": "Nothing imports test/evals/."
+                  },
+                  {
+                    "group": ["**/helpers/**", "!**/helpers/index.ts"],
+                    "message": "Import helpers/ only through helpers/index.ts."
                   }
                 ]
               }
@@ -1004,6 +1096,10 @@
                   {
                     "group": ["./pi/**", "../pi/**"],
                     "message": "Pi-free test/framework modules never import test/framework/pi/** (R12)."
+                  },
+                  {
+                    "group": ["**/helpers/**", "!**/helpers/index.ts"],
+                    "message": "Import helpers/ only through helpers/index.ts."
                   }
                 ]
               }
@@ -1040,6 +1136,10 @@
                   {
                     "group": ["**/evals/**"],
                     "message": "Nothing imports test/evals/."
+                  },
+                  {
+                    "group": ["**/helpers/**", "!**/helpers/index.ts"],
+                    "message": "Import helpers/ only through helpers/index.ts."
                   }
                 ]
               }
@@ -1080,6 +1180,10 @@
                       "!**/extensions/*/tests/support/**"
                     ],
                     "message": "Evals reach extensions through index.ts or tests/support (R13)."
+                  },
+                  {
+                    "group": ["**/helpers/**", "!**/helpers/index.ts"],
+                    "message": "Import helpers/ only through helpers/index.ts."
                   }
                 ]
               }
@@ -1120,6 +1224,10 @@
                   {
                     "group": ["**/evals/**"],
                     "message": "Nothing imports test/evals/."
+                  },
+                  {
+                    "group": ["**/helpers/**", "!**/helpers/index.ts"],
+                    "message": "Import helpers/ only through helpers/index.ts."
                   }
                 ]
               }
@@ -1152,6 +1260,50 @@
                   {
                     "group": ["**/test/**", "**/evals/**"],
                     "message": "common/ never imports test/."
+                  },
+                  {
+                    "group": ["**/helpers/**", "!**/helpers/index.ts"],
+                    "message": "Import helpers/ only through helpers/index.ts."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["helpers/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**", "!node:*", "!node:*/**", "!./**"],
+                    "message": "helpers/ imports only node:* and its own files: it knows nothing of the product, so everything else may import it."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["helpers/tests/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**", "!node:*", "!node:*/**", "!./**", "!../index.ts", "!vitest"],
+                    "message": "helpers/ tests import only node:*, vitest, their own files and helpers/index.ts."
                   }
                 ]
               }
@@ -1189,6 +1341,10 @@
                   {
                     "group": ["**/common/**", "!**/common/*/index.ts"],
                     "message": "launcher/ imports common/ only through common/<name>/index.ts."
+                  },
+                  {
+                    "group": ["**/helpers/**", "!**/helpers/index.ts"],
+                    "message": "Import helpers/ only through helpers/index.ts."
                   }
                 ]
               }
@@ -1230,9 +1386,10 @@
                       "!**/../shared/index.ts",
                       "!**/../vm/index.ts",
                       "!**/../workspace/index.ts",
-                      "!**/../common/*/index.ts"
+                      "!**/../common/*/index.ts",
+                      "!**/../helpers/index.ts"
                     ],
-                    "message": "cli/ imports only node:*, its own files, config/index.ts, container/index.ts, engine/index.ts, grants/index.ts, hostpi/index.ts, image/index.ts, launches/index.ts, provision/index.ts, proxy/index.ts, shared/index.ts, vm/index.ts, workspace/index.ts and common/<name>/index.ts. The boundary is deliberate: move the code to the block that owns it, see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json."
+                    "message": "cli/ imports only node:*, its own files, config/index.ts, container/index.ts, engine/index.ts, grants/index.ts, hostpi/index.ts, image/index.ts, launches/index.ts, provision/index.ts, proxy/index.ts, shared/index.ts, vm/index.ts, workspace/index.ts, common/<name>/index.ts and helpers/index.ts. The boundary is deliberate: move the code to the block that owns it, see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json."
                   }
                 ]
               }
@@ -1274,9 +1431,10 @@
                       "!**/../shared/index.ts",
                       "!**/../vm/index.ts",
                       "!**/../workspace/index.ts",
-                      "!**/../common/*/index.ts"
+                      "!**/../common/*/index.ts",
+                      "!**/../helpers/index.ts"
                     ],
-                    "message": "cli/ imports only node:*, its own files, config/index.ts, container/index.ts, engine/index.ts, grants/index.ts, hostpi/index.ts, image/index.ts, launches/index.ts, provision/index.ts, proxy/index.ts, shared/index.ts, vm/index.ts, workspace/index.ts and common/<name>/index.ts. The boundary is deliberate: move the code to the block that owns it, see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json."
+                    "message": "cli/ imports only node:*, its own files, config/index.ts, container/index.ts, engine/index.ts, grants/index.ts, hostpi/index.ts, image/index.ts, launches/index.ts, provision/index.ts, proxy/index.ts, shared/index.ts, vm/index.ts, workspace/index.ts, common/<name>/index.ts and helpers/index.ts. The boundary is deliberate: move the code to the block that owns it, see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json."
                   },
                   {
                     "group": ["**/core/**", "**/commands/**", "**/pinata/**", "**/setup/**", "../*.ts"],
@@ -1322,9 +1480,10 @@
                       "!**/../shared/index.ts",
                       "!**/../vm/index.ts",
                       "!**/../workspace/index.ts",
-                      "!**/../common/*/index.ts"
+                      "!**/../common/*/index.ts",
+                      "!**/../helpers/index.ts"
                     ],
-                    "message": "cli/ imports only node:*, its own files, config/index.ts, container/index.ts, engine/index.ts, grants/index.ts, hostpi/index.ts, image/index.ts, launches/index.ts, provision/index.ts, proxy/index.ts, shared/index.ts, vm/index.ts, workspace/index.ts and common/<name>/index.ts. The boundary is deliberate: move the code to the block that owns it, see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json."
+                    "message": "cli/ imports only node:*, its own files, config/index.ts, container/index.ts, engine/index.ts, grants/index.ts, hostpi/index.ts, image/index.ts, launches/index.ts, provision/index.ts, proxy/index.ts, shared/index.ts, vm/index.ts, workspace/index.ts, common/<name>/index.ts and helpers/index.ts. The boundary is deliberate: move the code to the block that owns it, see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json."
                   },
                   {
                     "group": ["**/commands/**", "**/pinata/**", "**/setup/**", "../*.ts"],
@@ -1354,9 +1513,10 @@
                       "!./**",
                       "!../*.ts",
                       "!**/../shared/index.ts",
-                      "!**/../common/*/index.ts"
+                      "!**/../common/*/index.ts",
+                      "!**/../helpers/index.ts"
                     ],
-                    "message": "config/ imports only node:*, its own files, shared/index.ts and common/<name>/index.ts. The boundary is deliberate: move the code to the block that owns it, see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json."
+                    "message": "config/ imports only node:*, its own files, shared/index.ts, common/<name>/index.ts and helpers/index.ts. The boundary is deliberate: move the code to the block that owns it, see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json."
                   }
                 ]
               }
@@ -1385,9 +1545,10 @@
                       "!**/../engine/index.ts",
                       "!**/../shared/index.ts",
                       "!**/../workspace/index.ts",
-                      "!**/../common/*/index.ts"
+                      "!**/../common/*/index.ts",
+                      "!**/../helpers/index.ts"
                     ],
-                    "message": "container/ imports only node:*, its own files, config/index.ts, engine/index.ts, shared/index.ts, workspace/index.ts and common/<name>/index.ts. The boundary is deliberate: move the code to the block that owns it, see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json."
+                    "message": "container/ imports only node:*, its own files, config/index.ts, engine/index.ts, shared/index.ts, workspace/index.ts, common/<name>/index.ts and helpers/index.ts. The boundary is deliberate: move the code to the block that owns it, see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json."
                   }
                 ]
               }
@@ -1413,9 +1574,10 @@
                       "!./**",
                       "!../*.ts",
                       "!**/../shared/index.ts",
-                      "!**/../common/*/index.ts"
+                      "!**/../common/*/index.ts",
+                      "!**/../helpers/index.ts"
                     ],
-                    "message": "engine/ imports only node:*, its own files, shared/index.ts and common/<name>/index.ts. The boundary is deliberate: move the code to the block that owns it, see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json."
+                    "message": "engine/ imports only node:*, its own files, shared/index.ts, common/<name>/index.ts and helpers/index.ts. The boundary is deliberate: move the code to the block that owns it, see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json."
                   }
                 ]
               }
@@ -1441,9 +1603,10 @@
                       "!./**",
                       "!../*.ts",
                       "!**/../shared/index.ts",
-                      "!**/../common/*/index.ts"
+                      "!**/../common/*/index.ts",
+                      "!**/../helpers/index.ts"
                     ],
-                    "message": "grants/ imports only node:*, its own files, shared/index.ts and common/<name>/index.ts. The boundary is deliberate: move the code to the block that owns it, see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json."
+                    "message": "grants/ imports only node:*, its own files, shared/index.ts, common/<name>/index.ts and helpers/index.ts. The boundary is deliberate: move the code to the block that owns it, see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json."
                   }
                 ]
               }
@@ -1471,9 +1634,10 @@
                       "!../tools/**",
                       "!**/../config/index.ts",
                       "!**/../shared/index.ts",
-                      "!**/../common/*/index.ts"
+                      "!**/../common/*/index.ts",
+                      "!**/../helpers/index.ts"
                     ],
-                    "message": "hostpi/ imports only node:*, its own files, config/index.ts, shared/index.ts and common/<name>/index.ts. The boundary is deliberate: move the code to the block that owns it, see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json."
+                    "message": "hostpi/ imports only node:*, its own files, config/index.ts, shared/index.ts, common/<name>/index.ts and helpers/index.ts. The boundary is deliberate: move the code to the block that owns it, see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json."
                   }
                 ]
               }
@@ -1501,9 +1665,10 @@
                       "!**/../config/index.ts",
                       "!**/../engine/index.ts",
                       "!**/../shared/index.ts",
-                      "!**/../common/*/index.ts"
+                      "!**/../common/*/index.ts",
+                      "!**/../helpers/index.ts"
                     ],
-                    "message": "image/ imports only node:*, its own files, config/index.ts, engine/index.ts, shared/index.ts and common/<name>/index.ts. The boundary is deliberate: move the code to the block that owns it, see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json."
+                    "message": "image/ imports only node:*, its own files, config/index.ts, engine/index.ts, shared/index.ts, common/<name>/index.ts and helpers/index.ts. The boundary is deliberate: move the code to the block that owns it, see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json."
                   }
                 ]
               }
@@ -1529,9 +1694,10 @@
                       "!./**",
                       "!../*.ts",
                       "!**/../shared/index.ts",
-                      "!**/../common/*/index.ts"
+                      "!**/../common/*/index.ts",
+                      "!**/../helpers/index.ts"
                     ],
-                    "message": "launches/ imports only node:*, its own files, shared/index.ts and common/<name>/index.ts. The boundary is deliberate: move the code to the block that owns it, see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json."
+                    "message": "launches/ imports only node:*, its own files, shared/index.ts, common/<name>/index.ts and helpers/index.ts. The boundary is deliberate: move the code to the block that owns it, see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json."
                   }
                 ]
               }
@@ -1560,9 +1726,10 @@
                       "!**/../engine/index.ts",
                       "!**/../hostpi/index.ts",
                       "!**/../shared/index.ts",
-                      "!**/../common/*/index.ts"
+                      "!**/../common/*/index.ts",
+                      "!**/../helpers/index.ts"
                     ],
-                    "message": "provision/ imports only node:*, its own files, config/index.ts, engine/index.ts, hostpi/index.ts, shared/index.ts and common/<name>/index.ts. The boundary is deliberate: move the code to the block that owns it, see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json."
+                    "message": "provision/ imports only node:*, its own files, config/index.ts, engine/index.ts, hostpi/index.ts, shared/index.ts, common/<name>/index.ts and helpers/index.ts. The boundary is deliberate: move the code to the block that owns it, see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json."
                   }
                 ]
               }
@@ -1592,9 +1759,10 @@
                       "!**/../grants/index.ts",
                       "!**/../launches/index.ts",
                       "!**/../shared/index.ts",
-                      "!**/../common/*/index.ts"
+                      "!**/../common/*/index.ts",
+                      "!**/../helpers/index.ts"
                     ],
-                    "message": "proxy/ imports only node:*, its own files, config/index.ts, grants/index.ts, launches/index.ts, shared/index.ts and common/<name>/index.ts. The boundary is deliberate: move the code to the block that owns it, see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json."
+                    "message": "proxy/ imports only node:*, its own files, config/index.ts, grants/index.ts, launches/index.ts, shared/index.ts, common/<name>/index.ts and helpers/index.ts. The boundary is deliberate: move the code to the block that owns it, see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json."
                   }
                 ]
               }
@@ -1613,8 +1781,16 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["**", "!node:*", "!node:*/**", "!./**", "!../*.ts", "!**/../common/*/index.ts"],
-                    "message": "shared/ imports only node:*, its own files and common/<name>/index.ts. The boundary is deliberate: move the code to the block that owns it, see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json."
+                    "group": [
+                      "**",
+                      "!node:*",
+                      "!node:*/**",
+                      "!./**",
+                      "!../*.ts",
+                      "!**/../common/*/index.ts",
+                      "!**/../helpers/index.ts"
+                    ],
+                    "message": "shared/ imports only node:*, its own files, common/<name>/index.ts and helpers/index.ts. The boundary is deliberate: move the code to the block that owns it, see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json."
                   }
                 ]
               }
@@ -1640,9 +1816,10 @@
                       "!./**",
                       "!../*.ts",
                       "!**/../shared/index.ts",
-                      "!**/../common/*/index.ts"
+                      "!**/../common/*/index.ts",
+                      "!**/../helpers/index.ts"
                     ],
-                    "message": "vm/ imports only node:*, its own files, shared/index.ts and common/<name>/index.ts. The boundary is deliberate: move the code to the block that owns it, see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json."
+                    "message": "vm/ imports only node:*, its own files, shared/index.ts, common/<name>/index.ts and helpers/index.ts. The boundary is deliberate: move the code to the block that owns it, see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json."
                   }
                 ]
               }
@@ -1670,9 +1847,10 @@
                       "!../git/**",
                       "!**/../shared/index.ts",
                       "!**/../vm/index.ts",
-                      "!**/../common/*/index.ts"
+                      "!**/../common/*/index.ts",
+                      "!**/../helpers/index.ts"
                     ],
-                    "message": "workspace/ imports only node:*, its own files, shared/index.ts, vm/index.ts and common/<name>/index.ts. The boundary is deliberate: move the code to the block that owns it, see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json."
+                    "message": "workspace/ imports only node:*, its own files, shared/index.ts, vm/index.ts, common/<name>/index.ts and helpers/index.ts. The boundary is deliberate: move the code to the block that owns it, see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json."
                   }
                 ]
               }
@@ -1687,6 +1865,7 @@
         "common/**",
         "platform/**",
         "extensions/**",
+        "helpers/**",
         "!launcher/vm/**",
         "!**/tests/**"
       ],
@@ -1702,6 +1881,7 @@
         "platform/**",
         "extensions/**",
         "common/**",
+        "helpers/**",
         "!common/sandbox-contract/**",
         "!**/tests/**"
       ],
@@ -1712,8 +1892,26 @@
       "plugins": ["./test/lint/launcher-extension-names.grit"]
     },
     {
-      "includes": ["launcher/**", "platform/**", "common/**", "!common/sandbox-contract/**", "!**/tests/**"],
+      "includes": [
+        "launcher/**",
+        "platform/**",
+        "common/**",
+        "helpers/**",
+        "!common/sandbox-contract/**",
+        "!**/tests/**"
+      ],
       "plugins": ["./test/lint/extension-variables.grit"]
+    },
+    {
+      "includes": [
+        "launcher/**",
+        "common/**",
+        "platform/**",
+        "extensions/**",
+        "!**/tests/**",
+        "!launcher/hostpi/*.mjs"
+      ],
+      "plugins": ["./test/lint/helpers.grit"]
     }
   ]
 }

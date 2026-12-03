@@ -21,7 +21,6 @@ export {
   type UsageReport,
 } from "./channels/host-channels.ts";
 export { HINT_STATUS_PREFIX, MIRROR_STATUS_PREFIX } from "./channels/status-keys.ts";
-export { isFiniteNumber, isPlainObject } from "./guards.ts";
 export {
   HANDOFF_REQUEST_TYPE,
   HANDOFF_SEED_TYPE,
@@ -71,7 +70,6 @@ export {
 export { ensureProjectSubdir, projectPath } from "./project-dir.ts";
 export {
   counted,
-  errorText,
   formatCost,
   formatDuration,
   formatMoney,

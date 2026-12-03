@@ -1,8 +1,9 @@
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
+import { isPlainObject } from "../../../helpers/index.ts";
 import { mcpServers } from "../find.ts";
 import type { ConfigFile, Conversion, Migrator, Places, Scope, Server } from "../migrator.ts";
-import { dropUnknown, escapeCommands, isPlainObject, mapStrings, pick, warnUnexpanded } from "../server.ts";
+import { dropUnknown, escapeCommands, mapStrings, pick, warnUnexpanded } from "../server.ts";
 
 const CLAUDE_KEYS = [
   "type",

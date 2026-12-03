@@ -1,6 +1,6 @@
 import { readFile, rm, rmdir } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { parsed } from "./guards.ts";
+import { parseJsonOrUndefined } from "../../helpers/index.ts";
 import { pathKey } from "./path-key.ts";
 import { fallbackStemsRoot, RUN_MANIFEST, runRules, runsDir, sessionStem } from "./paths.ts";
 import { pooled } from "./pool.ts";
@@ -25,7 +25,7 @@ const unreadable = (dir: string): Run => ({
 
 const readRun = async (dir: string): Promise<Run> => {
   try {
-    const rules = runRules(parsed(await readFile(join(dir, RUN_MANIFEST), "utf8")));
+    const rules = runRules(parseJsonOrUndefined(await readFile(join(dir, RUN_MANIFEST), "utf8")));
     const { touched, bytes } = await measure(dir);
 
     return { id: basename(dir), dir, touched, bytes, ...rules };

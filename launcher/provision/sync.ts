@@ -1,9 +1,9 @@
 import { readFile, realpath, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { errorMessage } from "../../helpers/index.ts";
 import { BUILT_IN_EXTENSION_FILES, SETTINGS_FILE_NAME } from "../config/index.ts";
 import type { JsonObject } from "../hostpi/index.ts";
 import {
-  errorMessage,
   parseJsonObject,
   readJsonObject,
   stateLayout,

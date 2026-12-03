@@ -7,5 +7,3 @@ export class LauncherError extends Error {
     this.hint = hint;
   }
 }
-
-export const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));

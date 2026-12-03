@@ -1,8 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { isFiniteNumber, isPlainObject, isStringArray } from "../guards.ts";
+import { errorMessage, isFiniteNumber, isPlainObject, isStringArray } from "../../../helpers/index.ts";
 import { projectPath, writeProjectFile } from "../project-dir.ts";
-import { errorText } from "../text/format.ts";
 
 type NumberRule = { type: "number"; min: number; max: number; minExclusive?: boolean; integer?: true };
 
@@ -114,7 +113,7 @@ export const readSettingsFile = <T>(schema: SettingsSchema<T>, path: string): Se
   try {
     return parseSettings(schema, JSON.parse(readFileSync(path, "utf8")), path);
   } catch (error) {
-    return { patch: {}, errors: [`${path}: ${errorText(error)}`] };
+    return { patch: {}, errors: [`${path}: ${errorMessage(error)}`] };
   }
 };
 

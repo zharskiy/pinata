@@ -1,5 +1,6 @@
+import { isPlainObject } from "../../helpers/index.ts";
 import type { SecretRef } from "../config/index.ts";
-import { isJsonObject, isSecretName, isSecretShapedValue, jwtShapedPlaceholder } from "../shared/index.ts";
+import { isSecretName, isSecretShapedValue, jwtShapedPlaceholder } from "../shared/index.ts";
 import { noHostNotice, providerEndpoints } from "./provider-endpoints.ts";
 import {
   type DeriveContext,
@@ -52,7 +53,7 @@ const withRules = (
 };
 
 const envOf = (context: DeriveContext, id: string, env: unknown) => {
-  if (!isJsonObject(env)) {
+  if (!isPlainObject(env)) {
     return {};
   }
 
@@ -119,13 +120,13 @@ const hostEntry = (
   id: string,
   entry: unknown,
 ): EntrySection => {
-  const type = isJsonObject(entry) ? entry.type : undefined;
+  const type = isPlainObject(entry) ? entry.type : undefined;
 
-  if (type === "api_key" && isJsonObject(entry)) {
+  if (type === "api_key" && isPlainObject(entry)) {
     return apiKeyEntry(context, sources, id, { env: entry.env });
   }
 
-  if (type === "oauth" && isJsonObject(entry)) {
+  if (type === "oauth" && isPlainObject(entry)) {
     return oauthEntry(context, sources, id, entry);
   }
 

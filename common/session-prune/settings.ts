@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { isPlainObject, parsed } from "./guards.ts";
+import { isPlainObject, parseJsonOrUndefined } from "../../helpers/index.ts";
 
 export const NAMESPACE = "pi-prune";
 
@@ -28,7 +28,7 @@ export const readDays = async (agentDir: string): Promise<number | undefined> =>
     return read.missing ? DEFAULT_DAYS : undefined;
   }
 
-  const settings = parsed(read.text);
+  const settings = parseJsonOrUndefined(read.text);
 
   if (!isPlainObject(settings)) {
     return undefined;

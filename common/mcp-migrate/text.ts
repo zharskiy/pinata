@@ -1,12 +1,11 @@
 import { sep } from "node:path";
-
-export const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+import { errorMessage } from "../../helpers/index.ts";
 
 export const parseJson = (text: string): unknown => {
   try {
     return JSON.parse(text);
   } catch (error) {
-    const at = /\(line (\d+) column (\d+)\)/.exec(errorText(error));
+    const at = /\(line (\d+) column (\d+)\)/.exec(errorMessage(error));
 
     throw new Error(at ? `invalid JSON at line ${at[1]}, column ${at[2]}` : "invalid JSON");
   }

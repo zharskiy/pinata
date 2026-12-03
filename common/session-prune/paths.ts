@@ -1,6 +1,6 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isPlainObject } from "./guards.ts";
+import { isPlainObject } from "../../helpers/index.ts";
 
 export const RUN_MANIFEST = "manifest.json";
 

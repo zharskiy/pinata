@@ -1,7 +1,6 @@
+import { errorMessage, isPlainObject } from "../../../../helpers/index.ts";
 import type { AgentRuntime, CodemodeShortfall } from "../../../../platform/pi-adapter/index.ts";
 import {
-  errorText,
-  isPlainObject,
   type ObjectParse,
   readSettingsFile,
   readSettingsFiles,
@@ -158,7 +157,7 @@ const readCustomKnowledge = (location: SettingsLocation, errors: string[]) => {
   try {
     return readText(path)?.trim() || undefined;
   } catch (error) {
-    errors.push(`${path}: ${errorText(error)}; the shipped knowledge text is used`);
+    errors.push(`${path}: ${errorMessage(error)}; the shipped knowledge text is used`);
 
     return undefined;
   }

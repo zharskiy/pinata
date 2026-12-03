@@ -1,5 +1,6 @@
 import { uptime } from "node:os";
 import { setTimeout as sleep } from "node:timers/promises";
+import { isProcessAlive } from "../../helpers/index.ts";
 import { LauncherError } from "./errors.ts";
 import { processStart, readProcessStart } from "./process-start.ts";
 
@@ -50,16 +51,6 @@ export const processMark = async (): Promise<ProcessMark> => {
   return { pid: process.pid, boot: bootTime(), start };
 };
 
-export const isRunning = (pid: number) => {
-  try {
-    process.kill(pid, 0);
-
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
-  }
-};
-
 const isMark = (mark: Partial<ProcessMark>): mark is ProcessMark =>
   Number.isInteger(mark.pid) &&
   (mark.pid ?? 0) > 0 &&
@@ -78,11 +69,11 @@ const startMatches = async (mark: ProcessMark) => {
 export const isLive = async (mark: Partial<ProcessMark>) =>
   isMark(mark) &&
   Math.abs(mark.boot - bootTime()) <= BOOT_SKEW_SECONDS &&
-  isRunning(mark.pid) &&
+  isProcessAlive(mark.pid) &&
   (isOwnMark(mark) || (await startMatches(mark)));
 
 const exited = async (pid: number, deadline: number): Promise<boolean> => {
-  if (!isRunning(pid)) {
+  if (!isProcessAlive(pid)) {
     return true;
   }
 

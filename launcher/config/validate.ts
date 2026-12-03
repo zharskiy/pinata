@@ -1,9 +1,8 @@
+import { errorMessage, isPlainObject } from "../../helpers/index.ts";
 import {
-  errorMessage,
   GUEST_HOME,
   guestReservedOver,
   HOST_MCP_NAME,
-  isJsonObject,
   isLauncherSetVariable,
   isSecretName,
   isToolConfigKey,
@@ -378,7 +377,7 @@ const VALUE_TYPES: readonly ValueType[] = [...(Object.keys(VALUE_SPECS) as Value
 const isValueType = (value: unknown): value is ValueType => VALUE_TYPES.includes(value as ValueType);
 
 const valueSpecAt = (value: unknown, path: string, depth = 1): Problem | undefined => {
-  if (!isJsonObject(value)) {
+  if (!isPlainObject(value)) {
     return { path, problem: "must be an object" };
   }
 
@@ -422,7 +421,7 @@ const excludedKeysAt = (file: string, keys: unknown, path: string): Problem | un
 };
 
 const excludeAt = (value: unknown, path: string): Problem | undefined =>
-  isJsonObject(value)
+  isPlainObject(value)
     ? firstProblem(
         Object.entries(value).map(
           ([file, keys]) =>
@@ -454,7 +453,7 @@ const addedFileAt = (file: string, keys: unknown, path: string): Problem | undef
     return { path, problem: fileProblem };
   }
 
-  return isJsonObject(keys)
+  return isPlainObject(keys)
     ? firstProblem(
         Object.entries(keys).map(
           ([key, spec]) =>
@@ -466,7 +465,7 @@ const addedFileAt = (file: string, keys: unknown, path: string): Problem | undef
 };
 
 const addAt = (value: unknown, path: string): Problem | undefined =>
-  isJsonObject(value)
+  isPlainObject(value)
     ? firstProblem(
         Object.entries(value).map(
           ([file, keys]) =>
@@ -497,7 +496,7 @@ const volumeAt = (value: unknown, path: string): Problem | undefined =>
 const BIND = shape({ source: namedText(absolutePath), target: namedText(guestTarget) }, ["source", "target"]);
 
 const nameOf = (entry: unknown) =>
-  isJsonObject(entry) && typeof entry.name === "string" ? entry.name : undefined;
+  isPlainObject(entry) && typeof entry.name === "string" ? entry.name : undefined;
 
 const distinctVolumeNames: ListCheck = (value) => {
   const duplicate = firstDuplicate(value.flatMap((entry) => nameOf(entry) ?? []));
@@ -505,7 +504,7 @@ const distinctVolumeNames: ListCheck = (value) => {
   return duplicate === undefined ? undefined : `names the volume ${duplicate} twice`;
 };
 
-const targetOf = (entry: unknown) => String(isJsonObject(entry) ? entry.target : entry);
+const targetOf = (entry: unknown) => String(isPlainObject(entry) ? entry.target : entry);
 
 const apartTargets: ObjectCheck = (value) => {
   const lists = [value.volumes, value.binds].map((list) => (Array.isArray(list) ? list : []));
@@ -554,7 +553,7 @@ const RESOURCE_KEYS = ["cpus", "memoryGiB"] as const;
 const serviceMemoryOf = (services: unknown) =>
   (Array.isArray(services) ? services : []).reduce<number>(
     (sum, service) =>
-      sum + (isJsonObject(service) && typeof service.memoryGiB === "number" ? service.memoryGiB : 0),
+      sum + (isPlainObject(service) && typeof service.memoryGiB === "number" ? service.memoryGiB : 0),
     0,
   );
 
@@ -712,7 +711,7 @@ const SERVICE: ObjectSpec = {
   check: pathsApart,
 };
 
-const fieldOf = (entry: unknown, key: string) => (isJsonObject(entry) ? entry[key] : undefined);
+const fieldOf = (entry: unknown, key: string) => (isPlainObject(entry) ? entry[key] : undefined);
 
 const distinctServiceNames: ListCheck = (value) => {
   const duplicate = firstDuplicate(value.map((service) => fieldOf(service, "name")));

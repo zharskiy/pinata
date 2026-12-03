@@ -1,3 +1,4 @@
+import { parseJsonOrUndefined } from "../../helpers/index.ts";
 import { INI_KEY, iniValue } from "./ini.ts";
 import { mavenServerSecret } from "./maven-xml.ts";
 import { npmrcValue } from "./npmrc.ts";
@@ -65,20 +66,12 @@ const jsonStep = (value: unknown, token: string) => {
     : undefined;
 };
 
-const parseJson = (text: string) => {
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    return undefined;
-  }
-};
-
 const jsonValue = (text: string, key: string) => {
   const value = key
     .split("/")
     .slice(1)
     .map(unescapeToken)
-    .reduce<unknown>((current, token) => jsonStep(current, token), parseJson(text));
+    .reduce<unknown>((current, token) => jsonStep(current, token), parseJsonOrUndefined(text));
 
   return typeof value === "string" ? value : undefined;
 };

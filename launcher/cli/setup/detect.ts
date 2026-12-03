@@ -1,4 +1,4 @@
-import { errorMessage } from "../../shared/index.ts";
+import { errorMessage } from "../../../helpers/index.ts";
 import { VM_TEXT, VM_TOOL } from "../../vm/index.ts";
 import type { Backend } from "../core/backend.ts";
 import { vmSessions } from "../core/busy.ts";

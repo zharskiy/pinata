@@ -1,8 +1,8 @@
 import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { isPlainObject } from "../../../helpers/index.ts";
 import {
-  isJsonObject,
   LauncherError,
   parseJsonObject,
   readJsonFile,
@@ -104,10 +104,10 @@ describe("writeJsonFile", () => {
 
 describe("lenient JSON objects", () => {
   it("accepts only plain objects", () => {
-    expect(isJsonObject({ a: 1 })).toBe(true);
-    expect(isJsonObject([])).toBe(false);
-    expect(isJsonObject(null)).toBe(false);
-    expect(isJsonObject("text")).toBe(false);
+    expect(isPlainObject({ a: 1 })).toBe(true);
+    expect(isPlainObject([])).toBe(false);
+    expect(isPlainObject(null)).toBe(false);
+    expect(isPlainObject("text")).toBe(false);
   });
 
   it("parses an object and answers undefined for anything else", () => {

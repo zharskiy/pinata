@@ -1,5 +1,5 @@
+import { errorMessage } from "../../../helpers/index.ts";
 import {
-  errorText,
   readSettingsFiles,
   type SettingsLocation,
   type SettingsSchema,
@@ -28,6 +28,6 @@ export const saveStyle = (location: SettingsLocation, style: string): string | u
     writeSettingsFile(location, "user", SETTINGS_FILE, `${JSON.stringify({ style }, null, 2)}\n`);
     return undefined;
   } catch (error) {
-    return `cannot save ${settingsPath(location, "user", SETTINGS_FILE)}: ${errorText(error)}`;
+    return `cannot save ${settingsPath(location, "user", SETTINGS_FILE)}: ${errorMessage(error)}`;
   }
 };

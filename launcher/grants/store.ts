@@ -1,10 +1,11 @@
-import { isJsonObject, readJsonFile, stateLayout, withFileLock, writeJsonFile } from "../shared/index.ts";
+import { isPlainObject } from "../../helpers/index.ts";
+import { readJsonFile, stateLayout, withFileLock, writeJsonFile } from "../shared/index.ts";
 import type { Grant, GrantMatch, GrantRequest } from "./types.ts";
 
 const PRIVATE_MODE = 0o600;
 
 const isGrant = (value: unknown): value is Grant =>
-  isJsonObject(value) &&
+  isPlainObject(value) &&
   typeof value.host === "string" &&
   typeof value.port === "number" &&
   typeof value.createdAt === "number" &&

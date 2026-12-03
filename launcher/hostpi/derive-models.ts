@@ -1,6 +1,6 @@
 import { join } from "node:path";
+import { isPlainObject } from "../../helpers/index.ts";
 import type { SecretRef } from "../config/index.ts";
-import { isJsonObject } from "../shared/index.ts";
 import { type Endpoint, endpointOf, hasQueryCredential, strippedUrl } from "./endpoints.ts";
 import { deriveHeaders, type HeaderTarget } from "./headers.ts";
 import { jsonPointer, objectOr } from "./json.ts";
@@ -56,7 +56,7 @@ const queryCredential = (label: string, key: string, what: string) => ({
 });
 
 const modelSection = (scope: ProviderScope, model: unknown, index: number): Section<unknown[]> => {
-  if (!isJsonObject(model)) {
+  if (!isPlainObject(model)) {
     return { value: [model], rules: [], notices: [] };
   }
 
@@ -89,7 +89,7 @@ const overrideSection = (
   modelId: string,
   override: unknown,
 ): Section<[string, unknown]> => {
-  if (!isJsonObject(override)) {
+  if (!isPlainObject(override)) {
     return { value: [modelId, override], rules: [], notices: [] };
   }
 
@@ -103,7 +103,7 @@ const overrideSection = (
 };
 
 const localNotices = (id: string, provider: JsonObject) => {
-  const models = Array.isArray(provider.models) ? provider.models.filter(isJsonObject) : [];
+  const models = Array.isArray(provider.models) ? provider.models.filter(isPlainObject) : [];
   const local = [provider.baseUrl, ...models.map((model) => model.baseUrl)]
     .filter((url) => url !== undefined)
     .map(endpointOf)
@@ -148,7 +148,7 @@ const providerSection = (scope: ProviderScope, provider: JsonObject): Section<Ar
   const models = Array.isArray(provider.models)
     ? mergeSections(provider.models.map((model, index) => modelSection(scope, model, index)))
     : undefined;
-  const overrides = isJsonObject(provider.modelOverrides)
+  const overrides = isPlainObject(provider.modelOverrides)
     ? mergeSections(
         Object.entries(provider.modelOverrides).map(([modelId, value]) =>
           overrideSection(scope, modelId, value),
@@ -188,7 +188,7 @@ export const deriveModels = (
   const file = join(context.agentDir, "models.json");
   const merged = mergeSections(
     Object.entries(providers).map(([id, provider]): Section<Array<[string, unknown]>> => {
-      if (!isJsonObject(provider)) {
+      if (!isPlainObject(provider)) {
         return { value: [[id, provider]], rules: [], notices: [] };
       }
 

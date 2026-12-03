@@ -5,6 +5,7 @@ import type {
   SessionManager,
 } from "@earendil-works/pi-coding-agent";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
+import { errorMessage } from "../../../helpers/index.ts";
 import { contextHost } from "../context/context-facts.ts";
 import { contextOf, sumUsage } from "../context/usage-math.ts";
 import { createEditorHooks } from "../editor/editor.ts";
@@ -79,7 +80,7 @@ type NewSessionRequest = NonNullable<Parameters<ExtensionCommandContext["newSess
 type FreshSession = Parameters<NonNullable<NewSessionRequest["withSession"]>>[0];
 
 const warnOf = (fresh: FreshSession, lead: string) => (error: unknown) => {
-  const reason = error instanceof Error ? error.message : String(error);
+  const reason = errorMessage(error);
 
   fresh.ui.notify(`${lead}: ${reason}`, "warning");
 };

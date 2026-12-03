@@ -12,6 +12,7 @@ import {
   SessionManager,
   SettingsManager,
 } from "@earendil-works/pi-coding-agent";
+import { errorMessage } from "../../../helpers/index.ts";
 import { contextOf, sumUsage } from "../context/usage-math.ts";
 import { childScope } from "../runtime/child-scope.ts";
 import {
@@ -135,7 +136,7 @@ export const createPiRuntime = (
     const customsInPiQueue: PiCustom[] = [];
 
     const report = (step: string, error: unknown) => {
-      const reason = error instanceof Error ? error.message : String(error);
+      const reason = errorMessage(error);
 
       parent.reportError(`${options.namespace}: agent ${spec.id}: ${step}: ${reason}`);
     };

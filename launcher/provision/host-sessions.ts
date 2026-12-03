@@ -13,14 +13,9 @@ import {
 } from "node:fs/promises";
 import { basename, isAbsolute, join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
+import { errorMessage, parseJsonOrUndefined } from "../../helpers/index.ts";
 import { type Engine, execCapture } from "../engine/index.ts";
-import {
-  errorMessage,
-  isWithin,
-  lstatOrUndefined,
-  PI_SESSION_DIR_VARIABLE,
-  sameEntry,
-} from "../shared/index.ts";
+import { isWithin, lstatOrUndefined, PI_SESSION_DIR_VARIABLE, sameEntry } from "../shared/index.ts";
 import { inPool } from "./pool.ts";
 
 interface SweepInput {
@@ -118,11 +113,7 @@ const parsedEntry = (line: string): unknown => {
     return undefined;
   }
 
-  try {
-    return JSON.parse(line) || undefined;
-  } catch {
-    return undefined;
-  }
+  return parseJsonOrUndefined(line) || undefined;
 };
 
 const headerVerdict = (entry: unknown, repoRoot: string): Verdict => {

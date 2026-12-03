@@ -1,11 +1,12 @@
-import { isJsonObject, type JsonObject } from "../shared/index.ts";
+import { isPlainObject } from "../../helpers/index.ts";
+import type { JsonObject } from "../shared/index.ts";
 
 export const sourceOfEntry = (entry: unknown) => {
   if (typeof entry === "string") {
     return entry;
   }
 
-  return isJsonObject(entry) && typeof entry.source === "string" ? entry.source : undefined;
+  return isPlainObject(entry) && typeof entry.source === "string" ? entry.source : undefined;
 };
 
 export const withSource = (entry: unknown, source: string) =>

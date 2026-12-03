@@ -1,6 +1,6 @@
 import { lstatSync, mkdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
-import { readFile } from "node:fs/promises";
 import { dirname, isAbsolute, join } from "node:path";
+import { isPlainObject, parseJsonOrUndefined, readTextOrUndefined } from "../../helpers/index.ts";
 import {
   folderMarkerOf,
   readFolderMarkers,
@@ -8,7 +8,6 @@ import {
   type Side,
   writeFolderMarker,
 } from "./folder-markers.ts";
-import { isPlainObject, parsed } from "./guards.ts";
 import { pathKey } from "./path-key.ts";
 import { pooled } from "./pool.ts";
 import { entriesIn } from "./real-dirs.ts";
@@ -118,19 +117,9 @@ export const releaseMarkers = (owner: Owner) => {
   owner.markers = [];
 };
 
-export const pidAlive = (pid: number) => {
-  try {
-    process.kill(pid, 0);
-
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
-  }
-};
-
 const readMarker = async (path: string) => ({
   path,
-  data: parsed(await readFile(path, "utf8").catch(() => "")),
+  data: parseJsonOrUndefined((await readTextOrUndefined(path)) ?? ""),
 });
 
 const paths = (owner: { file?: unknown; parentSession?: unknown }) =>

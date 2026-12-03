@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
-import { errorMessage, expandHome, LauncherError } from "../shared/index.ts";
+import { errorMessage } from "../../helpers/index.ts";
+import { expandHome, LauncherError } from "../shared/index.ts";
 import { imageAsset } from "./context.ts";
 
 const USER_STEPS = "# image.dockerfile\n\n";

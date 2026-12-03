@@ -1,15 +1,9 @@
 import { posix } from "node:path";
+import { errorMessage, parseJsonOrUndefined } from "../../../helpers/index.ts";
 import { type CredentialRule, fillTemplate, TLS_PORT } from "../../config/index.ts";
 import { execCapture } from "../../engine/index.ts";
 import { credentialHosts, probeHostSessions, readVolumeFile } from "../../provision/index.ts";
-import {
-  errorMessage,
-  GUEST_PATHS,
-  isAuthLikeHeader,
-  isPlaceholder,
-  isSecretName,
-  lastLine,
-} from "../../shared/index.ts";
+import { GUEST_PATHS, isAuthLikeHeader, isPlaceholder, isSecretName, lastLine } from "../../shared/index.ts";
 import type { Backend } from "../core/backend.ts";
 import { type CheckResult, failed, type NamedCheck, passed, skipped } from "./doctor-checks.ts";
 
@@ -107,14 +101,6 @@ const stringLeaves = (value: unknown, path: string): Leaf[] => {
   );
 };
 
-const parsedJson = (output: string) => {
-  try {
-    return JSON.parse(output) as unknown;
-  } catch {
-    return undefined;
-  }
-};
-
 const lastSegment = (path: string) => path.split(".").at(-1) ?? "";
 
 const isPlaceholderValue = (value: string) =>
@@ -187,7 +173,7 @@ const tokenEnvNames = (entries: EnvEntry[], proxyToken: string | undefined) =>
 const readGuestJson = async (target: ProbeTarget, path: string) => {
   const file = await execText(target, ["cat", path]);
 
-  return file.code === 0 ? parsedJson(file.stdout) : {};
+  return file.code === 0 ? parseJsonOrUndefined(file.stdout) : {};
 };
 
 export const sweepCredentials = async (

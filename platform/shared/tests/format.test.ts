@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { errorMessage } from "../../../helpers/index.ts";
 import {
-  errorText,
   formatCost,
   formatDuration,
   formatMoney,
@@ -52,9 +52,9 @@ describe("shared formatters", () => {
   });
 
   it("reads the message of an error and stringifies anything else", () => {
-    expect(errorText(new Error("boom"))).toBe("boom");
-    expect(errorText("plain")).toBe("plain");
-    expect(errorText(undefined)).toBe("undefined");
+    expect(errorMessage(new Error("boom"))).toBe("boom");
+    expect(errorMessage("plain")).toBe("plain");
+    expect(errorMessage(undefined)).toBe("undefined");
   });
 
   it("shortens paths under the home directory to ~ and leaves others alone", () => {

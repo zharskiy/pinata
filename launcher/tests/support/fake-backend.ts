@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
+import { readTextOrUndefined } from "../../../helpers/index.ts";
 import { type Backend, NO_ROUTE_PROBE } from "../../cli/index.ts";
 import type {
   ContainerSpec,
@@ -702,7 +703,7 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
     return join(options.guestAgentDir, name);
   };
 
-  const guestFile = (name: string) => readFile(guestPath(name), "utf8").catch(() => undefined);
+  const guestFile = (name: string) => readTextOrUndefined(guestPath(name));
 
   const writeGuestFile = (name: string, text: string) => writeFile(guestPath(name), text);
 

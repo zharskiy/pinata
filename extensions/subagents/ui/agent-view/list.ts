@@ -1,10 +1,10 @@
+import { errorMessage } from "../../../../helpers/index.ts";
 import {
   type KeyPress,
   type OverlayApi,
   PAD,
   type ThemeToken,
 } from "../../../../platform/pi-adapter/index.ts";
-import { errorText } from "../../../../platform/shared/index.ts";
 import { hintRow } from "../../../../platform/ui-kit/index.ts";
 import { clearTargets, listSections, subtitle, visibleRecords } from "../../core/agent-view/list-model.ts";
 import { tickFor } from "../../core/components/refresh.ts";
@@ -119,7 +119,7 @@ export const createAgentList = (deps: ListDeps, api: OverlayApi): ListComponent 
       return;
     }
 
-    showFeedback(`Stop failed: ${errorText(error)}`, "warning", STOP_FAILED_MS);
+    showFeedback(`Stop failed: ${errorMessage(error)}`, "warning", STOP_FAILED_MS);
     api.requestRender();
   };
 

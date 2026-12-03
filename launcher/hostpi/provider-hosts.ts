@@ -1,8 +1,7 @@
 import { join } from "node:path";
+import { errorMessage, isPlainObject } from "../../helpers/index.ts";
 import {
   type CommandRunner,
-  errorMessage,
-  isJsonObject,
   launcherRoot,
   parseJsonObject,
   readJsonObject,
@@ -31,10 +30,10 @@ const isStringList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === "string");
 
 const isTable = (value: unknown): value is ProviderHosts =>
-  isJsonObject(value) &&
+  isPlainObject(value) &&
   Object.values(value).every(
     (entry) =>
-      isJsonObject(entry) &&
+      isPlainObject(entry) &&
       isStringList(entry.hosts) &&
       (entry.envVars === undefined || isStringList(entry.envVars)),
   );

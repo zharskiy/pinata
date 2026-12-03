@@ -1,7 +1,8 @@
 import { readdirSync } from "node:fs";
 import { basename } from "node:path";
+import { errorMessage } from "../../../../helpers/index.ts";
 import type { SkillInfo } from "../../../../platform/pi-adapter/index.ts";
-import { errorText, parseFrontmatter, readText } from "../../../../platform/shared/index.ts";
+import { parseFrontmatter, readText } from "../../../../platform/shared/index.ts";
 import { cutChars } from "../components/receipt.ts";
 import { type AgentDefinition, grantOrNone } from "../model/agent-record.ts";
 import { AGENT_SCOPE_ALL, type AgentOverrides, ALL_SKILLS_TEXT } from "../model/agent-schema.ts";
@@ -64,7 +65,7 @@ export const projectListing = (cwd: string, limit = LISTING_LIMIT) => {
 
     return entries.length > limit ? `${shown} and ${entries.length - limit} more` : shown;
   } catch (error) {
-    return `(cannot list: ${errorText(error)})`;
+    return `(cannot list: ${errorMessage(error)})`;
   }
 };
 

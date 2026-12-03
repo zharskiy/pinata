@@ -1,10 +1,10 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { readFile } from "node:fs/promises";
 import net from "node:net";
 import { networkInterfaces } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
+import { readTextOrUndefined } from "../../../helpers/index.ts";
 import { tempDir } from "../support/temp-dir.ts";
 
 const FORWARDER = fileURLToPath(new URL("../../image/forwarder.mjs", import.meta.url));
@@ -47,7 +47,7 @@ const echoUpstream = async (host: string) => {
 const exitOf = (child: ChildProcess) => new Promise<number | null>((resolve) => child.on("exit", resolve));
 
 const statusOf = async (path: string): Promise<string> => {
-  const text = await readFile(path, "utf8").catch(() => undefined);
+  const text = await readTextOrUndefined(path);
 
   if (text !== undefined) {
     return text;

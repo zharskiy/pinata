@@ -1,12 +1,6 @@
-import { readFile } from "node:fs/promises";
 import { basename, delimiter, dirname, isAbsolute, join, resolve } from "node:path";
-import {
-  type CommandRunner,
-  isJsonObject,
-  isWithin,
-  readJsonObject,
-  realOrResolved,
-} from "../shared/index.ts";
+import { isPlainObject, readTextOrUndefined } from "../../helpers/index.ts";
+import { type CommandRunner, isWithin, readJsonObject, realOrResolved } from "../shared/index.ts";
 import { findOnPath, isExecutable } from "./path-search.ts";
 import type { HostPi } from "./types.ts";
 
@@ -41,7 +35,7 @@ const binOf = (manifest: PiManifest) => {
     return manifest.bin;
   }
 
-  const named = isJsonObject(manifest.bin) ? manifest.bin[PI_BIN] : undefined;
+  const named = isPlainObject(manifest.bin) ? manifest.bin[PI_BIN] : undefined;
 
   return typeof named === "string" ? named : undefined;
 };
@@ -62,13 +56,13 @@ const piPackageAt = async (packageDir: string) => {
 };
 
 const isManagedMarker = (marker: unknown) =>
-  isJsonObject(marker) &&
+  isPlainObject(marker) &&
   marker.kind === MANAGED_KIND &&
   marker.schemaVersion === MANAGED_SCHEMA &&
   marker.layout === MANAGED_LAYOUT;
 
 const currentRelease = async (installDir: string) => {
-  const text = await readFile(join(installDir, "current-version"), "utf8").catch(() => "");
+  const text = (await readTextOrUndefined(join(installDir, "current-version"))) ?? "";
   const release = text.trim();
 
   return SAFE_VERSION.test(release) ? release : undefined;

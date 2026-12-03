@@ -1,4 +1,4 @@
-import { isJsonObject } from "../shared/index.ts";
+import { isPlainObject } from "../../helpers/index.ts";
 import { type Endpoint, endpointOf, uniqueEndpoints } from "./endpoints.ts";
 import { objectOr } from "./json.ts";
 import type { JsonObject, ProviderHosts } from "./types.ts";
@@ -10,7 +10,7 @@ export const httpsEndpoint = (url: unknown): Endpoint[] => {
 };
 
 const modelBaseUrls = (provider: JsonObject) =>
-  (Array.isArray(provider.models) ? provider.models : []).filter(isJsonObject).map((model) => model.baseUrl);
+  (Array.isArray(provider.models) ? provider.models : []).filter(isPlainObject).map((model) => model.baseUrl);
 
 export const providerEndpoints = (id: string, modelsProviders: JsonObject, providerHosts: ProviderHosts) => {
   const provider = objectOr(modelsProviders[id]);

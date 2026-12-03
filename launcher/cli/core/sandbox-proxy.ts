@@ -1,3 +1,4 @@
+import { errorMessage } from "../../../helpers/index.ts";
 import { authorityOf, egressAllowList, parentProxyOf, parseHostEntry } from "../../config/index.ts";
 import type { Launch } from "../../launches/index.ts";
 import {
@@ -10,7 +11,7 @@ import {
   parentProxyEnv,
   proxyToken,
 } from "../../proxy/index.ts";
-import { errorMessage, LauncherError } from "../../shared/index.ts";
+import { LauncherError } from "../../shared/index.ts";
 import { busyLaunches } from "./busy.ts";
 import type { LaunchContext } from "./context.ts";
 import { type CliDeps, pathsOf, writeLines, writeNotices } from "./deps.ts";

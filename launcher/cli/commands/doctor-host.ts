@@ -2,6 +2,7 @@ import { constants } from "node:fs";
 import { access, lstat } from "node:fs/promises";
 import { connect } from "node:net";
 import { dirname } from "node:path";
+import { errorMessage } from "../../../helpers/index.ts";
 import { parentProxyOf } from "../../config/index.ts";
 import {
   findOnPath,
@@ -11,7 +12,7 @@ import {
   mcpSignIns,
   readHostPiFiles,
 } from "../../hostpi/index.ts";
-import { errorMessage, isFreshMcpToken, realOrResolved } from "../../shared/index.ts";
+import { isFreshMcpToken, realOrResolved } from "../../shared/index.ts";
 import { assertHostSessionsDir } from "../../workspace/index.ts";
 import type { LaunchContext } from "../core/context.ts";
 import { type CliDeps, hostAgentDirOf } from "../core/deps.ts";

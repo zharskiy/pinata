@@ -1,5 +1,5 @@
+import { errorMessage } from "../../../../helpers/index.ts";
 import type { ToolSpec } from "../../../../platform/pi-adapter/index.ts";
-import { errorText } from "../../../../platform/shared/index.ts";
 import { type FetchedPage, fetchPage } from "../../core/fetch-tool/fetch.ts";
 import type { Plugin } from "../../core/model/plugin.ts";
 import type { Settings } from "../../core/model/settings.ts";
@@ -46,7 +46,7 @@ const fetchSpec = (settings: Settings): ToolSpec<FetchParams> => ({
     try {
       return { text: pageText(await fetchPage(url, limits, signal), limits.maxBytes) };
     } catch (error) {
-      return { text: `Fetch failed: ${url}: ${errorText(error)}`, isError: true };
+      return { text: `Fetch failed: ${url}: ${errorMessage(error)}`, isError: true };
     }
   },
 });

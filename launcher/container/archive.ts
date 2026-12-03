@@ -3,6 +3,7 @@ import { constants, type Dirent, type Stats } from "node:fs";
 import { type FileHandle, lstat, open, readdir, readlink } from "node:fs/promises";
 import { join } from "node:path";
 import { PassThrough, type Readable } from "node:stream";
+import { errorMessage } from "../../helpers/index.ts";
 
 const O_NOFOLLOW_ANY = 0x20000000;
 
@@ -356,8 +357,6 @@ const writerOf =
     }
   };
 
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
 export const sourceArchive = (root: string): SourceArchive => {
   const output = new PassThrough();
   const tally = { leftOut: 0, changed: 0 };
@@ -382,7 +381,7 @@ export const sourceArchive = (root: string): SourceArchive => {
 
   void produce()
     .catch((error: unknown) => {
-      state.failure = error instanceof ArchiveStopped ? "the archive was stopped" : errorText(error);
+      state.failure = error instanceof ArchiveStopped ? "the archive was stopped" : errorMessage(error);
     })
     .finally(() => output.end());
 

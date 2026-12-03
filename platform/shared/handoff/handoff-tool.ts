@@ -1,5 +1,5 @@
+import { errorMessage } from "../../../helpers/index.ts";
 import type { ToolSpec } from "../../pi-adapter/index.ts";
-import { errorText } from "../text/format.ts";
 import type { HandoffToolRows, HandoffValidation } from "./handoff-document.ts";
 import { writeHandoffFile } from "./handoff-file.ts";
 
@@ -44,7 +44,7 @@ export const handoffTool = (deps: HandoffToolDeps): ToolSpec<HandoffParams, unkn
     try {
       writeHandoffFile(target.path, `${content}\n`);
     } catch (error) {
-      return { text: `Error: handoff not saved at ${target.path}: ${errorText(error)}`, isError: true };
+      return { text: `Error: handoff not saved at ${target.path}: ${errorMessage(error)}`, isError: true };
     }
 
     const validation = deps.validate(content);

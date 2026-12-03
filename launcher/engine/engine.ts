@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
-import { type CommandRunner, errorMessage, LauncherError } from "../shared/index.ts";
+import { errorMessage } from "../../helpers/index.ts";
+import { type CommandRunner, LauncherError } from "../shared/index.ts";
 import {
   containerBody,
   type EngineContainer,

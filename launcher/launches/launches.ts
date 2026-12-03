@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { isPlainObject } from "../../helpers/index.ts";
 import {
-  isJsonObject,
   isLive,
   LauncherError,
   readJsonObject,
@@ -40,7 +40,7 @@ interface StoredEntry {
 }
 
 const isEntry = (value: unknown): value is Launch =>
-  isJsonObject(value) &&
+  isPlainObject(value) &&
   typeof value.pid === "number" &&
   typeof value.boot === "number" &&
   typeof value.start === "string" &&

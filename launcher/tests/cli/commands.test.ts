@@ -1,6 +1,7 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { readTextOrUndefined } from "../../../helpers/index.ts";
 import { run, runPinata } from "../../cli/index.ts";
 import { agentVolumeName, volumePlan } from "../../container/index.ts";
 import { installIdOf, LABELS } from "../../engine/index.ts";
@@ -306,7 +307,7 @@ describe("the sweep", () => {
     await rm(gone, { recursive: true, force: true });
 
     expect(await sweepNow(harness.deps)).toBe(0);
-    expect(await readFile(files.record, "utf8").catch(() => undefined)).toBeUndefined();
+    expect(await readTextOrUndefined(files.record)).toBeUndefined();
     expect(fake.volumes.has("pinata-agent-gone")).toBe(true);
     expect(harness.stdout()).toContain(`forgot ${gone}, which no longer exists\n`);
   });
@@ -352,9 +353,7 @@ describe("the sweep", () => {
     const harness = await createHarness({ backend: () => unreachable(createFakeBackend().backend) });
 
     expect(await runPinata(["stop"], harness.deps)).toBe(0);
-    expect(
-      await readFile(stateLayout(harness.stateDir).gcRecord, "utf8").catch(() => undefined),
-    ).toBeUndefined();
+    expect(await readTextOrUndefined(stateLayout(harness.stateDir).gcRecord)).toBeUndefined();
   });
 
   it("removes what an interrupted image build left in the state dir, unless a build is running", async () => {
@@ -366,7 +365,7 @@ describe("the sweep", () => {
     await writeFile(`${leftover}.tar`, "partial");
 
     expect(await sweepNow(harness.deps)).toBe(0);
-    expect(await readFile(`${leftover}.tar`, "utf8").catch(() => undefined)).toBeUndefined();
+    expect(await readTextOrUndefined(`${leftover}.tar`)).toBeUndefined();
   });
 
   const tokenOf = async (stateDir: string) => {
@@ -385,7 +384,7 @@ describe("the sweep", () => {
 
     expect(await sweepNow(harness.deps)).toBe(0);
     expect(harness.proxyStops()).toBe(1);
-    expect(await readFile(token, "utf8").catch(() => undefined)).toBeUndefined();
+    expect(await readTextOrUndefined(token)).toBeUndefined();
     expect(harness.stderr()).not.toContain("unreachable");
   });
 

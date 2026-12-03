@@ -1,8 +1,9 @@
+import { errorMessage } from "../../../helpers/index.ts";
 import { authorityOf, type CredentialRule, TLS_PORT } from "../../config/index.ts";
 import { LABELS } from "../../engine/index.ts";
 import { readHostPiFiles } from "../../hostpi/index.ts";
 import { type DenialRecord, readHealth } from "../../proxy/index.ts";
-import { errorMessage, LauncherError } from "../../shared/index.ts";
+import { LauncherError } from "../../shared/index.ts";
 import {
   ENGINE_PROFILE,
   hasSizeChanges,

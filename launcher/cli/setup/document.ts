@@ -1,14 +1,9 @@
-import { lstat, mkdir, readFile, readlink, realpath, stat } from "node:fs/promises";
+import { lstat, mkdir, readlink, realpath, stat } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { errorMessage, isPlainObject, readTextIfExists } from "../../../helpers/index.ts";
 import { configProblem, withoutPath } from "../../config/index.ts";
-import {
-  errorMessage,
-  isJsonObject,
-  type JsonObject,
-  LauncherError,
-  writeFileAtomic,
-} from "../../shared/index.ts";
+import { type JsonObject, LauncherError, writeFileAtomic } from "../../shared/index.ts";
 import type { VmSpec } from "../../vm/index.ts";
 import type { Change, ConfigDocument, DocumentRead, Section } from "./types.ts";
 
@@ -97,7 +92,7 @@ export const readDocument = (file: string, text: string | undefined): DocumentRe
     return { ok: false, kind: "json", message: result.message };
   }
 
-  if (!isJsonObject(result.value)) {
+  if (!isPlainObject(result.value)) {
     return { ok: false, kind: "json", message: "the file holds JSON, but not an object" };
   }
 
@@ -131,7 +126,7 @@ export const isReindented = (document: ConfigDocument) =>
 const joined = (prefix: string, key: string) => (prefix === "" ? key : `${prefix}.${key}`);
 
 const changesAt = (before: unknown, after: unknown, key: string): Change[] => {
-  if (isJsonObject(before) && isJsonObject(after)) {
+  if (isPlainObject(before) && isPlainObject(after)) {
     return diffBetween(before, after, key);
   }
 
@@ -140,11 +135,11 @@ const changesAt = (before: unknown, after: unknown, key: string): Change[] => {
   }
 
   if (before === undefined) {
-    return isJsonObject(after) ? diffBetween({}, after, key) : [{ key, kind: "add", after }];
+    return isPlainObject(after) ? diffBetween({}, after, key) : [{ key, kind: "add", after }];
   }
 
   if (after === undefined) {
-    return isJsonObject(before) ? diffBetween(before, {}, key) : [{ key, kind: "remove", before }];
+    return isPlainObject(before) ? diffBetween(before, {}, key) : [{ key, kind: "remove", before }];
   }
 
   return [{ key, kind: "change", before, after }];
@@ -199,20 +194,8 @@ const targetOf = async (file: string) => {
 
 const reasonOf = (error: unknown) => errorMessage(error).replace(LEADING_PATH, "").replace(PATH_SUFFIX, "");
 
-const currentText = async (file: string) => {
-  try {
-    return await readFile(file, "utf8");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return undefined;
-    }
-
-    throw error;
-  }
-};
-
 export const readConfigText = (file: string) =>
-  currentText(file).catch((error: unknown) => {
+  readTextIfExists(file).catch((error: unknown) => {
     throw new LauncherError(`could not read ${file}: ${reasonOf(error)}`);
   });
 
@@ -227,7 +210,7 @@ const saveError = (file: string, error: unknown) => {
 };
 
 export const writeDocument = async (document: ConfigDocument, text: string) => {
-  const current = await currentText(document.file).catch((error: unknown) => {
+  const current = await readTextIfExists(document.file).catch((error: unknown) => {
     throw new LauncherError(`could not save ${document.file}: could not read it: ${reasonOf(error)}`);
   });
 

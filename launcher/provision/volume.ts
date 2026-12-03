@@ -1,7 +1,8 @@
 import { posix } from "node:path";
+import { errorMessage } from "../../helpers/index.ts";
 import { type Engine, execCapture } from "../engine/index.ts";
 import type { JsonObject } from "../hostpi/index.ts";
-import { errorMessage, GUEST_PATHS, jsonText, LauncherError } from "../shared/index.ts";
+import { GUEST_PATHS, jsonText, LauncherError } from "../shared/index.ts";
 import { parseVolumeText } from "./write-back.ts";
 
 export interface VolumeRead {

@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
+import { errorMessage } from "../../helpers/index.ts";
 import type { SandboxConfig } from "../config/index.ts";
-import { errorMessage, LauncherError, shortHash, stableHash } from "../shared/index.ts";
+import { LauncherError, shortHash, stableHash } from "../shared/index.ts";
 import { type BuildContextInput, buildInContext, type ContextBuild, imageAsset } from "./context.ts";
 import { sandboxDockerfile } from "./dockerfile.ts";
 import { caFiles, JDK_NET_PROPERTIES, jdkNetProperties, TRUST_SCRIPT } from "./trust.ts";

@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { errorMessage, parseJsonObject } from "../shared/index.ts";
+import { errorMessage } from "../../helpers/index.ts";
+import { parseJsonObject } from "../shared/index.ts";
 import type { HostPiFiles, JsonObject } from "./types.ts";
 
 type FileKey = "auth" | "models" | "mcp" | "settings";

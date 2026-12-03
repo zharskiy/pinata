@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { isJsonObject } from "./json-file.ts";
+import { isPlainObject } from "../../helpers/index.ts";
 
 export const sha256Hex = (input: string | Buffer) => createHash("sha256").update(input).digest("hex");
 
@@ -8,7 +8,7 @@ const canonical = (value: unknown): unknown => {
     return value.map(canonical);
   }
 
-  if (!isJsonObject(value)) {
+  if (!isPlainObject(value)) {
     return value;
   }
 

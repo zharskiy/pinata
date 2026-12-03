@@ -1,6 +1,7 @@
 import { basename } from "node:path";
+import { isFiniteNumber } from "../../../helpers/index.ts";
 import type { Host, UsageTotals } from "../../../platform/pi-adapter/index.ts";
-import { isFiniteNumber, parseUsageReport, type SessionCost } from "../../../platform/shared/index.ts";
+import { parseUsageReport, type SessionCost } from "../../../platform/shared/index.ts";
 import { CONTINUATION_MARKER, createLedger, USAGE_ENTRY } from "./ledger.ts";
 
 export const NAMESPACE = "pi-spending";

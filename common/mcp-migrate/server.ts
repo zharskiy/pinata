@@ -1,10 +1,5 @@
+import { isPlainObject, isStringArray } from "../../helpers/index.ts";
 import type { Server } from "./migrator.ts";
-
-export const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-export const isStringArray = (value: unknown): value is string[] =>
-  Array.isArray(value) && value.every((entry) => typeof entry === "string");
 
 const PI_TYPES = ["stdio", "http", "streamable-http"];
 

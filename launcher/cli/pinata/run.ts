@@ -1,6 +1,7 @@
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
-import { errorMessage, LauncherError, launcherRoot } from "../../shared/index.ts";
+import { errorMessage } from "../../../helpers/index.ts";
+import { LauncherError, launcherRoot } from "../../shared/index.ts";
 import { configCommand } from "../commands/config.ts";
 import { doctorCommand } from "../commands/doctor.ts";
 import { VERBOSE_FLAG } from "../commands/doctor-checks.ts";

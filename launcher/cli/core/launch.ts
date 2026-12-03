@@ -1,5 +1,6 @@
 import { constants } from "node:os";
 import { launchSettings, noticeSettings } from "../../../common/sandbox-contract/index.ts";
+import { errorMessage } from "../../../helpers/index.ts";
 import {
   CHANGELOG_SEEN,
   guestPathOf,
@@ -31,7 +32,7 @@ import {
   syncVolumeFiles,
 } from "../../provision/index.ts";
 import { type DenialRecord, preambleText } from "../../proxy/index.ts";
-import { errorMessage, settleAll, stateLayout } from "../../shared/index.ts";
+import { settleAll, stateLayout } from "../../shared/index.ts";
 import type { VmWatch } from "../../vm/index.ts";
 import {
   confirmBinds,

@@ -1,4 +1,5 @@
-import { isJsonObject, MCP_SERVER_NAME, type McpAuthEntry, readMcpAuthEntry } from "../shared/index.ts";
+import { isPlainObject } from "../../helpers/index.ts";
+import { MCP_SERVER_NAME, type McpAuthEntry, readMcpAuthEntry } from "../shared/index.ts";
 import { endpointOf, hasQueryCredential, hasUrlPassword, withoutUserinfo } from "./endpoints.ts";
 import { carriesCredential } from "./headers.ts";
 import { objectOr } from "./json.ts";
@@ -9,19 +10,19 @@ export interface McpSignIn extends McpOAuthServer {
 }
 
 const hasCredentialHeader = (headers: unknown) =>
-  isJsonObject(headers) && Object.entries(headers).some(([name, value]) => carriesCredential(name, value));
+  isPlainObject(headers) && Object.entries(headers).some(([name, value]) => carriesCredential(name, value));
 
 export const isDisabledServer = (definition: JsonObject) => definition.enabled === false;
 
 export const providerAuthOf = (definition: JsonObject) =>
-  isJsonObject(definition.auth) && typeof definition.auth.provider === "string"
+  isPlainObject(definition.auth) && typeof definition.auth.provider === "string"
     ? definition.auth.provider
     : undefined;
 
 export const oauthTarget = (name: string, definition: unknown) => {
   if (
     !MCP_SERVER_NAME.test(name) ||
-    !isJsonObject(definition) ||
+    !isPlainObject(definition) ||
     typeof definition.url !== "string" ||
     isDisabledServer(definition) ||
     definition.auth !== undefined

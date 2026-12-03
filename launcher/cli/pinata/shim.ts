@@ -1,5 +1,6 @@
-import { mkdir, readFile, readlink, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readlink, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { readTextOrUndefined } from "../../../helpers/index.ts";
 import { isExecutable, locateManagedPi } from "../../hostpi/index.ts";
 import { LauncherError, lstatOrUndefined, realOrResolved } from "../../shared/index.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf } from "../core/deps.ts";
@@ -39,7 +40,7 @@ export const piLauncherOf = async (packageDir: string) =>
   );
 
 const scriptAt = async (path: string) =>
-  (await lstatOrUndefined(path))?.isFile() === true ? await readFile(path, "utf8").catch(() => "") : "";
+  (await lstatOrUndefined(path))?.isFile() === true ? ((await readTextOrUndefined(path)) ?? "") : "";
 
 export const isCurrentShim = async (path: string, target: string) =>
   (await scriptAt(path)) === shimScript(target) && (await isExecutable(path));
@@ -112,7 +113,7 @@ export const installShim = async (
 
 export const removeShim = async (deps: CliDeps, steps: Steps) => {
   const path = await shimPath(deps);
-  const recorded = (await readFile(recordOf(deps), "utf8").catch(() => "")).trim();
+  const recorded = ((await readTextOrUndefined(recordOf(deps))) ?? "").trim();
   const ours = await isOurs(path);
 
   if (ours) {

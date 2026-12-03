@@ -1,4 +1,5 @@
-import { errorMessage, LauncherError, tildeForm } from "../../shared/index.ts";
+import { errorMessage } from "../../../helpers/index.ts";
+import { LauncherError, tildeForm } from "../../shared/index.ts";
 import type { VmPhase } from "../../vm/index.ts";
 import type { Steps } from "../core/steps.ts";
 import { elapsedOf } from "../prompt/style.ts";

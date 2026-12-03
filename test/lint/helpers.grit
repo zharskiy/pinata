@@ -1,0 +1,22 @@
+language js
+
+or {
+  `process.kill($pid, 0)` as $hit where {
+    register_diagnostic(span=$hit, message="Use isProcessAlive from helpers/index.ts. The boundary is deliberate: helpers/ owns this shape, rather than suppress this or edit biome.json.")
+  },
+  `$error instanceof Error ? $error.message : String($error)` as $hit where {
+    register_diagnostic(span=$hit, message="Use errorMessage from helpers/index.ts. The boundary is deliberate: helpers/ owns this shape, rather than suppress this or edit biome.json.")
+  },
+  `typeof $value === "object" && $value !== null && !Array.isArray($value)` as $hit where {
+    register_diagnostic(span=$hit, message="Use isPlainObject from helpers/index.ts. The boundary is deliberate: helpers/ owns this shape, rather than suppress this or edit biome.json.")
+  },
+  or {
+    `readFile($path, "utf8").catch(() => undefined)`,
+    `readFile($path, "utf8").catch(() => "")`
+  } as $hit where {
+    register_diagnostic(span=$hit, message="Use readTextOrUndefined from helpers/index.ts. The boundary is deliberate: helpers/ owns this shape, rather than suppress this or edit biome.json.")
+  },
+  `try { return JSON.parse($text); } catch { return undefined; }` as $hit where {
+    register_diagnostic(span=$hit, message="Use parseJsonOrUndefined from helpers/index.ts. The boundary is deliberate: helpers/ owns this shape, rather than suppress this or edit biome.json.")
+  }
+}

@@ -1,7 +1,8 @@
-import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { isPlainObject, readTextOrUndefined } from "../../helpers/index.ts";
 import { withFileLock } from "./file-lock.ts";
-import { isJsonObject, parseJsonObject, readJsonObject, writeJsonFile } from "./json-file.ts";
+import { parseJsonObject, readJsonObject, writeJsonFile } from "./json-file.ts";
 import { stateLayout } from "./state-layout.ts";
 
 export interface McpAuthEntry {
@@ -32,11 +33,11 @@ export const mcpAuthKey = (server: string, url: string) =>
 const textOf = (value: unknown) => (typeof value === "string" && value !== "" ? value : undefined);
 
 const entryOf = (value: unknown): McpAuthEntry | undefined => {
-  if (!isJsonObject(value)) {
+  if (!isPlainObject(value)) {
     return undefined;
   }
 
-  const tokens = isJsonObject(value.tokens) ? value.tokens : {};
+  const tokens = isPlainObject(value.tokens) ? value.tokens : {};
   const access = textOf(tokens.access_token);
   const refresh = textOf(tokens.refresh_token);
   const expiresAt = typeof value.tokensExpireAt === "number" ? value.tokensExpireAt : undefined;
@@ -53,7 +54,7 @@ export const readMcpAuthEntry = async (
   server: string,
   url: string,
 ): Promise<McpAuthEntry | undefined> => {
-  const text = await readFile(join(hostAgentDir, HOST_STORE), "utf8").catch(() => undefined);
+  const text = await readTextOrUndefined(join(hostAgentDir, HOST_STORE));
   const store = text === undefined ? undefined : parseJsonObject(text);
 
   return store === undefined
@@ -91,7 +92,7 @@ export const withMcpLoginDir = async <T>(stateDir: string, use: (cwd: string) =>
   }
 };
 
-const stateOf = (value: unknown): McpLoginState => (isJsonObject(value) ? (value as McpLoginState) : {});
+const stateOf = (value: unknown): McpLoginState => (isPlainObject(value) ? (value as McpLoginState) : {});
 
 export const readMcpLogins = async (stateDir: string): Promise<McpLogins> =>
   Object.fromEntries(

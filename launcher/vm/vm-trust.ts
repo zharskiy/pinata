@@ -1,5 +1,5 @@
-import { readFile } from "node:fs/promises";
-import { errorMessage, LauncherError, lastLine, type RunResult, sha256Hex } from "../shared/index.ts";
+import { errorMessage, readTextOrUndefined } from "../../helpers/index.ts";
+import { LauncherError, lastLine, type RunResult, sha256Hex } from "../shared/index.ts";
 import { type Colima, deferredWhileBusy, logHint } from "./profile.ts";
 import type { VmShareOptions } from "./types.ts";
 
@@ -143,7 +143,7 @@ export const createColimaTrust = (colima: Colima, shell: VmShell) => {
   };
 
   const ensureTrust = async (pemPath: string, options: VmShareOptions) => {
-    const certificates = certificatesIn(await readFile(pemPath, "utf8").catch(() => ""));
+    const certificates = certificatesIn((await readTextOrUndefined(pemPath)) ?? "");
     const hash = certificates.length === 0 ? "" : sha256Hex(certificates.join(""));
 
     if ((await takeMarker()) === hash) {

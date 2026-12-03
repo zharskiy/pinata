@@ -1,5 +1,5 @@
-import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { readTextOrUndefined } from "../../helpers/index.ts";
 import { isWithin, LauncherError, outermostPaths } from "../shared/index.ts";
 import { vmSharesOf } from "./colima-yaml.ts";
 import { type Colima, instanceOf, restartText } from "./profile.ts";
@@ -7,8 +7,6 @@ import type { VmCoverage, VmPath, VmShare } from "./types.ts";
 
 export const UNREADABLE =
   "the shares of the sandbox VM could not be read from colima's lima.yaml, so they were not changed";
-
-const readOptional = (path: string) => readFile(path, "utf8").catch(() => undefined);
 
 const covers = (shares: VmShare[], need: VmPath) =>
   shares.some(
@@ -43,7 +41,8 @@ export const assertDesiredCovers = (desired: VmShare[], needs: VmPath[]) => {
 export const createColimaShares = (colima: Colima) => {
   const { home, profile } = colima;
 
-  const limaYaml = () => readOptional(join(home, ".colima", "_lima", instanceOf(profile), "lima.yaml"));
+  const limaYaml = () =>
+    readTextOrUndefined(join(home, ".colima", "_lima", instanceOf(profile), "lima.yaml"));
 
   const readShares = async () => {
     const text = await limaYaml();

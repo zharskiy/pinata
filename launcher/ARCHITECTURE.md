@@ -19,7 +19,7 @@ Users read [README.md](README.md); keys are in [CONFIGURATION.md](CONFIGURATION.
 
 ## Blocks
 
-Each top-level folder is a block that others reach only through its `index.ts`; `bin/` reaches only `cli/main.ts`. A block imports blocks of lower rows and any `common/<name>/index.ts`, never a block of its own row:
+Each top-level folder is a block that others reach only through its `index.ts`; `bin/` reaches only `cli/main.ts`. A block imports blocks of lower rows any `common/<name>/index.ts` and `helpers/index.ts`, never a block of its own row:
 
 ```
 bin

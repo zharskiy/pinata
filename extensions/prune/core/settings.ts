@@ -1,6 +1,6 @@
 import { DAYS, DEFAULT_DAYS, SETTINGS_FILE } from "../../../common/session-prune/index.ts";
+import { errorMessage } from "../../../helpers/index.ts";
 import {
-  errorText,
   loadSettingsFiles,
   type SettingsLocation,
   type SettingsSchema,
@@ -24,6 +24,6 @@ export const saveDays = (location: SettingsLocation, days: number): string | und
     writeSettingsFile(location, "user", SETTINGS_FILE, `${JSON.stringify({ days }, null, 2)}\n`);
     return undefined;
   } catch (error) {
-    return `cannot save ${settingsPath(location, "user", SETTINGS_FILE)}: ${errorText(error)}`;
+    return `cannot save ${settingsPath(location, "user", SETTINGS_FILE)}: ${errorMessage(error)}`;
   }
 };

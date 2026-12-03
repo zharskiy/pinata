@@ -7,8 +7,8 @@ import {
   planImport,
   type Skipped,
 } from "../../../common/mcp-migrate/index.ts";
+import { errorMessage } from "../../../helpers/index.ts";
 import {
-  errorText,
   homeRelative,
   readText,
   type SettingsScope,
@@ -57,7 +57,7 @@ export const prepareImport = (migrator: Migrator, scope: SettingsScope, places: 
   try {
     text = readText(path);
   } catch (error) {
-    return { found, problem: `cannot read ${path}: ${errorText(error)}` };
+    return { found, problem: `cannot read ${path}: ${errorMessage(error)}` };
   }
 
   const plan = planImport(found.origins, { label: target, text }, places);
@@ -83,7 +83,7 @@ export const writeImport = (
 
     return undefined;
   } catch (error) {
-    return `cannot write ${pair.path}: ${errorText(error)}`;
+    return `cannot write ${pair.path}: ${errorMessage(error)}`;
   }
 };
 

@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { open, readFile, realpath, rename, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { errorMessage, lstatOrUndefined } from "../../shared/index.ts";
+import { errorMessage } from "../../../helpers/index.ts";
+import { lstatOrUndefined } from "../../shared/index.ts";
 import type { CliDeps } from "../core/deps.ts";
 import { type Steps, tilde } from "../core/steps.ts";
 

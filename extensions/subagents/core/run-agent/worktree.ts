@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
-import { ensureProjectSubdir, errorText } from "../../../../platform/shared/index.ts";
+import { errorMessage } from "../../../../helpers/index.ts";
+import { ensureProjectSubdir } from "../../../../platform/shared/index.ts";
 import type { Worktree, WorktreeCleanup } from "../model/agent-record.ts";
 
 type WorktreeResult = { ok: true; worktree: Worktree } | { ok: false; error: string };
@@ -30,7 +31,7 @@ const worktreesRoot = (cwd: string): { ok: true; root: string } | { ok: false; e
 
     return { ok: true, root };
   } catch (error) {
-    return { ok: false, error: errorText(error) };
+    return { ok: false, error: errorMessage(error) };
   }
 };
 

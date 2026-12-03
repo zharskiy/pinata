@@ -1,5 +1,6 @@
 import { Writable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
+import { errorMessage } from "../../helpers/index.ts";
 import {
   DEFAULT_PIDS,
   DEFAULT_READY_SECONDS,
@@ -16,7 +17,7 @@ import {
   roleOf,
   SERVICES_ALIAS,
 } from "../engine/index.ts";
-import { errorMessage, LauncherError, stableHash } from "../shared/index.ts";
+import { LauncherError, stableHash } from "../shared/index.ts";
 import { chownRoots, discardContainer } from "./lifecycle.ts";
 import { configVolumeName, podName, serviceContainerName } from "./names.ts";
 import { HANDOVER_CAPABILITIES } from "./spec.ts";

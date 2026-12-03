@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
-import { link, mkdir, open, readFile, rename, rm } from "node:fs/promises";
+import { link, mkdir, open, rename, rm } from "node:fs/promises";
 import { dirname } from "node:path";
-import { errorMessage, LauncherError } from "./errors.ts";
+import { errorMessage, readTextOrUndefined } from "../../helpers/index.ts";
+import { LauncherError } from "./errors.ts";
 
 interface AtomicWriteOptions {
   mode?: number;
@@ -50,7 +51,7 @@ export const writeFileAtomic = async (
 const HEX_PATTERN = (bytes: number) => new RegExp(`^[0-9a-f]{${bytes * 2}}$`);
 
 const readHexFile = async (path: string, pattern: RegExp) => {
-  const text = await readFile(path, "utf8").catch(() => "");
+  const text = (await readTextOrUndefined(path)) ?? "";
 
   return pattern.test(text) ? text : undefined;
 };

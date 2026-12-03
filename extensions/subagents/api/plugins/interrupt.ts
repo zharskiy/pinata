@@ -1,4 +1,5 @@
-import { counted, errorText } from "../../../../platform/shared/index.ts";
+import { errorMessage } from "../../../../helpers/index.ts";
+import { counted } from "../../../../platform/shared/index.ts";
 import { stoppableAgents } from "../../core/components/tree.ts";
 import { NAMESPACE } from "../../core/model/paths.ts";
 import type { Plugin } from "../../core/model/plugin.ts";
@@ -39,7 +40,7 @@ export const interruptPlugin: Plugin = {
       }
 
       confirmAndStop(ids).catch((error: unknown) => {
-        host.ui.notify(`${NAMESPACE}: cannot stop the agents: ${errorText(error)}`, "warning");
+        host.ui.notify(`${NAMESPACE}: cannot stop the agents: ${errorMessage(error)}`, "warning");
       });
 
       return true;

@@ -1,6 +1,7 @@
 import { statSync } from "node:fs";
+import { errorMessage } from "../../../../helpers/index.ts";
 import type { AgentRuntime, SessionRecord, TranscriptItem } from "../../../../platform/pi-adapter/index.ts";
-import { errorText, LIMIT_SEAM } from "../../../../platform/shared/index.ts";
+import { LIMIT_SEAM } from "../../../../platform/shared/index.ts";
 import { type AgentRecord, type AgentRegistry, chainLinks, chainTerminal } from "../model/agent-record.ts";
 
 export type ViewData = {
@@ -59,7 +60,7 @@ export const createAgentSource = ({ runtime, registry }: AgentSourceDeps) => {
 
         return session ? { session } : { error: "session file not written yet", waiting: true };
       } catch (error) {
-        return { error: `cannot read session: ${errorText(error)}` };
+        return { error: `cannot read session: ${errorMessage(error)}` };
       }
     };
 

@@ -1,4 +1,5 @@
-import { errorMessage, LauncherError } from "../shared/index.ts";
+import { errorMessage } from "../../helpers/index.ts";
+import { LauncherError } from "../shared/index.ts";
 import { type CliDeps, writeLine } from "./core/deps.ts";
 import { launch } from "./core/launch.ts";
 import { intercept } from "./intercept.ts";

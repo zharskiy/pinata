@@ -1,5 +1,5 @@
+import { errorMessage } from "../../../helpers/index.ts";
 import {
-  errorText,
   readText,
   type SettingsLocation,
   settingsPath,
@@ -27,6 +27,6 @@ export const saveSeen = (location: Location, id: string): string | undefined => 
     writeSettingsFile(location, "user", SETTINGS_FILE, `${JSON.stringify({ [SEEN_KEY]: id }, null, 2)}\n`);
     return undefined;
   } catch (error) {
-    return `cannot save ${settingsPath(location, "user", SETTINGS_FILE)}: ${errorText(error)}`;
+    return `cannot save ${settingsPath(location, "user", SETTINGS_FILE)}: ${errorMessage(error)}`;
   }
 };

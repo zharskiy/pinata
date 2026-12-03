@@ -1,0 +1,39 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { readTextIfExists, readTextOrUndefined } from "../index.ts";
+
+const state = { dir: "" };
+
+beforeEach(async () => {
+  state.dir = await mkdtemp(join(tmpdir(), "helpers-fs-"));
+});
+
+afterEach(async () => {
+  await rm(state.dir, { recursive: true, force: true });
+});
+
+describe("readTextOrUndefined", () => {
+  it("reads a file and gives undefined when it cannot be read for any reason", async () => {
+    const file = join(state.dir, "a.txt");
+
+    await writeFile(file, "é");
+
+    expect(await readTextOrUndefined(file)).toBe("é");
+    expect(await readTextOrUndefined(join(state.dir, "missing"))).toBeUndefined();
+    expect(await readTextOrUndefined(state.dir)).toBeUndefined();
+  });
+});
+
+describe("readTextIfExists", () => {
+  it("gives undefined only for a missing file and throws any other failure", async () => {
+    const file = join(state.dir, "a.txt");
+
+    await writeFile(file, "text");
+
+    expect(await readTextIfExists(file)).toBe("text");
+    expect(await readTextIfExists(join(state.dir, "missing"))).toBeUndefined();
+    await expect(readTextIfExists(state.dir)).rejects.toMatchObject({ code: "EISDIR" });
+  });
+});

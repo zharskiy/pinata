@@ -1,6 +1,7 @@
 import { join } from "node:path";
+import { isPlainObject } from "../../../helpers/index.ts";
 import { loadEffectiveConfig } from "../../config/index.ts";
-import { isJsonObject, LauncherError, readJsonObject } from "../../shared/index.ts";
+import { LauncherError, readJsonObject } from "../../shared/index.ts";
 import { type CliDeps, pathsOf } from "../core/deps.ts";
 import { refuseSandboxWritable, requireJobPi } from "../core/host-pi.ts";
 import { runQuietly, stepsOf } from "../core/steps.ts";
@@ -13,7 +14,7 @@ export const update = async (deps: CliDeps, packageDir: string) => {
 
   const raw = (await readJsonObject(pathsOf(deps).userConfigFile))?.update;
   const config =
-    isJsonObject(raw) && raw.command !== undefined
+    isPlainObject(raw) && raw.command !== undefined
       ? (await loadEffectiveConfig({ env: deps.env, home: deps.home })).config
       : undefined;
   const argv = config?.update.command;

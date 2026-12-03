@@ -16,8 +16,9 @@ An arrow points at what a layer may import, and always through the target's `ind
 - `platform/extension-manager/` imports the adapter and `shared`, never `ui-kit`.
 - In an extension, `core/` is logic and never imports its own `ui/` or `api/`; `ui/` is rendering; `api/` is the composition root; `index.ts` only re-exports from `api/`.
 - Extensions import each other only through `index.ts`. None does today: they talk over pi's event bus through capability contracts named `pi:<capability>` that no extension owns (`platform/shared/channels/host-channels.ts`), through formats in `platform/shared/`, and through the records the adapter keeps on `globalThis`, which let one extension's tool rows and renderers show in transcript panes another draws.
+- `helpers/` is the bottom layer: `node:*` and its own files only, product-free, and anything may import it through `helpers/index.ts`. `test/lint/helpers.grit` bans the raw shapes it replaces.
 - `common/<name>/` stands outside the chain: pi-free code shared by an extension and the launcher, reached only through its `index.ts`.
-- `launcher/` stands apart: `node:*`, its own files and `common/<name>/index.ts` only, and nothing imports it. `launcher/hostpi/*.mjs` runs as a separate Node process against the host pi.
+- `launcher/` stands apart: `node:*`, its own files, `common/<name>/index.ts` and `helpers/index.ts` only, and nothing imports it. `launcher/hostpi/*.mjs` runs as a separate Node process against the host pi.
 - `test/framework/` never imports an extension; `test/evals/` is imported by nothing. Shipped code never imports `test/` or a `tests/` folder.
 - No import cycles, no `export *`, no dead code (biome and knip).
 

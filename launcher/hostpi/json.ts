@@ -1,6 +1,7 @@
-import { isJsonObject, type JsonObject } from "../shared/index.ts";
+import { isPlainObject } from "../../helpers/index.ts";
+import type { JsonObject } from "../shared/index.ts";
 
-export const objectOr = (value: unknown): JsonObject => (isJsonObject(value) ? value : {});
+export const objectOr = (value: unknown): JsonObject => (isPlainObject(value) ? value : {});
 
 const escapeToken = (token: string) => token.replaceAll("~", "~0").replaceAll("/", "~1");
 

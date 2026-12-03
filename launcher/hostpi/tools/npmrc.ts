@@ -1,10 +1,11 @@
 import { join } from "node:path";
+import { readTextOrUndefined } from "../../../helpers/index.ts";
 import type { SecretRef } from "../../config/index.ts";
 import { hasUrlUserinfo, isSecretName, type NpmrcEntry, parseNpmrc } from "../../shared/index.ts";
 import { endpointOf } from "../endpoints.ts";
 import { mergeSections, noticeOnly, placeholderOf, rulesFor, type Section } from "../rules.ts";
 import type { ToolsInput } from "../types.ts";
-import { type Registry, readOptional, registriesOf, urlCredentialSection } from "./files.ts";
+import { type Registry, registriesOf, urlCredentialSection } from "./files.ts";
 
 const REGISTRY_CREDENTIAL = /^\/\/([^/]+)(\/.*)?:(_authToken|_auth|_password)$/;
 
@@ -165,7 +166,7 @@ const plainSection = (input: ToolsInput, entry: NpmrcEntry): Section<NpmrcEntry[
 export const deriveNpmrc = async (
   input: ToolsInput,
 ): Promise<Section<NpmrcEntry[] | undefined> & { registries: Registry[] }> => {
-  const text = await readOptional(join(input.home, ".npmrc"));
+  const text = await readTextOrUndefined(join(input.home, ".npmrc"));
 
   if (text === undefined) {
     return { ...noticeOnly(undefined), registries: [] };
