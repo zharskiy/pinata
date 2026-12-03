@@ -15,14 +15,15 @@ export const pruneExtension = (deps: PruneDeps) =>
 
 const LAUNCH_ID = /^[\w-]+$/;
 
-const usable = (value: string | undefined, valid: (text: string) => boolean) =>
-  value && valid(value) ? value : undefined;
-
 export const sandboxOf = (env: NodeJS.ProcessEnv): PruneDeps["sandbox"] =>
   env.PI_PRUNE_SIDE === "sandbox"
     ? {
-        sessionDir: usable(env.PI_CODING_AGENT_SESSION_DIR, isAbsolute),
-        launchId: usable(env.PI_PRUNE_LAUNCH, (id) => LAUNCH_ID.test(id)),
+        sessionDir:
+          env.PI_CODING_AGENT_SESSION_DIR && isAbsolute(env.PI_CODING_AGENT_SESSION_DIR)
+            ? env.PI_CODING_AGENT_SESSION_DIR
+            : undefined,
+        launchId:
+          env.PI_PRUNE_LAUNCH && LAUNCH_ID.test(env.PI_PRUNE_LAUNCH) ? env.PI_PRUNE_LAUNCH : undefined,
       }
     : undefined;
 
