@@ -302,7 +302,7 @@ describe("sharedRootOf", () => {
     ["/System", "/System", "overlaps /System"],
     ["a folder in /Library", "/Library/LaunchDaemons", "overlaps /Library"],
     ["/bin", "/bin", `overlaps ${realpathSync("/bin")}`],
-    ["a folder in /sbin", "/sbin/x", "overlaps /sbin"],
+    ["a folder in /sbin", "/sbin/x", `overlaps ${realpathSync("/sbin")}`],
     ["/private", "/private", ""],
     ["/var", "/var", ""],
     ["/", "/", "is the home dir or holds it"],
