@@ -2,7 +2,7 @@
 
 Pinata is the host side that runs pi in one container per launch on a Colima VM and keeps credentials and network access on the host. It ships two commands: `pi` (a launch, or a host job for the commands it intercepts) and `pinata` (install, update, uninstall and the sandbox commands). Both start in `cli/main.ts`, which picks `cli/pinata/run.ts` or `cli/run.ts` by the name it was started under.
 
-Users read [README.md](README.md); keys are in [CONFIGURATION.md](CONFIGURATION.md), threats and accepted risks in [THREAT-MODEL.md](THREAT-MODEL.md). The folder import graph is fixed and asserted edge for edge by `test/architecture.test.ts`; each folder exposes only its `index.ts`.
+Users read [README.md](README.md); keys are in [CONFIGURATION.md](CONFIGURATION.md), threats and accepted risks in [THREAT-MODEL.md](THREAT-MODEL.md).
 
 ## How it fits
 
@@ -17,20 +17,44 @@ Users read [README.md](README.md); keys are in [CONFIGURATION.md](CONFIGURATION.
 9. `container/run-pi.ts` runs pi through exec with the clipboard bridges and the file cache watch.
 10. The end prints blocked hosts, writes back, removes the container and runs the sweep.
 
-## Folder map
+## Blocks
 
-| Folder | Job |
+Each top-level folder is a block that others reach only through its `index.ts`; `bin/` reaches only `cli/main.ts`. A block imports blocks of lower rows and any `common/<name>/index.ts`, never a block of its own row:
+
+```
+cli
+image   container   provision   proxy
+workspace   hostpi
+config   grants   launches   vm   engine
+shared
+```
+
+`vm/` and `engine/` never meet: `vm/` hands over the socket, host alias and hints, and `cli/core/backend.ts` joins the two.
+
+| Block | Code goes here when it decides | Owns alone | Knows nothing of |
+| --- | --- | --- | --- |
+| `shared/` | what any block may need and no block's domain holds | errors, paths and the state layout, file locks, atomic writes, JSON, INI, npmrc and Maven files, hashing, liveness, the pi variables pinata sets | any other block |
+| `config/` | what the user may set and what may flow back from the sandbox; it decides, never acts | loading, validating and defaulting the user config, including the `vm.*` keys; the write-back table: a security allowlist, and the only place naming extension files and keys | Colima, the engine, launches |
+| `grants/` | which hosts a repository may reach | the grant store | launches |
+| `launches/` | which launches are live | the launch registry and its lock | grants |
+| `vm/` | anything Colima or Lima | the VM's start, shares, size, trust store and file cache, the profile, every Colima command and sentence (`VM_TOOL`, `VM_SHARE_RULES`, `VM_TEXT`) | the engine API |
+| `engine/` | a Docker Engine API call over a socket it is handed | the engine client, containers, exec, images, networks, volumes, the relay, labels, the install's object names | Colima |
+| `workspace/` | which host paths enter the sandbox | launch folder discovery, `workspaceRoot`, the sandbox-writable roots, the mount guard | the engine; of `vm/` it uses only the share rules |
+| `hostpi/` | how host pi files and host tools become placeholders and rules | finding the managed or npm host pi, the derivers | `vm/`, the engine |
+| `image/` | the sandbox image | the Dockerfile and its context, build, image trust and prune | `vm/` |
+| `container/` | one agent container and the pi run in it | spec, volumes, seeding, services, clipboard bridges, the pi exec | `vm/` |
+| `provision/` | that the render dir and the agent volume match the host | render, volume sync, write-back, package pinning and install | `vm/` |
+| `proxy/` | the egress proxy daemon | policy, TLS interception, secret sources, host MCP routes and sign-in, idle stop | `vm/`, the engine |
+| `cli/prompt/` | a terminal widget or text form | prompts, line editing, terminal style | the rest of `cli/` |
+| `cli/core/` | a launch step, or an operation two commands share | the launch pipeline, locks with their waiting lines, the sweep, the ground teardown, the composer `backend.ts` | any command, `setup/`, `pinata/` |
+| `cli/` surface | a command a user types: entry files and host jobs, `commands/` (sandbox commands), `setup/` (`pinata init`), `pinata/` (install, update, uninstall) | parsing and output of each command | - |
+
+| Rule | Checked by |
 | --- | --- |
-| `cli/` | the pipeline, locks with their waiting lines, sweep, host jobs, host pi lookup |
-| `cli/pinata/` | `pinata install`, `update`, `uninstall` and their host edits |
-| `cli/commands/` | the sandbox commands: `init`, `status`, `list`, `doctor`, `config`, `egress`, `restart`, `stop` |
-| `cli/setup/`, `cli/prompt/` | `pinata init`: pure plan and apply core, and the terminal prompts |
-| `workspace/` | launch folder discovery, the mount guard, `workspaceRoot`, sandbox-writable roots |
-| `vm/` | the only code that knows Colima; it hands the engine its socket, host alias and hints, and the cli and `workspace/` the tool's commands and Colima-worded text; `cli/core/backend.ts` joins vm and engine |
-| `engine/` | the Docker Engine API over a socket it is handed; knows no Colima |
-| `hostpi/` | pure derivation of host pi files and host tools into placeholders and rules |
-| `provision/` | the render dir, the volume sync, write-back, package pinning and install |
-| `grants/`, `launches/`, `shared/` | grants; the launch registry; leaf helpers every folder uses |
+| Each block and each `cli/` node imports exactly the edges `LAUNCHER_GRAPH` and `CLI_GRAPH` list; an edge the rows above forbid is not added there | `test/architecture.test.ts` |
+| Only `vm/` holds Colima knowledge; the rest prints what `vm/` exports | `test/architecture.test.ts` |
+| The sandbox variables and the seen-changelog file and key are defined once, in `common/sandbox-contract/`, for the launcher and the extensions | `test/architecture.test.ts` |
+| Extension names appear in launcher code only in `config/write-back-table.ts`, whose files and keys match each extension's settings | `test/architecture.test.ts`, `test/write-back.test.ts` |
 
 ## Non-obvious files
 
