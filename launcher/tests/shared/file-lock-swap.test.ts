@@ -11,20 +11,23 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 
   return {
     ...actual,
-    rename: async (from: string, to: string) => {
-      if (from !== swap.path || !to.includes(".stale.")) {
-        return actual.rename(from, to);
+    rename: async (...args: Parameters<typeof actual.rename>) => {
+      const [from, to] = args;
+      const lock = swap.path;
+
+      if (typeof from !== "string" || typeof to !== "string" || from !== lock || !to.includes(".stale.")) {
+        return actual.rename(...args);
       }
 
       swap.path = "";
 
-      await actual.rm(from);
+      await actual.rm(lock);
 
-      await actual.mkdir(from);
+      await actual.mkdir(lock);
 
-      await actual.rename(from, to);
+      await actual.rename(lock, to);
 
-      await actual.writeFile(from, "");
+      await actual.writeFile(lock, "");
     },
   };
 });
