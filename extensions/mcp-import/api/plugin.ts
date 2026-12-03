@@ -1,7 +1,8 @@
 import { homedir } from "node:os";
 import { MIGRATORS, type Migrator } from "../../../common/mcp-migrate/index.ts";
+import { pinataSandbox } from "../../../common/sandbox-contract/index.ts";
 import type { Host } from "../../../platform/pi-adapter/index.ts";
-import { type Plugin, pinataSandbox, type SettingsScope } from "../../../platform/shared/index.ts";
+import type { Plugin, SettingsScope } from "../../../platform/shared/index.ts";
 import { completeArgs, type ImportArgs, MISSING_SOURCE, parseArgs, USAGE } from "../core/args.ts";
 import { type Pair, prepareImport, selectedPlan, surveyImports, writeImport } from "../core/import-flow.ts";
 import { pickImport } from "../ui/pick.ts";

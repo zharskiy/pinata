@@ -10,9 +10,9 @@ import {
 } from "node:fs";
 import { basename, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import type { PinataSandbox } from "../../../common/sandbox-contract/index.ts";
 import { SETTINGS_FILE } from "../../../common/session-prune/index.ts";
 import type { KeyPress } from "../../../platform/pi-adapter/index.ts";
-import type { PinataSandbox } from "../../../platform/shared/index.ts";
 import {
   char,
   createFakeAgentRuntime,

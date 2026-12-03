@@ -30,6 +30,7 @@ Platform and shared code:
 - [platform/ui-kit/](platform/ui-kit/): theme-aware components: rows, hints, lists, scroll windows, forms and tabs.
 - [platform/extension-manager/](platform/extension-manager/): `createManagedExtension`, plugins, the bus and settings loading.
 - [common/mcp-migrate/](common/mcp-migrate/): reads MCP servers from Claude Code, Cursor and Codex and merges them into a `mcp.json`, for `/mcp-import` and `pinata install`.
+- [common/sandbox-contract/](common/sandbox-contract/): the variables and the seen-changelog key pinata sets and the sandbox reads; `pinataSandbox` is their one reader, and callers take its result as a dependency.
 - [common/session-prune/](common/session-prune/): the sweep of old sessions, agent runs and handoff folders, for `/prune` and pinata's daily host prune.
 
 Extensions, each a folder under `extensions/` listed in `package.json` `pi.extensions`:

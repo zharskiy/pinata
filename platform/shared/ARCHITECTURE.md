@@ -12,7 +12,6 @@ Pi-free, theme-free, host-free helpers that more than one extension, or an exten
 - Formats that two extensions share live here because extensions never import each other's internals: the handoff document, prompt, tool and seam label. `common/session-prune/` keeps its own copy of the handoff layout, since `common/` may not import `platform/`; `test/session-prune.test.ts` pins the two copies equal.
 - `writeHandoffFile` recreates the folder and writes once more when the folder vanished between the two steps, because a session sweep may clear an empty handoff folder from another process.
 - `formatDuration` and `formatPercent` return `""`, and `formatCost` returns `undefined`, for a value that is not a finite number, and every caller then leaves out that figure with its label, brackets or separator, so a missing figure never prints as `NaN` or a stray label.
-- `pinataSandbox` is the one reader of pinata's environment variables; its callers take its result as a dependency so their tests pass their own.
 
 ## Channels
 

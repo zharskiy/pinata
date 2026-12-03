@@ -53,7 +53,6 @@ export {
 } from "./handoff/handoff-prompt.ts";
 export { LIMIT_SEAM, seamLabel } from "./handoff/handoff-seam.ts";
 export { type HandoffTarget, handoffTool } from "./handoff/handoff-tool.ts";
-export { type PinataSandbox, pinataSandbox } from "./pinata-sandbox.ts";
 export type { Bus, Disable, EventMap, ExtensionPaths, Plugin, Services } from "./plugin/plugin-contract.ts";
 export {
   type FileScope,

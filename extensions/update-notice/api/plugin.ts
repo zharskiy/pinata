@@ -1,14 +1,9 @@
+import { SESSION_NOTICE_VARIABLE, type SessionNotice } from "../../../common/sandbox-contract/index.ts";
 import type { Host } from "../../../platform/pi-adapter/index.ts";
 import type { Plugin } from "../../../platform/shared/index.ts";
 import { readSeen, saveSeen } from "../core/settings.ts";
 
 export const NAMESPACE = "pi-update-notice";
-
-interface SessionNotice {
-  status: string;
-  message?: string;
-  changelog?: { id: string; markdown: string; title?: string };
-}
 
 const TITLES: Record<string, string> = { available: "Update Available", required: "Update Required" };
 
@@ -24,7 +19,7 @@ const noticeOf = (text: string | undefined) => {
 
 export const createUpdateNotice = (host: Host) => {
   host.onSessionStart((info) => {
-    const notice = noticeOf(process.env.PINATA_SESSION_NOTICE);
+    const notice = noticeOf(process.env[SESSION_NOTICE_VARIABLE]);
 
     if (info.mode !== "tui" || notice === undefined) {
       return;

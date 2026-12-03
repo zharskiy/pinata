@@ -1,6 +1,6 @@
 # update-notice architecture
 
-Shows the answer of the company's update check that pinata hands over in `PINATA_SESSION_NOTICE`. `index.ts` re-exports `api/extension.ts`; everything happens in one session-start handler in `api/plugin.ts`, and the seen changelog id lives in `core/settings.ts`. The adapter draws the blocks.
+Shows the answer of the company's update check that pinata hands over in `PINATA_SESSION_NOTICE`; the variable, the notice shape and the seen-id file and key come from the sandbox contract in `common/sandbox-contract/`. `index.ts` re-exports `api/extension.ts`; everything happens in one session-start handler in `api/plugin.ts`, and the seen changelog id lives in `core/settings.ts`. The adapter draws the blocks.
 
 ## Invariants
 

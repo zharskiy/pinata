@@ -1,4 +1,4 @@
-import { pinataSandbox } from "../../../platform/shared/index.ts";
+import { pinataSandbox } from "../../../common/sandbox-contract/index.ts";
 import type { Plugin } from "../core/model/plugin.ts";
 import { agentDefinitionsPlugin } from "./plugins/agent-definitions.ts";
 import { agentPanelPlugin } from "./plugins/agent-panel.ts";
