@@ -1,4 +1,4 @@
-import type { ToolSpec } from "../../../../platform/pi-adapter/index.ts";
+import type { AnyToolSpec, ToolSpec } from "../../../../platform/pi-adapter/index.ts";
 import {
   type AgentInternals,
   type AgentRegistry,
@@ -278,7 +278,7 @@ const skippedOutcome = (id: string, reason: string): StopOutcome => ({
   skipped: { id, reason },
 });
 
-export const stopAgentTool = (
+const stopAgentTool = (
   deps: Pick<ToolDeps, "runner" | "registry" | "rows">,
   callerId: string = MAIN_CALLER,
 ): ToolSpec<StopAgentParams, StopAgentDetails> => ({
@@ -328,3 +328,13 @@ export const stopAgentTool = (
   renderCall: () => "",
   renderResult: (result, state, theme) => deps.rows.stopAgent(result, state, theme),
 });
+
+export const agentTools = (
+  deps: ToolDeps,
+  description: string,
+  callerId: string = MAIN_CALLER,
+): AnyToolSpec[] => [
+  runAgentTool(deps, description, callerId),
+  messageAgentTool(deps, callerId),
+  stopAgentTool(deps, callerId),
+];

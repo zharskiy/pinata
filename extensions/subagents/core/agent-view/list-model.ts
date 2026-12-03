@@ -1,21 +1,19 @@
 import { DOT } from "../../../../platform/shared/index.ts";
 import { isTerminal, type TreeRow, treeOrder, withLinks } from "../components/tree.ts";
-import { type AgentRecord, isClosed, MAIN_CALLER } from "../model/agent-record.ts";
+import { type AgentRecord, callerLink, isClosed } from "../model/agent-record.ts";
 
 type ById = ReadonlyMap<string, AgentRecord>;
 
 type ListSection = { title: string; rows: TreeRow[] };
 
-type Lookup = (record: AgentRecord) => AgentRecord;
+type Lookup<T> = (record: AgentRecord) => T;
 
-const memoised = (compute: (record: AgentRecord, self: Lookup) => AgentRecord): Lookup => {
-  const memo = new Map<string, AgentRecord>();
+const memoised = <T>(compute: (record: AgentRecord, self: Lookup<T>) => T): Lookup<T> => {
+  const memo = new Map<string, T>();
 
-  const self: Lookup = (record) => {
-    const known = memo.get(record.id);
-
-    if (known) {
-      return known;
+  const self: Lookup<T> = (record) => {
+    if (memo.has(record.id)) {
+      return memo.get(record.id) as T;
     }
 
     const found = compute(record, self);
@@ -34,24 +32,7 @@ const forestOf = (records: AgentRecord[]) => {
   const byId: ById = indexOf(records);
   const terminals = records.filter((record) => isTerminal(record, byId));
 
-  const firstLink = memoised((record, self) => {
-    const predecessor = record.predecessorId ? byId.get(record.predecessorId) : undefined;
-
-    return predecessor ? self(predecessor) : record;
-  });
-
-  const lastLink = memoised((record, self) => {
-    const successor = record.successorId ? byId.get(record.successorId) : undefined;
-
-    return successor ? self(successor) : record;
-  });
-
-  const callerOf = (record: AgentRecord): AgentRecord | undefined => {
-    const callerId = firstLink(record).callerId;
-    const caller = callerId === MAIN_CALLER ? undefined : byId.get(callerId);
-
-    return caller ? lastLink(caller) : undefined;
-  };
+  const callerOf = memoised((record) => callerLink(byId, record));
 
   const isListRoot = (record: AgentRecord): boolean => {
     const caller = callerOf(record);
@@ -59,7 +40,7 @@ const forestOf = (records: AgentRecord[]) => {
     return !caller || (!isClosed(record.state) && isClosed(caller.state));
   };
 
-  const rootOf = memoised((record, self) => {
+  const rootOf = memoised<AgentRecord>((record, self) => {
     const caller = callerOf(record);
 
     return !caller || isListRoot(record) ? record : self(caller);

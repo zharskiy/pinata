@@ -1,4 +1,4 @@
-import { type AgentRecord, chainLinks, chainTerminal, isClosed } from "../model/agent-record.ts";
+import { type AgentRecord, callerLink, chainLinks, chainStart, isClosed } from "../model/agent-record.ts";
 
 export type TreeRow = {
   record: AgentRecord;
@@ -55,17 +55,8 @@ export const carrySelection = (
 export const treeOrder = (records: AgentRecord[], roots?: (record: AgentRecord) => boolean): TreeRow[] => {
   const byId = new Map(records.map((record) => [record.id, record]));
 
-  const firstLinkOf = (record: AgentRecord): AgentRecord => chainLinks(byId, record)[0];
-
-  const parentOf = (terminal: AgentRecord) => {
-    if (roots?.(terminal)) {
-      return undefined;
-    }
-
-    const caller = byId.get(firstLinkOf(terminal).callerId);
-
-    return caller ? chainTerminal(byId, caller).id : undefined;
-  };
+  const parentOf = (terminal: AgentRecord) =>
+    roots?.(terminal) ? undefined : callerLink(byId, terminal)?.id;
 
   const terminals = records.filter((record) => isTerminal(record, byId));
   const children = new Map<string | undefined, AgentRecord[]>();
@@ -79,7 +70,7 @@ export const treeOrder = (records: AgentRecord[], roots?: (record: AgentRecord) 
   });
 
   children.forEach((siblings) => {
-    siblings.sort((a, b) => firstLinkOf(a).createdAt - firstLinkOf(b).createdAt);
+    siblings.sort((a, b) => chainStart(byId, a).createdAt - chainStart(byId, b).createdAt);
   });
 
   const rows: TreeRow[] = [];

@@ -28,14 +28,9 @@ import { handoffService } from "../../core/model/handoff.ts";
 import { NAMESPACE, readPrompt } from "../../core/model/paths.ts";
 import type { Plugin } from "../../core/model/plugin.ts";
 import { createBackgroundWork } from "../../core/run-agent/background-work.ts";
-import { heldText, wakeMessage } from "../../core/run-agent/outbox.ts";
+import { createOutbox, heldText, wakeMessage } from "../../core/run-agent/outbox.ts";
 import { createRunner } from "../../core/run-agent/runner.ts";
-import {
-  describeRunAgent,
-  messageAgentTool,
-  runAgentTool,
-  stopAgentTool,
-} from "../../core/run-agent/tools.ts";
+import { agentTools, describeRunAgent } from "../../core/run-agent/tools.ts";
 import { pendingRows } from "../../ui/run-agent/pending-rows.ts";
 
 export const runAgentPlugin: Plugin = {
@@ -45,7 +40,6 @@ export const runAgentPlugin: Plugin = {
     const registry = services.require("registry");
     const definitions = services.require("definitions");
 
-    const waking: string[] = [];
     const work = createBackgroundWork((count) => {
       host.publish(BACKGROUND_WORK_CHANNEL, { source: NAMESPACE, count });
     });
@@ -56,39 +50,22 @@ export const runAgentPlugin: Plugin = {
     };
 
     let handoffPending = false;
+    let deliverHeld = () => {};
 
-    const hold = () => {
-      host.publish(HELD_RESULTS_CHANNEL, { source: NAMESPACE, text: heldText(waking) });
-    };
-
-    const wake = () => {
-      if (handoffPending) {
-        hold();
-        return;
-      }
-
-      const texts = waking.splice(0);
-
-      if (texts.length > 0) {
+    const outbox = createOutbox({
+      isBusy: () => handoffPending,
+      deliver: (texts) => {
         host.sendHiddenMessage(wakeMessage(texts));
         work.sent();
-      }
-    };
-
-    const outbox = {
-      post: (text: string) => {
-        waking.push(text);
-
-        if (handoffPending) {
-          hold();
-          return;
-        }
-
-        if (waking.length === 1) {
-          queueMicrotask(wake);
-        }
       },
-    };
+      onIdle: (handler) => {
+        deliverHeld = handler;
+      },
+      onHeld: (texts) => {
+        host.publish(HELD_RESULTS_CHANNEL, { source: NAMESPACE, text: heldText(texts) });
+      },
+      coalesce: true,
+    });
 
     const offPending = host.subscribe(HANDOFF_PENDING_CHANNEL, (data) => {
       const pending = parseHandoffPending(data)?.pending;
@@ -100,11 +77,18 @@ export const runAgentPlugin: Plugin = {
       handoffPending = pending;
 
       if (!pending) {
-        wake();
+        deliverHeld();
       }
     });
 
     const guide = readPrompt(paths.root, "delegating.md");
+
+    const describe = (allowed: AgentDefinition[], callerDepth: number, childCap?: number) =>
+      describeRunAgent(
+        allowed,
+        { callerDepth, maxDepth: settings.maxDepth, maxConcurrent: settings.maxConcurrent, childCap },
+        guide,
+      );
 
     const childTools = (record: AgentRecord): AnyToolSpec[] => {
       const own = definitions.get(record.agent);
@@ -130,25 +114,10 @@ export const runAgentPlugin: Plugin = {
         return extra;
       }
 
-      const description = describeRunAgent(
-        allowed,
-        {
-          callerDepth: record.depth,
-          maxDepth: settings.maxDepth,
-          maxConcurrent: settings.maxConcurrent,
-          childCap: settings.maxChildrenPerAgent,
-        },
-        guide,
-      );
-
+      const description = describe(allowed, record.depth, settings.maxChildrenPerAgent);
       const childDeps = { runner, registry, rows: pendingRows({ registry, hints }) };
 
-      const tools: AnyToolSpec[] = [
-        ...extra,
-        runAgentTool(childDeps, description, record.id),
-        messageAgentTool(childDeps, record.id),
-        stopAgentTool(childDeps, record.id),
-      ];
+      const tools: AnyToolSpec[] = [...extra, ...agentTools(childDeps, description, record.id)];
 
       if (services.has("agentStatus")) {
         tools.push(services.require("agentStatus").toolFor(record.id));
@@ -224,16 +193,8 @@ export const runAgentPlugin: Plugin = {
 
     let registeredDescription: string | undefined;
 
-    const registerRunAgent = () => {
-      const description = describeRunAgent(
-        definitions.list(),
-        {
-          callerDepth: 1,
-          maxDepth: settings.maxDepth,
-          maxConcurrent: settings.maxConcurrent,
-        },
-        guide,
-      );
+    const registerAgentTools = () => {
+      const description = describe(definitions.list(), 1);
 
       if (description === registeredDescription) {
         return;
@@ -241,17 +202,17 @@ export const runAgentPlugin: Plugin = {
 
       registeredDescription = description;
 
-      host.registerTool(runAgentTool(toolDeps, description));
+      agentTools(toolDeps, description).forEach((tool) => {
+        host.registerTool(tool);
+      });
     };
 
     const mainPrompt = readPrompt(paths.root, "main-session.md");
     const statusPrompt = readPrompt(paths.root, "main-session-agent-status.md");
 
-    registerRunAgent();
-    host.registerTool(messageAgentTool(toolDeps));
-    host.registerTool(stopAgentTool(toolDeps));
+    registerAgentTools();
     host.onSessionStart(() => {
-      registerRunAgent();
+      registerAgentTools();
 
       const status = services.has("agentStatus") ? statusPrompt : undefined;
 
@@ -261,7 +222,7 @@ export const runAgentPlugin: Plugin = {
     });
 
     host.onSessionShutdown(async (reason) => {
-      waking.length = 0;
+      outbox.clear();
       await runner.shutdown(`session ${reason}`);
     });
 

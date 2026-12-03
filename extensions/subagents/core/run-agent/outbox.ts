@@ -5,6 +5,8 @@ type CallerChannel = {
   isBusy(): boolean;
   deliver(texts: string[]): void;
   onIdle(handler: () => void): void;
+  onHeld?(texts: string[]): void;
+  coalesce?: boolean;
 };
 
 export type Outbox = {
@@ -34,14 +36,33 @@ export const createOutbox = (channel: CallerChannel): Outbox => {
     }
   };
 
+  const release = () => {
+    if (channel.isBusy()) {
+      channel.onHeld?.(held);
+      return;
+    }
+
+    flush();
+  };
+
   channel.onIdle(flush);
 
   return {
     post: (text) => {
       held.push(text);
 
-      if (!channel.isBusy()) {
+      if (channel.isBusy()) {
+        channel.onHeld?.(held);
+        return;
+      }
+
+      if (!channel.coalesce) {
         flush();
+        return;
+      }
+
+      if (held.length === 1) {
+        queueMicrotask(release);
       }
     },
     pending: () => held.length,

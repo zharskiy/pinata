@@ -2,6 +2,7 @@ import type { EditorKeyHandler, KeyPress } from "../../../../platform/pi-adapter
 import { type PanelState, panelView, reconcile, selectedIndex } from "../../core/agent-panel/panel-state.ts";
 import type { TreeRow } from "../../core/components/tree.ts";
 import { isClosed } from "../../core/model/agent-record.ts";
+import { stepCursor } from "../components/cursor.ts";
 
 export type PanelActions = {
   rows(): TreeRow[];
@@ -22,13 +23,13 @@ const deselect = (actions: PanelActions) => {
   actions.refresh();
 };
 
-const move = ({ actions, rows, index }: Press, step: 1 | -1): Outcome => {
-  if (step < 0 && index === 0) {
+const move = ({ actions, rows, index }: Press, key: "up" | "down"): Outcome => {
+  if (key === "up" && index === 0) {
     deselect(actions);
     return "consumed";
   }
 
-  actions.state.selectedId = rows[Math.min(index + step, rows.length - 1)].record.id;
+  actions.state.selectedId = rows[stepCursor(key, index, rows.length)].record.id;
   actions.refresh();
 
   return "consumed";
@@ -73,8 +74,8 @@ const stopOrClear = ({ actions, rows, index }: Press): Outcome => {
 };
 
 const names: Partial<Record<KeyPress["name"], (press: Press) => Outcome>> = {
-  down: (press) => move(press, 1),
-  up: (press) => move(press, -1),
+  down: (press) => move(press, "down"),
+  up: (press) => move(press, "up"),
   enter: ({ actions, rows, index }) => {
     deselect(actions);
     actions.view(rows[index].record.id);
