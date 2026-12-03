@@ -1,4 +1,4 @@
-import { isPlainObject, isStringArray } from "../../helpers/index.ts";
+import { isPlainObject, isStringArray, parsedUrl } from "../../helpers/index.ts";
 import type { Server } from "./migrator.ts";
 
 const PI_TYPES = ["stdio", "http", "streamable-http"];
@@ -13,17 +13,17 @@ export const isStringRecord = (value: unknown): value is Record<string, string> 
 const LOOPBACK_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
 
 const isLoopbackUrl = (url: unknown) => {
-  if (typeof url !== "string" || !URL.canParse(url)) {
+  const parsed = parsedUrl(url);
+
+  if (parsed === undefined) {
     return false;
   }
 
-  const { protocol, hostname } = new URL(url);
-
-  return ["http:", "https:"].includes(protocol) && LOOPBACK_HOSTS.includes(hostname);
+  return ["http:", "https:"].includes(parsed.protocol) && LOOPBACK_HOSTS.includes(parsed.hostname);
 };
 
 const lastSegment = (url: string) =>
-  URL.canParse(url) ? new URL(url).pathname.replace(/\/+$/, "").split("/").at(-1)?.toLowerCase() : undefined;
+  parsedUrl(url)?.pathname.replace(/\/+$/, "").split("/").at(-1)?.toLowerCase();
 
 export const isLoopbackSse = (url: unknown): url is string =>
   isLoopbackUrl(url) && lastSegment(url as string) === "sse";
