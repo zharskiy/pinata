@@ -35,6 +35,7 @@ export {
   BUILT_IN_WRITE_BACK,
   HOST_ONLY_SETTINGS,
   MAX_WRITE_BACK_CHARS,
+  NEVER_WRITTEN_KEYS,
   SETTINGS_FILE_NAME,
   withinCeiling,
   writeBackFileProblem,

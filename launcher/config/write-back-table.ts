@@ -34,7 +34,7 @@ export const HOST_ONLY_SETTINGS = [
   "sessionDir",
 ];
 
-const NEVER_WRITTEN_KEYS: Readonly<Record<string, readonly string[]>> = {
+export const NEVER_WRITTEN_KEYS: Readonly<Record<string, readonly string[]>> = {
   [SETTINGS_FILE_NAME]: [
     ...HOST_ONLY_SETTINGS,
     "packages",
