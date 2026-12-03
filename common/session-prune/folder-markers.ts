@@ -1,6 +1,7 @@
 import { closeSync, constants, lstatSync, mkdirSync, openSync, rmSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
+import { hasErrorCode } from "../../helpers/index.ts";
 import { pooled } from "./pool.ts";
 import { unlinked } from "./real-dirs.ts";
 
@@ -32,7 +33,7 @@ const ownDir = (dir: string) => {
   try {
     mkdirSync(dir);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "EEXIST") {
+    if (!hasErrorCode(error, "EEXIST")) {
       throw error;
     }
   }
@@ -60,7 +61,7 @@ export const writeFolderMarker = (path: string) => {
 
     return true;
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EEXIST" && isRegularFile(path);
+    return hasErrorCode(error, "EEXIST") && isRegularFile(path);
   }
 };
 
@@ -75,7 +76,7 @@ const listSide = async (dir: string) => {
   try {
     return unlinked(dir) ? await readdir(dir, { withFileTypes: true }) : undefined;
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "ENOENT" ? [] : undefined;
+    return hasErrorCode(error, "ENOENT") ? [] : undefined;
   }
 };
 

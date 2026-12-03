@@ -1,6 +1,6 @@
 import { readFile, realpath, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { errorMessage } from "../../helpers/index.ts";
+import { errorMessage, hasErrorCode } from "../../helpers/index.ts";
 import { BUILT_IN_EXTENSION_FILES, SETTINGS_FILE_NAME } from "../config/index.ts";
 import type { JsonObject } from "../hostpi/index.ts";
 import {
@@ -63,8 +63,6 @@ const PRIVATE_FILE_MODE = 0o600;
 
 const PERMISSION_BITS = 0o777;
 
-const isMissing = (error: unknown) => (error as NodeJS.ErrnoException).code === "ENOENT";
-
 const readHostFile = async (hostAgentDir: string, name: string): Promise<HostFile> => {
   const linked = join(hostAgentDir, name);
   const path = await realpath(linked).catch(() => linked);
@@ -74,7 +72,7 @@ const readHostFile = async (hostAgentDir: string, name: string): Promise<HostFil
 
     return { path, exists: true, value: parseJsonObject(text), mode: info.mode & PERMISSION_BITS };
   } catch (error) {
-    if (isMissing(error)) {
+    if (hasErrorCode(error, "ENOENT")) {
       return { path, exists: false, value: {} };
     }
 

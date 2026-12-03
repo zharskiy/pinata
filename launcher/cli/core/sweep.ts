@@ -1,7 +1,7 @@
 import { stat } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { clearLaunchMarkers } from "../../../common/session-prune/index.ts";
-import { errorMessage } from "../../../helpers/index.ts";
+import { errorMessage, hasErrorCode } from "../../../helpers/index.ts";
 import { discardContainer, listLauncherContainers } from "../../container/index.ts";
 import { type ContainerSummary, isSession, LABELS, roleOf } from "../../engine/index.ts";
 import { collectImages, removeBuildLeftovers } from "../../image/index.ts";
@@ -31,7 +31,7 @@ type Presence = "present" | "missing" | "unknown";
 const presenceOf = (path: string): Promise<Presence> =>
   stat(path).then(
     () => "present",
-    (error: unknown) => ((error as NodeJS.ErrnoException).code === "ENOENT" ? "missing" : "unknown"),
+    (error: unknown) => (hasErrorCode(error, "ENOENT") ? "missing" : "unknown"),
   );
 
 const rootState = async (record: RepoRecord | undefined) => {
