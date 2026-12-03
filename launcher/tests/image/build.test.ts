@@ -6,6 +6,7 @@ import { type BuildOptions, installIdOf } from "../../engine/index.ts";
 import { buildSandboxImage, sandboxInputs } from "../../image/build.ts";
 import { LauncherError } from "../../shared/index.ts";
 import { createFakeBackend } from "../support/fake-backend.ts";
+import { rejectionOf } from "../support/rejection.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
 import { tempDir, writeText } from "../support/temp-dir.ts";
 
@@ -35,12 +36,6 @@ const userFile = async (text: string) => {
 
   return path;
 };
-
-const failureOf = (promise: Promise<unknown>) =>
-  promise.then(
-    () => undefined,
-    (error: LauncherError) => error,
-  );
 
 describe("sandboxInputs", () => {
   it("puts the Dockerfile, the sandbox scripts and the JDK net.properties into the context", async () => {
@@ -213,7 +208,9 @@ describe("buildSandboxImage", () => {
       buildImage: async () => Promise.reject(new LauncherError(npmFailure)),
     };
     const inputs = await sandboxInputs({ config: sandboxConfig(), piVersion: "9.9.9-dev" });
-    const failure = await failureOf(buildSandboxImage({ backend, stateDir: tempDir("build-state") }, inputs));
+    const failure = await rejectionOf(
+      buildSandboxImage({ backend, stateDir: tempDir("build-state") }, inputs),
+    );
 
     expect(failure?.message).toBe(npmFailure);
     expect(failure?.hint).toBe(
@@ -230,7 +227,7 @@ describe("buildSandboxImage", () => {
           new LauncherError("engine: npm error 404 Not Found - GET https://registry.npmjs.org/x", "own"),
         ),
     };
-    const failure = await failureOf(
+    const failure = await rejectionOf(
       buildSandboxImage({ backend, stateDir: tempDir("build-state") }, await inputsWith()),
     );
 

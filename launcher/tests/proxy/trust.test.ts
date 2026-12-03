@@ -6,8 +6,9 @@ import { promisify } from "node:util";
 import { beforeAll, describe, expect, it } from "vitest";
 import { openLauncherCa } from "../../proxy/tls-ca.ts";
 import { ensureTrustBundle, readMacosKeychains } from "../../proxy/trust.ts";
-import { createProcessRunner, LauncherError } from "../../shared/index.ts";
+import { createProcessRunner } from "../../shared/index.ts";
 import { argvOf, createScriptedRunner } from "../support/fake-runner.ts";
+import { rejectionOf } from "../support/rejection.ts";
 import { fileTempDir, tempDir } from "../support/temp-dir.ts";
 
 const state = { stateDir: "", corpPem: "", otherPem: "", launcherPem: "", leafPem: "", plainRootPem: "" };
@@ -42,18 +43,6 @@ const plainSelfSigned = async (dir: string) => {
   await openssl("openssl", ["x509", "-req", "-in", csr, "-signkey", key, "-days", "2", "-out", pem]);
 
   return readFile(pem, "utf8");
-};
-
-const failureOf = async (promise: Promise<unknown>) => {
-  try {
-    await promise;
-  } catch (error) {
-    return error instanceof LauncherError
-      ? { message: error.message, hint: error.hint }
-      : { message: String(error) };
-  }
-
-  return undefined;
 };
 
 beforeAll(async () => {
@@ -113,7 +102,7 @@ describe("ensureTrustBundle", () => {
     const missing = "ab".repeat(32);
 
     expect(
-      await failureOf(
+      await rejectionOf(
         ensureTrustBundle({
           stateDir: state.stateDir,
           runner: keychains(state.corpPem, state.otherPem).runner,
@@ -121,7 +110,7 @@ describe("ensureTrustBundle", () => {
           sources: [{ sha256: missing }],
         }),
       ),
-    ).toEqual({
+    ).toMatchObject({
       message: `tls.extraCa: no certificate with sha256 ${missing} in the macOS keychains`,
       hint: `run pinata doctor to get the sha256 of your network's CA; for a CA that is not in a keychain, export the CA to a PEM file and list it as { "file": "~/ca.pem" }`,
     });
@@ -135,7 +124,7 @@ describe("ensureTrustBundle", () => {
 
     expect(
       (
-        await failureOf(
+        await rejectionOf(
           ensureTrustBundle({
             stateDir: state.stateDir,
             runner: createScriptedRunner([]).runner,
@@ -147,7 +136,7 @@ describe("ensureTrustBundle", () => {
     ).toBe(`tls.extraCa: ${file} holds ${subject}, which is not a CA`);
     expect(
       (
-        await failureOf(
+        await rejectionOf(
           ensureTrustBundle({
             stateDir: state.stateDir,
             runner: keychains(state.leafPem, "").runner,
@@ -200,7 +189,7 @@ describe("ensureTrustBundle", () => {
 
     expect(
       (
-        await failureOf(
+        await rejectionOf(
           ensureTrustBundle({
             stateDir: state.stateDir,
             runner: fake.runner,
@@ -223,7 +212,7 @@ describe("ensureTrustBundle", () => {
 
     expect(
       (
-        await failureOf(
+        await rejectionOf(
           ensureTrustBundle({
             stateDir: state.stateDir,
             runner: createScriptedRunner([]).runner,
@@ -243,7 +232,7 @@ describe("ensureTrustBundle", () => {
     const fingerprint = fingerprintOf(state.corpPem);
 
     expect(
-      await failureOf(
+      await rejectionOf(
         ensureTrustBundle({
           stateDir: state.stateDir,
           runner: fake.runner,
@@ -251,7 +240,7 @@ describe("ensureTrustBundle", () => {
           sources: [{ sha256: fingerprint }],
         }),
       ),
-    ).toEqual({
+    ).toMatchObject({
       message: `tls.extraCa: sha256 ${fingerprint} is looked up in the macOS keychains, and this host is linux`,
       hint: 'export the CA to a PEM file and list it as { "file": "~/ca.pem" }',
     });
