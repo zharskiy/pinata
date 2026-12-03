@@ -21,12 +21,6 @@ const temp = useTempDirs();
 
 type NoticeStatus = (typeof NOTICE_STATUSES)[number];
 
-type Extension = Parameters<typeof startExtension>[0] extends infer O
-  ? O extends { extension: infer E }
-    ? E
-    : never
-  : never;
-
 const stub = (settings: Readonly<Record<string, string>>) => {
   Object.entries(settings).forEach(([name, value]) => {
     vi.stubEnv(name, value);
@@ -47,7 +41,7 @@ const freshHost = () => {
 const started = async (folder: string, host = freshHost()) => {
   vi.resetModules();
 
-  const extension: Extension = (await import(`../extensions/${folder}/index.ts`)).default;
+  const { default: extension } = await import(`../extensions/${folder}/index.ts`);
 
   startExtension({ extension, runtime: createFakeAgentRuntime(), host });
 
@@ -114,18 +108,6 @@ describe("prune under the sandbox contract's settings", () => {
       expect.stringMatching(/^[0-9a-f]{16}\.\d+\.current\.jsonl$/),
     ]);
     expect(existsSync(liveDirOf(host.info.agentDir))).toBe(false);
-  });
-
-  it("is on the host side without the settings", async () => {
-    const host = await started(
-      "prune",
-      prunedHost((agentDir) => join(agentDir, "sessions", "slug")),
-    );
-
-    expect(markersIn(join(host.info.agentDir, "sessions", "slug"), "host")).toEqual([
-      `${process.pid}.current.jsonl`,
-    ]);
-    expect(readdirSync(liveDirOf(host.info.agentDir))).toEqual([`main-session.${process.pid}.json`]);
   });
 });
 

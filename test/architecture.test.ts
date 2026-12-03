@@ -917,10 +917,13 @@ describe("architecture", () => {
 const DOCS = ["README.md", "ARCHITECTURE.md"];
 const folderNames = () => extensionDirs().map((dir) => basename(dir));
 
+const upperSnakeOf = (name: string) => name.toUpperCase().replaceAll("-", "_");
+
 const namePatterns = (name: string, end = "(?![a-z-])") => [
   new RegExp(`pi-${name}${end}`),
   new RegExp(`["'\`]${name}:`),
   new RegExp(`\\}${name}`),
+  new RegExp(`\\bPI_${upperSnakeOf(name)}_`),
 ];
 
 const shippedFiles = (dir: string): string[] =>
@@ -975,20 +978,17 @@ const launcherExtensionNameScanned = () =>
     return path !== LAUNCHER_EXTENSION_NAMES_FILE && !LAUNCHER_SCHEMA.test(path);
   });
 
-const upperSnakeOf = (name: string) => name.toUpperCase().replaceAll("-", "_");
-
 const extensionVariablePattern = (names: string[]) =>
   new RegExp(`\\bPI_(?:${names.map(upperSnakeOf).join("|")})_`, "g");
 
-const extensionVariableHits = (files: string[], names: string[], own?: string) => {
+const extensionVariableHits = (files: string[], names: string[]) => {
   const pattern = extensionVariablePattern(names);
-  const ownPrefix = own === undefined ? undefined : `PI_${upperSnakeOf(own)}_`;
 
   return files.flatMap((file) =>
     readFileSync(file, "utf8")
       .split("\n")
       .map((line, index) => ({ line, at: index + 1 }))
-      .filter(({ line }) => [...line.matchAll(pattern)].some((match) => match[0] !== ownPrefix))
+      .filter(({ line }) => [...line.matchAll(pattern)].length > 0)
       .map(({ at }) => `${repoPathOf(file)}:${at}`),
   );
 };
@@ -1015,16 +1015,6 @@ describe("extension independence", () => {
     );
     expect(extensionVariableHits(scanned, folderNames())).toEqual([]);
     expect(extensionVariableHits(sourceFiles(SANDBOX_CONTRACT), folderNames())).not.toEqual([]);
-  });
-
-  it("lets an extension name only its own PI_<EXTENSION>_ variables", () => {
-    const names = folderNames();
-
-    expect(
-      extensionDirs().flatMap((dir) =>
-        extensionVariableHits(shippedFiles(dir).filter(isSourceFile), names, basename(dir)),
-      ),
-    ).toEqual([]);
   });
 
   it("lists every extension, and only those, in the extension-variable lint plugin", () => {
