@@ -13,6 +13,8 @@ export const LABELS = {
 
 type Labels = Record<string, string>;
 
+export const ownedLabels = (install: string) => ({ [LABELS.managed]: "true", [LABELS.install]: install });
+
 export const roleOf = (labels: Labels) => labels[LABELS.role];
 
 export const isSession = (labels: Labels) => roleOf(labels) === "agent";

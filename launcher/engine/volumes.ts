@@ -1,7 +1,7 @@
 import { LauncherError } from "../shared/index.ts";
 import { labelFilters } from "./container-body.ts";
 import { type EngineClient, segment } from "./engine-client.ts";
-import { LABELS } from "./labels.ts";
+import { ownedLabels } from "./labels.ts";
 import type { VolumeSummary } from "./types.ts";
 
 interface EngineVolume {
@@ -9,7 +9,7 @@ interface EngineVolume {
 }
 
 export const createVolumeOperations = (client: EngineClient, install: string) => {
-  const owned = { [LABELS.managed]: "true", [LABELS.install]: install };
+  const owned = ownedLabels(install);
 
   const ensureVolume = async (name: string) => {
     await client.call({

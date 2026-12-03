@@ -3,7 +3,7 @@ import { LauncherError } from "../shared/index.ts";
 import { confined } from "./container-body.ts";
 import { type EngineClient, EngineTimeout, segment } from "./engine-client.ts";
 import { relayName } from "./install.ts";
-import { LABELS } from "./labels.ts";
+import { LABELS, ownedLabels } from "./labels.ts";
 import type { NetworkOperations } from "./networks.ts";
 import { RELAY_PREAMBLE_VARIABLE, RELAY_SCRIPT } from "./relay-script.ts";
 import type { RelayRequest } from "./types.ts";
@@ -27,8 +27,7 @@ const relayInputsHash = (request: RelayRequest, subnet: string) =>
     .digest("hex");
 
 const relayLabels = (install: string, request: RelayRequest, subnet: string) => ({
-  [LABELS.managed]: "true",
-  [LABELS.install]: install,
+  ...ownedLabels(install),
   [LABELS.role]: "relay",
   [LABELS.relayInputs]: relayInputsHash(request, subnet),
 });
