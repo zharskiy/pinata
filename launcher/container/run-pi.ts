@@ -1,6 +1,6 @@
 import { Writable } from "node:stream";
 import { launchSettings } from "../../common/sandbox-contract/index.ts";
-import { settlesWithin, signalExitCode } from "../../helpers/index.ts";
+import { onSignals, type SignalSource, settlesWithin, signalExitCode } from "../../helpers/index.ts";
 import type { Engine, TerminalSize } from "../engine/index.ts";
 import type { Workspace } from "../workspace/index.ts";
 import { copyTee, type HostClipboard, pasteBridge } from "./clipboard.ts";
@@ -12,11 +12,6 @@ export interface HostTerminal {
   columns: number;
   rows: number;
   onResize(listener: (size: TerminalSize) => void): () => void;
-}
-
-export interface SignalSource {
-  on(signal: NodeJS.Signals, listener: () => void): unknown;
-  off(signal: NodeJS.Signals, listener: () => void): unknown;
 }
 
 export interface RunPiInput {
@@ -69,21 +64,10 @@ const withRawMode = async <T>(terminal: HostTerminal, interactive: boolean, acti
 };
 
 const listenFor = (source: SignalSource, names: NodeJS.Signals[]) => {
-  const stops: Array<() => void> = [];
+  let stop = () => {};
   const received = new Promise<NodeJS.Signals>((resolve) => {
-    names.forEach((name) => {
-      const listener = () => resolve(name);
-
-      source.on(name, listener);
-
-      stops.push(() => source.off(name, listener));
-    });
+    stop = onSignals(source, names, resolve);
   });
-
-  const stop = () =>
-    stops.forEach((unsubscribe) => {
-      unsubscribe();
-    });
 
   return { received, stop };
 };

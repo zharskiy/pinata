@@ -15,13 +15,13 @@ export const isProcessAlive = (pid: number) => {
 
 export const signalExitCode = (signal: NodeJS.Signals) => SIGNAL_EXIT_BASE + constants.signals[signal];
 
-interface SignalEmitter {
+export interface SignalSource {
   on(signal: NodeJS.Signals, listener: () => void): unknown;
   off(signal: NodeJS.Signals, listener: () => void): unknown;
 }
 
 export const onSignals = <S extends NodeJS.Signals>(
-  source: SignalEmitter,
+  source: SignalSource,
   signals: readonly S[],
   listener: (signal: S) => void,
 ) => {

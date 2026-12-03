@@ -1,17 +1,12 @@
 import { closeSync, openSync, writeSync } from "node:fs";
 import { ReadStream, WriteStream } from "node:tty";
-import { onSignals } from "../../../helpers/index.ts";
+import { onSignals, type SignalSource } from "../../../helpers/index.ts";
 import type { TerminalSession, Timers, Ui, UiInput, UiOutput } from "./types.ts";
 
 export interface TtyStreams {
   input: UiInput;
   output: UiOutput;
   close?(): void;
-}
-
-interface SignalSource {
-  on(signal: NodeJS.Signals, listener: () => void): unknown;
-  off(signal: NodeJS.Signals, listener: () => void): unknown;
 }
 
 interface ExitSource {

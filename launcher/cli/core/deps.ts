@@ -1,7 +1,7 @@
 import { Writable } from "node:stream";
-import { errorMessage } from "../../../helpers/index.ts";
+import { errorMessage, type SignalSource } from "../../../helpers/index.ts";
 import type { ExtraCa } from "../../config/index.ts";
-import type { HostTerminal, SignalSource } from "../../container/index.ts";
+import type { HostTerminal } from "../../container/index.ts";
 import type { DenialRecord, ProxyInput, ProxyRecord, ProxyStart, TrustBundle } from "../../proxy/index.ts";
 import { type CommandRunner, hostAgentDir, launcherPaths } from "../../shared/index.ts";
 import { engineUnreachable } from "../../vm/index.ts";
