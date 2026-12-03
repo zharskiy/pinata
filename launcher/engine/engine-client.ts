@@ -2,6 +2,7 @@ import { type ClientRequest, request as httpRequest, type IncomingMessage } from
 import type { Socket } from "node:net";
 import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { parseJsonOrUndefined } from "../../helpers/index.ts";
 import { LauncherError } from "../shared/index.ts";
 
 interface EngineRequest {
@@ -67,11 +68,7 @@ const headersOf = (request: EngineRequest, extra: Record<string, string>) => {
 export const messageOf = (body: Buffer) => {
   const text = body.toString("utf8").trim();
 
-  try {
-    return (JSON.parse(text) as { message?: string }).message ?? text;
-  } catch {
-    return text;
-  }
+  return (parseJsonOrUndefined(text) as { message?: string } | null | undefined)?.message ?? text;
 };
 
 export const engineError = (request: Pick<EngineRequest, "method" | "path">, response: EngineResponse) =>
