@@ -19,7 +19,7 @@ import {
 } from "./harness.ts";
 
 const launchHarness = async (options: { hostPi?: false } = {}) => {
-  const { fake, harness } = await fakeHarness({ ...options });
+  const { fake, harness } = await fakeHarness(options);
 
   return { fake, harness, requests: harness.proxyInputs };
 };
