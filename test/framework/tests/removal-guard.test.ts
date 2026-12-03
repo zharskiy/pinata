@@ -3,6 +3,7 @@ import * as fsNamespace from "node:fs";
 import fs, {
   existsSync,
   lstatSync,
+  mkdirSync,
   mkdtempSync,
   realpathSync,
   rmdirSync,
@@ -11,8 +12,8 @@ import fs, {
 } from "node:fs";
 import { rmdir as rmdirPromise, rm as rmPromise } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { basename, dirname, join, resolve } from "node:path";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { guardRecursiveRemovals, guardWorkingCopy } from "../removal-guard.ts";
 
 type Removal = (path: string) => Promise<unknown>;
@@ -45,6 +46,13 @@ const rmdirForms: Record<string, Removal> = {
 
 const allForms = { ...rmForms, ...rmdirForms };
 
+const promiseForms: Record<string, (path: string) => Promise<unknown>> = {
+  "fs/promises rm": (path) => rmPromise(path, RECURSIVE),
+  "fs.promises.rm": (path) => fs.promises.rm(path, RECURSIVE),
+  "fs/promises rmdir": (path) => rmdirPromise(path, RMDIR_RECURSIVE),
+  "fs.promises.rmdir": (path) => fs.promises.rmdir(path, RMDIR_RECURSIVE),
+};
+
 const refusal = (path: string) => `Refused a recursive removal of ${resolve(path)}`;
 
 const absentRelative = () => `removal-guard-absent-${randomUUID()}`;
@@ -65,16 +73,31 @@ const fakeModules = (guardModules: Guard = guardRecursiveRemovals) => {
 
   guardModules(sync, promises);
 
-  const forms: Record<string, (path: string) => unknown> = {
+  const syncForms: Record<string, (path: string) => unknown> = {
     rm: (path) => sync.rm(path, RECURSIVE),
     rmSync: (path) => sync.rmSync(path, RECURSIVE),
     rmdir: (path) => sync.rmdir(path, RMDIR_RECURSIVE),
     rmdirSync: (path) => sync.rmdirSync(path, RMDIR_RECURSIVE),
+  };
+  const promiseForms: Record<string, (path: string) => unknown> = {
     "promises.rm": (path) => promises.rm(path, RECURSIVE),
     "promises.rmdir": (path) => promises.rmdir(path, RMDIR_RECURSIVE),
   };
+  const forms = { ...syncForms, ...promiseForms };
 
-  return { forms, removed, sync };
+  return { forms, promiseForms, removed, sync, syncForms };
+};
+
+type FakeForms = Pick<ReturnType<typeof fakeModules>, "promiseForms" | "syncForms">;
+
+const expectRefused = async ({ promiseForms, syncForms }: FakeForms, path: string, reason: string) => {
+  Object.values(syncForms).forEach((remove) => {
+    expect(() => remove(path)).toThrow(reason);
+  });
+
+  await Promise.all(
+    Object.values(promiseForms).map((remove) => expect(remove(path)).rejects.toThrow(reason)),
+  );
 };
 
 describe("the recursive removal guard on node's fs", () => {
@@ -84,6 +107,13 @@ describe("the recursive removal guard on node's fs", () => {
 
     await expect(async () => remove(relative)).rejects.toThrow(refusal(relative));
     await expect(async () => remove(outside)).rejects.toThrow(refusal(outside));
+  });
+
+  it.each(Object.entries(promiseForms))("rejects through %s instead of throwing", async (_, remove) => {
+    const relative = absentRelative();
+    const removal = remove(relative);
+
+    await expect(removal).rejects.toThrow(refusal(relative));
   });
 
   it.each(Object.entries(rmForms))("lets %s remove a folder made by mkdtemp", async (_, remove) => {
@@ -123,14 +153,12 @@ describe("guardRecursiveRemovals", () => {
     "the root": "/",
   };
 
-  it.each(Object.entries(refused))("refuses every form for %s", (_, path) => {
-    const { forms, removed } = fakeModules();
+  it.each(Object.entries(refused))("refuses every form for %s", async (_, path) => {
+    const modules = fakeModules();
 
-    Object.values(forms).forEach((remove) => {
-      expect(() => remove(path)).toThrow("Refused a recursive removal");
-    });
+    await expectRefused(modules, path, "Refused a recursive removal");
 
-    expect(removed).toEqual([]);
+    expect(modules.removed).toEqual([]);
   });
 
   it("passes a folder made by mkdtemp through every form", () => {
@@ -187,15 +215,13 @@ const throughGuard = (guardModules: Guard) => {
 describe("a recursive removal through a symlink", () => {
   const outsideTemp = dirname(realpathSync(tmpdir()));
 
-  it.each(["/", "/."])("refuses a link to a folder outside the temp dir written with %s", (ending) => {
+  it.each(["/", "/."])("refuses a link to a folder outside the temp dir written with %s", async (ending) => {
     const link = tempLink(outsideTemp);
-    const { forms, removed } = fakeModules();
+    const modules = fakeModules();
 
-    Object.values(forms).forEach((remove) => {
-      expect(() => remove(`${link}${ending}`)).toThrow("Refused a recursive removal");
-    });
+    await expectRefused(modules, `${link}${ending}`, "Refused a recursive removal");
 
-    expect(removed).toEqual([]);
+    expect(modules.removed).toEqual([]);
   });
 
   it("passes a link to a folder outside the temp dir written without an ending, which removes only the link", () => {
@@ -241,7 +267,48 @@ describe("a recursive removal through a symlink", () => {
   });
 });
 
+const upperCased = (path: string) => join(dirname(path), basename(path).toUpperCase());
+
+const tempIsCaseInsensitive = (() => {
+  const probe = mkdtempSync(join(tmpdir(), "removal-guard-case-"));
+  const insensitive = existsSync(upperCased(probe));
+
+  rmdirSync(probe);
+
+  return insensitive;
+})();
+
+const guardsWithCwd = async (cwd: string) => {
+  vi.spyOn(process, "cwd").mockReturnValue(cwd);
+
+  vi.resetModules();
+
+  return import("../removal-guard.ts");
+};
+
 describe("the working copy rule", () => {
+  it.runIf(tempIsCaseInsensitive)(
+    "refuses the working copy named in another letter case on a case-insensitive volume",
+    async () => {
+      const standIn = mkdtempSync(join(tmpdir(), "removal-guard-repo-"));
+
+      onTestFinished(() => {
+        vi.restoreAllMocks();
+
+        rmSync(standIn, RECURSIVE);
+      });
+
+      mkdirSync(join(standIn, ".git"));
+
+      const { guardWorkingCopy: guardStandIn } = await guardsWithCwd(standIn);
+      const modules = fakeModules(guardStandIn);
+
+      await expectRefused(modules, upperCased(standIn), "it holds the working copy");
+
+      expect(modules.removed).toEqual([]);
+    },
+  );
+
   const refused = {
     "the cwd": process.cwd(),
     ".": ".",
@@ -260,14 +327,12 @@ describe("the working copy rule", () => {
     "a temp link to the repo root": tempLink(repoRoot),
   };
 
-  it.each(Object.entries(refused))("refuses every form for %s", (_, path) => {
-    const { forms, removed } = fakeModules(guardWorkingCopy);
+  it.each(Object.entries(refused))("refuses every form for %s", async (_, path) => {
+    const modules = fakeModules(guardWorkingCopy);
 
-    Object.values(forms).forEach((remove) => {
-      expect(() => remove(path)).toThrow("it holds the working copy");
-    });
+    await expectRefused(modules, path, "it holds the working copy");
 
-    expect(removed).toEqual([]);
+    expect(modules.removed).toEqual([]);
   });
 
   it.each(Object.entries(passed))("passes every form for %s", (_, path) => {

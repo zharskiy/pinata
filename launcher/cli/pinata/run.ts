@@ -7,7 +7,7 @@ import { egressCommand } from "../commands/egress.ts";
 import { helpCommand, isHelpFlag } from "../commands/help.ts";
 import { initCommand, YES_FLAG } from "../commands/init.ts";
 import { listCommand } from "../commands/list.ts";
-import { assertOptions } from "../commands/options.ts";
+import { assertOptions, END_OF_OPTIONS } from "../commands/options.ts";
 import { restartCommand } from "../commands/restart.ts";
 import { statusCommand } from "../commands/status.ts";
 import { stopCommand } from "../commands/stop.ts";
@@ -37,8 +37,8 @@ const printVersion = async (deps: CliDeps) => {
 const help: Command = { run: helpCommand };
 
 const COMMANDS: Record<string, Command> = {
-  install: { run: installCommand, options: [YES_FLAG, NO_MCP_IMPORT_FLAG] },
-  update: { run: (deps, _args, packageDir) => update(deps, packageDir), options: [] },
+  install: { run: installCommand, options: [YES_FLAG, NO_MCP_IMPORT_FLAG, END_OF_OPTIONS] },
+  update: { run: (deps, _args, packageDir) => update(deps, packageDir), options: [END_OF_OPTIONS] },
   uninstall: {
     run: (deps, args, packageDir) => uninstall(deps, packageDir, args.includes(SANDBOX_FLAG)),
     options: [SANDBOX_FLAG],

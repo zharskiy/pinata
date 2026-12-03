@@ -53,6 +53,12 @@ const cleanUp = async (steps: Array<() => Promise<unknown>>) => {
   }
 };
 
+const removeIfMade = async (dir: string) => {
+  if (dir !== "") {
+    await rm(dir, { recursive: true, force: true });
+  }
+};
+
 const newLaunch = () => randomBytes(8).toString("hex");
 
 const buildFrom = async (
@@ -118,7 +124,7 @@ hooks.describe("colima volume ownership", () => {
     await cleanUp([
       () => removeLaunchContainer(backend, state.launchId),
       () => backend.removeVolume(OWNERSHIP_VOLUME),
-      () => rm(state.dir, { recursive: true, force: true }),
+      () => removeIfMade(state.dir),
     ]);
   });
 
@@ -230,10 +236,7 @@ hooks.describe("colima read-only binds on the share", () => {
   }, 300_000);
 
   hooks.afterAll(async () => {
-    await cleanUp([
-      () => removeLaunchContainer(backend, state.launchId),
-      () => rm(state.dir, { recursive: true, force: true }),
-    ]);
+    await cleanUp([() => removeLaunchContainer(backend, state.launchId), () => removeIfMade(state.dir)]);
   });
 
   hooks.it(
@@ -288,10 +291,7 @@ hooks.describe("colima sandbox image missing-command hint", () => {
   const state = { dir: "", launchId: newLaunch() };
 
   hooks.afterAll(async () => {
-    await cleanUp([
-      () => removeLaunchContainer(backend, state.launchId),
-      () => rm(state.dir, { recursive: true, force: true }),
-    ]);
+    await cleanUp([() => removeLaunchContainer(backend, state.launchId), () => removeIfMade(state.dir)]);
   });
 
   const spec = (image: string): LauncherContainerSpec => ({
