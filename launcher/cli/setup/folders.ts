@@ -12,6 +12,7 @@ import {
   tildeForm,
   withoutTrailingSlash,
 } from "../../shared/index.ts";
+import { VM_SHARE_RULES } from "../../vm/index.ts";
 import {
   checkRoot,
   pathTextProblem,
@@ -325,7 +326,7 @@ const guardMessage = (shown: string, problem: RootProblem, resolved = "") => {
   }
 
   if (problem.kind === "mount-syntax") {
-    return `${shown} has a "," or ":" in its name, which the VM cannot share. Rename it or choose another folder.`;
+    return VM_SHARE_RULES.unsharedName(shown);
   }
 
   if (problem.kind === "home") {

@@ -31,6 +31,8 @@ export const VM_SHARE_RULES = {
   syntax: /[,:]/,
   syntaxRefusal: `holds "," or ":", which ${NAME}'s --mount cannot take`,
   nested: `${NAME} refuses nested shares`,
+  unsharedName: (shown: string) =>
+    `${shown} has a "," or ":" in its name, which the VM cannot share. Rename it or choose another folder.`,
 };
 
 export const VM_TEXT = {
