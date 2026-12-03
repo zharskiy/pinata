@@ -14,6 +14,7 @@ import {
 } from "../shared/index.ts";
 import { createAccessLog } from "./access-log.ts";
 import { helperProxyEnv, minimalEnv } from "./child-env.ts";
+import { LISTEN_HOST } from "./client.ts";
 import { createDialer } from "./dial.ts";
 import {
   DAEMON_FAILURE_TAG,
@@ -28,8 +29,6 @@ import { createProxyRuntime } from "./runtime.ts";
 import { createSecretResolver } from "./secrets/index.ts";
 import { startProxyServer } from "./server.ts";
 import { openLauncherCa } from "./tls-ca.ts";
-
-const LISTEN_HOST = "127.0.0.1";
 
 const PRIVATE_MODE = 0o600;
 
