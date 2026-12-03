@@ -59,7 +59,7 @@ MCP secret names (`isMcpSecretName`): split at camelCase and non-alphanumerics; 
 | --- | --- | --- | --- |
 | Launch folder exposes the home or credentials | Refused when it is, holds or lies in a path of `protectedPaths`. | `workspace/guard.ts`, `workspace/mounts.ts` | `workspace/guard.test.ts` |
 | VM escape reaches files the host runs | The VM shares only the root, sessions, `<state>/vm` and bind folders; the root may not hold the home or overlap the protected lists. | `workspace/roots.ts`, `vm/shares.ts` | `workspace/roots.test.ts` |
-| Privilege gain in the container | Unprivileged user, capabilities dropped but `CHOWN`, `no-new-privileges`, read-only root, pids limit. | `engine/container-body.ts` | `engine/container-body.test.ts` |
+| Privilege gain in the container | Unprivileged user, capabilities dropped but `CHOWN`, `no-new-privileges`, read-only root, pids limit. | `container/spec.ts` (`CHOWN`, read-only root, pids), `engine/container-body.ts` (drops the rest, `no-new-privileges`) | `engine/container-body.test.ts` |
 | Loader variables hijack pinata's root exec | Root execs override `PATH` and glibc's unsafe loader variables. | `container/lifecycle.ts` | `container/lifecycle.test.ts` |
 | A mount covers a credential store or a root-exec file | Targets may not cover system trees, `/home/pi`, `/tmp`, markers or `PRIVATE_HOME_PATHS`, nor nest. | `config/validate.ts` | `config/mounts.test.ts` |
 | Bind exposes a writable or protected path | Sources pass the root guard, overlap no writable mount or share, and are rechecked before create. | `workspace/binds.ts` | `workspace/binds.test.ts` |

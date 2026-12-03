@@ -22,6 +22,7 @@ Users read [README.md](README.md); keys are in [CONFIGURATION.md](CONFIGURATION.
 Each top-level folder is a block that others reach only through its `index.ts`; `bin/` reaches only `cli/main.ts`. A block imports blocks of lower rows and any `common/<name>/index.ts`, never a block of its own row:
 
 ```
+bin
 cli
 image   container   provision   proxy
 workspace   hostpi
@@ -33,17 +34,17 @@ shared
 
 | Block | Code goes here when it decides | Owns alone | Knows nothing of |
 | --- | --- | --- | --- |
-| `shared/` | what any block may need and no block's domain holds | errors, paths and the state layout, file locks, atomic writes, JSON, INI, npmrc and Maven files, hashing, liveness, the pi variables pinata sets | any other block |
-| `config/` | what the user may set and what may flow back from the sandbox; it decides, never acts | loading, validating and defaulting the user config, including the `vm.*` keys; the write-back table: a security allowlist, and the only place naming extension files and keys | Colima, the engine, launches |
+| `shared/` | a format or primitive that decides nothing and that blocks of different rows use (`settle.ts` serves `cli/` alone) | errors, paths and the state layout | any other block |
+| `config/` | what the user may set and what may flow back from the sandbox; it decides, never acts | loading, validating and defaulting the user config, `vm.*` keys included; the home folders no mount target enters, overlapping the mount guard's; `write-back-table.ts`, a security allowlist, the only launcher file that spells an extension's file or key (prune's settings and markers come through `common/session-prune`) | Colima, launches; of the engine only the separators its mount syntax reads |
 | `grants/` | which hosts a repository may reach | the grant store | launches |
 | `launches/` | which launches are live | the launch registry and its lock | grants |
-| `vm/` | anything Colima or Lima | the VM's start, shares, size, trust store and file cache, the profile, every Colima command and sentence (`VM_TOOL`, `VM_SHARE_RULES`, `VM_TEXT`) | the engine API |
-| `engine/` | a Docker Engine API call over a socket it is handed | the engine client, containers, exec, images, networks, volumes, the relay, labels, the install's object names | Colima |
-| `workspace/` | which host paths enter the sandbox | launch folder discovery, `workspaceRoot`, the sandbox-writable roots, the mount guard | the engine; of `vm/` it uses only the share rules |
+| `vm/` | anything Colima or Lima | the VM's start, shares, size, trust store and file cache, the profile, every Colima command and sentence | the engine API; it may name the engine's socket and services inside the VM |
+| `engine/` | a Docker Engine API call over a socket it is handed | the engine client, its calls for containers, exec, images, networks and volumes, the relay, labels, the install id and the network, relay and services-alias names | Colima |
+| `workspace/` | which host paths enter the sandbox | launch folder discovery, `workspaceRoot`, the sandbox-writable roots, the mount guard of host paths | the engine API, though it guards the user's `DOCKER_HOST` socket as a host path; of `vm/` it uses only the share rules |
 | `hostpi/` | how host pi files and host tools become placeholders and rules | finding the managed or npm host pi, the derivers | `vm/`, the engine |
 | `image/` | the sandbox image | the Dockerfile and its context, build, image trust and prune | `vm/` |
-| `container/` | one agent container and the pi run in it | spec, volumes, seeding, services, clipboard bridges, the pi exec | `vm/` |
-| `provision/` | that the render dir and the agent volume match the host | render, volume sync, write-back, package pinning and install | `vm/` |
+| `container/` | one agent container and the pi run in it | spec, creating and seeding the volumes, services, clipboard bridges, the pi exec | `vm/` |
+| `provision/` | that the render dir and the agent volume match the host | render, the files inside the agent volume, write-back, package pinning and install | `vm/` |
 | `proxy/` | the egress proxy daemon | policy, TLS interception, secret sources, host MCP routes and sign-in, idle stop | `vm/`, the engine |
 | `cli/prompt/` | a terminal widget or text form | prompts, line editing, terminal style | the rest of `cli/` |
 | `cli/core/` | a launch step, or an operation two commands share | the launch pipeline, locks with their waiting lines, the sweep, the ground teardown, the composer `backend.ts` | any command, `setup/`, `pinata/` |
@@ -51,8 +52,10 @@ shared
 
 | Rule | Checked by |
 | --- | --- |
-| Each block and each `cli/` node imports exactly the edges `LAUNCHER_GRAPH` and `CLI_GRAPH` list; an edge the rows above forbid is not added there | `test/architecture.test.ts` |
-| Only `vm/` holds Colima knowledge; the rest prints what `vm/` exports | `test/architecture.test.ts` |
+| Each block and each `cli/` node imports exactly the edges `LAUNCHER_GRAPH` and `CLI_GRAPH` list, and each block edge points to a lower row of `LAUNCHER_ROWS` | `test/architecture.test.ts` |
+| Shipped code imports only by a plain string literal, outside `hostpi/*.mjs` | `test/architecture.test.ts` |
+| Only `vm/` holds Colima knowledge, apart from `.colima` among the protected home folders; the rest prints what `vm/` exports | `test/architecture.test.ts` |
+| Only `engine/` holds Docker Engine API names | `test/architecture.test.ts` |
 | The sandbox variables and the seen-changelog file and key are defined once, in `common/sandbox-contract/`, for the launcher and the extensions | `test/architecture.test.ts` |
 | Extension names appear in launcher code only in `config/write-back-table.ts`, whose files and keys match each extension's settings | `test/architecture.test.ts`, `test/write-back.test.ts` |
 
@@ -66,7 +69,7 @@ shared
 | `cli/core/prepare.ts` | the preparation and agent locks, and the `setup` commands |
 | `cli/commands/tls-probe.ts` | a script run as its own Node process on the host and inside the container |
 | `cli/pinata/shim.ts` | `~/.local/bin/pi`, the script, and the pi link it may replace and restore |
-| `cli/core/open-files.ts` | `kern.maxfiles` and its boot job |
+| `cli/core/open-files.ts` | `kern.maxfiles`, which the VM's virtiofs share uses up, and its boot job |
 | `vm/vm-decision.ts` | the one VM decision shared by a launch and `pinata init` |
 | `engine/install.ts` | the install id and the install's network, relay and services names |
 | `workspace/sandbox-reach.ts` | `sandboxWriteRoots` and `hostLinkGuard` |

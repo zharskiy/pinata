@@ -30,7 +30,7 @@ Parts of the problem were handled in the product since the research:
 
 - The overlay scan and `mounts.autoOverlays` are removed.
 - pinata applies `core.checkStat=minimal`, `core.trustctime=false` and `GIT_OPTIONAL_LOCKS=0` on the Mac and in the container.
-- `pinata install` raises `kern.maxfiles` to 1,048,576 (a larger value stays) and keeps it at boot (`launcher/cli/pinata/open-files.ts`). The release of the VM's file cache still ships (`launcher/backend/colima/file-cache.ts`).
+- `pinata install` raises `kern.maxfiles` to 1,048,576 (a larger value stays) and keeps it at boot (`launcher/cli/core/open-files.ts`). The release of the VM's file cache still ships (`launcher/vm/file-cache.ts`).
 - The guest governor of `proposal.md` will not be built: the owner decided against it.
 
 ## Reading guide for attempt 2

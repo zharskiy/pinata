@@ -109,7 +109,7 @@ The workspace lives in a volume on the VM's disk, mounted in containers at the s
 - **Homebrew:** `unison` 2.54.0, bottles for Apple silicon, no runtime dependencies, **no watcher on macOS**.
 - **So continuous mode needs a watcher on each end from somewhere else.** Without the Linux one, `-repeat watch` fails at once ("No file monitoring helper program found"), it does not fall back. With the source-built Linux watcher copied in beside Debian's 2.52.1, continuous mode worked (about 1 s each way).
 - Polling instead (`-repeat 2`) works but rescans both trees on every pass, which is the idle cost we are trying to avoid.
-- **Pinata already has the channel parts:** container exec with attached input, raw stream and split of output and error streams over the engine socket (`launcher/backend/colima/exec-session.ts:20-257`, `engine-client.ts:276-290`). Missing is only a small local program that Unison starts as its "ssh command" and that connects its input and output to such an exec.
+- **Pinata already has the channel parts:** container exec with attached input, raw stream and split of output and error streams over the engine socket (`launcher/engine/exec-session.ts:20-257`, `engine-client.ts:276-290`). Missing is only a small local program that Unison starts as its "ssh command" and that connects its input and output to such an exec.
 - Side effect on the research machine: reading the Homebrew formula with `brew cat` switched Homebrew's developer mode on. Undo with `brew developer off` (the owner's to run).
 
 ### R1: precedents and engines (paper study, sources read on 2026-11-24)
@@ -307,8 +307,8 @@ Inferred: Unison replaces a link without following it.
 
 Verdict: sound with changes. Accepted, each checked:
 
-1. A helper stop placed in `removeGround` would run at the end of the last launch, because `stopIdleGround` is `removeGround` (`cli/ground.ts:89-123`): no idle minute, last edits not delivered. The stop became its own function.
-2. `withPrepareLock` is per repository (`cli/prepare.ts:40-47`); two launches from different repositories share the root and would collide on Unison's state. The mirror's steps moved under the ground lock (`cli/sandbox-proxy.ts:84`).
+1. A helper stop placed in `removeGround` would run at the end of the last launch, because `stopIdleGround` is `removeGround` (`cli/core/ground.ts:89-123`): no idle minute, last edits not delivered. The stop became its own function.
+2. `withPrepareLock` is per repository (`cli/core/prepare.ts:40-47`); two launches from different repositories share the root and would collide on Unison's state. The mirror's steps moved under the ground lock (`cli/core/sandbox-proxy.ts:84`).
 3. A mirror stuck at code 3 left `pinata restart` as the only way out, and restart's own pass would fail too: a blind y/N over the sandbox's work. Now: state on one end only is repaired by a pass from empty state (measured safe in S7), and before the VM is deleted every code 3 gets that pass. This also removed the "does the volume exist" backend call.
 4. Subagent checkouts never cross, and one with uncommitted work is kept by design (`extensions/subagents/core/run-agent/worktree.ts:64-69`). Deleting the VM would delete it without a word; today it sits on the Mac. Now listed and asked about, together with repositories created in the sandbox.
 5. A pass while the old helper still watches collides on the state lock. The order is stop, pass, start.

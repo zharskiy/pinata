@@ -2,7 +2,7 @@
 
 2026-11-25. Measured on the research Mac: macOS 27.2, Apple silicon, 16 GB, `kern.maxfiles` 122,880, `kern.maxfilesperproc` 61,440, colima 0.10.3, guest Ubuntu 24.04 with kernel 6.8. The letters A to G name the labs. Of their raw notes only lab B's (`lab-b-notes.md`) is kept; the other lab notes and the research log were removed (git history has them).
 
-Decided: the owner will not build the guest governor of layer 2. It stays here as research. The Mac-limit half of layer 1 shipped in another form: pinata sets a fixed `kern.maxfiles` of 1,048,576 and leaves `kern.maxfilesperproc` unchanged (`launcher/cli/pinata/open-files.ts`).
+Decided: the owner will not build the guest governor of layer 2. It stays here as research. The Mac-limit half of layer 1 shipped in another form: pinata sets a fixed `kern.maxfiles` of 1,048,576 and leaves `kern.maxfilesperproc` unchanged (`launcher/cli/core/open-files.ts`).
 
 ## The answer in short
 
@@ -54,7 +54,7 @@ For the failing Mac this means one of four things. A second VM runs (colima's `d
 
 ### Why today's watcher does not help
 
-`launcher/backend/colima/file-cache.ts` counts the VM's descriptors with `lsof` every 10 seconds and, above 30,720, runs `sysctl vm.drop_caches=2` in the VM, at most once per 30 seconds. A VM fills at 34,000 to 68,000 entries per second, so it goes from empty to the ceiling in about a second. In Lab A the rebuilt watcher peaked at 49,096 to 54,940 in three runs. It fired during one of them, at 46,224, and the count still rose to 49,096; in the other two Apple's own purge acted first. When the watcher does act, it empties every cache in the guest, not only the share's. It watches pinata's VM only, so it cannot help with a second VM. It does not bound one VM either: the VM reaches its limit between two samples, and a release sent while the load runs does not lower the Mac's count until the load pauses (Lab F, measured with a remount).
+`launcher/vm/file-cache.ts` counts the VM's descriptors with `lsof` every 10 seconds and, above 30,720, runs `sysctl vm.drop_caches=2` in the VM, at most once per 30 seconds. A VM fills at 34,000 to 68,000 entries per second, so it goes from empty to the ceiling in about a second. In Lab A the rebuilt watcher peaked at 49,096 to 54,940 in three runs. It fired during one of them, at 46,224, and the count still rose to 49,096; in the other two Apple's own purge acted first. When the watcher does act, it empties every cache in the guest, not only the share's. It watches pinata's VM only, so it cannot help with a second VM. It does not bound one VM either: the VM reaches its limit between two samples, and a release sent while the load runs does not lower the Mac's count until the load pauses (Lab F, measured with a remount).
 
 ## The solution
 
@@ -134,7 +134,7 @@ The plist passes `plutil -lint`, and its line was dry-run with a stubbed `sysctl
 
 What pinata does:
 
-- **At every launch:** reads the three limits (`kern.maxfiles`, `kern.maxfilesperproc`, `kern.maxvnodes`) and counts the running `com.apple.Virtualization.VirtualMachine` processes. When either line of the invariant does not hold it prints one warning in the form of `cli/launch.ts:695` and goes on, for example: `pinata: warning: 2 virtual machines are running and each may hold 61440 of your Mac's 122880 open files; see "Open files" in CONFIGURATION.md`, or on a 64 GB Mac: `pinata: warning: a virtual machine may hold 245760 open files, most of what your Mac can keep open (263168); see "Open files" in CONFIGURATION.md`. That section has the LaunchDaemon. A bare `sudo sysctl -w` sets the same values, but only until the next reboot.
+- **At every launch:** reads the three limits (`kern.maxfiles`, `kern.maxfilesperproc`, `kern.maxvnodes`) and counts the running `com.apple.Virtualization.VirtualMachine` processes. When either line of the invariant does not hold it prints one warning in the form of `cli/core/launch.ts:695` and goes on, for example: `pinata: warning: 2 virtual machines are running and each may hold 61440 of your Mac's 122880 open files; see "Open files" in CONFIGURATION.md`, or on a 64 GB Mac: `pinata: warning: a virtual machine may hold 245760 open files, most of what your Mac can keep open (263168); see "Open files" in CONFIGURATION.md`. That section has the LaunchDaemon. A bare `sudo sysctl -w` sets the same values, but only until the next reboot.
 - **In `pinata doctor`:** a new `open files` row (the `file cache` row stays and shows layer 2's governor): the table's use and limit, the pinata VM's count, other VMs with their counts, the verdict and where to read on. A sketch in the form the report prints today (`tests/cli/doctor-report.test.ts:155`); the figures are made up and the wording is the author's call:
 
 ```
@@ -145,7 +145,7 @@ What pinata does:
 "Room for 2 VMs" is the largest number for which both lines hold: with this table the file line would take three, the vnode line takes two.
 
 - **Docs:** the README row for "Too many open files in system" and the CONFIGURATION section get the corrected explanation, the cases and the plist.
-- **Removal:** the watcher and the `vm.releaseFileCache` key go; layer 2's `vm.cachedFiles` takes the key's place. A config that still sets the old key is then rejected (step 5 of the outline). pinata never runs `sudo` on the Mac and never writes the plist; the user does. Inside the VM it does run `sudo`, over `colima ssh`, to install layer 2, as the trust store's install does today (`backend/colima/vm-trust.ts:38`).
+- **Removal:** the watcher and the `vm.releaseFileCache` key go; layer 2's `vm.cachedFiles` takes the key's place. A config that still sets the old key is then rejected (step 5 of the outline). pinata never runs `sudo` on the Mac and never writes the plist; the user does. Inside the VM it does run `sudo`, over `colima ssh`, to install layer 2, as the trust store's install does today (`vm/vm-trust.ts:38`).
 
 ### Layer 2, the sandbox: a governor in the guest, always on
 
