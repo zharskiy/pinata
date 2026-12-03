@@ -3,7 +3,7 @@ import { removeLaunchContainer } from "../../container/index.ts";
 import { endLaunch, type Launch, newLaunchId, othersLive, registerLaunch } from "../../launches/index.ts";
 import { processMark, writeRepoRecord } from "../../shared/index.ts";
 import type { HostSessions } from "../../workspace/index.ts";
-import type { Backend } from "./backend.ts";
+import { type Backend, reachableOrUndefined } from "./backend.ts";
 import type { LaunchContext } from "./context.ts";
 import { type CliDeps, writeLine, writeNotices } from "./deps.ts";
 import { sweepRepoSessions } from "./host-sessions.ts";
@@ -100,7 +100,7 @@ export const finishLaunch = async (
   ending: { launch: Launch; sessions: HostSessions; signal: AbortSignal },
 ) => {
   const { launch, signal } = ending;
-  const engine = (await backend.detect()).available ? backend : undefined;
+  const engine = await reachableOrUndefined(backend);
 
   if (await removeOwnContainer(deps, launch, engine)) {
     await clearOwnMarkers(deps, launch, ending.sessions);

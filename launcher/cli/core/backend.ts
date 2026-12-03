@@ -20,3 +20,6 @@ export const createBackend = (options: BackendOptions): Backend => {
 
   return { ...engine, vm: createVm({ home, stateDir, runner, detect: engine.detect }) };
 };
+
+export const reachableOrUndefined = async (backend: Backend | undefined) =>
+  backend !== undefined && (await backend.detect()).available ? backend : undefined;

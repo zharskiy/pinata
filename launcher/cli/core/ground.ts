@@ -8,7 +8,7 @@ import {
 import { installIdOf, networkName, roleOf } from "../../engine/index.ts";
 import { removeProxyToken } from "../../proxy/index.ts";
 import { stateLayout, withFileLockUnless, withWaitingLock } from "../../shared/index.ts";
-import type { Backend } from "./backend.ts";
+import { type Backend, reachableOrUndefined } from "./backend.ts";
 import { busyLaunches } from "./busy.ts";
 import { type CliDeps, pathsOf, writeLine } from "./deps.ts";
 
@@ -68,7 +68,7 @@ const removeNetwork = async (backend: Backend, stateDir: string) => {
 };
 
 const removeEngineGround = async (backend: Backend, stateDir: string) => {
-  if (!(await backend.detect()).available) {
+  if ((await reachableOrUndefined(backend)) === undefined) {
     return [];
   }
 
