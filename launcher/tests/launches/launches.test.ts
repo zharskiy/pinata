@@ -21,7 +21,7 @@ const DEAD_PID = 999_999;
 const state = { stateDir: "", self: { pid: 0, boot: 0, start: "" } };
 
 beforeEach(async () => {
-  state.stateDir = await tempDir("launches");
+  state.stateDir = tempDir("launches");
 
   state.self = await processMark();
 });

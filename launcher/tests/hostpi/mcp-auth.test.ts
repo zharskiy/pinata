@@ -6,7 +6,7 @@ import { tempDir, writeJson } from "./fixtures.ts";
 
 describe("mcpSignIns", () => {
   it("lists the OAuth servers with their stored entry, skipping credential headers, disabled and provider servers", async () => {
-    const agentDir = await tempDir("mcp-auth");
+    const agentDir = tempDir("mcp-auth");
     const url = "https://plain.example/mcp";
 
     await writeJson(join(agentDir, "mcp-auth.json"), {

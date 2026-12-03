@@ -1,16 +1,14 @@
-import { mkdtemp, rm } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { type AddressInfo, connect, createServer as createNetServer, type Socket } from "node:net";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { connect as connectTls, type TLSSocket } from "node:tls";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import type { AccessLogEntry } from "../../proxy/access-log.ts";
 import { createDenialPages } from "../../proxy/denial-page.ts";
 import { createDenials, type RecordAccess } from "../../proxy/denials.ts";
 import { createInterceptor, handshakeDenial } from "../../proxy/intercept.ts";
 import { type LauncherCa, type LeafCertificate, openLauncherCa } from "../../proxy/tls-ca.ts";
 import { createProcessRunner } from "../../shared/index.ts";
+import { fileTempDir } from "../support/temp-dir.ts";
 
 const HOST = "intercept.test";
 
@@ -21,13 +19,9 @@ type Entry = Omit<AccessLogEntry, "time" | "user" | "repo">;
 const state: { stateDir: string; ca?: LauncherCa } = { stateDir: "" };
 
 beforeAll(async () => {
-  state.stateDir = await mkdtemp(join(tmpdir(), "pinata-intercept-"));
+  state.stateDir = fileTempDir("intercept");
 
   state.ca = await openLauncherCa({ stateDir: state.stateDir, runner: createProcessRunner() });
-});
-
-afterAll(async () => {
-  await rm(state.stateDir, { recursive: true, force: true });
 });
 
 const LEFT = "the client closed the connection before its TLS hello";

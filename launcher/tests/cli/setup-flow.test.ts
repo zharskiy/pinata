@@ -390,7 +390,7 @@ describe("a first run", () => {
   });
 
   it("shares a typed folder, refusing the home and a missing folder first", async () => {
-    const home = await realpath(await tempDir("setup-flow-home"));
+    const home = await realpath(tempDir("setup-flow-home"));
 
     await mkdir(join(home, "oss"));
 
@@ -829,7 +829,7 @@ describe("plain mode", () => {
   });
 
   it("shares a typed path, re-asking it after a refused one", async () => {
-    const home = await realpath(await tempDir("setup-flow-plain-home"));
+    const home = await realpath(tempDir("setup-flow-plain-home"));
 
     await mkdir(join(home, "oss"));
 

@@ -34,7 +34,7 @@ interface CheckOptions {
 
 const startCheck = async (script: string, options: CheckOptions = {}) => {
   const harness = await createHarness();
-  const dir = await tempDir("check");
+  const dir = tempDir("check");
   const file = join(dir, "check.mjs");
 
   await writeText(file, script);
@@ -163,7 +163,7 @@ describe("update.check", () => {
   });
 
   it("kills the whole group on stop(), a sleeping grandchild too", async () => {
-    const dir = await tempDir("grandchild");
+    const dir = tempDir("grandchild");
     const pidFile = join(dir, "pid");
     const { check } = await startCheck(
       `import { spawn } from "node:child_process";
@@ -187,7 +187,7 @@ ${SLEEPING}`,
   });
 
   it("writes no last result when stop() comes after a valid exit but before the close", async () => {
-    const pidFile = join(await tempDir("exited"), "pid");
+    const pidFile = join(tempDir("exited"), "pid");
     const { check, last } = await startCheck(
       `import { writeFileSync } from "node:fs";
 ${printing({ status: "current" })}

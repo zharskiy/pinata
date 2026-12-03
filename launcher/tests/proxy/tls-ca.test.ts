@@ -1,11 +1,11 @@
 import { createPrivateKey, generateKeyPairSync, X509Certificate } from "node:crypto";
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createSecureContext } from "node:tls";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { certificateTime, openLauncherCa } from "../../proxy/tls-ca.ts";
 import { createProcessRunner, LauncherError } from "../../shared/index.ts";
+import { fileTempDir, tempDir } from "../support/temp-dir.ts";
 
 const state = { stateDir: "" };
 
@@ -35,12 +35,8 @@ const expectText = async (pem: string, parts: string[]) => {
   });
 };
 
-beforeAll(async () => {
-  state.stateDir = await mkdtemp(join(tmpdir(), "pinata-ca-"));
-});
-
-afterAll(async () => {
-  await rm(state.stateDir, { recursive: true, force: true });
+beforeAll(() => {
+  state.stateDir = fileTempDir("ca");
 });
 
 describe("launcher CA", () => {
@@ -86,53 +82,45 @@ describe("launcher CA", () => {
   });
 
   it("creates one consistent CA when several launchers open a new state dir at once", async () => {
-    const stateDir = await mkdtemp(join(tmpdir(), "pinata-ca-first-"));
+    const stateDir = tempDir("ca-first");
 
-    try {
-      const opened = await Promise.all(
-        Array.from({ length: 4 }, () => openLauncherCa({ stateDir, runner: createProcessRunner() })),
-      );
-      const certificate = new X509Certificate(await readFile(join(stateDir, "ca", "ca-cert.pem"), "utf8"));
-      const key = createPrivateKey(await readFile(join(stateDir, "ca", "ca-key.pem"), "utf8"));
-      const leaf = new X509Certificate((await opened[0]?.leaf("first.test"))?.cert ?? "");
+    const opened = await Promise.all(
+      Array.from({ length: 4 }, () => openLauncherCa({ stateDir, runner: createProcessRunner() })),
+    );
+    const certificate = new X509Certificate(await readFile(join(stateDir, "ca", "ca-cert.pem"), "utf8"));
+    const key = createPrivateKey(await readFile(join(stateDir, "ca", "ca-key.pem"), "utf8"));
+    const leaf = new X509Certificate((await opened[0]?.leaf("first.test"))?.cert ?? "");
 
-      expect(new Set(opened.map((ca) => ca.certPem)).size).toBe(1);
-      expect(opened[0]?.certPem).toBe(certificate.toString());
-      expect(certificate.checkPrivateKey(key)).toBe(true);
-      expect(leaf.checkIssued(certificate)).toBe(true);
-      expect((await readdir(join(stateDir, "ca"))).sort()).toEqual(["ca-cert.pem", "ca-key.pem"]);
-    } finally {
-      await rm(stateDir, { recursive: true, force: true });
-    }
+    expect(new Set(opened.map((ca) => ca.certPem)).size).toBe(1);
+    expect(opened[0]?.certPem).toBe(certificate.toString());
+    expect(certificate.checkPrivateKey(key)).toBe(true);
+    expect(leaf.checkIssued(certificate)).toBe(true);
+    expect((await readdir(join(stateDir, "ca"))).sort()).toEqual(["ca-cert.pem", "ca-key.pem"]);
   });
 
   it("replaces a CA whose key does not match its certificate and keeps a valid one", async () => {
-    const stateDir = await mkdtemp(join(tmpdir(), "pinata-ca-pair-"));
+    const stateDir = tempDir("ca-pair");
 
-    try {
-      const first = await openLauncherCa({ stateDir, runner: createProcessRunner() });
-      const again = await openLauncherCa({ stateDir, runner: createProcessRunner() });
+    const first = await openLauncherCa({ stateDir, runner: createProcessRunner() });
+    const again = await openLauncherCa({ stateDir, runner: createProcessRunner() });
 
-      expect(again.certPem).toBe(first.certPem);
+    expect(again.certPem).toBe(first.certPem);
 
-      await writeFile(
-        join(stateDir, "ca", "ca-key.pem"),
-        String(
-          generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({
-            type: "pkcs8",
-            format: "pem",
-          }),
-        ),
-      );
+    await writeFile(
+      join(stateDir, "ca", "ca-key.pem"),
+      String(
+        generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({
+          type: "pkcs8",
+          format: "pem",
+        }),
+      ),
+    );
 
-      const replaced = await openLauncherCa({ stateDir, runner: createProcessRunner() });
-      const key = createPrivateKey(await readFile(join(stateDir, "ca", "ca-key.pem"), "utf8"));
+    const replaced = await openLauncherCa({ stateDir, runner: createProcessRunner() });
+    const key = createPrivateKey(await readFile(join(stateDir, "ca", "ca-key.pem"), "utf8"));
 
-      expect(replaced.certPem).not.toBe(first.certPem);
-      expect(new X509Certificate(replaced.certPem).checkPrivateKey(key)).toBe(true);
-    } finally {
-      await rm(stateDir, { recursive: true, force: true });
-    }
+    expect(replaced.certPem).not.toBe(first.certPem);
+    expect(new X509Certificate(replaced.certPem).checkPrivateKey(key)).toBe(true);
   });
 
   it("mints one matching key and certificate when several connections ask for the same host at once", async () => {
@@ -145,12 +133,10 @@ describe("launcher CA", () => {
   });
 
   it("issues an in-memory leaf without writing it under the state dir", async () => {
-    const stateDir = await mkdtemp(join(tmpdir(), "pinata-ca-ephemeral-"));
+    const stateDir = tempDir("ca-ephemeral");
     const ca = await openLauncherCa({ stateDir, runner: createProcessRunner() });
     const leaf = await ca.ephemeralLeaf("denied.test");
     const entries = await readdir(join(stateDir, "ca"));
-
-    await rm(stateDir, { recursive: true, force: true });
 
     expect(new X509Certificate(leaf.cert).checkIssued(new X509Certificate(ca.certPem))).toBe(true);
     expect(entries.sort()).toEqual(["ca-cert.pem", "ca-key.pem"]);
@@ -202,98 +188,90 @@ describe("launcher CA", () => {
   });
 
   it("dates a new CA an hour back and keeps its end date, extensions and key type", async () => {
-    const stateDir = await mkdtemp(join(tmpdir(), "pinata-ca-dated-"));
+    const stateDir = tempDir("ca-dated");
 
-    try {
-      const before = Date.now();
-      const ca = await openLauncherCa({ stateDir, runner: createProcessRunner() });
-      const after = Date.now();
-      const authority = new X509Certificate(ca.certPem);
+    const before = Date.now();
+    const ca = await openLauncherCa({ stateDir, runner: createProcessRunner() });
+    const after = Date.now();
+    const authority = new X509Certificate(ca.certPem);
 
-      expectDatedBack(authority, before, after, CA_VALIDITY_MS);
+    expectDatedBack(authority, before, after, CA_VALIDITY_MS);
 
-      expect(authority.ca).toBe(true);
-      expect(authority.subject).toBe("CN=pinata CA");
-      expect(authority.issuer).toBe(authority.subject);
-      expect(authority.publicKey.asymmetricKeyType).toBe("ec");
-      expect(authority.verify(authority.publicKey)).toBe(true);
+    expect(authority.ca).toBe(true);
+    expect(authority.subject).toBe("CN=pinata CA");
+    expect(authority.issuer).toBe(authority.subject);
+    expect(authority.publicKey.asymmetricKeyType).toBe("ec");
+    expect(authority.verify(authority.publicKey)).toBe(true);
 
-      await expectText(ca.certPem, [
-        "ecdsa-with-SHA256",
-        "Basic Constraints: critical",
-        "CA:TRUE",
-        "Key Usage: critical",
-        "Certificate Sign, CRL Sign",
-        "Subject Key Identifier",
-      ]);
+    await expectText(ca.certPem, [
+      "ecdsa-with-SHA256",
+      "Basic Constraints: critical",
+      "CA:TRUE",
+      "Key Usage: critical",
+      "Certificate Sign, CRL Sign",
+      "Subject Key Identifier",
+    ]);
 
-      const leaf = new X509Certificate((await ca.leaf("dated-ca.test")).cert);
-      const verified = await createProcessRunner().run("openssl", ["verify", "-CAfile", ca.certPath], {
-        input: leaf.toString(),
-      });
+    const leaf = new X509Certificate((await ca.leaf("dated-ca.test")).cert);
+    const verified = await createProcessRunner().run("openssl", ["verify", "-CAfile", ca.certPath], {
+      input: leaf.toString(),
+    });
 
-      expect(leaf.checkIssued(authority)).toBe(true);
-      expect(leaf.verify(authority.publicKey)).toBe(true);
-      expect(verified.code, verified.stderr).toBe(0);
-    } finally {
-      await rm(stateDir, { recursive: true, force: true });
-    }
+    expect(leaf.checkIssued(authority)).toBe(true);
+    expect(leaf.verify(authority.publicKey)).toBe(true);
+    expect(verified.code, verified.stderr).toBe(0);
   });
 
   it("keeps a CA made by an earlier version instead of creating a new one", async () => {
-    const stateDir = await mkdtemp(join(tmpdir(), "pinata-ca-earlier-"));
+    const stateDir = tempDir("ca-earlier");
     const directory = join(stateDir, "ca");
     const runner = createProcessRunner();
 
-    try {
-      await mkdir(directory, { recursive: true });
+    await mkdir(directory, { recursive: true });
 
-      await writeFile(
-        join(directory, "ca.cnf"),
-        "[req]\ndistinguished_name = dn\nprompt = no\n[dn]\nCN = pinata CA\n[ca]\nbasicConstraints = critical,CA:TRUE\nkeyUsage = critical,keyCertSign,cRLSign\nsubjectKeyIdentifier = hash\n",
-      );
+    await writeFile(
+      join(directory, "ca.cnf"),
+      "[req]\ndistinguished_name = dn\nprompt = no\n[dn]\nCN = pinata CA\n[ca]\nbasicConstraints = critical,CA:TRUE\nkeyUsage = critical,keyCertSign,cRLSign\nsubjectKeyIdentifier = hash\n",
+    );
 
-      await writeFile(
-        join(directory, "ca-key.pem"),
-        String(
-          generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({
-            type: "pkcs8",
-            format: "pem",
-          }),
-        ),
-      );
+    await writeFile(
+      join(directory, "ca-key.pem"),
+      String(
+        generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({
+          type: "pkcs8",
+          format: "pem",
+        }),
+      ),
+    );
 
-      const created = await runner.run(
-        "openssl",
-        [
-          "req",
-          "-x509",
-          "-new",
-          "-key",
-          "ca-key.pem",
-          "-config",
-          "ca.cnf",
-          "-extensions",
-          "ca",
-          "-days",
-          "3650",
-          "-sha256",
-          "-out",
-          "ca-cert.pem",
-        ],
-        { cwd: directory },
-      );
+    const created = await runner.run(
+      "openssl",
+      [
+        "req",
+        "-x509",
+        "-new",
+        "-key",
+        "ca-key.pem",
+        "-config",
+        "ca.cnf",
+        "-extensions",
+        "ca",
+        "-days",
+        "3650",
+        "-sha256",
+        "-out",
+        "ca-cert.pem",
+      ],
+      { cwd: directory },
+    );
 
-      await rm(join(directory, "ca.cnf"));
+    await rm(join(directory, "ca.cnf"));
 
-      const earlier = await readFile(join(directory, "ca-cert.pem"), "utf8");
-      const ca = await openLauncherCa({ stateDir, runner });
+    const earlier = await readFile(join(directory, "ca-cert.pem"), "utf8");
+    const ca = await openLauncherCa({ stateDir, runner });
 
-      expect(created.code, created.stderr).toBe(0);
-      expect(ca.certPem).toBe(earlier);
-    } finally {
-      await rm(stateDir, { recursive: true, force: true });
-    }
+    expect(created.code, created.stderr).toBe(0);
+    expect(ca.certPem).toBe(earlier);
   });
 });
 

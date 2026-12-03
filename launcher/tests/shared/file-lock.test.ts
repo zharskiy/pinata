@@ -19,7 +19,7 @@ import { tempDir } from "../support/temp-dir.ts";
 const state = { dir: "" };
 
 beforeEach(async () => {
-  state.dir = await tempDir("lock");
+  state.dir = tempDir("lock");
 });
 
 const exists = (path: string) =>

@@ -505,7 +505,7 @@ describe("a closed output", () => {
 
 describe("pi arguments that name host files", () => {
   it("names a file argument that lies outside the folders mounted at their own path", async () => {
-    const root = await realpath(await tempDir("host-paths"));
+    const root = await realpath(tempDir("host-paths"));
     const repo = join(root, "repo");
     const outside = join(root, "notes");
 
@@ -550,7 +550,7 @@ describe("pi arguments that name host files", () => {
 
 describe("project skill links", () => {
   it("names the links of the project skill folders whose targets the sandbox cannot see", async () => {
-    const root = await realpath(await tempDir("skill-links"));
+    const root = await realpath(tempDir("skill-links"));
     const repo = join(root, "repo");
     const cwd = join(repo, "src");
     const dotfiles = join(root, "dotfiles");

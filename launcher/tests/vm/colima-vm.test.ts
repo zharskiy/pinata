@@ -217,7 +217,7 @@ describe("a launch starts the stopped sandbox VM", () => {
 });
 
 const stoppedVm = async (detections: boolean[] = []) => {
-  const root = await realpath(await tempDir("vm"));
+  const root = await realpath(tempDir("vm"));
   const home = join(root, "home");
   const outside = join(root, "outside-share-repo");
   const state = { running: false, detections: [...detections] };

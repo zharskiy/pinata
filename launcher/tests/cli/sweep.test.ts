@@ -32,7 +32,7 @@ describe("the sweep of a repository no launch uses", () => {
       },
     };
     const harness = await createHarness({ backend: () => backend });
-    const root = join(await realpath(await tempDir("failed-engine")), "repo");
+    const root = join(await realpath(tempDir("failed-engine")), "repo");
     const hash = sha256Hex(root);
 
     await mkdir(root, { recursive: true });
@@ -55,7 +55,7 @@ describe("the sweep of what is left in the state dir", () => {
   it("keeps a repository under a mount point that is not mounted, though its empty folder is there", async () => {
     const fake = createFakeBackend();
     const harness = await createHarness({ backend: () => fake.backend });
-    const mountRoot = join(await realpath(await tempDir("volumes")), "share");
+    const mountRoot = join(await realpath(tempDir("volumes")), "share");
     const root = join(mountRoot, "repo");
     const hash = sha256Hex(root);
     const files = stateLayout(harness.stateDir).repo(hash);
@@ -74,7 +74,7 @@ describe("the sweep of what is left in the state dir", () => {
   it("forgets a repository whose folder is gone at the sweep, with its grants, and keeps its volumes", async () => {
     const fake = createFakeBackend();
     const harness = await createHarness({ backend: () => fake.backend });
-    const root = join(await realpath(await tempDir("gone")), "repo");
+    const root = join(await realpath(tempDir("gone")), "repo");
     const hash = sha256Hex(root);
     const layout = stateLayout(harness.stateDir);
 
@@ -103,7 +103,7 @@ describe("the sweep of what is left in the state dir", () => {
   it("keeps a repository whose root cannot be checked for another reason than it is missing", async () => {
     const fake = createFakeBackend();
     const harness = await createHarness({ backend: () => fake.backend });
-    const locked = await realpath(await tempDir("locked"));
+    const locked = await realpath(tempDir("locked"));
     const root = join(locked, "inner", "repo");
     const hash = sha256Hex(root);
     const files = stateLayout(harness.stateDir).repo(hash);

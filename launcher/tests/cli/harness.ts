@@ -1,10 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
-import { chmod, mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { chmod, mkdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { PassThrough, Writable } from "node:stream";
-import { afterEach } from "vitest";
 import { pathsOf } from "../../cli/core/deps.ts";
 import { sweepOrphans } from "../../cli/core/sweep.ts";
 import { testedPiVersion } from "../../cli/core/versions.ts";
@@ -23,6 +21,7 @@ import {
 } from "../../shared/index.ts";
 import { createFakeBackend as createBareBackend, type FakeExec } from "../support/fake-backend.ts";
 import { argvOf, createFakeRunner, type FakeResponder } from "../support/fake-runner.ts";
+import { tempDir } from "../support/temp-dir.ts";
 
 interface Collected {
   stream: NodeJS.WritableStream;
@@ -42,8 +41,6 @@ export interface HarnessOptions {
   workspaceRoot?: false | string;
 }
 
-const roots: string[] = [];
-
 export const unreachable = (backend: Backend): Backend => ({
   ...backend,
   detect: async () => ({ available: false, reason: "socket missing" }),
@@ -61,20 +58,12 @@ export const unreachable = (backend: Backend): Backend => ({
 type FakeBackendOptions = NonNullable<Parameters<typeof createBareBackend>[0]>;
 
 export const createFakeBackend = (options: FakeBackendOptions = {}) => {
-  const guestAgentDir = realpathSync(mkdtempSync(join(tmpdir(), "pinata-guest-")));
-
-  roots.push(guestAgentDir);
+  const guestAgentDir = realpathSync(tempDir("guest"));
 
   return createBareBackend({ guestAgentDir, ...options });
 };
 
 const unreachableBackend = () => unreachable(createFakeBackend().backend);
-
-const removeRoot = (root: string) => rm(root, { recursive: true, force: true });
-
-afterEach(async () => {
-  await Promise.all(roots.splice(0).map(removeRoot));
-});
 
 const collector = (): Collected => {
   const chunks: string[] = [];
@@ -378,9 +367,7 @@ const writePiScript = async (bin: string) => {
 };
 
 export const createHarness = async (options: HarnessOptions = {}) => {
-  const root = await realpath(await mkdtemp(join(tmpdir(), "pinata-cli-")));
-
-  roots.push(root);
+  const root = await realpath(tempDir("cli"));
 
   const repoRoot = join(root, "repo");
   const cwd = join(repoRoot, "src");
@@ -540,6 +527,5 @@ export const createHarness = async (options: HarnessOptions = {}) => {
     stdout: stdout.text,
     stderr: stderr.text,
     writeJson,
-    cleanup: () => removeRoot(root),
   };
 };

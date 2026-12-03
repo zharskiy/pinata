@@ -8,7 +8,7 @@ import { tempDir } from "../support/temp-dir.ts";
 const state = { stateDir: "" };
 
 beforeEach(async () => {
-  state.stateDir = await tempDir("grants");
+  state.stateDir = tempDir("grants");
 });
 
 describe("addGrant and readGrants", () => {

@@ -12,19 +12,15 @@ export const useTempDirs = () => {
     });
   });
 
-  const track = (path: string) => {
-    created.push(path);
-  };
-
   const make = (prefix = "pi-test-") => {
     const dir = mkdtempSync(join(tmpdir(), prefix));
 
-    track(dir);
+    created.push(dir);
 
     return dir;
   };
 
-  return { make, track };
+  return { make };
 };
 
 export const usePrivateTmpdir = () => {

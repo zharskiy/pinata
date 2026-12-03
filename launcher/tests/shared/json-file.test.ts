@@ -16,11 +16,11 @@ const tempDir = () => sharedTempDir("json");
 
 describe("readJsonFile", () => {
   it("returns undefined when the file is missing", async () => {
-    expect(await readJsonFile(join(await tempDir(), "missing.json"))).toBeUndefined();
+    expect(await readJsonFile(join(tempDir(), "missing.json"))).toBeUndefined();
   });
 
   it("parses the file", async () => {
-    const path = join(await tempDir(), "config.json");
+    const path = join(tempDir(), "config.json");
 
     await writeFile(path, '{"backend":"colima"}');
 
@@ -28,7 +28,7 @@ describe("readJsonFile", () => {
   });
 
   it("throws a LauncherError naming the file on invalid JSON", async () => {
-    const path = join(await tempDir(), "broken.json");
+    const path = join(tempDir(), "broken.json");
 
     await writeFile(path, "{");
 
@@ -39,13 +39,13 @@ describe("readJsonFile", () => {
   });
 
   it("throws a LauncherError when the path cannot be read", async () => {
-    await expect(readJsonFile(await tempDir())).rejects.toBeInstanceOf(LauncherError);
+    await expect(readJsonFile(tempDir())).rejects.toBeInstanceOf(LauncherError);
   });
 });
 
 describe("readText", () => {
   it("returns the text, and undefined when the file is missing", async () => {
-    const dir = await tempDir();
+    const dir = tempDir();
     const path = join(dir, "config.json");
 
     await writeFile(path, "{ broken");
@@ -55,7 +55,7 @@ describe("readText", () => {
   });
 
   it("throws a LauncherError naming the path when it cannot be read", async () => {
-    const dir = await tempDir();
+    const dir = tempDir();
     const result = readText(dir);
 
     await expect(result).rejects.toBeInstanceOf(LauncherError);
@@ -65,7 +65,7 @@ describe("readText", () => {
 
 describe("writeJsonFile", () => {
   it("creates missing folders and writes formatted JSON with a trailing newline", async () => {
-    const path = join(await tempDir(), "nested", "deeper", "state.json");
+    const path = join(tempDir(), "nested", "deeper", "state.json");
 
     await writeJsonFile(path, { ports: [3000] });
 
@@ -73,7 +73,7 @@ describe("writeJsonFile", () => {
   });
 
   it("replaces an existing file and leaves no temporary file behind", async () => {
-    const dir = await tempDir();
+    const dir = tempDir();
     const path = join(dir, "state.json");
 
     await writeJsonFile(path, { version: 1 });
@@ -85,7 +85,7 @@ describe("writeJsonFile", () => {
   });
 
   it("applies the requested file mode", async () => {
-    const path = join(await tempDir(), "secret.json");
+    const path = join(tempDir(), "secret.json");
 
     await writeJsonFile(path, {}, { mode: 0o600 });
 
@@ -93,7 +93,7 @@ describe("writeJsonFile", () => {
   });
 
   it("throws a LauncherError and cleans up when the target cannot be replaced", async () => {
-    const dir = await tempDir();
+    const dir = tempDir();
 
     await writeJsonFile(join(dir, "taken", "inner.json"), {});
 
@@ -117,7 +117,7 @@ describe("lenient JSON objects", () => {
   });
 
   it("reads an object file and answers undefined when it is missing, invalid or not an object", async () => {
-    const dir = await tempDir();
+    const dir = tempDir();
 
     await writeFile(join(dir, "good.json"), '{"a":1}');
 

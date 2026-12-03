@@ -12,15 +12,8 @@ import { dirname } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { LauncherCa } from "../../proxy/tls-ca.ts";
 import { type HostMcpRoute, stateLayout } from "../../shared/index.ts";
-import {
-  createStateDir,
-  openCa,
-  removeDir,
-  settingsOf,
-  startTestProxy,
-  type TestProxy,
-  waitFor,
-} from "./harness.ts";
+import { fileTempDir } from "../support/temp-dir.ts";
+import { openCa, settingsOf, startTestProxy, type TestProxy, waitFor } from "./harness.ts";
 import { openConnect, plainGet, readRest } from "./proxy-client.ts";
 
 const listen = (server: Server) =>
@@ -164,7 +157,7 @@ const closedPort = async () => {
 };
 
 beforeAll(async () => {
-  state.stateDir = await createStateDir();
+  state.stateDir = fileTempDir("proxy");
 
   state.ca = await openCa(state.stateDir);
 
@@ -208,8 +201,6 @@ afterAll(async () => {
   await state.proxy?.proxy.close();
 
   await closeServer(state.upstream);
-
-  await removeDir(state.stateDir);
 });
 
 describe("host MCP routes", () => {

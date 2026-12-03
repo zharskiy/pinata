@@ -63,7 +63,7 @@ const setup = async (answers: Answer[]) => {
     },
   });
   const containerId = await runningContainer(fake.backend);
-  const failedPath = join(await tempDir("package-install"), "install-failed.json");
+  const failedPath = join(tempDir("package-install"), "install-failed.json");
   const announced: string[] = [];
   const install = (overrides: Partial<Parameters<typeof installPackages>[0]> = {}) =>
     installPackages({

@@ -7,7 +7,7 @@ import { tempDir } from "../support/temp-dir.ts";
 
 const discoverAt = async (cwd: string) => discoverWorkspace(await workspaceFolder(cwd));
 
-const temporaryFolder = async () => realpath(await tempDir("workspace"));
+const temporaryFolder = async () => realpath(tempDir("workspace"));
 
 const createRepo = async (path?: string) => {
   const repo = path ?? join(await temporaryFolder(), "repo");

@@ -7,7 +7,7 @@ import { sessionSlug } from "../../workspace/pi-session-dir.ts";
 import { tempDir } from "../support/temp-dir.ts";
 
 const createAgentDir = async () => {
-  const base = await realpath(await tempDir("sessions"));
+  const base = await realpath(tempDir("sessions"));
   const home = join(base, "home");
   const agentDir = join(home, ".pi", "agent");
   const repoRoot = join(base, "work", "repo");

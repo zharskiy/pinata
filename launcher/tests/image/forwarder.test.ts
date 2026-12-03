@@ -59,7 +59,7 @@ const statusOf = async (path: string): Promise<string> => {
 };
 
 const startForwarder = async (host: string, ports: number[]) => {
-  const status = join(await tempDir("forwarder"), "status");
+  const status = join(tempDir("forwarder"), "status");
   const child = spawn(process.execPath, [FORWARDER, status, host, ...ports.map(String)], { stdio: "ignore" });
   const exited = exitOf(child);
 

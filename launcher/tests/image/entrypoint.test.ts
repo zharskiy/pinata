@@ -60,7 +60,7 @@ const hostToolsBin = async (bin: string) => {
 };
 
 const sandboxRoot = async () => {
-  const root = await realpath(await tempDir("entrypoint"));
+  const root = await realpath(tempDir("entrypoint"));
   const paths = {
     root,
     home: join(root, "home"),

@@ -45,7 +45,7 @@ describe("the sweep and configured volumes", () => {
 
   it("keeps a configured volume once a folder that mounted it is gone", async () => {
     const { fake, harness, data } = await volumeHarness();
-    const gone = await tempDir("gone-volume-repo");
+    const gone = tempDir("gone-volume-repo");
     const volume = configVolumeName(harness.stateDir, DATA);
 
     await harness.writeJson(stateLayout(harness.stateDir).repo(sha256Hex(gone)).record, { root: gone });

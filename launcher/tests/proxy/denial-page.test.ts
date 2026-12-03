@@ -1,7 +1,8 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { createDenialPages } from "../../proxy/denial-page.ts";
 import type { LeafCertificate } from "../../proxy/tls-ca.ts";
-import { createStateDir, openCa, removeDir } from "./harness.ts";
+import { fileTempDir } from "../support/temp-dir.ts";
+import { openCa } from "./harness.ts";
 
 const state: { stateDir: string; leaf: LeafCertificate } = {
   stateDir: "",
@@ -9,13 +10,9 @@ const state: { stateDir: string; leaf: LeafCertificate } = {
 };
 
 beforeAll(async () => {
-  state.stateDir = await createStateDir();
+  state.stateDir = fileTempDir("proxy");
   state.leaf = await (await openCa(state.stateDir)).ephemeralLeaf("page.test");
 }, 30_000);
-
-afterAll(async () => {
-  await removeDir(state.stateDir);
-});
 
 const countingPages = () => {
   const minted: string[] = [];

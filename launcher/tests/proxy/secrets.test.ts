@@ -19,7 +19,7 @@ const PI = ["/usr/bin/node", "/opt/pi/cli.js"];
 const state = { home: "" };
 
 beforeEach(async () => {
-  state.home = await tempDir("secrets");
+  state.home = tempDir("secrets");
 });
 
 const setup = (respond: FakeResponder = () => ({ stdout: "" }), extra: Partial<SecretResolverDeps> = {}) => {

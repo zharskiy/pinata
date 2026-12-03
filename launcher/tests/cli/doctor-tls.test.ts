@@ -1,9 +1,8 @@
 import { execFile, spawn } from "node:child_process";
 import { X509Certificate } from "node:crypto";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { type AddressInfo, connect, type Socket } from "node:net";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer as createTlsServer, type Server as TlsServer } from "node:tls";
 import { promisify } from "node:util";
@@ -12,6 +11,7 @@ import { readSandboxTls } from "../../cli/commands/doctor-tls.ts";
 import { type Backend, runPinata } from "../../cli/index.ts";
 import type { ExecIo, ExecSpec } from "../../engine/index.ts";
 import type { FakeCall } from "../support/fake-runner.ts";
+import { fileTempDir } from "../support/temp-dir.ts";
 import { createFakeBackend, createHarness, doctorCheck, isTlsProbeScript, unreachable } from "./harness.ts";
 
 interface Issued {
@@ -147,7 +147,7 @@ const listen = async (server: Server | TlsServer) => {
 };
 
 beforeAll(async () => {
-  state.dir = await mkdtemp(join(tmpdir(), "pinata-doctor-tls-"));
+  state.dir = fileTempDir("doctor-tls");
 
   const root = await selfSigned("root", "/O=Inspecting Proxy Inc./CN=Inspecting Proxy Root CA");
   const intermediate = await signed(
@@ -174,8 +174,6 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await Promise.all(closers.splice(0).map((close) => close()));
-
-  await rm(state.dir, { recursive: true, force: true });
 });
 
 const cleanups: Array<() => Promise<void>> = [];

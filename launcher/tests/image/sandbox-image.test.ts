@@ -17,7 +17,7 @@ const inputOf = async (
   const input: SandboxImageInput = {
     backend: fake.backend,
     config: sandboxConfig(),
-    stateDir: await tempDir("sandbox-image"),
+    stateDir: tempDir("sandbox-image"),
     piVersion: "1.5.0",
     preparing: () => asked.push("preparing"),
     ...overrides,
@@ -138,7 +138,7 @@ describe("ensureSandboxImage", () => {
 
   it("puts the extra CAs into the build only when tls.extraCa is configured", async () => {
     const fake = createFakeBackend();
-    const trustPem = join(await tempDir("sandbox-image-trust"), "extra.pem");
+    const trustPem = join(tempDir("sandbox-image-trust"), "extra.pem");
 
     await writeText(trustPem, "-----BEGIN CERTIFICATE-----\nextra\n-----END CERTIFICATE-----\n");
 

@@ -9,7 +9,7 @@ const writeJson = async (path: string, value: unknown) => {
 };
 
 export const createConfigFile = async () => {
-  const root = await tempDir("config");
+  const root = tempDir("config");
   const userFile = join(root, "user", "config.json");
 
   return {

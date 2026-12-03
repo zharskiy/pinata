@@ -1,11 +1,8 @@
 import { spawn } from "node:child_process";
 import type { LookupAddress } from "node:dns";
 import { lookup } from "node:dns/promises";
-import { mkdtemp, rm } from "node:fs/promises";
 import type { Server } from "node:https";
 import { type AddressInfo, connect, createServer as createNetServer, isIP, type Socket } from "node:net";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import type { CredentialRule } from "../../config/index.ts";
 import { RELAY_PREAMBLE_VARIABLE, RELAY_SCRIPT } from "../../engine/index.ts";
 import type { AccessLogEntry } from "../../proxy/access-log.ts";
@@ -83,10 +80,6 @@ const mappedDial = (ports: () => Record<string, number>): Dialer => ({
     }),
   checkAddresses: async () => undefined,
 });
-
-export const createStateDir = () => mkdtemp(join(tmpdir(), "pinata-proxy-"));
-
-export const removeDir = (path: string) => rm(path, { recursive: true, force: true });
 
 export const openCa = (stateDir: string): Promise<LauncherCa> =>
   openLauncherCa({ stateDir, runner: createProcessRunner() });

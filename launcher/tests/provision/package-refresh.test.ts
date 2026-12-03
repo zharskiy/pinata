@@ -35,10 +35,10 @@ const exists = (path: string) =>
   );
 
 const setup = async (options: SetupOptions = {}) => {
-  const stateDir = await tempDir("packages-state");
-  const repoRoot = await tempDir("packages-repo");
-  const hostAgentDir = await tempDir("packages-host");
-  const guestAgentDir = await tempDir("packages-volume");
+  const stateDir = tempDir("packages-state");
+  const repoRoot = tempDir("packages-repo");
+  const hostAgentDir = tempDir("packages-host");
+  const guestAgentDir = tempDir("packages-volume");
   const fake = createFakeBackend({ guestAgentDir });
   const containerId = await runningContainer(fake.backend);
   const live = { others: false };
@@ -472,7 +472,7 @@ describe("sandbox packages follow the host", () => {
 
   it("refuses to remove a checkout under a symlinked parent", async () => {
     const env = await setup();
-    const mounted = await tempDir("packages-mount");
+    const mounted = tempDir("packages-mount");
     const planted = join(mounted, "owner", "repo", "index.ts");
 
     await writeText(planted, "keep");

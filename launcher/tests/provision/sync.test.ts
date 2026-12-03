@@ -9,10 +9,10 @@ import { createFakeBackend } from "../support/fake-backend.ts";
 import { runningContainer, tempDir, writeText } from "./fixtures.ts";
 
 const setup = async (seenChangelog?: string) => {
-  const stateDir = await tempDir("write-back-state");
-  const repoRoot = await tempDir("write-back-repo");
-  const hostAgentDir = await tempDir("write-back-host");
-  const guestAgentDir = await tempDir("write-back-volume");
+  const stateDir = tempDir("write-back-state");
+  const repoRoot = tempDir("write-back-repo");
+  const hostAgentDir = tempDir("write-back-host");
+  const guestAgentDir = tempDir("write-back-volume");
   const fake = createFakeBackend({ guestAgentDir });
   const containerId = await runningContainer(fake.backend);
   const synced = (readTimeoutMs?: number, allowlist: WriteBackTable = BUILT_IN_WRITE_BACK) =>
@@ -583,7 +583,7 @@ describe("syncVolumeFiles write-back", () => {
 
   it("writes through a symlinked host file and keeps the link", async () => {
     const env = await setup();
-    const dotfiles = await tempDir("write-back-dotfiles");
+    const dotfiles = tempDir("write-back-dotfiles");
     const target = join(dotfiles, "settings.json");
 
     await writeText(target, JSON.stringify({ theme: "a" }));
@@ -642,7 +642,7 @@ describe("syncVolumeFiles write-back", () => {
 
   it("keeps one baseline for every folder, so a change made in one folder's session is written back once", async () => {
     const env = await setup();
-    const otherRoot = await tempDir("write-back-other-repo");
+    const otherRoot = tempDir("write-back-other-repo");
     const syncOther = () =>
       syncVolumeFiles({
         backend: env.fake.backend,
