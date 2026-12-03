@@ -334,6 +334,35 @@ const vmKnowledgeHits = (files: string[]) =>
       .map(({ at }) => `launcher/${path}:${at}`);
   });
 
+const SANDBOX_CONTRACT = join(COMMON, "sandbox-contract");
+const SANDBOX_CONTRACT_NAMES = [
+  /\bPINATA_SESSION_NOTICE\b/,
+  /\bPINATA_LAUNCH_ID\b/,
+  /\bchangelogSeen\b/,
+  /pi-update-notice\.json/,
+  /["'`]PINATA["'`]/,
+  /\.PINATA\b/,
+  /\bPINATA\s*:/,
+];
+
+const namesSandboxContract = (line: string) => SANDBOX_CONTRACT_NAMES.some((pattern) => pattern.test(line));
+
+const sandboxContractScanned = () =>
+  [LAUNCHER, PLATFORM, EXTENSIONS, COMMON]
+    .flatMap(sourceFiles)
+    .filter(
+      (file) => !relative(ROOT, file).split(sep).includes("tests") && !isInside(SANDBOX_CONTRACT)(file),
+    );
+
+const sandboxContractHits = (files: string[]) =>
+  files.flatMap((file) =>
+    readFileSync(file, "utf8")
+      .split("\n")
+      .map((line, index) => ({ line, at: index + 1 }))
+      .filter(({ line }) => namesSandboxContract(line))
+      .map(({ at }) => `${relative(ROOT, file)}:${at}`),
+  );
+
 const testImportsOfOtherTestFolders = (file: string) => {
   const own = launcherTestFolderOf(file);
 
@@ -577,6 +606,29 @@ describe("architecture", () => {
 
     expect(caught.filter((sample) => !VM_KNOWLEDGE.test(sample))).toEqual([]);
     expect(VM_KNOWLEDGE.test("pullImage")).toBe(false);
+  });
+
+  it("names the sandbox contract's variables and seen-changelog file only in common/sandbox-contract/", () => {
+    const scanned = sandboxContractScanned();
+
+    expect(scanned.map((file) => relative(ROOT, file))).toEqual(
+      expect.arrayContaining(["launcher/cli/core/launch.ts", "extensions/update-notice/api/plugin.ts"]),
+    );
+    expect(sandboxContractHits(scanned)).toEqual([]);
+  });
+
+  it("recognises the sandbox contract's names, not other PINATA text", () => {
+    const caught = [
+      'PINATA: "1",',
+      "env.PINATA",
+      "PINATA_SESSION_NOTICE",
+      '"pi-update-notice.json"',
+      "changelogSeen",
+    ];
+
+    expect(caught.filter((sample) => !namesSandboxContract(sample))).toEqual([]);
+    expect(namesSandboxContract('const PREAMBLE_PREFIX = "PINATA ";')).toBe(false);
+    expect(namesSandboxContract("PINATA_STATUS: GUEST_PATHS.statusFile,")).toBe(false);
   });
 
   it("never lets shipped launcher code import launcher/tests/", () => {

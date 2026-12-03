@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
+import type { SessionNotice } from "../../../common/sandbox-contract/index.ts";
 import { MAX_WRITE_BACK_CHARS } from "../../config/index.ts";
 import type { HostPi } from "../../hostpi/index.ts";
 import { signalGroup } from "../../proxy/index.ts";
@@ -15,12 +16,6 @@ import type { LaunchContext } from "./context.ts";
 import { type CliDeps, isTerminal } from "./deps.ts";
 import { refuseSandboxWritable } from "./host-pi.ts";
 import { launcherVersion } from "./versions.ts";
-
-interface CheckResult {
-  status: string;
-  message?: string;
-  changelog?: { id: string; markdown: string; title?: string };
-}
 
 const TIMEOUT_MS = 30_000;
 
@@ -86,7 +81,7 @@ const parse = (value: unknown) => {
   const changelog = log === undefined ? undefined : picked(log, ["id", "markdown", "title"]);
   const kept = changelog !== undefined && String(changelog.id).length <= MAX_WRITE_BACK_CHARS;
 
-  return (kept ? { ...result, changelog } : result) as CheckResult;
+  return (kept ? { ...result, changelog } : result) as SessionNotice;
 };
 
 const interactive = (deps: CliDeps) => isTerminal(deps.terminal.stdin) && isTerminal(deps.terminal.stdout);
@@ -123,7 +118,7 @@ export const startUpdateCheck = async (
     cwd: deps.home,
     env: { ...deps.env, PINATA_VERSION: pinata, PINATA_PI_VERSION: pi.version },
   });
-  const run: { settled: boolean; exited: boolean; result?: CheckResult; failed?: string } = {
+  const run: { settled: boolean; exited: boolean; result?: SessionNotice; failed?: string } = {
     settled: false,
     exited: false,
   };
@@ -132,7 +127,7 @@ export const startUpdateCheck = async (
       signalGroup(child.pid, "SIGKILL");
     }
   };
-  const settle = (result: CheckResult | undefined, failed?: string) => {
+  const settle = (result: SessionNotice | undefined, failed?: string) => {
     if (run.settled) {
       return;
     }

@@ -1,5 +1,10 @@
 import { constants } from "node:os";
 import {
+  CHANGELOG_SEEN,
+  LAUNCH_ID_VARIABLE,
+  SESSION_NOTICE_VARIABLE,
+} from "../../../common/sandbox-contract/index.ts";
+import {
   guestPathOf,
   type SandboxConfig,
   type WriteBackTable,
@@ -448,7 +453,7 @@ const setupContainer = (input: PreparedInput, containerId: string) => {
     backend,
     containerId,
     commands: context.effective.config.setup,
-    env: { ...input.forwarded.env, PINATA_LAUNCH_ID: launch.launchId },
+    env: { ...input.forwarded.env, [LAUNCH_ID_VARIABLE]: launch.launchId },
     workdir: context.workspace.repoRoot,
     stdout: deps.stdout,
     stderr: deps.stderr,
@@ -780,7 +785,7 @@ const startPi = (
   failure: string | undefined,
 ) => {
   const seen =
-    writeBackTableOf(context.effective.config.writeBack)["pi-update-notice.json"]?.changelogSeen !==
+    writeBackTableOf(context.effective.config.writeBack)[CHANGELOG_SEEN.file]?.[CHANGELOG_SEEN.key] !==
     undefined;
 
   writeNotices(
@@ -792,7 +797,7 @@ const startPi = (
     backend: sandbox.backend,
     containerId: sandbox.containerId,
     piArgs,
-    env: { ...sandbox.forwarded.env, PINATA_SESSION_NOTICE: check.notice(seen) },
+    env: { ...sandbox.forwarded.env, [SESSION_NOTICE_VARIABLE]: check.notice(seen) },
     launchId: sandbox.launch.launchId,
     workspace: context.workspace,
     terminal: deps.terminal,
@@ -831,7 +836,7 @@ export const launch = async (args: string[], deps: CliDeps) => {
         [shown].filter((line) => line !== undefined),
       );
 
-      return await runHostPi(deps, context, pi, piArgs, { PINATA_SESSION_NOTICE: check.notice(true) });
+      return await runHostPi(deps, context, pi, piArgs, { [SESSION_NOTICE_VARIABLE]: check.notice(true) });
     } finally {
       await endCheck(deps, check, shown);
     }

@@ -1,5 +1,6 @@
 import { constants } from "node:os";
 import { Writable } from "node:stream";
+import { LAUNCH_ID_VARIABLE } from "../../common/sandbox-contract/index.ts";
 import type { Engine, TerminalSize } from "../engine/index.ts";
 import type { Workspace } from "../workspace/index.ts";
 import { copyTee, type HostClipboard, pasteBridge } from "./clipboard.ts";
@@ -147,7 +148,7 @@ const execPi = (input: RunPiInput, tty: boolean, streams: PiStreams) =>
     {
       containerId: input.containerId,
       command: ["sh", "-c", PI_SCRIPT, "sh", input.workspace.cwd, "pi", ...input.piArgs],
-      env: { ...input.env, PINATA_LAUNCH_ID: input.launchId },
+      env: { ...input.env, [LAUNCH_ID_VARIABLE]: input.launchId },
       workdir: input.workspace.repoRoot,
     },
     {
