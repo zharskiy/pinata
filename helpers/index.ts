@@ -7,3 +7,4 @@ export { parseJsonOrUndefined } from "./json.ts";
 export { homeRelative, isWithin, pathsOverlap } from "./paths.ts";
 export { isProcessAlive } from "./process.ts";
 export { inSequence, pollUntil, settlesWithin, valueWithin } from "./promise.ts";
+export { timerSlot } from "./timers.ts";
