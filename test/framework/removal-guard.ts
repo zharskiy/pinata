@@ -79,7 +79,7 @@ const assertRemovable = (rule: Rule, target: unknown) => {
 
 const isRecursive = (options: unknown) => Boolean(Object(options).recursive);
 
-const guard = (module: Record<string, unknown>, name: string, rule: Rule) => {
+const guard = (module: Record<string, unknown>, name: string, rule: Rule, returnsPromise: boolean) => {
   const remove = module[name] as Removal;
   const rules = remove[GUARDED] ?? [];
 
@@ -94,17 +94,18 @@ const guard = (module: Record<string, unknown>, name: string, rule: Rule) => {
 
     return remove(...args);
   };
+  const rejecting = async (...args: unknown[]) => guarded(...args);
 
-  module[name] = Object.assign(guarded, { [GUARDED]: [...rules, rule.name] });
+  module[name] = Object.assign(returnsPromise ? rejecting : guarded, { [GUARDED]: [...rules, rule.name] });
 };
 
 const guardWith = (rule: Rule, sync: object, promises: object) => {
   ["rm", "rmSync", "rmdir", "rmdirSync"].forEach((name) => {
-    guard(sync as Record<string, unknown>, name, rule);
+    guard(sync as Record<string, unknown>, name, rule, false);
   });
 
   ["rm", "rmdir"].forEach((name) => {
-    guard(promises as Record<string, unknown>, name, rule);
+    guard(promises as Record<string, unknown>, name, rule, true);
   });
 };
 
