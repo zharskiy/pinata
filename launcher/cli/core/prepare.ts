@@ -1,3 +1,4 @@
+import { inSequence } from "../../../helpers/index.ts";
 import { othersLive } from "../../launches/index.ts";
 import {
   LauncherError,
@@ -81,8 +82,4 @@ const runCommand = async (run: SetupRun, command: string[]) => {
   }
 };
 
-export const runSetup = (run: SetupRun) =>
-  run.commands.reduce(
-    (previous, command) => previous.then(() => runCommand(run, command)),
-    Promise.resolve(),
-  );
+export const runSetup = (run: SetupRun) => inSequence(run.commands, (command) => runCommand(run, command));

@@ -1,6 +1,6 @@
 import { readFile, realpath, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { errorMessage, writeFileAtomic } from "../../../helpers/index.ts";
+import { errorMessage, inSequence, writeFileAtomic } from "../../../helpers/index.ts";
 import { lstatOrUndefined } from "../../shared/index.ts";
 import type { CliDeps } from "../core/deps.ts";
 import { type Steps, tilde } from "../core/steps.ts";
@@ -119,8 +119,6 @@ const shellBlock = (deps: CliDeps, file: string): MarkedBlock => {
 };
 
 export const setPathBlock = (deps: CliDeps, steps: Steps, add: boolean) =>
-  [".zshrc", ".bashrc", ".bash_profile"].reduce(
-    (previous, name) =>
-      previous.then(() => setBlock(deps, steps, shellBlock(deps, join(deps.home, name)), add)),
-    Promise.resolve(),
+  inSequence([".zshrc", ".bashrc", ".bash_profile"], (name) =>
+    setBlock(deps, steps, shellBlock(deps, join(deps.home, name)), add),
   );

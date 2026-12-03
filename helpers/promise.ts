@@ -34,3 +34,12 @@ export const pollUntil = async <T>(
 
   return pollUntil(check, intervalMs, giveUp);
 };
+
+export const inSequence = <T>(items: readonly T[], step: (item: T, index: number) => unknown) =>
+  items.reduce<Promise<void>>(
+    (previous, item, index) =>
+      previous.then(async () => {
+        await step(item, index);
+      }),
+    Promise.resolve(),
+  );

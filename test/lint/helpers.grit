@@ -18,5 +18,8 @@ or {
   },
   `try { return JSON.parse($text); } catch { return undefined; }` as $hit where {
     register_diagnostic(span=$hit, message="Use parseJsonOrUndefined from helpers/index.ts. The boundary is deliberate: helpers/ owns this shape, rather than suppress this or edit biome.json.")
+  },
+  `$items.reduce($step, Promise.resolve())` as $hit where {
+    register_diagnostic(span=$hit, message="Use inSequence from helpers/index.ts. The boundary is deliberate: helpers/ owns this shape, rather than suppress this or edit biome.json.")
   }
 }

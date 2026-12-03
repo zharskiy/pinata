@@ -1,5 +1,6 @@
 import { rm, rmdir } from "node:fs/promises";
 import { join, relative } from "node:path";
+import { inSequence } from "../../../helpers/index.ts";
 import {
   LauncherError,
   lstatOrUndefined,
@@ -107,12 +108,7 @@ const removeExtensions = async (deps: CliDeps, steps: Steps, packageDir: string)
     return;
   }
 
-  await steps.task(EXTENSIONS, () =>
-    own.reduce(
-      (previous, source) => previous.then(() => hostPiQuietly(deps, ["remove", source])),
-      Promise.resolve(),
-    ),
-  );
+  await steps.task(EXTENSIONS, () => inSequence(own, (source) => hostPiQuietly(deps, ["remove", source])));
 };
 
 const COMMAND = {

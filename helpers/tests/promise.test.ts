@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pollUntil, settlesWithin, valueWithin } from "../index.ts";
+import { inSequence, pollUntil, settlesWithin, valueWithin } from "../index.ts";
 
 const never = new Promise<never>(() => {});
 
@@ -52,5 +52,33 @@ describe("pollUntil", () => {
 
     await expect(pollUntil(check, 1, giveUp)).resolves.toBeUndefined();
     expect(calls).toEqual({ checks: 2, giveUps: 2 });
+  });
+});
+
+describe("inSequence", () => {
+  it("runs each step after the previous one has finished, with its index", async () => {
+    const log: string[] = [];
+    const step = async (item: string, index: number) => {
+      log.push(`start ${item} ${index}`);
+
+      await new Promise((resolve) => setTimeout(resolve, item === "a" ? 5 : 0));
+
+      log.push(`end ${item}`);
+    };
+
+    await expect(inSequence(["a", "b"], step)).resolves.toBeUndefined();
+    expect(log).toEqual(["start a 0", "end a", "start b 1", "end b"]);
+  });
+
+  it("stops at the first failure and passes it on", async () => {
+    const seen: number[] = [];
+    const step = (item: number) => {
+      seen.push(item);
+
+      return item === 2 ? Promise.reject(new Error("two")) : Promise.resolve();
+    };
+
+    await expect(inSequence([1, 2, 3], step)).rejects.toThrow("two");
+    expect(seen).toEqual([1, 2]);
   });
 });
