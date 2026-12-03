@@ -1,3 +1,4 @@
+import { statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { hasErrorCode } from "./errors.ts";
 
@@ -12,5 +13,13 @@ export const readTextIfExists = async (path: string) => {
     }
 
     throw error;
+  }
+};
+
+export const fileSizeOrZero = (path: string) => {
+  try {
+    return statSync(path).size;
+  } catch {
+    return 0;
   }
 };

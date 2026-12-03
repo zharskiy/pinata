@@ -1,5 +1,6 @@
-import { createWriteStream, mkdirSync, renameSync, statSync, type WriteStream } from "node:fs";
+import { createWriteStream, mkdirSync, renameSync, type WriteStream } from "node:fs";
 import { dirname } from "node:path";
+import { fileSizeOrZero } from "../../helpers/index.ts";
 import { rotatedLogOf } from "../shared/index.ts";
 
 export interface AccessLogEntry {
@@ -21,14 +22,6 @@ export interface AccessLog {
 
 const PRIVATE_MODE = 0o600;
 
-const sizeOf = (path: string) => {
-  try {
-    return statSync(path).size;
-  } catch {
-    return 0;
-  }
-};
-
 const openStream = (path: string) => {
   const stream = createWriteStream(path, { flags: "a", mode: PRIVATE_MODE });
 
@@ -46,7 +39,7 @@ const moveAside = (path: string) => {
 };
 
 export const capLog = (path: string, limit: number) => {
-  if (sizeOf(path) > limit) {
+  if (fileSizeOrZero(path) > limit) {
     moveAside(path);
   }
 };
@@ -54,7 +47,10 @@ export const capLog = (path: string, limit: number) => {
 export const createAccessLog = (path: string, limit: number): AccessLog => {
   mkdirSync(dirname(path), { recursive: true });
 
-  const state: { stream: WriteStream; bytes: number } = { stream: openStream(path), bytes: sizeOf(path) };
+  const state: { stream: WriteStream; bytes: number } = {
+    stream: openStream(path),
+    bytes: fileSizeOrZero(path),
+  };
 
   const rotate = () => {
     state.stream.end();

@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { readTextIfExists, readTextOrUndefined } from "../index.ts";
+import { fileSizeOrZero, readTextIfExists, readTextOrUndefined } from "../index.ts";
 
 const state = { dir: "" };
 const created: string[] = [];
@@ -37,5 +37,16 @@ describe("readTextIfExists", () => {
     expect(await readTextIfExists(file)).toBe("text");
     expect(await readTextIfExists(join(state.dir, "missing"))).toBeUndefined();
     await expect(readTextIfExists(state.dir)).rejects.toMatchObject({ code: "EISDIR" });
+  });
+});
+
+describe("fileSizeOrZero", () => {
+  it("gives the size of a file and 0 when it cannot be read", async () => {
+    const file = join(state.dir, "a.txt");
+
+    await writeFile(file, "four");
+
+    expect(fileSizeOrZero(file)).toBe(4);
+    expect(fileSizeOrZero(join(state.dir, "missing"))).toBe(0);
   });
 });
