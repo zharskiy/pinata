@@ -10,7 +10,7 @@ import type { Duplex } from "node:stream";
 import { dialHost, type HostMcpRoute } from "../shared/index.ts";
 import type { Denials, RecordAccess } from "./denials.ts";
 import { isEndToEnd } from "./hop-by-hop.ts";
-import { rawReply, sendJson, statusLine } from "./replies.ts";
+import { rawError, sendJson } from "./replies.ts";
 
 interface HostMcpOptions {
   denials: Denials;
@@ -55,10 +55,6 @@ export const createHostMcp = (options: HostMcpOptions) => {
   const routes = new WeakMap<Socket, HostMcpRoute>();
   const waits = new WeakMap<Socket, NodeJS.Timeout>();
   const busy = new WeakMap<Socket, number>();
-
-  const refuseRaw = (socket: Duplex, error: string) => {
-    socket.end(rawReply(statusLine(403), { error }));
-  };
 
   const refuse = (response: ServerResponse, route: HostMcpRoute, error: string, extra = {}) => {
     options.denials.note(route.host, { rule: RULE, reason: error }, { port: 80 });
@@ -207,11 +203,11 @@ export const createHostMcp = (options: HostMcpOptions) => {
   });
 
   server.on("upgrade", (_request: IncomingMessage, socket: Duplex) => {
-    refuseRaw(socket, "upgrades are not forwarded");
+    rawError(socket, 403, "upgrades are not forwarded");
   });
 
   server.on("connect", (_request: IncomingMessage, socket: Duplex) => {
-    refuseRaw(socket, "CONNECT is not forwarded");
+    rawError(socket, 403, "CONNECT is not forwarded");
   });
 
   server.on("clientError", (_error, socket: Duplex) => {
