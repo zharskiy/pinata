@@ -1,4 +1,5 @@
 import { Writable } from "node:stream";
+import { errorMessage } from "../../../helpers/index.ts";
 import type { ExtraCa } from "../../config/index.ts";
 import type { HostTerminal, SignalSource } from "../../container/index.ts";
 import type { DenialRecord, ProxyInput, ProxyRecord, ProxyStart, TrustBundle } from "../../proxy/index.ts";
@@ -53,6 +54,14 @@ export const writeNotices = (deps: CliDeps, notices: string[]) => {
     deps.stderr,
     [...new Set(notices)].map((notice) => `pinata: ${notice}`),
   );
+};
+
+export const warn = (deps: Pick<CliDeps, "stderr">, text: string) => {
+  writeLine(deps.stderr, `pinata: warning: ${text}`);
+};
+
+export const warnFailure = (deps: Pick<CliDeps, "stderr">, what: string, error: unknown) => {
+  warn(deps, `${what}: ${errorMessage(error)}`);
 };
 
 export const isTerminal = (stream: object) => "isTTY" in stream && stream.isTTY === true;

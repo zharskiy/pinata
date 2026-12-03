@@ -1,4 +1,3 @@
-import { errorMessage } from "../../../helpers/index.ts";
 import { isSession, LABELS } from "../../engine/index.ts";
 import { othersLive } from "../../launches/index.ts";
 import { prepareHostSessions, probeHostSessions, sweepHostSessions } from "../../provision/index.ts";
@@ -11,7 +10,7 @@ import {
 } from "../../workspace/index.ts";
 import type { Backend } from "./backend.ts";
 import type { LaunchContext } from "./context.ts";
-import { type CliDeps, hostAgentDirOf, reachableBackend, writeLine, writeNotices } from "./deps.ts";
+import { type CliDeps, hostAgentDirOf, reachableBackend, warnFailure, writeNotices } from "./deps.ts";
 import { whenNotPreparing } from "./prepare.ts";
 
 export const hostSessionsOf = (
@@ -41,7 +40,7 @@ const containerRunning = async (backend: Backend, context: LaunchContext) =>
   );
 
 const warnUnswept = (deps: CliDeps, dir: string, error: unknown) => {
-  writeLine(deps.stderr, `pinata: warning: sessions: ${dir} was not swept: ${errorMessage(error)}`);
+  warnFailure(deps, `sessions: ${dir} was not swept`, error);
 };
 
 const sweep = async (deps: CliDeps, repoRoot: string, full: boolean): Promise<string[]> => {

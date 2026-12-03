@@ -1,5 +1,5 @@
 import { launchSettings, noticeSettings } from "../../../common/sandbox-contract/index.ts";
-import { errorMessage, signalExitCode } from "../../../helpers/index.ts";
+import { signalExitCode } from "../../../helpers/index.ts";
 import {
   CHANGELOG_SEEN,
   guestPathOf,
@@ -46,7 +46,7 @@ import type { Backend } from "./backend.ts";
 import { busyLaunches } from "./busy.ts";
 import { hostClipboard } from "./clipboard.ts";
 import { checkHostRoot, type LaunchContext, openContext } from "./context.ts";
-import { type CliDeps, hostAgentDirOf, writeLine, writeNotices } from "./deps.ts";
+import { type CliDeps, hostAgentDirOf, warnFailure, writeLine, writeNotices } from "./deps.ts";
 import { type HostSide, type PreparedHost, prepareHostSide } from "./derive.ts";
 import { startServices, withGroundLock } from "./ground.ts";
 import { NO_SANDBOX, requireJobPi, runHostPi } from "./host-pi.ts";
@@ -518,7 +518,7 @@ const prepareSandbox = async (input: PreparedInput) => {
   cancelled.throwIfAborted();
 
   await staged("sync", () => prepareAgentFolder(input, prepared)).catch((error: unknown) => {
-    writeLine(deps.stderr, `pinata: warning: the agent settings were not synced: ${errorMessage(error)}`);
+    warnFailure(deps, "the agent settings were not synced", error);
   });
 
   return { prepared, proxy };
@@ -757,7 +757,7 @@ export const withSandbox = async (
         const lock = { stateDir: context.stateDir, signal: skipWaits, progress };
 
         await withAgentLock(lock, () => syncVolume(deps, context, backend, sync)).catch((error: unknown) => {
-          writeLine(deps.stderr, `pinata: warning: settings were not written back: ${errorMessage(error)}`);
+          warnFailure(deps, "settings were not written back", error);
         });
       }
 

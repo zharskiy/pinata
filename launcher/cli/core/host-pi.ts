@@ -4,7 +4,7 @@ import { type HostPi, locateManagedPi, locateNpmPi } from "../../hostpi/index.ts
 import { LauncherError } from "../../shared/index.ts";
 import { sandboxWriteRootOf, sandboxWriteRoots } from "../../workspace/index.ts";
 import type { LaunchContext } from "./context.ts";
-import { type CliDeps, hostAgentDirOf, pathsOf, writeLine } from "./deps.ts";
+import { type CliDeps, hostAgentDirOf, pathsOf, warn } from "./deps.ts";
 import { sweepForHostPi } from "./host-sessions.ts";
 import { PI_PACKAGE } from "./versions.ts";
 
@@ -91,7 +91,7 @@ export const runHostPi = async (
   piArgs: string[],
   env: Record<string, string>,
 ) => {
-  writeLine(deps.stderr, `pinata: warning: running ${pi.location} on the host, outside the sandbox`);
+  warn(deps, `running ${pi.location} on the host, outside the sandbox`);
 
   await sweepForHostPi(deps, context);
 
