@@ -12,7 +12,7 @@ import { authorityOf, type CredentialRule } from "../config/index.ts";
 import type { Denials } from "./denials.ts";
 import { CONNECT_TIMEOUT_MS, type Dial, type DialAccess, RestrictedAddressError } from "./dial.ts";
 import { isEndToEnd } from "./hop-by-hop.ts";
-import { PROXY_AGENT, rawHead, rawReply, rawResponse, statusLine } from "./replies.ts";
+import { PROXY_AGENT, rawError, rawHead, rawResponse, sendJson, statusLine } from "./replies.ts";
 import { parseRequestTarget } from "./request-target.ts";
 import {
   type HeaderPair,
@@ -121,10 +121,6 @@ const sendAndClose = (response: ServerResponse, status: number, error: string) =
   sendLocal(response, errorReply(status, error), [["connection", "close"]]);
 };
 
-const rawError = (client: Duplex, status: number, error: string) => {
-  client.end(rawReply(statusLine(status), { error }));
-};
-
 const rawLocal = (client: Duplex, reply: SecretReply) => {
   client.end(
     rawResponse(
@@ -199,11 +195,7 @@ const failure = (response: ServerResponse, error: unknown) => {
     return;
   }
 
-  const body = JSON.stringify({ error: upstreamFailure(error) });
-
-  response.writeHead(502, { "content-type": "application/json", "proxy-agent": PROXY_AGENT });
-
-  response.end(body);
+  sendJson(response, 502, { error: upstreamFailure(error) });
 };
 
 const credentialDenial = (rule: CredentialRule, result: SecretResult) => {
