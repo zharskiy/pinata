@@ -7,15 +7,14 @@ import {
   type RunResult,
   tildeForm,
 } from "../../shared/index.ts";
-import { asciiOf, elapsedOf, painterOf, truncate, withoutControls } from "../prompt/style.ts";
+import { asciiOf, elapsedOf, painterOf, withoutControls } from "../prompt/style.ts";
 import { HEARTBEAT_MS } from "../prompt/task.ts";
 import { colourOf, DEFAULT_COLUMNS, realTimers, unicodeOf } from "../prompt/terminal.ts";
 import type { Timers } from "../prompt/types.ts";
 import { type CliDeps, isTerminal, writeLine } from "./deps.ts";
+import { transientLineOf } from "./progress-line.ts";
 
 const TAIL_LINES = 20;
-
-const CLEAR_LINE = "\r\x1b[2K";
 
 export interface StepText<T> {
   pending: string;
@@ -92,16 +91,10 @@ export const stepsOf = (deps: Pick<CliDeps, "stdout" | "stderr" | "env">, timers
   const live = isTerminal(deps.stdout);
   const paint = painterOf(colourOf(deps.env, deps.stdout));
   const shown = (text: string) => (glyphsShown(deps) ? text : asciiOf(text));
-  const state = { printed: false, changed: false, pending: false };
+  const state = { printed: false, changed: false };
   const columns = () => ("columns" in deps.stdout && Number(deps.stdout.columns)) || DEFAULT_COLUMNS;
-
-  const clearPending = () => {
-    if (state.pending) {
-      deps.stdout.write(CLEAR_LINE);
-
-      state.pending = false;
-    }
-  };
+  const pending = transientLineOf(deps.stdout, columns, shown("…"));
+  const clearPending = pending.clear;
 
   const print = (stream: NodeJS.WritableStream, line: string) => {
     clearPending();
@@ -111,13 +104,7 @@ export const stepsOf = (deps: Pick<CliDeps, "stdout" | "stderr" | "env">, timers
     state.printed = true;
   };
 
-  const drawPending = (text: string) => {
-    deps.stdout.write(
-      `${CLEAR_LINE}${truncate(shown(`${paint("dim", "…")} ${text}`), columns() - 1, shown("…"))}`,
-    );
-
-    state.pending = true;
-  };
+  const drawPending = (text: string) => pending.draw(shown(`${paint("dim", "…")} ${text}`));
 
   const done = (text: string) => {
     print(deps.stdout, `${paint("green", "✔")} ${text}`);

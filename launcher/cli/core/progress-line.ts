@@ -14,28 +14,31 @@ export interface ProgressOutput {
 
 export const progressEllipsis = (env: NodeJS.ProcessEnv) => (unicodeOf(env) ? "…" : "...");
 
-export const progressLineOf = (deps: LineDeps) => {
-  if (!isTerminal(deps.stderr) || deps.env.TERM === "dumb") {
-    return undefined;
-  }
-
+export const transientLineOf = (stream: NodeJS.WritableStream, columns: () => number, ellipsis: string) => {
   const state = { shown: false };
-  const ellipsis = progressEllipsis(deps.env);
 
   return {
     draw: (text: string) => {
       state.shown = true;
 
-      deps.stderr.write(`${ERASE_LINE}${truncate(text, Math.max(1, deps.terminal.columns - 1), ellipsis)}`);
+      stream.write(`${ERASE_LINE}${truncate(text, Math.max(1, columns() - 1), ellipsis)}`);
     },
     clear: () => {
       if (state.shown) {
         state.shown = false;
 
-        deps.stderr.write(ERASE_LINE);
+        stream.write(ERASE_LINE);
       }
     },
   };
+};
+
+export const progressLineOf = (deps: LineDeps) => {
+  if (!isTerminal(deps.stderr) || deps.env.TERM === "dumb") {
+    return undefined;
+  }
+
+  return transientLineOf(deps.stderr, () => deps.terminal.columns, progressEllipsis(deps.env));
 };
 
 export const progressOutputOf = (deps: LineDeps): ProgressOutput => {
