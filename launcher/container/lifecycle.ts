@@ -1,3 +1,4 @@
+import { Writable } from "node:stream";
 import { errorMessage } from "../../helpers/index.ts";
 import { type ContainerSummary, type Engine, execCapture, isSession, LABELS } from "../engine/index.ts";
 import { GUEST_PATHS, LauncherError } from "../shared/index.ts";
@@ -27,6 +28,8 @@ export const discardContainer = async (
 
   await backend.removeContainer(container.id);
 };
+
+export const discard = () => new Writable({ write: (_chunk, _encoding, done) => done() });
 
 const runtimeSpec = ({ ownedPaths: _owned, ...spec }: LauncherContainerSpec) => spec;
 

@@ -1,9 +1,9 @@
-import { Writable } from "node:stream";
 import { launchSettings } from "../../common/sandbox-contract/index.ts";
 import { onSignals, type SignalSource, settlesWithin, signalExitCode } from "../../helpers/index.ts";
 import type { Engine, TerminalSize } from "../engine/index.ts";
 import type { Workspace } from "../workspace/index.ts";
 import { copyTee, type HostClipboard, pasteBridge } from "./clipboard.ts";
+import { discard } from "./lifecycle.ts";
 
 export interface HostTerminal {
   stdin: NodeJS.ReadableStream & { isTTY?: boolean; setRawMode?: (mode: boolean) => unknown };
@@ -41,11 +41,6 @@ const PID_FILE = "/tmp/pinata-pi.pid";
 
 const isInteractive = (terminal: HostTerminal) =>
   terminal.stdin.isTTY === true && terminal.stdout.isTTY === true;
-
-const discard = () =>
-  new Writable({
-    write: (_chunk, _encoding, done) => done(),
-  });
 
 const withRawMode = async <T>(terminal: HostTerminal, interactive: boolean, action: () => Promise<T>) => {
   const raw = interactive && terminal.stdin.setRawMode !== undefined;

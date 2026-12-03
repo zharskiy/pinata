@@ -1,4 +1,3 @@
-import { Writable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
 import { errorMessage, inSequence } from "../../helpers/index.ts";
 import {
@@ -18,7 +17,7 @@ import {
   SERVICES_ALIAS,
 } from "../engine/index.ts";
 import { LauncherError, stableHash } from "../shared/index.ts";
-import { chownRoots, discardContainer } from "./lifecycle.ts";
+import { chownRoots, discard, discardContainer } from "./lifecycle.ts";
 import { configVolumeName, podName, serviceContainerName } from "./names.ts";
 import { HANDOVER_CAPABILITIES } from "./spec.ts";
 import { serviceVolumeNames } from "./volumes.ts";
@@ -170,8 +169,6 @@ const handOver = async (input: ServicesInput, pod: string, services: ResolvedSer
     }
   });
 };
-
-const discard = () => new Writable({ write: (_chunk, _encoding, done) => done() });
 
 const readyOnce = (input: ServicesInput, id: string, service: ResolvedService, deadline: number) => {
   const timeout = AbortSignal.timeout(Math.max(deadline - Date.now(), 1));
