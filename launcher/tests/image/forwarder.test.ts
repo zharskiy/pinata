@@ -3,7 +3,7 @@ import net from "node:net";
 import { networkInterfaces } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { readTextOrUndefined } from "../../../helpers/index.ts";
 import { tempDir } from "../support/temp-dir.ts";
 
@@ -46,17 +46,17 @@ const echoUpstream = async (host: string) => {
 
 const exitOf = (child: ChildProcess) => new Promise<number | null>((resolve) => child.on("exit", resolve));
 
-const statusOf = async (path: string): Promise<string> => {
-  const text = await readTextOrUndefined(path);
+const statusOf = (path: string) =>
+  vi.waitFor(
+    async () => {
+      const text = await readTextOrUndefined(path);
 
-  if (text !== undefined) {
-    return text;
-  }
+      expect(text).toBeDefined();
 
-  await new Promise((resolve) => setTimeout(resolve, 20));
-
-  return statusOf(path);
-};
+      return text as string;
+    },
+    { interval: 20, timeout: 5000 },
+  );
 
 const startForwarder = async (host: string, ports: number[]) => {
   const status = join(tempDir("forwarder"), "status");

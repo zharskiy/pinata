@@ -10,7 +10,7 @@ import { mcpAuthKey } from "../../shared/index.ts";
 import { createFakeClock } from "../support/fake-clock.ts";
 import { createFakeRunner } from "../support/fake-runner.ts";
 import { fileTempDir, tempDir } from "../support/temp-dir.ts";
-import { closeServer, listen, openCa, portOf, startTestProxy } from "./harness.ts";
+import { closeServer, listen, openCa, portOf, startTestProxy, waitFor } from "./harness.ts";
 import { readBody, requestThrough } from "./proxy-client.ts";
 
 const URL_TEXT = "https://mcp.test/mcp";
@@ -119,21 +119,7 @@ const piRuns = async () => {
     .filter((entry) => entry.args !== undefined);
 };
 
-const waitUntil = async <T>(find: () => Promise<T | undefined>, attempts = 200): Promise<T> => {
-  const found = await find();
-
-  if (found !== undefined) {
-    return found;
-  }
-
-  if (attempts === 0) {
-    throw new Error("condition not met");
-  }
-
-  await new Promise((resolve) => setTimeout(resolve, 20));
-
-  return waitUntil(find, attempts - 1);
-};
+const waitUntil = <T>(find: () => Promise<T | undefined>) => waitFor(find, 4000);
 
 const loggedRuns = (count: number) =>
   waitUntil(async () => ((await piRuns()).length >= count ? true : undefined));

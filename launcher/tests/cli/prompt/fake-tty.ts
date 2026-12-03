@@ -1,4 +1,5 @@
 import { PassThrough, Writable } from "node:stream";
+import { expect, vi } from "vitest";
 import { createPlainPrompts } from "../../../cli/prompt/plain.ts";
 import { createRichPrompts } from "../../../cli/prompt/rich.ts";
 import { uiOf } from "../../../cli/prompt/terminal.ts";
@@ -37,19 +38,11 @@ export const pause = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms
 
 const UNTIL_LIMIT_MS = 2000;
 
-export const until = async (condition: () => boolean, started = Date.now()): Promise<void> => {
-  if (condition()) {
-    return;
-  }
-
-  if (Date.now() - started > UNTIL_LIMIT_MS) {
-    throw new Error("the awaited screen never appeared");
-  }
-
-  await pause(1);
-
-  return until(condition, started);
-};
+export const until = (condition: () => boolean) =>
+  vi.waitFor(() => expect(condition(), "the awaited screen never appeared").toBe(true), {
+    interval: 1,
+    timeout: UNTIL_LIMIT_MS,
+  });
 
 const ESCAPE_WAIT_MS = 30;
 

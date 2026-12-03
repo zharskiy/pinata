@@ -20,20 +20,6 @@ import { createFakeBackend, createHarness, piSessions, sweepNow } from "./harnes
 
 const OFF: HostSessions = { off: "sessions.host is off", notice: false };
 
-const POLL_MS = 5;
-
-const POLLS = 200;
-
-const _waitFor = async (ready: () => boolean, left = POLLS): Promise<boolean> => {
-  if (ready() || left === 0) {
-    return ready();
-  }
-
-  await sleep(POLL_MS);
-
-  return _waitFor(ready, left - 1);
-};
-
 const OTHER_LAUNCH = "00000000000000aa";
 
 const exists = (path: string) =>

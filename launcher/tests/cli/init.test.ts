@@ -3,13 +3,13 @@ import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { PassThrough } from "node:stream";
 import { stripVTControlCharacters } from "node:util";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { type CliDeps, runPinata } from "../../cli/index.ts";
 import { LauncherError, stateLayout } from "../../shared/index.ts";
 import type { VmDesired, VmInspect } from "../../vm/index.ts";
 import { exists } from "../support/temp-dir.ts";
 import { createFakeBackend, createHarness, holdLaunch } from "./harness.ts";
-import { fakeInput, fakeOutput, KEY, pause } from "./prompt/fake-tty.ts";
+import { fakeInput, fakeOutput, KEY } from "./prompt/fake-tty.ts";
 import { AUTOMATIC_SIZE } from "./setup-fixtures.ts";
 
 const HINT =
@@ -62,14 +62,8 @@ const withTty = (deps: CliDeps, extra: Partial<CliDeps> = {}) => {
   return { input, output, deps: ttyDeps };
 };
 
-const until = async (ready: () => boolean): Promise<void> => {
-  if (ready()) {
-    return;
-  }
-
-  await pause(5);
-  return until(ready);
-};
+const until = (ready: () => boolean) =>
+  vi.waitFor(() => expect(ready()).toBe(true), { interval: 5, timeout: 5000 });
 
 const PLAIN_QUESTION = /: $/;
 
