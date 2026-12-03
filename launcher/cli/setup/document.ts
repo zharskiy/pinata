@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { errorMessage, isPlainObject, readTextIfExists } from "../../../helpers/index.ts";
 import { configProblem, withoutPath } from "../../config/index.ts";
-import { type JsonObject, LauncherError, writeFileAtomic } from "../../shared/index.ts";
+import { type JsonObject, LauncherError, writeLauncherFile } from "../../shared/index.ts";
 import type { VmSpec } from "../../vm/index.ts";
 import type { Change, ConfigDocument, DocumentRead, Section } from "./types.ts";
 
@@ -227,7 +227,7 @@ export const writeDocument = async (document: ConfigDocument, text: string) => {
   try {
     await mkdir(dirname(target), { recursive: true, mode: CONFIG_DIR_MODE });
 
-    await writeFileAtomic(target, text, { mode });
+    await writeLauncherFile(target, text, { mode });
   } catch (error) {
     throw saveError(document.file, error);
   }

@@ -1,6 +1,5 @@
 import { uptime } from "node:os";
-import { setTimeout as sleep } from "node:timers/promises";
-import { isProcessAlive } from "../../helpers/index.ts";
+import { isProcessAlive, pollUntil } from "../../helpers/index.ts";
 import { LauncherError } from "./errors.ts";
 import { processStart, readProcessStart } from "./process-start.ts";
 
@@ -72,18 +71,14 @@ export const isLive = async (mark: Partial<ProcessMark>) =>
   isProcessAlive(mark.pid) &&
   (isOwnMark(mark) || (await startMatches(mark)));
 
-const exited = async (pid: number, deadline: number): Promise<boolean> => {
-  if (!isProcessAlive(pid)) {
-    return true;
-  }
+const exited = async (pid: number, deadline: number) => {
+  const gone = await pollUntil(
+    () => !isProcessAlive(pid) || undefined,
+    EXIT_POLL_MS,
+    () => Date.now() >= deadline,
+  );
 
-  if (Date.now() >= deadline) {
-    return false;
-  }
-
-  await sleep(EXIT_POLL_MS);
-
-  return exited(pid, deadline);
+  return gone ?? false;
 };
 
 const signal = (pid: number, name: NodeJS.Signals) => {

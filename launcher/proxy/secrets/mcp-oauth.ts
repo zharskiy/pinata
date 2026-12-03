@@ -1,4 +1,4 @@
-import { setTimeout as delay } from "node:timers/promises";
+import { valueWithin } from "../../../helpers/index.ts";
 import {
   isFreshMcpToken,
   MCP_SERVER_NAME,
@@ -42,17 +42,6 @@ const cachedOf = (entry: McpAuthEntry & { access: string }): CachedSecret => ({
   value: entry.access,
   expiresAt: entry.expiresAt === undefined ? undefined : entry.expiresAt - MCP_TOKEN_SKEW_MS,
 });
-
-const within = async (exited: Promise<number>, waitMs: number) => {
-  const abort = new AbortController();
-  const late = delay(waitMs, undefined, { signal: abort.signal }).catch(() => undefined);
-
-  try {
-    return await Promise.race([exited, late]);
-  } finally {
-    abort.abort();
-  }
-};
 
 export const createMcpOAuthSource = (deps: McpOAuthDeps) => {
   const rejected = new Map<string, string>();
@@ -100,7 +89,9 @@ export const createMcpOAuthSource = (deps: McpOAuthDeps) => {
 
     const login = await signInFor(server, url, entry);
     const code =
-      login === undefined ? undefined : await within(login.exited, deps.signInWaitMs ?? SIGN_IN_WAIT_MS);
+      login === undefined
+        ? undefined
+        : await valueWithin(login.exited, deps.signInWaitMs ?? SIGN_IN_WAIT_MS, undefined);
     const after =
       code === 0 ? checkedByLogin(id, await readMcpAuthEntry(deps.hostAgentDir, server, url)) : undefined;
 

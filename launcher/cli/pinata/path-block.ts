@@ -1,7 +1,6 @@
-import { randomBytes } from "node:crypto";
-import { open, readFile, realpath, rename, rm, stat } from "node:fs/promises";
+import { readFile, realpath, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { errorMessage } from "../../../helpers/index.ts";
+import { errorMessage, writeFileAtomic } from "../../../helpers/index.ts";
 import { lstatOrUndefined } from "../../shared/index.ts";
 import type { CliDeps } from "../core/deps.ts";
 import { type Steps, tilde } from "../core/steps.ts";
@@ -21,8 +20,6 @@ export interface MarkedBlock {
 
 const BYTE_ORDER_MARK = "\xef\xbb\xbf";
 
-const NEW_FILE_MODE = 0o666;
-
 const appended = (text: string, block: string, first: boolean) =>
   first ? `${block}\n${text}` : `${text}\n${block}\n`;
 
@@ -38,34 +35,6 @@ const realFileOf = async (file: string) => {
   }
 
   return realpath(file).catch(() => undefined);
-};
-
-const writeTemporary = async (temporary: string, text: string, mode: number | undefined) => {
-  const handle = await open(temporary, "wx", mode ?? NEW_FILE_MODE);
-
-  try {
-    await handle.writeFile(text, "latin1");
-
-    if (mode !== undefined) {
-      await handle.chmod(mode);
-    }
-  } finally {
-    await handle.close();
-  }
-};
-
-const replaceFile = async (file: string, text: string, mode: number | undefined) => {
-  const temporary = `${file}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
-
-  try {
-    await writeTemporary(temporary, text, mode);
-
-    await rename(temporary, file);
-  } catch (error) {
-    await rm(temporary, { force: true });
-
-    throw error;
-  }
 };
 
 const withBlock = (text: string, target: MarkedBlock, add: boolean) => {
@@ -127,10 +96,7 @@ export const setBlock = async (deps: CliDeps, steps: Steps, target: MarkedBlock,
     return;
   }
 
-  const failure = await replaceFile(file, next, info === undefined ? undefined : info.mode & 0o7777).then(
-    () => undefined,
-    reasonOf,
-  );
+  const failure = await writeFileAtomic(file, Buffer.from(next, "latin1")).then(() => undefined, reasonOf);
 
   if (failure !== undefined) {
     return steps.warn(`Left ${shown} as it is: writing it failed (${failure})`);
