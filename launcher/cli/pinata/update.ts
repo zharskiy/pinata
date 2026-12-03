@@ -2,10 +2,12 @@ import { join } from "node:path";
 import { isPlainObject } from "../../../helpers/index.ts";
 import { loadEffectiveConfig } from "../../config/index.ts";
 import { LauncherError, readJsonObject } from "../../shared/index.ts";
+import { YES_FLAG } from "../commands/init.ts";
 import { type CliDeps, pathsOf } from "../core/deps.ts";
 import { refuseSandboxWritable, requireJobPi } from "../core/host-pi.ts";
 import { runQuietly, stepsOf } from "../core/steps.ts";
 import { isCheckout, PACKAGE, preflight, refuseBusy, refuseRoot } from "./host.ts";
+import { NO_MCP_IMPORT_FLAG } from "./install.ts";
 
 export const update = async (deps: CliDeps, packageDir: string) => {
   if (await isCheckout(deps, packageDir)) {
@@ -44,7 +46,7 @@ export const update = async (deps: CliDeps, packageDir: string) => {
 
   return deps.runner.spawnInteractive(
     process.execPath,
-    [join(packageDir, "launcher", "bin", "pinata.js"), "install", "--yes", "--no-mcp-import"],
+    [join(packageDir, "launcher", "bin", "pinata.js"), "install", YES_FLAG, NO_MCP_IMPORT_FLAG],
     { cwd: deps.cwd },
   );
 };

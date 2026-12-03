@@ -21,9 +21,11 @@ import {
   removePinataLink,
 } from "./shim.ts";
 
+export const NO_MCP_IMPORT_FLAG = "--no-mcp-import";
+
 export interface InstallFlags {
-  yes?: boolean;
-  "no-mcp-import"?: boolean;
+  yes: boolean;
+  noMcpImport: boolean;
 }
 
 const EXTENSIONS = {
@@ -94,7 +96,7 @@ export const install = async (deps: CliDeps, packageDir: string, flags: InstallF
 
   await ensureExtensions(deps, steps, checkout ? packageDir : `npm:${PACKAGE}@${await launcherVersion()}`);
 
-  if (flags["no-mcp-import"] !== true) {
+  if (!flags.noMcpImport) {
     await importMcpServers(deps, steps);
   }
 
@@ -106,7 +108,7 @@ export const install = async (deps: CliDeps, packageDir: string, flags: InstallF
 
   await setGitBlock(deps, steps, packageDir, true);
 
-  await raiseMaxFiles(deps, steps, flags.yes === true);
+  await raiseMaxFiles(deps, steps, flags.yes);
 
   const { code, asked } = await setup(deps, steps, flags);
 

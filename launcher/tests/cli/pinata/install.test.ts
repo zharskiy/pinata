@@ -399,11 +399,11 @@ describe("pinata install", () => {
   });
 
   it.each([
-    [["install", "extra"], 'pinata: install: unexpected argument "extra"'],
-    [["install", "--force"], "pinata: install: Unknown option '--force'"],
-    [["install", "--mcp"], "pinata: install: Unknown option '--mcp'"],
-    [["update", "1.0.0"], 'pinata: update: unexpected argument "1.0.0"'],
-    [["update", "--yes"], "pinata: update: Unknown option '--yes'"],
+    [["install", "extra"], 'pinata: unknown install option "extra"'],
+    [["install", "--force"], 'pinata: unknown install option "--force"'],
+    [["install", "--mcp"], 'pinata: unknown install option "--mcp"'],
+    [["update", "1.0.0"], 'pinata: unknown update option "1.0.0"'],
+    [["update", "--yes"], 'pinata: unknown update option "--yes"'],
     [["uninstall", "--yes"], 'pinata: unknown uninstall option "--yes"'],
   ])("refuses %j and names its usage", async (argv, message) => {
     const pinata = await createPinata();
