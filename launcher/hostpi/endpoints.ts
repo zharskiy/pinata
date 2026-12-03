@@ -30,6 +30,12 @@ export const endpointOf = (url: unknown): EndpointResult => {
   return { endpoint: port === TLS_PORT ? { host } : { host, port } };
 };
 
+export const httpsEndpoint = (url: unknown): Endpoint[] => {
+  const result = endpointOf(url);
+
+  return "endpoint" in result ? [result.endpoint] : [];
+};
+
 export const endpointKey = (endpoint: Endpoint) =>
   endpoint.port === undefined ? endpoint.host : `${endpoint.host}:${endpoint.port}`;
 
