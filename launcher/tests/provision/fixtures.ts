@@ -1,24 +1,13 @@
 import type { Backend } from "../../cli/index.ts";
 import type { HostLinkGuard, SandboxStatusInput } from "../../provision/types.ts";
+import { containerSpec } from "../support/container-spec.ts";
 
 export { tempDir, writeText } from "../support/temp-dir.ts";
 
 export const runningContainer = async (backend: Backend) => {
-  const { id } = await backend.createContainer({
-    name: "pinata-provision",
-    image: "pinata:test",
-    labels: {},
-    mounts: [],
-    network: { kind: "none" },
-    env: {},
-    workdir: "/",
-    readOnlyRoot: false,
-    tmpfs: [],
-    init: true,
-    resources: { pids: 4096 },
-    capabilities: ["CHOWN"],
-    autoRemove: true,
-  });
+  const { id } = await backend.createContainer(
+    containerSpec({ name: "pinata-provision", image: "pinata:test", readOnlyRoot: false }),
+  );
 
   await backend.startContainer(id);
 

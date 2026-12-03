@@ -1,14 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { run } from "../../cli/index.ts";
-import { createFakeBackend, createHarness } from "./harness.ts";
+import { createFakeBackend, createHarness, fakeHarness } from "./harness.ts";
 
 describe("env-sourced credentials", () => {
   it("refuses a secret value with a line break before the sandbox starts", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({
-      backend: () => fake.backend,
-      env: { CORP_TOKEN: "abc\r\nX-Evil: 1" },
-    });
+    const { fake, harness } = await fakeHarness({ env: { CORP_TOKEN: "abc\r\nX-Evil: 1" } });
 
     await harness.writeJson(harness.userConfigFile, {
       credentials: {
@@ -34,11 +30,7 @@ describe("env-sourced credentials", () => {
 
 describe("env parent proxy", () => {
   it("warns that an https parent proxy is not used and the proxy connects directly", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({
-      backend: () => fake.backend,
-      env: { HTTPS_PROXY: "https://proxy.example.test:443" },
-    });
+    const { harness } = await fakeHarness({ env: { HTTPS_PROXY: "https://proxy.example.test:443" } });
 
     expect(await run([], harness.deps)).toBe(0);
     expect(harness.stderr()).toContain(
@@ -47,11 +39,7 @@ describe("env parent proxy", () => {
   });
 
   it("says nothing for an http parent proxy", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({
-      backend: () => fake.backend,
-      env: { HTTPS_PROXY: "http://proxy.example.test:8080" },
-    });
+    const { harness } = await fakeHarness({ env: { HTTPS_PROXY: "http://proxy.example.test:8080" } });
 
     expect(await run([], harness.deps)).toBe(0);
     expect(harness.stderr()).not.toContain("egress.parentProxy");

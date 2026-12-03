@@ -5,7 +5,7 @@ import { run, runPinata } from "../../cli/index.ts";
 import type { VmPath } from "../../vm/index.ts";
 import { hostSessionsDir } from "../../workspace/index.ts";
 import { git } from "../support/git.ts";
-import { createFakeBackend, createHarness, renderDirOf } from "./harness.ts";
+import { createFakeBackend, createHarness, fakeHarness, renderDirOf } from "./harness.ts";
 
 const commandsOf = (fake: ReturnType<typeof createFakeBackend>) =>
   fake.execs.map((exec) => exec.spec.command);
@@ -68,8 +68,7 @@ describe("mounts.binds", () => {
   });
 
   it("refuses a bind source that does not exist before it calls the engine", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
     const source = join(harness.root, "missing");
 
     await harness.writeJson(harness.userConfigFile, {
@@ -137,8 +136,7 @@ describe("mounts.binds", () => {
   });
 
   it("refuses a bind inside the git common dir of a linked worktree, which the workspace root holds", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend, workspaceRoot: "worktrees" });
+    const { fake, harness } = await fakeHarness({ workspaceRoot: "worktrees" });
     const main = join(harness.root, "worktrees", "main");
     const linked = { root: join(harness.root, "worktrees", "linked"), commonDir: join(main, ".git") };
 
@@ -166,8 +164,7 @@ describe("mounts.binds", () => {
   });
 
   it("refuses a bind inside the host sessions dir", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
     const sessions = hostSessionsDir(harness.hostAgentDir, harness.repoRoot);
     const inside = join(sessions, "reference");
 
@@ -236,8 +233,7 @@ describe("mounts.binds", () => {
 
 describe("setup", () => {
   it("runs each command in the agent container after the hand-over and before pi, as pi runs", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
 
     await harness.writeJson(harness.userConfigFile, {
       mounts: { volumes: ["/opt/data"] },
@@ -272,8 +268,9 @@ describe("setup", () => {
   });
 
   it("stops the launch when a command fails, naming it and its exit code, and never starts pi", async () => {
-    const fake = createFakeBackend({ exec: (spec) => (spec.command[0] === "make" ? 2 : undefined) });
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness({
+      fake: { exec: (spec) => (spec.command[0] === "make" ? 2 : undefined) },
+    });
 
     await harness.writeJson(harness.userConfigFile, {
       setup: [
@@ -291,8 +288,7 @@ describe("setup", () => {
   });
 
   it("is skipped by the doctor, with the binds", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
 
     await harness.writeJson(harness.userConfigFile, {
       mounts: { binds: [{ source: join(harness.root, "missing"), target: "/etc/reference" }] },
@@ -308,8 +304,7 @@ describe("setup", () => {
   });
 
   it("keeps the configured binds in the status file when the doctor's probe skips mounting them", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { harness } = await fakeHarness();
     const statusOf = async () =>
       JSON.parse(await readFile(join(renderDirOf(harness), "tools", "status.json"), "utf8"));
 
@@ -336,8 +331,9 @@ describe("mounts.volumes source", () => {
   const isMarkerCheck = (command: string[]) => command[0] === "test" && command[2] === MARKER;
 
   it("checks the marker after the hand-over and before setup and pi, and copies nothing when it is there", async () => {
-    const fake = createFakeBackend({ exec: (spec) => (isMarkerCheck(spec.command) ? 0 : undefined) });
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness({
+      fake: { exec: (spec) => (isMarkerCheck(spec.command) ? 0 : undefined) },
+    });
 
     await mkdir(join(harness.deps.home, ".m2", "repository"), { recursive: true });
 
@@ -363,8 +359,9 @@ describe("mounts.volumes source", () => {
   });
 
   it("gives one notice for a missing source and still runs setup and pi", async () => {
-    const fake = createFakeBackend({ exec: (spec) => (isMarkerCheck(spec.command) ? 1 : undefined) });
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness({
+      fake: { exec: (spec) => (isMarkerCheck(spec.command) ? 1 : undefined) },
+    });
 
     await harness.writeJson(harness.userConfigFile, {
       mounts: { volumes: [MAVEN] },
@@ -381,8 +378,7 @@ describe("mounts.volumes source", () => {
   });
 
   it("refuses a source where a bind source is refused, before it calls the engine", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
 
     await harness.writeJson(harness.userConfigFile, {
       mounts: { volumes: [{ target: "/opt/home", source: "~" }] },
@@ -405,8 +401,7 @@ describe("mounts.volumes source", () => {
   });
 
   it("is skipped by the doctor's probe", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
 
     await harness.writeJson(harness.userConfigFile, { mounts: { volumes: [MAVEN] } });
 

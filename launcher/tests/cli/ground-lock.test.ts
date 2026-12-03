@@ -14,7 +14,7 @@ import { newLaunchId, registerLaunch } from "../../launches/index.ts";
 import { processMark, stateLayout } from "../../shared/index.ts";
 import { createFakeBackend, FAKE_NETWORK, FAKE_RELAY } from "../support/fake-backend.ts";
 import { tempDir } from "../support/temp-dir.ts";
-import { createHarness } from "./harness.ts";
+import { createHarness, fakeHarness } from "./harness.ts";
 
 type Fake = ReturnType<typeof createFakeBackend>;
 
@@ -123,8 +123,7 @@ describe("the ground lock and the install-wide services", () => {
   });
 
   it("waits while the ground lock is held, says so, then stops the idle ground", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
     const stateDir = harness.stateDir;
     const release = { now: (): void => undefined };
     const held = new Promise<void>((resolve) => {
@@ -180,8 +179,7 @@ describe("the ground lock and the install-wide services", () => {
   });
 
   it("ends the wait for the ground lock on an aborted signal and stops nothing", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
     const stateDir = harness.stateDir;
     const skip = new AbortController();
 
@@ -202,8 +200,7 @@ describe("the ground lock and the install-wide services", () => {
   });
 
   it("stops nothing while a session is live", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
     const stateDir = harness.stateDir;
 
     await start(fake, stateDir, "own").started;
@@ -286,8 +283,7 @@ describe("the ground lock and the install-wide services", () => {
   });
 
   it("stops the idle services, removes the relay and the install network, and stops the proxy", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
 
     await start(fake, harness.stateDir, "own").started;
 

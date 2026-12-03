@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { releaseSandbox } from "../../cli/pinata/uninstall.ts";
 import { LABELS } from "../../engine/index.ts";
 import { sha256Hex, stateLayout, withFileLock } from "../../shared/index.ts";
-import { createFakeBackend, createHarness, holdLaunch, unreachable } from "./harness.ts";
+import { createFakeBackend, createHarness, fakeHarness, holdLaunch } from "./harness.ts";
 
 const tracked = () => {
   const runs = { count: 0 };
@@ -24,8 +24,7 @@ const otherSession = (fake: ReturnType<typeof createFakeBackend>) =>
 
 describe("releaseSandbox", () => {
   it("releases every folder, stops the proxy and tears down, leaving the engine objects to the VM delete", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
     const { runs, teardown } = tracked();
     const repo = "c".repeat(64);
     const container = fake.addContainer({
@@ -43,7 +42,7 @@ describe("releaseSandbox", () => {
   });
 
   it("tears down when the VM is stopped", async () => {
-    const harness = await createHarness({ backend: () => unreachable(createFakeBackend().backend) });
+    const harness = await createHarness();
     const { runs, teardown } = tracked();
 
     await releaseSandbox(harness.deps, () => undefined, teardown);

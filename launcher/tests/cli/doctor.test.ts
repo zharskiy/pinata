@@ -18,6 +18,7 @@ import {
   type DoctorCheck,
   doctorCheck,
   doctorReport,
+  fakeHarness,
   noHostPiLine,
   unreachable,
   writeManagedPi,
@@ -727,9 +728,8 @@ describe("pinata doctor", () => {
 
   it("removes only its own container when another launch of the repository is live", async () => {
     const port = await healthServer(200);
-    const fake = createFakeBackend({ exec: answering({}) });
-    const harness = await createHarness({
-      backend: () => fake.backend,
+    const { fake, harness } = await fakeHarness({
+      fake: { exec: answering({}) },
       proxy: {
         ensure: async () => ({ proxy: { pid: 77, port, boot: 0, start: "", inputHash: "h" }, notices: [] }),
       },
@@ -1020,7 +1020,7 @@ describe("pinata doctor", () => {
 
   describe("on a terminal", () => {
     const terminalDoctor = async (env: Record<string, string> = {}) => {
-      const harness = await createHarness({ backend: () => unreachable(createFakeBackend().backend), env });
+      const harness = await createHarness({ env });
 
       (harness.deps.stdout as { isTTY?: boolean }).isTTY = true;
       (harness.deps.stderr as { isTTY?: boolean }).isTTY = true;

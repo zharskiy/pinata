@@ -4,33 +4,34 @@ import { describe, expect, it } from "vitest";
 import { run } from "../../cli/index.ts";
 import { hostSessionsDir } from "../../workspace/index.ts";
 import { exists } from "../support/temp-dir.ts";
-import { createFakeBackend, createHarness, isPiSession } from "./harness.ts";
+import { createHarness, fakeHarness, isPiSession } from "./harness.ts";
 
 const header = (cwd: string) => `${JSON.stringify({ type: "session", id: "abc", cwd })}\n`;
 
 describe("pi launch with host sessions", () => {
   it("binds the session dir at its own path and sweeps it before, during and after the run", async () => {
     const box = { dir: "", repoRoot: "" };
-    const fake = createFakeBackend({
-      exec: async (spec) => {
-        if (!isPiSession(spec)) {
-          return undefined;
-        }
+    const { fake, harness } = await fakeHarness({
+      fake: {
+        exec: async (spec) => {
+          if (!isPiSession(spec)) {
+            return undefined;
+          }
 
-        await writeFile(join(box.dir, "run.jsonl"), header(box.repoRoot));
+          await writeFile(join(box.dir, "run.jsonl"), header(box.repoRoot));
 
-        await mkdir(join(box.dir, "run", "agents", "one"), { recursive: true });
+          await mkdir(join(box.dir, "run", "agents", "one"), { recursive: true });
 
-        await symlink("/etc/passwd", join(box.dir, "run", "agents", "one", "leak.jsonl"));
+          await symlink("/etc/passwd", join(box.dir, "run", "agents", "one", "leak.jsonl"));
 
-        await symlink("/etc/passwd", join(box.dir, "late.jsonl"));
+          await symlink("/etc/passwd", join(box.dir, "late.jsonl"));
 
-        await writeFile(join(box.dir, "foreign.jsonl"), header("/etc"));
+          await writeFile(join(box.dir, "foreign.jsonl"), header("/etc"));
 
-        return 0;
+          return 0;
+        },
       },
     });
-    const harness = await createHarness({ backend: () => fake.backend });
     const dir = hostSessionsDir(harness.hostAgentDir, harness.repoRoot);
 
     box.dir = dir;

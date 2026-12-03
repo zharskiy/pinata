@@ -6,15 +6,14 @@ import { configVolumeName, mountedVolumes } from "../../container/index.ts";
 import { sha256Hex, stateLayout } from "../../shared/index.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
 import { tempDir } from "../support/temp-dir.ts";
-import { createFakeBackend, createHarness, sweepNow } from "./harness.ts";
+import { createFakeBackend, createHarness, fakeHarness, sweepNow } from "./harness.ts";
 
 const SHARED = "~/.cache/pip";
 
 const DATA = "/opt/data";
 
 const volumeHarness = async () => {
-  const fake = createFakeBackend();
-  const harness = await createHarness({ backend: () => fake.backend });
+  const { fake, harness } = await fakeHarness();
   const volumes = [SHARED, { target: DATA }];
   const config = sandboxConfig({ mounts: { volumes } });
 

@@ -3,17 +3,18 @@ import { runPinata } from "../../cli/index.ts";
 import { type ContainerState, LABELS } from "../../engine/index.ts";
 import { sha256Hex, stateLayout } from "../../shared/index.ts";
 import type { VmInspect } from "../../vm/index.ts";
-import { createFakeBackend, createHarness } from "./harness.ts";
+import { type createFakeBackend, fakeHarness } from "./harness.ts";
 
 const SIZE = { cpus: 4, memoryGiB: 8, diskGiB: 60 };
 
 type Fake = ReturnType<typeof createFakeBackend>;
 
 const listed = async (state: VmInspect | Error, setup?: (fake: Fake, hash: string) => void) => {
-  const fake = createFakeBackend({
-    vm: { inspect: async () => (state instanceof Error ? Promise.reject(state) : state) },
+  const { fake, harness } = await fakeHarness({
+    fake: {
+      vm: { inspect: async () => (state instanceof Error ? Promise.reject(state) : state) },
+    },
   });
-  const harness = await createHarness({ backend: () => fake.backend });
 
   setup?.(fake, sha256Hex(harness.repoRoot));
 

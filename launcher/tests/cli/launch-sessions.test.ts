@@ -16,7 +16,7 @@ import { processMark, sha256Hex, stateLayout } from "../../shared/index.ts";
 import type { HostSessions } from "../../workspace/index.ts";
 import { FAKE_NETWORK } from "../support/fake-backend.ts";
 import { exists, tempDir, writeText } from "../support/temp-dir.ts";
-import { createFakeBackend, createHarness, piSessions, sweepNow } from "./harness.ts";
+import { createFakeBackend, createHarness, fakeHarness, piSessions, sweepNow } from "./harness.ts";
 
 const OFF: HostSessions = { off: "sessions.host is off", notice: false };
 
@@ -46,8 +46,7 @@ const launchesShown = async (harness: Awaited<ReturnType<typeof createHarness>>)
 
 describe("the end of a session", () => {
   it("leaves the engine and the state dir in their steady state after the last session exits", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
     const repo = sha256Hex(harness.repoRoot);
 
     expect(await run([], harness.deps)).toBe(0);
@@ -74,8 +73,7 @@ describe("the end of a session", () => {
   });
 
   it("removes its own container at the end, and the relay, network and proxy only after the last session of the install", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
 
     await registerLaunch(harness.stateDir, {
       ...(await processMark()),
@@ -211,8 +209,7 @@ describe("the cleanup at the end of a folder's last session", () => {
   });
 
   it("cleans the folder and the install ground when the folder's two last sessions end together while both locks are held", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
     const own = await openContext(harness.deps, "host");
 
     await fake.backend.prepareRelay({ hostPort: 3128, imageId: "relay", preamble: "PINATA test" });
@@ -247,8 +244,7 @@ describe("the cleanup at the end of a folder's last session", () => {
   });
 
   it("waits for a host pi job's sweep holding the folder's prepare lock, says so, then cleans the folder", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
     const own = await openContext(harness.deps, "host");
     const leftover = fake.addContainer({
       name: "pinata-leftover",
@@ -290,8 +286,7 @@ describe("the cleanup at the end of a folder's last session", () => {
 
 describe("the sweep of what a killed launcher left", () => {
   it("removes the sandbox of another repository whose launcher is gone and its pid reused, at the next launch, and keeps a container without a role", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
     const orphan = "b".repeat(64);
     const layout = stateLayout(harness.stateDir);
 
@@ -332,8 +327,7 @@ describe("the sweep of what a killed launcher left", () => {
   });
 
   it("keeps the sandbox of another repository while its launcher runs, even when its entry is hours old after a sleep", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
     const other = "c".repeat(64);
     const old = new Date(Date.now() - 6 * 60 * 60 * 1000);
 
@@ -367,8 +361,7 @@ describe("the sweep of what a killed launcher left", () => {
 
 describe("a config change while other sessions of the repository are live", () => {
   it("applies to the next launch at once, in a container of its own", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
 
     await registerLaunch(harness.stateDir, {
       launchId: OTHER_LAUNCH,
@@ -446,8 +439,7 @@ describe("a signal while the sandbox is being prepared", () => {
 
 describe("a failure right after the launch registered", () => {
   it("ends the launch, so no session stays registered", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { harness } = await fakeHarness();
     const { context, backend } = await openContext(harness.deps, "sandbox");
     const config = context.effective.config;
     const failing = {
@@ -481,8 +473,7 @@ const endWithMarkers = async (
   engine: (backend: FakeBackend) => FakeBackend,
   sessions: (dir: string) => HostSessions = SESSIONS_ON,
 ) => {
-  const fake = createFakeBackend();
-  const harness = await createHarness({ backend: () => fake.backend });
+  const { fake, harness } = await fakeHarness();
   const own = await openContext(harness.deps, "host");
   const launch = await beginLaunch(harness.deps, own.context, () => undefined);
   const dir = tempDir("launch-markers");

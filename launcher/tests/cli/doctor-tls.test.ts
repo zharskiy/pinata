@@ -269,7 +269,6 @@ const doctorThroughInspection = async (options: InspectedOptions = {}) => {
   const proxy = await parentProxy(options.answer);
   const asked: FakeCall[] = [];
   const harness = await createHarness({
-    backend: () => unreachable(createFakeBackend().backend),
     env: { HTTPS_PROXY: proxy.url },
     respond: (call) => {
       if (isTlsProbeScript(call)) {
@@ -311,7 +310,6 @@ const fingerprintOf = (pem: string) => new X509Certificate(pem).fingerprint256;
 
 const doctorWithProbe = async (chain: string[], verdict: string, system = "") => {
   const harness = await createHarness({
-    backend: () => unreachable(createFakeBackend().backend),
     respond: (call) => {
       if (isTlsProbeScript(call)) {
         return { stdout: `${JSON.stringify({ chain, verdicts: [verdict], extraCaEnv: null })}\n` };
@@ -336,7 +334,6 @@ describe("pinata doctor tls inspection", () => {
   it("passes when pi.dev's chain verifies against Node's built-in roots, asking the probe directly without a parent proxy", async () => {
     const asked: FakeCall[] = [];
     const harness = await createHarness({
-      backend: () => unreachable(createFakeBackend().backend),
       respond: (call) => {
         if (isTlsProbeScript(call)) {
           asked.push(call);
