@@ -7,6 +7,7 @@ import { PassThrough } from "node:stream";
 import { describe, expect, it } from "vitest";
 import { type HostTerminal, runPi } from "../../container/index.ts";
 import type { ExecIo, ExecSpec, TerminalSize } from "../../engine/index.ts";
+import { deferred } from "../support/deferred.ts";
 import { createFakeBackend } from "../support/fake-backend.ts";
 import { tempDir } from "../support/temp-dir.ts";
 
@@ -65,15 +66,6 @@ const isPiExec = (spec: ExecSpec) => pidFileOf(spec.command) !== undefined;
 
 const scripts = (execs: Array<{ spec: ExecSpec }>) =>
   execs.filter((exec) => !isPiExec(exec.spec)).map((exec) => exec.spec.command);
-
-const pending = () => {
-  const control: { finish: (code: number) => void } = { finish: () => undefined };
-  const done = new Promise<number>((resolve) => {
-    control.finish = resolve;
-  });
-
-  return { done, finish: (code: number) => control.finish(code) };
-};
 
 describe("runPi", () => {
   it("execs pi in the host cwd behind a pid file wrapper and returns its exit code", async () => {
@@ -360,17 +352,17 @@ describe("runPi on a signal", () => {
   const signalled = (isTTY: boolean, codeOnKill?: number) => {
     const signals = new EventEmitter();
     const host = fakeTerminal(isTTY);
-    const pi = pending();
+    const pi = deferred<number>();
     const fake = createFakeBackend({
       exec: (spec: ExecSpec) => {
         if (isPiExec(spec)) {
           signals.emit("ready");
 
-          return pi.done;
+          return pi.promise;
         }
 
         if (codeOnKill !== undefined && spec.command[2]?.startsWith("kill") === true) {
-          pi.finish(codeOnKill);
+          pi.resolve(codeOnKill);
         }
 
         return 0;
