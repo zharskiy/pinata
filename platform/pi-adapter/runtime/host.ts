@@ -5,7 +5,7 @@ import type {
   SessionManager,
 } from "@earendil-works/pi-coding-agent";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
-import { errorMessage } from "../../../helpers/index.ts";
+import { errorMessage, inSequence } from "../../../helpers/index.ts";
 import { contextHost } from "../context/context-facts.ts";
 import { contextOf, sumUsage } from "../context/usage-math.ts";
 import { createEditorHooks } from "../editor/editor.ts";
@@ -86,18 +86,12 @@ const warnOf = (fresh: FreshSession, lead: string) => (error: unknown) => {
 };
 
 const sendFollowUps = (fresh: FreshSession, followUps: UserMessage[]) => {
-  void followUps
-    .reduce<Promise<void>>(
-      (chain, { text, images }) =>
-        chain.then(() =>
-          fresh.sendUserMessage(
-            [{ type: "text", text }, ...images.map((image) => ({ type: "image" as const, ...image }))],
-            { deliverAs: "followUp", expandPromptTemplates: true },
-          ),
-        ),
-      Promise.resolve(),
-    )
-    .catch(warnOf(fresh, "A message kept for the new session could not be sent"));
+  void inSequence(followUps, ({ text, images }) =>
+    fresh.sendUserMessage(
+      [{ type: "text", text }, ...images.map((image) => ({ type: "image" as const, ...image }))],
+      { deliverAs: "followUp", expandPromptTemplates: true },
+    ),
+  ).catch(warnOf(fresh, "A message kept for the new session could not be sent"));
 };
 
 const fillSession = async (
@@ -349,17 +343,13 @@ export const createPiHost = (pi: ExtensionAPI, state: HostState): Host => {
       forgetSessionSelection(state.ctx);
     }
 
-    await shutdownHandlers.reduce<Promise<void>>(
-      (chain, handler) =>
-        chain.then(async () => {
-          try {
-            await handler(event.reason);
-          } catch (error) {
-            errors.push(error);
-          }
-        }),
-      Promise.resolve(),
-    );
+    await inSequence(shutdownHandlers, async (handler) => {
+      try {
+        await handler(event.reason);
+      } catch (error) {
+        errors.push(error);
+      }
+    });
 
     editor.release();
     notices.release();

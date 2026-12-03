@@ -1,6 +1,6 @@
 import { Writable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
-import { errorMessage } from "../../helpers/index.ts";
+import { errorMessage, inSequence } from "../../helpers/index.ts";
 import {
   DEFAULT_PIDS,
   DEFAULT_READY_SECONDS,
@@ -154,18 +154,11 @@ const serviceSpec = (install: string, service: ResolvedService, pod: string): Co
   autoRemove: false,
 });
 
-const inOrder = <T>(items: T[], action: (item: T) => Promise<unknown>) =>
-  items.reduce<Promise<unknown>>(async (previous, item) => {
-    await previous;
-
-    return action(item);
-  }, Promise.resolve());
-
 const handOver = async (input: ServicesInput, pod: string, services: ResolvedService[]) => {
   const volumes = distinctVolumes(services);
   const users = [...new Set(volumes.map((entry) => entry.user))];
 
-  await inOrder(users, async (user) => {
+  await inSequence(users, async (user) => {
     const paths = volumes.filter((entry) => entry.user === user).map((entry) => podTarget(entry.name));
     const result = await chownRoots(input.backend, pod, user, paths);
 
@@ -292,7 +285,7 @@ const freshPod = async (
 
   await handOver(input, id, services);
 
-  await inOrder(services, (service) => startService(input, service, id));
+  await inSequence(services, (service) => startService(input, service, id));
 
   return id;
 };
@@ -305,7 +298,7 @@ const refreshServices = async (
 ) => {
   const existing = ofRole(containers, "service");
 
-  await inOrder(services, async (service) => {
+  await inSequence(services, async (service) => {
     const current = existing.find((container) => container.labels[LABELS.serviceName] === service.name);
 
     if (current?.state === "running") {
@@ -339,7 +332,7 @@ const restartOne = async (input: ServicesInput, container: ContainerSummary) => 
 };
 
 const restartStopped = (input: ServicesInput, containers: ContainerSummary[]) =>
-  inOrder(
+  inSequence(
     ofRole(containers, "service").filter((container) => container.state !== "running"),
     (container) => restartOne(input, container),
   );

@@ -1,3 +1,4 @@
+import { inSequence } from "../../../helpers/index.ts";
 import type { HostPi, McpOAuthServer } from "../../hostpi/index.ts";
 import {
   isFreshMcpToken,
@@ -102,11 +103,7 @@ export const signInMcpServers = async (deps: CliDeps, context: LaunchContext, ho
     return;
   }
 
-  await needed.reduce(
-    (previous, server) =>
-      previous.then(() =>
-        signIn(deps, context, host, server).catch(() => notSignedIn(deps, context, server.name)),
-      ),
-    Promise.resolve(),
+  await inSequence(needed, (server) =>
+    signIn(deps, context, host, server).catch(() => notSignedIn(deps, context, server.name)),
   );
 };

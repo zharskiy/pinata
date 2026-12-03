@@ -1,4 +1,4 @@
-import { errorMessage, readTextOrUndefined } from "../../helpers/index.ts";
+import { errorMessage, inSequence, readTextOrUndefined } from "../../helpers/index.ts";
 import { LauncherError, lastLine, type RunResult, sha256Hex } from "../shared/index.ts";
 import { type Colima, deferredWhileBusy, logHint } from "./profile.ts";
 import type { VmShareOptions } from "./types.ts";
@@ -84,10 +84,7 @@ export const createColimaTrust = (colima: Colima, shell: VmShell) => {
 
     await step(["mkdir", "-p", "--", CERT_DIR, MARKER_DIR]);
 
-    await certificates.reduce(
-      (previous, pem, index) => previous.then(() => step(["tee", "--", certPath(index)], { input: pem })),
-      Promise.resolve(),
-    );
+    await inSequence(certificates, (pem, index) => step(["tee", "--", certPath(index)], { input: pem }));
 
     await step(["update-ca-certificates", "--fresh"]);
 
