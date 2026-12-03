@@ -1,5 +1,6 @@
 import { LauncherError, parseJsonObject, type RunResult } from "../shared/index.ts";
 import { vmSizeOfYaml } from "./colima-yaml.ts";
+import { VM_TEXT } from "./tool.ts";
 import type { VmReport, VmSize, VmSpec, VmTarget } from "./types.ts";
 import { vmSizeDrift } from "./vm-size.ts";
 
@@ -16,7 +17,7 @@ export const sizeFlags = (target: VmTarget) => [
 ];
 
 export const shrinkNotice = (target: VmTarget, keptDiskGiB: number) =>
-  `vm.diskGiB ${target.diskGiB} is below the sandbox VM's disk of ${keptDiskGiB} GiB; colima cannot shrink a disk, so it stays`;
+  `vm.diskGiB ${target.diskGiB} is below the sandbox VM's disk of ${keptDiskGiB} GiB; ${VM_TEXT.cannotShrink}, so it stays`;
 
 export const coldStartSize = (profileYaml: string | undefined, target: VmTarget, report: VmReport) => {
   const current = profileYaml === undefined ? undefined : vmSizeOfYaml(profileYaml);
@@ -38,7 +39,7 @@ export const statusSize = async (run: StatusRun, profile: string): Promise<VmSiz
   const result = await run(["status", "--profile", profile, "--json"], { timeoutMs: STATUS_TIMEOUT_MS });
 
   if (result.timedOut === true) {
-    throw new LauncherError(`colima did not answer within ${STATUS_TIMEOUT_MS / 1000} seconds`);
+    throw new LauncherError(VM_TEXT.noAnswer(STATUS_TIMEOUT_MS / 1000));
   }
 
   const vm = result.code === 0 ? parseJsonObject(result.stdout) : undefined;

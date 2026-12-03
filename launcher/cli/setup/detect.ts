@@ -1,5 +1,5 @@
-import { join } from "node:path";
 import { errorMessage } from "../../shared/index.ts";
+import { VM_TEXT, VM_TOOL } from "../../vm/index.ts";
 import type { Backend } from "../backend.ts";
 import { vmSessions } from "../busy.ts";
 import { recommendedVmSize } from "../vm.ts";
@@ -40,7 +40,7 @@ const withinBudget = <T>(pending: Promise<T>, budgetMs: number, fallback: T) => 
 };
 
 const freeDiskOf = async (deps: DetectDeps) => {
-  const stats = await deps.statfs(join(deps.home, ".colima")).catch(() => deps.statfs(deps.home));
+  const stats = await deps.statfs(VM_TOOL.dataDir(deps.home)).catch(() => deps.statfs(deps.home));
 
   return Math.floor((Number(stats.bavail) * Number(stats.bsize)) / GIB);
 };
@@ -54,7 +54,7 @@ export const detectHost = async (deps: DetectDeps): Promise<HostFacts> => {
   const budgetMs = deps.budgetMs ?? BUDGET_MS;
   const late: VmFacts = {
     state: "unknown",
-    reason: `colima did not answer within ${budgetMs / 1000} seconds`,
+    reason: VM_TEXT.noAnswer(budgetMs / 1000),
   };
   const search = {
     home: deps.home,

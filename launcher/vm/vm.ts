@@ -15,7 +15,6 @@ import {
   busyText,
   type Colima,
   deferredWhileBusy,
-  ENGINE_PROFILE,
   ENGINE_SOCKET_DISPLAY,
   instanceOf,
   logHint,
@@ -35,6 +34,7 @@ import {
   uncoveredPaths,
 } from "./shares.ts";
 import { coldStartSize, completeSize, shrinkNotice, statusSize } from "./size.ts";
+import { ENGINE_PROFILE } from "./tool.ts";
 import type {
   Vm,
   VmApplied,

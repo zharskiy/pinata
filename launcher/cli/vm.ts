@@ -2,7 +2,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { defaultVmMemoryProblem, type SandboxConfig, VM_BOUNDS } from "../config/index.ts";
 import { isWithin, LauncherError, outermostPaths, realOrResolvedSync, stateLayout } from "../shared/index.ts";
-import type { VmPath, VmShare, VmSpec, VmTarget } from "../vm/index.ts";
+import { VM_SHARE_RULES, type VmPath, type VmShare, type VmSpec, type VmTarget } from "../vm/index.ts";
 import { type HostBind, type HostSessions, requiredRoot, sharedRootOf } from "../workspace/index.ts";
 import type { Backend } from "./backend.ts";
 import { vmSessions } from "./busy.ts";
@@ -116,7 +116,7 @@ const assertApart = (shares: VmShare[]) => {
 
   if (pair !== undefined) {
     throw new LauncherError(
-      `config: workspaceRoot: the sandbox VM shares ${pair[0].location} and ${pair[1].location}, which nest, and colima refuses nested shares`,
+      `config: workspaceRoot: the sandbox VM shares ${pair[0].location} and ${pair[1].location}, which nest, and ${VM_SHARE_RULES.nested}`,
       "keep <agent dir>/sessions and pinata's state dir apart from the workspace root",
     );
   }
@@ -130,7 +130,7 @@ const bindShares = (shares: VmShare[], binds: HostBind[]) =>
 
       if (held !== undefined) {
         throw new LauncherError(
-          `config: mounts.binds: the sandbox VM would share ${location} for a bind source, which holds the share ${held.location}, and colima refuses nested shares`,
+          `config: mounts.binds: the sandbox VM would share ${location} for a bind source, which holds the share ${held.location}, and ${VM_SHARE_RULES.nested}`,
           "bind a folder inside that share, or one apart from it",
         );
       }

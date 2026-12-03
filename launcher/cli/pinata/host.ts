@@ -6,7 +6,7 @@ import {
   readJsonObject,
   realOrResolved,
 } from "../../shared/index.ts";
-import { busyText } from "../../vm/index.ts";
+import { busyText, VM_TOOL } from "../../vm/index.ts";
 import { vmSessions } from "../busy.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf } from "../deps.ts";
 import { intercept } from "../intercept.ts";
@@ -30,8 +30,6 @@ export const hostPiQuietly = async (deps: CliDeps, args: string[]) => {
   }
 };
 
-const COLIMA = { pending: "Installing colima", done: "Installed colima", failed: "Could not install colima" };
-
 export const refuseRoot = () => {
   if (process.getuid?.() === 0) {
     throw new LauncherError("run pinata as your own user, not as root or with sudo");
@@ -45,16 +43,15 @@ export const preflight = async (deps: CliDeps, steps: Steps) => {
     throw new LauncherError(`node ${process.versions.node} is too old, install Node 22.19.0 or newer`);
   }
 
-  const found = await output(deps, "colima", ["version"]);
+  const { name, install, version } = VM_TOOL;
+  const versionText = () => output(deps, name, version.args);
+  const found = await versionText();
   const text =
-    found ??
-    (await steps
-      .task(COLIMA, () => runQuietly(deps, ["brew", "install", "colima"]))
-      .then(() => output(deps, "colima", ["version"])));
-  const colima = /colima version v?([0-9.]+)/.exec(text ?? "")?.[1] ?? "unknown";
+    found ?? (await steps.task(install.task, () => runQuietly(deps, install.command)).then(versionText));
+  const installed = version.of(text ?? "") ?? "unknown";
 
-  if (colima === "unknown" || isOlderVersion(colima, "0.9.0")) {
-    throw new LauncherError(`colima ${colima} is older than 0.9.0, run brew upgrade colima`);
+  if (installed === "unknown" || isOlderVersion(installed, version.minimum)) {
+    throw new LauncherError(version.tooOld(installed));
   }
 };
 

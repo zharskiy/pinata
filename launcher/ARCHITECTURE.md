@@ -26,7 +26,7 @@ Users read [README.md](README.md); keys are in [CONFIGURATION.md](CONFIGURATION.
 | `cli/commands/` | the sandbox commands: `init`, `status`, `list`, `doctor`, `config`, `egress`, `restart`, `stop` |
 | `cli/setup/`, `cli/prompt/` | `pinata init`: pure plan and apply core, and the terminal prompts |
 | `workspace/` | launch folder discovery, the mount guard, `workspaceRoot`, sandbox-writable roots |
-| `vm/` | the only code that knows Colima; it hands the engine its socket, host alias and hints, and `cli/backend.ts` joins the two |
+| `vm/` | the only code that knows Colima; it hands the engine its socket, host alias and hints, and the cli and `workspace/` the tool's commands and Colima-worded text; `cli/backend.ts` joins vm and engine |
 | `engine/` | the Docker Engine API over a socket it is handed; knows no Colima |
 | `hostpi/` | pure derivation of host pi files and host tools into placeholders and rules |
 | `provision/` | the render dir, the volume sync, write-back, package pinning and install |

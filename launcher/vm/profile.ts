@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { sizeFlags } from "./size.ts";
+import { ENGINE_PROFILE } from "./tool.ts";
 import type { VmBusy, VmShare, VmTarget } from "./types.ts";
 
 export interface VmDetection {
@@ -16,8 +17,6 @@ export interface Colima {
   detectAgain(delaysMs?: number[]): Promise<VmDetection | undefined>;
   withLock<T>(action: () => Promise<T>): Promise<T>;
 }
-
-export const ENGINE_PROFILE = "pinata";
 
 const VM_HOST_ALIAS = "host.lima.internal";
 

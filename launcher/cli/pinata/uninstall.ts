@@ -7,7 +7,7 @@ import {
   stateLayout,
   withDirectoryLock,
 } from "../../shared/index.ts";
-import { busyText, ENGINE_PROFILE } from "../../vm/index.ts";
+import { busyText, VM_TOOL } from "../../vm/index.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf } from "../deps.ts";
 import { removeGround } from "../ground.ts";
 import { resolveJobPi } from "../host-pi.ts";
@@ -55,9 +55,9 @@ const SANDBOX = {
 const VM_LOCK_TIMEOUT_MS = 180_000;
 
 const deleteVm = async (deps: CliDeps) => {
-  const env = { COLIMA_HOME: join(deps.home, ".colima") };
+  const { command, env } = VM_TOOL.remove(deps.home);
 
-  await runQuietly(deps, ["colima", "delete", "--profile", ENGINE_PROFILE, "--force", "--data"], { env });
+  await runQuietly(deps, command, { env });
 };
 
 export const removeSandbox = async (
@@ -187,7 +187,7 @@ export const uninstall = async (deps: CliDeps, packageDir: string, sandboxOnly: 
   steps.close("Pinata is uninstalled. Kept on purpose:", [
     ["Settings", tilde(deps, pathsOf(deps).userConfigFile)],
     ["pi sessions", tilde(deps, join(hostAgentDirOf(deps), "sessions"))],
-    ["pi, colima", "remove them yourself if you no longer need them"],
+    [`pi, ${VM_TOOL.name}`, "remove them yourself if you no longer need them"],
   ]);
 
   return 0;

@@ -1,6 +1,6 @@
 import { dirname } from "node:path";
 import { isWithin } from "../../shared/index.ts";
-import { sessionsRunning, type VmApplied, type VmPhase, type VmSpec } from "../../vm/index.ts";
+import { sessionsRunning, VM_TEXT, type VmApplied, type VmPhase, type VmSpec } from "../../vm/index.ts";
 import { printable, widthOf, wrap } from "../prompt/style.ts";
 import { tildeForm } from "./folders.ts";
 import { existingVm, type VmBounds } from "./plan.ts";
@@ -310,12 +310,9 @@ const partsText = (parts: VmPart[]) => {
 
 const afterExit = (sessions: number) => (sessions === 1 ? "after it exits" : "after they all exit");
 
-const CREATE_TAIL =
-  "this takes a minute or two, longer the first time while colima downloads the VM's system image";
-
 export const vmActionText = (action: VmAction) => {
   if (action.kind === "create") {
-    return `create the sandbox VM with this folder, pi's sessions folder and pinata's read-only state/vm folder; ${CREATE_TAIL}`;
+    return `create the sandbox VM with this folder, pi's sessions folder and pinata's read-only state/vm folder; ${VM_TEXT.createDuration}`;
   }
 
   if (action.kind === "restart") {

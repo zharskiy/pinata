@@ -26,7 +26,7 @@ const LAUNCHER_TEST_SUPPORT = "support";
 const LAUNCHER_GRAPH: Record<string, string[]> = {
   shared: [],
   config: ["shared"],
-  workspace: ["shared"],
+  workspace: ["shared", "vm"],
   vm: ["shared"],
   engine: ["shared"],
   proxy: ["config", "grants", "launches", "shared"],
@@ -254,6 +254,51 @@ const launcherGraph = () => {
   );
 };
 
+const VM_KNOWLEDGE = /colima|(?<![a-z])lima/i;
+const VM_FOLDER = "vm";
+const VM_KNOWLEDGE_EXCLUDED = {
+  pattern: /^schema\/[^/]+\.json$/,
+  reason: "the schema descriptions document config keys for users, and they must not change",
+};
+const VM_KNOWLEDGE_ALLOWED = {
+  token: '".colima"',
+  files: ["config/validate.ts", "workspace/mounts.ts"],
+  reason: "protected credential directory, not runtime knowledge",
+};
+
+const launcherPathOf = (file: string) => relative(LAUNCHER, file).split(sep).join(posix.sep);
+
+const shippedLauncherTree = (dir: string): string[] =>
+  entriesOf(dir).flatMap((path) => {
+    if (exists(path)) {
+      return [LAUNCHER_TESTS, LAUNCHER_BUILD].includes(relative(LAUNCHER, path))
+        ? []
+        : shippedLauncherTree(path);
+    }
+
+    return path.endsWith(".md") ? [] : [path];
+  });
+
+const vmKnowledgeScanned = () =>
+  shippedLauncherTree(LAUNCHER).filter(
+    (file) =>
+      launcherFolderOf(file) !== VM_FOLDER && !VM_KNOWLEDGE_EXCLUDED.pattern.test(launcherPathOf(file)),
+  );
+
+const withoutAllowedToken = (path: string, line: string) =>
+  VM_KNOWLEDGE_ALLOWED.files.includes(path) ? line.replace(VM_KNOWLEDGE_ALLOWED.token, "") : line;
+
+const vmKnowledgeHits = (files: string[]) =>
+  files.flatMap((file) => {
+    const path = launcherPathOf(file);
+
+    return readFileSync(file, "utf8")
+      .split("\n")
+      .map((line, index) => ({ line: withoutAllowedToken(path, line), at: index + 1 }))
+      .filter(({ line }) => VM_KNOWLEDGE.test(line))
+      .map(({ at }) => `launcher/${path}:${at}`);
+  });
+
 const testImportsOfOtherTestFolders = (file: string) => {
   const own = launcherTestFolderOf(file);
 
@@ -475,6 +520,24 @@ describe("architecture", () => {
 
   it("keeps the launcher folder graph to exactly the documented edges", () => {
     expect(launcherGraph()).toEqual(LAUNCHER_GRAPH);
+  });
+
+  it(`keeps Colima knowledge inside launcher/${VM_FOLDER}/`, () => {
+    const scanned = vmKnowledgeScanned();
+    const allowed = VM_KNOWLEDGE_ALLOWED.files.map(
+      (path) => readFileSync(join(LAUNCHER, path), "utf8").split(VM_KNOWLEDGE_ALLOWED.token).length - 1,
+    );
+
+    expect(scanned.map(launcherPathOf)).toEqual(expect.arrayContaining(["image/Dockerfile", "cli/main.ts"]));
+    expect(vmKnowledgeHits(scanned)).toEqual([]);
+    expect(allowed).toEqual(VM_KNOWLEDGE_ALLOWED.files.map(() => 1));
+  });
+
+  it("recognises Colima knowledge by its names, not by any word that holds lima", () => {
+    const caught = ["colima", "Colima", "limactl", "lima.yaml", "host.lima.internal"];
+
+    expect(caught.filter((sample) => !VM_KNOWLEDGE.test(sample))).toEqual([]);
+    expect(VM_KNOWLEDGE.test("pullImage")).toBe(false);
   });
 
   it("never lets shipped launcher code import launcher/tests/", () => {

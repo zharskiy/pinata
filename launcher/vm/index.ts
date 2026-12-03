@@ -1,10 +1,10 @@
 export {
   busyText,
-  ENGINE_PROFILE,
   sessionsRunning,
   shareText,
   vmEngineOptions,
 } from "./profile.ts";
+export { ENGINE_PROFILE, VM_SHARE_RULES, VM_TEXT, VM_TOOL } from "./tool.ts";
 export type {
   Vm,
   VmApplied,

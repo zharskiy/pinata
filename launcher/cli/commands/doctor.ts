@@ -8,6 +8,7 @@ import {
   hasSizeChanges,
   shareDrift,
   shareText,
+  VM_TEXT,
   type Vm,
   type VmFileCache,
   type VmShare,
@@ -171,7 +172,7 @@ const configuredSizeCheck = (size: VmSize, target: VmTarget, current: string, br
   return drift.keptDiskGiB === undefined
     ? passed(`${current}, as vm sets`, { brief })
     : warned(`${current}; vm.diskGiB ${target.diskGiB} is below its disk of ${drift.keptDiskGiB} GiB`, {
-        hint: "colima cannot shrink a disk; raise vm.diskGiB or leave it out",
+        hint: `${VM_TEXT.cannotShrink}; raise vm.diskGiB or leave it out`,
       });
 };
 
@@ -180,7 +181,7 @@ const sizeCheck = async (deps: CliDeps, context: LaunchContext, sandbox: Sandbox
   const size = await vm.size();
 
   if (size === undefined) {
-    return skipped(`colima did not report the size of profile ${ENGINE_PROFILE}`, { neutral: true });
+    return skipped(VM_TEXT.sizeUnknown, { neutral: true });
   }
 
   const current = `profile ${ENGINE_PROFILE} has ${size.cpus} CPUs and ${gibText(size.memoryGiB)}`;
@@ -327,10 +328,7 @@ interface SharesOutcome {
   missing: string[];
 }
 
-const unreadableShares = warned(
-  `colima's lima.yaml of profile ${ENGINE_PROFILE} could not be read, so the shares of the sandbox VM are unknown`,
-  { hint: "check that colima can start the profile, then run pi once while no other pi session runs" },
-);
+const unreadableShares = warned(VM_TEXT.sharesUnreadable.reason, { hint: VM_TEXT.sharesUnreadable.hint });
 
 const coverageOutcome = (coverage: Coverage, plan: VmSharePlan): SharesOutcome => {
   if (coverage === "unreadable") {
@@ -339,7 +337,7 @@ const coverageOutcome = (coverage: Coverage, plan: VmSharePlan): SharesOutcome =
 
   if (coverage === undefined) {
     return {
-      result: skipped(`colima has not written the shares of profile ${ENGINE_PROFILE} yet`),
+      result: skipped(VM_TEXT.sharesNotWritten),
       missing: [],
     };
   }
