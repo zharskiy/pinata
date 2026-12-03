@@ -96,7 +96,7 @@ MCP secret names (`isMcpSecretName`): split at camelCase and non-alphanumerics; 
 
 | Threat | Mitigation | Enforced in | Test |
 | --- | --- | --- | --- |
-| One install touches another's objects | Only objects with its own install label are changed. | `backend/colima/backend.ts`, `backend/colima/networks.ts`, `backend/colima/relay.ts`, `backend/colima/volumes.ts` | `cli/installs.test.ts` |
+| One install touches another's objects | Only objects with its own install label are changed. | `backend/colima/engine.ts`, `backend/colima/networks.ts`, `backend/colima/relay.ts`, `backend/colima/volumes.ts` | `cli/installs.test.ts` |
 | Teardown hits a live launch | Launches register first; teardown takes the ground lock and counts live sessions, then deletes the token. | `cli/ground.ts` | `cli/ground-lock.test.ts` |
 
 ## Accepted risks and known gaps

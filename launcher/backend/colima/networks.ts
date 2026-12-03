@@ -17,10 +17,10 @@ const IPV4_SUBNET = /^\d{1,3}(\.\d{1,3}){3}\/\d{1,2}$/;
 
 const engineMajor = (version: string | undefined) => Number((version ?? "").split(".")[0]);
 
-const oldEngine = (version: string | undefined) =>
+const oldEngine = (version: string | undefined, upgradeHint: string) =>
   new LauncherError(
     `the sandbox VM runs Docker Engine ${version ?? "of an unknown version"}, and the sandbox network needs 28.0 or later to keep the VM itself off it`,
-    "update colima, then delete and recreate the sandbox VM so it gets a newer engine",
+    upgradeHint,
   );
 
 const foreign = (name: string) =>
@@ -47,7 +47,7 @@ const subnetOf = (name: string, network: NetworkInspect) => {
   return subnet;
 };
 
-export const createNetworkOperations = (client: EngineClient, install: string) => {
+export const createNetworkOperations = (client: EngineClient, install: string, upgradeHint: string) => {
   const name = networkName(install);
   const labels = { [LABELS.managed]: "true", [LABELS.install]: install };
 
@@ -63,7 +63,7 @@ export const createNetworkOperations = (client: EngineClient, install: string) =
     const { Version } = await client.json<{ Version?: string }>({ method: "GET", path: "/version" });
 
     if (!(engineMajor(Version) >= ISOLATED_GATEWAY_ENGINE)) {
-      throw oldEngine(Version);
+      throw oldEngine(Version, upgradeHint);
     }
 
     await client.call({

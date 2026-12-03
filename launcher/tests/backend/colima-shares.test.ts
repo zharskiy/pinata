@@ -2,7 +2,7 @@ import { mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { vmSharesOf } from "../../backend/colima/colima-yaml.ts";
-import { createColimaVm } from "../../backend/colima/vm.ts";
+import { createVm } from "../../backend/colima/vm.ts";
 import { type Backend, LABELS, type Vm } from "../../backend/index.ts";
 import { shareDrift } from "../../backend/vm-decision.ts";
 import { run, runPinata } from "../../cli/index.ts";
@@ -88,7 +88,7 @@ const launchWith = async (setup: Setup = {}) => {
   const harness = await createHarness({
     backend: () => {
       const backend = { ...fake.backend, ...PROFILE, ...setup.backend };
-      const vm = createColimaVm({
+      const vm = createVm({
         home: holder.home,
         stateDir: holder.stateDir,
         runner: harness.deps.runner,

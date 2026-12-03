@@ -6,7 +6,6 @@ import type { RelayRequest } from "../types.ts";
 import { confined } from "./container-body.ts";
 import { type EngineClient, EngineTimeout, segment } from "./engine-client.ts";
 import type { NetworkOperations } from "./networks.ts";
-import { VM_HOST_ALIAS } from "./profile.ts";
 import { RELAY_PREAMBLE_VARIABLE, RELAY_SCRIPT } from "./relay-script.ts";
 
 interface RelayInspect {
@@ -45,6 +44,7 @@ export const createRelayOperations = (
   install: string,
   networks: Pick<NetworkOperations, "name" | "subnet">,
   removeContainer: (id: string) => Promise<void>,
+  hostAlias: string,
 ) => {
   const name = relayName(install);
 
@@ -77,7 +77,7 @@ export const createRelayOperations = (
         json: {
           Image: request.imageId,
           Entrypoint: ["node", "-e", RELAY_SCRIPT],
-          Cmd: [String(RELAY_LISTEN_PORT), VM_HOST_ALIAS, String(request.hostPort), subnet],
+          Cmd: [String(RELAY_LISTEN_PORT), hostAlias, String(request.hostPort), subnet],
           Env: [`${RELAY_PREAMBLE_VARIABLE}=${request.preamble}`],
           Labels: relayLabels(install, request, subnet),
           HostConfig: {

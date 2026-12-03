@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { createColimaVm } from "../../backend/colima/vm.ts";
+import { createVm } from "../../backend/colima/vm.ts";
 import type { VmDesired, VmPhase, VmShare } from "../../backend/index.ts";
 import type { VmReconcile } from "../../backend/types.ts";
 import type { RunResult } from "../../shared/index.ts";
@@ -100,7 +100,7 @@ const setupWith = async (setup: Setup & { home?: string }) => {
           }),
         };
   });
-  const vm = createColimaVm({
+  const vm = createVm({
     home,
     stateDir,
     runner: fake.runner,

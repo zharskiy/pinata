@@ -10,7 +10,6 @@ import {
   withDirectoryLockIfFree,
 } from "../../shared/index.ts";
 import type {
-  Detection,
   Vm,
   VmApplied,
   VmApplyOptions,
@@ -47,6 +46,8 @@ import {
   plainStart,
   restartText,
   startArgs,
+  type VmDetect,
+  type VmDetection,
 } from "./profile.ts";
 import {
   assertDesiredCovers,
@@ -63,7 +64,7 @@ export interface ColimaVmOptions {
   home: string;
   stateDir: string;
   runner: CommandRunner;
-  detect: () => Promise<Detection>;
+  detect: VmDetect;
   pause?: (ms: number) => Promise<void>;
   now?: () => number;
   ticker?: Ticker;
@@ -99,7 +100,7 @@ const vmDiskPaths = (home: string, profile: string) => {
   ];
 };
 
-export const engineUnreachable = (detection?: Detection) =>
+export const engineUnreachable = (detection?: VmDetection) =>
   new LauncherError(
     `the sandbox VM engine is unreachable at ${ENGINE_SOCKET_DISPLAY}${detection?.reason === undefined ? "" : `: ${detection.reason}`}`,
     `${PI_STARTS_VM}, or pinata init when ~/.colima/${ENGINE_PROFILE} does not exist`,
@@ -108,7 +109,7 @@ export const engineUnreachable = (detection?: Detection) =>
 const profileAbsent = () =>
   new LauncherError(`the sandbox VM does not exist: there is no colima profile ${ENGINE_PROFILE}`, INIT_HINT);
 
-const engineSilent = (detection: Detection) =>
+const engineSilent = (detection: VmDetection) =>
   new LauncherError(
     `the sandbox VM is running but its engine at ${ENGINE_SOCKET_DISPLAY} does not answer: ${detection.reason ?? "not detected"}`,
     `run pinata stop, then pi again, and see ${logHint(ENGINE_PROFILE)}`,
@@ -162,7 +163,7 @@ const changeText = (restart: Restart) => {
   return `change ${changed.join(", and ")}`;
 };
 
-export const createColimaVm = (options: ColimaVmOptions): Vm => {
+export const createVm = (options: ColimaVmOptions): Vm => {
   const { home, runner, detect, pause = realPause } = options;
   const profile = ENGINE_PROFILE;
   const colimaRun = (args: string[], extra: { input?: string; timeoutMs?: number } = {}) =>
@@ -185,7 +186,7 @@ export const createColimaVm = (options: ColimaVmOptions): Vm => {
   };
 
   const detectAgain = (delaysMs = DETECT_DELAYS_MS) =>
-    delaysMs.reduce<Promise<Detection | undefined>>(async (previous, delay) => {
+    delaysMs.reduce<Promise<VmDetection | undefined>>(async (previous, delay) => {
       const last = await previous;
 
       if (last?.available === true) {

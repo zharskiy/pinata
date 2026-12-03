@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { createColimaVm } from "../../backend/colima/vm.ts";
+import { createVm } from "../../backend/colima/vm.ts";
 import type { VmTarget } from "../../backend/index.ts";
 import { createFakeRunner, type FakeResponder } from "../support/fake-runner.ts";
 import { tempDir } from "../support/temp-dir.ts";
@@ -20,7 +20,7 @@ const homeSharingNothing = async () => {
 };
 
 const vmWith = (respond: FakeResponder, stateDir = "/nonexistent", home = "/nonexistent") =>
-  createColimaVm({
+  createVm({
     home,
     stateDir,
     runner: createFakeRunner(respond).runner,
@@ -74,7 +74,7 @@ describe("resizing the sandbox VM to the configured size", () => {
 
       return {};
     });
-    const colima = createColimaVm({
+    const colima = createVm({
       home: await homeSharingNothing(),
       stateDir,
       runner: fake.runner,

@@ -13,7 +13,7 @@ import {
 } from "node:fs/promises";
 import { basename, isAbsolute, join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
-import { type Backend, execCapture } from "../backend/index.ts";
+import { type Engine, execCapture } from "../backend/index.ts";
 import {
   errorMessage,
   isWithin,
@@ -323,7 +323,7 @@ export const sweepHostSessions = async (input: SweepInput) => {
   };
 };
 
-export const probeHostSessions = async (backend: Backend, containerId: string, dir: string) => {
+export const probeHostSessions = async (backend: Engine, containerId: string, dir: string) => {
   const marker = `.pinata-probe-${randomBytes(6).toString("hex")}`;
   const path = join(dir, marker);
 

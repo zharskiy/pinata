@@ -1,6 +1,6 @@
 import { constants } from "node:os";
 import { Writable } from "node:stream";
-import type { Backend, TerminalSize } from "../backend/index.ts";
+import type { Engine, TerminalSize } from "../backend/index.ts";
 import type { Workspace } from "../workspace/index.ts";
 import { copyTee, type HostClipboard, pasteBridge } from "./clipboard.ts";
 
@@ -19,7 +19,7 @@ export interface SignalSource {
 }
 
 export interface RunPiInput {
-  backend: Backend;
+  backend: Engine;
   containerId: string;
   piArgs: string[];
   env?: Record<string, string>;

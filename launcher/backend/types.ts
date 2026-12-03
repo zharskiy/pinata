@@ -200,8 +200,8 @@ export interface BuildOptions {
   labels?: Record<string, string>;
 }
 
-export interface Backend {
-  vm: Vm;
+export interface Engine {
+  hostAlias: string;
   detect(): Promise<Detection>;
   pullImage(reference: string): Promise<ImageInfo>;
   resolveImage(reference: string): Promise<ImageInfo | undefined>;
@@ -224,4 +224,8 @@ export interface Backend {
   prepareNetwork(): Promise<string>;
   removeNetwork(): Promise<boolean>;
   status(): Promise<Record<string, string>>;
+}
+
+export interface Backend extends Engine {
+  vm: Vm;
 }

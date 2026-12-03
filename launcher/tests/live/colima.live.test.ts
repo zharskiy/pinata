@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createColimaBackend, execCapture, installIdOf, LABELS } from "../../backend/index.ts";
+import { createBackend, execCapture, installIdOf, LABELS } from "../../backend/index.ts";
 import {
   type LauncherContainerSpec,
   removeLaunchContainer,
@@ -73,7 +73,7 @@ runBackendConformance(
   hooks,
   async () => {
     const runner = createProcessRunner();
-    const backend = createColimaBackend({ home: "", stateDir: "", socketPath: socketPath ?? "", runner });
+    const backend = createBackend({ home: "", stateDir: "", socketPath: socketPath ?? "", runner });
 
     await backend.pullImage(PULLABLE);
 
@@ -105,7 +105,7 @@ const OWNERSHIP_TARGET = "/home/pi/.cache/live";
 const SANDBOX_USER = "1000:1000";
 
 hooks.describe("colima volume ownership", () => {
-  const backend = createColimaBackend({
+  const backend = createBackend({
     home: "",
     stateDir: "",
     socketPath: socketPath ?? "",
@@ -168,7 +168,7 @@ hooks.describe("colima volume ownership", () => {
 const BINDS_CONTAINER = `pinata-live-binds-${randomBytes(4).toString("hex")}`;
 
 hooks.describe("colima read-only binds on the share", () => {
-  const backend = createColimaBackend({
+  const backend = createBackend({
     home: "",
     stateDir: "",
     socketPath: socketPath ?? "",
@@ -275,7 +275,7 @@ const SHELL_TOOL_PROBE = [
 ].join("\n");
 
 hooks.describe("colima sandbox image missing-command hint", () => {
-  const backend = createColimaBackend({
+  const backend = createBackend({
     home: "",
     stateDir: "",
     socketPath: socketPath ?? "",

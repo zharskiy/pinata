@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { createColimaVm } from "../../backend/colima/vm.ts";
+import { createVm } from "../../backend/colima/vm.ts";
 import { sha256Hex } from "../../shared/index.ts";
 import { createFakeRunner, type FakeCall } from "../support/fake-runner.ts";
 import { tempDir, writeText } from "../support/temp-dir.ts";
@@ -65,7 +65,7 @@ const setup = async (state: VmState, busy = 0) => {
     return {};
   };
   const fake = createFakeRunner((call) => (call.file === "colima" ? respond(call) : undefined));
-  const vm = createColimaVm({
+  const vm = createVm({
     home: stateDir,
     stateDir,
     runner: fake.runner,

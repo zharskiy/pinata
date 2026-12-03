@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough, Writable } from "node:stream";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createColimaBackend } from "../../backend/colima/backend.ts";
+import { createBackend } from "../../backend/colima/backend.ts";
 import { demultiplexer } from "../../backend/colima/exec-session.ts";
-import { engineSocketPath } from "../../backend/colima/profile.ts";
+import { vmEngineOptions } from "../../backend/colima/profile.ts";
 import { RELAY_SCRIPT } from "../../backend/colima/relay-script.ts";
 import {
   type Backend,
@@ -76,7 +76,7 @@ const startEngine = async (options: FakeEngineOptions = {}) => {
 };
 
 const backendFor = (engine: FakeEngine, runner = createFakeRunner(() => undefined).runner) =>
-  createColimaBackend({
+  createBackend({
     home: "/nonexistent",
     stateDir: "/nonexistent",
     socketPath: engine.socketPath,
@@ -152,9 +152,9 @@ const resizeSource = () => {
   return { onResize, emit, listeners };
 };
 
-describe("engineSocketPath", () => {
+describe("vmEngineOptions", () => {
   it("is the docker socket of the pinata colima profile under the home it is given", () => {
-    expect(engineSocketPath("/Users/dev")).toBe("/Users/dev/.colima/pinata/docker.sock");
+    expect(vmEngineOptions("/Users/dev").socket()).toBe("/Users/dev/.colima/pinata/docker.sock");
   });
 });
 
@@ -174,19 +174,22 @@ describe("colima adapter status", () => {
   it("reports the socket path and engine version in status", async () => {
     const engine = await startEngine();
 
-    expect(await backendFor(engine).status()).toEqual({
+    const status = await backendFor(engine).status();
+
+    expect(status).toEqual({
       socket: engine.socketPath,
       profile: "pinata",
       engine: "28.3.0-fake",
       api: "1.47",
       platform: "linux/arm64",
     });
+    expect(Object.keys(status)).toEqual(["socket", "profile", "engine", "api", "platform"]);
   });
 
   it("reports an unreachable socket as unavailable with the path", async () => {
     const dir = await temporaryDir();
     const socketPath = join(dir, "missing.sock");
-    const backend = createColimaBackend({
+    const backend = createBackend({
       home: "/nonexistent",
       stateDir: "/nonexistent",
       socketPath,
@@ -201,7 +204,7 @@ describe("colima adapter status", () => {
 
   it("hints at the plain profile start, which leaves the docker context alone", async () => {
     const dir = await temporaryDir();
-    const backend = createColimaBackend({
+    const backend = createBackend({
       home: "/nonexistent",
       stateDir: "/nonexistent",
       socketPath: join(dir, "missing.sock"),
@@ -231,7 +234,7 @@ describe("colima adapter status", () => {
   };
 
   const hungBackend = (socketPath: string) =>
-    createColimaBackend({
+    createBackend({
       home: "/nonexistent",
       stateDir: "/nonexistent",
       socketPath,
@@ -521,7 +524,7 @@ describe("colima images", () => {
 
     await writeFile(join(context, "Dockerfile"), "FROM scratch\n");
 
-    const backend = createColimaBackend({
+    const backend = createBackend({
       home: "/nonexistent",
       stateDir: "/nonexistent",
       socketPath: engine.socketPath,
@@ -546,7 +549,7 @@ describe("colima images", () => {
 
     await writeFile(join(context, "Dockerfile"), "FROM scratch\n");
 
-    const backend = createColimaBackend({
+    const backend = createBackend({
       home: "/nonexistent",
       stateDir: "/nonexistent",
       socketPath: engine.socketPath,
@@ -574,7 +577,7 @@ describe("colima images", () => {
 
     await writeFile(join(context, "Dockerfile"), "FROM scratch\n");
 
-    return createColimaBackend({
+    return createBackend({
       home: "/nonexistent",
       stateDir: "/nonexistent",
       socketPath: engine.socketPath,
@@ -659,7 +662,7 @@ describe("colima images", () => {
 
     await writeFile(join(context, "Dockerfile"), "FROM scratch\n");
 
-    const backend = createColimaBackend({
+    const backend = createBackend({
       home: "/nonexistent",
       stateDir: "/nonexistent",
       socketPath: engine.socketPath,
@@ -685,7 +688,7 @@ describe("colima images", () => {
 
     await writeFile(join(context, "Dockerfile"), "FROM scratch\n");
 
-    const backend = createColimaBackend({
+    const backend = createBackend({
       home: "/nonexistent",
       stateDir: "/nonexistent",
       socketPath: engine.socketPath,
@@ -707,7 +710,7 @@ describe("colima images", () => {
   it("labels builds as managed, lists images with their tags and use, and removes only unused ones", async () => {
     const engine = await startEngine();
     const context = await temporaryDir();
-    const backend = createColimaBackend({
+    const backend = createBackend({
       home: "/nonexistent",
       stateDir: "/nonexistent",
       socketPath: engine.socketPath,
@@ -751,7 +754,7 @@ describe("colima images", () => {
   it("refuses to remove an image with two tags by id and removes it tag by tag", async () => {
     const engine = await startEngine();
     const context = await temporaryDir();
-    const backend = createColimaBackend({
+    const backend = createBackend({
       home: "/nonexistent",
       stateDir: "/nonexistent",
       socketPath: engine.socketPath,
@@ -1293,7 +1296,7 @@ describe("colima egress relay", () => {
   });
 
   const quickBackend = (engine: FakeEngine) =>
-    createColimaBackend({
+    createBackend({
       home: "/nonexistent",
       stateDir: "/nonexistent",
       socketPath: engine.socketPath,

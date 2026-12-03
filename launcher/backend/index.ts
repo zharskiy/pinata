@@ -1,5 +1,10 @@
-export { createColimaBackend } from "./colima/backend.ts";
-export { busyText, ENGINE_PROFILE, sessionsRunning, shareText, VM_HOST_ALIAS } from "./colima/profile.ts";
+export { createBackend } from "./colima/backend.ts";
+export {
+  busyText,
+  ENGINE_PROFILE,
+  sessionsRunning,
+  shareText,
+} from "./colima/profile.ts";
 export { PROXY_ALIAS as GUEST_PROXY_HOST, RELAY_LISTEN_PORT as GUEST_PROXY_PORT } from "./colima/relay.ts";
 export { RELAY_PREAMBLE_VARIABLE, RELAY_SCRIPT } from "./colima/relay-script.ts";
 export { engineUnreachable } from "./colima/vm.ts";
@@ -13,6 +18,7 @@ export type {
   ContainerSpec,
   ContainerState,
   ContainerSummary,
+  Engine,
   ExecIo,
   ExecSpec,
   ImageInfo,

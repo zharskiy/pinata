@@ -497,6 +497,7 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
 
   const backendFor = (install: string): Backend => ({
     vm,
+    hostAlias: "host.lima.internal",
     detect: async () => ({ available: true }),
     pullImage,
     resolveImage,

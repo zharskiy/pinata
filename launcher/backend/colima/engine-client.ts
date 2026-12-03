@@ -3,7 +3,6 @@ import type { Socket } from "node:net";
 import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { LauncherError } from "../../shared/index.ts";
-import { ENGINE_PROFILE, logHint, PI_STARTS_VM } from "./profile.ts";
 
 interface EngineRequest {
   method: "GET" | "POST" | "PUT" | "DELETE" | "HEAD";
@@ -165,29 +164,39 @@ export interface EngineTimeouts {
 
 export const ENGINE_TIMEOUTS: EngineTimeouts = { callMs: 30_000, pingMs: 5000, removalMs: 600_000 };
 
-const RETRY_HINT = `the engine may still be finishing it; run the command again later, and see ${logHint(ENGINE_PROFILE)} if it keeps timing out`;
+export interface EngineHints {
+  unreachable: string;
+  logs: string;
+  upgrade: string;
+}
+
+const retryHint = (logs: string) =>
+  `the engine may still be finishing it; run the command again later, and see ${logs} if it keeps timing out`;
 
 export const createEngineClient = (
   socket: () => string,
-  timeouts: EngineTimeouts = ENGINE_TIMEOUTS,
+  timeouts: EngineTimeouts,
+  hints: Pick<EngineHints, "unreachable" | "logs">,
 ): EngineClient => {
+  const retry = retryHint(hints.logs);
+
   const failure = (error: NodeJS.ErrnoException, request: EngineRequest, answered = false) => {
     if (error.code === TIMED_OUT) {
       return new EngineTimeout(
         `engine socket ${socket()} did not answer ${request.method} ${request.path}: ${error.message}`,
-        RETRY_HINT,
+        retry,
       );
     }
 
     if (answered) {
       return new LauncherError(
         `engine socket ${socket()} closed ${request.method} ${request.path} before its answer was complete (${error.code ?? error.message})`,
-        RETRY_HINT,
+        retry,
       );
     }
 
     return CONNECTION_ERRORS.has(error.code ?? "")
-      ? new LauncherError(`engine socket ${socket()} is not reachable (${error.code})`, PI_STARTS_VM)
+      ? new LauncherError(`engine socket ${socket()} is not reachable (${error.code})`, hints.unreachable)
       : new LauncherError(`engine: ${error.message}`);
   };
 

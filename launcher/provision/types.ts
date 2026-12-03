@@ -1,4 +1,4 @@
-import type { Backend } from "../backend/index.ts";
+import type { Engine } from "../backend/index.ts";
 import type { WriteBackTable } from "../config/index.ts";
 import type { DerivedSandboxPi } from "../hostpi/index.ts";
 
@@ -35,7 +35,7 @@ export interface RenderResult {
 }
 
 export interface SyncInput {
-  backend: Backend;
+  backend: Engine;
   containerId: string;
   stateDir: string;
   hostAgentDir: string;

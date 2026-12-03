@@ -1,9 +1,9 @@
 import { Writable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
 import {
-  type Backend,
   type ContainerSpec,
   type ContainerSummary,
+  type Engine,
   installIdOf,
   LABELS,
   type MountSpec,
@@ -23,7 +23,7 @@ import { HANDOVER_CAPABILITIES } from "./spec.ts";
 import { serviceVolumeNames } from "./volumes.ts";
 
 export interface ServicesInput {
-  backend: Backend;
+  backend: Engine;
   stateDir: string;
   services: ServiceEntry[];
   image: string;
@@ -270,7 +270,7 @@ const ofRole = (containers: ContainerSummary[], role: string) =>
 
 const SERVICE_ROLES: Array<string | undefined> = ["pod", "service"];
 
-export const installServices = async (backend: Backend) =>
+export const installServices = async (backend: Engine) =>
   (await backend.findContainers({})).filter((container) => SERVICE_ROLES.includes(roleOf(container.labels)));
 
 const freshPod = async (
@@ -399,7 +399,7 @@ export const ensureServices = async (input: ServicesInput) => {
   }
 };
 
-const stopServicesIn = async (backend: Backend, containers: ContainerSummary[]) => {
+const stopServicesIn = async (backend: Engine, containers: ContainerSummary[]) => {
   const services = ofRole(containers, "service");
   const pods = ofRole(containers, "pod");
 
@@ -417,10 +417,10 @@ const stopServicesIn = async (backend: Backend, containers: ContainerSummary[]) 
   return [...services, ...pods];
 };
 
-export const stopServices = async (backend: Backend) =>
+export const stopServices = async (backend: Engine) =>
   stopServicesIn(backend, await installServices(backend));
 
-export const serviceVolumes = async (backend: Backend, stateDir: string, services: ServiceEntry[]) => {
+export const serviceVolumes = async (backend: Engine, stateDir: string, services: ServiceEntry[]) => {
   const names = serviceVolumeNames(stateDir, services);
 
   return (await backend.listVolumes()).filter((entry) => names.has(entry.name));

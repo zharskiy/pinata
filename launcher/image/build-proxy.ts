@@ -1,4 +1,3 @@
-import { VM_HOST_ALIAS } from "../backend/index.ts";
 import { parentProxyOf } from "../config/index.ts";
 import { errorMessage, LauncherError } from "../shared/index.ts";
 
@@ -23,13 +22,13 @@ const credentialsHinted = (error: unknown): never => {
   throw new LauncherError(errorMessage(error), hint);
 };
 
-const urlHost = (host: string) => {
-  const reachable = LOOPBACK_HOSTS.includes(host) ? VM_HOST_ALIAS : host;
+const urlHost = (host: string, hostAlias: string) => {
+  const reachable = LOOPBACK_HOSTS.includes(host) ? hostAlias : host;
 
   return reachable.includes(":") ? `[${reachable}]` : reachable;
 };
 
-export const buildProxy = (env: Record<string, string | undefined>): BuildProxy => {
+export const buildProxy = (env: Record<string, string | undefined>, hostAlias: string): BuildProxy => {
   const target = parentProxyOf(env);
 
   if (target === undefined || "unsupported" in target) {
@@ -40,7 +39,7 @@ export const buildProxy = (env: Record<string, string | undefined>): BuildProxy 
     return { args: {}, failure: credentialsHinted };
   }
 
-  const url = `http://${urlHost(target.host)}:${target.port}`;
+  const url = `http://${urlHost(target.host, hostAlias)}:${target.port}`;
   const noProxy = target.noProxy.join(",");
   const args = {
     HTTP_PROXY: url,

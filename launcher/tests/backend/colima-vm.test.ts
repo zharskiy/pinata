@@ -3,7 +3,7 @@ import { mkdir, realpath, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { describe, expect, it } from "vitest";
-import { createColimaVm } from "../../backend/colima/vm.ts";
+import { createVm } from "../../backend/colima/vm.ts";
 import { LABELS } from "../../backend/index.ts";
 import { run, runPinata } from "../../cli/index.ts";
 import { registerLaunch } from "../../launches/index.ts";
@@ -73,7 +73,7 @@ const setupWith = async (setup: Setup = {}) => {
       ...fake.backend,
       detect,
       status: async () => ({ socket: "/fake/docker.sock", profile: "pinata" }),
-      vm: createColimaVm({
+      vm: createVm({
         home: harness.deps.home,
         stateDir: harness.stateDir,
         runner: harness.deps.runner,
@@ -244,7 +244,7 @@ const stoppedVm = async (detections: boolean[] = []) => {
 
     return {};
   });
-  const vm = createColimaVm({
+  const vm = createVm({
     home,
     stateDir: join(home, "state"),
     runner: fake.runner,

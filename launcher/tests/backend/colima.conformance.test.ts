@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createColimaBackend } from "../../backend/colima/backend.ts";
+import { createBackend } from "../../backend/colima/backend.ts";
 import { installIdOf } from "../../backend/index.ts";
 import { createFakeEngine } from "../support/fake-engine.ts";
 import { createFakeRunner } from "../support/fake-runner.ts";
@@ -10,7 +10,7 @@ const PULLABLE = "example.test/pinata:1";
 runBackendConformance("colima (fake engine)", { describe, it, expect, beforeAll, afterAll }, async () => {
   const engine = await createFakeEngine({ registry: { [PULLABLE]: `sha256:${"a".repeat(64)}` } });
   const install = installIdOf("/nonexistent");
-  const backend = createColimaBackend({
+  const backend = createBackend({
     home: "/nonexistent",
     stateDir: "/nonexistent",
     socketPath: engine.socketPath,

@@ -7,7 +7,7 @@ import { PassThrough } from "node:stream";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   type Backend,
-  createColimaBackend,
+  createBackend,
   GUEST_PROXY_HOST,
   GUEST_PROXY_PORT,
   LABELS,
@@ -52,7 +52,7 @@ const portOf = (server: Server) => {
 };
 
 describe.skipIf(!enabled)("colima egress relay (live)", () => {
-  const backend = createColimaBackend({
+  const backend = createBackend({
     home: "",
     stateDir: "",
     socketPath: socketPath ?? "",

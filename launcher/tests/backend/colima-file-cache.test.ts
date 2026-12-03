@@ -15,7 +15,7 @@ import {
   type Ticker,
   watchFileCache,
 } from "../../backend/colima/file-cache.ts";
-import { createColimaVm } from "../../backend/colima/vm.ts";
+import { createVm } from "../../backend/colima/vm.ts";
 import { stateLayout } from "../../shared/index.ts";
 import { createFakeClock } from "../support/fake-clock.ts";
 import { argvOf, createFakeRunner, type FakeAnswer, type FakeCall } from "../support/fake-runner.ts";
@@ -604,7 +604,7 @@ describe("the colima VM's file cache watch", () => {
     const answer = answerHost(host);
     const fake = createFakeRunner((call) => (call.file === "colima" ? respond(call) : answer(call)));
     const { ticker, fire } = manualTicker();
-    const vm = createColimaVm({
+    const vm = createVm({
       home,
       stateDir: home,
       runner: fake.runner,
@@ -702,7 +702,7 @@ describe("the colima VM's file cache watch", () => {
       return answerHost({ pids: ["700"], open: { "700": 50_000 } })(call) ?? {};
     });
     const { ticker, fire, live } = manualTicker();
-    const vm = createColimaVm({
+    const vm = createVm({
       home,
       stateDir: home,
       runner: fake.runner,
