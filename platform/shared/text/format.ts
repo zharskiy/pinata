@@ -1,4 +1,5 @@
 import { isAbsolute, relative, sep } from "node:path";
+import { homeRelative } from "../../../helpers/index.ts";
 
 export const formatTokens = (n: number): string => {
   if (n < 1_000) {
@@ -43,9 +44,6 @@ export const formatDuration = (ms: number): string => {
 
   return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 };
-
-export const homeRelative = (path: string, home: string): string =>
-  home && (path === home || path.startsWith(`${home}${sep}`)) ? `~${path.slice(home.length)}` : path;
 
 export const shortPath = (path: string, cwd: string, home: string): string => {
   if (cwd && isAbsolute(path) && (path === cwd || path.startsWith(`${cwd}${sep}`))) {
