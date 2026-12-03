@@ -7,7 +7,7 @@ import { runBackendConformance } from "./conformance.ts";
 
 const PULLABLE = "example.test/pinata:1";
 
-runBackendConformance("colima (fake engine)", { describe, it, expect, beforeAll, afterAll }, async () => {
+runBackendConformance("engine backend (fake engine)", { describe, it, expect, beforeAll, afterAll }, async () => {
   const engine = await createFakeEngine({ registry: { [PULLABLE]: `sha256:${"a".repeat(64)}` } });
   const install = installIdOf("/nonexistent");
   const backend = createBackend({

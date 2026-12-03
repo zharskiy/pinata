@@ -30,7 +30,7 @@ Boundaries:
 | Metadata, localhost or private ranges, incl. DNS rebinding | Private and reserved addresses are refused before the tunnel and again at dial time. | `proxy/policy.ts`, `proxy/dial.ts` | `proxy/dial.test.ts` |
 | Plain HTTP skips the SNI check | Plain-HTTP requests and port-80 CONNECTs are refused, except host MCP routes. | `proxy/routes.ts` | `proxy/server.test.ts` |
 | A VM or host process uses the proxy | The proxy requires the token preamble; only the relay holds the token and serves only its install's subnet. | `proxy/preamble.ts`, `engine/relay-script.ts` | `proxy/preamble.test.ts`, `engine/relay-script.test.ts` |
-| Container routes around the relay | The install network is internal with an isolated gateway: no default route, no outside DNS. | `engine/networks.ts` | `engine/colima.test.ts` |
+| Container routes around the relay | The install network is internal with an isolated gateway: no default route, no outside DNS. | `engine/networks.ts` | `engine/engine.test.ts` |
 | Host config widens egress | Accepted; `credentials.derive` and `egress.deny` narrow it. | `hostpi/derive.ts` | `hostpi/derive.test.ts` |
 | Grants widen egress at run time | Only the host CLI writes grants; deny and the private check still apply. | `grants/store.ts`, `proxy/policy.ts` | `proxy/policy.test.ts`, `proxy/server.test.ts` |
 | Parent proxy leaks its credentials | They arrive on stdin and stay in memory; the proxy starts with a minimal environment. | `proxy/parent.ts`, `proxy/child-env.ts` | `proxy/child-env.test.ts` |

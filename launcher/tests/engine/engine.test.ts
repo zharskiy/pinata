@@ -160,7 +160,7 @@ describe("vmEngineOptions", () => {
   });
 });
 
-describe("colima adapter on the colima VM", () => {
+describe("engine backend on the VM", () => {
   it("relays the guest to host.lima.internal", async () => {
     const engine = await startEngine();
     const backend = backendFor(engine);
@@ -172,7 +172,7 @@ describe("colima adapter on the colima VM", () => {
   });
 });
 
-describe("colima adapter status", () => {
+describe("engine status", () => {
   it("reports the socket path and engine version in status", async () => {
     const engine = await startEngine();
 
@@ -332,7 +332,7 @@ describe("colima adapter status", () => {
   });
 });
 
-describe("colima container translation", () => {
+describe("engine container translation", () => {
   it("translates the container spec into the engine create body", async () => {
     const engine = await startEngine();
     const backend = backendFor(engine);
@@ -487,7 +487,7 @@ describe("colima container translation", () => {
 const ENGINE_CERTIFICATE_HINT =
   "a proxy or CA on this network signs the registry and its CA is not declared in tls.extraCa; run pinata doctor, which prints the tls.extraCa line to add";
 
-describe("colima images", () => {
+describe("engine images", () => {
   it("names the reference when the registry refuses the pull", async () => {
     const backend = backendFor(await startEngine());
 
@@ -777,7 +777,7 @@ describe("colima images", () => {
   });
 });
 
-describe("colima exec stream frames", () => {
+describe("engine exec stream frames", () => {
   it("splits a chunk of 10 000 tiny frames into stdout and stderr without deep recursion", () => {
     const frame = (stream: number, text: string) =>
       Buffer.concat([Buffer.from([stream, 0, 0, 0, 0, 0, 0, text.length]), Buffer.from(text)]);
@@ -799,7 +799,7 @@ describe("colima exec stream frames", () => {
   });
 });
 
-describe("colima exec", () => {
+describe("engine exec", () => {
   it("passes stdin, raw tty output and every resize through, then unsubscribes", async () => {
     const engine = await startEngine({
       exec: async (context) => {
@@ -1011,7 +1011,7 @@ describe("colima exec", () => {
   });
 });
 
-describe("colima volumes", () => {
+describe("engine volumes", () => {
   it("refuses to remove a volume that a container still mounts", async () => {
     const engine = await startEngine();
     const { backend } = await startedContainer(engine);
@@ -1026,7 +1026,7 @@ describe("colima volumes", () => {
   });
 });
 
-describe("colima sandbox network", () => {
+describe("engine sandbox network", () => {
   it("creates the sandbox network with no repository label and keeps it on a second call", async () => {
     const engine = await startEngine();
     const backend = backendFor(engine);
@@ -1101,7 +1101,7 @@ describe("colima sandbox network", () => {
   });
 });
 
-describe("colima egress relay", () => {
+describe("engine egress relay", () => {
   const readyBackend = async () => {
     const engine = await startEngine();
     const backend = backendFor(engine);
