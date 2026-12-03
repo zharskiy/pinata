@@ -56,7 +56,7 @@ shared
 | Shipped code imports only by a plain string literal, outside `hostpi/*.mjs` | `test/architecture.test.ts` |
 | Only `vm/` holds Colima knowledge, apart from `.colima` among the protected home folders; the rest prints what `vm/` exports | `test/architecture.test.ts`; lint in TS and JS, by `test/lint/launcher-vm.grit` |
 | Only `engine/` holds Docker Engine API names | `test/architecture.test.ts`; lint in TS and JS, by `test/lint/launcher-engine.grit` |
-| The sandbox variables are defined once, in `common/sandbox-contract/`, which no extension imports; an extension's `PI_<EXTENSION>_*` names appear only there and in that extension | `test/architecture.test.ts`; lint in TS and JS, by `test/lint/sandbox-contract.grit` and `test/lint/extension-variables.grit` |
+| The sandbox variables are defined once, in `common/sandbox-contract/`, which no extension imports; an extension's `PI_<EXTENSION>_*` names appear only there and in that extension | `test/architecture.test.ts`, `test/sandbox-settings.test.ts`; lint in TS and JS, by `test/lint/sandbox-contract.grit` and `test/lint/extension-variables.grit` |
 | Extension names and update-notice's seen key appear in launcher code only in `config/write-back-table.ts`, whose files and keys match each extension's settings | `test/architecture.test.ts`, `test/write-back.test.ts`; lint in TS and JS, by `test/lint/launcher-extension-names.grit` |
 
 ## Non-obvious files
