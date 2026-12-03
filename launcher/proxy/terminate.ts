@@ -553,7 +553,10 @@ export const createTerminator = (options: TerminatorOptions) => {
 
     request.on("upgrade", (upstream, socket, upstreamHead) => {
       client.write(
-        statusBlock(upstream, scrubResponseHeaders(rawPairs(upstream.rawHeaders), applied.secrets)),
+        statusBlock(
+          upstream,
+          scrubResponseHeaders(forwardedPairs(upstream.rawHeaders, upstream.headers, true), applied.secrets),
+        ),
       );
 
       client.write(upstreamHead);

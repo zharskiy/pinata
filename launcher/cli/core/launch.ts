@@ -70,13 +70,12 @@ import { startUpdateCheck, type UpdateCheck } from "./update-check.ts";
 import {
   assertMemoryFitsVm,
   assertVmFitsHost,
+  bindGuardOf,
   prepareVmShares,
   reconcileVm,
-  rootPaths,
   startVm,
   trustVm,
   vmTargetOf,
-  writableMounts,
 } from "./vm.ts";
 
 interface PreparedContainer {
@@ -667,11 +666,7 @@ export const withSandbox = async (
 ) => {
   const files = await readHostPiFiles(hostAgentDirOf(deps));
   const sessions = hostSessionsOf(deps, context, files.settings);
-  const guard = {
-    home: deps.home,
-    env: deps.env,
-    roots: [...writableMounts(context, sessions), ...rootPaths(context.effective.config)],
-  };
+  const guard = bindGuardOf(deps, context, sessions);
   const binds = probe ? [] : hostBinds(context.effective.config.mounts.binds, guard);
   const volumeSources = probe ? [] : hostVolumeSources(context.effective.config.mounts.volumes, guard);
   const forwarded = forwardedOf(deps, context);
@@ -825,7 +820,7 @@ export const launch = async (args: string[], deps: CliDeps) => {
 
     checkHostRoot(deps, context);
 
-    const check = await startUpdateCheck(deps, context, pi);
+    const check = await startUpdateCheck(deps, context, pi, { sandboxed: false });
     const shown = check.failure();
 
     try {
@@ -841,7 +836,7 @@ export const launch = async (args: string[], deps: CliDeps) => {
   }
 
   const { context, backend } = await openContext(deps, "sandbox");
-  const check = await startUpdateCheck(deps, context, pi);
+  const check = await startUpdateCheck(deps, context, pi, { sandboxed: true });
   let shown: string | undefined;
 
   try {

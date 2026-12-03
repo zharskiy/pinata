@@ -1,3 +1,4 @@
+import type { IncomingHttpHeaders } from "node:http";
 import { describe, expect, it } from "vitest";
 import { isEndToEnd } from "../../proxy/hop-by-hop.ts";
 
@@ -36,6 +37,16 @@ describe("isEndToEnd", () => {
 
   it("drops every header the Connection header names", () => {
     expect(forwarded(["x-hop", "X-Other", "x-kept"], "close, X-Hop ,x-other")).toEqual(["x-kept"]);
+  });
+
+  it("drops the headers named in a Connection header that came as a list", () => {
+    const headers = { connection: ["close, X-One", "x-two"] } as unknown as IncomingHttpHeaders;
+
+    expect(["x-one", "x-two", "x-kept"].filter(isEndToEnd(headers))).toEqual(["x-kept"]);
+  });
+
+  it("drops the headers named in repeated Connection headers as node joins them", () => {
+    expect(forwarded(["x-one", "x-two", "x-kept"], "keep-alive, x-one, X-Two")).toEqual(["x-kept"]);
   });
 
   it("keeps Connection and Upgrade on an upgrade while still dropping the other named headers", () => {

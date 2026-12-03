@@ -16,7 +16,7 @@ import type { LaunchContext } from "./context.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf, writeNotices } from "./deps.ts";
 import { prepareSessionsDir } from "./host-sessions.ts";
 
-export const writableMounts = (context: LaunchContext, sessions: HostSessions) => [
+const writableMounts = (context: LaunchContext, sessions: HostSessions) => [
   context.mountedRoot,
   ...("dir" in sessions ? [sessions.dir] : []),
 ];
@@ -36,8 +36,14 @@ export interface VmSharePlan {
 
 const HOST_RESERVE_GIB = 2;
 
-export const rootPaths = (config: SandboxConfig) =>
+const rootPaths = (config: SandboxConfig) =>
   config.workspaceRoot === undefined ? [] : [config.workspaceRoot];
+
+export const bindGuardOf = (deps: CliDeps, context: LaunchContext, sessions: HostSessions) => ({
+  home: deps.home,
+  env: deps.env,
+  roots: [...writableMounts(context, sessions), ...rootPaths(context.effective.config)],
+});
 
 export const vmTargetOf = (vm: SandboxConfig["vm"]): VmTarget => {
   const size = { cpus: vm.cpus, memoryGiB: vm.memoryGiB, diskGiB: vm.diskGiB };

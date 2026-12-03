@@ -315,6 +315,16 @@ describe("pi installed with npm install -g", () => {
     expect(interactiveCall(steered)).toBeUndefined();
   });
 
+  it("never asks an npm found inside the host sessions folder", async () => {
+    const harness = await createHarness({ hostPi: false });
+    const planted = await writeNpmPi(join(harness.hostAgentDir, "sessions", "--planted--"), "1.6.0");
+
+    harness.deps.env.PATH = planted.bin;
+
+    expect(await run(["--no-sandbox"], harness.deps)).toBe(1);
+    expect(npmCalls(harness)).toEqual([]);
+  });
+
   it("is found when npm and the package lie in a git checkout no sandbox has run in, as Homebrew and nvm install them", async () => {
     const harness = await createHarness({ hostPi: false });
     const checkout = join(harness.root, "homebrew");

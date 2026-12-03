@@ -2,7 +2,12 @@ import { X509Certificate } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { errorMessage, parseJsonOrUndefined, readTextOrUndefined } from "../../../helpers/index.ts";
 import { execCapture } from "../../engine/index.ts";
-import { bypassesParent, parentRouteFor, readMacosKeychains } from "../../proxy/index.ts";
+import {
+  bypassesParent,
+  parentRouteFor,
+  readMacosKeychains,
+  unreadableKeychains,
+} from "../../proxy/index.ts";
 import { lastLine, launcherEntry, pemCertificates, stateLayout } from "../../shared/index.ts";
 import type { LaunchContext } from "../core/context.ts";
 import { type CliDeps, pathsOf } from "../core/deps.ts";
@@ -21,6 +26,7 @@ type TlsReading = { failure: string } | Presented;
 export interface HostTls {
   reading: TlsReading;
   keychain: string[];
+  unreadableKeychains: string[];
   configFile: string;
 }
 
@@ -85,14 +91,16 @@ const certificatesIn = (text: string) => pemCertificates(text).flatMap((pem) => 
 const hasCertificate = async (path: string) =>
   certificatesIn((await readTextOrUndefined(path)) ?? "").length > 0;
 
+const NO_KEYCHAINS: { pems: string[]; unreadable: string[] } = { pems: [], unreadable: [] };
+
 const keychainCertificates = async (deps: CliDeps) => {
   if (deps.platform !== "darwin") {
-    return [];
+    return NO_KEYCHAINS;
   }
 
-  const { certificates } = await readMacosKeychains(deps.runner);
+  const { certificates, unreadable } = await readMacosKeychains(deps.runner);
 
-  return certificates.map((entry) => entry.pem);
+  return { pems: certificates.map((entry) => entry.pem), unreadable };
 };
 
 const hostRequest = async (deps: CliDeps, context: LaunchContext): Promise<ProbeRequest> => {
@@ -140,9 +148,14 @@ const isUntrusted = (reading: TlsReading) =>
 
 export const readHostTls = async (deps: CliDeps, context: LaunchContext): Promise<HostTls> => {
   const reading = await hostReading(deps, context);
-  const keychain = isUntrusted(reading) ? await keychainCertificates(deps) : [];
+  const { pems, unreadable } = isUntrusted(reading) ? await keychainCertificates(deps) : NO_KEYCHAINS;
 
-  return { reading, keychain, configFile: pathsOf(deps).userConfigFile };
+  return {
+    reading,
+    keychain: pems,
+    unreadableKeychains: unreadable,
+    configFile: pathsOf(deps).userConfigFile,
+  };
 };
 
 export const readSandboxTls = async (target: ProbeTarget): Promise<TlsReading> => {
@@ -214,12 +227,25 @@ const untrusted = (presented: Presented, host: HostTls) => {
 
   if (root === undefined || !inKeychain) {
     const issuer = commonName(top.issuer);
+    const detail = `TLS to ${TLS_PROBE_HOST} is signed by "${issuer}", which the sandbox does not trust`;
+    const issuerName = top.issuer.replaceAll("\n", ", ");
+    const askIt = `ask your IT for the root CA certificate of "${issuer}" as PEM and add { "file": "<path to the PEM>" } to tls.extraCa in ${host.configFile}`;
+    const unreadable = host.unreadableKeychains;
 
-    return failed(`TLS to ${TLS_PROBE_HOST} is signed by "${issuer}", which the sandbox does not trust`, {
+    if (unreadable.length > 0) {
+      return failed(detail, {
+        reasons: [
+          `the root CA above it (issuer ${issuerName}) is in no keychain pinata could read: ${unreadableKeychains(unreadable)}`,
+        ],
+        hint: `unlock ${unreadable.join(", ")} and run pinata doctor again, or ${askIt}`,
+      });
+    }
+
+    return failed(detail, {
       reasons: [
-        `no certificate in the macOS System or login keychain is the root CA above it (issuer ${top.issuer.replaceAll("\n", ", ")})`,
+        `no certificate in the macOS System or login keychain is the root CA above it (issuer ${issuerName})`,
       ],
-      hint: `ask your IT for the root CA certificate of "${issuer}" as PEM and add { "file": "<path to the PEM>" } to tls.extraCa in ${host.configFile}`,
+      hint: askIt,
     });
   }
 

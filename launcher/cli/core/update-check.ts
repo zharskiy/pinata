@@ -75,11 +75,16 @@ const interactive = (deps: CliDeps) => isTerminal(deps.terminal.stdin) && isTerm
 
 const failureLine = (reason: string) => `update.check failed: ${reason} (run it by hand to see why)`;
 
+interface CheckRun {
+  sandboxed: boolean;
+  timeoutMs?: number;
+}
+
 export const startUpdateCheck = async (
   deps: CliDeps,
   context: LaunchContext,
   pi: HostPi,
-  timeoutMs = TIMEOUT_MS,
+  { sandboxed, timeoutMs = TIMEOUT_MS }: CheckRun,
 ): Promise<UpdateCheck> => {
   const argv = context.effective.config.update.check;
 
@@ -92,7 +97,7 @@ export const startUpdateCheck = async (
     context.effective.config,
     "update.check",
     argv,
-    context.mountedRoot,
+    sandboxed ? context.mountedRoot : undefined,
   ).then(
     () => undefined,
     (error: unknown) => errorMessage(error),

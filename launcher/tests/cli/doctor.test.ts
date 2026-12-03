@@ -1,4 +1,4 @@
-import { chmod } from "node:fs/promises";
+import { chmod, mkdir, rm, symlink } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { type AddressInfo, createServer as createNetServer, type Socket } from "node:net";
 import { join } from "node:path";
@@ -192,6 +192,7 @@ interface DoctorOptions {
   denials?: DenialRecord[];
   args?: string[];
   maxFiles?: number;
+  prepare?: (harness: Awaited<ReturnType<typeof createHarness>>) => Promise<void>;
 }
 
 const doctorWith = async (options: DoctorOptions = {}) => {
@@ -220,6 +221,8 @@ const doctorWith = async (options: DoctorOptions = {}) => {
   if (options.hostSettings !== undefined) {
     await harness.writeJson(join(harness.hostAgentDir, "settings.json"), options.hostSettings);
   }
+
+  await options.prepare?.(harness);
 
   const code = await runPinata(["doctor", ...(options.args ?? ["--verbose"])], harness.deps);
   const stdout = harness.stdout();
@@ -884,6 +887,33 @@ describe("pinata doctor", () => {
     expect([check(stdout, "vm")?.status, check(stdout, "host side")?.status]).toEqual(["ok", "ok"]);
     expect(check(stdout, "shares")).toBeUndefined();
     expect(shared).toEqual([]);
+  });
+
+  it("refuses a bind that holds this repository's linked host sessions folder, as the launch does", async () => {
+    const { stdout } = await doctorWith({
+      prepare: async (harness) => {
+        const data = join(harness.root, "data");
+
+        await mkdir(join(data, "pi-sessions"), { recursive: true });
+
+        await rm(join(harness.hostAgentDir, "sessions"), { recursive: true, force: true });
+
+        await mkdir(harness.hostAgentDir, { recursive: true });
+
+        await symlink(join(data, "pi-sessions"), join(harness.hostAgentDir, "sessions"));
+
+        await harness.writeJson(harness.userConfigFile, {
+          mounts: { binds: [{ source: data, target: "/etc/reference" }] },
+        });
+      },
+    });
+
+    expect(check(stdout, "vm shares")).toMatchObject({
+      status: "fail",
+      detail: expect.stringMatching(
+        /^config: mounts\.binds\[0\]\.source: .*\/data overlaps .*\/data\/pi-sessions\/[^ ]+, which the sandbox already mounts$/,
+      ),
+    });
   });
 
   it("skips the sandbox and names the paths to share when the VM lacks one, starting nothing", async () => {

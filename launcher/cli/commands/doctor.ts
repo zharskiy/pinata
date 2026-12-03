@@ -31,8 +31,8 @@ import { glyphsShown } from "../core/steps.ts";
 import {
   assertMemoryFitsVm,
   assertVmFitsHost,
+  bindGuardOf,
   recommendedVmSize,
-  rootPaths,
   type VmSharePlan,
   vmShareCoverage,
   vmSharesFor,
@@ -365,17 +365,9 @@ const sharesCheck = async (
 ): Promise<SharesOutcome> => {
   const files = await readHostPiFiles(hostAgentDirOf(deps)).catch(() => undefined);
   const { config } = context.effective;
-  const binds = hostBinds(config.mounts.binds, {
-    home: deps.home,
-    env: deps.env,
-    roots: [context.workspace.repoRoot, ...rootPaths(config)],
-  });
-  const coverage = await vmShareCoverage(
-    context,
-    backend,
-    hostSessionsOf(deps, context, files?.settings),
-    binds,
-  );
+  const sessions = hostSessionsOf(deps, context, files?.settings);
+  const binds = hostBinds(config.mounts.binds, bindGuardOf(deps, context, sessions));
+  const coverage = await vmShareCoverage(context, backend, sessions, binds);
   const plan = vmSharesFor(deps, config.workspaceRoot, binds);
   const outcome = coverageOutcome(coverage, plan);
 

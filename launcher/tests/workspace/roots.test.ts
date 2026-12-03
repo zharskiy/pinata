@@ -363,7 +363,7 @@ describe("checkRoot", () => {
     expect(checkRoot("~/.ssh/keys", context)).toMatchObject({ ok: false, problem: { kind: "inside" } });
     expect(checkRoot("/etc/x", context)).toEqual({
       ok: false,
-      problem: { kind: "inside", name: "/etc", path: "/etc" },
+      problem: { kind: "inside", name: "/etc", path: realpathSync("/etc") },
     });
     expect(checkRoot("~/tools", context)).toMatchObject({ ok: false, problem: { kind: "holds" } });
   });

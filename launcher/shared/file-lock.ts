@@ -104,7 +104,7 @@ const moveAside = async (path: string, stale: LockSnapshot) => {
     await restore(moved, path);
   }
 
-  await rm(moved, { force: true }).catch(() => undefined);
+  await rm(moved, { force: true }).catch(() => rmdir(moved).catch(() => undefined));
 };
 
 const clearDeadGuard = async (guard: string) => {

@@ -1,4 +1,4 @@
-import { mkdir, realpath, symlink } from "node:fs/promises";
+import { mkdir, realpath, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { repoHash, writeRepoRecord } from "../../shared/index.ts";
@@ -92,12 +92,55 @@ describe("sandbox reach", () => {
 
     expect(sandboxWriteRootOf(join(realSessions, "--repo--", "check.sh"), roots)).toBe(realSessions);
     expect(sandboxWriteRootOf(join(sessionsOf(context.home), "--repo--", "check.sh"), roots)).toBe(
-      sessionsOf(context.home),
+      realSessions,
     );
     expect(
       sandboxWriteRootOf(join(linkedRepo, "a"), await sandboxWriteRoots({ ...context, workspaceRoot: work })),
     ).toBe(work);
     expect(sandboxWriteRootOf(join(base, "dotfiles"), roots)).toBeUndefined();
+  });
+
+  it("matches a path not yet made that is spelled through a link no root is known by", async () => {
+    const { work, elsewhere, base, ...context } = await setup();
+    const dotfiles = join(base, "dotfiles", "pi");
+    const alias = join(base, "alias");
+
+    await mkdir(join(dotfiles, "agent", "sessions"), { recursive: true });
+
+    await mkdir(context.home, { recursive: true });
+
+    await symlink(dotfiles, join(context.home, ".pi"));
+
+    await symlink(base, alias);
+
+    const roots = await sandboxWriteRoots(context);
+    const spelled = join(alias, "home", ".pi", "agent", "sessions", "new", "check.sh");
+
+    expect(sandboxWriteRootOf(spelled, roots)).toBe(join(dotfiles, "agent", "sessions"));
+  });
+
+  it("matches a link inside a root written through the link form of the root, wherever the link points", async () => {
+    const { work, elsewhere, base, ...context } = await setup();
+    const dotfiles = join(base, "dotfiles", "pi");
+    const outside = join(base, "outside", "check.sh");
+
+    await mkdir(join(dotfiles, "agent", "sessions"), { recursive: true });
+
+    await mkdir(join(base, "outside"), { recursive: true });
+
+    await writeFile(outside, "");
+
+    await mkdir(context.home, { recursive: true });
+
+    await symlink(dotfiles, join(context.home, ".pi"));
+
+    await symlink(outside, join(dotfiles, "agent", "sessions", "check.sh"));
+
+    const roots = await sandboxWriteRoots(context);
+
+    expect(sandboxWriteRootOf(join(sessionsOf(context.home), "check.sh"), roots)).toBe(
+      sessionsOf(context.home),
+    );
   });
 
   it("refuses host links into or above a folder a sandbox can write, and link targets in protected paths", async () => {

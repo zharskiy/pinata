@@ -268,7 +268,7 @@ const startUpstream = async () => {
     }
 
     socket.write(
-      `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nX-Seen-Key: ${request.headers["x-api-key"]}\r\n\r\n`,
+      `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade, X-Upstream-Hop\r\nX-Upstream-Hop: 1\r\nProxy-Agent: upstream\r\nX-Seen-Key: ${request.headers["x-api-key"]}\r\n\r\n`,
     );
 
     socket.pipe(socket);
@@ -411,6 +411,32 @@ describe("a header rule with a placeholder", () => {
     expect(reply).toBe("ping");
 
     secure.destroy();
+  });
+
+  it("drops proxy- headers and headers named in Connection from the upgrade reply", async () => {
+    const secure = await secureTunnel(
+      state.test.proxy.port,
+      "llm.test:443",
+      "llm.test",
+      state.ca.certPem,
+      state.token,
+    );
+
+    secure.write(
+      `GET /socket HTTP/1.1\r\nHost: llm.test\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nx-api-key: ${PLACEHOLDER}\r\n\r\n`,
+    );
+
+    const head = await new Promise<string>((resolve) =>
+      secure.once("data", (chunk: Buffer) => resolve(String(chunk))),
+    );
+
+    secure.destroy();
+
+    expect(head).toContain("101 Switching Protocols");
+    expect(head).toMatch(/^Upgrade: websocket\r$/im);
+    expect(head).toMatch(/^Connection: Upgrade, X-Upstream-Hop\r$/im);
+    expect(head).not.toMatch(/^Proxy-Agent:/im);
+    expect(head).not.toMatch(/^X-Upstream-Hop:/im);
   });
 
   it("logs the terminated connection without the credential", async () => {

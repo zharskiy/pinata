@@ -262,6 +262,7 @@ const KEYCHAINS = ["/Library/Keychains/System.keychain", "login.keychain"];
 
 interface InspectedOptions {
   keychain?: { system?: string; login?: string };
+  lockedLogin?: boolean;
   extras?: boolean;
   answer?: "tunnel" | "502";
 }
@@ -284,6 +285,11 @@ const doctorThroughInspection = async (options: InspectedOptions = {}) => {
 
         const [system, login] = KEYCHAINS;
         const keychain = call.args.at(-1);
+
+        if (keychain === login && options.lockedLogin === true) {
+          return { code: 51, stdout: "" };
+        }
+
         const text =
           keychain === system ? options.keychain?.system : keychain === login ? options.keychain?.login : "";
 
@@ -412,6 +418,22 @@ describe("pinata doctor tls inspection", () => {
       hint: `ask your IT for the root CA certificate of "Inspecting Proxy Root CA" as PEM and add { "file": "<path to the PEM>" } to tls.extraCa in ${harness.userConfigFile}`,
     });
     expect(found?.detail).not.toContain("sha256");
+  });
+
+  it("says a keychain could not be read instead of calling the root missing", async () => {
+    const { found, harness } = await doctorThroughInspection({
+      keychain: { system: chainOf().stranger },
+      lockedLogin: true,
+    });
+
+    expect(found).toMatchObject({
+      status: "fail",
+      detail: 'TLS to pi.dev is signed by "Inspecting Proxy Root CA", which the sandbox does not trust',
+      reasons: [
+        "the root CA above it (issuer O=Inspecting Proxy Inc., CN=Inspecting Proxy Root CA) is in no keychain pinata could read: security find-certificate could not read login.keychain",
+      ],
+      hint: `unlock login.keychain and run pinata doctor again, or ask your IT for the root CA certificate of "Inspecting Proxy Root CA" as PEM and add { "file": "<path to the PEM>" } to tls.extraCa in ${harness.userConfigFile}`,
+    });
   });
 
   it("asks IT for the PEM when the chain carries its own root but no keychain holds it", async () => {

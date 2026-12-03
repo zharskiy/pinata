@@ -251,6 +251,45 @@ describe("host MCP routes", () => {
     ).toEqual([]);
   });
 
+  it("drops proxy- headers and headers named in repeated Connection headers both ways", async () => {
+    state.handler = (_request, response) => {
+      response.writeHead(200, {
+        "proxy-agent": "upstream",
+        "proxy-status": "upstream",
+        connection: "x-reply-hop",
+        "x-reply-hop": "1",
+        "x-reply-kept": "1",
+      });
+
+      response.end("ok");
+    };
+
+    const reply = await rawExchange(
+      [
+        "GET /stream HTTP/1.1",
+        "Host: jetbrains.mcp.pinata.internal",
+        "Connection: x-one",
+        "Connection: x-two, close",
+        "x-one: 1",
+        "x-two: 2",
+        "proxy-custom: 3",
+        "x-kept: 4",
+        "",
+        "",
+      ].join("\r\n"),
+    );
+    const seen = state.seen[0];
+
+    expect(reply).toContain("x-reply-kept: 1");
+    expect(reply.toLowerCase()).not.toContain("proxy-agent");
+    expect(reply.toLowerCase()).not.toContain("proxy-status");
+    expect(reply.toLowerCase()).not.toContain("x-reply-hop: 1");
+    expect(seen?.headers["x-kept"]).toBe("4");
+    expect(
+      Object.keys(seen?.headers ?? {}).filter((name) => ["x-one", "x-two", "proxy-custom"].includes(name)),
+    ).toEqual([]);
+  });
+
   it("refuses an absolute URL, so it never chooses the destination", async () => {
     const answer = await rawExchange(
       "GET http://evil.example:9/stream HTTP/1.1\r\nHost: evil.example:9\r\nConnection: close\r\n\r\n",

@@ -216,6 +216,32 @@ describe("pi launch wiring", () => {
     expect(harness.calls.filter((call) => call.file.endsWith("/glab"))).toEqual([]);
   });
 
+  it("derives nothing from a glab that lies in the host sessions folder", async () => {
+    const fake = createFakeBackend();
+    const harness = await createHarness({
+      backend: () => fake.backend,
+      respond: (call) =>
+        call.file.endsWith("/glab") ? { stdout: "glpat-REAL-HOST-GLAB-TOKEN-4242\n" } : undefined,
+    });
+    const planted = join(harness.hostAgentDir, "sessions", "--planted--", "bin");
+
+    await writeExecutable(join(planted, "glab"));
+
+    await writeText(
+      join(harness.deps.home, ".config", "glab-cli", "config.yml"),
+      ["hosts:", "    gitlab.com:", "        token: glpat-REAL-HOST-GLAB-TOKEN-4242", ""].join("\n"),
+    );
+
+    harness.deps.env.PATH = planted;
+
+    expect(await run([], harness.deps)).toBe(0);
+
+    const [input] = harness.proxyInputs;
+
+    expect(input?.rules.filter((rule) => rule.id.startsWith("derived:glab:"))).toEqual([]);
+    expect(harness.calls.filter((call) => call.file.endsWith("/glab"))).toEqual([]);
+  });
+
   it("renders host auth.json with placeholders into a read-only render mount", async () => {
     const fake = createFakeBackend();
     const harness = await createHarness({ backend: () => fake.backend });

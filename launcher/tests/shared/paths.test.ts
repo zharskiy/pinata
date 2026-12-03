@@ -175,4 +175,12 @@ describe("realOrResolved", () => {
     expect(await realOrResolved(missing)).toBe(resolve(missing));
     expect(realOrResolvedSync(missing)).toBe(resolve(missing));
   });
+
+  it("gives a missing path the real form of its nearest existing folder", async () => {
+    const real = realpathSync.native(tmpdir());
+    const missing = join(tmpdir(), "pinata-missing-parent", "child");
+
+    expect(await realOrResolved(missing)).toBe(join(real, "pinata-missing-parent", "child"));
+    expect(realOrResolvedSync(missing)).toBe(join(real, "pinata-missing-parent", "child"));
+  });
 });

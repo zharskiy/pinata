@@ -138,8 +138,11 @@ const keychainReader = (input: TrustBundleInput) => {
   };
 };
 
+export const unreadableKeychains = (unreadable: string[]) =>
+  `security find-certificate could not read ${unreadable.join(", ")}`;
+
 const unreadableNote = (unreadable: string[]) =>
-  unreadable.length === 0 ? "" : ` (security find-certificate could not read ${unreadable.join(", ")})`;
+  unreadable.length === 0 ? "" : ` (${unreadableKeychains(unreadable)})`;
 
 const fingerprintCertificates = async (
   fingerprint: string,
