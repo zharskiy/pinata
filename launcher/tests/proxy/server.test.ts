@@ -10,13 +10,12 @@ import { createDialer } from "../../proxy/dial.ts";
 import { PREAMBLE_LIMIT, preambleText } from "../../proxy/preamble.ts";
 import type { LauncherCa } from "../../proxy/tls-ca.ts";
 import { stateLayout } from "../../shared/index.ts";
+import { fileTempDir, tempDir } from "../support/temp-dir.ts";
 import {
   closeServer,
-  createStateDir,
   listen,
   openCa,
   portOf,
-  removeDir,
   settingsOf,
   startTestProxy,
   startTestRelay,
@@ -70,7 +69,7 @@ const hint = (host: string) =>
   `${host} is not allowed by the sandbox. Ask the user to run pinata egress allow ${host} on the host.`;
 
 beforeAll(async () => {
-  state.stateDir = await createStateDir();
+  state.stateDir = fileTempDir("proxy");
   state.ca = await openCa(state.stateDir);
   state.target = createHttpsServer(await state.ca.leaf("target.test"), (request, response) =>
     response.end(JSON.stringify({ url: request.url, headers: request.headers })),
@@ -91,8 +90,6 @@ afterAll(async () => {
   await state.test?.proxy.close();
 
   await closeServer(state.target);
-
-  await removeDir(state.stateDir);
 });
 
 const connectStatusOn = async (port: number, authority: string, token: string) => {
@@ -351,7 +348,7 @@ describe("CONNECT tunnel", () => {
 describe("the upstream of a spliced tunnel", () => {
   const countingProxy = async () => {
     const dialled: string[] = [];
-    const stateDir = await createStateDir();
+    const stateDir = tempDir("proxy");
     const local = await startTestProxy({
       stateDir,
       policy: { allow: ["target.test", "other.test"] },
@@ -371,11 +368,7 @@ describe("the upstream of a spliced tunnel", () => {
         checkAddresses: async () => undefined,
       },
     });
-    const close = async () => {
-      await local.proxy.close();
-
-      await removeDir(stateDir);
-    };
+    const close = () => local.proxy.close();
 
     return { local, dialled, close, token: local.token };
   };
@@ -433,7 +426,7 @@ describe("a CONNECT whose name never resolves", () => {
 
   const stalledProxy = async () => {
     const dialled: string[] = [];
-    const stateDir = await createStateDir();
+    const stateDir = tempDir("proxy");
     const resolution = createDialer({ resolve: stalled, connectTimeoutMs: 100 });
     const local = await startTestProxy({
       stateDir,
@@ -449,11 +442,7 @@ describe("a CONNECT whose name never resolves", () => {
         checkAddresses: resolution.checkAddresses,
       },
     });
-    const close = async () => {
-      await local.proxy.close();
-
-      await removeDir(stateDir);
-    };
+    const close = () => local.proxy.close();
 
     return { local, dialled, close };
   };
@@ -488,7 +477,7 @@ describe("a CONNECT whose name never resolves", () => {
 
 describe("live egress settings", () => {
   it("applies a tightened and a loosened egress.json to new CONNECTs and keeps the last good one", async () => {
-    const stateDir = await createStateDir();
+    const stateDir = tempDir("proxy");
     const local = await startTestProxy({ stateDir, policy: { allow: ["target.test"] }, ca: state.ca, ports });
     const path = stateLayout(stateDir).proxy.egress;
     const write = async (text: string) => {
@@ -517,15 +506,13 @@ describe("live egress settings", () => {
       expect(await status()).toBe(200);
     } finally {
       await local.proxy.close();
-
-      await removeDir(stateDir);
     }
   });
 });
 
 describe("denial page certificates", () => {
   it("reuses a minted name and falls back to a 403 on the CONNECT once minting is rate-limited", async () => {
-    const stateDir = await createStateDir();
+    const stateDir = tempDir("proxy");
     const local = await startTestProxy({ stateDir, policy: { allow: [] }, ca: state.ca });
     const token = local.token;
     const others = Array.from({ length: MINTS_PER_MINUTE - 1 }, (_, index) => `other-${index}.test:443`);
@@ -542,8 +529,6 @@ describe("denial page certificates", () => {
     const second = await connectStatusOn(local.proxy.port, "second.test:443", token);
 
     await local.proxy.close();
-
-    await removeDir(stateDir);
 
     expect([first.status, again.status]).toEqual([403, 403]);
     expect(second.status).toBe(403);

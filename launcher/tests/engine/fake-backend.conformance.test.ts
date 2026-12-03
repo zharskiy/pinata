@@ -1,12 +1,9 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ContainerSpec } from "../../engine/index.ts";
 import { execCapture } from "../../engine/index.ts";
 import { GUEST_PATHS, LauncherError } from "../../shared/index.ts";
 import { createFakeBackend, FAKE_INSTALL } from "../support/fake-backend.ts";
-import { tempDir } from "../support/temp-dir.ts";
+import { fileTempDir, tempDir } from "../support/temp-dir.ts";
 import { runBackendConformance } from "./conformance.ts";
 
 const PULLABLE = "example.test/pinata:1";
@@ -14,7 +11,7 @@ const PULLABLE = "example.test/pinata:1";
 const REPO_A = "a".repeat(64);
 
 runBackendConformance("fake backend", { describe, it, expect, beforeAll, afterAll }, async () => {
-  const guestAgentDir = await mkdtemp(join(tmpdir(), "pinata-fake-guest-"));
+  const guestAgentDir = fileTempDir("fake-guest");
   const fake = createFakeBackend({ registry: { [PULLABLE]: `sha256:${"c".repeat(64)}` }, guestAgentDir });
 
   return {
@@ -27,7 +24,6 @@ runBackendConformance("fake backend", { describe, it, expect, beforeAll, afterAl
       remove: async (name) => fake.dropNetwork(name),
       plantForeign: async (name) => fake.plantForeignNetwork(name),
     },
-    dispose: () => rm(guestAgentDir, { recursive: true, force: true }),
   };
 });
 
@@ -83,7 +79,7 @@ describe("fake backend contract", () => {
   });
 
   it("runs sh against the guest agent dir and reads its files back", async () => {
-    const fake = createFakeBackend({ guestAgentDir: await tempDir("fake-guest") });
+    const fake = createFakeBackend({ guestAgentDir: tempDir("fake-guest") });
     const { id } = await fake.backend.createContainer(specFor("guest"));
 
     await fake.backend.startContainer(id);

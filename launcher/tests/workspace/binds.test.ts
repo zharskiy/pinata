@@ -5,7 +5,7 @@ import { confirmBinds, hostBinds } from "../../workspace/index.ts";
 import { tempDir } from "../support/temp-dir.ts";
 
 const createHome = async () => {
-  const base = await realpath(await tempDir("binds"));
+  const base = await realpath(tempDir("binds"));
   const home = join(base, "home");
   const env = {
     PI_CODING_AGENT_DIR: join(home, ".pi", "agent"),

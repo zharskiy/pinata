@@ -5,7 +5,7 @@ import { tempDir, writeJson, writeText } from "./fixtures.ts";
 
 describe("readHostPiFiles", () => {
   it("reads the four pi files and leaves absent ones undefined", async () => {
-    const agentDir = await tempDir("host-files");
+    const agentDir = tempDir("host-files");
 
     await writeJson(join(agentDir, "auth.json"), { a: { type: "api_key", key: "k" } });
 
@@ -24,7 +24,7 @@ describe("readHostPiFiles", () => {
   });
 
   it("turns invalid JSON into a notice that carries no file content", async () => {
-    const agentDir = await tempDir("host-files");
+    const agentDir = tempDir("host-files");
 
     await writeText(join(agentDir, "models.json"), '{ "apiKey": "SECRET-IN-BROKEN-FILE"');
 

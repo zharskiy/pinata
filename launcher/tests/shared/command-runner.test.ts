@@ -21,7 +21,7 @@ describe("createProcessRunner run", () => {
   });
 
   it("runs in the given cwd with the extra env on top of the host env", async () => {
-    const cwd = await tempDir("runner");
+    const cwd = tempDir("runner");
     const script =
       "process.stdout.write(JSON.stringify([process.cwd(), process.env.EXTRA, !!process.env.PATH]))";
 

@@ -10,7 +10,7 @@ import { runningContainer, tempDir, writeText } from "./fixtures.ts";
 const volumeText = (value: unknown) => (typeof value === "string" ? value : JSON.stringify(value));
 
 const volumeBackend = async (files: Record<string, unknown>) => {
-  const guestAgentDir = await tempDir("sync-volume");
+  const guestAgentDir = tempDir("sync-volume");
 
   await Promise.all(
     Object.entries(files).map(([name, value]) => writeText(join(guestAgentDir, name), volumeText(value))),
@@ -29,9 +29,9 @@ const volumeBackend = async (files: Record<string, unknown>) => {
 
 describe("syncVolumeFiles for settings.json", () => {
   const setup = async (volume: Record<string, unknown>, rootOf = (repoRoot: string) => repoRoot) => {
-    const stateDir = await tempDir("sync-state");
-    const repoRoot = await tempDir("sync-repo");
-    const hostHome = await tempDir("sync-home");
+    const stateDir = tempDir("sync-state");
+    const repoRoot = tempDir("sync-repo");
+    const hostHome = tempDir("sync-home");
     const hostAgentDir = join(hostHome, ".pi", "agent");
     const { fake, containerId, volume: volumeFile } = await volumeBackend(volume);
     const sync = async (hostSettings: Record<string, unknown>) => {

@@ -1,7 +1,5 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
 import {
   loadEffectiveConfig,
   validateConfig,
@@ -9,26 +7,7 @@ import {
   writeBackFileProblem,
 } from "../../config/index.ts";
 import { launcherPaths } from "../../shared/index.ts";
-
-const homes: string[] = [];
-
-const tempHome = async () => {
-  const home = await mkdtemp(join(tmpdir(), "pinata-host-mcp-"));
-
-  homes.push(home);
-
-  return home;
-};
-
-const writeJson = async (path: string, value: unknown) => {
-  await mkdir(dirname(path), { recursive: true });
-
-  await writeFile(path, JSON.stringify(value));
-};
-
-afterEach(async () => {
-  await Promise.all(homes.splice(0).map((home) => rm(home, { recursive: true, force: true })));
-});
+import { tempDir, writeJson } from "../support/temp-dir.ts";
 
 describe("egress.hostMcp in the config", () => {
   it("accepts MCP server names", () => {
@@ -44,7 +23,7 @@ describe("egress.hostMcp in the config", () => {
   });
 
   it("defaults to no routes", async () => {
-    const home = await tempHome();
+    const home = tempDir("host-mcp");
 
     expect((await loadEffectiveConfig({ home, env: {} })).config.egress.hostMcp).toEqual([]);
   });
@@ -52,7 +31,7 @@ describe("egress.hostMcp in the config", () => {
 
 describe("who can set egress.hostMcp and the routes", () => {
   it("reads egress.hostMcp only from the user config, never from a project file", async () => {
-    const home = await tempHome();
+    const home = tempDir("host-mcp");
     const project = join(home, "work", "repo");
 
     await writeJson(join(project, ".pi", "pinata", "config.json"), { egress: { hostMcp: ["project"] } });

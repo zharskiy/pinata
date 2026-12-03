@@ -1,10 +1,10 @@
-import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { realpath, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { CliDeps } from "../../cli/core/deps.ts";
 import { run } from "../../cli/index.ts";
 import type { ExecIo } from "../../engine/index.ts";
+import { tempDir } from "../support/temp-dir.ts";
 import { createFakeBackend, createHarness, isPiSession } from "./harness.ts";
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -101,14 +101,12 @@ describe("Ctrl+V image paste at launch", () => {
   });
 
   it("imports a single copied image file", async () => {
-    const dir = await realpath(await mkdtemp(join(tmpdir(), "pinata-ctrlv-")));
+    const dir = await realpath(tempDir("ctrlv"));
     const file = join(dir, "copied shot.png");
 
     await writeFile(file, PNG);
 
     const launched = await launchWithCtrlV({ read: { code: 0, stdout: `${file}\n` } });
-
-    await rm(dir, { recursive: true, force: true });
 
     expect(launched.imports).toEqual([
       { path: expect.stringMatching(/^\/tmp\/pi-paste\/[0-9a-f-]{36}\.png$/), data: PNG },

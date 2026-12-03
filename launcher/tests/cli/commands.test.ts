@@ -296,7 +296,7 @@ describe("the sweep", () => {
   it("forgets a repository whose root no longer exists, with its state, and keeps its volumes", async () => {
     const fake = createFakeBackend();
     const harness = await createHarness({ backend: () => fake.backend });
-    const gone = await tempDir("gone-repo");
+    const gone = tempDir("gone-repo");
     const hash = sha256Hex(gone);
     const files = stateLayout(harness.stateDir).repo(hash);
 

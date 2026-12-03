@@ -9,7 +9,7 @@ import { createFakeBackend } from "../support/fake-backend.ts";
 import { runningContainer, tempDir } from "./fixtures.ts";
 
 const setup = async () => {
-  const guestAgentDir = await tempDir("volume-read");
+  const guestAgentDir = tempDir("volume-read");
   const fake = createFakeBackend({ guestAgentDir });
   const containerId = await runningContainer(fake.backend);
   const read = (name: string, timeoutMs?: number) =>

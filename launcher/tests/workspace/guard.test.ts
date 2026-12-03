@@ -5,7 +5,7 @@ import { assertSafeMounts } from "../../workspace/index.ts";
 import { tempDir } from "../support/temp-dir.ts";
 
 const createHome = async () => {
-  const base = await realpath(await tempDir("guard"));
+  const base = await realpath(tempDir("guard"));
   const home = join(base, "home");
 
   await mkdir(join(home, "work", "repo"), { recursive: true });

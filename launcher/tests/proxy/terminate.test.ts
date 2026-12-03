@@ -7,14 +7,13 @@ import type { CredentialRule } from "../../config/index.ts";
 import { createDialer } from "../../proxy/dial.ts";
 import type { SecretReply, SecretResolver } from "../../proxy/secrets/index.ts";
 import type { LauncherCa } from "../../proxy/tls-ca.ts";
+import { fileTempDir } from "../support/temp-dir.ts";
 import {
   closeServer,
-  createStateDir,
   fakeResolver,
   listen,
   openCa,
   portOf,
-  removeDir,
   resolveTo,
   startTestProxy,
   type TestProxy,
@@ -280,7 +279,7 @@ const startUpstream = async () => {
 };
 
 beforeAll(async () => {
-  state.stateDir = await createStateDir();
+  state.stateDir = fileTempDir("proxy");
   state.ca = await openCa(state.stateDir);
   state.upstream = await startUpstream();
   state.test = await startTestProxy({
@@ -307,8 +306,6 @@ afterAll(async () => {
   await state.test?.proxy.close();
 
   await closeServer(state.upstream);
-
-  await removeDir(state.stateDir);
 });
 
 const through = (host: string, path: string, headers: Record<string, string> = {}) =>
@@ -619,7 +616,7 @@ describe("a rule on a non-443 port", () => {
   const local: { test?: TestProxy; stateDir: string } = { stateDir: "" };
 
   beforeAll(async () => {
-    local.stateDir = await createStateDir();
+    local.stateDir = fileTempDir("proxy");
     local.test = await startTestProxy({
       stateDir: local.stateDir,
       policy: { allow: [] },
@@ -632,8 +629,6 @@ describe("a rule on a non-443 port", () => {
 
   afterAll(async () => {
     await local.test?.proxy.close();
-
-    await removeDir(local.stateDir);
   });
 
   it("intercepts the host on the rule port and injects the credential", async () => {
@@ -771,7 +766,7 @@ describe("an upstream certificate the proxy does not trust", () => {
   const local: { test?: TestProxy; stateDir: string } = { stateDir: "" };
 
   beforeAll(async () => {
-    local.stateDir = await createStateDir();
+    local.stateDir = fileTempDir("proxy");
     local.test = await startTestProxy({
       stateDir: local.stateDir,
       policy: { allow: ["api.test"] },
@@ -785,8 +780,6 @@ describe("an upstream certificate the proxy does not trust", () => {
 
   afterAll(async () => {
     await local.test?.proxy.close();
-
-    await removeDir(local.stateDir);
   });
 
   it("answers 502 with the certificate error and names tls.extraCa", async () => {
@@ -819,7 +812,7 @@ describe("an upstream that never finishes the TLS handshake", () => {
   const local: { test?: TestProxy; stateDir: string; dialled: Duplex[] } = { stateDir: "", dialled: [] };
 
   beforeAll(async () => {
-    local.stateDir = await createStateDir();
+    local.stateDir = fileTempDir("proxy");
     local.test = await startTestProxy({
       stateDir: local.stateDir,
       policy: { allow: ["api.test"] },
@@ -842,8 +835,6 @@ describe("an upstream that never finishes the TLS handshake", () => {
 
   afterAll(async () => {
     await local.test?.proxy.close();
-
-    await removeDir(local.stateDir);
   });
 
   it("answers 502 with the handshake timeout and notes the denial", async () => {
@@ -878,7 +869,7 @@ describe("a terminated response slower than the handshake bound", () => {
   const local: { test?: TestProxy; stateDir: string } = { stateDir: "" };
 
   beforeAll(async () => {
-    local.stateDir = await createStateDir();
+    local.stateDir = fileTempDir("proxy");
     local.test = await startTestProxy({
       stateDir: local.stateDir,
       policy: { allow: ["api.test"] },
@@ -892,8 +883,6 @@ describe("a terminated response slower than the handshake bound", () => {
 
   afterAll(async () => {
     await local.test?.proxy.close();
-
-    await removeDir(local.stateDir);
   });
 
   it("completes once the upstream answers after the bound has passed", async () => {
@@ -930,7 +919,7 @@ describe("restricted addresses after DNS", () => {
   const local: { test?: TestProxy; stateDir: string; token: string } = { stateDir: "", token: "" };
 
   beforeAll(async () => {
-    local.stateDir = await createStateDir();
+    local.stateDir = fileTempDir("proxy");
     local.test = await startTestProxy({
       stateDir: local.stateDir,
       policy: { allow: ["api.test"] },
@@ -944,8 +933,6 @@ describe("restricted addresses after DNS", () => {
 
   afterAll(async () => {
     await local.test?.proxy.close();
-
-    await removeDir(local.stateDir);
   });
 
   it("refuses a terminated rule host that resolves to a private address before the tunnel opens", async () => {
@@ -984,7 +971,7 @@ describe("a rule that answers with a sign-in reply", () => {
   };
 
   beforeAll(async () => {
-    local.stateDir = await createStateDir();
+    local.stateDir = fileTempDir("proxy");
     local.test = await startTestProxy({
       stateDir: local.stateDir,
       policy: { allow: ["api.test"] },
@@ -1006,8 +993,6 @@ describe("a rule that answers with a sign-in reply", () => {
 
   afterAll(async () => {
     await local.test?.proxy.close();
-
-    await removeDir(local.stateDir);
   });
 
   const secure = () =>

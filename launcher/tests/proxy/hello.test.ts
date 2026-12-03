@@ -3,7 +3,8 @@ import { connect as tlsConnect } from "node:tls";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addGrant } from "../../grants/index.ts";
 import { createDialer } from "../../proxy/dial.ts";
-import { createStateDir, removeDir, resolveTo, startTestProxy, type TestProxy, waitFor } from "./harness.ts";
+import { fileTempDir } from "../support/temp-dir.ts";
+import { resolveTo, startTestProxy, type TestProxy, waitFor } from "./harness.ts";
 import { openConnect, readRest } from "./proxy-client.ts";
 
 const state: { stateDir: string; recorder: Server; received: Buffer[]; test: TestProxy; token: string } = {
@@ -49,7 +50,7 @@ const captureHello = async (servername: string) => {
 const receivedBytes = () => Buffer.concat(state.received);
 
 beforeAll(async () => {
-  state.stateDir = await createStateDir();
+  state.stateDir = fileTempDir("proxy");
   state.recorder = createServer((socket) => {
     socket.on("data", (chunk: Buffer) => state.received.push(chunk));
   });
@@ -68,8 +69,6 @@ afterAll(async () => {
   await state.test?.proxy.close();
 
   await new Promise<void>((resolve) => state.recorder.close(() => resolve()));
-
-  await removeDir(state.stateDir);
 });
 
 const tunnelTo = async (authority: string) => {
@@ -175,7 +174,7 @@ describe("upstream that never accepts the connection", () => {
   const local: { test?: TestProxy; stateDir: string } = { stateDir: "" };
 
   beforeAll(async () => {
-    local.stateDir = await createStateDir();
+    local.stateDir = fileTempDir("proxy");
     local.test = await startTestProxy({
       stateDir: local.stateDir,
       policy: { allow: ["slow.test"] },
@@ -186,8 +185,6 @@ describe("upstream that never accepts the connection", () => {
 
   afterAll(async () => {
     await local.test?.proxy.close();
-
-    await removeDir(local.stateDir);
   });
 
   it("gives up on the dial and records an upstream denial", async () => {

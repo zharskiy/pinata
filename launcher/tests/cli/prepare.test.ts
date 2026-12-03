@@ -22,7 +22,7 @@ const deadPid = async () => {
 const lockOf = (stateDir: string) => stateLayout(stateDir).repo(REPO).prepareLock;
 
 const prepared = async () => {
-  const stateDir = await tempDir("prepare");
+  const stateDir = tempDir("prepare");
   const lines: string[] = [];
   const lock = {
     stateDir,

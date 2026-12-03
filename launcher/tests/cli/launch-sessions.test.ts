@@ -505,7 +505,7 @@ const endWithMarkers = async (
   const harness = await createHarness({ backend: () => fake.backend });
   const own = await openContext(harness.deps, "host");
   const launch = await beginLaunch(harness.deps, own.context, () => undefined);
-  const dir = await tempDir("launch-markers");
+  const dir = tempDir("launch-markers");
   const sandbox = join(dir, ".pi-prune", "sandbox");
   const host = join(dir, ".pi-prune", "host", "abc.1.json");
 

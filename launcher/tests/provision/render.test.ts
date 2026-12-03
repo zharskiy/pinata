@@ -46,7 +46,7 @@ const listTree = async (dir: string, prefix = ""): Promise<string[]> => {
 };
 
 const hostAgentDir = async () => {
-  const dir = await tempDir("render-host");
+  const dir = tempDir("render-host");
 
   await writeText(join(dir, "agents", "reviewer.md"), "# reviewer\n");
 
@@ -81,7 +81,7 @@ const hostAgentDir = async () => {
 
 describe("renderAgentDir", () => {
   it("writes the rendered pi files and a filtered copy of the host entries", async () => {
-    const stateDir = await tempDir("render-state");
+    const stateDir = tempDir("render-state");
     const host = await hostAgentDir();
     const result = await renderAgentDir({
       stateDir,
@@ -122,7 +122,7 @@ describe("renderAgentDir", () => {
   });
 
   it("rewrites only the files whose content changed", async () => {
-    const stateDir = await tempDir("render-state");
+    const stateDir = tempDir("render-state");
     const host = await hostAgentDir();
     const render = (key?: string) =>
       renderAgentDir({
@@ -154,7 +154,7 @@ describe("renderAgentDir", () => {
   });
 
   it("rewrites a file of the same size whose bytes differ", async () => {
-    const stateDir = await tempDir("render-state");
+    const stateDir = tempDir("render-state");
     const host = await hostAgentDir();
     const result = await renderAgentDir({
       stateDir,
@@ -180,7 +180,7 @@ describe("renderAgentDir", () => {
   });
 
   it("removes entries that are gone on the host", async () => {
-    const stateDir = await tempDir("render-state");
+    const stateDir = tempDir("render-state");
     const host = await hostAgentDir();
 
     await renderAgentDir({
@@ -210,8 +210,8 @@ describe("renderAgentDir", () => {
   });
 
   it("works with an empty host agent dir", async () => {
-    const stateDir = await tempDir("render-state");
-    const host = await tempDir("render-host");
+    const stateDir = tempDir("render-state");
+    const host = tempDir("render-host");
     const result = await renderAgentDir({
       stateDir,
       hostAgentDir: host,
@@ -236,8 +236,8 @@ describe("renderAgentDir", () => {
   });
 
   it("renders Maven settings with the sandbox proxy and no credentials when the host has no settings.xml", async () => {
-    const stateDir = await tempDir("render-state");
-    const host = await tempDir("render-host");
+    const stateDir = tempDir("render-state");
+    const host = tempDir("render-host");
     const result = await renderAgentDir({
       stateDir,
       hostAgentDir: host,
@@ -258,8 +258,8 @@ describe("renderAgentDir", () => {
   });
 
   it("renders the tool files of the derived glab, npm, pip, Maven and git settings", async () => {
-    const stateDir = await tempDir("render-state");
-    const host = await tempDir("render-host");
+    const stateDir = tempDir("render-state");
+    const host = tempDir("render-host");
     const P = "pinata-bbbbbbbbbbbbbbbbbbbbbbbb";
     const result = await renderAgentDir({
       stateDir,
@@ -319,8 +319,8 @@ describe("renderAgentDir", () => {
   });
 
   it("leaves out git dirs, key files, credential files and secret-named files of any extension", async () => {
-    const stateDir = await tempDir("render-state");
-    const host = await tempDir("render-host");
+    const stateDir = tempDir("render-state");
+    const host = tempDir("render-host");
     const skill = join(host, "skills", "deploy");
     const kept = ["SKILL.md", "tokens.ts", "public.crt"];
     const skipped = [
@@ -378,8 +378,8 @@ describe("renderAgentDir", () => {
 
 describe("renderAgentDir fix round", () => {
   it("leaves out only directories named secrets or credentials, outside node_modules, with a notice", async () => {
-    const host = await tempDir("render-host");
-    const stateDir = await tempDir("render-state");
+    const host = tempDir("render-host");
+    const stateDir = tempDir("render-state");
     const kept = [
       "extensions/x/node_modules/js-tokens/index.js",
       "extensions/x/node_modules/@aws-sdk/credential-providers/index.js",
@@ -411,8 +411,8 @@ describe("renderAgentDir fix round", () => {
   });
 
   it("removes leftover temporary files of earlier writers", async () => {
-    const host = await tempDir("render-host");
-    const stateDir = await tempDir("render-state");
+    const host = tempDir("render-host");
+    const stateDir = tempDir("render-state");
     const { renderDir } = await renderAgentDir({
       stateDir,
       hostAgentDir: host,
@@ -439,7 +439,7 @@ describe("renderAgentDir fix round", () => {
 
   it("renders the same repository from parallel launches without failing", async () => {
     const host = await hostAgentDir();
-    const stateDir = await tempDir("render-state");
+    const stateDir = tempDir("render-state");
     const renders = Array.from({ length: 6 }, (_, index) =>
       renderAgentDir({
         stateDir,
@@ -455,9 +455,9 @@ describe("renderAgentDir fix round", () => {
   });
 
   it("renders one project after another into the shared render dir with nothing left from the first", async () => {
-    const stateDir = await tempDir("render-state");
+    const stateDir = tempDir("render-state");
     const first = await hostAgentDir();
-    const second = await tempDir("render-host");
+    const second = tempDir("render-host");
 
     await writeText(join(second, "skills", "lint", "SKILL.md"), "lint\n");
 
@@ -477,7 +477,7 @@ describe("renderAgentDir fix round", () => {
         ),
       );
     const fresh = async (input: typeof projectA) =>
-      snapshot((await renderAgentDir({ ...input, stateDir: await tempDir("render-state") })).renderDir);
+      snapshot((await renderAgentDir({ ...input, stateDir: tempDir("render-state") })).renderDir);
 
     const { renderDir } = await renderAgentDir({ ...projectA, stateDir });
 
@@ -494,7 +494,7 @@ describe("renderAgentDir fix round", () => {
 describe("the user skills of ~/.agents/skills", () => {
   const render = async (host: string, hostHome: string) =>
     renderAgentDir({
-      stateDir: await tempDir("render-state"),
+      stateDir: tempDir("render-state"),
       hostAgentDir: host,
       hostHome,
       derived: derived(),
@@ -503,8 +503,8 @@ describe("the user skills of ~/.agents/skills", () => {
     });
 
   it("renders them into their own render subdir with the agent dir filters", async () => {
-    const host = await tempDir("render-host");
-    const home = await tempDir("render-home");
+    const host = tempDir("render-host");
+    const home = tempDir("render-home");
     const skills = join(home, ".agents", "skills");
 
     await writeText(join(skills, "deploy", "SKILL.md"), "deploy\n");
@@ -530,7 +530,7 @@ describe("the user skills of ~/.agents/skills", () => {
   });
 
   it("renders nothing for them when the host has no ~/.agents/skills", async () => {
-    const { renderDir, notices } = await render(await tempDir("render-host"), await tempDir("render-home"));
+    const { renderDir, notices } = await render(tempDir("render-host"), tempDir("render-home"));
 
     expect((await listTree(renderDir)).filter((path) => path.startsWith("agents-skills"))).toEqual([]);
     expect(notices).toEqual([]);
@@ -540,7 +540,7 @@ describe("the user skills of ~/.agents/skills", () => {
 describe("symlinks in the rendered host entries", () => {
   const render = async (host: string, hostHome: string, guard: HostLinkGuard = OPEN_GUARD) =>
     renderAgentDir({
-      stateDir: await tempDir("render-state"),
+      stateDir: tempDir("render-state"),
       hostAgentDir: host,
       hostHome,
       derived: derived(),
@@ -554,7 +554,7 @@ describe("symlinks in the rendered host entries", () => {
     return { writable: reason, link: reason };
   };
 
-  const realTemp = async (prefix: string) => realpath(await tempDir(prefix));
+  const realTemp = async (prefix: string) => realpath(tempDir(prefix));
 
   const copiedFiles = (tree: string[]) =>
     tree.filter((path) => /^(agents-)?(skills|agents|prompts)\/.*[^/]$/.test(path));
@@ -590,8 +590,8 @@ describe("symlinks in the rendered host entries", () => {
   });
 
   it("stay unreported for a skill linked into ~/.agents/skills, which the sandbox carries on its own", async () => {
-    const host = await tempDir("render-host");
-    const home = await tempDir("render-home");
+    const host = tempDir("render-host");
+    const home = tempDir("render-home");
     const skills = join(home, ".agents", "skills");
 
     await writeText(join(skills, "deploy", "SKILL.md"), "deploy\n");
@@ -611,8 +611,8 @@ describe("symlinks in the rendered host entries", () => {
   });
 
   it("follow ~/.agents/skills when it is itself a link and still carry a skill linked into it once", async () => {
-    const host = await tempDir("render-host");
-    const home = await tempDir("render-home");
+    const host = tempDir("render-host");
+    const home = tempDir("render-home");
 
     await writeText(join(home, "dotfiles", "skills", "deploy", "SKILL.md"), "deploy\n");
 
@@ -631,8 +631,8 @@ describe("symlinks in the rendered host entries", () => {
   });
 
   it("are followed at any depth", async () => {
-    const host = await tempDir("render-host");
-    const home = await tempDir("render-home");
+    const host = tempDir("render-host");
+    const home = tempDir("render-home");
     const skills = join(home, ".agents", "skills");
 
     await writeText(join(skills, "_shared", "ref.md"), "ref\n");
@@ -695,7 +695,7 @@ describe("symlinks in the rendered host entries", () => {
   });
 
   it("stop at links that loop, silently", async () => {
-    const host = await tempDir("render-host");
+    const host = tempDir("render-host");
     const skill = join(host, "skills", "d");
 
     await writeText(join(skill, "SKILL.md"), "d\n");
@@ -710,7 +710,7 @@ describe("symlinks in the rendered host entries", () => {
 
     await symlink(join(skill, "a"), join(skill, "b", "l"));
 
-    const { renderDir, notices } = await render(host, await tempDir("render-home"));
+    const { renderDir, notices } = await render(host, tempDir("render-home"));
 
     expect(copiedFiles(await listTree(renderDir))).toEqual([
       "skills/d/SKILL.md",
@@ -723,8 +723,8 @@ describe("symlinks in the rendered host entries", () => {
   });
 
   it("stop at a link whose target holds the folder it lies in", async () => {
-    const host = await tempDir("render-host");
-    const outside = await tempDir("render-outside");
+    const host = tempDir("render-host");
+    const outside = tempDir("render-outside");
 
     await writeText(join(host, "skills", "s", "SKILL.md"), "s\n");
 
@@ -736,15 +736,15 @@ describe("symlinks in the rendered host entries", () => {
 
     await symlink(join(outside, "y", "z"), join(host, "skills", "s", "deep"));
 
-    const { renderDir, notices } = await render(host, await tempDir("render-home"));
+    const { renderDir, notices } = await render(host, tempDir("render-home"));
 
     expect(copiedFiles(await listTree(renderDir))).toEqual(["skills/s/SKILL.md", "skills/s/deep/f.md"]);
     expect(notices).toEqual([]);
   });
 
   it("render past a linked folder that cannot be read", async () => {
-    const host = await tempDir("render-host");
-    const locked = join(await tempDir("render-outside"), "locked");
+    const host = tempDir("render-host");
+    const locked = join(tempDir("render-outside"), "locked");
 
     await writeText(join(host, "skills", "own", "SKILL.md"), "own\n");
 
@@ -754,28 +754,28 @@ describe("symlinks in the rendered host entries", () => {
 
     await symlink(locked, join(host, "skills", "locked"));
 
-    const { renderDir, notices } = await render(host, await tempDir("render-home"));
+    const { renderDir, notices } = await render(host, tempDir("render-home"));
 
     expect(copiedFiles(await listTree(renderDir))).toEqual(["skills/own/SKILL.md"]);
     expect(notices).toEqual([]);
   });
 
   it("skip a broken link silently", async () => {
-    const host = await tempDir("render-host");
+    const host = tempDir("render-host");
 
     await writeText(join(host, "skills", "own", "SKILL.md"), "own\n");
 
     await symlink(join(host, "missing"), join(host, "skills", "gone"));
 
-    const { renderDir, notices } = await render(host, await tempDir("render-home"));
+    const { renderDir, notices } = await render(host, tempDir("render-home"));
 
     expect(copiedFiles(await listTree(renderDir))).toEqual(["skills/own/SKILL.md"]);
     expect(notices).toEqual([]);
   });
 
   it("pass the name filters by both the link name and the target name", async () => {
-    const host = await tempDir("render-host");
-    const home = await tempDir("render-home");
+    const host = tempDir("render-host");
+    const home = tempDir("render-home");
 
     await writeText(join(host, "skills", "x", "SKILL.md"), "x\n");
 
@@ -801,7 +801,7 @@ describe("symlinks in the rendered host entries", () => {
   });
 
   it("renders the status file from the config-derived input and keeps it through stale removal", async () => {
-    const stateDir = await tempDir("render-state");
+    const stateDir = tempDir("render-state");
     const host = await hostAgentDir();
     const status = {
       resources: { cpus: 2, pids: 256, shmMiB: 64 },

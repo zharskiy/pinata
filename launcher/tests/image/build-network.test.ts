@@ -33,7 +33,7 @@ describe("image build network", () => {
       backend: recording.backend,
       config: sandboxConfig(),
       piVersion: "1.5.0",
-      stateDir: await tempDir(),
+      stateDir: tempDir(),
       env: { https_proxy: "http://proxy.corp.example:8080", NO_PROXY: "internal.example" },
     });
 
@@ -62,7 +62,7 @@ describe("image build network", () => {
         backend: recording.backend,
         config: sandboxConfig(),
         piVersion: "1.5.0",
-        stateDir: await tempDir(),
+        stateDir: tempDir(),
         env: { HTTPS_PROXY: local, HTTP_PROXY: "http://other.corp.example:8080" },
       });
 
@@ -87,7 +87,7 @@ describe("image build network", () => {
       backend: recording.backend,
       config: sandboxConfig(),
       piVersion: "1.5.0",
-      stateDir: await tempDir(),
+      stateDir: tempDir(),
       env,
     });
 
@@ -101,7 +101,7 @@ describe("image build network", () => {
       backend: recording.backend,
       config: sandboxConfig(),
       piVersion: "1.5.0",
-      stateDir: await tempDir(),
+      stateDir: tempDir(),
       env: { HTTPS_PROXY: "", https_proxy: "http://127.0.0.1:3128" },
     });
 
@@ -115,7 +115,7 @@ describe("image build network", () => {
       backend: recording.backend,
       config: sandboxConfig(),
       piVersion: "1.5.0",
-      stateDir: await tempDir(),
+      stateDir: tempDir(),
       env: {},
     });
 
@@ -129,7 +129,7 @@ describe("image build network", () => {
       backend: recording.backend,
       config: sandboxConfig(),
       piVersion: "1.5.0",
-      stateDir: await tempDir(),
+      stateDir: tempDir(),
       env: { HTTPS_PROXY: "http://dev:hunter2@proxy.corp.example:8080" },
     });
 
@@ -146,7 +146,7 @@ describe("image build network", () => {
       backend,
       config: sandboxConfig(),
       piVersion: "1.5.0",
-      stateDir: await tempDir(),
+      stateDir: tempDir(),
       env: { HTTPS_PROXY: "http://dev:hunter2@proxy.corp.example:8080" },
     });
 
@@ -172,7 +172,7 @@ describe("image build network", () => {
       backend,
       config: sandboxConfig(),
       piVersion: "1.5.0",
-      stateDir: await tempDir(),
+      stateDir: tempDir(),
       env: { HTTPS_PROXY: "http://dev:hunter2@proxy.corp.example:8080" },
     }).then(
       () => undefined,
@@ -202,7 +202,7 @@ describe("image build network", () => {
       backend,
       config: sandboxConfig(),
       piVersion: "1.5.0",
-      stateDir: await tempDir(),
+      stateDir: tempDir(),
       env: { HTTPS_PROXY: "http://dev:hunter2@proxy.corp.example:8080" },
     }).then(
       () => undefined,
@@ -216,7 +216,7 @@ describe("image build network", () => {
 
   it("reuses the image behind a credentialed proxy without building", async () => {
     const recording = recordingBackend();
-    const stateDir = await tempDir();
+    const stateDir = tempDir();
     const input = { backend: recording.backend, config: sandboxConfig(), piVersion: "1.5.0", stateDir };
 
     await ensureSandboxImage({ ...input, env: {} });

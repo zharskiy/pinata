@@ -12,7 +12,7 @@ const writeEchoing = async (path: string, name: string) => {
 };
 
 const setUp = async () => {
-  const dir = await tempDir("shim");
+  const dir = tempDir("shim");
   const target = join(dir, "it's a home", "launcher", "bin", "pi.js");
   const shim = join(dir, "bin", "pi");
   const decoy = join(dir, "decoy");

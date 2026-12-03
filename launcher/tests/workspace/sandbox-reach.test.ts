@@ -6,7 +6,7 @@ import { hostLinkGuard, sandboxWriteRootOf, sandboxWriteRoots } from "../../work
 import { tempDir } from "../support/temp-dir.ts";
 
 const setup = async () => {
-  const base = await realpath(await tempDir("reach"));
+  const base = await realpath(tempDir("reach"));
   const work = join(base, "work");
   const elsewhere = join(base, "elsewhere", "old");
   const stateDir = join(base, "state");

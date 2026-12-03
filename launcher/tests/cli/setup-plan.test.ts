@@ -63,7 +63,7 @@ describe("first run", () => {
 
 describe("ownedProblems", () => {
   it("names a bad vm value, a refused root and a container limit above the VM", async () => {
-    const home = await realpath(await tempDir("plan-home"));
+    const home = await realpath(tempDir("plan-home"));
     const context = { home, env: { PI_CODING_AGENT_DIR: join(home, "agent") } };
     const document = documentOf({
       workspaceRoot: "~/.ssh/keys",
@@ -282,7 +282,7 @@ describe("planOf", () => {
 
 describe("answersForYes", () => {
   const setup = async () => {
-    const home = await realpath(await tempDir("yes-home"));
+    const home = await realpath(tempDir("yes-home"));
 
     await mkdir(join(home, "a"), { recursive: true });
 

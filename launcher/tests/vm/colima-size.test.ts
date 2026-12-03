@@ -9,7 +9,7 @@ import { tempDir } from "../support/temp-dir.ts";
 const GIB = 1024 ** 3;
 
 const homeSharingNothing = async () => {
-  const home = await tempDir("colima-size-home");
+  const home = tempDir("colima-size-home");
   const limaDir = join(home, ".colima", "_lima", "colima-pinata");
 
   await mkdir(limaDir, { recursive: true });
@@ -49,7 +49,7 @@ describe("the sandbox VM size", () => {
 
 describe("resizing the sandbox VM to the configured size", () => {
   const sized = async (reported: { cpu: number; memory: number; disk?: number }, busy = 0) => {
-    const stateDir = await tempDir("colima-size");
+    const stateDir = tempDir("colima-size");
     const vm = { size: reported };
     const fake = createFakeRunner((call) => {
       const command = call.args[0];
@@ -150,7 +150,7 @@ describe("resizing the sandbox VM to the configured size", () => {
   it("skips a profile colima reports no size for", async () => {
     const vm = vmWith(
       () => ({ code: 1, stderr: "not running" }),
-      await tempDir("colima-size"),
+      tempDir("colima-size"),
       await homeSharingNothing(),
     );
     const notices: string[] = [];

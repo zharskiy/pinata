@@ -14,7 +14,7 @@ import {
 import { tempDir } from "../support/temp-dir.ts";
 
 const createTree = async () => {
-  const unresolved = await tempDir("roots");
+  const unresolved = tempDir("roots");
   const base = await realpath(unresolved);
 
   await mkdir(join(base, "work", "repo"), { recursive: true });
@@ -175,7 +175,7 @@ describe("assertWithinHostRoot", () => {
 });
 
 const createHome = async () => {
-  const base = await realpath(await tempDir("shared-roots"));
+  const base = await realpath(tempDir("shared-roots"));
   const home = join(base, "home");
   const env = {
     PI_CODING_AGENT_DIR: join(home, ".pi", "agent"),
@@ -315,7 +315,7 @@ describe("sharedRootOf", () => {
 
 describe("checkRoot", () => {
   const contextOf = async () => {
-    const home = await realpath(await tempDir("check-root-home"));
+    const home = await realpath(tempDir("check-root-home"));
 
     await mkdir(join(home, "work"), { recursive: true });
 

@@ -1,21 +1,30 @@
-import { chmod, lstat, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtempSync } from "node:fs";
+import { chmod, lstat, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach } from "vitest";
+import { afterAll, afterEach } from "vitest";
 
-const created: string[] = [];
+const removedAfterTest: string[] = [];
+const removedAfterFile: string[] = [];
 
-afterEach(async () => {
-  await Promise.all(created.splice(0).map((path) => rm(path, { recursive: true, force: true })));
-});
+const removeAll = (dirs: string[]) =>
+  Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
 
-export const tempDir = async (prefix: string) => {
-  const dir = await mkdtemp(join(tmpdir(), `pinata-${prefix}-`));
+afterEach(() => removeAll(removedAfterTest));
 
-  created.push(dir);
+afterAll(() => removeAll(removedAfterFile));
+
+const makeTempDir = (prefix: string, owner: string[]) => {
+  const dir = mkdtempSync(join(tmpdir(), `pinata-${prefix}-`));
+
+  owner.push(dir);
 
   return dir;
 };
+
+export const tempDir = (prefix: string) => makeTempDir(prefix, removedAfterTest);
+
+export const fileTempDir = (prefix: string) => makeTempDir(prefix, removedAfterFile);
 
 export const writeText = async (path: string, text: string | Buffer) => {
   await mkdir(dirname(path), { recursive: true });

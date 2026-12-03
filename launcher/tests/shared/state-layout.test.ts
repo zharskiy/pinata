@@ -7,7 +7,7 @@ import { tempDir } from "../support/temp-dir.ts";
 const state = { dir: "" };
 
 beforeEach(async () => {
-  state.dir = await tempDir("state");
+  state.dir = tempDir("state");
 });
 
 describe("ensureSalt", () => {

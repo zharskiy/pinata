@@ -1,10 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { type EditorTheme, KeybindingsManager, type TUI, TUI_KEYBINDINGS } from "@earendil-works/pi-tui";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { useTempDirs } from "../../../test/framework/index.ts";
 import { initPiRenderTheme } from "../../../test/framework/pi/index.ts";
 import { createPiExtension, mcpBuiltinLoaded } from "../runtime/extension.ts";
 import { createPiHost } from "../runtime/host.ts";
@@ -1251,13 +1251,10 @@ describe("main session MCP", () => {
 });
 
 describe("skill inventory", () => {
-  const dirs: string[] = [];
+  const temp = useTempDirs();
 
   afterEach(() => {
     vi.unstubAllEnvs();
-    dirs.splice(0).forEach((dir) => {
-      rmSync(dir, { recursive: true, force: true });
-    });
   });
 
   const skillAt = (dir: string, name: string) => {
@@ -1269,8 +1266,8 @@ describe("skill inventory", () => {
   };
 
   const bootWith = (options: { skillInventory?: boolean }) => {
-    const home = mkdtempSync(join(tmpdir(), "pi-adapter-home-"));
-    const cwd = mkdtempSync(join(tmpdir(), "pi-adapter-project-"));
+    const home = temp.make("pi-adapter-home-");
+    const cwd = temp.make("pi-adapter-project-");
     const { pi, fireInOrder } = fakePi();
     const seenAtStart: string[][] = [];
     const sessionSeen: string[][] = [];
@@ -1280,7 +1277,6 @@ describe("skill inventory", () => {
       { name: "skill:loaded-skill", source: "skill", description: "", sourceInfo: { path: loaded } },
       { name: "mcp", source: "extension", sourceInfo: { path: "builtin:mcp" } },
     ];
-    dirs.push(home, cwd);
     skillAt(join(home, "agent", "skills"), "user-skill");
     skillAt(join(cwd, ".pi", "skills"), "project-skill");
     vi.stubEnv("HOME", home);

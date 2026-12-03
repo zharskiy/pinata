@@ -1,8 +1,7 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, expect } from "vitest";
+import { expect } from "vitest";
 import { createProcessRunner } from "../../shared/index.ts";
+import { fileTempDir } from "./temp-dir.ts";
 
 const IDENTITY = [
   "-c",
@@ -19,11 +18,7 @@ const IDENTITY = [
   "advice.addEmbeddedRepo=false",
 ];
 
-const gitHome = mkdtempSync(join(tmpdir(), "pinata-git-home-"));
-
-afterAll(() => {
-  rmSync(gitHome, { recursive: true, force: true });
-});
+const gitHome = fileTempDir("git-home");
 
 const inherited = Object.entries(process.env).filter(
   (entry): entry is [string, string] => entry[1] !== undefined && !entry[0].startsWith("GIT_"),

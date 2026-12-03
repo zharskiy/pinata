@@ -5,7 +5,7 @@ import { protectedRealPathGuard } from "../../workspace/mounts.ts";
 import { tempDir } from "../support/temp-dir.ts";
 
 const setup = async () => {
-  const base = await realpath(await tempDir("mounts"));
+  const base = await realpath(tempDir("mounts"));
   const home = join(base, "home");
 
   await mkdir(join(home, "work", "repo"), { recursive: true });

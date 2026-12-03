@@ -310,7 +310,7 @@ describe("pi launch wiring", () => {
 
   it("names a project skill link whose target the sandbox cannot see, up to the mounted root outside git", async () => {
     const harness = await createHarness({ backend: () => createFakeBackend().backend });
-    const target = join(await realpath(await tempDir("outside-skill")), "x");
+    const target = join(await realpath(tempDir("outside-skill")), "x");
 
     await rm(join(harness.repoRoot, ".git"), { recursive: true });
 
@@ -438,7 +438,7 @@ describe("pi launch wiring", () => {
 
   it("names a pi argument that lies outside the folders mounted, once", async () => {
     const harness = await createHarness({ backend: () => createFakeBackend().backend });
-    const prompt = join(await realpath(await tempDir("outside-prompt")), "prompt.md");
+    const prompt = join(await realpath(tempDir("outside-prompt")), "prompt.md");
 
     await writeText(prompt, "text\n");
 

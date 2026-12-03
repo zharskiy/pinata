@@ -595,7 +595,7 @@ describe("the file cache watch", () => {
 
 describe("the colima VM's file cache watch", () => {
   const setup = async (respond: (call: FakeCall) => FakeAnswer | Promise<FakeAnswer> = () => ({})) => {
-    const home = await tempDir("file-cache");
+    const home = tempDir("file-cache");
     const host: HostState = {
       pids: ["700"],
       held: [join(home, ".colima", "_lima", "colima-pinata", "disk")],
@@ -692,7 +692,7 @@ describe("the colima VM's file cache watch", () => {
   });
 
   it("returns at once from a stop during a sample, and releases nothing after it", async () => {
-    const home = await tempDir("file-cache");
+    const home = tempDir("file-cache");
     const lsof = deferred<FakeAnswer>();
     const fake = createFakeRunner((call) => {
       if (call.file === LSOF && call.args[2] === "-t") {

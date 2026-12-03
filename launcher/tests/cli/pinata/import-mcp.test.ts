@@ -211,7 +211,7 @@ describe("pinata install's MCP import", () => {
   });
 
   it("reads Codex's user file from CODEX_HOME", async () => {
-    const codexHome = await tempDir("codex");
+    const codexHome = tempDir("codex");
     const pinata = await createPinata({
       vm: { inspect: async () => RUNNING },
       env: { CODEX_HOME: codexHome },

@@ -9,7 +9,8 @@ import type { LauncherCa } from "../../proxy/tls-ca.ts";
 import { mcpAuthKey } from "../../shared/index.ts";
 import { createFakeClock } from "../support/fake-clock.ts";
 import { createFakeRunner } from "../support/fake-runner.ts";
-import { closeServer, createStateDir, listen, openCa, portOf, removeDir, startTestProxy } from "./harness.ts";
+import { fileTempDir, tempDir } from "../support/temp-dir.ts";
+import { closeServer, listen, openCa, portOf, startTestProxy } from "./harness.ts";
 import { readBody, requestThrough } from "./proxy-client.ts";
 
 const URL_TEXT = "https://mcp.test/mcp";
@@ -67,7 +68,7 @@ const state = { dir: "", stateDir: "", agentDir: "", script: "", log: "" };
 const resolvers: SecretResolver[] = [];
 
 beforeEach(async () => {
-  state.dir = await createStateDir();
+  state.dir = tempDir("proxy");
   state.stateDir = join(state.dir, "state");
   state.agentDir = join(state.dir, "agent");
   state.script = join(state.dir, "fake-pi.mjs");
@@ -80,8 +81,6 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await Promise.all(resolvers.splice(0).map((resolver) => resolver.close()));
-
-  await removeDir(state.dir);
 });
 
 const resolverWith = (mode: string, options: { now?: () => number; signInWaitMs?: number } = {}) => {
@@ -404,7 +403,7 @@ describe("mcpOAuth sign-in through the proxy", () => {
   };
 
   beforeAll(async () => {
-    proxy.caDir = await createStateDir();
+    proxy.caDir = fileTempDir("proxy");
     proxy.ca = await openCa(proxy.caDir);
     proxy.upstream = createHttpsServer(await proxy.ca.leaf("mcp.test"), (request, response) => {
       proxy.seen.push(request.headers.authorization);
@@ -427,10 +426,6 @@ describe("mcpOAuth sign-in through the proxy", () => {
 
   afterAll(async () => {
     await closeServer(proxy.upstream);
-
-    if (proxy.caDir !== undefined) {
-      await removeDir(proxy.caDir);
-    }
   });
 
   const started = async (

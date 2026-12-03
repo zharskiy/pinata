@@ -31,8 +31,8 @@ const mountsText = (shares: Mount[], indent: string) =>
     : `mounts:\n${shares.map((share) => `${indent}- location: ${share.location}\n${indent}  writable: ${share.writable}${mountPointText(share, indent)}`).join("\n")}\n`;
 
 const setupWith = async (setup: Setup & { home?: string }) => {
-  const home = setup.home ?? (await tempDir("colima-apply-home"));
-  const stateDir = await tempDir("colima-apply-state");
+  const home = setup.home ?? tempDir("colima-apply-home");
+  const stateDir = tempDir("colima-apply-state");
   const profileDir = join(home, ".colima", "pinata");
   const limaDir = join(home, ".colima", "_lima", "colima-pinata");
 
@@ -256,7 +256,7 @@ describe("applying a size and shares to the sandbox VM", () => {
   });
 
   it("turns a read-only share writable instead of mounting it twice", async () => {
-    const home = await tempDir("colima-apply-read-only-home");
+    const home = tempDir("colima-apply-read-only-home");
     const env = await setupWith({
       home,
       profile: { cpu: 6, memory: 12 },

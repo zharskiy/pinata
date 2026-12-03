@@ -1,14 +1,14 @@
 import { execFile } from "node:child_process";
 import { X509Certificate } from "node:crypto";
-import { mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { openLauncherCa } from "../../proxy/tls-ca.ts";
 import { ensureTrustBundle, readMacosKeychains } from "../../proxy/trust.ts";
 import { createProcessRunner, LauncherError } from "../../shared/index.ts";
 import { argvOf, createScriptedRunner } from "../support/fake-runner.ts";
+import { fileTempDir, tempDir } from "../support/temp-dir.ts";
 
 const state = { stateDir: "", corpPem: "", otherPem: "", launcherPem: "", leafPem: "", plainRootPem: "" };
 
@@ -57,7 +57,7 @@ const failureOf = async (promise: Promise<unknown>) => {
 };
 
 beforeAll(async () => {
-  state.stateDir = await mkdtemp(join(tmpdir(), "pinata-trust-"));
+  state.stateDir = fileTempDir("trust");
   state.launcherPem = (await openCa(state.stateDir)).certPem;
   state.corpPem = (await openCa(join(state.stateDir, "corp"))).certPem;
 
@@ -67,10 +67,6 @@ beforeAll(async () => {
   state.leafPem = (await other.leaf("llm.example.com")).cert;
   state.plainRootPem = await plainSelfSigned(state.stateDir);
 }, 30_000);
-
-afterAll(async () => {
-  await rm(state.stateDir, { recursive: true, force: true });
-});
 
 describe("ensureTrustBundle", () => {
   it("finds a sha256 entry in the System keychain and joins it with the launcher CA and a CA file", async () => {
@@ -342,15 +338,7 @@ describe("the trust bundle files", () => {
       .filter((name) => name.startsWith("trust"))
       .sort();
 
-  const withStateDir = async (action: (stateDir: string) => Promise<void>) => {
-    const stateDir = await mkdtemp(join(tmpdir(), "pinata-trust-files-"));
-
-    try {
-      await action(stateDir);
-    } finally {
-      await rm(stateDir, { recursive: true, force: true });
-    }
-  };
+  const withStateDir = (action: (stateDir: string) => Promise<void>) => action(tempDir("trust-files"));
 
   it("writes no run-time bundle", () =>
     withStateDir(async (stateDir) => {

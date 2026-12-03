@@ -32,7 +32,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 const state = { dir: "" };
 
 beforeEach(async () => {
-  state.dir = await tempDir("lock-swap");
+  state.dir = tempDir("lock-swap");
 });
 
 describe("a stale lock swapped for an old-format directory while it is moved aside", () => {

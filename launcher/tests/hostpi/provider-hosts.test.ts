@@ -26,7 +26,7 @@ const sampleRunner = async () => {
 
 describe("readProviderHosts", () => {
   it("runs the bundled script, returns its table and caches it per pi version", async () => {
-    const stateDir = await tempDir("provider-hosts");
+    const stateDir = tempDir("provider-hosts");
     const fake = await sampleRunner();
     const first = await readProviderHosts({ stateDir, runner: fake.runner, pi: PI });
     const second = await readProviderHosts({
@@ -44,7 +44,7 @@ describe("readProviderHosts", () => {
   });
 
   it("returns an empty table with a notice when the script fails or prints something else", async () => {
-    const stateDir = await tempDir("provider-hosts");
+    const stateDir = tempDir("provider-hosts");
     const failing = createScriptedRunner([
       { argv: [process.execPath], result: { code: 1, stderr: "boom\n" } },
     ]);
@@ -68,7 +68,7 @@ describe("readProviderHosts", () => {
   });
 
   it("ignores a broken cache file and runs the script again", async () => {
-    const stateDir = await tempDir("provider-hosts");
+    const stateDir = tempDir("provider-hosts");
     const fake = await sampleRunner();
 
     await writeText(stateLayout(stateDir).providerHosts("1.5.0"), "not json");
@@ -108,7 +108,7 @@ describe("provider-hosts.mjs", () => {
   });
 
   it("exits non-zero when no pi is found", async () => {
-    const dir = await tempDir("provider-hosts-empty");
+    const dir = tempDir("provider-hosts-empty");
     const result = await createProcessRunner().run(process.execPath, [SCRIPT, dir]);
 
     expect(result.code).toBe(1);
@@ -143,7 +143,7 @@ const tableFrom = async (piDir: string) => {
 
 describe("provider-hosts.mjs finds pi-ai in both install layouts", () => {
   it("takes pi-ai nested under the pi package, as an npm global install lays it out", async () => {
-    const prefix = await tempDir("provider-hosts-npm-global");
+    const prefix = tempDir("provider-hosts-npm-global");
     const piDir = join(prefix, "lib", PI_PATH);
 
     await writeText(join(piDir, "package.json"), "{}");
@@ -154,7 +154,7 @@ describe("provider-hosts.mjs finds pi-ai in both install layouts", () => {
   });
 
   it("takes pi-ai beside the pi package, as the managed install lays it out", async () => {
-    const release = await tempDir("provider-hosts-managed");
+    const release = tempDir("provider-hosts-managed");
     const piDir = join(release, PI_PATH);
 
     await writeText(join(piDir, "package.json"), "{}");
@@ -165,7 +165,7 @@ describe("provider-hosts.mjs finds pi-ai in both install layouts", () => {
   });
 
   it("prefers the nested pi-ai over a sibling one, as node resolves it", async () => {
-    const prefix = await tempDir("provider-hosts-both");
+    const prefix = tempDir("provider-hosts-both");
     const piDir = join(prefix, "lib", PI_PATH);
 
     await writeText(join(piDir, "package.json"), "{}");
@@ -180,7 +180,7 @@ describe("provider-hosts.mjs finds pi-ai in both install layouts", () => {
 
 describe("provider host lookups stay inside their install", () => {
   it("gives up with a notice when the script does not answer within 30 s", async () => {
-    const stateDir = await tempDir("provider-hosts");
+    const stateDir = tempDir("provider-hosts");
     const fake = createScriptedRunner([{ argv: [process.execPath], result: { code: 124, timedOut: true } }]);
     const result = await readProviderHosts({ stateDir, runner: fake.runner, pi: PI });
 
@@ -194,7 +194,7 @@ describe("provider host lookups stay inside their install", () => {
   });
 
   it("does not take a pi-ai from above the pi install", async () => {
-    const dir = await tempDir("provider-hosts-above");
+    const dir = tempDir("provider-hosts-above");
 
     await writeText(join(dir, "node_modules", "@earendil-works", "pi-ai", "package.json"), "{}");
 
@@ -205,7 +205,7 @@ describe("provider host lookups stay inside their install", () => {
   });
 
   it("looks up to the workspace root of a pi checkout without node_modules above it", async () => {
-    const dir = await tempDir("provider-hosts-workspace");
+    const dir = tempDir("provider-hosts-workspace");
 
     await writeText(join(dir, "package.json"), JSON.stringify({ workspaces: ["packages/*"] }));
 

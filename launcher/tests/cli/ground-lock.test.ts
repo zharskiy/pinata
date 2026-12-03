@@ -62,7 +62,7 @@ const start = (fake: Fake, stateDir: string, launchId: string, services = [DB, C
 describe("the ground lock and the install-wide services", () => {
   it("starts nothing and takes no lock without services", async () => {
     const fake = createFakeBackend();
-    const stateDir = await tempDir("services");
+    const stateDir = tempDir("services");
 
     await withGroundLock({ stateDir }, () => start(fake, stateDir, "own", []).started);
 
@@ -71,7 +71,7 @@ describe("the ground lock and the install-wide services", () => {
 
   it("waits for the ground lock, says so, then starts the services", async () => {
     const fake = createFakeBackend();
-    const stateDir = await tempDir("services");
+    const stateDir = tempDir("services");
     const release = { now: (): void => undefined };
     const held = new Promise<void>((resolve) => {
       release.now = resolve;
@@ -106,7 +106,7 @@ describe("the ground lock and the install-wide services", () => {
 
   it("keeps changed services while a session of another repository is live, and counts no own launch", async () => {
     const fake = createFakeBackend();
-    const stateDir = await tempDir("services");
+    const stateDir = tempDir("services");
     const own = await registered(stateDir, "a".repeat(64));
 
     await start(fake, stateDir, own).started;

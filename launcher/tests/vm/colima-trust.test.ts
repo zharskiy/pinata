@@ -28,7 +28,7 @@ const SECOND = certificate("QkJCQg==");
 const commandOf = (call: FakeCall) => call.args.slice(SSH.length).join(" ");
 
 const setup = async (state: VmState, busy = 0) => {
-  const stateDir = await tempDir("trust");
+  const stateDir = tempDir("trust");
   const pemPath = join(stateDir, "ca", "extra.pem");
   const notices: string[] = [];
   const pauses: number[] = [];

@@ -1,16 +1,8 @@
 import { execFileSync } from "node:child_process";
-import {
-  chmodSync,
-  existsSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
+import { useTempDirs } from "./framework/index.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const COMPANY = join(ROOT, "examples", "company");
@@ -26,24 +18,13 @@ const scripts = (extension: string) =>
     .filter((file) => file.endsWith(extension))
     .map((file) => relative(COMPANY, file));
 
-const folders: string[] = [];
+const temp = useTempDirs();
 
-const scratch = () => {
-  const folder = mkdtempSync(join(tmpdir(), "pinata-example-"));
-  folders.push(folder);
-
-  return folder;
-};
+const scratch = () => temp.make("pinata-example-");
 
 const writeJson = (path: string, value: unknown) => writeFileSync(path, JSON.stringify(value));
 
 const readJson = (path: string) => JSON.parse(readFileSync(path, "utf8"));
-
-afterEach(() => {
-  folders.splice(0).forEach((folder) => {
-    rmSync(folder, { recursive: true, force: true });
-  });
-});
 
 describe("examples/company", () => {
   it.each(scripts(".sh"))("%s is valid bash", (script) => {

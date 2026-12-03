@@ -7,14 +7,13 @@ import type { CredentialRule } from "../../config/index.ts";
 import { createDialer } from "../../proxy/dial.ts";
 import { parentRouteFor } from "../../proxy/parent.ts";
 import type { LauncherCa } from "../../proxy/tls-ca.ts";
+import { fileTempDir } from "../support/temp-dir.ts";
 import {
   closeServer,
-  createStateDir,
   fakeResolver,
   listen,
   openCa,
   portOf,
-  removeDir,
   startTestProxy,
   type TestProxy,
 } from "./harness.ts";
@@ -45,7 +44,7 @@ const state: {
 };
 
 beforeAll(async () => {
-  state.stateDir = await createStateDir();
+  state.stateDir = fileTempDir("proxy");
   state.ca = await openCa(state.stateDir);
   state.upstream = createHttpsServer(await state.ca.leaf(HOST), (_request, response) => {
     response.writeHead(200, { "content-type": "text/plain", "content-length": "2" });
@@ -94,8 +93,6 @@ afterAll(async () => {
   state.parent.closeAllConnections();
 
   await new Promise<void>((resolve) => state.parent.close(() => resolve()));
-
-  await removeDir(state.stateDir);
 });
 
 const proxyWith = async (dial?: ReturnType<typeof createDialer>) => {

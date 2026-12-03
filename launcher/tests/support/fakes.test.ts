@@ -1,11 +1,11 @@
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { describe, expect, it } from "vitest";
 import { LauncherError } from "../../shared/index.ts";
 import { createFakeBackend } from "./fake-backend.ts";
 import { createFakeRunner } from "./fake-runner.ts";
+import { tempDir } from "./temp-dir.ts";
 
 describe("createFakeRunner", () => {
   it("rejects like a missing command when the responder has no answer", async () => {
@@ -55,7 +55,7 @@ describe("createFakeBackend exec", () => {
   });
 
   it("never runs a pi session exec in a real shell, even when its command names a bind path", async () => {
-    const root = mkdtempSync(join(tmpdir(), "pinata-fake-guest-"));
+    const root = tempDir("fake-guest");
     const marker = join(root, "ran");
     const out = new PassThrough();
     const fake = createFakeBackend({ guestAgentDir: join(root, "agent") });
@@ -87,8 +87,6 @@ describe("createFakeBackend exec", () => {
       { stdout: out, stderr: out, tty: false },
     );
     const ran = existsSync(marker);
-
-    rmSync(root, { recursive: true, force: true });
 
     expect(code).toBe(0);
     expect(ran).toBe(false);

@@ -13,7 +13,7 @@ import {
 import { tempDir } from "../support/temp-dir.ts";
 
 const homeWith = async (repos: string[], folders: string[] = []) => {
-  const home = await realpath(await tempDir("setup-home"));
+  const home = await realpath(tempDir("setup-home"));
 
   await Promise.all(repos.map((repo) => mkdir(join(home, repo, ".git"), { recursive: true })));
 

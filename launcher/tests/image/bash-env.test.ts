@@ -20,7 +20,7 @@ const bashVersion = spawnSync("bash", ["--version"], { encoding: "utf8" }).stdou
 const bashMajor = Number(/version (\d+)\./.exec(bashVersion)?.[1] ?? 0);
 
 const loadUserConfig = async (value: unknown) => {
-  const root = await tempDir("bash-env");
+  const root = tempDir("bash-env");
   const userConfig = join(root, "config.json");
 
   await writeFile(userConfig, JSON.stringify(value));
@@ -31,7 +31,7 @@ const loadUserConfig = async (value: unknown) => {
 };
 
 const emptyHome = async () => {
-  const home = await tempDir("bash-home");
+  const home = tempDir("bash-home");
 
   return home;
 };
