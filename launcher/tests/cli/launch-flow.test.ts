@@ -1,9 +1,9 @@
 import { EventEmitter } from "node:events";
-import { lstat, mkdir, realpath, symlink, writeFile } from "node:fs/promises";
+import { mkdir, realpath, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { setTimeout as sleep } from "node:timers/promises";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { onClosedOutput } from "../../cli/core/deps.ts";
 import { CLEANUP_WAITING, GROUND_WAITING, withGroundLock } from "../../cli/core/ground.ts";
 import { hostPathNotices, projectSkillLinkNotices } from "../../cli/core/launch-notices.ts";
@@ -13,7 +13,7 @@ import { liveLaunches } from "../../launches/index.ts";
 import { LauncherError } from "../../shared/index.ts";
 import type { VmPath, VmTarget } from "../../vm/index.ts";
 import { hostSessionsDir } from "../../workspace/index.ts";
-import { tempDir } from "../support/temp-dir.ts";
+import { exists, tempDir } from "../support/temp-dir.ts";
 import { createFakeBackend, createHarness, piSessions, renderDirOf } from "./harness.ts";
 
 const STOPPING = "pinata: stopping after the current step\n";
@@ -27,21 +27,13 @@ const POLL_MS = 5;
 
 const POLLS = 400;
 
-const waitFor = async (ready: () => boolean, left = POLLS): Promise<boolean> => {
-  if (ready() || left === 0) {
-    return ready();
-  }
-
-  await sleep(POLL_MS);
-
-  return waitFor(ready, left - 1);
-};
-
-const exists = (path: string) =>
-  lstat(path).then(
-    () => true,
-    () => false,
-  );
+const waitFor = (ready: () => boolean) =>
+  vi
+    .waitFor(() => expect(ready()).toBe(true), { interval: POLL_MS, timeout: POLL_MS * POLLS })
+    .then(
+      () => true,
+      () => false,
+    );
 
 const occurrences = (text: string, part: string) => text.split(part).length - 1;
 

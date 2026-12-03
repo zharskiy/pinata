@@ -1,10 +1,11 @@
-import { access, mkdir, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { run } from "../../cli/index.ts";
 import type { ExecSpec } from "../../engine/index.ts";
 import { newLaunchId, registerLaunch } from "../../launches/index.ts";
 import { processMark, sha256Hex, stateLayout } from "../../shared/index.ts";
+import { exists } from "../support/temp-dir.ts";
 import { createFakeBackend, createHarness, isPiSession } from "./harness.ts";
 
 const COMMIT_A = "a".repeat(40);
@@ -15,12 +16,6 @@ const INSTALLING = "pinata: installing 1 extension in the shared pi folder; this
 
 const DEFERRED =
   "pinata: sandbox packages follow the host: git packages refresh at the next launch (another session is running)";
-
-const exists = (path: string) =>
-  access(path).then(
-    () => true,
-    () => false,
-  );
 
 const removals = (execs: { spec: ExecSpec }[]) =>
   execs.filter((exec) => exec.spec.command[2]?.includes("rm -rf --") === true);

@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   CLEANUP_WAITING,
   GROUND_WAITING,
@@ -18,15 +18,8 @@ import { createHarness } from "./harness.ts";
 
 type Fake = ReturnType<typeof createFakeBackend>;
 
-const until = async (ready: () => boolean, left = 400): Promise<void> => {
-  if (ready() || left === 0) {
-    return;
-  }
-
-  await sleep(5);
-
-  await until(ready, left - 1);
-};
+const until = (ready: () => boolean) =>
+  vi.waitFor(() => expect(ready()).toBe(true), { interval: 5, timeout: 2000 });
 
 const DB = { name: "db", command: ["db"] };
 

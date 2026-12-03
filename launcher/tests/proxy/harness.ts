@@ -3,6 +3,7 @@ import type { LookupAddress } from "node:dns";
 import { lookup } from "node:dns/promises";
 import type { Server } from "node:https";
 import { type AddressInfo, connect, createServer as createNetServer, isIP, type Socket } from "node:net";
+import { expect, vi } from "vitest";
 import type { CredentialRule } from "../../config/index.ts";
 import { RELAY_PREAMBLE_VARIABLE, RELAY_SCRIPT } from "../../engine/index.ts";
 import type { AccessLogEntry } from "../../proxy/access-log.ts";
@@ -148,21 +149,17 @@ export const startTestProxy = async (options: TestProxyOptions): Promise<TestPro
   return { proxy, log, runtime, token: TEST_TOKEN };
 };
 
-export const waitFor = async <T>(find: () => T | undefined, attempts = 100): Promise<T> => {
-  const found = find();
+export const waitFor = <T>(find: () => Promise<T | undefined> | T | undefined, timeout = 2000): Promise<T> =>
+  vi.waitFor(
+    async () => {
+      const found = await find();
 
-  if (found !== undefined) {
-    return found;
-  }
+      expect(found).toBeDefined();
 
-  if (attempts === 0) {
-    throw new Error("condition not met");
-  }
-
-  await new Promise((resolve) => setTimeout(resolve, 20));
-
-  return waitFor(find, attempts - 1);
-};
+      return found as T;
+    },
+    { interval: 20, timeout },
+  );
 
 const freePort = () =>
   new Promise<number>((resolve) => {
@@ -188,19 +185,11 @@ const accepts = (port: number) =>
     socket.once("error", () => resolve(false));
   });
 
-const untilAccepting = async (port: number, attempts = 100): Promise<void> => {
-  if (await accepts(port)) {
-    return;
-  }
-
-  if (attempts === 0) {
-    throw new Error(`the test relay never listened on ${port}`);
-  }
-
-  await new Promise((resolve) => setTimeout(resolve, 20));
-
-  return untilAccepting(port, attempts - 1);
-};
+const untilAccepting = (port: number) =>
+  vi.waitFor(async () => expect(await accepts(port), `the test relay never listened on ${port}`).toBe(true), {
+    interval: 20,
+    timeout: 2000,
+  });
 
 export const startTestRelay = async (
   upstreamPort: number,
