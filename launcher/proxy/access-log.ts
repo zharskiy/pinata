@@ -1,6 +1,6 @@
 import { createWriteStream, mkdirSync, renameSync, type WriteStream } from "node:fs";
 import { dirname } from "node:path";
-import { fileSizeOrZero } from "../../helpers/index.ts";
+import { fileSizeOrZero, PRIVATE_FILE_MODE } from "../../helpers/index.ts";
 import { rotatedLogOf } from "../shared/index.ts";
 
 export interface AccessLogEntry {
@@ -20,10 +20,8 @@ export interface AccessLog {
   close(): Promise<void>;
 }
 
-const PRIVATE_MODE = 0o600;
-
 const openStream = (path: string) => {
-  const stream = createWriteStream(path, { flags: "a", mode: PRIVATE_MODE });
+  const stream = createWriteStream(path, { flags: "a", mode: PRIVATE_FILE_MODE });
 
   stream.on("error", () => undefined);
 

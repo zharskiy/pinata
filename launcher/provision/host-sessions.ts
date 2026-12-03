@@ -13,7 +13,14 @@ import {
 } from "node:fs/promises";
 import { basename, isAbsolute, join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
-import { errorMessage, hasErrorCode, isWithin, parseJsonOrUndefined } from "../../helpers/index.ts";
+import {
+  errorMessage,
+  hasErrorCode,
+  isWithin,
+  PRIVATE_DIR_MODE,
+  PRIVATE_FILE_MODE,
+  parseJsonOrUndefined,
+} from "../../helpers/index.ts";
 import { type Engine, execCapture } from "../engine/index.ts";
 import { lstatOrUndefined, PI_SESSION_DIR_VARIABLE, sameEntry } from "../shared/index.ts";
 import { inPool } from "./pool.ts";
@@ -39,8 +46,6 @@ interface Scan {
   pending: string;
   scanned: number;
 }
-
-const PRIVATE_DIR = 0o700;
 
 const HEADER_LIMIT = 1024 * 1024;
 
@@ -76,7 +81,7 @@ const NO_REMOVAL: Removal = { removed: 0, failures: [] };
 const KEEP: Verdict = { keep: true };
 
 export const prepareHostSessions = async (dir: string) => {
-  await mkdir(dir, { recursive: true, mode: PRIVATE_DIR });
+  await mkdir(dir, { recursive: true, mode: PRIVATE_DIR_MODE });
 };
 
 const isSpecial = (info: Stats) => !info.isFile() && !info.isDirectory();
@@ -318,7 +323,7 @@ export const probeHostSessions = async (backend: Engine, containerId: string, di
   const marker = `.pinata-probe-${randomBytes(6).toString("hex")}`;
   const path = join(dir, marker);
 
-  await writeFile(path, "", { flag: "wx", mode: 0o600 });
+  await writeFile(path, "", { flag: "wx", mode: PRIVATE_FILE_MODE });
 
   try {
     const result = await execCapture(backend, {

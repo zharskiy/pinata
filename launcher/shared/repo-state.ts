@@ -1,9 +1,8 @@
 import { readdir, rm, stat } from "node:fs/promises";
 import { dirname } from "node:path";
+import { PRIVATE_FILE_MODE } from "../../helpers/index.ts";
 import { readJsonObject, writeJsonFile } from "./json-file.ts";
 import { stateLayout } from "./state-layout.ts";
-
-const PRIVATE_MODE = 0o600;
 
 const REPO_HASH = /^[0-9a-f]{64}$/;
 
@@ -50,7 +49,7 @@ export const writeRepoRecord = async (
     ...(workspaceRoot === undefined ? {} : { workspaceRoot }),
   };
 
-  await writeJsonFile(filesOf(stateDir, repoHash).record, record, { mode: PRIVATE_MODE });
+  await writeJsonFile(filesOf(stateDir, repoHash).record, record, { mode: PRIVATE_FILE_MODE });
 };
 
 export const repoRecordOf = async (stateDir: string, repoHash: string): Promise<RepoRecord | undefined> => {

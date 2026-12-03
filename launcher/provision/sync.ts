@@ -1,6 +1,6 @@
 import { readFile, realpath, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { errorMessage, hasErrorCode } from "../../helpers/index.ts";
+import { errorMessage, hasErrorCode, PRIVATE_FILE_MODE } from "../../helpers/index.ts";
 import { BUILT_IN_EXTENSION_FILES, SETTINGS_FILE_NAME } from "../config/index.ts";
 import type { JsonObject } from "../hostpi/index.ts";
 import {
@@ -58,8 +58,6 @@ interface FileOutcome {
 }
 
 const LOCK_TIMEOUT_MS = 30_000;
-
-const PRIVATE_FILE_MODE = 0o600;
 
 const PERMISSION_BITS = 0o777;
 

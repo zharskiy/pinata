@@ -2,7 +2,13 @@ import { mkdir, rm } from "node:fs/promises";
 import { homedir } from "node:os";
 import { rootCertificates } from "node:tls";
 import { parseArgs } from "node:util";
-import { errorMessage, isPlainObject, readTextOrUndefined } from "../../helpers/index.ts";
+import {
+  errorMessage,
+  isPlainObject,
+  PRIVATE_DIR_MODE,
+  PRIVATE_FILE_MODE,
+  readTextOrUndefined,
+} from "../../helpers/index.ts";
 import {
   createProcessRunner,
   LauncherError,
@@ -29,8 +35,6 @@ import { createProxyRuntime } from "./runtime.ts";
 import { createSecretResolver } from "./secrets/index.ts";
 import { startProxyServer } from "./server.ts";
 import { openLauncherCa } from "./tls-ca.ts";
-
-const PRIVATE_MODE = 0o600;
 
 const IDLE_CHECKS = 2;
 
@@ -114,7 +118,7 @@ const run = async (args: DaemonArgs) => {
   });
   const record: ProxyRecord = { ...(await processMark()), port: server.port, inputHash };
 
-  await writeJsonFile(files.record, record, { mode: PRIVATE_MODE });
+  await writeJsonFile(files.record, record, { mode: PRIVATE_FILE_MODE });
 
   const removeRecord = async () => {
     const current = await readJsonObject(files.record);
@@ -162,7 +166,7 @@ const startProxyDaemon = async () => {
   const args = await Promise.resolve().then(parseDaemonArgs).catch(reportFailure);
   const files = stateLayout(args.stateDir).proxy;
 
-  await mkdir(files.directory, { recursive: true, mode: 0o700 });
+  await mkdir(files.directory, { recursive: true, mode: PRIVATE_DIR_MODE });
 
   await run(args).catch(reportFailure);
 };

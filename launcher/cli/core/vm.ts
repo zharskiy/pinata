@@ -1,6 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { isWithin, pathsOverlap } from "../../../helpers/index.ts";
+import { isWithin, PRIVATE_DIR_MODE, pathsOverlap } from "../../../helpers/index.ts";
 import { defaultVmMemoryProblem, type SandboxConfig, VM_BOUNDS } from "../../config/index.ts";
 import { LauncherError, outermostPaths, realOrResolvedSync, stateLayout } from "../../shared/index.ts";
 import { VM_SHARE_RULES, type VmPath, type VmShare, type VmSpec, type VmTarget } from "../../vm/index.ts";
@@ -164,7 +164,7 @@ export const vmSharesFor = (
 export const prepareVmDirs = async (deps: CliDeps) => {
   const dirs = vmDirsOf(deps);
 
-  await mkdir(dirs.sessions, { recursive: true, mode: 0o700 });
+  await mkdir(dirs.sessions, { recursive: true, mode: PRIVATE_DIR_MODE });
 
   await mkdir(dirs.state, { recursive: true });
 };

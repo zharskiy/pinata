@@ -2,7 +2,13 @@ import { randomBytes } from "node:crypto";
 import { link, mkdir, open, rename, rm, rmdir, stat, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { errorMessage, hasErrorCode, isProcessAlive } from "../../helpers/index.ts";
+import {
+  errorMessage,
+  hasErrorCode,
+  isProcessAlive,
+  PRIVATE_DIR_MODE,
+  PRIVATE_FILE_MODE,
+} from "../../helpers/index.ts";
 import { LauncherError } from "./errors.ts";
 import { isLive, processMark } from "./liveness.ts";
 
@@ -33,8 +39,6 @@ const DEFAULT_TIMEOUT_MS = 10_000;
 const DEFAULT_RETRY_MS = 25;
 
 const WAITING_RETRY_MS = 250;
-
-const PRIVATE_MODE = 0o600;
 
 const settingsOf = (options: FileLockOptions): LockSettings => ({
   retryMs: options.retryMs ?? DEFAULT_RETRY_MS,
@@ -191,7 +195,7 @@ const createPidLock = async (path: string): Promise<string | undefined> => {
   const self = await processMark();
 
   await writeFile(draft, `${self.pid} ${self.boot} ${self.start} ${randomBytes(8).toString("hex")}`, {
-    mode: PRIVATE_MODE,
+    mode: PRIVATE_FILE_MODE,
     flag: "wx",
   });
 
@@ -221,7 +225,7 @@ export const withFileLock = async <T>(
   action: () => Promise<T>,
   options: FileLockOptions = {},
 ) => {
-  await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+  await mkdir(dirname(path), { recursive: true, mode: PRIVATE_DIR_MODE });
 
   const mark = await acquire(path, settingsOf(options));
 

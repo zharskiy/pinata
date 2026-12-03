@@ -1,4 +1,4 @@
-import { mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -6,6 +6,8 @@ import {
   fileSizeOrZero,
   isDirectory,
   isDirectorySync,
+  PRIVATE_DIR_MODE,
+  PRIVATE_FILE_MODE,
   readTextIfExists,
   readTextOrUndefined,
 } from "../index.ts";
@@ -78,5 +80,19 @@ describe("isDirectory", () => {
       false,
     ]);
     expect(isDirectorySync(join(state.dir, "missing"))).toBe(false);
+  });
+});
+
+describe("private modes", () => {
+  it("leave a file readable and a folder enterable by its owner alone", async () => {
+    const file = join(state.dir, "secret");
+    const folder = join(state.dir, "private");
+
+    await writeFile(file, "x", { mode: PRIVATE_FILE_MODE });
+
+    await mkdir(folder, { mode: PRIVATE_DIR_MODE });
+
+    expect((await stat(file)).mode & 0o777).toBe(0o600);
+    expect((await stat(folder)).mode & 0o777).toBe(0o700);
   });
 });

@@ -7,7 +7,7 @@ import {
 } from "node:crypto";
 import { chmod, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { readTextOrUndefined } from "../../helpers/index.ts";
+import { PRIVATE_DIR_MODE, PRIVATE_FILE_MODE, readTextOrUndefined } from "../../helpers/index.ts";
 import { isHostName } from "../config/index.ts";
 import {
   type CommandRunner,
@@ -46,8 +46,6 @@ const BACKDATE_MS = 60 * 60 * 1000;
 const GENERALIZED_TIME_YEAR = 2050;
 
 const RENEW_MARGIN_MS = 24 * 60 * 60 * 1000;
-
-const PRIVATE_MODE = 0o600;
 
 const MINT_LOCK_TIMEOUT_MS = 30_000;
 
@@ -106,9 +104,9 @@ const newPrivateKey = () =>
   );
 
 const writePrivateKey = async (path: string) => {
-  await writeFile(path, newPrivateKey(), { mode: PRIVATE_MODE });
+  await writeFile(path, newPrivateKey(), { mode: PRIVATE_FILE_MODE });
 
-  await chmod(path, PRIVATE_MODE);
+  await chmod(path, PRIVATE_FILE_MODE);
 };
 
 const publicDer = (key: string | X509Certificate) => {
@@ -267,7 +265,7 @@ export const openLauncherCa = async ({ stateDir, runner }: CaOptions): Promise<L
   const layout = stateLayout(stateDir);
   const certPath = layout.caCert;
 
-  await mkdir(layout.ca, { recursive: true, mode: 0o700 });
+  await mkdir(layout.ca, { recursive: true, mode: PRIVATE_DIR_MODE });
 
   const { certPem } = await ensureCa(layout, runner);
   const leaves = new Map<string, Promise<{ leaf: LeafCertificate; renewAt: number }>>();

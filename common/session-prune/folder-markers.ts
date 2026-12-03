@@ -1,7 +1,7 @@
 import { closeSync, constants, lstatSync, mkdirSync, openSync, rmSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { hasErrorCode } from "../../helpers/index.ts";
+import { hasErrorCode, PRIVATE_FILE_MODE } from "../../helpers/index.ts";
 import { pooled } from "./pool.ts";
 import { unlinked } from "./real-dirs.ts";
 
@@ -57,7 +57,7 @@ export const writeFolderMarker = (path: string) => {
   try {
     ownDir(dirname(dirname(path)));
     ownDir(dirname(path));
-    closeSync(openSync(path, flags, 0o600));
+    closeSync(openSync(path, flags, PRIVATE_FILE_MODE));
 
     return true;
   } catch (error) {

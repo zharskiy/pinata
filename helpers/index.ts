@@ -3,7 +3,15 @@ export { createFileAtomic, writeFileAtomic, writeFileAtomicSync } from "./atomic
 export { counted, noun } from "./count.ts";
 export { formatDuration } from "./duration.ts";
 export { errorMessage, hasErrorCode } from "./errors.ts";
-export { fileSizeOrZero, isDirectory, isDirectorySync, readTextIfExists, readTextOrUndefined } from "./fs.ts";
+export {
+  fileSizeOrZero,
+  isDirectory,
+  isDirectorySync,
+  PRIVATE_DIR_MODE,
+  PRIVATE_FILE_MODE,
+  readTextIfExists,
+  readTextOrUndefined,
+} from "./fs.ts";
 export { isFiniteNumber, isPlainObject, isStringArray } from "./guards.ts";
 export { parseJsonOrUndefined } from "./json.ts";
 export { connectedWithin } from "./net.ts";

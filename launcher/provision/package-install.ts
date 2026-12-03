@@ -1,5 +1,5 @@
 import { stripVTControlCharacters } from "node:util";
-import { counted, errorMessage } from "../../helpers/index.ts";
+import { counted, errorMessage, PRIVATE_FILE_MODE } from "../../helpers/index.ts";
 import { type Engine, execCapture } from "../engine/index.ts";
 import { readJsonObject, sha256Hex, writeJsonFile } from "../shared/index.ts";
 import { isRemoteSource, withoutSourceCredential } from "./package-source.ts";
@@ -50,8 +50,6 @@ const TIMED_OUT_EXITS = new Set([124, 137]);
 const REASON_LENGTH = 200;
 
 const OFFLINE_VALUES = new Set(["1", "true", "yes"]);
-
-const PRIVATE_FILE_MODE = 0o600;
 
 const inContainer = (seconds: number, command: string[]) => [
   "timeout",

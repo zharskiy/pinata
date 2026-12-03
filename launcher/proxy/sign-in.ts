@@ -5,7 +5,7 @@ import {
   spawn as spawnProcess,
 } from "node:child_process";
 import { closeSync, openSync } from "node:fs";
-import { settlesWithin } from "../../helpers/index.ts";
+import { PRIVATE_FILE_MODE, settlesWithin } from "../../helpers/index.ts";
 import {
   type McpLoginState,
   mcpAuthKey,
@@ -61,7 +61,7 @@ const exitOf = (child: ChildProcess) =>
   });
 
 const logStdio = (logFile: string | undefined) => {
-  const fd = logFile === undefined ? undefined : openSync(logFile, "a", 0o600);
+  const fd = logFile === undefined ? undefined : openSync(logFile, "a", PRIVATE_FILE_MODE);
 
   return {
     stdio: (fd === undefined ? "ignore" : ["ignore", fd, fd]) as StdioOptions,

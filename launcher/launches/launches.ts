@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { isPlainObject } from "../../helpers/index.ts";
+import { isPlainObject, PRIVATE_FILE_MODE } from "../../helpers/index.ts";
 import {
   isLive,
   LauncherError,
@@ -15,8 +15,6 @@ import type { Launch } from "./types.ts";
 const LAUNCH_ID = /^[0-9a-f]{16}$/;
 
 const ENTRY_SUFFIX = ".json";
-
-const PRIVATE_MODE = 0o600;
 
 const LOCK_TIMEOUT_MS = 120_000;
 
@@ -100,7 +98,7 @@ export const withLaunchLock = <T>(stateDir: string, action: () => Promise<T>) =>
 
 export const registerLaunch = (stateDir: string, entry: Launch) =>
   withLaunchLock(stateDir, async () => {
-    await writeJsonFile(entryFile(stateDir, entry.launchId), entry, { mode: PRIVATE_MODE });
+    await writeJsonFile(entryFile(stateDir, entry.launchId), entry, { mode: PRIVATE_FILE_MODE });
 
     await pruneLaunches(stateDir);
   });

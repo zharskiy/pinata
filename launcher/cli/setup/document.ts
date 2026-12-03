@@ -1,17 +1,20 @@
 import { lstat, mkdir, readlink, realpath, stat } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { errorMessage, isDirectory, isPlainObject, readTextIfExists } from "../../../helpers/index.ts";
+import {
+  errorMessage,
+  isDirectory,
+  isPlainObject,
+  PRIVATE_DIR_MODE,
+  PRIVATE_FILE_MODE,
+  readTextIfExists,
+} from "../../../helpers/index.ts";
 import { configProblem, withoutPath } from "../../config/index.ts";
 import { type JsonObject, LauncherError, writeLauncherFile } from "../../shared/index.ts";
 import type { VmSpec } from "../../vm/index.ts";
 import type { Change, ConfigDocument, DocumentRead, Section } from "./types.ts";
 
 const DEFAULT_INDENT = "  ";
-
-const CONFIG_MODE = 0o600;
-
-const CONFIG_DIR_MODE = 0o700;
 
 const PERMISSION_BITS = 0o777;
 
@@ -162,7 +165,7 @@ export const diffOf = (before: JsonObject, after: JsonObject) => diffBetween(bef
 const modeOf = async (file: string) => {
   const info = await stat(file).catch(() => undefined);
 
-  return info === undefined ? CONFIG_MODE : info.mode & PERMISSION_BITS;
+  return info === undefined ? PRIVATE_FILE_MODE : info.mode & PERMISSION_BITS;
 };
 
 const targetOf = async (file: string) => {
@@ -223,7 +226,7 @@ export const writeDocument = async (document: ConfigDocument, text: string) => {
   const mode = await modeOf(target);
 
   try {
-    await mkdir(dirname(target), { recursive: true, mode: CONFIG_DIR_MODE });
+    await mkdir(dirname(target), { recursive: true, mode: PRIVATE_DIR_MODE });
 
     await writeLauncherFile(target, text, { mode });
   } catch (error) {

@@ -1,4 +1,4 @@
-import { counted } from "../../helpers/index.ts";
+import { counted, PRIVATE_FILE_MODE } from "../../helpers/index.ts";
 import type { Engine } from "../engine/index.ts";
 import { readJsonObject, writeJsonFile } from "../shared/index.ts";
 import { isVolumeGitDir, type PackagePin } from "./host-packages.ts";
@@ -12,8 +12,6 @@ export interface PackageRefreshInput {
   othersLive: () => Promise<boolean>;
   removeTimeoutMs?: number;
 }
-
-const PRIVATE_FILE_MODE = 0o600;
 
 const lastPins = async (stampPath: string) => {
   const stamp = await readJsonObject(stampPath);

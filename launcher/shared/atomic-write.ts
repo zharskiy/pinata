@@ -5,14 +5,12 @@ import {
   type AtomicWriteOptions,
   createFileAtomic,
   errorMessage,
+  PRIVATE_DIR_MODE,
+  PRIVATE_FILE_MODE,
   readTextOrUndefined,
   writeFileAtomic,
 } from "../../helpers/index.ts";
 import { LauncherError } from "./errors.ts";
-
-const PRIVATE_FILE_MODE = 0o600;
-
-const PRIVATE_DIR_MODE = 0o700;
 
 const failureAt = (path: string) => (error: unknown) => {
   throw new LauncherError(`${path}: ${errorMessage(error)}`, undefined, { cause: error });
