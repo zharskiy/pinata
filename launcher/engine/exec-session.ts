@@ -1,4 +1,5 @@
 import { once } from "node:events";
+import { setTimeout as sleep } from "node:timers/promises";
 import { hasErrorCode } from "../../helpers/index.ts";
 import { envList } from "./container-body.ts";
 import { type EngineClient, type Hijacked, segment } from "./engine-client.ts";
@@ -215,8 +216,6 @@ const abortWith = (signal: AbortSignal | undefined, abort: () => void) => {
 
   return () => signal.removeEventListener("abort", abort);
 };
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const exitCodeOf = async (
   client: EngineClient,

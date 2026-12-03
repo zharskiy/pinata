@@ -1,5 +1,6 @@
 import { access } from "node:fs/promises";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { errorMessage, isProcessAlive, readTextOrUndefined } from "../../helpers/index.ts";
 import {
   type CommandRunner,
@@ -124,8 +125,6 @@ const assertPlanned = (shares: VmShare[]) => {
   }
 };
 
-const realPause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
-
 interface Restart {
   plan: VmShare[];
   mounts: VmShare[];
@@ -164,7 +163,7 @@ const changeText = (restart: Restart) => {
 };
 
 export const createVm = (options: ColimaVmOptions): Vm => {
-  const { home, runner, detect, pause = realPause } = options;
+  const { home, runner, detect, pause = sleep } = options;
   const profile = ENGINE_PROFILE;
   const colimaRun = (args: string[], extra: { input?: string; timeoutMs?: number } = {}) =>
     runner.run("colima", args, { env: { COLIMA_HOME: join(home, ".colima") }, ...extra });
