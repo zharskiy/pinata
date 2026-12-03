@@ -1,12 +1,11 @@
 import { readFile, realpath, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { BUILT_IN_EXTENSION_FILES, SETTINGS_FILE_NAME } from "../config/index.ts";
 import type { JsonObject } from "../hostpi/index.ts";
 import {
-  BUILT_IN_EXTENSION_FILES,
   errorMessage,
   parseJsonObject,
   readJsonObject,
-  SETTINGS_FILE_NAME,
   stateLayout,
   withFileLock,
   writeJsonFile,

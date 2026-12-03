@@ -1,6 +1,6 @@
 import type { Backend } from "../backend/index.ts";
+import type { WriteBackTable } from "../config/index.ts";
 import type { DerivedSandboxPi } from "../hostpi/index.ts";
-import type { WriteBackTable } from "../shared/index.ts";
 
 export interface SandboxStatusInput {
   resources: {

@@ -1,18 +1,15 @@
 import { isDeepStrictEqual } from "node:util";
-import type { JsonObject } from "../hostpi/index.ts";
 import {
   type FileKeys,
-  isJsonObject,
   MAX_WRITE_BACK_CHARS,
-  parseJsonObject,
-  printable,
   SETTINGS_FILE_NAME,
-  stableHash,
   type ValueSpec,
   type WriteBackTable,
   withinCeiling,
   writeBackFileProblem,
-} from "../shared/index.ts";
+} from "../config/index.ts";
+import type { JsonObject } from "../hostpi/index.ts";
+import { isJsonObject, parseJsonObject, printable, stableHash } from "../shared/index.ts";
 
 type ValueCheck = (value: unknown) => boolean;
 

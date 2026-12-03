@@ -89,7 +89,7 @@ MCP secret names (`isMcpSecretName`): split at camelCase and non-alphanumerics; 
 
 | Threat | Mitigation | Enforced in | Test |
 | --- | --- | --- | --- |
-| Sandbox writes host code, credentials or trust | Allowlisted keys within the ceiling (`withinCeiling`), typed checks, table fixed per launch; the host writes and prints each change. | `shared/write-back-table.ts`, `provision/write-back.ts` | `provision/write-back.test.ts` |
+| Sandbox writes host code, credentials or trust | Allowlisted keys within the ceiling (`withinCeiling`), typed checks, table fixed per launch; the host writes and prints each change. | `config/write-back-table.ts`, `provision/write-back.ts` | `provision/write-back.test.ts` |
 | Volume settings reach the host | At launch the filtered host `settings.json` replaces the volume copy. | `provision/merge-settings.ts` | `provision/merge-settings.test.ts` |
 
 ### Lifecycle

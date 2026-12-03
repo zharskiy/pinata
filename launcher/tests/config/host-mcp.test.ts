@@ -2,8 +2,13 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { loadEffectiveConfig, validateConfig } from "../../config/index.ts";
-import { launcherPaths, withinCeiling, writeBackFileProblem } from "../../shared/index.ts";
+import {
+  loadEffectiveConfig,
+  validateConfig,
+  withinCeiling,
+  writeBackFileProblem,
+} from "../../config/index.ts";
+import { launcherPaths } from "../../shared/index.ts";
 
 const homes: string[] = [];
 

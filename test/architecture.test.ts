@@ -34,7 +34,7 @@ const LAUNCHER_GRAPH: Record<string, string[]> = {
   hostpi: ["config", "shared"],
   grants: ["shared"],
   launches: ["shared"],
-  provision: ["backend", "hostpi", "shared"],
+  provision: ["backend", "config", "hostpi", "shared"],
   cli: [
     "backend",
     "config",

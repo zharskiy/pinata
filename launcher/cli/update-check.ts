@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { MAX_WRITE_BACK_CHARS } from "../config/index.ts";
 import type { HostPi } from "../hostpi/index.ts";
 import { signalGroup } from "../proxy/index.ts";
 import {
@@ -7,7 +8,6 @@ import {
   isControlChar,
   isJsonObject,
   type JsonObject,
-  MAX_WRITE_BACK_CHARS,
   stateLayout,
   writeFileAtomic,
 } from "../shared/index.ts";

@@ -1,6 +1,6 @@
 import { constants } from "node:os";
 import { type Backend, GUEST_PROXY_HOST, GUEST_PROXY_PORT, type VmWatch } from "../backend/index.ts";
-import { guestPathOf, type SandboxConfig, writeBackTableOf } from "../config/index.ts";
+import { guestPathOf, type SandboxConfig, type WriteBackTable, writeBackTableOf } from "../config/index.ts";
 import {
   buildContainerSpec,
   configVolumes,
@@ -24,7 +24,7 @@ import {
   syncVolumeFiles,
 } from "../provision/index.ts";
 import { type DenialRecord, preambleText } from "../proxy/index.ts";
-import { errorMessage, settleAll, stateLayout, type WriteBackTable } from "../shared/index.ts";
+import { errorMessage, settleAll, stateLayout } from "../shared/index.ts";
 import {
   confirmBinds,
   type HostBind,

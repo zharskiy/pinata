@@ -1,4 +1,5 @@
-import type { ToolConfigFormat, ValueSpec } from "../shared/index.ts";
+import type { ToolConfigFormat } from "../shared/index.ts";
+import type { ValueSpec } from "./write-back-table.ts";
 
 export type FileSecret =
   | { file: string; pointer: string }

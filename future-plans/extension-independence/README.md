@@ -15,7 +15,7 @@ Built on `refactor/extension-independence`: no extension names or knows another.
 
 ## Still open
 
-- The launcher keeps unpinned copies of extensions' settings file names and keys: `launcher/shared/write-back-table.ts`, `launcher/schema/sandbox-config.schema.json`, `launcher/cli/launch.ts` (`pi-update-notice.json`) and `launcher/provision/render.ts` (`pi-subagents-knowledge.md`). Nothing compares them with the extensions; a drift test is worth adding only if cheap.
+- The launcher keeps unpinned copies of extensions' settings file names and keys: `launcher/config/write-back-table.ts`, `launcher/schema/sandbox-config.schema.json`, `launcher/cli/launch.ts` (`pi-update-notice.json`) and `launcher/provision/render.ts` (`pi-subagents-knowledge.md`). Nothing compares them with the extensions; a drift test is worth adding only if cheap.
 - pi's event bus has no replay, so a subscriber that joins late misses a state already published, such as `pi:busy` true on a reload with agents open; the idle notice could then fire while agents still work. Not fixed: a last-value replay is a new mechanism.
 - With spending off and the footer on, the footer shows no cost, though pi's own footer did. Left: that is the contract with zero producers.
 - mcp-import's report tells the user to run `/mcp` and `/reload` without checking that pi's bundled MCP extension is loaded; with it off, the file is still written and the hints name missing commands.
