@@ -51,13 +51,7 @@ export const createNetworkOperations = (client: EngineClient, install: string, u
   const name = networkName(install);
   const labels = { [LABELS.managed]: "true", [LABELS.install]: install };
 
-  const inspectNetwork = async () => {
-    const response = await client.call({ method: "GET", path: `/networks/${segment(name)}` }, [404]);
-
-    return response.status === 404
-      ? undefined
-      : (JSON.parse(response.body.toString("utf8")) as NetworkInspect);
-  };
+  const inspectNetwork = () => client.inspect<NetworkInspect>(`/networks/${segment(name)}`);
 
   const create = async () => {
     const { Version } = await client.json<{ Version?: string }>({ method: "GET", path: "/version" });

@@ -29,6 +29,7 @@ export interface Hijacked {
 export interface EngineClient {
   call(request: EngineRequest, accepted?: number[]): Promise<EngineResponse>;
   json<T>(request: EngineRequest, accepted?: number[]): Promise<T>;
+  inspect<T>(path: string): Promise<T | undefined>;
   progress(request: EngineRequest, onLine?: (line: ProgressLine) => void): Promise<void>;
   upgrade(request: EngineRequest): Promise<Hijacked>;
 }
@@ -269,6 +270,12 @@ export const createEngineClient = (
     return (response.body.length === 0 ? undefined : JSON.parse(response.body.toString("utf8"))) as T;
   };
 
+  const inspect = async <T>(path: string) => {
+    const response = await call({ method: "GET", path }, [404]);
+
+    return response.status === 404 ? undefined : (JSON.parse(response.body.toString("utf8")) as T);
+  };
+
   const progress = async (request: EngineRequest, onLine: (line: ProgressLine) => void = () => undefined) => {
     const response = await send(request);
 
@@ -298,5 +305,5 @@ export const createEngineClient = (
       writeBody(outgoing, request);
     });
 
-  return { call, json, progress, upgrade };
+  return { call, json, inspect, progress, upgrade };
 };
