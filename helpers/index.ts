@@ -5,4 +5,4 @@ export { readTextIfExists, readTextOrUndefined } from "./fs.ts";
 export { isFiniteNumber, isPlainObject, isStringArray } from "./guards.ts";
 export { parseJsonOrUndefined } from "./json.ts";
 export { isProcessAlive } from "./process.ts";
-export { settlesWithin, valueWithin } from "./promise.ts";
+export { pollUntil, settlesWithin, valueWithin } from "./promise.ts";

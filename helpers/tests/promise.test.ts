@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { settlesWithin, valueWithin } from "../index.ts";
+import { pollUntil, settlesWithin, valueWithin } from "../index.ts";
 
 const never = new Promise<never>(() => {});
 
@@ -25,5 +25,32 @@ describe("settlesWithin", () => {
 
   it("is false when the wait runs out", async () => {
     await expect(settlesWithin(never, 10)).resolves.toBe(false);
+  });
+});
+
+describe("pollUntil", () => {
+  it("checks again after the interval until a value comes", async () => {
+    const answers = [undefined, undefined, "ready"];
+    const check = () => answers.shift();
+
+    await expect(pollUntil(check, 1, () => false)).resolves.toBe("ready");
+    expect(answers).toEqual([]);
+  });
+
+  it("gives undefined once it gives up, after one check per try", async () => {
+    const calls = { checks: 0, giveUps: 0 };
+    const check = () => {
+      calls.checks += 1;
+
+      return undefined;
+    };
+    const giveUp = () => {
+      calls.giveUps += 1;
+
+      return calls.giveUps >= 2;
+    };
+
+    await expect(pollUntil(check, 1, giveUp)).resolves.toBeUndefined();
+    expect(calls).toEqual({ checks: 2, giveUps: 2 });
   });
 });

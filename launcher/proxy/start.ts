@@ -2,8 +2,7 @@ import { type ChildProcess, type SpawnOptions, spawn as spawnProcess } from "nod
 import { createHmac } from "node:crypto";
 import { closeSync, openSync, statSync } from "node:fs";
 import { mkdir, open, rm } from "node:fs/promises";
-import { setTimeout as sleep } from "node:timers/promises";
-import { readTextOrUndefined } from "../../helpers/index.ts";
+import { pollUntil, readTextOrUndefined } from "../../helpers/index.ts";
 import {
   type CommandRunner,
   createProcessRunner,
@@ -134,38 +133,15 @@ const proxyInputHash = async (stateDir: string, input: ProxyInput) => {
 const isHealthy = async (record: ProxyRecord, token: string) =>
   (await readHealth(record.port, token))?.pid === record.pid;
 
-const isHealthyWithRetries = async (
-  record: ProxyRecord,
-  token: string,
-  tries = HEALTH_TRIES,
-): Promise<boolean> => {
-  if (await isHealthy(record, token)) {
-    return true;
-  }
+const isHealthyWithRetries = async (record: ProxyRecord, token: string) => {
+  const tries = { left: HEALTH_TRIES };
+  const healthy = await pollUntil(
+    async () => (await isHealthy(record, token)) || undefined,
+    HEALTH_RETRY_MS,
+    () => --tries.left <= 0,
+  );
 
-  if (tries <= 1) {
-    return false;
-  }
-
-  await sleep(HEALTH_RETRY_MS);
-
-  return isHealthyWithRetries(record, token, tries - 1);
-};
-
-const waitFor = async <T>(
-  check: () => Promise<T | undefined>,
-  stopped: () => boolean,
-  deadline: number,
-): Promise<T | undefined> => {
-  const value = await check();
-
-  if (value !== undefined || stopped() || Date.now() >= deadline) {
-    return value;
-  }
-
-  await sleep(POLL_MS);
-
-  return waitFor(check, stopped, deadline);
+  return healthy ?? false;
 };
 
 const sizeOf = (path: string) => {
@@ -252,11 +228,8 @@ const startDaemon = async (options: EnsureProxyOptions, inputHash: string): Prom
       : undefined;
   };
 
-  const record = await waitFor(
-    started,
-    () => exited.done,
-    Date.now() + (options.timeoutMs ?? START_TIMEOUT_MS),
-  );
+  const deadline = Date.now() + (options.timeoutMs ?? START_TIMEOUT_MS);
+  const record = await pollUntil(started, POLL_MS, () => exited.done || Date.now() >= deadline);
 
   if (record === undefined) {
     child.kill("SIGKILL");

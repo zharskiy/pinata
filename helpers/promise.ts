@@ -1,3 +1,5 @@
+import { setTimeout as sleep } from "node:timers/promises";
+
 export const valueWithin = <T, F>(promise: Promise<T>, ms: number, fallback: F): Promise<T | F> => {
   const timer: { handle?: NodeJS.Timeout } = {};
   const late = new Promise<F>((resolve) => {
@@ -16,3 +18,19 @@ export const settlesWithin = (promise: Promise<unknown>, ms: number) =>
     ms,
     false,
   );
+
+export const pollUntil = async <T>(
+  check: () => Promise<T | undefined> | T | undefined,
+  intervalMs: number,
+  giveUp: () => boolean,
+): Promise<T | undefined> => {
+  const value = await check();
+
+  if (value !== undefined || giveUp()) {
+    return value;
+  }
+
+  await sleep(intervalMs);
+
+  return pollUntil(check, intervalMs, giveUp);
+};
