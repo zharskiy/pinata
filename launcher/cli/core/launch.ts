@@ -1,6 +1,7 @@
 import { constants } from "node:os";
-import { CHANGELOG_SEEN, launchSettings, noticeSettings } from "../../../common/sandbox-contract/index.ts";
+import { launchSettings, noticeSettings } from "../../../common/sandbox-contract/index.ts";
 import {
+  CHANGELOG_SEEN,
   guestPathOf,
   type SandboxConfig,
   type WriteBackTable,

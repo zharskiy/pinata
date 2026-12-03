@@ -56,8 +56,8 @@ shared
 | Shipped code imports only by a plain string literal, outside `hostpi/*.mjs` | `test/architecture.test.ts` |
 | Only `vm/` holds Colima knowledge, apart from `.colima` among the protected home folders; the rest prints what `vm/` exports | `test/architecture.test.ts`; lint in TS and JS, by `test/lint/launcher-vm.grit` |
 | Only `engine/` holds Docker Engine API names | `test/architecture.test.ts`; lint in TS and JS, by `test/lint/launcher-engine.grit` |
-| The sandbox variables and the seen-changelog file and key are defined once, in `common/sandbox-contract/`, for the launcher and the extensions | `test/architecture.test.ts`; lint in TS and JS, by `test/lint/sandbox-contract.grit` |
-| Extension names appear in launcher code only in `config/write-back-table.ts`, whose files and keys match each extension's settings | `test/architecture.test.ts`, `test/write-back.test.ts`; lint in TS and JS, by `test/lint/launcher-extension-names.grit` |
+| The sandbox variables are defined once, in `common/sandbox-contract/`, which no extension imports | `test/architecture.test.ts`; lint in TS and JS, by `test/lint/sandbox-contract.grit` |
+| Extension names and update-notice's seen key appear in launcher code only in `config/write-back-table.ts`, whose files and keys match each extension's settings | `test/architecture.test.ts`, `test/write-back.test.ts`; lint in TS and JS, by `test/lint/launcher-extension-names.grit` |
 
 ## Non-obvious files
 
@@ -92,7 +92,8 @@ shared
 - The entrypoint makes `auth.json` a 0444 copy because pi locks it through its resolved path, which would land in the read-only render dir. It places links by atomic rename with retries because containers of one install start concurrently.
 - Root execs send `ROOT_EXEC_ENV`, which empties the loader variables, because the engine merges the container's env (an `LD_PRELOAD` from `env.set`) into every exec.
 - The engine creates volume roots root:root 0755, so the agent container and the pod hand them to their users with `CHOWN`; without that a service with another user could not write. `PINATA_AWAIT_HANDOVER` makes the entrypoint wait for the hand-over, since it may link a tool file into a folder that holds a volume (`~/.m2/settings.xml` beside `~/.m2/repository`).
-- The sandbox environment is a contract that `pinataSandbox` (`common/sandbox-contract`) reads for prune, mcp-import and subagents: `PINATA=1`, `PI_CODING_AGENT_SESSION_DIR` as an absolute path when sessions stay on the host, and `PINATA_LAUNCH_ID` (16 hex) on pi's exec. Extensions ignore a session dir that is not absolute and a launch id that is not one file-name part.
+- The sandbox environment is the table in `common/sandbox-contract`: what every container gets, and the launch id (16 hex) and update notice on pi's exec only, so a pi started another way is still on the sandbox side with a random id. The launcher names no extension; each extension reads its own variable and ignores a value it cannot use. Prune also reads `PI_CODING_AGENT_SESSION_DIR`, set when sessions stay on the host.
+- `PINATA_LAUNCH_ID` and `PINATA_SESSION_NOTICE` are set too because extensions of earlier releases read them, and an extension not pinned to the launcher's version can be older; they may go once those releases are no longer supported.
 - One proxy, network, relay and service set serve the whole install, since the one user config holds every repository's rules.
 - Pinata never installs, updates or removes pi. The only host pis are pi's managed install, else the pi of `npm install -g`, never a `PATH` or `npm link`ed pi.
 - `pinata init` is the only writer of `config.json`, only on the user's command, only its owned keys, and it re-reads the file before writing.

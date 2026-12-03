@@ -12,7 +12,7 @@ const setup = (notice: unknown, mode: "tui" | "print" = "tui") => {
   const agentDir = temp.make();
   const host = createFakeHost({ mode, agentDir });
 
-  vi.stubEnv("PINATA_SESSION_NOTICE", typeof notice === "string" ? notice : JSON.stringify(notice));
+  vi.stubEnv("PI_UPDATE_NOTICE_JSON", typeof notice === "string" ? notice : JSON.stringify(notice));
 
   createUpdateNotice(host);
 
@@ -31,7 +31,7 @@ describe("update-notice", () => {
 
     const absent = setup("");
 
-    vi.stubEnv("PINATA_SESSION_NOTICE", undefined);
+    vi.stubEnv("PI_UPDATE_NOTICE_JSON", undefined);
 
     absent.host.start();
 

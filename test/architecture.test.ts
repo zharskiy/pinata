@@ -467,8 +467,6 @@ const SANDBOX_CONTRACT = join(COMMON, "sandbox-contract");
 const SANDBOX_CONTRACT_NAMES = [
   /\bPINATA_SESSION_NOTICE\b/,
   /\bPINATA_LAUNCH_ID\b/,
-  /\bchangelogSeen\b/,
-  /pi-update-notice\.json/,
   /["'`]PINATA["'`]/,
   /\.PINATA\b/,
   /\bPINATA\s*:/,
@@ -833,7 +831,7 @@ describe("architecture", () => {
     expect(ENGINE_API.test('"image/build.ts"')).toBe(false);
   });
 
-  it("names the sandbox contract's variables and seen-changelog file only in common/sandbox-contract/", () => {
+  it("names the sandbox contract's variables only in common/sandbox-contract/", () => {
     const scanned = sandboxContractScanned();
 
     expect(scanned.map(repoPathOf)).toEqual(
@@ -854,8 +852,6 @@ describe("architecture", () => {
       'PINATA: "1",',
       "env.PINATA",
       "PINATA_SESSION_NOTICE",
-      '"pi-update-notice.json"',
-      "changelogSeen",
       '["PINATA=1"]',
       'if [ -n "$PINATA_LAUNCH_ID" ]; then',
       `test -n "\${PINATA:-}"`,
@@ -953,7 +949,12 @@ const nameHits = (files: string[], names: string[]) =>
 
 const LAUNCHER_EXTENSION_NAMES_FILE = "config/write-back-table.ts";
 
-const launcherNamePatterns = (names: string[]) => names.flatMap((name) => namePatterns(name, "\\b"));
+const LAUNCHER_EXTENSION_KEYS = [/\bchangelogSeen\b/];
+
+const launcherNamePatterns = (names: string[]) => [
+  ...names.flatMap((name) => namePatterns(name, "\\b")),
+  ...LAUNCHER_EXTENSION_KEYS,
+];
 
 const launcherExtensionNameHits = (files: string[], names: string[]) => {
   const patterns = launcherNamePatterns(names);
@@ -1026,7 +1027,9 @@ describe("extension independence", () => {
     const matches = (sample: string) => patterns.some((pattern) => pattern.test(sample));
 
     expect(
-      ["pi-subagents-knowledge.md", '"pi-prune.json"', "}prune"].filter((sample) => !matches(sample)),
+      ["pi-subagents-knowledge.md", '"pi-prune.json"', "}prune", "x.changelogSeen"].filter(
+        (sample) => !matches(sample),
+      ),
     ).toEqual([]);
     expect(matches("pi-pruned")).toBe(false);
   });

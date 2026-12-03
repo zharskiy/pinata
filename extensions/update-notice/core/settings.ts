@@ -1,4 +1,3 @@
-import { CHANGELOG_SEEN } from "../../../common/sandbox-contract/index.ts";
 import {
   errorText,
   readText,
@@ -9,7 +8,9 @@ import {
 
 type Location = Pick<SettingsLocation, "agentDir" | "cwd">;
 
-const { file: SETTINGS_FILE, key: SEEN_KEY } = CHANGELOG_SEEN;
+const SETTINGS_FILE = "pi-update-notice.json";
+
+const SEEN_KEY = "changelogSeen";
 
 export const readSeen = (location: Location) => {
   try {
