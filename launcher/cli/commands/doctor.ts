@@ -21,7 +21,7 @@ import {
 import { hostBinds } from "../../workspace/index.ts";
 import type { Backend } from "../core/backend.ts";
 import { type LaunchContext, openContext } from "../core/context.ts";
-import { type CliDeps, colorOf, hostAgentDirOf, lineSink, writeLines } from "../core/deps.ts";
+import { type CliDeps, hostAgentDirOf, lineSink, writeLines } from "../core/deps.ts";
 import { resolveJobPi } from "../core/host-pi.ts";
 import { hostSessionsOf } from "../core/host-sessions.ts";
 import { type Sandbox, type Stage, type StageOutcome, withSandbox } from "../core/launch.ts";
@@ -38,6 +38,7 @@ import {
   vmSharesFor,
   vmTargetOf,
 } from "../core/vm.ts";
+import { colourOf } from "../prompt/terminal.ts";
 import {
   type CheckResult,
   failed,
@@ -685,7 +686,7 @@ export const doctorCommand = async (deps: CliDeps, args: string[], packageDir: s
       deps.stdout,
       renderReport(checks, noticesOf(notices), {
         verbose: args.includes(VERBOSE_FLAG),
-        color: colorOf(deps),
+        color: colourOf(deps.env, deps.stdout),
         unicode: glyphsShown(deps),
         home: deps.home,
         partial,

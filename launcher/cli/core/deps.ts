@@ -5,7 +5,7 @@ import type { HostTerminal, SignalSource } from "../../container/index.ts";
 import type { DenialRecord, ProxyInput, ProxyRecord, ProxyStart, TrustBundle } from "../../proxy/index.ts";
 import { type CommandRunner, hostAgentDir, launcherPaths } from "../../shared/index.ts";
 import { engineUnreachable } from "../../vm/index.ts";
-import { colourOf, type TtyStreams } from "../prompt/terminal.ts";
+import type { TtyStreams } from "../prompt/terminal.ts";
 import type { Backend } from "./backend.ts";
 
 interface ProxyRequest {
@@ -65,8 +65,6 @@ export const warnFailure = (deps: Pick<CliDeps, "stderr">, what: string, error: 
 };
 
 export const isTerminal = (stream: object) => "isTTY" in stream && stream.isTTY === true;
-
-export const colorOf = (deps: Pick<CliDeps, "stdout" | "env">) => colourOf(deps.env, deps.stdout);
 
 export const lineSink = (onLine: (line: string) => void) =>
   new Writable({
