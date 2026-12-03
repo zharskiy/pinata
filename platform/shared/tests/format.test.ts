@@ -7,7 +7,6 @@ import {
   formatPercent,
   formatTokens,
   formatWindow,
-  homeRelative,
 } from "../text/format.ts";
 
 describe("shared formatters", () => {
@@ -55,13 +54,6 @@ describe("shared formatters", () => {
     expect(errorMessage(new Error("boom"))).toBe("boom");
     expect(errorMessage("plain")).toBe("plain");
     expect(errorMessage(undefined)).toBe("undefined");
-  });
-
-  it("shortens paths under the home directory to ~ and leaves others alone", () => {
-    expect(homeRelative("/home/me/.pi/agent/mcp.json", "/home/me")).toBe("~/.pi/agent/mcp.json");
-    expect(homeRelative("/home/me", "/home/me")).toBe("~");
-    expect(homeRelative("/home/meow/x", "/home/me")).toBe("/home/meow/x");
-    expect(homeRelative("/home/me/x", "")).toBe("/home/me/x");
   });
 });
 

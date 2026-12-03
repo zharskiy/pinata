@@ -77,7 +77,6 @@ export {
   formatPercent,
   formatTokens,
   formatWindow,
-  homeRelative,
   noun,
   shortPath,
 } from "./text/format.ts";

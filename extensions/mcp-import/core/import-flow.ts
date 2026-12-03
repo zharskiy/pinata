@@ -7,9 +7,8 @@ import {
   planImport,
   type Skipped,
 } from "../../../common/mcp-migrate/index.ts";
-import { errorMessage } from "../../../helpers/index.ts";
+import { errorMessage, homeRelative } from "../../../helpers/index.ts";
 import {
-  homeRelative,
   readText,
   type SettingsScope,
   settingsPath,
