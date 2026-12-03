@@ -1,5 +1,6 @@
 import { dirname } from "node:path";
-import { isWithin, tildeForm } from "../../shared/index.ts";
+import { isWithin } from "../../../helpers/index.ts";
+import { tildeForm } from "../../shared/index.ts";
 import { sessionsRunning, VM_TEXT, type VmApplied, type VmPhase, type VmSpec } from "../../vm/index.ts";
 import { printable, widthOf, wrap } from "../prompt/style.ts";
 import { existingVm, type VmBounds } from "./plan.ts";

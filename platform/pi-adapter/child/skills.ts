@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { isAbsolute, join, relative, sep } from "node:path";
+import { join } from "node:path";
 import {
   CONFIG_DIR_NAME,
   DefaultPackageManager,
@@ -7,6 +7,7 @@ import {
   type ResolvedResource,
   SettingsManager,
 } from "@earendil-works/pi-coding-agent";
+import { isWithin } from "../../../helpers/index.ts";
 import type { SkillInfo } from "../types/messages.ts";
 
 export type SkillScope = { cwd: string; agentDir: string; projectTrusted: boolean };
@@ -52,18 +53,12 @@ const skillFilePath = (resource: ResolvedResource) => {
     : resource.path;
 };
 
-const contains = (root: string, path: string) => {
-  const inner = relative(root, path);
-
-  return inner !== ".." && !inner.startsWith(`..${sep}`) && !isAbsolute(inner);
-};
-
 export const resourceScope = (resources: ResolvedResource[], path: string, cwd: string) => {
   const owner = resources
-    .filter((resource) => contains(resource.path, path))
+    .filter((resource) => isWithin(path, resource.path))
     .toSorted((left, right) => right.path.length - left.path.length)[0];
 
-  return owner?.metadata.scope ?? (contains(cwd, path) ? "project" : "user");
+  return owner?.metadata.scope ?? (isWithin(path, cwd) ? "project" : "user");
 };
 
 export const discoverSkills = async (scope: SkillScope): Promise<SkillInfo[]> => {

@@ -1,3 +1,4 @@
+export { isWithin } from "../../helpers/index.ts";
 export { ensureRandomHexFile, writeLauncherFile } from "./atomic-write.ts";
 export type { CommandRunner, RunOptions, RunResult } from "./command-runner.ts";
 export { createProcessRunner, withResolvedCommand } from "./command-runner.ts";
@@ -44,7 +45,6 @@ export {
   expandHome,
   hostAgentDir,
   isHomeForm,
-  isWithin,
   launcherEntry,
   launcherPaths,
   launcherRoot,

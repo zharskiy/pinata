@@ -1,6 +1,7 @@
 import { lstatSync, readdirSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { isWithin, LauncherError, realOrResolvedSync } from "../shared/index.ts";
+import { isWithin } from "../../helpers/index.ts";
+import { LauncherError, realOrResolvedSync } from "../shared/index.ts";
 import { type Protected, protectedPaths } from "./mounts.ts";
 import { sessionSlug } from "./pi-session-dir.ts";
 

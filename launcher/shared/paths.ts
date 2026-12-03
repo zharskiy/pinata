@@ -1,8 +1,9 @@
 import { realpathSync } from "node:fs";
 import { realpath } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isWithin } from "../../helpers/index.ts";
 
 export const PI_AGENT_DIR_VARIABLE = "PI_CODING_AGENT_DIR";
 
@@ -82,12 +83,6 @@ export const launcherPaths = (context: Partial<PathContext> = {}): LauncherPaths
     stateDir: configuredStateDir(env) ?? join(launcherDir(home, env), STATE_DIR),
     userConfigFile: present(env.PINATA_USER_CONFIG) ?? join(launcherDir(home, env), CONFIG_FILE),
   };
-};
-
-export const isWithin = (path: string, parent: string) => {
-  const rest = relative(parent, path);
-
-  return rest === "" || (rest !== ".." && !rest.startsWith(`..${sep}`) && !isAbsolute(rest));
 };
 
 export const outermostPaths = (paths: string[]) => {

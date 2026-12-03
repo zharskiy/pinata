@@ -1,6 +1,7 @@
 import { lstatSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { expandHome, isWithin, LauncherError, printable, realOrResolvedSync } from "../shared/index.ts";
+import { pathsOverlap } from "../../helpers/index.ts";
+import { expandHome, LauncherError, printable, realOrResolvedSync } from "../shared/index.ts";
 import { pathRefusal, type RootGuardContext, shareProblem } from "./roots.ts";
 
 interface BindEntry {
@@ -53,8 +54,7 @@ const keyOf = (index: number) => `mounts.binds[${index}].source`;
 
 const realOf = (path: string, home: string) => realOrResolvedSync(resolve(expandHome(path, home)));
 
-const overlapping = (source: string, roots: string[]) =>
-  roots.find((root) => isWithin(source, root) || isWithin(root, source));
+const overlapping = (source: string, roots: string[]) => roots.find((root) => pathsOverlap(source, root));
 
 const guardSource = (guarded: GuardedSource, hints: SourceHints, context: BindContext) => {
   const { key, written, source } = guarded;

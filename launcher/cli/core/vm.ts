@@ -1,13 +1,8 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
+import { isWithin, pathsOverlap } from "../../../helpers/index.ts";
 import { defaultVmMemoryProblem, type SandboxConfig, VM_BOUNDS } from "../../config/index.ts";
-import {
-  isWithin,
-  LauncherError,
-  outermostPaths,
-  realOrResolvedSync,
-  stateLayout,
-} from "../../shared/index.ts";
+import { LauncherError, outermostPaths, realOrResolvedSync, stateLayout } from "../../shared/index.ts";
 import { VM_SHARE_RULES, type VmPath, type VmShare, type VmSpec, type VmTarget } from "../../vm/index.ts";
 import { type HostBind, type HostSessions, requiredRoot, sharedRootOf } from "../../workspace/index.ts";
 import type { Backend } from "./backend.ts";
@@ -118,10 +113,7 @@ const vmDirsOf = (deps: CliDeps) => ({
 const nestedPair = (shares: VmShare[]) =>
   shares
     .flatMap((share, index) => shares.slice(index + 1).map((other) => [share, other] as const))
-    .find(
-      ([share, other]) =>
-        isWithin(share.location, other.location) || isWithin(other.location, share.location),
-    );
+    .find(([share, other]) => pathsOverlap(share.location, other.location));
 
 const assertApart = (shares: VmShare[]) => {
   const pair = nestedPair(shares);
