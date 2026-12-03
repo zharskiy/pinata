@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { dirname } from "node:path";
-import { errorMessage } from "../../../../helpers/index.ts";
+import { errorMessage, settlesWithin } from "../../../../helpers/index.ts";
 import {
   type AgentRuntime,
   type AnyToolSpec,
@@ -10,7 +10,6 @@ import {
   type CustomMessage,
   type SessionInfo,
   type StopReason,
-  settleWithin,
   splitModelRequest,
   type UsageTotals,
 } from "../../../../platform/pi-adapter/index.ts";
@@ -308,7 +307,7 @@ export const createRunner = (deps: RunnerDeps): Runner => {
     return live.outbox;
   };
 
-  const abortChild = (child: ChildSession) => settleWithin(child.abort(), ABORT_WAIT_MS);
+  const abortChild = (child: ChildSession) => settlesWithin(child.abort(), ABORT_WAIT_MS);
 
   const releaseSlot = (live: Live) => {
     live.release?.();

@@ -56,4 +56,4 @@ The offline pins are in `tests/conformance.test.ts` unless another test is named
 - `ui/key-layout.ts`: maps Cyrillic letters to the QWERTY key for `KeyPress.shortcut`; Ctrl and Alt combinations are a non-goal.
 - `runtime/follow-ups.ts`: the record of custom follow-ups queued in a session, read by `AssistantEnd.final`.
 - `editor/history.ts`: the shared input history, which survives pi rebuilding the editor on `/reload` and `/new`.
-- `child/model-resolver.ts`, `runtime/settle-within.ts`: pi-domain code with no pi import, kept here so extensions see one adapter surface.
+- `child/model-resolver.ts`: pi-domain code with no pi import, kept here so extensions see one adapter surface.

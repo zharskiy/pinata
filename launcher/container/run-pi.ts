@@ -1,6 +1,7 @@
 import { constants } from "node:os";
 import { Writable } from "node:stream";
 import { launchSettings } from "../../common/sandbox-contract/index.ts";
+import { settlesWithin } from "../../helpers/index.ts";
 import type { Engine, TerminalSize } from "../engine/index.ts";
 import type { Workspace } from "../workspace/index.ts";
 import { copyTee, type HostClipboard, pasteBridge } from "./clipboard.ts";
@@ -90,21 +91,8 @@ const listenFor = (source: SignalSource, names: NodeJS.Signals[]) => {
   return { received, stop };
 };
 
-const endsWithin = (running: Promise<unknown>, ms: number) => {
-  const timer: { handle?: NodeJS.Timeout } = {};
-  const ended = running.then(
-    () => true,
-    () => true,
-  );
-  const timeout = new Promise<boolean>((resolve) => {
-    timer.handle = setTimeout(() => resolve(false), ms);
-  });
-
-  return Promise.race([ended, timeout]).finally(() => clearTimeout(timer.handle));
-};
-
 const quietExec = (input: RunPiInput, script: string) =>
-  endsWithin(
+  settlesWithin(
     input.backend.exec(
       { containerId: input.containerId, command: ["sh", "-c", script], env: {}, workdir: "/" },
       { stdout: discard(), stderr: discard(), tty: false },
@@ -119,11 +107,11 @@ const settleSignal = async (input: RunPiInput, running: Promise<number>, signal:
 
   await quietExec(input, `kill -TERM "$(cat ${PID_FILE})"`);
 
-  if (await endsWithin(running, grace)) {
+  if (await settlesWithin(running, grace)) {
     return code;
   }
 
-  await endsWithin(input.backend.stopContainer(input.containerId, 0), grace);
+  await settlesWithin(input.backend.stopContainer(input.containerId, 0), grace);
 
   return signalled;
 };
