@@ -8,7 +8,7 @@ import { type CliDeps, runPinata } from "../../cli/index.ts";
 import { LauncherError, stateLayout } from "../../shared/index.ts";
 import type { VmDesired, VmInspect } from "../../vm/index.ts";
 import { exists } from "../support/temp-dir.ts";
-import { createFakeBackend, createHarness, holdLaunch } from "./harness.ts";
+import { createFakeBackend, fakeHarness, holdLaunch } from "./harness.ts";
 import { fakeInput, fakeOutput, KEY } from "./prompt/fake-tty.ts";
 import { AUTOMATIC_SIZE } from "./setup-fixtures.ts";
 
@@ -29,18 +29,17 @@ interface SetupOptions {
 
 const initSetup = async (options: SetupOptions = {}) => {
   const applied: VmDesired[] = [];
-  const fake = createFakeBackend({
-    vm: {
-      inspect: async () => options.inspect ?? { state: "absent" },
-      apply: async (desired) => {
-        applied.push(desired);
+  const { harness } = await fakeHarness({
+    fake: {
+      vm: {
+        inspect: async () => options.inspect ?? { state: "absent" },
+        apply: async (desired) => {
+          applied.push(desired);
 
-        return "created";
+          return "created";
+        },
       },
     },
-  });
-  const harness = await createHarness({
-    backend: () => fake.backend,
     env: options.env,
     workspaceRoot: options.workspaceRoot,
   });

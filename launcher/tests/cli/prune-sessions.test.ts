@@ -7,15 +7,14 @@ import { newLaunchId, registerLaunch } from "../../launches/index.ts";
 import { processMark, sha256Hex, stateLayout } from "../../shared/index.ts";
 import { hostSessionsDir } from "../../workspace/index.ts";
 import { exists } from "../support/temp-dir.ts";
-import { createFakeBackend, createHarness, sweepNow } from "./harness.ts";
+import { fakeHarness, sweepNow } from "./harness.ts";
 
 const DAY_MS = 86_400_000;
 
 const DEAD_PID = 2 ** 22 + 4321;
 
 const setUp = async () => {
-  const fake = createFakeBackend();
-  const harness = await createHarness({ backend: () => fake.backend });
+  const { fake, harness } = await fakeHarness();
   const now = harness.deps.now();
   const sessions = join(harness.hostAgentDir, "sessions");
 

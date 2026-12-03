@@ -8,7 +8,7 @@ import type { DenialRecord } from "../../proxy/index.ts";
 import { repoHash, sha256Hex, stateLayout, writeRepoRecord } from "../../shared/index.ts";
 import { expectNoLeak } from "../support/expect-no-leak.ts";
 import { exists, tempDir, writeExecutable, writeText } from "../support/temp-dir.ts";
-import { createFakeBackend, createHarness, isPiSession, renderDirOf } from "./harness.ts";
+import { createFakeBackend, createHarness, fakeHarness, isPiSession, renderDirOf } from "./harness.ts";
 
 const REAL_KEY = "real-secret-value-1234567890";
 
@@ -23,8 +23,7 @@ const denial = (host: string, port: number, rule = "egress.allow", reason = "not
 const launchedTimeZone = async (zone: string | undefined) => {
   const options = { ...Intl.DateTimeFormat().resolvedOptions(), timeZone: zone as string };
   const resolved = vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue(options);
-  const fake = createFakeBackend();
-  const harness = await createHarness({ backend: () => fake.backend });
+  const { fake, harness } = await fakeHarness();
 
   try {
     expect(await run([], harness.deps)).toBe(0);
@@ -42,8 +41,7 @@ describe("pi launch wiring", () => {
   });
 
   it("gives the relay, not the container, the proxy's token and labels the container with its hash", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
 
     await run([], harness.deps);
 
@@ -65,11 +63,7 @@ describe("pi launch wiring", () => {
   });
 
   it("hands env secrets to the proxy, not to the container", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({
-      backend: () => fake.backend,
-      env: { CORP_TOKEN: REAL_KEY },
-    });
+    const { fake, harness } = await fakeHarness({ env: { CORP_TOKEN: REAL_KEY } });
 
     await harness.writeJson(harness.userConfigFile, {
       credentials: {
@@ -91,9 +85,7 @@ describe("pi launch wiring", () => {
   });
 
   it("hands the env parent proxy's credentials to the proxy input and its address without them", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({
-      backend: () => fake.backend,
+    const { fake, harness } = await fakeHarness({
       env: { HTTPS_PROXY: "http://corp:p%40ss@proxy.example.test:8080" },
     });
 
@@ -108,8 +100,7 @@ describe("pi launch wiring", () => {
   });
 
   it("renders Maven proxy settings and leaves JVM options to the user on a host without ~/.m2/settings.xml", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
 
     await expect(lstat(join(harness.deps.home, ".m2", "settings.xml"))).rejects.toThrow();
     expect(await run([], harness.deps)).toBe(0);
@@ -189,9 +180,7 @@ describe("pi launch wiring", () => {
   });
 
   it("derives nothing from a glab that lies in a folder a sandbox has run in", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({
-      backend: () => fake.backend,
+    const { harness } = await fakeHarness({
       respond: (call) =>
         call.file.endsWith("/glab") ? { stdout: "glpat-REAL-HOST-GLAB-TOKEN-4242\n" } : undefined,
     });
@@ -217,9 +206,7 @@ describe("pi launch wiring", () => {
   });
 
   it("derives nothing from a glab that lies in the host sessions folder", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({
-      backend: () => fake.backend,
+    const { harness } = await fakeHarness({
       respond: (call) =>
         call.file.endsWith("/glab") ? { stdout: "glpat-REAL-HOST-GLAB-TOKEN-4242\n" } : undefined,
     });
@@ -243,8 +230,7 @@ describe("pi launch wiring", () => {
   });
 
   it("renders host auth.json with placeholders into a read-only render mount", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
 
     await harness.writeJson(join(harness.hostAgentDir, "auth.json"), {
       example: { type: "api_key", key: REAL_KEY },
@@ -268,8 +254,7 @@ describe("pi launch wiring", () => {
   });
 
   it("leaves a secrets directory of a host skill out of the render dir and says so once per repository", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
 
     await writeText(join(harness.hostAgentDir, "skills", "deploy", "SKILL.md"), "# deploy\n");
 
@@ -291,8 +276,7 @@ describe("pi launch wiring", () => {
   });
 
   it("follows no host skill link into a folder a sandbox can write", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { harness } = await fakeHarness();
     const planted = join(harness.repoRoot, "planted");
 
     await writeText(join(planted, "SKILL.md"), "# planted\n");
@@ -327,9 +311,7 @@ describe("pi launch wiring", () => {
   });
 
   it("prints one line per denied host when pi exits", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({
-      backend: () => fake.backend,
+    const { harness } = await fakeHarness({
       denials: [
         denial("blocked.example.test", 443),
         denial("blocked.example.test", 443),
@@ -424,8 +406,7 @@ describe("pi launch wiring", () => {
   });
 
   it("prints derivation notices on stderr, one line each", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { harness } = await fakeHarness();
 
     await harness.writeJson(join(harness.hostAgentDir, "mcp.json"), {
       mcpServers: { docs: { url: "https://docs.example.test/mcp" } },
@@ -472,31 +453,32 @@ describe("the proxy route of the install", () => {
 describe("the VM's file cache watch", () => {
   const watchedLaunch = async (config: Record<string, unknown>) => {
     const events: string[] = [];
-    const fake = createFakeBackend({
-      vm: {
-        watchFileCache: () => {
-          events.push("watch");
+    const { harness } = await fakeHarness({
+      fake: {
+        vm: {
+          watchFileCache: () => {
+            events.push("watch");
 
-          return {
-            stop: async () => {
-              events.push("stop");
+            return {
+              stop: async () => {
+                events.push("stop");
 
-              await new Promise((done) => setTimeout(done, 20));
+                await new Promise((done) => setTimeout(done, 20));
 
-              events.push("settled");
-            },
-          };
+                events.push("settled");
+              },
+            };
+          },
+        },
+        exec: (spec) => {
+          if (isPiSession(spec)) {
+            events.push("pi");
+          }
+
+          return undefined;
         },
       },
-      exec: (spec) => {
-        if (isPiSession(spec)) {
-          events.push("pi");
-        }
-
-        return undefined;
-      },
     });
-    const harness = await createHarness({ backend: () => fake.backend });
 
     await harness.writeJson(harness.userConfigFile, config);
 
@@ -525,10 +507,11 @@ describe("the update check at launch", () => {
       exec?: (pidFile: string) => Promise<number>;
     } = {},
   ) => {
-    const fake = createFakeBackend({
-      exec: async (spec) => (isPiSession(spec) ? options.exec?.(pidFile) : undefined),
+    const { fake, harness } = await fakeHarness({
+      fake: {
+        exec: async (spec) => (isPiSession(spec) ? options.exec?.(pidFile) : undefined),
+      },
     });
-    const harness = await createHarness({ backend: () => fake.backend });
     const script = join(harness.root, "company", "check.mjs");
     const pidFile = join(harness.root, "check.pid");
 

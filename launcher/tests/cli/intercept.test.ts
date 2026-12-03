@@ -5,8 +5,8 @@ import { pathsOf } from "../../cli/core/deps.ts";
 import { run } from "../../cli/index.ts";
 import { repoHash, writeRepoRecord } from "../../shared/index.ts";
 import {
-  createFakeBackend,
   createHarness,
+  fakeHarness,
   noHostPiLine,
   piArgsOf,
   piSessions,
@@ -213,8 +213,7 @@ describe("pi install and pi remove", () => {
   });
 
   it("passes a project install with -l straight through", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
 
     expect(await run(["install", "npm:local", "-l"], harness.deps)).toBe(0);
     expect(piSessions(fake).map(piArgsOf)).toEqual([["install", "npm:local", "-l"]]);
@@ -468,8 +467,7 @@ const hostPiJobs = (harness: Awaited<ReturnType<typeof createHarness>>) =>
   harness.calls.filter((entry) => entry.interactive);
 
 const launched = async (argv: string[]) => {
-  const fake = createFakeBackend();
-  const harness = await createHarness({ backend: () => fake.backend });
+  const { fake, harness } = await fakeHarness();
   const code = await run(argv, harness.deps);
 
   return {
@@ -583,8 +581,7 @@ describe("pi commands that start no session", () => {
   });
 
   it("lets a subcommand win over a version or help flag, as pi does", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
 
     expect(await run(["auth", "--version"], harness.deps)).toBe(0);
     expect(await run(["install", "--version"], harness.deps)).toBe(0);

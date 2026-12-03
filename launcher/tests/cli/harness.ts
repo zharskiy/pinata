@@ -57,6 +57,8 @@ export const unreachable = (backend: Backend): Backend => ({
 
 type FakeBackendOptions = NonNullable<Parameters<typeof createBareBackend>[0]>;
 
+type FakeHarnessOptions = Omit<HarnessOptions, "backend"> & { fake?: FakeBackendOptions };
+
 export const createFakeBackend = (options: FakeBackendOptions = {}) => {
   const guestAgentDir = realpathSync(tempDir("guest"));
 
@@ -64,6 +66,13 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
 };
 
 const unreachableBackend = () => unreachable(createFakeBackend().backend);
+
+export const fakeHarness = async ({ fake: fakeOptions, ...options }: FakeHarnessOptions = {}) => {
+  const fake = createFakeBackend(fakeOptions);
+  const harness = await createHarness({ backend: () => fake.backend, ...options });
+
+  return { fake, harness };
+};
 
 const collector = (): Collected => {
   const chunks: string[] = [];

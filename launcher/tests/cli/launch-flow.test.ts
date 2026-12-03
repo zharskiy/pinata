@@ -14,7 +14,7 @@ import { LauncherError } from "../../shared/index.ts";
 import type { VmPath, VmTarget } from "../../vm/index.ts";
 import { hostSessionsDir } from "../../workspace/index.ts";
 import { exists, tempDir } from "../support/temp-dir.ts";
-import { createFakeBackend, createHarness, piSessions, renderDirOf } from "./harness.ts";
+import { createFakeBackend, createHarness, fakeHarness, piSessions, renderDirOf } from "./harness.ts";
 
 const STOPPING = "pinata: stopping after the current step\n";
 
@@ -402,19 +402,20 @@ describe("the doctor and the VM", () => {
 
   it("does not watch the VM's file cache, even with vm.releaseFileCache on", async () => {
     const watched: string[] = [];
-    const fake = createFakeBackend({
-      vm: {
-        ensureRunning: async () => {
-          watched.push("running");
-        },
-        watchFileCache: () => {
-          watched.push("watch");
+    const { harness } = await fakeHarness({
+      fake: {
+        vm: {
+          ensureRunning: async () => {
+            watched.push("running");
+          },
+          watchFileCache: () => {
+            watched.push("watch");
 
-          return { stop: async () => undefined };
+            return { stop: async () => undefined };
+          },
         },
       },
     });
-    const harness = await createHarness({ backend: () => fake.backend });
 
     await harness.writeJson(harness.userConfigFile, { vm: { releaseFileCache: true } });
 

@@ -10,6 +10,7 @@ import { sandboxConfig } from "../support/sandbox-config.ts";
 import {
   createFakeBackend,
   createHarness,
+  fakeHarness,
   holdLaunch,
   noHostPiLine,
   writeManagedPi,
@@ -18,8 +19,7 @@ import {
 } from "./harness.ts";
 
 const launchHarness = async (options: { hostPi?: false } = {}) => {
-  const fake = createFakeBackend();
-  const harness = await createHarness({ backend: () => fake.backend, ...options });
+  const { fake, harness } = await fakeHarness({ ...options });
 
   return { fake, harness, requests: harness.proxyInputs };
 };

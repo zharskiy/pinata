@@ -5,7 +5,7 @@ import { LABELS } from "../../engine/index.ts";
 import { newLaunchId, registerLaunch } from "../../launches/index.ts";
 import { proxyToken } from "../../proxy/index.ts";
 import { processMark, sha256Hex, stateLayout } from "../../shared/index.ts";
-import { createFakeBackend, createHarness, sweepNow } from "./harness.ts";
+import { type createFakeBackend, fakeHarness, sweepNow } from "./harness.ts";
 
 type Fake = ReturnType<typeof createFakeBackend>;
 
@@ -41,8 +41,7 @@ const registerSession = async (stateDir: string, repoHash: string) => {
 
 describe("stopping the services", () => {
   it("stops the idle services, then removes the pod, when the sweep runs", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
     const { pod, first, second } = plantServices(fake);
 
     expect(await sweepNow(harness.deps)).toBe(0);
@@ -52,8 +51,7 @@ describe("stopping the services", () => {
   });
 
   it("keeps the services under the sweep while a session of another repository runs", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
     const { pod } = plantServices(fake);
 
     await registerSession(harness.stateDir, "e".repeat(64));
@@ -65,8 +63,7 @@ describe("stopping the services", () => {
   });
 
   it("stops the idle services before pinata stop stops the VM", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
     const { first, second } = plantServices(fake);
 
     expect(await runPinata(["stop"], harness.deps)).toBe(0);
@@ -74,8 +71,7 @@ describe("stopping the services", () => {
   });
 
   it("removes the container a crashed launch left before pinata stop decides on the services", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
     const { first, second } = plantServices(fake);
     const crashed = fake.addContainer({
       name: "pinata-crashed",
@@ -91,16 +87,17 @@ describe("stopping the services", () => {
 
   it("stops this install's services and proxy and counts the session of another install as busy", async () => {
     const busy: number[] = [];
-    const fake = createFakeBackend({
-      vm: {
-        stop: async (options) => {
-          busy.push((await options.busy()).count);
+    const { fake, harness } = await fakeHarness({
+      fake: {
+        vm: {
+          stop: async (options) => {
+            busy.push((await options.busy()).count);
 
-          return "stopped";
+            return "stopped";
+          },
         },
       },
     });
-    const harness = await createHarness({ backend: () => fake.backend });
     const token = stateLayout(harness.stateDir).proxy.token;
     const { first, second } = plantServices(fake);
     const other = fake.addContainer({
@@ -121,8 +118,7 @@ describe("stopping the services", () => {
   });
 
   it("leaves the services to the VM refusing to stop while a session runs", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
 
     plantServices(fake);
 

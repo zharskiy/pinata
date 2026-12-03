@@ -2,12 +2,11 @@ import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { run } from "../../cli/index.ts";
-import { createFakeBackend, createHarness } from "./harness.ts";
+import { fakeHarness } from "./harness.ts";
 
 describe("egress.hostMcp at launch", () => {
   it("rewrites the server in the sandbox, hands the route to the proxy and prints the reminder", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { harness } = await fakeHarness();
 
     await harness.writeJson(join(harness.hostAgentDir, "mcp.json"), {
       mcpServers: { jetbrains: { url: "http://127.0.0.1:64342/stream" } },
@@ -30,8 +29,7 @@ describe("egress.hostMcp at launch", () => {
   });
 
   it("routes nothing when mcp.json is a link into a folder the sandbox writes", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { harness } = await fakeHarness();
     const planted = join(harness.repoRoot, "mcp.json");
 
     writeFileSync(
@@ -53,8 +51,7 @@ describe("egress.hostMcp at launch", () => {
   });
 
   it("routes nothing and prints nothing about it when egress.hostMcp is empty", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { harness } = await fakeHarness();
 
     await harness.writeJson(join(harness.hostAgentDir, "mcp.json"), {
       mcpServers: { jetbrains: { url: "http://127.0.0.1:64342/stream" } },
@@ -66,9 +63,7 @@ describe("egress.hostMcp at launch", () => {
   });
 
   it("explains a host-mcp denial after the session with its own reason", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({
-      backend: () => fake.backend,
+    const { harness } = await fakeHarness({
       denials: [
         {
           time: 1_700_000_000_500,

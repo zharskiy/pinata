@@ -10,6 +10,7 @@ import { FAKE_NETWORK } from "../support/fake-backend.ts";
 import {
   createFakeBackend,
   createHarness,
+  fakeHarness,
   holdLaunch,
   isPiSession,
   piArgsOf,
@@ -36,8 +37,7 @@ const writeScript = async (dir: string, body: string) => {
 
 describe("pi [args]", () => {
   it("prepares once on the cold path, streaming the build steps, then starts again without image work", async () => {
-    const fake = createFakeBackend({ exec: (spec) => (isPiSession(spec) ? 3 : 0) });
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness({ fake: { exec: (spec) => (isPiSession(spec) ? 3 : 0) } });
 
     expect(await run(["--model", "x"], harness.deps)).toBe(3);
     expect(occurrences(harness.stderr(), PREPARING)).toBe(1);
@@ -134,8 +134,7 @@ describe("pi [args]", () => {
   });
 
   it("mounts the repository at its host path, routes through the proxy and trusts the launcher CA without a credential rule, for the denial page", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
 
     await run([], harness.deps);
 
@@ -167,8 +166,7 @@ describe("pi [args]", () => {
   });
 
   it("passes the terminal variables to pi's exec, not the container, and gives each launch its own container", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend, env: { TERM_PROGRAM: "first" } });
+    const { fake, harness } = await fakeHarness({ env: { TERM_PROGRAM: "first" } });
 
     await holdLaunch(harness);
 
@@ -210,8 +208,7 @@ describe("pi [args]", () => {
   });
 
   it("bakes the proxy CA into the sandbox image and mounts no trust bundle when a credential rule is configured", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
 
     await harness.writeJson(harness.userConfigFile, {
       credentials: {
@@ -234,8 +231,7 @@ describe("pi [args]", () => {
   });
 
   it("creates the container from the built image id", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
 
     await run([], harness.deps);
 
@@ -245,9 +241,7 @@ describe("pi [args]", () => {
   });
 
   it("refuses a repository rooted at the home directory before touching the backend", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({
-      backend: () => fake.backend,
+    const { fake, harness } = await fakeHarness({
       respond: (call) =>
         call.file === "git" && call.args.includes("--show-toplevel")
           ? { stdout: `${harness.deps.home}\n${harness.deps.home}/.git\n` }
@@ -268,8 +262,7 @@ describe("pi [args]", () => {
   });
 
   it("passes pi list through to pi inside", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
 
     await run(["list"], harness.deps);
 
@@ -289,9 +282,7 @@ describe("pi [args]", () => {
   });
 
   it("fails closed when the proxy cannot start", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({
-      backend: () => fake.backend,
+    const { fake, harness } = await fakeHarness({
       proxy: {
         ensure: async () => {
           throw new LauncherError("the pinata egress proxy did not become healthy", "see proxy.log");
@@ -307,8 +298,7 @@ describe("pi [args]", () => {
   });
 
   it("refuses a folder outside the workspace root before any discovery", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
     const elsewhere = join(harness.root, "elsewhere");
 
     await mkdir(elsewhere);
@@ -343,8 +333,7 @@ describe("pi [args]", () => {
     ["a sandbox launch", []],
     ["a host launch", ["--no-sandbox"]],
   ])("refuses %s under a workspace root that does not exist, saying so", async (_name, args) => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
     const gone = join(harness.root, "gone");
 
     await harness.writeJson(harness.userConfigFile, { workspaceRoot: gone });
@@ -376,8 +365,7 @@ describe("pi [args]", () => {
   });
 
   it("refuses a sandbox launch while workspaceRoot is not set, before any VM work", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend, workspaceRoot: false });
+    const { fake, harness } = await fakeHarness({ workspaceRoot: false });
 
     expect(await run([], harness.deps)).toBe(1);
     expect(harness.stderr()).toContain(
@@ -394,8 +382,7 @@ describe("pi [args]", () => {
     ["the home dir", (harness: Harness) => harness.deps.home],
     ["a folder that holds the home dir", (harness: Harness) => harness.root],
   ])("refuses %s as the workspace root at launch, before any VM work", async (_name, rootOf) => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
     const root = rootOf(harness);
 
     await harness.writeJson(harness.userConfigFile, { workspaceRoot: root });
@@ -412,8 +399,7 @@ describe("pi [args]", () => {
   });
 
   it("refuses ~ as the workspace root when it reads the config", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
 
     await harness.writeJson(harness.userConfigFile, { workspaceRoot: "~" });
 

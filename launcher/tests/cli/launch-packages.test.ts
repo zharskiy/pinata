@@ -6,7 +6,7 @@ import type { ExecSpec } from "../../engine/index.ts";
 import { newLaunchId, registerLaunch } from "../../launches/index.ts";
 import { processMark, sha256Hex, stateLayout } from "../../shared/index.ts";
 import { exists } from "../support/temp-dir.ts";
-import { createFakeBackend, createHarness, isPiSession } from "./harness.ts";
+import { createFakeBackend, createHarness, fakeHarness, isPiSession } from "./harness.ts";
 
 const COMMIT_A = "a".repeat(40);
 
@@ -27,39 +27,40 @@ const setup = async () => {
   const events: string[] = [];
   const installed = { now: false };
   const holder: { lock?: string; settings?: () => Promise<string | undefined> } = {};
-  const fake = createFakeBackend({
-    exec: async (spec, io) => {
-      if (isPiSession(spec)) {
-        events.push("pi");
+  const { fake, harness } = await fakeHarness({
+    fake: {
+      exec: async (spec, io) => {
+        if (isPiSession(spec)) {
+          events.push("pi");
 
-        return 0;
-      }
+          return 0;
+        }
 
-      if (isPiCommand(spec, "list")) {
-        events.push("list");
+        if (isPiCommand(spec, "list")) {
+          events.push("list");
 
-        io.stdout.write(
-          `User packages:\n  npm:tool\n${installed.now ? "    /pi/agent/npm/node_modules/tool\n" : ""}`,
-        );
+          io.stdout.write(
+            `User packages:\n  npm:tool\n${installed.now ? "    /pi/agent/npm/node_modules/tool\n" : ""}`,
+          );
 
-        return 0;
-      }
+          return 0;
+        }
 
-      if (isPiCommand(spec, "--help")) {
-        const locked = holder.lock !== undefined && (await exists(holder.lock));
-        const synced = (await holder.settings?.())?.includes("npm:tool") === true;
+        if (isPiCommand(spec, "--help")) {
+          const locked = holder.lock !== undefined && (await exists(holder.lock));
+          const synced = (await holder.settings?.())?.includes("npm:tool") === true;
 
-        events.push(`install locked=${locked} synced=${synced}`);
+          events.push(`install locked=${locked} synced=${synced}`);
 
-        installed.now = true;
+          installed.now = true;
 
-        return 0;
-      }
+          return 0;
+        }
 
-      return undefined;
+        return undefined;
+      },
     },
   });
-  const harness = await createHarness({ backend: () => fake.backend });
 
   holder.lock = stateLayout(harness.stateDir).agentLock;
 

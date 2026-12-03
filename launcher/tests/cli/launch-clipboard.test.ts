@@ -5,7 +5,7 @@ import type { CliDeps } from "../../cli/core/deps.ts";
 import { run } from "../../cli/index.ts";
 import type { ExecIo } from "../../engine/index.ts";
 import { tempDir } from "../support/temp-dir.ts";
-import { createFakeBackend, createHarness, isPiSession } from "./harness.ts";
+import { fakeHarness, isPiSession } from "./harness.ts";
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -30,29 +30,28 @@ const launchWithCtrlV = async (options: ClipboardLaunch = {}) => {
   const typed: { stdin?: NodeJS.WritableStream } = {};
   const piInput: string[] = [];
   const imports: Array<{ path: string; data: Buffer }> = [];
-  const fake = createFakeBackend({
-    exec: async (spec, io: ExecIo) => {
-      if (spec.command[2]?.includes("/tmp/pi-paste") === true) {
-        imports.push({ path: spec.command.at(-1) ?? "", data: await drained(io.stdin) });
+  const { harness } = await fakeHarness({
+    fake: {
+      exec: async (spec, io: ExecIo) => {
+        if (spec.command[2]?.includes("/tmp/pi-paste") === true) {
+          imports.push({ path: spec.command.at(-1) ?? "", data: await drained(io.stdin) });
+
+          return 0;
+        }
+
+        if (!isPiSession(spec)) {
+          return undefined;
+        }
+
+        const input = drained(io.stdin);
+
+        typed.stdin?.end("\x16");
+
+        piInput.push((await input).toString());
 
         return 0;
-      }
-
-      if (!isPiSession(spec)) {
-        return undefined;
-      }
-
-      const input = drained(io.stdin);
-
-      typed.stdin?.end("\x16");
-
-      piInput.push((await input).toString());
-
-      return 0;
+      },
     },
-  });
-  const harness = await createHarness({
-    backend: () => fake.backend,
     respond: (call) =>
       call.file === OSASCRIPT
         ? (options.read ?? { code: 0, stdout: `«data PNGf${PNG.toString("hex").toUpperCase()}»\n` })
