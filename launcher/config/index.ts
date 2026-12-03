@@ -4,6 +4,7 @@ export { egressAllowList } from "./egress-allow.ts";
 export {
   authorityOf,
   fillTemplate,
+  HTTP_PORT,
   isHostName,
   isLoopbackName,
   isNumericName,

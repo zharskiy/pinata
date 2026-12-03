@@ -2,9 +2,9 @@ import { isIP } from "node:net";
 
 export const TLS_PORT = 443;
 
-const PLAIN_HTTP_PORT = 80;
+export const HTTP_PORT = 80;
 
-const MAX_PORT = 65_535;
+export const MAX_PORT = 65_535;
 
 const MAX_NAME_LENGTH = 253;
 
@@ -77,7 +77,7 @@ const portProblem = (text: string) => {
     return `has a port that is not a number from 1 to ${MAX_PORT}`;
   }
 
-  return Number(text) === PLAIN_HTTP_PORT ? "names port 80, and plain HTTP is never forwarded" : undefined;
+  return Number(text) === HTTP_PORT ? "names port 80, and plain HTTP is never forwarded" : undefined;
 };
 
 const nameProblem = (name: string, shape: EntryShape) => {

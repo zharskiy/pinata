@@ -13,7 +13,7 @@ import {
   type ToolConfigFormat,
 } from "../shared/index.ts";
 import { DEFAULT_SERVICE_USER } from "./defaults.ts";
-import { parseHostEntry, SECRET_MARKER } from "./egress-entry.ts";
+import { MAX_PORT, parseHostEntry, SECRET_MARKER } from "./egress-entry.ts";
 import {
   at,
   type Check,
@@ -40,8 +40,6 @@ import {
   valueSpecProblem,
   writeBackFileProblem,
 } from "./write-back-table.ts";
-
-export const MAX_PORT = 65535;
 
 const VARIABLE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 

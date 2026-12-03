@@ -1,12 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { MAX_PORT } from "../../config/egress-entry.ts";
 import { BUILT_IN_WRITE_BACK, MAX_WRITE_BACK_CHARS, setPath } from "../../config/index.ts";
 import {
   configKeys,
   MAX_ANY_OF_DEPTH,
   MAX_KEY_CHARS,
-  MAX_PORT,
   MAX_READY_SECONDS,
   RESOURCE_BOUNDS,
   VM_BOUNDS,
