@@ -2,7 +2,7 @@ import { type Dirent, readdirSync, statSync } from "node:fs";
 import { statfs } from "node:fs/promises";
 import { join } from "node:path";
 import { getPath, validateConfigFile } from "../../config/index.ts";
-import { errorMessage, isJsonObject, LauncherError, launcherRoot } from "../../shared/index.ts";
+import { errorMessage, isJsonObject, LauncherError, launcherRoot, tildeForm } from "../../shared/index.ts";
 import type { VmApplied } from "../../vm/index.ts";
 import { hostBinds } from "../../workspace/index.ts";
 import type { Backend } from "../backend.ts";
@@ -16,7 +16,6 @@ import { applyPlan, stepsFrontEnd } from "../setup/apply.ts";
 import { detectHost } from "../setup/detect.ts";
 import { readConfigText, readDocument, writeDocument } from "../setup/document.ts";
 import { runSetup, type SetupInput } from "../setup/flow.ts";
-import { tildeForm } from "../setup/folders.ts";
 import { answersForYes, configuredRoot, isFirstRun, NO_ROOT, planOf } from "../setup/plan.ts";
 import { invalidText, NOTHING_TO_DO, nextCommand } from "../setup/screens.ts";
 import type {

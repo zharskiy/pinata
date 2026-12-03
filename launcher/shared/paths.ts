@@ -36,6 +36,24 @@ export const expandHome = (path: string, home = homedir()) => {
   return path.startsWith("~/") ? join(home, path.slice(2)) : path;
 };
 
+export const isHomeForm = (path: string) => path === "~" || path.startsWith("~/");
+
+export const withoutTrailingSlash = (path: string) => (path.length > 1 ? path.replace(/\/+$/, "") : path);
+
+export const tildeForm = (path: string, home: string) => {
+  if (isHomeForm(path)) {
+    return withoutTrailingSlash(path);
+  }
+
+  const absolute = withoutTrailingSlash(resolve(path));
+
+  if (absolute === home) {
+    return "~";
+  }
+
+  return isWithin(absolute, home) ? `~/${relative(home, absolute)}` : absolute;
+};
+
 export const hostAgentDir = (home: string, env: NodeJS.ProcessEnv) => {
   const configured = env[PI_AGENT_DIR_VARIABLE];
 

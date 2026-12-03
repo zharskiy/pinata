@@ -1,12 +1,17 @@
 import { Writable } from "node:stream";
 import { stripVTControlCharacters } from "node:util";
-import { type CommandRunner, LauncherError, type RunOptions, type RunResult } from "../shared/index.ts";
+import {
+  type CommandRunner,
+  LauncherError,
+  type RunOptions,
+  type RunResult,
+  tildeForm,
+} from "../shared/index.ts";
 import { type CliDeps, isTerminal, writeLine } from "./deps.ts";
 import { asciiOf, elapsedOf, painterOf, truncate, withoutControls } from "./prompt/style.ts";
 import { HEARTBEAT_MS } from "./prompt/task.ts";
 import { colourOf, DEFAULT_COLUMNS, realTimers, unicodeOf } from "./prompt/terminal.ts";
 import type { Timers } from "./prompt/types.ts";
-import { tildeForm } from "./setup/folders.ts";
 
 const TAIL_LINES = 20;
 

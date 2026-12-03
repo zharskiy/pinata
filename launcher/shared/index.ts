@@ -46,6 +46,7 @@ export { parseNpmrc } from "./npmrc.ts";
 export {
   expandHome,
   hostAgentDir,
+  isHomeForm,
   isWithin,
   launcherEntry,
   launcherPaths,
@@ -54,6 +55,8 @@ export {
   PI_AGENT_DIR_VARIABLE,
   realOrResolved,
   realOrResolvedSync,
+  tildeForm,
+  withoutTrailingSlash,
 } from "./paths.ts";
 export { pemCertificates } from "./pem.ts";
 export {
