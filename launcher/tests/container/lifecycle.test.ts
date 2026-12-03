@@ -11,6 +11,7 @@ import {
 } from "../../container/lifecycle.ts";
 import { buildContainerSpec, type ContainerSpecInput } from "../../container/spec.ts";
 import { type ExecIo, type ExecSpec, roleOf } from "../../engine/index.ts";
+import { newLaunchId } from "../../launches/index.ts";
 import { GUEST_PATHS, LauncherError } from "../../shared/index.ts";
 import { createFakeBackend, FAKE_INSTALL } from "../support/fake-backend.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
@@ -33,21 +34,13 @@ const LOCK_STATE = fileTempDir("lifecycle-lock");
 
 const READY_MARKER = GUEST_PATHS.ready;
 
-const launches = { count: 0 };
-
-const nextLaunchId = () => {
-  launches.count += 1;
-
-  return launches.count.toString(16).padStart(16, "0");
-};
-
 const specOf = (overrides: Partial<ContainerSpecInput> = {}) =>
   buildContainerSpec({
     workspace,
     config: sandboxConfig(),
     image: { digest: "sha256:one", id: "sha256:image-one" },
     stateDir: LOCK_STATE,
-    launchId: nextLaunchId(),
+    launchId: newLaunchId(),
     workspaceRoot: workspace.repoRoot,
     proxy: {
       url: "http://pinata:t@pinata-proxy:3128",
