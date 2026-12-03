@@ -1,7 +1,7 @@
 import {
   MIRROR_STATUS_PREFIX,
   type Plugin,
-  TOTALS_CHANNEL,
+  SESSION_COST_CHANNEL,
   USAGE_CHANNEL,
 } from "../../../platform/shared/index.ts";
 import { createSpending } from "../core/spending.ts";
@@ -18,10 +18,10 @@ export const spendingPlugin: Plugin<never, never, undefined> = {
     const spending = createSpending(host);
 
     const refresh = () => {
-      const current = spending.totals();
+      const cost = spending.sessionCost();
 
-      host.ui.setStatus(STATUS_KEY, footerText(current));
-      host.publish(TOTALS_CHANNEL, current);
+      host.ui.setStatus(STATUS_KEY, footerText(cost));
+      host.publish(SESSION_COST_CHANNEL, cost);
     };
 
     host.subscribe(USAGE_CHANNEL, (data) => {

@@ -1,32 +1,21 @@
-export {
-  fallbackStemsRoot,
-  RUN_MANIFEST,
-  type RunCleanup,
-  type RunManifest,
-  runRules,
-  runsDir,
-  sessionRunsDir,
-  sessionStem,
-} from "./agent-runs/agent-runs.ts";
 export { cacheHitPercent, reportedCache, sessionCacheHit } from "./cache-hit.ts";
 export {
   AWAITING_INPUT_CHANNEL,
-  agentsSpend,
   BACKGROUND_WORK_CHANNEL,
   BUSY_CHANNEL,
+  CONTEXT_BUDGET_CHANNEL,
   HANDOFF_PENDING_CHANNEL,
   HELD_RESULTS_CHANNEL,
-  LIMITS_CHANNEL,
+  MAX_BUDGET_TOKENS,
   parseAwaitingInput,
   parseBackgroundWork,
+  parseContextBudget,
   parseHandoffPending,
   parseHeldResults,
-  parseLimits,
-  parseTotals,
+  parseSessionCost,
   parseUsageReport,
-  type SpendingTotals,
-  sessionSpend,
-  TOTALS_CHANNEL,
+  SESSION_COST_CHANNEL,
+  type SessionCost,
   trackBusy,
   USAGE_CHANNEL,
   type UsageReport,
@@ -48,12 +37,11 @@ export {
 } from "./handoff/handoff-document.ts";
 export { writeHandoffFile } from "./handoff/handoff-file.ts";
 export {
+  budgetLimit,
+  type ContextBudget,
   type HandoffLimit,
   type LimitLevel,
-  type Limits,
   limitLevel,
-  limitsSchema,
-  mainLimit,
   WORKING_CONTEXT,
   workingContextText,
 } from "./handoff/handoff-limit.ts";

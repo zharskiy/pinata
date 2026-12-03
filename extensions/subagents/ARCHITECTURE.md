@@ -42,6 +42,7 @@ Background agents the main session starts with `run_agent`, each an in-process p
 
 ## Depends on
 
+- Run folders and the manifest shape come from `common/session-prune/`, which keeps a run whose worktree cleanup is not `removed`; `tests/model/run-layout.test.ts` checks that the manifests the registry writes read back as intended.
 - pi builds a fresh extension instance per session, so the registry is empty at each start and `agent-registry` restores it from the `manifest.json` files of the session's agents dir and, one hop, its parent's. An open state left by a crash reads as `failed (interrupted)`. A restored record's handoff path is built from the session that owns it, the parent's header id for the parent's agents, so its handoff document is found after a handoff, `/fork` or resume.
 - A child's queue, run texts, steering and the `terminate` behaviour are the adapter's; see [pi-adapter architecture](../../platform/pi-adapter/ARCHITECTURE.md).
 - Agents never compact, so the agent view reads each link's session file linearly instead of along a branch.

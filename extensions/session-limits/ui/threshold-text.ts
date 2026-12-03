@@ -1,7 +1,8 @@
 import type { ThemeToken } from "../../../platform/pi-adapter/index.ts";
-import { DOT, type Limits, limitLevel, mainLimit } from "../../../platform/shared/index.ts";
+import { budgetLimit, DOT, limitLevel } from "../../../platform/shared/index.ts";
 import { handoffNotice, MARKS } from "../../../platform/ui-kit/index.ts";
 import { HANDOFF_COMMAND } from "../core/handoff.ts";
+import { contextBudget, type Limits } from "../core/settings.ts";
 import type { ContextTokens } from "../core/thresholds.ts";
 
 export const segmentFor = (
@@ -17,7 +18,7 @@ export const segmentFor = (
     return undefined;
   }
 
-  const limit = mainLimit(context.window, limits);
+  const limit = budgetLimit(context.window, contextBudget(limits));
 
   return limit && handoffNotice(limitLevel(context.tokens, limit), context.tokens, limit.request);
 };

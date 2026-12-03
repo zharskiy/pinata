@@ -28,7 +28,7 @@ import { handoffService } from "../../core/model/handoff.ts";
 import { NAMESPACE, readPrompt } from "../../core/model/paths.ts";
 import type { Plugin } from "../../core/model/plugin.ts";
 import { createBackgroundWork } from "../../core/run-agent/background-work.ts";
-import { joinTexts, wakeMessage } from "../../core/run-agent/outbox.ts";
+import { heldText, wakeMessage } from "../../core/run-agent/outbox.ts";
 import { createRunner } from "../../core/run-agent/runner.ts";
 import {
   describeRunAgent,
@@ -58,7 +58,7 @@ export const runAgentPlugin: Plugin = {
     let handoffPending = false;
 
     const hold = () => {
-      host.publish(HELD_RESULTS_CHANNEL, { source: NAMESPACE, text: joinTexts(waking) });
+      host.publish(HELD_RESULTS_CHANNEL, { source: NAMESPACE, text: heldText(waking) });
     };
 
     const wake = () => {

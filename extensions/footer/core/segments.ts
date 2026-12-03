@@ -1,12 +1,12 @@
 import type { ContextSnapshot, Host, ModelInfo } from "../../../platform/pi-adapter/index.ts";
 import {
+  budgetLimit,
+  type ContextBudget,
   HINT_STATUS_PREFIX,
   type LimitLevel,
-  type Limits,
   limitLevel,
   MIRROR_STATUS_PREFIX,
-  mainLimit,
-  type SpendingTotals,
+  type SessionCost,
   sessionCacheHit,
 } from "../../../platform/shared/index.ts";
 
@@ -17,17 +17,17 @@ export type FooterState = {
   cycleKey: string;
   cwd: string;
   sessionName: string | undefined;
-  totals: SpendingTotals | undefined;
+  cost: SessionCost | undefined;
   cache: number | undefined;
-  limits: Limits | undefined;
+  budget: ContextBudget | undefined;
 };
 
 export const footerState = (
   host: Host,
   cwd: string,
   cycleKey: string,
-  totals: SpendingTotals | undefined,
-  limits: Limits | undefined,
+  cost: SessionCost | undefined,
+  budget: ContextBudget | undefined,
 ): FooterState => ({
   context: host.context(),
   model: host.model(),
@@ -35,9 +35,9 @@ export const footerState = (
   cycleKey,
   cwd,
   sessionName: host.sessionName(),
-  totals,
+  cost,
   cache: sessionCacheHit(host.mainRequestUsage()),
-  limits,
+  budget,
 });
 
 export const folderName = (path: string) => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
@@ -58,10 +58,12 @@ export const statusLines = (statuses: ReadonlyMap<string, string>): string[] =>
 export const hintTexts = (statuses: ReadonlyMap<string, string>): string[] =>
   statusTexts(statuses, (key) => key.startsWith(HINT_STATUS_PREFIX));
 
-export type ContextBase = { base: number; level?: LimitLevel };
+export type ContextBase = { base: number; label?: string; level?: LimitLevel };
 
-export const contextBase = ({ context, limits }: FooterState): ContextBase => {
-  const limit = limits && mainLimit(context.window, limits);
+export const contextBase = ({ context, budget }: FooterState): ContextBase => {
+  const limit = budget && budgetLimit(context.window, budget);
 
-  return limit ? { base: limit.request, level: limitLevel(context.tokens, limit) } : { base: context.window };
+  return limit
+    ? { base: limit.request, label: budget.label, level: limitLevel(context.tokens, limit) }
+    : { base: context.window };
 };

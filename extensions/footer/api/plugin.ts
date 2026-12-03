@@ -1,10 +1,10 @@
 import type { WidgetHandle } from "../../../platform/pi-adapter/index.ts";
 import {
-  LIMITS_CHANNEL,
+  CONTEXT_BUDGET_CHANNEL,
   type Plugin,
-  parseLimits,
-  parseTotals,
-  TOTALS_CHANNEL,
+  parseContextBudget,
+  parseSessionCost,
+  SESSION_COST_CHANNEL,
 } from "../../../platform/shared/index.ts";
 import { footerState } from "../core/segments.ts";
 import { watchChannel } from "../core/status.ts";
@@ -21,14 +21,14 @@ export const footerPlugin: Plugin<never, never, undefined> = {
       footer?.refresh();
     };
 
-    const totals = watchChannel(host, TOTALS_CHANNEL, parseTotals, refresh);
-    const limits = watchChannel(host, LIMITS_CHANNEL, parseLimits, refresh);
+    const cost = watchChannel(host, SESSION_COST_CHANNEL, parseSessionCost, refresh);
+    const budget = watchChannel(host, CONTEXT_BUDGET_CHANNEL, parseContextBudget, refresh);
 
     host.onSessionStart((info) => {
       const cycleKey = host.ui.keyText(CYCLE_BINDING);
 
       footer = host.ui.setFooter((width, theme, data) =>
-        renderFooter(theme, footerState(host, info.cwd, cycleKey, totals(), limits()), data, width),
+        renderFooter(theme, footerState(host, info.cwd, cycleKey, cost(), budget()), data, width),
       );
     });
 

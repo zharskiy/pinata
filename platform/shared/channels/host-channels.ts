@@ -1,13 +1,12 @@
 import type { UsageTotals } from "../../pi-adapter/index.ts";
 import { isFiniteNumber, isPlainObject } from "../guards.ts";
-import { type Limits, limitsSchema } from "../handoff/handoff-limit.ts";
-import { parseSettings } from "../plugin/settings-files.ts";
+import type { ContextBudget } from "../handoff/handoff-limit.ts";
 
 export const BUSY_CHANNEL = "pi:busy";
 
 export const BACKGROUND_WORK_CHANNEL = "pi:background-work";
 
-export const USAGE_CHANNEL = "spending:usage";
+export const USAGE_CHANNEL = "pi:usage";
 
 export const AWAITING_INPUT_CHANNEL = "pi:awaiting-input";
 
@@ -131,55 +130,67 @@ export const parseUsageReport = (data: unknown): UsageReport | undefined => {
   return { source: data.source, id: data.id, usage: data.usage };
 };
 
-export const TOTALS_CHANNEL = "spending:totals";
+export const SESSION_COST_CHANNEL = "pi:session-cost";
 
 type Spend = { cost: number; tokens: number };
 
-type SourceSpend = Spend & { source: string };
+type CostPart = Spend & { label: string };
 
-export type SpendingTotals = { main: Spend; sources: SourceSpend[]; subscription: boolean };
-
-const sumSpend = (spends: readonly Spend[]): Spend => ({
-  cost: spends.reduce((sum, spend) => sum + spend.cost, 0),
-  tokens: spends.reduce((sum, spend) => sum + spend.tokens, 0),
-});
-
-export const agentsSpend = (totals: SpendingTotals) => sumSpend(totals.sources);
-
-export const sessionSpend = (totals: SpendingTotals) => sumSpend([totals.main, ...totals.sources]);
+export type SessionCost = { total: Spend; parts: CostPart[]; subscription: boolean };
 
 const isSpend = (value: unknown): value is Spend =>
   isPlainObject(value) && isAmount(value.cost) && isAmount(value.tokens);
 
-const isSourceSpend = (value: unknown): value is SourceSpend =>
-  isPlainObject(value) && isLabel(value.source) && isSpend(value);
+const isCostPart = (value: unknown): value is CostPart =>
+  isPlainObject(value) && isLabel(value.label) && isSpend(value);
 
-export const parseTotals = (data: unknown): SpendingTotals | undefined => {
+export const parseSessionCost = (data: unknown): SessionCost | undefined => {
   if (
     !isPlainObject(data) ||
-    !isSpend(data.main) ||
-    !Array.isArray(data.sources) ||
+    !isSpend(data.total) ||
+    !Array.isArray(data.parts) ||
     typeof data.subscription !== "boolean"
   ) {
     return undefined;
   }
 
-  if (!data.sources.every(isSourceSpend)) {
+  if (!data.parts.every(isCostPart)) {
     return undefined;
   }
 
   return {
-    main: { cost: data.main.cost, tokens: data.main.tokens },
-    sources: data.sources.map(({ source, cost, tokens }) => ({ source, cost, tokens })),
+    total: { cost: data.total.cost, tokens: data.total.tokens },
+    parts: data.parts.map(({ label, cost, tokens }) => ({ label, cost, tokens })),
     subscription: data.subscription,
   };
 };
 
-export const LIMITS_CHANNEL = "session-limits:limits";
+export const CONTEXT_BUDGET_CHANNEL = "pi:context-budget";
 
-export const parseLimits = (data: unknown): Limits | undefined => {
-  const { patch, errors } = parseSettings(limitsSchema, data, LIMITS_CHANNEL);
-  const complete = Object.keys(limitsSchema).every((key) => key in patch);
+export const MAX_BUDGET_TOKENS = 100_000_000;
 
-  return errors.length === 0 && complete ? (patch as Limits) : undefined;
+const isBudgetMark = (value: unknown): value is ContextBudget["warn"] =>
+  isPlainObject(value) &&
+  isFiniteNumber(value.ratio) &&
+  value.ratio > 0 &&
+  value.ratio <= 1 &&
+  isFiniteNumber(value.tokens) &&
+  value.tokens > 0 &&
+  value.tokens <= MAX_BUDGET_TOKENS;
+
+export const parseContextBudget = (data: unknown): ContextBudget | undefined => {
+  if (
+    !isPlainObject(data) ||
+    !isLabel(data.label) ||
+    !isBudgetMark(data.warn) ||
+    !isBudgetMark(data.request)
+  ) {
+    return undefined;
+  }
+
+  return {
+    label: data.label,
+    warn: { ratio: data.warn.ratio, tokens: data.warn.tokens },
+    request: { ratio: data.request.ratio, tokens: data.request.tokens },
+  };
 };

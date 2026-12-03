@@ -4,6 +4,14 @@ import { isPlainObject } from "./guards.ts";
 
 export const RUN_MANIFEST = "manifest.json";
 
+export type RunCleanup = "removed" | "branch kept" | "kept";
+
+export type RunManifest = {
+  predecessorId: string | undefined;
+  successorId: string | undefined;
+  worktree: { cleanup?: RunCleanup } | undefined;
+};
+
 export const sessionStem = (file: string) => file.replace(/\.jsonl$/, "");
 
 export const runsDir = (stem: string) => join(stem, "agents");

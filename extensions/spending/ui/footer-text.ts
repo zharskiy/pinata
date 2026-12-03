@@ -1,16 +1,15 @@
-import { DOT, formatMoney, type SpendingTotals, sessionSpend } from "../../../platform/shared/index.ts";
+import { DOT, formatMoney, type SessionCost } from "../../../platform/shared/index.ts";
 
-export const footerText = (totals: SpendingTotals) => {
-  if (!totals.sources.some((entry) => entry.cost > 0)) {
+export const footerText = (cost: SessionCost) => {
+  if (cost.parts.length === 0) {
     return undefined;
   }
 
-  const suffix = totals.subscription ? " (sub)" : "";
+  const suffix = cost.subscription ? " (sub)" : "";
 
   const parts = [
-    `main ${formatMoney(totals.main.cost)}`,
-    ...totals.sources.map((entry) => `${entry.source} ${formatMoney(entry.cost)}`),
-    `total ${formatMoney(sessionSpend(totals).cost)}`,
+    ...cost.parts.map((part) => `${part.label} ${formatMoney(part.cost)}`),
+    `total ${formatMoney(cost.total.cost)}`,
   ];
 
   return `${parts.join(DOT)}${suffix}`;

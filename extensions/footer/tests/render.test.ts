@@ -3,7 +3,7 @@ import type { ThemeLike } from "../../../platform/pi-adapter/index.ts";
 import {
   HINT_STATUS_PREFIX,
   MIRROR_STATUS_PREFIX,
-  type SpendingTotals,
+  type SessionCost,
 } from "../../../platform/shared/index.ts";
 import { paintRecordingTheme, plainTheme } from "../../../test/framework/index.ts";
 import type { FooterState } from "../core/segments.ts";
@@ -11,15 +11,18 @@ import { renderFooter } from "../ui/render.ts";
 
 const model = { name: "test-model", reasoning: true };
 
-const plainTotals: SpendingTotals = {
-  main: { cost: 4.42, tokens: 162_400 },
-  sources: [],
+const plainTotals: SessionCost = {
+  total: { cost: 4.42, tokens: 162_400 },
+  parts: [],
   subscription: false,
 };
 
-const withAgents: SpendingTotals = {
-  main: { cost: 4, tokens: 150_000 },
-  sources: [{ source: "agents", cost: 0.42, tokens: 12_400 }],
+const withAgents: SessionCost = {
+  total: { cost: 4.42, tokens: 162_400 },
+  parts: [
+    { label: "main", cost: 4, tokens: 150_000 },
+    { label: "agents", cost: 0.42, tokens: 12_400 },
+  ],
   subscription: false,
 };
 
@@ -30,9 +33,9 @@ const state = (patch: Partial<FooterState> = {}): FooterState => ({
   cycleKey: "shift+tab",
   cwd: "/work/my-project",
   sessionName: undefined,
-  totals: plainTotals,
+  cost: plainTotals,
   cache: undefined,
-  limits: undefined,
+  budget: undefined,
   ...patch,
 });
 
@@ -59,7 +62,7 @@ const paint = (patch: Partial<FooterState> = {}, options: Options = {}) => {
   return recording;
 };
 
-const full = { sessionName: "refactor", cache: 73, totals: withAgents };
+const full = { sessionName: "refactor", cache: 73, cost: withAgents };
 
 const tokensOf = (painted: { token: string }[]) => new Set(painted.map(({ token }) => token));
 
@@ -137,10 +140,14 @@ describe("renderFooter colours", () => {
   });
 
   it("never colours the cost", () => {
-    const limits = { softRatio: 0.45, hardRatio: 0.6, softTokens: 125_000, hardTokens: 175_000 };
+    const budget = {
+      label: "working context",
+      warn: { ratio: 0.45, tokens: 125_000 },
+      request: { ratio: 0.6, tokens: 175_000 },
+    };
     const { painted } = paint({
-      totals: withAgents,
-      limits,
+      cost: withAgents,
+      budget,
       context: { tokens: 190_000, window: 272_000, percent: 70 },
     });
     const errors = painted.filter(({ token }) => token === "error").map(({ text }) => text);
@@ -188,7 +195,7 @@ describe("renderFooter text", () => {
   });
 
   it("uses a dot as the only separator", () => {
-    const lines = render({ ...full, totals: { ...withAgents, subscription: true } }, { branch: "main" });
+    const lines = render({ ...full, cost: { ...withAgents, subscription: true } }, { branch: "main" });
 
     lines.forEach((line) => {
       expect(line).not.toMatch(/[()•]|git:/);
@@ -196,14 +203,14 @@ describe("renderFooter text", () => {
   });
 
   it("splits the cost only when agents spent something", () => {
-    const alone = render({ totals: plainTotals })[2];
-    const split = render({ totals: withAgents })[2];
+    const alone = render({ cost: plainTotals })[2];
+    const split = render({ cost: withAgents })[2];
 
     expect(alone.match(/\$/g)).toHaveLength(1);
     expect(alone).not.toContain("total");
     expect(split).toMatch(/\$4\.00 main · \$0\.42 agents · \$4\.42 total/);
 
-    const { painted } = paint({ totals: withAgents });
+    const { painted } = paint({ cost: withAgents });
 
     expect(painted.filter(({ token, text }) => token === "text" && text.startsWith("$"))).toEqual([
       { token: "text", text: "$4.42" },
@@ -212,8 +219,8 @@ describe("renderFooter text", () => {
 
   it("marks a subscription and shortens it before dropping anything else on the line", () => {
     const totals = { ...plainTotals, subscription: true };
-    const { painted } = paint({ totals });
-    const line = (width: number) => lineAt(2, { totals, cache: 73 }, width);
+    const { painted } = paint({ cost: totals });
+    const line = (width: number) => lineAt(2, { cost: totals, cache: 73 }, width);
     const shortened = widths.filter(
       (width) => line(width).includes("on sub") && !line(width).includes("subscription"),
     );
@@ -225,7 +232,7 @@ describe("renderFooter text", () => {
   });
 
   it("hides the money until spending publishes", () => {
-    const line = render({ totals: undefined })[2];
+    const line = render({ cost: undefined })[2];
 
     expect(line).not.toContain("$");
     expect(line).not.toContain("tokens");
@@ -259,11 +266,11 @@ describe("renderFooter layout", () => {
 
   it("keeps the left side still when the figure grows", () => {
     const small = render(
-      { totals: { ...plainTotals, main: { cost: 9.99, tokens: 162_400 } } },
+      { cost: { ...plainTotals, total: { cost: 9.99, tokens: 162_400 } } },
       { width: 80 },
     )[2];
     const large = render(
-      { totals: { ...plainTotals, main: { cost: 10, tokens: 162_400 } } },
+      { cost: { ...plainTotals, total: { cost: 10, tokens: 162_400 } } },
       { width: 80 },
     )[2];
     const left = (line: string) => line.slice(0, line.indexOf("  "));
@@ -283,7 +290,7 @@ describe("renderFooter layout", () => {
   });
 
   it("drops segments monotonically and keeps the ones that never drop", () => {
-    const patch = { ...full, totals: { ...withAgents, subscription: true }, thinking: "high" };
+    const patch = { ...full, cost: { ...withAgents, subscription: true }, thinking: "high" };
     const line1 = ["refactor", "thinking", "on main"];
     const line2 = ["tokens", "subscription", "cache", "agents", "of 1M"];
     const keep1 = ["my-project", "test-model"];
@@ -320,7 +327,7 @@ describe("renderFooter layout", () => {
 
   it("drops the total label together with the split", () => {
     widths.forEach((width) => {
-      const line = lineAt(2, { totals: withAgents }, width);
+      const line = lineAt(2, { cost: withAgents }, width);
 
       expect(line.includes("total")).toBe(line.includes("agents"));
     });
@@ -406,11 +413,15 @@ describe("renderFooter while working", () => {
 });
 
 describe("renderFooter with handoff limits", () => {
-  const limits = { softRatio: 0.45, hardRatio: 0.6, softTokens: 125_000, hardTokens: 175_000 };
+  const budget = {
+    label: "working context",
+    warn: { ratio: 0.45, tokens: 125_000 },
+    request: { ratio: 0.6, tokens: 175_000 },
+  };
   const window = 272_000;
   const withLimits = (tokens: number): Partial<FooterState> => ({
     context: { tokens, window, percent: (tokens / window) * 100 },
-    limits,
+    budget,
   });
 
   it("measures the context against the handoff point", () => {

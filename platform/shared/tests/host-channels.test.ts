@@ -2,40 +2,21 @@ import { describe, expect, it } from "vitest";
 import { usageTotals } from "../../../test/framework/index.ts";
 import {
   AWAITING_INPUT_CHANNEL,
-  agentsSpend,
   BACKGROUND_WORK_CHANNEL,
   BUSY_CHANNEL,
+  CONTEXT_BUDGET_CHANNEL,
   HANDOFF_PENDING_CHANNEL,
   HELD_RESULTS_CHANNEL,
-  LIMITS_CHANNEL,
   parseAwaitingInput,
   parseBackgroundWork,
   parseBusySignal,
+  parseContextBudget,
   parseHandoffPending,
   parseHeldResults,
-  parseLimits,
-  parseTotals,
+  parseSessionCost,
   parseUsageReport,
-  sessionSpend,
   trackBusy,
 } from "../channels/host-channels.ts";
-
-describe("agentsSpend and sessionSpend", () => {
-  it("sum the sources, and the sources with main", () => {
-    const totals = {
-      main: { cost: 1, tokens: 100 },
-      sources: [
-        { source: "agents", cost: 0.5, tokens: 50 },
-        { source: "jobs", cost: 0.25, tokens: 25 },
-      ],
-      subscription: false,
-    };
-
-    expect(agentsSpend(totals)).toEqual({ cost: 0.75, tokens: 75 });
-    expect(sessionSpend(totals)).toEqual({ cost: 1.75, tokens: 175 });
-    expect(agentsSpend({ ...totals, sources: [] })).toEqual({ cost: 0, tokens: 0 });
-  });
-});
 
 describe("trackBusy", () => {
   it("keeps the busy sources and calls onQuiet only when a known source ends the last one", () => {
@@ -187,72 +168,80 @@ describe("parseUsageReport", () => {
   });
 });
 
-describe("parseTotals", () => {
-  it("accepts main and per-source cost and tokens", () => {
-    const totals = {
-      main: { cost: 1, tokens: 10 },
-      sources: [{ source: "agents", cost: 0.5, tokens: 5 }],
+describe("parseSessionCost", () => {
+  it("accepts a total and labelled parts", () => {
+    const cost = {
+      total: { cost: 1.5, tokens: 15 },
+      parts: [
+        { label: "main", cost: 1, tokens: 10 },
+        { label: "agents", cost: 0.5, tokens: 5 },
+      ],
       subscription: false,
     };
 
-    expect(parseTotals({ ...totals, extra: true })).toEqual(totals);
-    expect(parseTotals({ main: { cost: 0, tokens: 0 }, sources: [], subscription: true })).toEqual({
-      main: { cost: 0, tokens: 0 },
-      sources: [],
+    expect(parseSessionCost({ ...cost, extra: true })).toEqual(cost);
+    expect(parseSessionCost({ total: { cost: 0, tokens: 0 }, parts: [], subscription: true })).toEqual({
+      total: { cost: 0, tokens: 0 },
+      parts: [],
       subscription: true,
     });
   });
 
   it("ignores malformed payloads", () => {
-    expect(parseTotals(undefined)).toBeUndefined();
-    expect(parseTotals({ main: { cost: 1 }, sources: [], subscription: false })).toBeUndefined();
-    expect(parseTotals({ main: { cost: -1, tokens: 0 }, sources: [], subscription: false })).toBeUndefined();
-    expect(parseTotals({ main: { cost: 1, tokens: 0 }, subscription: false })).toBeUndefined();
+    expect(parseSessionCost(undefined)).toBeUndefined();
+    expect(parseSessionCost({ total: { cost: 1 }, parts: [], subscription: false })).toBeUndefined();
     expect(
-      parseTotals({
-        main: { cost: 1, tokens: 0 },
-        sources: [{ source: "", cost: 1, tokens: 0 }],
+      parseSessionCost({ total: { cost: -1, tokens: 0 }, parts: [], subscription: false }),
+    ).toBeUndefined();
+    expect(parseSessionCost({ total: { cost: 1, tokens: 0 }, subscription: false })).toBeUndefined();
+    expect(
+      parseSessionCost({
+        total: { cost: 1, tokens: 0 },
+        parts: [{ label: "", cost: 1, tokens: 0 }],
         subscription: false,
       }),
     ).toBeUndefined();
     expect(
-      parseTotals({ main: { cost: 1, tokens: 0 }, sources: [null], subscription: false }),
+      parseSessionCost({ total: { cost: 1, tokens: 0 }, parts: [null], subscription: false }),
     ).toBeUndefined();
   });
 
   it("requires a boolean subscription flag", () => {
-    const totals = { main: { cost: 1, tokens: 0 }, sources: [] };
+    const cost = { total: { cost: 1, tokens: 0 }, parts: [] };
 
-    expect(parseTotals(totals)).toBeUndefined();
-    expect(parseTotals({ ...totals, subscription: "yes" })).toBeUndefined();
-    expect(parseTotals({ ...totals, subscription: 1 })).toBeUndefined();
+    expect(parseSessionCost(cost)).toBeUndefined();
+    expect(parseSessionCost({ ...cost, subscription: "yes" })).toBeUndefined();
+    expect(parseSessionCost({ ...cost, subscription: 1 })).toBeUndefined();
   });
 });
 
-describe("parseLimits", () => {
-  const limits = { softRatio: 0.45, hardRatio: 0.6, softTokens: 125_000, hardTokens: 175_000 };
+describe("parseContextBudget", () => {
+  const budget = {
+    label: "working context",
+    warn: { ratio: 0.45, tokens: 125_000 },
+    request: { ratio: 0.6, tokens: 175_000 },
+  };
+  const request = (mark: object) => ({ ...budget, request: { ...budget.request, ...mark } });
 
-  it("names the channel session-limits:limits", () => {
-    expect(LIMITS_CHANNEL).toBe("session-limits:limits");
+  it("names the channel pi:context-budget", () => {
+    expect(CONTEXT_BUDGET_CHANNEL).toBe("pi:context-budget");
   });
 
-  it("accepts the defaults and ratios up to 1", () => {
-    expect(parseLimits({ ...limits, extra: true })).toEqual(limits);
-    expect(parseLimits({ ...limits, hardRatio: 1 })).toEqual({ ...limits, hardRatio: 1 });
+  it("accepts a labelled budget and ratios up to 1", () => {
+    expect(parseContextBudget({ ...budget, extra: true })).toEqual(budget);
+    expect(parseContextBudget(request({ ratio: 1 }))).toEqual(request({ ratio: 1 }));
+    expect(parseContextBudget(request({ tokens: 100_000_000 }))).toEqual(request({ tokens: 100_000_000 }));
   });
 
   it("ignores malformed payloads", () => {
-    expect(parseLimits(undefined)).toBeUndefined();
-    expect(parseLimits({ ...limits, softRatio: undefined })).toBeUndefined();
-    expect(parseLimits({ ...limits, softTokens: "125000" })).toBeUndefined();
-    expect(parseLimits({ ...limits, softRatio: 0 })).toBeUndefined();
-    expect(parseLimits({ ...limits, hardRatio: 1.1 })).toBeUndefined();
-    expect(parseLimits({ ...limits, hardTokens: -1 })).toBeUndefined();
-    expect(parseLimits({ ...limits, hardTokens: Number.NaN })).toBeUndefined();
-    expect(parseLimits({ ...limits, hardTokens: 100_000_001 })).toBeUndefined();
-    expect(parseLimits({ ...limits, hardTokens: 100_000_000 })).toEqual({
-      ...limits,
-      hardTokens: 100_000_000,
-    });
+    expect(parseContextBudget(undefined)).toBeUndefined();
+    expect(parseContextBudget({ ...budget, label: "" })).toBeUndefined();
+    expect(parseContextBudget({ ...budget, warn: undefined })).toBeUndefined();
+    expect(parseContextBudget({ ...budget, warn: { ratio: 0.45, tokens: "125000" } })).toBeUndefined();
+    expect(parseContextBudget(request({ ratio: 0 }))).toBeUndefined();
+    expect(parseContextBudget(request({ ratio: 1.1 }))).toBeUndefined();
+    expect(parseContextBudget(request({ tokens: -1 }))).toBeUndefined();
+    expect(parseContextBudget(request({ tokens: Number.NaN }))).toBeUndefined();
+    expect(parseContextBudget(request({ tokens: 100_000_001 }))).toBeUndefined();
   });
 });

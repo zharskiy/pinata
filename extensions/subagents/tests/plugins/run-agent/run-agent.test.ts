@@ -6,7 +6,7 @@ import { agentDefinitionsPlugin } from "../../../api/plugins/agent-definitions.t
 import { agentRegistryPlugin } from "../../../api/plugins/agent-registry.ts";
 import { agentStatusPlugin } from "../../../api/plugins/agent-status.ts";
 import { runAgentPlugin } from "../../../api/plugins/run-agent.ts";
-import { createOutbox, joinTexts } from "../../../core/run-agent/outbox.ts";
+import { createOutbox, heldText, joinTexts } from "../../../core/run-agent/outbox.ts";
 import type { Runner } from "../../../core/run-agent/runner.ts";
 import { createSemaphore } from "../../../core/run-agent/semaphore.ts";
 import type { RunAgentDetails, RunAgentParams } from "../../../core/run-agent/tools.ts";
@@ -748,6 +748,11 @@ describe("outbox", () => {
 
     expect(delivered).toEqual([["one"], ["two", "three"]]);
     expect(joinTexts(delivered[1])).toBe("two\n\n---\n\nthree");
+  });
+
+  it("holds no text, not a bare heading, when nothing is held", () => {
+    expect(heldText([])).toBe("");
+    expect(heldText(["one"]).endsWith("\n\none")).toBe(true);
   });
 });
 

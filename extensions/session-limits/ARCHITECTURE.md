@@ -26,7 +26,7 @@ Phases: `watching`, `queued`, `requested`, `waiting`, `switching`, `stuck`. `han
 - The notice below the editor only warns: phases in progress add no text, since the transcript already shows the request, and it does not count kept messages. Its threshold line is ui-kit's `handoffNotice`, which the subagents agent view also uses, so the two notices cannot drift.
 - Whether kept messages are drawn is decided by the mode of the last `onSessionStart`, so no live session is needed when a failed switch puts the messages back after shutdown. The closing `returned` rule is drawn whenever any kept message was drawn, images-only ones included, so the chat never claims they went on.
 - All state is in memory per extension instance. A window of 0 or unknown token usage, as after a compaction, turns the extension off for that moment.
-- Settings are read only at session start and published on `LIMITS_CHANNEL` then, so the footer can compute the same thresholds with `mainLimit`; both validate with `limitsSchema`. The payload is current because the settings watcher registers its reload before the plugins.
+- Settings are read only at session start and published then as a context budget of ratios and token caps, not absolute marks, so a consumer follows a model switch; every reader turns it into marks with the shared `budgetLimit`, the same one session-limits decides with. The payload is current because the settings watcher registers its reload before the plugins.
 
 ## Channels
 
@@ -35,7 +35,7 @@ Phases: `watching`, `queued`, `requested`, `waiting`, `switching`, `stuck`. `han
 | `pi:busy` | read | `{ source, busy }` from any extension. The automatic switch waits until all are idle; a switch with busy sources asks the user. |
 | `pi:handoff-pending` | published | True from the request through the switch, re-sent at every session start. |
 | `pi:held-results` | read | While pending is true, sources hold results that would start a run and publish everything they hold here; the switch appends them to the seed. |
-| `session-limits:limits` | published | The settings object, at session start. |
+| `pi:context-budget` | published | The settings as a labelled budget, at session start. |
 
 ## Depends on
 

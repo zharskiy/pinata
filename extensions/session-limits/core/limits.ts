@@ -7,6 +7,7 @@ import type {
 } from "../../../platform/pi-adapter/index.ts";
 import {
   BUSY_CHANNEL,
+  budgetLimit,
   errorText,
   HANDOFF_PENDING_CHANNEL,
   HANDOFF_REQUEST_TYPE,
@@ -19,9 +20,7 @@ import {
   handoffInstruction,
   handoffRetry,
   LIMIT_SEAM,
-  type Limits,
   limitLevel,
-  mainLimit,
   parseHeldResults,
   seamLabel,
   seedText,
@@ -43,7 +42,7 @@ import {
   type KeptRule,
   keptRuleFor,
 } from "./kept-entries.ts";
-import { NAMESPACE } from "./settings.ts";
+import { contextBudget, type Limits, NAMESPACE } from "./settings.ts";
 import {
   type ContextTokens,
   handoffInFlight,
@@ -116,7 +115,7 @@ export const watchLimits = ({ host, limits, segment, releaseDelayMs = 1_000 }: L
 
   const requestDetails = (): HandoffRequestDetails => {
     const tokens = state.context?.tokens ?? undefined;
-    const request = mainLimit(state.context?.window ?? 0, limits())?.request;
+    const request = budgetLimit(state.context?.window ?? 0, contextBudget(limits()))?.request;
 
     return state.handedOff
       ? { reason: "manual", command: `/${HANDOFF_COMMAND}` }
@@ -571,7 +570,7 @@ export const watchLimits = ({ host, limits, segment, releaseDelayMs = 1_000 }: L
 
     abandonStalledSwitch();
 
-    const level = limitLevel(context.tokens, mainLimit(context.window, limits()));
+    const level = limitLevel(context.tokens, budgetLimit(context.window, contextBudget(limits())));
 
     state = { ...state, context: level === "unknown" ? undefined : context };
 
