@@ -1,6 +1,6 @@
 import { type ChildProcess, type StdioOptions, spawn } from "node:child_process";
 import { constants } from "node:os";
-import { signalExitCode } from "../../helpers/index.ts";
+import { hasErrorCode, signalExitCode } from "../../helpers/index.ts";
 import { LauncherError } from "./errors.ts";
 
 interface InteractiveOptions {
@@ -36,7 +36,7 @@ const exitCode = (code: number | null, signal: NodeJS.Signals | null) => {
 };
 
 const launchError = (file: string, error: NodeJS.ErrnoException) =>
-  error.code === "ENOENT"
+  hasErrorCode(error, "ENOENT")
     ? new LauncherError(`${file}: command not found`, `install ${file} or add it to PATH`)
     : new LauncherError(`${file}: ${error.message}`);
 

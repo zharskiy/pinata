@@ -58,8 +58,11 @@ export const refuseBusy = async (deps: CliDeps) => {
   }
 };
 
+export const hasGitDir = async (packageDir: string) =>
+  (await lstatOrUndefined(join(packageDir, ".git"))) !== undefined;
+
 export const isCheckout = async (deps: CliDeps, packageDir: string) => {
-  if ((await lstatOrUndefined(join(packageDir, ".git"))) !== undefined) {
+  if (await hasGitDir(packageDir)) {
     return true;
   }
 

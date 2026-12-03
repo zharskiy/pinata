@@ -3,7 +3,7 @@ import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { clearLaunchMarkers } from "../../../common/session-prune/index.ts";
 import { hasErrorCode } from "../../../helpers/index.ts";
 import { discardContainer, listLauncherContainers } from "../../container/index.ts";
-import { type ContainerSummary, isSession, LABELS, roleOf } from "../../engine/index.ts";
+import { type ContainerSummary, isSession, LABELS } from "../../engine/index.ts";
 import { collectImages, removeBuildLeftovers } from "../../image/index.ts";
 import { type Launch, launchState, pruneLaunches, withLaunchLock } from "../../launches/index.ts";
 import {
@@ -17,7 +17,7 @@ import {
   stateLayout,
   writeJsonFile,
 } from "../../shared/index.ts";
-import { type Backend, reachableOrUndefined } from "./backend.ts";
+import { type Backend, reachableOrUndefined, repoSessions } from "./backend.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf, warnFailure, writeNotices } from "./deps.ts";
 import { stopIdleGround } from "./ground.ts";
 import { sweepRepoSessions } from "./host-sessions.ts";
@@ -81,8 +81,7 @@ const clearEngine = async (deps: CliDeps, repoHash: string, backend?: Backend) =
   }
 
   try {
-    const found = await backend.findContainers({ [LABELS.repoHash]: repoHash });
-    const containers = found.filter((container) => roleOf(container.labels) === "agent");
+    const containers = await repoSessions(backend, repoHash);
 
     await Promise.all(containers.map((container) => discardContainer(backend, container)));
 

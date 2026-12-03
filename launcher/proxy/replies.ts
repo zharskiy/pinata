@@ -1,4 +1,5 @@
 import { type ServerResponse, STATUS_CODES } from "node:http";
+import type { Duplex } from "node:stream";
 
 export const PROXY_AGENT = "pinata";
 
@@ -19,6 +20,10 @@ export const rawReply = (status: string, body: object, extra: RawHeader[] = []) 
     [["proxy-agent", PROXY_AGENT], ...extra, ["content-type", "application/json"]],
     JSON.stringify(body),
   );
+
+export const rawError = (client: Duplex, status: number, error: string) => {
+  client.end(rawReply(statusLine(status), { error }));
+};
 
 export const sendJson = (
   response: ServerResponse,

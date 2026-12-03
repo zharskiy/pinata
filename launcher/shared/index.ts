@@ -25,7 +25,7 @@ export {
 } from "./json-file.ts";
 export { bootTime, isLive, processMark, terminateProcess } from "./liveness.ts";
 export type { MavenHeader, MavenRepository, MavenServer, MavenSettings, XmlElement } from "./maven-xml.ts";
-export { escapeXml, parseMavenSettings, xmlLines } from "./maven-xml.ts";
+export { parseMavenSettings, xmlLines } from "./maven-xml.ts";
 export type { McpAuthEntry, McpLoginState } from "./mcp-auth-key.ts";
 export {
   isFreshMcpToken,

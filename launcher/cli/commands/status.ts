@@ -1,10 +1,10 @@
 import { isAbsolute } from "node:path";
 import { agentVolumeName, installServices, mountedVolumes } from "../../container/index.ts";
-import { type ContainerSummary, installIdOf, isSession, LABELS, roleOf } from "../../engine/index.ts";
+import { type ContainerSummary, installIdOf, LABELS, roleOf } from "../../engine/index.ts";
 import { recordedImage } from "../../image/index.ts";
 import { type Launch, liveLaunches } from "../../launches/index.ts";
 import { LauncherError, repoRecordOf, shortHash } from "../../shared/index.ts";
-import type { Backend } from "../core/backend.ts";
+import { type Backend, repoSessions } from "../core/backend.ts";
 import { type LaunchContext, openContext } from "../core/context.ts";
 import { type CliDeps, reachableBackend } from "../core/deps.ts";
 import { stepsOf, tilde } from "../core/steps.ts";
@@ -49,18 +49,15 @@ const serviceRows = (context: LaunchContext, found: ContainerSummary[]) => {
 };
 
 const containerRows = async (deps: CliDeps, backend: Backend, context: LaunchContext) => {
-  const found = await backend.findContainers({ [LABELS.repoHash]: context.repoHash });
-  const containers = found
-    .filter((container) => isSession(container.labels))
-    .map((container) =>
-      [
-        container.id,
-        container.state,
-        `launch ${container.labels[LABELS.launchId] ?? "unknown"}`,
-        `digest ${container.labels[LABELS.imageDigest] ?? "unknown"}`,
-        sessionsText(deps, container.labels[LABELS.sessionDir]),
-      ].join(", "),
-    );
+  const containers = (await repoSessions(backend, context.repoHash)).map((container) =>
+    [
+      container.id,
+      container.state,
+      `launch ${container.labels[LABELS.launchId] ?? "unknown"}`,
+      `digest ${container.labels[LABELS.imageDigest] ?? "unknown"}`,
+      sessionsText(deps, container.labels[LABELS.sessionDir]),
+    ].join(", "),
+  );
 
   return [
     ...serviceRows(context, await installServices(backend)),
