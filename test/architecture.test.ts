@@ -392,6 +392,18 @@ const biomeConfig = () =>
     }>;
   };
 
+const LINT_SUPPRESSION =
+  /biome-ignore\S*\s+lint(?:\/plugin(?:\/[\w-]+)?|\/style(?:\/noRestrictedImports)?)?(?![\w/])/;
+
+const lintSuppressions = (files: string[]) =>
+  files.flatMap((file) =>
+    readFileSync(file, "utf8")
+      .split("\n")
+      .map((line, index) => ({ line, at: index + 1 }))
+      .filter(({ line }) => LINT_SUPPRESSION.test(line))
+      .map(({ at }) => `${repoPathOf(file)}:${at}`),
+  );
+
 const LAUNCHER_SCHEMA = /^schema\/[^/]+\.json$/;
 const VM_KNOWLEDGE = /colima|(?<![a-z])lima/i;
 const VM_FOLDER = "vm";
@@ -739,6 +751,26 @@ describe("architecture", () => {
 
   it("keeps the cli node graph to exactly the documented edges", () => {
     expect(cliGraph()).toEqual(CLI_GRAPH);
+  });
+
+  it("never suppresses the import rules or the lint plugins", () => {
+    expect(lintSuppressions(allFiles().filter((file) => file !== import.meta.filename))).toEqual([]);
+  });
+
+  it("recognises a suppression that covers the import rules or a plugin, not one of another rule", () => {
+    const caught = [
+      "// biome-ignore lint: reason",
+      "// biome-ignore lint/plugin: reason",
+      "// biome-ignore lint/plugin/launcher-vm: reason",
+      "// biome-ignore-all lint/style: reason",
+      "/* biome-ignore-start lint/style/noRestrictedImports: reason */",
+    ];
+
+    expect(caught.filter((sample) => !LINT_SUPPRESSION.test(sample))).toEqual([]);
+    expect(LINT_SUPPRESSION.test("// biome-ignore lint/suspicious/noTemplateCurlyInString: reason")).toBe(
+      false,
+    );
+    expect(LINT_SUPPRESSION.test("// biome-ignore lint/style/useConst: reason")).toBe(false);
   });
 
   it("lints launcher imports with exactly the biome.json overrides LAUNCHER_GRAPH and CLI_GRAPH imply", () => {

@@ -17,6 +17,7 @@ Layers (enforced by biome and `test/architecture.test.ts`):
 - Extensions import each other only through `index.ts`.
 - `launcher/` (pinata's host side) imports only `node:*`, its own files and `common/<name>/index.ts`, never `platform/`; its folder graph is fixed by the architecture test.
 - Where launcher code goes is the Blocks table in [launcher/ARCHITECTURE.md](launcher/ARCHITECTURE.md#blocks): Colima stays in `launcher/vm/`, the Docker Engine API in `launcher/engine/`, extension file names in `launcher/config/write-back-table.ts`, the sandbox variables in `common/sandbox-contract/`.
+- A lint or test error at one of these boundaries means the code is in the wrong place: move it. Never suppress the rule or loosen `biome.json`, `test/lint/` or the test to get past it.
 
 Invariants no test checks:
 
