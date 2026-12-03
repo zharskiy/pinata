@@ -17,6 +17,7 @@ import { LABELS, networkName, relayName } from "../../engine/index.ts";
 import { GUEST_PATHS, LauncherError } from "../../shared/index.ts";
 import type { Vm } from "../../vm/index.ts";
 import { fakeUidOf, isFakeScript, runFakeScript } from "./fake-engine.ts";
+import { fileTempDir } from "./temp-dir.ts";
 
 interface FakeContainer {
   summary: ContainerSummary;
@@ -220,6 +221,13 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
   const imageLabels = new Map<string, Record<string, string>>();
   const imageCreated = new Map<string, number>();
   const imageRemovals: string[] = [];
+  let shellHome: string | undefined;
+
+  const shellEnv = (env: Record<string, string> = {}) => {
+    shellHome ??= fileTempDir("fake-shell-home");
+
+    return { HOME: shellHome, ...env };
+  };
 
   const removalOf = (id: string) => gone.has(id);
   const sequence = { next: 0 };
@@ -296,7 +304,7 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
       spec.command[0] === "sh" &&
       !isPiSessionExec(spec) &&
       !isRootExec(spec)
-      ? shellIn(options.guestAgentDir, spec, {}, io)
+      ? shellIn(options.guestAgentDir, spec, shellEnv(), io)
       : 0;
   };
 
@@ -309,7 +317,7 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
 
     return spec.command[0] === "cat"
       ? catIn(options.guestAgentDir, spec, io)
-      : shellIn(options.guestAgentDir, spec, containerSpec?.env ?? {}, io);
+      : shellIn(options.guestAgentDir, spec, shellEnv(containerSpec?.env), io);
   };
 
   const assertRunning = (id: string) => {
