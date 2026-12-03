@@ -12,14 +12,13 @@ import {
   type Engine,
   installIdOf,
   LABELS,
-  type MountSpec,
   roleOf,
   SERVICES_ALIAS,
 } from "../engine/index.ts";
 import { LauncherError, stableHash } from "../shared/index.ts";
 import { chownRoots, discard, discardContainer } from "./lifecycle.ts";
 import { configVolumeName, podName, serviceContainerName } from "./names.ts";
-import { HANDOVER_CAPABILITIES } from "./spec.ts";
+import { HANDOVER_CAPABILITIES, volume } from "./spec.ts";
 import { serviceVolumeNames } from "./volumes.ts";
 
 export interface ServicesInput {
@@ -62,13 +61,6 @@ const SERVICE_TMPFS = { mode: "1777" };
 
 const CHANGED_NOTICE =
   "pinata: the services in the config changed; they restart once every pi session has ended";
-
-const volume = (name: string, target: string): MountSpec => ({
-  source: name,
-  target,
-  readOnly: false,
-  kind: "volume",
-});
 
 const resolveService = async (
   input: ServicesInput,
