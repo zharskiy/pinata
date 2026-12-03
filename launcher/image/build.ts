@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { errorMessage } from "../../helpers/index.ts";
 import type { SandboxConfig } from "../config/index.ts";
-import { LauncherError, shortHash, stableHash } from "../shared/index.ts";
+import { isSafeVersion, LauncherError, shortHash, stableHash } from "../shared/index.ts";
 import { type BuildContextInput, buildInContext, type ContextBuild, imageAsset } from "./context.ts";
 import { sandboxDockerfile } from "./dockerfile.ts";
 import { caFiles, JDK_NET_PROPERTIES, jdkNetProperties, TRUST_SCRIPT } from "./trust.ts";
@@ -14,8 +14,6 @@ interface InputsSource {
   proxyCaPem?: string;
 }
 
-const VERSION_PATTERN = /^[0-9A-Za-z][0-9A-Za-z.+-]*$/;
-
 const PI_PACKAGE = "@earendil-works/pi-coding-agent";
 
 const TAG_PREFIX = "pinata-sandbox:";
@@ -23,7 +21,7 @@ const TAG_PREFIX = "pinata-sandbox:";
 const COPIED_ASSETS = [TRUST_SCRIPT, "entrypoint.sh", "bash-env.sh", "forwarder.mjs"];
 
 const checkedPiVersion = (version: string) => {
-  if (!VERSION_PATTERN.test(version)) {
+  if (!isSafeVersion(version)) {
     throw new LauncherError(`image: invalid pi version "${version}"`);
   }
 

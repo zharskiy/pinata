@@ -2,13 +2,13 @@ import { join } from "node:path";
 import { errorMessage, isPlainObject } from "../../helpers/index.ts";
 import {
   type CommandRunner,
+  isSafeVersion,
   launcherRoot,
   parseJsonObject,
   readJsonObject,
   stateLayout,
   writeJsonFile,
 } from "../shared/index.ts";
-import { SAFE_VERSION } from "./locate.ts";
 import type { HostPi, ProviderHosts } from "./types.ts";
 
 export interface ProviderHostsInput {
@@ -84,7 +84,7 @@ const runScript = async (
 };
 
 export const readProviderHosts = async (input: ProviderHostsInput): Promise<ProviderHostsResult> => {
-  const cache = SAFE_VERSION.test(input.pi.version)
+  const cache = isSafeVersion(input.pi.version)
     ? stateLayout(input.stateDir).providerHosts(input.pi.version)
     : undefined;
   const cached = await cachedTable(cache);
