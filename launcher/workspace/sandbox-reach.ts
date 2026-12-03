@@ -1,5 +1,12 @@
-import { join } from "node:path";
-import { hostAgentDir, isWithin, knownRepos, realOrResolved, repoRecordOf } from "../shared/index.ts";
+import { resolve } from "node:path";
+import {
+  hostAgentDir,
+  isWithin,
+  knownRepos,
+  realOrResolved,
+  realOrResolvedSync,
+  repoRecordOf,
+} from "../shared/index.ts";
 import { protectedRealPathGuard } from "./mounts.ts";
 import { checkRoot } from "./roots.ts";
 
@@ -8,21 +15,20 @@ interface SandboxReachContext {
   env: NodeJS.ProcessEnv;
   stateDir: string;
   workspaceRoot?: string;
+  mountedRoot?: string;
 }
 
-const sandboxedRoots = async (stateDir: string) => {
+const recordedRoots = async (stateDir: string) => {
   const records = await Promise.all((await knownRepos(stateDir)).map((hash) => repoRecordOf(stateDir, hash)));
 
-  const recorded = records.flatMap((record) =>
+  return records.flatMap((record) =>
     record === undefined
       ? []
       : [record.root, ...(record.workspaceRoot === undefined ? [] : [record.workspaceRoot])],
   );
-
-  return Promise.all(recorded.map(realOrResolved));
 };
 
-const mountedRoots = (context: SandboxReachContext) => {
+const configuredRoots = (context: SandboxReachContext) => {
   if (context.workspaceRoot === undefined) {
     return [];
   }
@@ -32,30 +38,47 @@ const mountedRoots = (context: SandboxReachContext) => {
   return verdict.ok ? [verdict.resolved] : [];
 };
 
-export const sandboxWriteRoots = async (context: SandboxReachContext) => [
-  ...new Set([...mountedRoots(context), ...(await sandboxedRoots(context.stateDir))]),
-];
+const launchRoots = (context: SandboxReachContext) =>
+  context.mountedRoot === undefined ? [] : [resolve(context.mountedRoot)];
 
-export const isSandboxWritable = async (paths: string[], context: SandboxReachContext) => {
-  const roots = await sandboxWriteRoots(context);
+const sessionsRoot = (context: SandboxReachContext) =>
+  resolve(hostAgentDir(context.home, context.env), "sessions");
 
-  return paths.some((path) => roots.some((root) => isWithin(path, root)));
+export const sandboxWriteRoots = async (context: SandboxReachContext) => {
+  const named = [
+    ...launchRoots(context),
+    ...configuredRoots(context),
+    ...(await recordedRoots(context.stateDir)),
+    sessionsRoot(context),
+  ];
+  const reals = await Promise.all(named.map(realOrResolved));
+
+  return [...new Set([...reals, ...named.map((root) => resolve(root))])];
 };
 
-const writeReason = (real: string, root: string) => {
-  if (isWithin(real, root)) {
-    return `it lies in ${root}, which a sandbox can write`;
-  }
+export const sandboxWriteRootOf = (path: string, roots: string[]) => {
+  const absolute = resolve(path);
+  const real = realOrResolvedSync(absolute);
 
-  return isWithin(root, real) ? `it holds ${root}, which a sandbox can write` : undefined;
+  return roots.find((root) => isWithin(absolute, root) || isWithin(real, root));
 };
 
 export const hostLinkGuard = async (context: SandboxReachContext, mountedRoot: string) => {
-  const sessions = await realOrResolved(join(hostAgentDir(context.home, context.env), "sessions"));
-  const roots = [...new Set([mountedRoot, sessions, ...(await sandboxWriteRoots(context))])];
+  const roots = await sandboxWriteRoots({ ...context, mountedRoot });
+  const realRoots = roots.filter((root) => realOrResolvedSync(root) === root);
   const protectedReason = protectedRealPathGuard(context);
-  const writable = (real: string) =>
-    roots.map((root) => writeReason(real, root)).find((reason) => reason !== undefined);
+
+  const writable = (real: string) => {
+    const within = sandboxWriteRootOf(real, realRoots);
+
+    if (within !== undefined) {
+      return `it lies in ${within}, which a sandbox can write`;
+    }
+
+    const held = realRoots.find((root) => isWithin(root, real));
+
+    return held === undefined ? undefined : `it holds ${held}, which a sandbox can write`;
+  };
 
   return { writable, link: (real: string) => protectedReason(real) ?? writable(real) };
 };

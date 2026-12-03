@@ -7,15 +7,9 @@ import {
   type Migrator,
   planImport,
 } from "../../../common/mcp-migrate/index.ts";
-import {
-  errorMessage,
-  isWithin,
-  readText,
-  realOrResolved,
-  realOrResolvedSync,
-  writeFileAtomic,
-} from "../../shared/index.ts";
-import { sandboxWriteRoots } from "../../workspace/index.ts";
+import { errorMessage } from "../../../helpers/index.ts";
+import { readText, realOrResolved, writeFileAtomic } from "../../shared/index.ts";
+import { sandboxWriteRootOf, sandboxWriteRoots } from "../../workspace/index.ts";
 import { type CliDeps, hostAgentDirOf } from "../core/deps.ts";
 import { sandboxReachOf } from "../core/host-pi.ts";
 import { type Steps, tilde } from "../core/steps.ts";
@@ -34,8 +28,7 @@ const outsideSandbox = (migrator: Migrator, roots: string[], steps: Steps): Migr
   ...migrator,
   files: (scope, places) =>
     migrator.files(scope, places).filter((file) => {
-      const paths = [file.path, realOrResolvedSync(file.path)];
-      const writable = roots.some((root) => paths.some((path) => isWithin(path, root)));
+      const writable = sandboxWriteRootOf(file.path, roots) !== undefined;
 
       if (writable) {
         steps.warn(

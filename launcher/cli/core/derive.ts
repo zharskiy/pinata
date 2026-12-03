@@ -9,8 +9,8 @@ import {
   readProviderHosts,
 } from "../../hostpi/index.ts";
 import type { TrustBundle } from "../../proxy/index.ts";
-import { ensureSalt, isWithin, realOrResolved, settleAll } from "../../shared/index.ts";
-import { sandboxWriteRoots } from "../../workspace/index.ts";
+import { ensureSalt, settleAll } from "../../shared/index.ts";
+import { sandboxWriteRootOf, sandboxWriteRoots } from "../../workspace/index.ts";
 import type { LaunchContext } from "./context.ts";
 import { type CliDeps, hostAgentDirOf } from "./deps.ts";
 import { sandboxReachOf } from "./host-pi.ts";
@@ -32,12 +32,10 @@ export interface PreparedHost {
 export const providerHostsOf = (deps: CliDeps, context: LaunchContext, pi: HostPi) =>
   readProviderHosts({ stateDir: context.stateDir, runner: deps.runner, pi });
 
-const writableMcpFile = async (deps: CliDeps, roots: string[], opted: string[]) => {
+const writableMcpFile = (deps: CliDeps, roots: string[], opted: string[]) => {
   const file = join(hostAgentDirOf(deps), "mcp.json");
-  const paths = [file, await realOrResolved(file)];
-  const writable = roots.some((root) => paths.some((path) => isWithin(path, root)));
 
-  return opted.length > 0 && writable
+  return opted.length > 0 && sandboxWriteRootOf(file, roots) !== undefined
     ? [
         `egress.hostMcp: ${tilde(deps, file)} lies in a folder a sandbox can write, so no MCP server on your Mac is routed; move the file out of it`,
       ]
@@ -47,12 +45,11 @@ const writableMcpFile = async (deps: CliDeps, roots: string[], opted: string[]) 
 const deriveFor = async (deps: CliDeps, context: LaunchContext, files: HostPiFiles, pi: HostPi) => {
   const { config } = context.effective;
   const salting = ensureSalt(context.stateDir);
-  const excludedRoots = [context.mountedRoot, ...(await sandboxWriteRoots(await sandboxReachOf(deps)))];
-  const refused = await writableMcpFile(
-    deps,
-    [...excludedRoots, join(hostAgentDirOf(deps), "sessions")],
-    config.egress.hostMcp,
-  );
+  const excludedRoots = await sandboxWriteRoots({
+    ...(await sandboxReachOf(deps)),
+    mountedRoot: context.mountedRoot,
+  });
+  const refused = writableMcpFile(deps, excludedRoots, config.egress.hostMcp);
   const [providers, salt, tools] = await settleAll([
     providerHostsOf(deps, context, pi),
     salting,

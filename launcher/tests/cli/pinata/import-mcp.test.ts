@@ -305,6 +305,21 @@ describe("pinata install's MCP import", () => {
       `\n! ${join(codexHome, "config.toml")} is in a folder a sandbox can write; its MCP servers were not imported\n`,
     );
   });
+
+  it("skips a CODEX_HOME in the host sessions dir, which a sandbox can write", async () => {
+    const pinata = await setUp();
+    const codexHome = join(pinata.harness.hostAgentDir, "sessions", "--repo--", "codex");
+
+    pinata.harness.deps.env.CODEX_HOME = codexHome;
+
+    await writeText(join(codexHome, "config.toml"), '[mcp_servers.docs]\ncommand = "docs"\n');
+
+    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await serversOf(pinata.mcpJson)).toEqual({ github: GITHUB, linear: LINEAR });
+    expect(pinata.harness.stdout()).toContain(
+      "\n! ~/.pi/agent/sessions/--repo--/codex/config.toml is in a folder a sandbox can write; its MCP servers were not imported\n",
+    );
+  });
 });
 
 describe("pinata install's import of a local legacy SSE server", () => {

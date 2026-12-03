@@ -160,6 +160,18 @@ describe("pi install and pi remove", () => {
     );
   });
 
+  it("gives the notice for a package source in the host sessions dir", async () => {
+    const harness = await createHarness({ backend: noBackend });
+    const ext = join(harness.hostAgentDir, "sessions", "--repo--", "ext");
+
+    await mkdir(ext, { recursive: true });
+
+    expect(await run(["install", ext], harness.deps)).toBe(0);
+    expect(harness.stderr()).toContain(
+      `pinata: ${ext} lies in the workspace root or a folder a sandbox has run in, which a sandbox can rewrite; pi on the host runs it as it is\n`,
+    );
+  });
+
   it("decides by the source path, not the folder pi was started in", async () => {
     const harness = await createHarness({ backend: noBackend });
     const ext = join(harness.deps.home, "tools", "ext");
