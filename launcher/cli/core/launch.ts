@@ -375,11 +375,7 @@ const prepareContainer = async (
   const { image, route } = parts;
   const { render } = parts.files;
 
-  await writeOnce(
-    deps,
-    context.stateDir,
-    render.notices.map((notice) => `pinata: ${notice}`),
-  );
+  await writeOnce(deps, context.stateDir, render.notices);
 
   cancelled.throwIfAborted();
 
@@ -418,11 +414,7 @@ const prepareContainer = async (
     spec.mounts,
   );
 
-  await writeOnce(
-    deps,
-    context.stateDir,
-    skillLinks.map((notice) => `pinata: ${notice}`),
-  );
+  await writeOnce(deps, context.stateDir, skillLinks);
 
   return { containerId: id, spec, image };
 };
@@ -837,11 +829,7 @@ export const launch = async (args: string[], deps: CliDeps) => {
   let shown: string | undefined;
 
   try {
-    await writeOnce(
-      deps,
-      context.stateDir,
-      (await maxFilesNotice(deps)).map((notice) => `pinata: ${notice}`),
-    );
+    await writeOnce(deps, context.stateDir, await maxFilesNotice(deps));
 
     return await withSandbox(
       deps,
