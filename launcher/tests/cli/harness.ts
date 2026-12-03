@@ -268,6 +268,8 @@ const writeScript = async (path: string, body: string) => {
   await chmod(path, 0o755);
 };
 
+const npmRoots = new Map<string, string>();
+
 interface NpmPiOptions {
   manifest?: unknown;
   reportedRoot?: string;
@@ -288,15 +290,27 @@ export const writeNpmPi = async (prefix: string, version: string, options: NpmPi
     ),
   );
 
+  const reportedRoot = options.reportedRoot ?? root;
+
   await writeScript(
     npm,
-    `case "$1 $2" in "root --global"|"root -g") echo '${options.reportedRoot ?? root}' ;; *) exit 1 ;; esac`,
+    `case "$1 $2" in "root --global"|"root -g") echo '${reportedRoot}' ;; *) exit 1 ;; esac`,
   );
+
+  npmRoots.set(npm, reportedRoot);
 
   return { bin: join(prefix, "bin"), npm, root, packageDir, entry };
 };
 
+const asksGlobalRoot = (args: string[]) => args[0] === "root" && (args[1] === "--global" || args[1] === "-g");
+
 const npmAnswer = (call: { file: string; args: string[] }): Partial<RunResult> => {
+  const root = npmRoots.get(call.file);
+
+  if (root !== undefined) {
+    return asksGlobalRoot(call.args) ? { stdout: `${root}\n` } : { code: 1 };
+  }
+
   try {
     return { stdout: execFileSync(call.file, call.args, { encoding: "utf8" }) };
   } catch {

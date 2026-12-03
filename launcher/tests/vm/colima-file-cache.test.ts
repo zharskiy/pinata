@@ -17,6 +17,7 @@ import {
   watchFileCache,
 } from "../../vm/file-cache.ts";
 import { createVm } from "../../vm/vm.ts";
+import { deferred } from "../support/deferred.ts";
 import { createFakeClock } from "../support/fake-clock.ts";
 import { argvOf, createFakeRunner, type FakeAnswer, type FakeCall } from "../support/fake-runner.ts";
 import { tempDir } from "../support/temp-dir.ts";
@@ -120,15 +121,6 @@ const discoveries = (calls: FakeCall[]) => calls.filter((call) => call.args[2] =
 
 const counted = (calls: FakeCall[]) =>
   calls.filter((call) => call.args[2] === "-p").map((call) => call.args[3]);
-
-const deferred = <T>() => {
-  const handle: { resolve: (value: T) => void } = { resolve: () => undefined };
-  const promise = new Promise<T>((done) => {
-    handle.resolve = done;
-  });
-
-  return { promise, resolve: (value: T) => handle.resolve(value) };
-};
 
 const manualTicker = () => {
   const queued: Array<{ ms: number; run: () => void; cancelled: boolean }> = [];
