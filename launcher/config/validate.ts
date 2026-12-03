@@ -1,4 +1,4 @@
-import { errorMessage, isPlainObject, isWithin } from "../../helpers/index.ts";
+import { errorMessage, isPlainObject, isWithin, parsedUrl } from "../../helpers/index.ts";
 import {
   GUEST_HOME,
   guestReservedOver,
@@ -155,7 +155,7 @@ const volumeName: Check = (value) =>
   VOLUME_NAME.test(value) ? undefined : "must be lowercase letters, digits, dot, dash or underscore";
 
 const httpsUrl: Check = (value) =>
-  URL.canParse(value) && new URL(value).protocol === "https:" ? undefined : "must be an https URL";
+  parsedUrl(value)?.protocol === "https:" ? undefined : "must be an https URL";
 
 const header: Check = (value) => (HEADER.test(value) ? undefined : "must be a header name");
 

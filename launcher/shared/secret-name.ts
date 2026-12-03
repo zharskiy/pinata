@@ -1,3 +1,4 @@
+import { parsedUrl } from "../../helpers/index.ts";
 import { looksLikeJwt } from "./placeholder.ts";
 
 const SECRET_NAME = /(TOKEN|SECRET|KEY|PASSWORD|PASSWD|PASSPHRASE|CREDENTIAL|JWT)/i;
@@ -11,7 +12,7 @@ export const isAuthLikeHeader = (name: string) => {
 };
 
 export const hasUrlUserinfo = (url: unknown) => {
-  const parts = typeof url === "string" && URL.canParse(url) ? new URL(url) : undefined;
+  const parts = parsedUrl(url);
 
   return parts !== undefined && (parts.username !== "" || parts.password !== "");
 };

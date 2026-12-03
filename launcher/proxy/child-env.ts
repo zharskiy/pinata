@@ -1,3 +1,5 @@
+import { parsedUrl } from "../../helpers/index.ts";
+
 type Env = Record<string, string | undefined>;
 
 const PASSED = [
@@ -24,13 +26,11 @@ const present = (entries: Array<[string, string | undefined]>) =>
   Object.fromEntries(entries.filter((entry): entry is [string, string] => entry[1] !== undefined));
 
 const withoutUserinfo = (text: string) => {
-  try {
-    const url = new URL(text);
+  const url = parsedUrl(text);
 
-    return `${url.protocol}//${url.host}${url.pathname === "/" ? "" : url.pathname}`;
-  } catch {
-    return undefined;
-  }
+  return url === undefined
+    ? undefined
+    : `${url.protocol}//${url.host}${url.pathname === "/" ? "" : url.pathname}`;
 };
 
 export const minimalEnv = (env: Env) => present(PASSED.map((name) => [name, env[name]]));

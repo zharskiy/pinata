@@ -1,4 +1,4 @@
-import { isPlainObject } from "../../helpers/index.ts";
+import { isPlainObject, parsedUrl } from "../../helpers/index.ts";
 import { HOST_MCP_TARGETS, type HostMcpRoute, hostMcpName } from "../shared/index.ts";
 import { isDisabledServer } from "./mcp-auth.ts";
 import type { JsonObject } from "./types.ts";
@@ -9,7 +9,7 @@ const notLocal = (name: string) =>
   `mcp ${name}: egress.hostMcp names it, but its url is not plain http on localhost, 127.0.0.1 or [::1], so egress.hostMcp does not apply to it`;
 
 const localUrl = (url: unknown) => {
-  const parsed = typeof url === "string" && URL.canParse(url) ? new URL(url) : undefined;
+  const parsed = parsedUrl(url);
 
   return parsed?.protocol === "http:" &&
     HOST_MCP_TARGETS.includes(parsed.hostname) &&

@@ -1,6 +1,6 @@
 import { readdir } from "node:fs/promises";
 import { join, posix } from "node:path";
-import { readTextOrUndefined } from "../../helpers/index.ts";
+import { parsedUrl, readTextOrUndefined } from "../../helpers/index.ts";
 import { readJsonObject } from "../shared/index.ts";
 import { sourceOfEntry, withSource } from "./package-source.ts";
 
@@ -120,7 +120,7 @@ const writtenHost = (repo: string, start: number) => {
   }
 
   if (GIT_PROTOCOL.test(repo)) {
-    return URL.canParse(repo) ? new URL(repo).hostname : "";
+    return parsedUrl(repo)?.hostname ?? "";
   }
 
   return repo.slice(0, start - 1);
