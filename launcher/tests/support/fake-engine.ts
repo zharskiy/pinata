@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import type { Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { isWithin } from "../../shared/index.ts";
+import { isWithin } from "../../../helpers/index.ts";
 
 interface FakeExecContext {
   command: string[];

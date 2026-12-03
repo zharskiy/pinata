@@ -6,7 +6,6 @@ import { pathToFileURL } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import {
   expandHome,
-  isWithin,
   launcherEntry,
   launcherPaths,
   launcherRoot,
@@ -130,15 +129,6 @@ describe("tildeForm", () => {
     expect(tildeForm("~/work/", "/Users/me")).toBe("~/work");
     expect(tildeForm("/Volumes/Code/", "/Users/me")).toBe("/Volumes/Code");
     expect(tildeForm("/Users/me", "/Users/me")).toBe("~");
-  });
-});
-
-describe("isWithin", () => {
-  it("accepts the parent itself and paths below it, nothing else", () => {
-    expect(isWithin("/work", "/work")).toBe(true);
-    expect(isWithin("/work/repo", "/work")).toBe(true);
-    expect(isWithin("/workshop", "/work")).toBe(false);
-    expect(isWithin("/", "/work")).toBe(false);
   });
 });
 
