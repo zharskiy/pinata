@@ -222,7 +222,7 @@ describe("engine status", () => {
   });
 
   const hungSocket = async () => {
-    const dir = await mkdtemp(join("/tmp", "psb-"));
+    const dir = await mkdtemp(join(tmpdir(), "psb-"));
     const socketPath = join(dir, "hung.sock");
     const server = createServer(() => undefined).listen(socketPath);
 
@@ -264,7 +264,7 @@ describe("engine status", () => {
   });
 
   const halfAnswer = async (close: boolean) => {
-    const dir = await mkdtemp(join("/tmp", "psb-"));
+    const dir = await mkdtemp(join(tmpdir(), "psb-"));
     const socketPath = join(dir, "half.sock");
     const server = createServer((connection) => {
       connection.once("data", () => {

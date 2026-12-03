@@ -26,6 +26,7 @@ export default defineConfig({
           ],
           exclude: [...configDefaults.exclude, "**/*.live.test.ts"],
           environment: "node",
+          setupFiles: ["test/framework/removal-guard-setup.ts"],
           env: {
             [RESULTS_ENV]: "",
             ...Object.fromEntries(SANDBOX_SETTING_NAMES.map((name) => [name, ""])),

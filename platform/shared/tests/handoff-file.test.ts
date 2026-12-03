@@ -31,9 +31,12 @@ describe("writeHandoffFile", () => {
     const path = target();
     const actual = await vi.importActual<typeof import("node:fs")>("node:fs");
 
-    vi.mocked(writeFileSync).mockImplementationOnce((file, data) => {
-      rmSync(dirname(String(file)), { recursive: true });
-      actual.writeFileSync(file, data);
+    vi.mocked(writeFileSync).mockImplementationOnce((file, data, options) => {
+      if (typeof file === "string") {
+        rmSync(dirname(path), { recursive: true });
+      }
+
+      actual.writeFileSync(file, data, options);
     });
 
     writeHandoffFile(path, "text\n");
