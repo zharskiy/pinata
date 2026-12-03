@@ -1,6 +1,5 @@
-import { statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { isWithin } from "../../helpers/index.ts";
+import { isDirectorySync, isWithin } from "../../helpers/index.ts";
 import { expandHome, LauncherError, launcherPaths, printable, realOrResolvedSync } from "../shared/index.ts";
 import { VM_SHARE_RULES } from "../vm/index.ts";
 import { protectedPaths } from "./mounts.ts";
@@ -126,13 +125,13 @@ const refusalOf = (root: string, problem: RootProblem) => pathRefusal(ROOT_KEY, 
 
 export const rootRefusal = (root: string, problem: RootProblem) => refusalOf(root, problem).message;
 
-const isFolder = (path: string) => statSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
-
 export const checkRoot = (root: string, context: RootGuardContext): RootVerdict => {
   const resolved = realOrResolvedSync(lexicalRoot(root, context.home));
   const problem = shareProblem(resolved, context);
 
-  return problem === undefined ? { ok: true, resolved, exists: isFolder(resolved) } : { ok: false, problem };
+  return problem === undefined
+    ? { ok: true, resolved, exists: isDirectorySync(resolved) }
+    : { ok: false, problem };
 };
 
 const shareableRoot = (root: string, context: RootGuardContext) => {
@@ -177,7 +176,7 @@ const missingRoot = (root: string) =>
   );
 
 const assertProjectInsideRoot = (workspace: Workspace, root: string, resolved: string) => {
-  if (!isFolder(resolved)) {
+  if (!isDirectorySync(resolved)) {
     throw missingRoot(root);
   }
 
