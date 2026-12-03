@@ -1,3 +1,4 @@
+import { splitGraphemes } from "../../../../helpers/index.ts";
 import { PAD, type ThemeLike, type ThemeToken } from "../../../../platform/pi-adapter/index.ts";
 import { DOT } from "../../../../platform/shared/index.ts";
 import { plainReceipt, type ReceiptKind, type ReceiptSegment } from "../../core/components/receipt.ts";
@@ -63,10 +64,8 @@ export const alignRight = (
     ? undefined
     : padEndCols(theme, left, cols - theme.width(right)) + right;
 
-const graphemes = new Intl.Segmenter();
-
 export const wrapCols = (theme: ThemeLike, line: string, cols: number): string[] =>
-  Array.from(graphemes.segment(line), ({ segment }) => segment).reduce<{ lines: string[]; used: number }>(
+  splitGraphemes(line).reduce<{ lines: string[]; used: number }>(
     (acc, grapheme) => {
       const width = theme.width(grapheme);
 

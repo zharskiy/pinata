@@ -1,3 +1,4 @@
+import { splitGraphemes } from "../../../helpers/index.ts";
 export type Span = { text: string; changed: boolean };
 
 type Token = { kind: "word" | "space" | "other"; text: string };
@@ -8,8 +9,6 @@ const MOSTLY_CHANGED = 0.5;
 
 const MAX_TOKENS = 400;
 
-const graphemes = new Intl.Segmenter();
-
 const kindOf = (grapheme: string): Token["kind"] => {
   if (/^[\p{L}\p{N}_]/u.test(grapheme)) {
     return "word";
@@ -19,8 +18,8 @@ const kindOf = (grapheme: string): Token["kind"] => {
 };
 
 const tokens = (text: string) =>
-  [...graphemes.segment(text)]
-    .reduce<Token[]>((all, { segment }) => {
+  splitGraphemes(text)
+    .reduce<Token[]>((all, segment) => {
       const kind = kindOf(segment);
       const last = all[all.length - 1];
 
