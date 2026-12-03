@@ -11,7 +11,7 @@ import { run, runPinata } from "../../cli/index.ts";
 import { withSandbox } from "../../cli/launch.ts";
 import { beginLaunch, finishLaunch } from "../../cli/launches.ts";
 import { withPrepareLock } from "../../cli/prepare.ts";
-import { liveLaunches, registerLaunch } from "../../grants/index.ts";
+import { liveLaunches, registerLaunch } from "../../launches/index.ts";
 import { processMark, sha256Hex, stateLayout } from "../../shared/index.ts";
 import type { HostSessions } from "../../workspace/index.ts";
 import { FAKE_NETWORK } from "../support/fake-backend.ts";

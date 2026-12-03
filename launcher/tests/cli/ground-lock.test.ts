@@ -10,7 +10,7 @@ import {
   withGroundLock,
 } from "../../cli/ground.ts";
 import { run, runPinata } from "../../cli/index.ts";
-import { newLaunchId, registerLaunch } from "../../grants/index.ts";
+import { newLaunchId, registerLaunch } from "../../launches/index.ts";
 import { processMark, stateLayout } from "../../shared/index.ts";
 import { createFakeBackend, FAKE_NETWORK, FAKE_RELAY } from "../support/fake-backend.ts";
 import { tempDir } from "../support/temp-dir.ts";

@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { type ExecIo, type ExecSpec, LABELS, type Vm, type VmFileCache } from "../../backend/index.ts";
 import { runPinata } from "../../cli/index.ts";
 import { testedPiVersion } from "../../cli/versions.ts";
-import { registerLaunch } from "../../grants/index.ts";
+import { registerLaunch } from "../../launches/index.ts";
 import type { DenialRecord } from "../../proxy/index.ts";
 import { GUEST_PATHS, processMark, sha256Hex } from "../../shared/index.ts";
 import { stdinOf } from "../support/fake-backend.ts";

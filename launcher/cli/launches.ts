@@ -1,6 +1,6 @@
 import type { Backend } from "../backend/index.ts";
 import { removeLaunchContainer } from "../container/index.ts";
-import { endLaunch, type Launch, newLaunchId, othersLive, registerLaunch } from "../grants/index.ts";
+import { endLaunch, type Launch, newLaunchId, othersLive, registerLaunch } from "../launches/index.ts";
 import { errorMessage, processMark, writeRepoRecord } from "../shared/index.ts";
 import type { HostSessions } from "../workspace/index.ts";
 import type { LaunchContext } from "./context.ts";

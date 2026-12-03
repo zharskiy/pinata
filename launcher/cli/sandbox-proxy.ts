@@ -1,5 +1,5 @@
 import { authorityOf, egressAllowList, parentProxyOf, parseHostEntry } from "../config/index.ts";
-import type { Launch } from "../grants/index.ts";
+import type { Launch } from "../launches/index.ts";
 import {
   type DenialRecord,
   envSecretsFor,

@@ -8,7 +8,7 @@ import { Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { createColimaBackend, installIdOf, isSession, LABELS } from "../../../backend/index.ts";
-import { endLaunch, newLaunchId, registerLaunch } from "../../../grants/index.ts";
+import { endLaunch, newLaunchId, registerLaunch } from "../../../launches/index.ts";
 import { stopProxy } from "../../../proxy/index.ts";
 import { createProcessRunner, processMark, stateLayout } from "../../../shared/index.ts";
 import { writeManagedPi } from "../../cli/harness.ts";

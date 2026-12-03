@@ -3,8 +3,8 @@ import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { clearLaunchMarkers } from "../../common/session-prune/index.ts";
 import { type Backend, type ContainerSummary, isSession, LABELS, roleOf } from "../backend/index.ts";
 import { discardContainer, listLauncherContainers } from "../container/index.ts";
-import { type Launch, launchState, pruneLaunches, withLaunchLock } from "../grants/index.ts";
 import { collectImages, removeBuildLeftovers } from "../image/index.ts";
+import { type Launch, launchState, pruneLaunches, withLaunchLock } from "../launches/index.ts";
 import {
   errorMessage,
   forgetRepo,

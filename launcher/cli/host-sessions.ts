@@ -1,5 +1,5 @@
 import { type Backend, isSession, LABELS } from "../backend/index.ts";
-import { othersLive } from "../grants/index.ts";
+import { othersLive } from "../launches/index.ts";
 import { prepareHostSessions, probeHostSessions, sweepHostSessions } from "../provision/index.ts";
 import { errorMessage, LauncherError } from "../shared/index.ts";
 import {

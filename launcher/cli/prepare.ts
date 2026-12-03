@@ -1,5 +1,5 @@
 import type { Backend } from "../backend/index.ts";
-import { othersLive } from "../grants/index.ts";
+import { othersLive } from "../launches/index.ts";
 import {
   LauncherError,
   printable,

@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { LABELS } from "../../backend/index.ts";
 import { runPinata } from "../../cli/index.ts";
-import { newLaunchId, registerLaunch } from "../../grants/index.ts";
+import { newLaunchId, registerLaunch } from "../../launches/index.ts";
 import { proxyToken } from "../../proxy/index.ts";
 import { processMark, sha256Hex, stateLayout } from "../../shared/index.ts";
 import { createFakeBackend, createHarness, sweepNow } from "./harness.ts";

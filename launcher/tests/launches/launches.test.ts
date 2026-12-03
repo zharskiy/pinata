@@ -8,7 +8,7 @@ import {
   newLaunchId,
   othersLive,
   registerLaunch,
-} from "../../grants/index.ts";
+} from "../../launches/index.ts";
 import { bootTime, processMark, stateLayout } from "../../shared/index.ts";
 import { tempDir } from "../support/temp-dir.ts";
 

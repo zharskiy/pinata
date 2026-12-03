@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { installIdOf, LABELS } from "../../backend/index.ts";
 import { run, runPinata } from "../../cli/index.ts";
 import { agentVolumeName, volumePlan } from "../../container/index.ts";
-import { registerLaunch } from "../../grants/index.ts";
+import { registerLaunch } from "../../launches/index.ts";
 import {
   launcherRoot,
   processMark,

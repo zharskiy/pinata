@@ -6,7 +6,7 @@ import { createColimaVm } from "../../backend/colima/vm.ts";
 import { type Backend, LABELS, type Vm } from "../../backend/index.ts";
 import { shareDrift } from "../../backend/vm-decision.ts";
 import { run, runPinata } from "../../cli/index.ts";
-import { registerLaunch } from "../../grants/index.ts";
+import { registerLaunch } from "../../launches/index.ts";
 import { processMark, sha256Hex } from "../../shared/index.ts";
 import {
   createHarness,

@@ -1,4 +1,4 @@
-import { liveLaunches, withLaunchLock } from "../grants/index.ts";
+import { liveLaunches, withLaunchLock } from "../launches/index.ts";
 
 export interface IdleWatchOptions {
   stateDir: string;

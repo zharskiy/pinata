@@ -12,9 +12,9 @@ import {
   startLaunchContainer,
   volumeSeeds,
 } from "../container/index.ts";
-import type { Launch } from "../grants/index.ts";
 import { type HostPi, readHostPiFiles } from "../hostpi/index.ts";
 import { ensureSandboxImage, type SandboxImage } from "../image/index.ts";
+import type { Launch } from "../launches/index.ts";
 import {
   installPackages,
   isPiOffline,

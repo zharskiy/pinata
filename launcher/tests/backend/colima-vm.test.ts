@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { createColimaVm } from "../../backend/colima/vm.ts";
 import { LABELS } from "../../backend/index.ts";
 import { run, runPinata } from "../../cli/index.ts";
-import { registerLaunch } from "../../grants/index.ts";
+import { registerLaunch } from "../../launches/index.ts";
 import { processMark, sha256Hex, stateLayout, withDirectoryLock } from "../../shared/index.ts";
 import { createHarness, sweepNow, writeColimaMounts, writeLimaMounts } from "../cli/harness.ts";
 import { createFakeBackend } from "../support/fake-backend.ts";

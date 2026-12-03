@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { VmInspect } from "../../backend/index.ts";
 import { type DetectDeps, detectHost } from "../../cli/setup/detect.ts";
-import { registerLaunch } from "../../grants/index.ts";
+import { registerLaunch } from "../../launches/index.ts";
 import { processMark } from "../../shared/index.ts";
 import { createFakeBackend } from "../support/fake-backend.ts";
 import { tempDir } from "../support/temp-dir.ts";

@@ -9,7 +9,7 @@ import { onClosedOutput } from "../../cli/deps.ts";
 import { CLEANUP_WAITING, GROUND_WAITING, withGroundLock } from "../../cli/ground.ts";
 import { run, runPinata } from "../../cli/index.ts";
 import { hostPathNotices, projectSkillLinkNotices } from "../../cli/launch-notices.ts";
-import { liveLaunches } from "../../grants/index.ts";
+import { liveLaunches } from "../../launches/index.ts";
 import { LauncherError } from "../../shared/index.ts";
 import { hostSessionsDir } from "../../workspace/index.ts";
 import { tempDir } from "../support/temp-dir.ts";

@@ -11,7 +11,7 @@ import type { CliDeps } from "../../cli/index.ts";
 import { piLauncherOf, shimScript } from "../../cli/pinata/shim.ts";
 import { sweepOrphans } from "../../cli/sweep.ts";
 import { testedPiVersion } from "../../cli/versions.ts";
-import { newLaunchId, registerLaunch } from "../../grants/index.ts";
+import { newLaunchId, registerLaunch } from "../../launches/index.ts";
 import type { DenialRecord, ProxyInput, ProxyRecord } from "../../proxy/index.ts";
 import {
   LauncherError,

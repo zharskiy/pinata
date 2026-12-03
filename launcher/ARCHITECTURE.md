@@ -29,7 +29,7 @@ Users read [README.md](README.md); keys are in [CONFIGURATION.md](CONFIGURATION.
 | `backend/` | the only code that talks to Colima and the engine |
 | `hostpi/` | pure derivation of host pi files and host tools into placeholders and rules |
 | `provision/` | the render dir, the volume sync, write-back, package pinning and install |
-| `grants/`, `shared/` | grants and the launch registry; leaf helpers every folder uses |
+| `grants/`, `launches/`, `shared/` | grants; the launch registry; leaf helpers every folder uses |
 
 ## Non-obvious files
 
@@ -45,7 +45,6 @@ Users read [README.md](README.md); keys are in [CONFIGURATION.md](CONFIGURATION.
 | `backend/vm-decision.ts` | the one VM decision shared by a launch and `pinata init` |
 | `backend/install.ts` | the install id and the install's network, relay and services names |
 | `workspace/sandbox-reach.ts` | `sandboxWriteRoots` and `hostLinkGuard` |
-| `grants/launches.ts` | the launch registry, not grants |
 | `hostpi/provider-hosts.mjs` | runs against the host pi's own packages; nothing imports it |
 | `proxy/sign-in.ts` | the proxy's host MCP sign-in, and `signalGroup`, which the update check uses too |
 | `shared/pi-env.ts` | pi variables pinata sets, refused in `env.allow` and `env.set` |
