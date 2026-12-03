@@ -1,5 +1,16 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { useTempDirs } from "../../../test/framework/index.ts";
@@ -66,6 +77,21 @@ describe("writeProjectFile", () => {
     writeFileSync(join(cwd, ".pi"), "");
 
     expect(() => writeProjectFile(cwd, "mcp.json", "{}\n")).toThrow(/EEXIST/);
+  });
+
+  it("fails on a link whose target folder is missing and leaves the link in place", () => {
+    const cwd = temp.make("pi-project-dir-");
+    const link = join(cwd, ".pi", "mcp.json");
+    const target = join(temp.make("pi-outside-"), "missing", "mcp.json");
+
+    mkdirSync(join(cwd, ".pi"));
+
+    symlinkSync(target, link);
+
+    expect(() => writeProjectFile(cwd, "mcp.json", "{}\n")).toThrow(/ENOENT/);
+    expect(lstatSync(link).isSymbolicLink()).toBe(true);
+    expect(readlinkSync(link)).toBe(target);
+    expect(readdirSync(join(cwd, ".pi"))).toEqual(["mcp.json"]);
   });
 
   it("keeps a fresh .pi out of git status", () => {

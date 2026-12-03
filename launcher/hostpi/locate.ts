@@ -1,6 +1,6 @@
 import { basename, delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 import { isPlainObject, isWithin, readTextOrUndefined } from "../../helpers/index.ts";
-import { type CommandRunner, readJsonObject, realOrResolved } from "../shared/index.ts";
+import { type CommandRunner, isSafeVersion, readJsonObject, realOrResolved } from "../shared/index.ts";
 import { findOnPath, isExecutable } from "./path-search.ts";
 import type { HostPi } from "./types.ts";
 
@@ -28,8 +28,6 @@ const MANAGED_LAYOUT = "releases-v1";
 
 const NPM_TIMEOUT_MS = 10_000;
 
-export const SAFE_VERSION = /^[0-9A-Za-z][0-9A-Za-z.+-]*$/;
-
 const binOf = (manifest: PiManifest) => {
   if (typeof manifest.bin === "string") {
     return manifest.bin;
@@ -44,7 +42,7 @@ const piPackageAt = async (packageDir: string) => {
   const manifest: PiManifest = (await readJsonObject(join(packageDir, "package.json"))) ?? {};
   const bin = binOf(manifest);
 
-  if (typeof manifest.version !== "string" || !SAFE_VERSION.test(manifest.version) || bin === undefined) {
+  if (typeof manifest.version !== "string" || !isSafeVersion(manifest.version) || bin === undefined) {
     return undefined;
   }
 
@@ -65,7 +63,7 @@ const currentRelease = async (installDir: string) => {
   const text = (await readTextOrUndefined(join(installDir, "current-version"))) ?? "";
   const release = text.trim();
 
-  return SAFE_VERSION.test(release) ? release : undefined;
+  return isSafeVersion(release) ? release : undefined;
 };
 
 export const locateManagedPi = async (agentDir: string): Promise<HostPi | undefined> => {

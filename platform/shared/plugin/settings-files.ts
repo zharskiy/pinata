@@ -1,7 +1,7 @@
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { errorMessage, isFiniteNumber, isPlainObject, isStringArray } from "../../../helpers/index.ts";
-import { projectPath, writeProjectFile, writeThroughLink } from "../project-dir.ts";
+import { projectPath, writeProjectFile } from "../project-dir.ts";
 
 type NumberRule = { type: "number"; min: number; max: number; minExclusive?: boolean; integer?: true };
 
@@ -141,7 +141,7 @@ export const writeSettingsFile = (
 
   mkdirSync(dirname(path), { recursive: true });
 
-  writeThroughLink(path, text);
+  writeFileSync(path, text);
 
   return path;
 };
