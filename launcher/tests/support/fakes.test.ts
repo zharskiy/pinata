@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { describe, expect, it } from "vitest";
 import { LauncherError } from "../../shared/index.ts";
+import { containerSpec } from "./container-spec.ts";
 import { createFakeBackend } from "./fake-backend.ts";
 import { createFakeRunner } from "./fake-runner.ts";
 import { tempDir } from "./temp-dir.ts";
@@ -59,21 +60,13 @@ describe("createFakeBackend exec", () => {
     const marker = join(root, "ran");
     const out = new PassThrough();
     const fake = createFakeBackend({ guestAgentDir: join(root, "agent") });
-    const { id } = await fake.backend.createContainer({
-      name: "pinata-test-0000000000000001",
-      image: "sha256:image",
-      labels: {},
-      mounts: [{ kind: "bind", source: root, target: root, readOnly: false }],
-      network: { kind: "none" },
-      env: {},
-      workdir: root,
-      readOnlyRoot: true,
-      tmpfs: [],
-      init: true,
-      resources: { pids: 4096 },
-      capabilities: ["CHOWN"],
-      autoRemove: true,
-    });
+    const { id } = await fake.backend.createContainer(
+      containerSpec({
+        name: "pinata-test-0000000000000001",
+        mounts: [{ kind: "bind", source: root, target: root, readOnly: false }],
+        workdir: root,
+      }),
+    );
 
     await fake.backend.startContainer(id);
 

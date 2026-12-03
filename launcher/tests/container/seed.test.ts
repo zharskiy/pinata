@@ -15,7 +15,8 @@ import {
   type VolumeSeed,
   volumeSeeds,
 } from "../../container/seed.ts";
-import type { ContainerSpec, ExecSpec } from "../../engine/index.ts";
+import type { ExecSpec } from "../../engine/index.ts";
+import { containerSpec } from "../support/container-spec.ts";
 import { createFakeBackend, type FakeExec, stdinOf } from "../support/fake-backend.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
 import { tempDir } from "../support/temp-dir.ts";
@@ -32,21 +33,12 @@ interface Scenario {
   onExtract?: () => void;
 }
 
-const CONTAINER_SPEC: ContainerSpec = {
+const CONTAINER_SPEC = containerSpec({
   name: "pinata-seed-test",
   image: "sha256:image-one",
-  labels: {},
-  mounts: [],
-  network: { kind: "none" },
-  env: {},
-  workdir: "/",
-  readOnlyRoot: true,
-  tmpfs: [],
-  init: true,
-  resources: { pids: 4096 },
   capabilities: [],
   autoRemove: false,
-};
+});
 
 const isCommand = (spec: ExecSpec, program: string) => spec.command[0] === program;
 
