@@ -232,6 +232,8 @@ const awaitReady = async (
   return awaitReady(input, id, service, deadline);
 };
 
+const readyDeadline = (service: ResolvedService) => Date.now() + (service.ready?.timeoutSeconds ?? 0) * 1000;
+
 const startService = async (input: ServicesInput, service: ResolvedService, pod: string) => {
   input.signal?.throwIfAborted();
 
@@ -243,9 +245,7 @@ const startService = async (input: ServicesInput, service: ResolvedService, pod:
 
   await input.backend.startContainer(id);
 
-  const deadline = Date.now() + (service.ready?.timeoutSeconds ?? 0) * 1000;
-
-  await awaitReady(input, id, service, deadline);
+  await awaitReady(input, id, service, readyDeadline(service));
 };
 
 const ofRole = (containers: ContainerSummary[], role: string) =>
@@ -291,7 +291,7 @@ const refreshServices = async (
     const current = existing.find((container) => container.labels[LABELS.serviceName] === service.name);
 
     if (current?.state === "running") {
-      return awaitReady(input, current.id, service, Date.now() + (service.ready?.timeoutSeconds ?? 0) * 1000);
+      return awaitReady(input, current.id, service, readyDeadline(service));
     }
 
     if (current !== undefined) {
