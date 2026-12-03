@@ -1,4 +1,5 @@
 import { connect, type Socket } from "node:net";
+import { connectedWithin } from "../../helpers/index.ts";
 import { normalizeHost, parentProxyOf } from "../config/index.ts";
 
 export interface ParentRoute {
@@ -111,36 +112,13 @@ const readHead = (socket: Socket, timeoutMs: number) =>
     socket.once("close", onClose);
   });
 
-const connectTo = (host: string, port: number, timeoutMs: number) =>
-  new Promise<Socket>((resolve, reject) => {
-    const socket = connect({ host, port });
-
-    const timer = setTimeout(() => {
-      socket.destroy();
-
-      reject(new Error("the parent proxy did not accept the connection in time"));
-    }, timeoutMs);
-
-    const onError = (error: Error) => {
-      clearTimeout(timer);
-
-      reject(error);
-    };
-
-    socket.once("connect", () => {
-      clearTimeout(timer);
-
-      socket.off("error", onError);
-
-      resolve(socket);
-    });
-
-    socket.once("error", onError);
-  });
-
 export const dialViaParent = async (parent: ParentRoute, host: string, port: number) => {
   const timeoutMs = parent.timeoutMs ?? DIAL_TIMEOUT_MS;
-  const socket = await connectTo(parent.host, parent.port, timeoutMs);
+  const socket = await connectedWithin(
+    connect({ host: parent.host, port: parent.port }),
+    "the parent proxy",
+    timeoutMs,
+  );
   const authority = `${host}:${port}`;
   const authLine =
     parent.authorization === undefined ? "" : `Proxy-Authorization: ${parent.authorization}\r\n`;
