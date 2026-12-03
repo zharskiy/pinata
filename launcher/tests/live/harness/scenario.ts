@@ -1,3 +1,4 @@
+import { dirname } from "node:path";
 import { PROVIDER } from "../fixtures/llm-fixture.ts";
 import { ALL_FIXTURE_HOSTS } from "./names.ts";
 import type { LiveSandbox } from "./sandbox.ts";
@@ -12,6 +13,7 @@ export interface FixtureConfigOptions {
 export const MODEL_ARGS = ["--model", `${PROVIDER.provider}/${PROVIDER.model}`];
 
 export const fixtureConfig = (sandbox: LiveSandbox, options: FixtureConfigOptions = {}) => ({
+  workspaceRoot: dirname(sandbox.repo),
   egress: {
     allow: options.allow ?? [],
     privateHosts: ALL_FIXTURE_HOSTS,
