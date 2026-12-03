@@ -15,7 +15,7 @@ import { statusCommand } from "../commands/status.ts";
 import { stopCommand } from "../commands/stop.ts";
 import { type CliDeps, writeLine } from "../core/deps.ts";
 import { launcherVersion } from "../core/versions.ts";
-import { renderFailure } from "../run.ts";
+import { exitCodeOf } from "../run.ts";
 import { install } from "./install.ts";
 import { uninstall } from "./uninstall.ts";
 import { update } from "./update.ts";
@@ -114,10 +114,5 @@ const dispatch = (deps: CliDeps, [name = "help", ...args]: string[], packageDir:
   return command.run(deps, args, packageDir);
 };
 
-export const runPinata = async (argv: string[], deps: CliDeps, packageDir = dirname(launcherRoot())) => {
-  try {
-    return await dispatch(deps, argv, packageDir);
-  } catch (error) {
-    return renderFailure(error, deps.stderr);
-  }
-};
+export const runPinata = (argv: string[], deps: CliDeps, packageDir = dirname(launcherRoot())) =>
+  exitCodeOf(deps.stderr, () => dispatch(deps, argv, packageDir));

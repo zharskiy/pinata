@@ -13,7 +13,7 @@ const route = async (argv: string[], deps: CliDeps) => {
   return intercepted ?? launch(argv, deps);
 };
 
-export const renderFailure = (error: unknown, stderr: NodeJS.WritableStream) => {
+const renderFailure = (error: unknown, stderr: NodeJS.WritableStream) => {
   if (error instanceof LauncherError) {
     writeLine(stderr, `pinata: ${error.message}`);
 
@@ -29,10 +29,12 @@ export const renderFailure = (error: unknown, stderr: NodeJS.WritableStream) => 
   return UNEXPECTED_EXIT;
 };
 
-export const run = async (argv: string[], deps: CliDeps) => {
+export const exitCodeOf = async (stderr: NodeJS.WritableStream, work: () => Promise<number> | number) => {
   try {
-    return await route(argv, deps);
+    return await work();
   } catch (error) {
-    return renderFailure(error, deps.stderr);
+    return renderFailure(error, stderr);
   }
 };
+
+export const run = (argv: string[], deps: CliDeps) => exitCodeOf(deps.stderr, () => route(argv, deps));
