@@ -1,4 +1,3 @@
-import { Writable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
 import { errorMessage, inSequence } from "../../helpers/index.ts";
 import {
@@ -13,14 +12,13 @@ import {
   type Engine,
   installIdOf,
   LABELS,
-  type MountSpec,
   roleOf,
   SERVICES_ALIAS,
 } from "../engine/index.ts";
 import { LauncherError, stableHash } from "../shared/index.ts";
-import { chownRoots, discardContainer } from "./lifecycle.ts";
+import { chownRoots, discard, discardContainer } from "./lifecycle.ts";
 import { configVolumeName, podName, serviceContainerName } from "./names.ts";
-import { HANDOVER_CAPABILITIES } from "./spec.ts";
+import { HANDOVER_CAPABILITIES, volume } from "./spec.ts";
 import { serviceVolumeNames } from "./volumes.ts";
 
 export interface ServicesInput {
@@ -63,13 +61,6 @@ const SERVICE_TMPFS = { mode: "1777" };
 
 const CHANGED_NOTICE =
   "pinata: the services in the config changed; they restart once every pi session has ended";
-
-const volume = (name: string, target: string): MountSpec => ({
-  source: name,
-  target,
-  readOnly: false,
-  kind: "volume",
-});
 
 const resolveService = async (
   input: ServicesInput,
@@ -171,8 +162,6 @@ const handOver = async (input: ServicesInput, pod: string, services: ResolvedSer
   });
 };
 
-const discard = () => new Writable({ write: (_chunk, _encoding, done) => done() });
-
 const readyOnce = (input: ServicesInput, id: string, service: ResolvedService, deadline: number) => {
   const timeout = AbortSignal.timeout(Math.max(deadline - Date.now(), 1));
   const signal = input.signal === undefined ? timeout : AbortSignal.any([input.signal, timeout]);
@@ -243,6 +232,8 @@ const awaitReady = async (
   return awaitReady(input, id, service, deadline);
 };
 
+const readyDeadline = (service: ResolvedService) => Date.now() + (service.ready?.timeoutSeconds ?? 0) * 1000;
+
 const startService = async (input: ServicesInput, service: ResolvedService, pod: string) => {
   input.signal?.throwIfAborted();
 
@@ -254,9 +245,7 @@ const startService = async (input: ServicesInput, service: ResolvedService, pod:
 
   await input.backend.startContainer(id);
 
-  const deadline = Date.now() + (service.ready?.timeoutSeconds ?? 0) * 1000;
-
-  await awaitReady(input, id, service, deadline);
+  await awaitReady(input, id, service, readyDeadline(service));
 };
 
 const ofRole = (containers: ContainerSummary[], role: string) =>
@@ -302,7 +291,7 @@ const refreshServices = async (
     const current = existing.find((container) => container.labels[LABELS.serviceName] === service.name);
 
     if (current?.state === "running") {
-      return awaitReady(input, current.id, service, Date.now() + (service.ready?.timeoutSeconds ?? 0) * 1000);
+      return awaitReady(input, current.id, service, readyDeadline(service));
     }
 
     if (current !== undefined) {

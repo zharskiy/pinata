@@ -7,6 +7,8 @@ import { PassThrough } from "node:stream";
 import { describe, expect, it } from "vitest";
 import { type HostTerminal, runPi } from "../../container/index.ts";
 import type { ExecIo, ExecSpec, TerminalSize } from "../../engine/index.ts";
+import { newLaunchId } from "../../launches/index.ts";
+import { deferred } from "../support/deferred.ts";
 import { createFakeBackend } from "../support/fake-backend.ts";
 import { tempDir } from "../support/temp-dir.ts";
 
@@ -51,14 +53,6 @@ const fakeTerminal = (isTTY: boolean, stdoutTTY = isTTY) => {
 const PI_WRAPPER =
   /^echo \$\$ > (\/tmp\/pinata-pi\.pid); cd "\$1" 2>\/dev\/null \|\| echo "pinata: \$1 is not in the sandbox, pi starts in \$PWD" >&2; shift; exec "\$@"$/;
 
-let launches = 0;
-
-const nextLaunchId = () => {
-  launches += 1;
-
-  return launches.toString(16).padStart(16, "0");
-};
-
 const pidFileOf = (command: string[]) => PI_WRAPPER.exec(command[2] ?? "")?.[1];
 
 const isPiExec = (spec: ExecSpec) => pidFileOf(spec.command) !== undefined;
@@ -66,21 +60,12 @@ const isPiExec = (spec: ExecSpec) => pidFileOf(spec.command) !== undefined;
 const scripts = (execs: Array<{ spec: ExecSpec }>) =>
   execs.filter((exec) => !isPiExec(exec.spec)).map((exec) => exec.spec.command);
 
-const pending = () => {
-  const control: { finish: (code: number) => void } = { finish: () => undefined };
-  const done = new Promise<number>((resolve) => {
-    control.finish = resolve;
-  });
-
-  return { done, finish: (code: number) => control.finish(code) };
-};
-
 describe("runPi", () => {
   it("execs pi in the host cwd behind a pid file wrapper and returns its exit code", async () => {
     const fake = createFakeBackend({ exec: () => 3 });
     const { terminal } = fakeTerminal(true);
     const exitCode = await runPi({
-      launchId: nextLaunchId(),
+      launchId: newLaunchId(),
       backend: fake.backend,
       containerId: "container-9",
       piArgs: ["--model", "x"],
@@ -142,7 +127,7 @@ describe("runPi", () => {
     const { terminal } = fakeTerminal(false);
 
     await runPi({
-      launchId: nextLaunchId(),
+      launchId: newLaunchId(),
       backend: fake.backend,
       containerId: "c",
       piArgs: [],
@@ -166,7 +151,7 @@ describe("runPi", () => {
     });
 
     await runPi({
-      launchId: nextLaunchId(),
+      launchId: newLaunchId(),
       backend: fake.backend,
       containerId: "c",
       piArgs: [],
@@ -191,7 +176,7 @@ describe("runPi", () => {
 
     await expect(
       runPi({
-        launchId: nextLaunchId(),
+        launchId: newLaunchId(),
         backend: fake.backend,
         containerId: "c",
         piArgs: [],
@@ -207,7 +192,7 @@ describe("runPi", () => {
     const fake = createFakeBackend();
 
     await runPi({
-      launchId: nextLaunchId(),
+      launchId: newLaunchId(),
       backend: fake.backend,
       containerId: "c",
       piArgs: ["-p", "hi"],
@@ -226,7 +211,7 @@ describe("runPi", () => {
     const elsewhere = realpathSync(tmpdir());
 
     await runPi({
-      launchId: nextLaunchId(),
+      launchId: newLaunchId(),
       backend: fake.backend,
       containerId: "c",
       piArgs: [],
@@ -254,7 +239,7 @@ describe("runPi", () => {
     const fake = createFakeBackend();
 
     await runPi({
-      launchId: nextLaunchId(),
+      launchId: newLaunchId(),
       backend: fake.backend,
       containerId: "c",
       piArgs: ["-p", "hi"],
@@ -313,7 +298,7 @@ describe("runPi clipboard bridges", () => {
     host.terminal.stdout.on("data", (chunk: Buffer) => output.push(chunk));
 
     await runPi({
-      launchId: nextLaunchId(),
+      launchId: newLaunchId(),
       backend: fake.backend,
       containerId: "c",
       piArgs: [],
@@ -360,17 +345,17 @@ describe("runPi on a signal", () => {
   const signalled = (isTTY: boolean, codeOnKill?: number) => {
     const signals = new EventEmitter();
     const host = fakeTerminal(isTTY);
-    const pi = pending();
+    const pi = deferred<number>();
     const fake = createFakeBackend({
       exec: (spec: ExecSpec) => {
         if (isPiExec(spec)) {
           signals.emit("ready");
 
-          return pi.done;
+          return pi.promise;
         }
 
         if (codeOnKill !== undefined && spec.command[2]?.startsWith("kill") === true) {
-          pi.finish(codeOnKill);
+          pi.resolve(codeOnKill);
         }
 
         return 0;
@@ -385,7 +370,7 @@ describe("runPi on a signal", () => {
   it("signals only pi on SIGTERM and keeps the container when pi exits in time", async () => {
     const { signals, host, fake, started } = signalled(true, 143);
     const running = runPi({
-      launchId: nextLaunchId(),
+      launchId: newLaunchId(),
       backend: fake.backend,
       containerId: "c",
       piArgs: [],
@@ -412,7 +397,7 @@ describe("runPi on a signal", () => {
   it("stops the launch's own container when pi ignores SIGHUP for the grace period", async () => {
     const { signals, host, fake, started } = signalled(false);
     const running = runPi({
-      launchId: nextLaunchId(),
+      launchId: newLaunchId(),
       backend: fake.backend,
       containerId: "c",
       piArgs: [],
@@ -439,7 +424,7 @@ describe("runPi on a signal", () => {
     const pipe = signalled(false, 130);
     const run = (side: typeof tty) =>
       runPi({
-        launchId: nextLaunchId(),
+        launchId: newLaunchId(),
         backend: side.fake.backend,
         containerId: "c",
         piArgs: [],
@@ -475,7 +460,7 @@ describe("runPi on a signal", () => {
     });
     const started = new Promise((resolve) => signals.once("ready", resolve));
     const running = runPi({
-      launchId: nextLaunchId(),
+      launchId: newLaunchId(),
       backend: fake.backend,
       containerId: "c",
       piArgs: [],

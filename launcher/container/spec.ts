@@ -69,7 +69,7 @@ const bind = (source: string, target: string, readOnly: boolean): MountSpec => (
   kind: "bind",
 });
 
-const volume = (source: string, target: string): MountSpec => ({
+export const volume = (source: string, target: string): MountSpec => ({
   source,
   target,
   readOnly: false,
