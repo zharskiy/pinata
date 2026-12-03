@@ -1710,6 +1710,10 @@
     {
       "includes": ["launcher/**", "!launcher/config/write-back-table.ts", "!launcher/tests/**"],
       "plugins": ["./test/lint/launcher-extension-names.grit"]
+    },
+    {
+      "includes": ["launcher/**", "platform/**", "common/**", "!common/sandbox-contract/**", "!**/tests/**"],
+      "plugins": ["./test/lint/extension-variables.grit"]
     }
   ]
 }
