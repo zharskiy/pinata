@@ -149,8 +149,8 @@ describe("agent panel", () => {
     panel.key("down");
 
     expect(panel.lines().slice(0, 2)).toEqual([
-      "   ⠋ scout     Map the auth module     Elapsed 1m 5s · 4 calls · 12.3k tokens",
-      " › ⠋ worker    Fix the login redirect  Elapsed 2m 3s · 18 calls · 30.1k tokens",
+      "   ⠋ scout     Map the auth module     Elapsed 1m 05s · 4 calls · 12.3k tokens",
+      " › ⠋ worker    Fix the login redirect  Elapsed 2m 03s · 18 calls · 30.1k tokens",
     ]);
     expect(panel.lines().slice(-2)).toEqual([HINT_MORE(3), ""]);
   });

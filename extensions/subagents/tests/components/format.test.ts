@@ -68,30 +68,30 @@ describe("format helpers", () => {
 
   it("composes one receipt per agent state", () => {
     expect(shown({ ...worked, activity: "grep TODO" })).toBe(
-      "Elapsed 1m 5s · 4 calls · 12.3k tokens · $0.04 · grep TODO",
+      "Elapsed 1m 05s · 4 calls · 12.3k tokens · $0.04 · grep TODO",
     );
     expect(shown({ ...worked }, false)).toBe("Running");
     expect(shown({ state: "running" })).toBe("Starting");
     expect(shown({ state: "queued" })).toBe("Queued");
-    expect(shown({ state: "grace", startedAt: 0 })).toBe("Stopping · Elapsed 1m 5s");
+    expect(shown({ state: "grace", startedAt: 0 })).toBe("Stopping · Elapsed 1m 05s");
     expect(shown({ ...worked, startedAt: Number.NaN })).toBe("4 calls · 12.3k tokens · $0.04");
     expect(shown({ ...worked, state: "done", endedAt: 65_000 })).toBe(
-      "1m 5s · 4 calls · 12.3k tokens · $0.04",
+      "1m 05s · 4 calls · 12.3k tokens · $0.04",
     );
     expect(shown({ ...worked, state: "done", cost: 0.001, endedAt: 65_000 })).toContain("· <$0.01");
     expect(shown({ ...worked, state: "failed", endedAt: 65_000 }, true, "tests failed twice")).toBe(
-      "tests failed twice · 1m 5s · 4 calls · 12.3k tokens · $0.04",
+      "tests failed twice · 1m 05s · 4 calls · 12.3k tokens · $0.04",
     );
     expect(shown({ state: "stopped", endedAt: 3_000 })).toBe("Stopped · 3s · 0 calls");
     expect(shown({ ...worked, state: "handoff", endedAt: 3_720_000 })).toBe(
-      "Handed off · 1h 2m · 4 calls · 12.3k tokens · $0.04",
+      "Handed off · 1h 02m · 4 calls · 12.3k tokens · $0.04",
     );
   });
 
   it("drops activity, cost, calls and tokens before the time or the word", () => {
-    expect(shown({ ...worked, activity: "grep" }, true, undefined, 20)).toBe("Elapsed 1m 5s");
+    expect(shown({ ...worked, activity: "grep" }, true, undefined, 20)).toBe("Elapsed 1m 05s");
     expect(shown({ ...worked, state: "handoff", endedAt: 3_720_000 }, true, undefined, 5)).toBe(
-      "Handed off · 1h 2m",
+      "Handed off · 1h 02m",
     );
   });
 });
@@ -108,10 +108,10 @@ describe("receipt", () => {
 
   it("writes Elapsed only while running and puts the activity last", () => {
     expect(plain(receipt({ ...facts, running: true }))).toBe(
-      "Elapsed 1m 5s · 4 calls · 12.3k tokens · $0.04 · grep TODO",
+      "Elapsed 1m 05s · 4 calls · 12.3k tokens · $0.04 · grep TODO",
     );
     expect(plain(receipt({ ...facts, activity: undefined, running: false }))).toBe(
-      "1m 5s · 4 calls · 12.3k tokens · $0.04",
+      "1m 05s · 4 calls · 12.3k tokens · $0.04",
     );
   });
 
@@ -120,7 +120,7 @@ describe("receipt", () => {
       "Stopped · 3s · 0 calls",
     );
     expect(plain(receipt({ word: "Stopping", elapsedMs: 123_000, running: true }))).toBe(
-      "Stopping · Elapsed 2m 3s",
+      "Stopping · Elapsed 2m 03s",
     );
     expect(plain(receipt({ word: "Queued", running: false }))).toBe("Queued");
     expect(
@@ -134,15 +134,15 @@ describe("receipt", () => {
 
   it("drops the activity, then the cost, then the calls, then the tokens, never the word or the time", () => {
     const segments = receipt({ ...facts, word: "Stopping", running: true });
-    const full = "Stopping · Elapsed 1m 5s · 4 calls · 12.3k tokens · $0.04 · grep TODO";
+    const full = "Stopping · Elapsed 1m 05s · 4 calls · 12.3k tokens · $0.04 · grep TODO";
 
     expect([80, 60, 50, 40, 30, 10].map((room) => plain(segments, room))).toEqual([
       full,
-      "Stopping · Elapsed 1m 5s · 4 calls · 12.3k tokens · $0.04",
-      "Stopping · Elapsed 1m 5s · 4 calls · 12.3k tokens",
-      "Stopping · Elapsed 1m 5s · 12.3k tokens",
-      "Stopping · Elapsed 1m 5s",
-      "Stopping · Elapsed 1m 5s",
+      "Stopping · Elapsed 1m 05s · 4 calls · 12.3k tokens · $0.04",
+      "Stopping · Elapsed 1m 05s · 4 calls · 12.3k tokens",
+      "Stopping · Elapsed 1m 05s · 12.3k tokens",
+      "Stopping · Elapsed 1m 05s",
+      "Stopping · Elapsed 1m 05s",
     ]);
   });
 

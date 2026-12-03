@@ -71,7 +71,6 @@ export {
 export { ensureProjectSubdir, projectPath } from "./project-dir.ts";
 export {
   formatCost,
-  formatDuration,
   formatMoney,
   formatPercent,
   formatTokens,

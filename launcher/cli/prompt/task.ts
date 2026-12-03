@@ -1,5 +1,5 @@
+import { formatDuration } from "../../../helpers/index.ts";
 import { dropQueuedKeys, isCtrl, listenKeys } from "./keys.ts";
-import { elapsedOf } from "./style.ts";
 import { Cancelled, type Key, type TaskSpec, type Timers, type Ui } from "./types.ts";
 
 export const HEARTBEAT_MS = 15_000;
@@ -16,7 +16,9 @@ const IDLE: TaskView = { update: () => {}, warn: () => {}, redraw: () => {}, sto
 export const heartbeat = (timers: Timers, print: (line: string) => void) => {
   const started = timers.now();
 
-  return timers.every(HEARTBEAT_MS, () => print(`  still working (${elapsedOf(timers.now() - started)})`));
+  return timers.every(HEARTBEAT_MS, () =>
+    print(`  still working (${formatDuration(timers.now() - started)})`),
+  );
 };
 
 export const warningOf = (spec: TaskSpec<unknown>) =>

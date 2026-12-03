@@ -127,7 +127,7 @@ describe("working indicator", () => {
 
     vi.advanceTimersByTime(TICK_MS * 62);
 
-    expect(host.workingMessages.at(-1)).toBe(message(WAITING, "1m 5s"));
+    expect(host.workingMessages.at(-1)).toBe(message(WAITING, "1m 05s"));
     expect(host.workingMessages.some((text) => text?.includes("65s"))).toBe(false);
   });
 

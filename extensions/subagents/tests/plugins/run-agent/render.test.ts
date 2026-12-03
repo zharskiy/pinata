@@ -252,9 +252,9 @@ describe("run_agent block samples", () => {
 
   it("draws a closed batch with the batch receipt and each agent's outcome", () => {
     expect(batch(SAMPLE_CLOSED).draw()).toEqual([
-      "✗ 3 agents · 4m 2s · 35 calls · 64.7k tokens · $0.25",
+      "✗ 3 agents · 4m 02s · 35 calls · 64.7k tokens · $0.25",
       "  ↳ ✓ scout  Map the auth module · model-a:low",
-      "      1m 5s · 4 calls · 12.3k tokens · $0.04",
+      "      1m 05s · 4 calls · 12.3k tokens · $0.04",
       "    ✗ worker  Fix the login redirect · model-a:low",
       "      tests failed twice · 2m 10s · 31 calls · 52.4k tokens · $0.21",
       "    ⊘ reviewer  Review the diff of PR 5 · model-b:high",
@@ -374,9 +374,9 @@ describe("run_agent block samples", () => {
       "      Starting",
     ]);
     expect(batch(SAMPLE_CLOSED).draw(39)).toEqual([
-      "✗ 3 agents · 4m 2s · 64.7k tokens",
+      "✗ 3 agents · 4m 02s · 64.7k tokens",
       "  ↳ ✓ scout  Map the auth module",
-      "      1m 5s · 4 calls · 12.3k tokens",
+      "      1m 05s · 4 calls · 12.3k tokens",
       "    ✗ worker  Fix the login redirect",
       "      tests failed twice · 2m 10s",
       "    ⊘ reviewer  Review the diff of PR 5",
@@ -525,7 +525,7 @@ describe("run_agent block rows", () => {
     const rendered = lines(renderResult(harness, result, { agents: [THREE[0]] }));
 
     expect(rendered[1]).toBe("  ↳ ✓ scout #2  Map the auth module · model-a:low");
-    expect(rendered[2]).toBe("      1m 5s · 5 calls · $0.03");
+    expect(rendered[2]).toBe("      1m 05s · 5 calls · $0.03");
   });
 
   it("drops the model when fewer than 20 columns would stay for the description, then cuts the description", () => {

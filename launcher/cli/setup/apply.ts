@@ -1,8 +1,7 @@
-import { errorMessage } from "../../../helpers/index.ts";
+import { errorMessage, formatDuration } from "../../../helpers/index.ts";
 import { LauncherError, tildeForm } from "../../shared/index.ts";
 import type { VmPhase } from "../../vm/index.ts";
 import type { Steps } from "../core/steps.ts";
-import { elapsedOf } from "../prompt/style.ts";
 import { Cancelled, type NotePlace, type Timers } from "../prompt/types.ts";
 import { isPlanEmpty } from "./plan.ts";
 import {
@@ -220,7 +219,7 @@ const runVm = async (
       run: (update) => effects.vm(action, progress(update)),
     });
 
-    front.report({ kind: "vm-done", applied, action, elapsed: elapsedOf(front.now() - started) });
+    front.report({ kind: "vm-done", applied, action, elapsed: formatDuration(front.now() - started) });
 
     return typeof applied !== "object";
   } catch (error) {
@@ -233,7 +232,7 @@ const runVm = async (
     const failure: VmFailure = {
       kind: "vm-failed",
       action,
-      elapsed: elapsedOf(front.now() - started),
+      elapsed: formatDuration(front.now() - started),
       reason: reasonOf(error),
     };
 

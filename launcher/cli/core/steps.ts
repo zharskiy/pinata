@@ -1,5 +1,6 @@
 import { Writable } from "node:stream";
 import { stripVTControlCharacters } from "node:util";
+import { formatDuration } from "../../../helpers/index.ts";
 import {
   type CommandRunner,
   LauncherError,
@@ -7,7 +8,7 @@ import {
   type RunResult,
   tildeForm,
 } from "../../shared/index.ts";
-import { asciiOf, elapsedOf, painterOf, withoutControls } from "../prompt/style.ts";
+import { asciiOf, painterOf, withoutControls } from "../prompt/style.ts";
 import { HEARTBEAT_MS } from "../prompt/task.ts";
 import { colourOf, DEFAULT_COLUMNS, realTimers, unicodeOf } from "../prompt/terminal.ts";
 import type { Timers } from "../prompt/types.ts";
@@ -123,7 +124,7 @@ export const stepsOf = (deps: Pick<CliDeps, "stdout" | "stderr" | "env">, timers
   const task = async <T>(text: StepText<T>, action: (update: (pending: string) => void) => Promise<T>) => {
     const started = timers.now();
     const current = { text: text.pending };
-    const redraw = () => drawPending(`${current.text} (${elapsedOf(timers.now() - started)})`);
+    const redraw = () => drawPending(`${current.text} (${formatDuration(timers.now() - started)})`);
 
     const update = (pending: string) => {
       current.text = pending;

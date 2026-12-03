@@ -1,6 +1,6 @@
-import { isPlainObject } from "../../../helpers/index.ts";
+import { formatDuration, isPlainObject } from "../../../helpers/index.ts";
 import type { ThemeLike } from "../../../platform/pi-adapter/index.ts";
-import { DOT, formatCost, formatDuration } from "../../../platform/shared/index.ts";
+import { DOT, formatCost } from "../../../platform/shared/index.ts";
 import { type Mark, row, TITLE_COLUMN } from "../../../platform/ui-kit/index.ts";
 import { errorRows, outputLines, wrappedRows } from "./output.ts";
 import {

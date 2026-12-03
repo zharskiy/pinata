@@ -284,15 +284,5 @@ export const wrap = (line: string, width: number) => {
   return lines.map((wrapped) => `${indent}${wrapped}`);
 };
 
-export const elapsedOf = (ms: number) => {
-  const seconds = Math.max(0, Math.floor(ms / 1000));
-
-  if (seconds < 60) {
-    return `${seconds}s`;
-  }
-
-  return `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`;
-};
-
 export const wrapSegments = (segments: string[], width: number, separator: string) =>
   joinWhileFits(segments, width, separator, (last) => `${last}${separator.trimEnd()}`);

@@ -1,6 +1,7 @@
 export type { AtomicWriteOptions } from "./atomic-write.ts";
 export { createFileAtomic, writeFileAtomic, writeFileAtomicSync } from "./atomic-write.ts";
 export { counted, noun } from "./count.ts";
+export { formatDuration } from "./duration.ts";
 export { errorMessage, hasErrorCode } from "./errors.ts";
 export { fileSizeOrZero, isDirectory, isDirectorySync, readTextIfExists, readTextOrUndefined } from "./fs.ts";
 export { isFiniteNumber, isPlainObject, isStringArray } from "./guards.ts";
