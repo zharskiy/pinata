@@ -22,7 +22,7 @@ import {
 import { demultiplexer, runExec } from "./exec-session.ts";
 import { createImageOperations } from "./images.ts";
 import { installIdOf } from "./install.ts";
-import { LABELS } from "./labels.ts";
+import { LABELS, ownedLabels } from "./labels.ts";
 import { createNetworkOperations } from "./networks.ts";
 import { createRelayOperations } from "./relay.ts";
 import type { ContainerSpec, Detection, Engine } from "./types.ts";
@@ -63,7 +63,7 @@ export const createEngine = (options: EngineOptions): Engine => {
   const client = createEngineClient(socket, timeouts, hints);
   const images = createImageOperations(client, options.runner);
   const install = installIdOf(options.stateDir);
-  const owned = { [LABELS.managed]: "true", [LABELS.install]: install };
+  const owned = ownedLabels(install);
   const volumes = createVolumeOperations(client, install);
   const networks = createNetworkOperations(client, install, hints.upgrade);
   const relay = createRelayOperations(
