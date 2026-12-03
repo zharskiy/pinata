@@ -17,7 +17,7 @@ import {
   stateLayout,
   writeJsonFile,
 } from "../../shared/index.ts";
-import type { Backend } from "./backend.ts";
+import { type Backend, reachableOrUndefined } from "./backend.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf, writeLine, writeNotices } from "./deps.ts";
 import { stopIdleGround } from "./ground.ts";
 import { sweepRepoSessions } from "./host-sessions.ts";
@@ -55,9 +55,6 @@ const rootState = async (record: RepoRecord | undefined) => {
 const warn = (deps: CliDeps, what: string, error: unknown) => {
   writeLine(deps.stderr, `pinata: warning: ${what}: ${errorMessage(error)}`);
 };
-
-const reachable = async (backend: Backend | undefined) =>
-  backend !== undefined && (await backend.detect()).available ? backend : undefined;
 
 const launchIdOf = (container: ContainerSummary) => container.labels[LABELS.launchId] ?? "";
 
@@ -228,7 +225,7 @@ const gcDue = async (deps: CliDeps) => {
 
 const collectGarbage = async (deps: CliDeps, backend: Backend | undefined) => {
   const stateDir = pathsOf(deps).stateDir;
-  const engine = await reachable(backend);
+  const engine = await reachableOrUndefined(backend);
 
   if (engine === undefined) {
     return [];
@@ -257,7 +254,7 @@ const sweepGround = async (deps: CliDeps, backend: Backend | undefined, signal?:
 
 const sweepRepos = async (deps: CliDeps, backend: Backend | undefined) => {
   const stateDir = pathsOf(deps).stateDir;
-  const engine = await reachable(backend);
+  const engine = await reachableOrUndefined(backend);
   const listed = await engineObjects(engine);
   const fromEngine = new Set(listed.hashes);
   const hashes = [...new Set([...fromEngine, ...(await knownRepos(stateDir))])];
