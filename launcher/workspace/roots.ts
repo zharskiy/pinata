@@ -1,13 +1,7 @@
 import { statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import {
-  expandHome,
-  isWithin,
-  LauncherError,
-  launcherPaths,
-  printable,
-  realOrResolvedSync,
-} from "../shared/index.ts";
+import { isWithin } from "../../helpers/index.ts";
+import { expandHome, LauncherError, launcherPaths, printable, realOrResolvedSync } from "../shared/index.ts";
 import { VM_SHARE_RULES } from "../vm/index.ts";
 import { protectedPaths } from "./mounts.ts";
 import { gitDirsOf, type Workspace } from "./types.ts";

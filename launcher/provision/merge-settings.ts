@@ -1,9 +1,10 @@
 import { homedir } from "node:os";
 import { isAbsolute, posix, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isWithin } from "../../helpers/index.ts";
 import { HOST_ONLY_SETTINGS } from "../config/index.ts";
 import type { JsonObject } from "../hostpi/index.ts";
-import { expandHome, GUEST_PATHS, isWithin } from "../shared/index.ts";
+import { expandHome, GUEST_PATHS } from "../shared/index.ts";
 import { sourceOfEntry, withoutSourceCredential, withSource } from "./package-source.ts";
 import { hostAgentsSkillsDir } from "./render.ts";
 

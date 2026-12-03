@@ -1,5 +1,6 @@
 import { join, resolve } from "node:path";
-import { hostAgentDir, isWithin, launcherPaths, realOrResolvedSync } from "../shared/index.ts";
+import { isWithin } from "../../helpers/index.ts";
+import { hostAgentDir, launcherPaths, realOrResolvedSync } from "../shared/index.ts";
 
 interface ProtectedContext {
   home: string;

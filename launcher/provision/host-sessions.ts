@@ -13,9 +13,9 @@ import {
 } from "node:fs/promises";
 import { basename, isAbsolute, join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
-import { errorMessage, hasErrorCode, parseJsonOrUndefined } from "../../helpers/index.ts";
+import { errorMessage, hasErrorCode, isWithin, parseJsonOrUndefined } from "../../helpers/index.ts";
 import { type Engine, execCapture } from "../engine/index.ts";
-import { isWithin, lstatOrUndefined, PI_SESSION_DIR_VARIABLE, sameEntry } from "../shared/index.ts";
+import { lstatOrUndefined, PI_SESSION_DIR_VARIABLE, sameEntry } from "../shared/index.ts";
 import { inPool } from "./pool.ts";
 
 interface SweepInput {

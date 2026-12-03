@@ -1,4 +1,4 @@
-import { errorMessage, isPlainObject } from "../../helpers/index.ts";
+import { errorMessage, isPlainObject, isWithin } from "../../helpers/index.ts";
 import {
   GUEST_HOME,
   guestReservedOver,
@@ -6,7 +6,6 @@ import {
   isLauncherSetVariable,
   isSecretName,
   isToolConfigKey,
-  isWithin,
   LauncherError,
   PLACEHOLDER_PREFIX,
   printable,
