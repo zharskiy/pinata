@@ -53,7 +53,7 @@ const failed = (text: string) => ({ text, isError: true });
 const changeSummary = (changes: SetupChange[]) =>
   changes.map((change) => `${change.name} (${Object.keys(change.patch).join(", ")})`).join(", ");
 
-export const agentSetupPlugin = (sandboxed: boolean): Plugin => ({
+export const agentSetupPlugin = (readOnlyUserScope: boolean): Plugin => ({
   id: "agent-setup",
   requires: ["agent-definitions"],
   enable: ({ host, runtime, services, settings, paths }) => {
@@ -315,7 +315,7 @@ export const agentSetupPlugin = (sandboxed: boolean): Plugin => ({
       template: createPrompt,
       definitions,
       runtime,
-      sandboxed,
+      readOnlyUserScope,
     });
 
     services.provide("agentSetup", {

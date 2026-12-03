@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CHANGELOG_SEEN, SESSION_NOTICE_VARIABLE } from "../common/sandbox-contract/index.ts";
 import { INTERVALS, SETTINGS_FILE as PRUNE_FILE } from "../common/session-prune/index.ts";
 import { SETTINGS_FILE as STYLE_FILE, styleSchema } from "../extensions/style/index.ts";
 import {
@@ -13,6 +12,7 @@ import updateNotice from "../extensions/update-notice/index.ts";
 import {
   BUILT_IN_EXTENSION_FILES,
   BUILT_IN_WRITE_BACK,
+  CHANGELOG_SEEN,
   NEVER_WRITTEN_KEYS,
   SUBAGENTS_AGENTS_DIR,
   SUBAGENTS_KNOWLEDGE_FILE,
@@ -63,7 +63,7 @@ const seenFileWritten = () => {
   const host = createFakeHost({ mode: "tui", agentDir: temp.make() });
 
   vi.stubEnv(
-    SESSION_NOTICE_VARIABLE,
+    "PI_UPDATE_NOTICE_JSON",
     JSON.stringify({ status: "current", changelog: { id: "seen", markdown: "-" } }),
   );
   startExtension({ extension: updateNotice, runtime: createFakeAgentRuntime(), host });

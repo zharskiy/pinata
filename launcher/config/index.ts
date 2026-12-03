@@ -33,6 +33,7 @@ export type { FileKeys, ValueSpec, WriteBackTable } from "./write-back-table.ts"
 export {
   BUILT_IN_EXTENSION_FILES,
   BUILT_IN_WRITE_BACK,
+  CHANGELOG_SEEN,
   HOST_ONLY_SETTINGS,
   MAX_WRITE_BACK_CHARS,
   NEVER_WRITTEN_KEYS,

@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { configDefaults, defineConfig } from "vitest/config";
+import { SANDBOX_SETTING_NAMES } from "./common/sandbox-contract/index.ts";
 
 const RESULTS_ENV = "PI_EVAL_RESULTS";
 
@@ -24,7 +25,11 @@ export default defineConfig({
           ],
           exclude: [...configDefaults.exclude, "**/*.live.test.ts"],
           environment: "node",
-          env: { [RESULTS_ENV]: "", PINATA: "", PINATA_LAUNCH_ID: "", PI_CODING_AGENT_SESSION_DIR: "" },
+          env: {
+            [RESULTS_ENV]: "",
+            ...Object.fromEntries(SANDBOX_SETTING_NAMES.map((name) => [name, ""])),
+            PI_CODING_AGENT_SESSION_DIR: "",
+          },
         },
       },
       {

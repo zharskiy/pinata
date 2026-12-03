@@ -1,6 +1,5 @@
 import { homedir } from "node:os";
 import { MIGRATORS, type Migrator } from "../../../common/mcp-migrate/index.ts";
-import { pinataSandbox } from "../../../common/sandbox-contract/index.ts";
 import type { Host } from "../../../platform/pi-adapter/index.ts";
 import type { Plugin, SettingsScope } from "../../../platform/shared/index.ts";
 import { completeArgs, type ImportArgs, MISSING_SOURCE, parseArgs, USAGE } from "../core/args.ts";
@@ -14,14 +13,19 @@ import {
   NOTHING_SELECTED,
   nothingToImport,
   pickedReport,
-  SANDBOX_USER_SCOPE,
+  READ_ONLY_USER_SCOPE,
   UNTRUSTED,
   UNTRUSTED_ONLY,
 } from "../ui/report.ts";
 
 const NAMES = MIGRATORS.map((migrator) => migrator.name);
 
-export const createMcpImport = (host: Host, home: string, env: NodeJS.ProcessEnv, sandboxed: boolean) => {
+export const createMcpImport = (
+  host: Host,
+  home: string,
+  env: NodeJS.ProcessEnv,
+  readOnlyUserScope: boolean,
+) => {
   const notify = (message: string) => {
     host.ui.notify(message, "info");
   };
@@ -52,8 +56,8 @@ export const createMcpImport = (host: Host, home: string, env: NodeJS.ProcessEnv
   const run = (args: ImportArgs) => {
     const project = args.scope === "project";
 
-    if (sandboxed && !project) {
-      fail(SANDBOX_USER_SCOPE);
+    if (readOnlyUserScope && !project) {
+      fail(READ_ONLY_USER_SCOPE);
       return;
     }
 
@@ -124,16 +128,16 @@ export const createMcpImport = (host: Host, home: string, env: NodeJS.ProcessEnv
   const interactive = async () => {
     const trusted = host.session().projectTrusted;
 
-    if (sandboxed && !trusted) {
+    if (readOnlyUserScope && !trusted) {
       fail(UNTRUSTED);
       return;
     }
 
-    if (sandboxed) {
-      notify(`${NAMESPACE}: ${SANDBOX_USER_SCOPE}`);
+    if (readOnlyUserScope) {
+      notify(`${NAMESPACE}: ${READ_ONLY_USER_SCOPE}`);
     }
 
-    const scopes: SettingsScope[] = sandboxed ? ["project"] : ["user", "project"];
+    const scopes: SettingsScope[] = readOnlyUserScope ? ["project"] : ["user", "project"];
     const { warnings, problems, checked, scan } = surveyImports(places(), trusted, scopes);
 
     warnings.forEach((message) => {
@@ -199,6 +203,6 @@ export const createMcpImport = (host: Host, home: string, env: NodeJS.ProcessEnv
 export const mcpImportPlugin: Plugin<never, never, undefined> = {
   id: "mcp-import",
   enable({ host }) {
-    createMcpImport(host, homedir(), process.env, pinataSandbox() !== undefined);
+    createMcpImport(host, homedir(), process.env, process.env.PI_MCP_IMPORT_USER_SCOPE === "read-only");
   },
 };

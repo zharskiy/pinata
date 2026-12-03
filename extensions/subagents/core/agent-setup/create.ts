@@ -22,7 +22,7 @@ type BriefInput = {
   trusted: boolean;
   taken: string[];
   skills: SkillInfo[];
-  sandboxed: boolean;
+  readOnlyUserScope: boolean;
 };
 
 type CreateDeps = {
@@ -30,7 +30,7 @@ type CreateDeps = {
   template: string;
   definitions: AgentDefinitions;
   runtime: AgentRuntime;
-  sandboxed: boolean;
+  readOnlyUserScope: boolean;
 };
 
 const parseCreateArgs = (args: string): CreateRequest | { error: string } => {
@@ -62,15 +62,15 @@ const knownText = ({ name, purpose }: CreateRequest) => {
   return name ? `Its name is ${name}. ` : "";
 };
 
-const fileText = ({ request, userDir, projectDir, trusted, sandboxed }: BriefInput) => {
+const fileText = ({ request, userDir, projectDir, trusted, readOnlyUserScope }: BriefInput) => {
   if (request.name) {
     return `Write it to ${join(request.project ? projectDir : userDir, `${request.name}.md`)}.`;
   }
 
-  if (sandboxed) {
+  if (readOnlyUserScope) {
     return (
-      `Write it to ${join(projectDir, "<name>.md")} (a project agent). This pi runs in pinata's sandbox, where ` +
-      `the user agents in ${userDir} come read-only from the host; do not write one there.`
+      `Write it to ${join(projectDir, "<name>.md")} (a project agent). The user agents in ${userDir} are ` +
+      "read-only here; do not write one there."
     );
   }
 
@@ -122,22 +122,21 @@ const targetProblem = (name: string, project: boolean, path: string, shipped: st
   return existsSync(path) ? `${path} already exists; edit it instead` : undefined;
 };
 
-const SANDBOX_UNTRUSTED =
-  "pinata's sandbox allows only project agents, and this project is not trusted; trust it or create the agent on the host";
+const READ_ONLY_UNTRUSTED =
+  "user agents are read-only here, so only project agents can be created, and this project is not trusted; trust it first";
 
-const SANDBOX_USER =
-  "user agents are read-only in pinata's sandbox; use /agents create <name> project, or create it on the host";
+const READ_ONLY_USER = "user agents are read-only here; use /agents create <name> project";
 
-const sandboxProblem = (request: CreateRequest, trusted: boolean) => {
+const readOnlyProblem = (request: CreateRequest, trusted: boolean) => {
   if (!trusted) {
-    return SANDBOX_UNTRUSTED;
+    return READ_ONLY_UNTRUSTED;
   }
 
-  return request.name && !request.project ? SANDBOX_USER : undefined;
+  return request.name && !request.project ? READ_ONLY_USER : undefined;
 };
 
 export const createAgentCommand =
-  ({ host, template, definitions, runtime, sandboxed }: CreateDeps) =>
+  ({ host, template, definitions, runtime, readOnlyUserScope }: CreateDeps) =>
   async (args: string) => {
     const fail = (message: string) => host.ui.notify(`${NAMESPACE}: ${message}`, "error");
     const request = parseCreateArgs(args);
@@ -148,7 +147,7 @@ export const createAgentCommand =
     }
 
     const info = host.session();
-    const refused = sandboxed ? sandboxProblem(request, info.projectTrusted) : undefined;
+    const refused = readOnlyUserScope ? readOnlyProblem(request, info.projectTrusted) : undefined;
 
     if (refused) {
       fail(refused);
@@ -181,7 +180,7 @@ export const createAgentCommand =
         trusted: info.projectTrusted,
         taken: loaded.map((definition) => definition.name),
         skills: runtime.skillCatalog(),
-        sandboxed,
+        readOnlyUserScope,
       }),
     });
     host.ui.notify(

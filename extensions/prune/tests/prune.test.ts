@@ -10,7 +10,6 @@ import {
 } from "node:fs";
 import { basename, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import type { PinataSandbox } from "../../../common/sandbox-contract/index.ts";
 import { SETTINGS_FILE } from "../../../common/session-prune/index.ts";
 import type { KeyPress } from "../../../platform/pi-adapter/index.ts";
 import {
@@ -23,7 +22,7 @@ import {
   plainTheme,
   startExtension,
 } from "../../../test/framework/index.ts";
-import { pruneExtension } from "../api/extension.ts";
+import { pruneExtension, sandboxOf } from "../api/extension.ts";
 import { type PruneDeps, prunePlugin } from "../api/plugin.ts";
 import { daysAgo, fabricate, OLD, RECENT, touch } from "./support/session-layout.ts";
 
@@ -46,7 +45,7 @@ type BootOptions = {
   swept?: boolean;
   throws?: number;
   onAlive?: () => void;
-  sandbox?: PinataSandbox;
+  sandbox?: PruneDeps["sandbox"];
 };
 
 const deps = (layout: Layout, options: BootOptions = {}) => {
@@ -318,7 +317,7 @@ describe("prune sweep on session start", () => {
   });
 });
 
-describe("prune in pinata's sandbox", () => {
+describe("prune on the sandbox side", () => {
   it("sweeps the session folder pinata hands it and writes only a sandbox folder marker", async () => {
     const layout = fabricate();
     const custom = join(layout.root, "custom");
@@ -350,6 +349,38 @@ describe("prune in pinata's sandbox", () => {
     await eventually(() => expect(existsSync(old)).toBe(false));
 
     expect(readdirSync(custom)).toEqual(["current.jsonl"]);
+  });
+});
+
+describe("sandboxOf", () => {
+  it("is the host side when PI_PRUNE_SIDE is unset or anything but sandbox", () => {
+    const sessions = { PI_PRUNE_LAUNCH: "launch-a", PI_CODING_AGENT_SESSION_DIR: "/sessions" };
+
+    expect(sandboxOf({})).toBeUndefined();
+    expect(sandboxOf({ PI_PRUNE_SIDE: "host", ...sessions })).toBeUndefined();
+    expect(sandboxOf({ PI_PRUNE_SIDE: "", ...sessions })).toBeUndefined();
+    expect(sandboxOf({ PINATA: "1", ...sessions })).toBeUndefined();
+  });
+
+  it("reads the launch id and pi's session folder on the sandbox side", () => {
+    const env = {
+      PI_PRUNE_SIDE: "sandbox",
+      PI_PRUNE_LAUNCH: "0f3a",
+      PI_CODING_AGENT_SESSION_DIR: "/agent/sessions/--p--",
+    };
+
+    expect(sandboxOf(env)).toEqual({ sessionDir: "/agent/sessions/--p--", launchId: "0f3a" });
+    expect(sandboxOf({ PI_PRUNE_SIDE: "sandbox" })).toEqual({ sessionDir: undefined, launchId: undefined });
+  });
+
+  it("drops a relative session folder and a launch id that is not one file name part", () => {
+    const env = {
+      PI_PRUNE_SIDE: "sandbox",
+      PI_PRUNE_LAUNCH: "a.b/c",
+      PI_CODING_AGENT_SESSION_DIR: "sessions",
+    };
+
+    expect(sandboxOf(env)).toEqual({ sessionDir: undefined, launchId: undefined });
   });
 });
 
@@ -674,7 +705,7 @@ describe("/prune now", () => {
 });
 
 const FOREIGN_TEXT =
-  /^1 session not touched for 60 days is kept only because a pi this one cannot check marks it open: one in pinata's sandbox, seen from the host, or on the host or in another pinata launch, seen from the sandbox\. If that pi still runs, its session is lost\. Remove anyway, with its agent runs and handoff dirs\? This cannot be undone\.$/;
+  /^1 session not touched for 60 days is kept only because a pi this one cannot check marks it open: one that runs apart from this one, with its own process ids\. If that pi still runs, its session is lost\. Remove anyway, with its agent runs and handoff dirs\? This cannot be undone\.$/;
 
 const SANDBOX = { launchId: "launch-a" };
 

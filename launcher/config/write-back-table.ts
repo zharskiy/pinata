@@ -1,4 +1,4 @@
-import { CHANGELOG_SEEN } from "../../common/sandbox-contract/index.ts";
+export const CHANGELOG_SEEN = { file: "pi-update-notice.json", key: "changelogSeen" } as const;
 
 export type ValueSpec =
   | { type: "string"; maxLength?: number }

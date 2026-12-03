@@ -70,7 +70,7 @@ From Codex:
 
 A server on the legacy SSE transport, which pi does not support (a `type: "sse"` entry, or a url ending in `/sse`), is skipped. For one on your own machine the reason points to `pinata install` on your Mac, which finds the server's streamable HTTP URL; for any other, it names the likely `/mcp` URL to add by hand. `/mcp-import` itself never probes a server and never changes an entry already in `mcp.json`. The sign-in hint leaves out local servers.
 
-In pinata's sandbox user scope belongs to the host: a user-scope command reads and writes nothing and says to exit pinata's sessions and run `pinata install` on the host, whose servers arrive at the next launch. `/mcp-import <claude|cursor|codex> project` works as on the host, and the picker shows the same note, then offers project scope only, in a trusted project.
+In pinata's sandbox user scope belongs to the host: a user-scope command reads and writes nothing and points to project scope; run `pinata install` on the host, and its servers arrive at the next launch. `/mcp-import <claude|cursor|codex> project` works as on the host, and the picker shows the same note, then offers project scope only, in a trusted project.
 
 A user write goes to `~/.pi/agent/mcp.json`, a project write to `.pi/mcp.json`, the files pi reads. A project write creates `.pi/` when needed, with a `.pi/.gitignore` (`*`) that keeps it out of git; delete that file to track `.pi/`. A `.pi/` that already exists is left as it is.
 

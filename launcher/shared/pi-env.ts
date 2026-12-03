@@ -1,8 +1,4 @@
-import {
-  LAUNCH_ID_VARIABLE,
-  SANDBOX_VARIABLE,
-  SESSION_NOTICE_VARIABLE,
-} from "../../common/sandbox-contract/index.ts";
+import { SANDBOX_SETTING_NAMES } from "../../common/sandbox-contract/index.ts";
 import { PI_AGENT_DIR_VARIABLE } from "./paths.ts";
 
 export const PI_SESSION_DIR_VARIABLE = "PI_CODING_AGENT_SESSION_DIR";
@@ -28,12 +24,10 @@ export const LAUNCHER_SET_VARIABLES: readonly string[] = [
   "PIP_CERT",
   "CARGO_HTTP_CAINFO",
   "GIT_SSL_CAINFO",
-  SANDBOX_VARIABLE,
+  ...SANDBOX_SETTING_NAMES,
   "PINATA_AWAIT_HANDOVER",
-  LAUNCH_ID_VARIABLE,
   "PINATA_SERVICE_PORTS",
   "PINATA_SERVICES_HOST",
-  SESSION_NOTICE_VARIABLE,
   "PINATA_STATUS",
   "PI_SKIP_VERSION_CHECK",
   "PI_TELEMETRY",

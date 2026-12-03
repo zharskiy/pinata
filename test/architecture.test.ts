@@ -467,8 +467,6 @@ const SANDBOX_CONTRACT = join(COMMON, "sandbox-contract");
 const SANDBOX_CONTRACT_NAMES = [
   /\bPINATA_SESSION_NOTICE\b/,
   /\bPINATA_LAUNCH_ID\b/,
-  /\bchangelogSeen\b/,
-  /pi-update-notice\.json/,
   /["'`]PINATA["'`]/,
   /\.PINATA\b/,
   /\bPINATA\s*:/,
@@ -833,7 +831,7 @@ describe("architecture", () => {
     expect(ENGINE_API.test('"image/build.ts"')).toBe(false);
   });
 
-  it("names the sandbox contract's variables and seen-changelog file only in common/sandbox-contract/", () => {
+  it("names the sandbox contract's variables only in common/sandbox-contract/", () => {
     const scanned = sandboxContractScanned();
 
     expect(scanned.map(repoPathOf)).toEqual(
@@ -854,8 +852,6 @@ describe("architecture", () => {
       'PINATA: "1",',
       "env.PINATA",
       "PINATA_SESSION_NOTICE",
-      '"pi-update-notice.json"',
-      "changelogSeen",
       '["PINATA=1"]',
       'if [ -n "$PINATA_LAUNCH_ID" ]; then',
       `test -n "\${PINATA:-}"`,
@@ -921,10 +917,13 @@ describe("architecture", () => {
 const DOCS = ["README.md", "ARCHITECTURE.md"];
 const folderNames = () => extensionDirs().map((dir) => basename(dir));
 
+const upperSnakeOf = (name: string) => name.toUpperCase().replaceAll("-", "_");
+
 const namePatterns = (name: string, end = "(?![a-z-])") => [
   new RegExp(`pi-${name}${end}`),
   new RegExp(`["'\`]${name}:`),
   new RegExp(`\\}${name}`),
+  new RegExp(`\\bPI_${upperSnakeOf(name)}_`),
 ];
 
 const shippedFiles = (dir: string): string[] =>
@@ -953,7 +952,12 @@ const nameHits = (files: string[], names: string[]) =>
 
 const LAUNCHER_EXTENSION_NAMES_FILE = "config/write-back-table.ts";
 
-const launcherNamePatterns = (names: string[]) => names.flatMap((name) => namePatterns(name, "\\b"));
+const LAUNCHER_EXTENSION_KEYS = [/\bchangelogSeen\b/];
+
+const launcherNamePatterns = (names: string[]) => [
+  ...names.flatMap((name) => namePatterns(name, "\\b")),
+  ...LAUNCHER_EXTENSION_KEYS,
+];
 
 const launcherExtensionNameHits = (files: string[], names: string[]) => {
   const patterns = launcherNamePatterns(names);
@@ -974,7 +978,76 @@ const launcherExtensionNameScanned = () =>
     return path !== LAUNCHER_EXTENSION_NAMES_FILE && !LAUNCHER_SCHEMA.test(path);
   });
 
+const extensionVariablePattern = (names: string[]) =>
+  new RegExp(`\\bPI_(?:${names.map(upperSnakeOf).join("|")})_`, "g");
+
+const extensionVariableHits = (files: string[], names: string[]) => {
+  const pattern = extensionVariablePattern(names);
+
+  return files.flatMap((file) =>
+    readFileSync(file, "utf8")
+      .split("\n")
+      .map((line, index) => ({ line, at: index + 1 }))
+      .filter(({ line }) => [...line.matchAll(pattern)].length > 0)
+      .map(({ at }) => `${repoPathOf(file)}:${at}`),
+  );
+};
+
+const extensionVariableScanned = () => [
+  ...shippedLauncherTree(LAUNCHER).filter((file) => !LAUNCHER_SCHEMA.test(launcherPathOf(file))),
+  ...[PLATFORM, COMMON]
+    .flatMap(sourceFiles)
+    .filter(
+      (file) => !relative(ROOT, file).split(sep).includes("tests") && !isInside(SANDBOX_CONTRACT)(file),
+    ),
+];
+
 describe("extension independence", () => {
+  it("names an extension's PI_<EXTENSION>_ variables in launcher, platform and common code only in common/sandbox-contract/", () => {
+    const scanned = extensionVariableScanned();
+
+    expect(scanned.map(repoPathOf)).toEqual(
+      expect.arrayContaining([
+        "launcher/cli/core/launch.ts",
+        "launcher/image/entrypoint.sh",
+        "platform/shared/index.ts",
+      ]),
+    );
+    expect(extensionVariableHits(scanned, folderNames())).toEqual([]);
+    expect(extensionVariableHits(sourceFiles(SANDBOX_CONTRACT), folderNames())).not.toEqual([]);
+  });
+
+  it("lists every extension, and only those, in the extension-variable lint plugin", () => {
+    const plugin = readFileSync(join(TEST, "lint", "extension-variables.grit"), "utf8");
+    const alternations = [...plugin.matchAll(/PI_\(\?:((?:[A-Z_]+\|)+[A-Z_]+)\)_/g)].map((match) => match[1]);
+
+    expect(alternations).toEqual([[...folderNames()].sort().map(upperSnakeOf).join("|")]);
+  });
+
+  it("recognises an extension's variable, not pi's or the sandbox contract's own", () => {
+    const pattern = extensionVariablePattern(["prune", "subagents", "update-notice"]);
+    const matches = (sample: string) => [...sample.matchAll(pattern)].length > 0;
+
+    expect(
+      ['"PI_PRUNE_SIDE"', "env.PI_SUBAGENTS_USER_SCOPE", `\`\${x}PI_UPDATE_NOTICE_JSON\``].filter(
+        (sample) => !matches(sample),
+      ),
+    ).toEqual([]);
+    expect(["PI_CODING_AGENT_SESSION_DIR", "PI_TELEMETRY", "PINATA_LAUNCH_ID"].filter(matches)).toEqual([]);
+  });
+
+  it("never lets an extension import common/sandbox-contract/", () => {
+    const offenders = extensionDirs()
+      .flatMap(sourceFiles)
+      .flatMap((file) =>
+        importsOf(file)
+          .filter((target) => target === SANDBOX_CONTRACT || isInside(SANDBOX_CONTRACT)(target))
+          .map((target) => `${repoPathOf(file)} imports ${repoPathOf(target)}`),
+      );
+
+    expect(offenders).toEqual([]);
+  });
+
   it("never lets an extension name another extension", () => {
     const names = folderNames();
 
@@ -1026,7 +1099,9 @@ describe("extension independence", () => {
     const matches = (sample: string) => patterns.some((pattern) => pattern.test(sample));
 
     expect(
-      ["pi-subagents-knowledge.md", '"pi-prune.json"', "}prune"].filter((sample) => !matches(sample)),
+      ["pi-subagents-knowledge.md", '"pi-prune.json"', "}prune", "x.changelogSeen"].filter(
+        (sample) => !matches(sample),
+      ),
     ).toEqual([]);
     expect(matches("pi-pruned")).toBe(false);
   });

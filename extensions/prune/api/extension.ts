@@ -1,5 +1,4 @@
-import { resolve } from "node:path";
-import { pinataSandbox } from "../../../common/sandbox-contract/index.ts";
+import { isAbsolute, resolve } from "node:path";
 import { handoffRoot, NAMESPACE, pidAlive } from "../../../common/session-prune/index.ts";
 import { createManagedExtension } from "../../../platform/extension-manager/index.ts";
 import { globalRecord } from "../../../platform/pi-adapter/index.ts";
@@ -14,9 +13,23 @@ export const pruneExtension = (deps: PruneDeps) =>
     settings: settingsSpec,
   });
 
+const LAUNCH_ID = /^[\w-]+$/;
+
+export const sandboxOf = (env: NodeJS.ProcessEnv): PruneDeps["sandbox"] =>
+  env.PI_PRUNE_SIDE === "sandbox"
+    ? {
+        sessionDir:
+          env.PI_CODING_AGENT_SESSION_DIR && isAbsolute(env.PI_CODING_AGENT_SESSION_DIR)
+            ? env.PI_CODING_AGENT_SESSION_DIR
+            : undefined,
+        launchId:
+          env.PI_PRUNE_LAUNCH && LAUNCH_ID.test(env.PI_PRUNE_LAUNCH) ? env.PI_PRUNE_LAUNCH : undefined,
+      }
+    : undefined;
+
 export default pruneExtension({
   handoffRoot: handoffRoot(),
   isAlive: pidAlive,
-  sandbox: pinataSandbox(),
+  sandbox: sandboxOf(process.env),
   process: globalRecord("prune", () => ({ swept: false })),
 });

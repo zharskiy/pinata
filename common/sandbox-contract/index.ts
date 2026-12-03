@@ -1,10 +1,8 @@
 export {
-  CHANGELOG_SEEN,
-  LAUNCH_ID_VARIABLE,
-  type PinataSandbox,
-  pinataSandbox,
-  SANDBOX_VALUE,
-  SANDBOX_VARIABLE,
-  SESSION_NOTICE_VARIABLE,
+  CONTAINER_SETTINGS,
+  launchSettings,
+  NOTICE_STATUSES,
+  noticeSettings,
+  SANDBOX_SETTING_NAMES,
   type SessionNotice,
 } from "./contract.ts";

@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
-import type { SessionNotice } from "../../../common/sandbox-contract/index.ts";
+import { NOTICE_STATUSES, type SessionNotice } from "../../../common/sandbox-contract/index.ts";
 import { MAX_WRITE_BACK_CHARS } from "../../config/index.ts";
 import type { HostPi } from "../../hostpi/index.ts";
 import { signalGroup } from "../../proxy/index.ts";
@@ -20,8 +20,6 @@ import { launcherVersion } from "./versions.ts";
 const TIMEOUT_MS = 30_000;
 
 const MAX_BYTES = 32 * 1024;
-
-const STATUSES = ["current", "available", "required"];
 
 export interface UpdateCheck {
   notice(changelog: boolean): string;
@@ -69,7 +67,10 @@ const jsonOf = (text: string): unknown => {
 const parse = (value: unknown) => {
   const log = isJsonObject(value) ? value.changelog : undefined;
 
-  if (!fits(value, ["status"], ["message"]) || !STATUSES.includes(String(value.status))) {
+  if (
+    !fits(value, ["status"], ["message"]) ||
+    !(NOTICE_STATUSES as readonly string[]).includes(String(value.status))
+  ) {
     return undefined;
   }
 
