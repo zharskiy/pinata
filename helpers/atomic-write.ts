@@ -42,9 +42,21 @@ const writeAndSync = async (path: string, data: string | Uint8Array, mode: numbe
   }
 };
 
-const removeQuietly = (path: string) => {
+const isTakenByAnother = (error: unknown) => hasErrorCode(error, "EEXIST");
+
+const discardTemporary = async (temporary: string, error: unknown) => {
+  if (!isTakenByAnother(error)) {
+    await rm(temporary, { force: true }).catch(() => undefined);
+  }
+};
+
+const discardTemporarySync = (temporary: string, error: unknown) => {
+  if (isTakenByAnother(error)) {
+    return;
+  }
+
   try {
-    rmSync(path, { force: true });
+    rmSync(temporary, { force: true });
   } catch {}
 };
 
@@ -72,7 +84,7 @@ export const writeFileAtomic = async (
 
     await rename(temporary, path);
   } catch (error) {
-    await rm(temporary, { force: true }).catch(() => undefined);
+    await discardTemporary(temporary, error);
 
     throw error;
   }
@@ -96,7 +108,7 @@ export const writeFileAtomicSync = (
 
     renameSync(temporary, path);
   } catch (error) {
-    removeQuietly(temporary);
+    discardTemporarySync(temporary, error);
 
     throw error;
   }
@@ -111,7 +123,13 @@ export const createFileAtomic = async (
 
   try {
     await writeAndSync(temporary, data, options.mode);
+  } catch (error) {
+    await discardTemporary(temporary, error);
 
+    throw error;
+  }
+
+  try {
     return await linkUnlessTaken(temporary, path);
   } finally {
     await rm(temporary, { force: true });
