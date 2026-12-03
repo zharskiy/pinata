@@ -1,4 +1,3 @@
-import { pinataSandbox } from "../../../common/sandbox-contract/index.ts";
 import type { Plugin } from "../core/model/plugin.ts";
 import { agentDefinitionsPlugin } from "./plugins/agent-definitions.ts";
 import { agentPanelPlugin } from "./plugins/agent-panel.ts";
@@ -21,7 +20,7 @@ export const plugins: Plugin[] = [
   limitsPlugin,
   agentPanelPlugin,
   interruptPlugin,
-  agentSetupPlugin(pinataSandbox() !== undefined),
+  agentSetupPlugin(process.env.PI_SUBAGENTS_USER_SCOPE === "read-only"),
   agentViewPlugin,
   fetchToolPlugin,
 ];
