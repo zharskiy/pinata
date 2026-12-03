@@ -1,7 +1,7 @@
 import { type Dirent, readdirSync, statSync } from "node:fs";
 import { statfs } from "node:fs/promises";
 import { join } from "node:path";
-import { errorMessage, isPlainObject } from "../../../helpers/index.ts";
+import { errorMessage, isPlainObject, signalExitCode } from "../../../helpers/index.ts";
 import { getPath, validateConfigFile } from "../../config/index.ts";
 import { LauncherError, launcherRoot, tildeForm } from "../../shared/index.ts";
 import type { VmApplied } from "../../vm/index.ts";
@@ -37,8 +37,6 @@ export const YES_FLAG = "--yes";
 
 const SETUP_HINT =
   "pass --yes to keep the current settings and apply them; PINATA_ROOT names the folder that holds your projects";
-
-const SIGNAL_EXITS = { SIGTERM: 143, SIGHUP: 129 } as const;
 
 interface SetupContext {
   backend: Backend;
@@ -233,7 +231,7 @@ const signalExit = () => {
     state.resolve = resolve;
   });
 
-  return { exited, onSignal: (signal: keyof typeof SIGNAL_EXITS) => state.resolve?.(SIGNAL_EXITS[signal]) };
+  return { exited, onSignal: (signal: NodeJS.Signals) => state.resolve?.(signalExitCode(signal)) };
 };
 
 const ask = (deps: CliDeps, ui: Ui) => {

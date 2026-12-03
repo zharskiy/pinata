@@ -23,7 +23,7 @@ const notice = (deps: CliDeps, name: string, text: string) => {
   writeLine(deps.stderr, `pinata: mcp ${name}: ${text}`);
 };
 
-const notSignedInLine = (name: string) => `pinata: mcp ${name}: not signed in; run pi mcp login ${name}`;
+const notSignedInLine = (name: string) => `mcp ${name}: not signed in; run pi mcp login ${name}`;
 
 const notSignedIn = (deps: CliDeps, context: LaunchContext, name: string) =>
   writeOnce(deps, context.stateDir, [notSignedInLine(name)]);

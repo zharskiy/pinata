@@ -2,10 +2,10 @@ import { mkdir, readlink, realpath, rm, symlink, writeFile } from "node:fs/promi
 import { dirname, join } from "node:path";
 import { readTextOrUndefined } from "../../../helpers/index.ts";
 import { isExecutable, locateManagedPi } from "../../hostpi/index.ts";
-import { LauncherError, lstatOrUndefined, realOrResolved } from "../../shared/index.ts";
+import { LauncherError, lstatOrUndefined, realOrResolved, stateLayout } from "../../shared/index.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf } from "../core/deps.ts";
 import { type Steps, tilde } from "../core/steps.ts";
-import { PACKAGE } from "./host.ts";
+import { hasGitDir, PACKAGE } from "./host.ts";
 
 const linkPath = async (deps: CliDeps, name: string) =>
   join(await realOrResolved(join(deps.home, ".local", "bin")), name);
@@ -32,12 +32,7 @@ export const shimScript = (target: string) =>
   ].join("\n");
 
 export const piLauncherOf = async (packageDir: string) =>
-  join(
-    packageDir,
-    "launcher",
-    "bin",
-    (await lstatOrUndefined(join(packageDir, ".git"))) === undefined ? "pi.js" : "pi-dev.js",
-  );
+  join(packageDir, "launcher", "bin", (await hasGitDir(packageDir)) ? "pi-dev.js" : "pi.js");
 
 const scriptAt = async (path: string) =>
   (await lstatOrUndefined(path))?.isFile() === true ? ((await readTextOrUndefined(path)) ?? "") : "";
@@ -45,7 +40,7 @@ const scriptAt = async (path: string) =>
 export const isCurrentShim = async (path: string, target: string) =>
   (await scriptAt(path)) === shimScript(target) && (await isExecutable(path));
 
-const recordOf = (deps: CliDeps) => join(pathsOf(deps).stateDir, "replaced-pi-link");
+const recordOf = (deps: CliDeps) => stateLayout(pathsOf(deps).stateDir).replacedPiLink;
 
 const PI_ENTRY_LINK = /\/launcher\/bin\/pi(-dev)?\.js$/;
 

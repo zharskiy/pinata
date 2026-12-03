@@ -22,7 +22,9 @@ or {
   or {
     `($error as NodeJS.ErrnoException).code === $code`,
     `($error as NodeJS.ErrnoException).code !== $code`,
-    `($error as NodeJS.ErrnoException | undefined)?.code === $code`
+    `($error as NodeJS.ErrnoException | undefined)?.code === $code`,
+    `$error.code === $code` where { $code <: r"\"E[A-Z0-9_]+\"" },
+    `$error.code !== $code` where { $code <: r"\"E[A-Z0-9_]+\"" }
   } as $hit where {
     register_diagnostic(span=$hit, message="Use hasErrorCode from helpers/index.ts. The boundary is deliberate: helpers/ owns this shape, rather than suppress this or edit biome.json.")
   },

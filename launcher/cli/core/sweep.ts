@@ -1,9 +1,9 @@
 import { stat } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { clearLaunchMarkers } from "../../../common/session-prune/index.ts";
-import { errorMessage, hasErrorCode } from "../../../helpers/index.ts";
+import { hasErrorCode } from "../../../helpers/index.ts";
 import { discardContainer, listLauncherContainers } from "../../container/index.ts";
-import { type ContainerSummary, isSession, LABELS, roleOf } from "../../engine/index.ts";
+import { type ContainerSummary, isSession, LABELS } from "../../engine/index.ts";
 import { collectImages, removeBuildLeftovers } from "../../image/index.ts";
 import { type Launch, launchState, pruneLaunches, withLaunchLock } from "../../launches/index.ts";
 import {
@@ -17,8 +17,8 @@ import {
   stateLayout,
   writeJsonFile,
 } from "../../shared/index.ts";
-import { type Backend, reachableOrUndefined } from "./backend.ts";
-import { type CliDeps, hostAgentDirOf, pathsOf, writeLine, writeNotices } from "./deps.ts";
+import { type Backend, reachableOrUndefined, repoSessions } from "./backend.ts";
+import { type CliDeps, hostAgentDirOf, pathsOf, warnFailure, writeNotices } from "./deps.ts";
 import { stopIdleGround } from "./ground.ts";
 import { sweepRepoSessions } from "./host-sessions.ts";
 import { whenNotPreparing } from "./prepare.ts";
@@ -52,10 +52,6 @@ const rootState = async (record: RepoRecord | undefined) => {
   return (await presenceOf(dirname(record.root))) === "present" ? "gone" : "unreachable";
 };
 
-const warn = (deps: CliDeps, what: string, error: unknown) => {
-  writeLine(deps.stderr, `pinata: warning: ${what}: ${errorMessage(error)}`);
-};
-
 const launchIdOf = (container: ContainerSummary) => container.labels[LABELS.launchId] ?? "";
 
 const markersOf = (deps: CliDeps, container: ContainerSummary) => {
@@ -85,8 +81,7 @@ const clearEngine = async (deps: CliDeps, repoHash: string, backend?: Backend) =
   }
 
   try {
-    const found = await backend.findContainers({ [LABELS.repoHash]: repoHash });
-    const containers = found.filter((container) => roleOf(container.labels) === "agent");
+    const containers = await repoSessions(backend, repoHash);
 
     await Promise.all(containers.map((container) => discardContainer(backend, container)));
 
@@ -94,7 +89,7 @@ const clearEngine = async (deps: CliDeps, repoHash: string, backend?: Backend) =
 
     return containers.map((container) => `removed container ${container.name} (${container.id})`);
   } catch (error) {
-    warn(deps, "the sandbox containers were not removed", error);
+    warnFailure(deps, "the sandbox containers were not removed", error);
 
     return [];
   }
@@ -131,7 +126,7 @@ const removeDeadLaunches = async (
       discardContainer(backend, agent).then(
         () => true,
         (error: unknown) => {
-          warn(deps, `${endedOf(agent)} was not removed, its session markers stay`, error);
+          warnFailure(deps, `${endedOf(agent)} was not removed, its session markers stay`, error);
 
           return false;
         },
@@ -246,7 +241,7 @@ const sweepGround = async (deps: CliDeps, backend: Backend | undefined, signal?:
   }
 
   return stopIdleGround(deps, backend, signal).catch((error: unknown) => {
-    warn(deps, "the sandbox network, proxy and services were not all stopped", error);
+    warnFailure(deps, "the sandbox network, proxy and services were not all stopped", error);
 
     return [];
   });
@@ -268,7 +263,7 @@ const sweepRepos = async (deps: CliDeps, backend: Backend | undefined) => {
   const lines = await Promise.all(
     hashes.map((hash) =>
       sweepRepo(deps, sweepOf(hash), engine).catch((error: unknown) => {
-        warn(deps, `the sandbox of ${shortHash(hash)} was not swept`, error);
+        warnFailure(deps, `the sandbox of ${shortHash(hash)} was not swept`, error);
 
         return [];
       }),
@@ -280,7 +275,7 @@ const sweepRepos = async (deps: CliDeps, backend: Backend | undefined) => {
 
 const sweepAll = async (deps: CliDeps, backend: Backend | undefined, signal?: AbortSignal) => {
   const repos = await sweepRepos(deps, backend).catch((error: unknown) => {
-    warn(deps, "the sweep of the folders' leftover sandboxes failed", error);
+    warnFailure(deps, "the sweep of the folders' leftover sandboxes failed", error);
 
     return [];
   });
@@ -302,7 +297,7 @@ export const sweepOrphans = async (
 
     return [...swept, ...collected];
   } catch (error) {
-    warn(deps, "the sweep of leftover sandboxes failed", error);
+    warnFailure(deps, "the sweep of leftover sandboxes failed", error);
 
     return [];
   }

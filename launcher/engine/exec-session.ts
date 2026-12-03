@@ -1,4 +1,5 @@
 import { once } from "node:events";
+import { hasErrorCode } from "../../helpers/index.ts";
 import { envList } from "./container-body.ts";
 import { type EngineClient, type Hijacked, segment } from "./engine-client.ts";
 import type { ExecIo, ExecSpec, TerminalSize } from "./types.ts";
@@ -106,7 +107,7 @@ const attachInput = (stdin: NodeJS.ReadableStream | undefined, socket: Hijacked[
   };
 };
 
-const isBrokenPipe = (error: NodeJS.ErrnoException) => error.code === "EPIPE";
+const isBrokenPipe = (error: NodeJS.ErrnoException) => hasErrorCode(error, "EPIPE");
 
 const flushed = (output: NodeJS.WritableStream) =>
   new Promise<void>((done) => {
