@@ -14,11 +14,12 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 
   return {
     ...actual,
-    readFile: (path: string) => {
-      const code = readFailures.get(path);
+    readFile: (...args: Parameters<typeof actual.readFile>) => {
+      const [path] = args;
+      const code = typeof path === "string" ? readFailures.get(path) : undefined;
 
       return code === undefined
-        ? actual.readFile(path)
+        ? actual.readFile(...args)
         : Promise.reject(Object.assign(new Error(code), { code }));
     },
   };
