@@ -11,6 +11,7 @@ import { type TLSSocket, connect as tlsConnect } from "node:tls";
 import { authorityOf, type CredentialRule } from "../config/index.ts";
 import type { Denials } from "./denials.ts";
 import { CONNECT_TIMEOUT_MS, type Dial, type DialAccess, RestrictedAddressError } from "./dial.ts";
+import { isEndToEnd } from "./hop-by-hop.ts";
 import { PROXY_AGENT, rawHead, rawReply, rawResponse, statusLine } from "./replies.ts";
 import { parseRequestTarget } from "./request-target.ts";
 import {
@@ -54,21 +55,6 @@ interface LocalReply {
   body: Buffer;
 }
 
-const HOP_BY_HOP = new Set([
-  "connection",
-  "keep-alive",
-  "proxy-connection",
-  "proxy-authorization",
-  "proxy-authenticate",
-  "te",
-  "trailer",
-  "transfer-encoding",
-  "upgrade",
-  "host",
-]);
-
-const UPGRADE_HEADERS = new Set(["connection", "upgrade"]);
-
 const UNAUTHORIZED = 401;
 
 const HEADER_BREAK = /[\r\n\0]/;
@@ -80,24 +66,13 @@ interface RoutedPath {
   decodedPath: string;
 }
 
-const connectionTokens = (headers: IncomingHttpHeaders) =>
-  new Set(
-    String(headers.connection ?? "")
-      .split(",")
-      .map((token) => token.trim().toLowerCase())
-      .filter((token) => token !== "" && !UPGRADE_HEADERS.has(token)),
-  );
-
-const isForwarded = (name: string, dropped: Set<string>, keepUpgrade: boolean) =>
-  (keepUpgrade && UPGRADE_HEADERS.has(name)) || (!HOP_BY_HOP.has(name) && !dropped.has(name));
-
 const rawPairs = (raw: string[]): HeaderPair[] =>
   raw.filter((_, index) => index % 2 === 0).map((name, index) => [name, raw[index * 2 + 1] ?? ""] as const);
 
 const forwardedPairs = (raw: string[], headers: IncomingHttpHeaders, keepUpgrade: boolean) => {
-  const dropped = connectionTokens(headers);
+  const forwards = isEndToEnd(headers, keepUpgrade);
 
-  return rawPairs(raw).filter(([name]) => isForwarded(name.toLowerCase(), dropped, keepUpgrade));
+  return rawPairs(raw).filter(([name]) => forwards(name) && name.toLowerCase() !== "host");
 };
 
 const headerObject = (pairs: HeaderPair[], host: string) =>

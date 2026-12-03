@@ -1,3 +1,4 @@
+import { parseJsonOrUndefined } from "../../../helpers/index.ts";
 import type { CommandRunner } from "../../shared/index.ts";
 import type { CachedSecret } from "./cache.ts";
 import { type SecretUnavailable, unavailable } from "./errors.ts";
@@ -17,14 +18,6 @@ const expiryOf = (value: unknown) => {
 const usableUntil = (expiresAt: number | undefined) =>
   expiresAt === undefined ? undefined : expiresAt - EXPIRY_SKEW_MS;
 
-const parseJson = (text: string) => {
-  try {
-    return JSON.parse(text) as { token?: unknown; expiresAt?: unknown };
-  } catch {
-    return undefined;
-  }
-};
-
 const parseOutput = (stdout: string) => {
   const text = stdout.trim();
 
@@ -32,7 +25,7 @@ const parseOutput = (stdout: string) => {
     return { token: text, expiresAt: undefined };
   }
 
-  const parsed = parseJson(text);
+  const parsed = parseJsonOrUndefined(text) as { token?: unknown; expiresAt?: unknown } | undefined;
 
   return {
     token: typeof parsed?.token === "string" ? parsed.token.trim() : "",

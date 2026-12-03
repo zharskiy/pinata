@@ -1,8 +1,9 @@
 import { type ChildProcess, type SpawnOptions, spawn as spawnProcess } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { closeSync, openSync, statSync } from "node:fs";
-import { mkdir, open, readFile, rm } from "node:fs/promises";
+import { mkdir, open, rm } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
+import { readTextOrUndefined } from "../../helpers/index.ts";
 import {
   type CommandRunner,
   createProcessRunner,
@@ -125,9 +126,7 @@ const proxyInputHash = async (stateDir: string, input: ProxyInput) => {
   const secrets = createHmac("sha256", salt)
     .update(JSON.stringify([Object.entries(envSecrets).sort(), parentAuth ?? null]))
     .digest("hex");
-  const extraCaPem = input.extraCa
-    ? await readFile(stateLayout(stateDir).extraPem, "utf8").catch(() => "")
-    : "";
+  const extraCaPem = input.extraCa ? ((await readTextOrUndefined(stateLayout(stateDir).extraPem)) ?? "") : "";
 
   return stableHash({ ...rest, secrets, extraCaPem });
 };
@@ -349,7 +348,7 @@ export const ensureProxy = async (options: EnsureProxyOptions): Promise<ProxySta
 const TOKEN = new RegExp(`^[0-9a-f]{${TOKEN_BYTES * 2}}$`);
 
 const readToken = async (stateDir: string) => {
-  const text = await readFile(proxyFiles(stateDir).token, "utf8").catch(() => "");
+  const text = (await readTextOrUndefined(proxyFiles(stateDir).token)) ?? "";
 
   return TOKEN.test(text) ? text : undefined;
 };

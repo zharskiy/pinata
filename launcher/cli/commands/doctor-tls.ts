@@ -1,9 +1,9 @@
 import { X509Certificate } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { errorMessage, parseJsonOrUndefined, readTextOrUndefined } from "../../../helpers/index.ts";
 import { execCapture } from "../../engine/index.ts";
-import { bypassesParent, parentRouteFor } from "../../proxy/index.ts";
-import { errorMessage, lastLine, launcherEntry, pemCertificates, stateLayout } from "../../shared/index.ts";
+import { bypassesParent, parentRouteFor, readMacosKeychains } from "../../proxy/index.ts";
+import { lastLine, launcherEntry, pemCertificates, stateLayout } from "../../shared/index.ts";
 import type { LaunchContext } from "../core/context.ts";
 import { type CliDeps, pathsOf } from "../core/deps.ts";
 import { type CheckResult, failed, passed } from "./doctor-checks.ts";
@@ -34,10 +34,6 @@ const HANDSHAKE_TIMEOUT_MS = 10_000;
 
 const PROBE_TIMEOUT_MS = 30_000;
 
-const SYSTEM_KEYCHAIN = "/Library/Keychains/System.keychain";
-
-const LOGIN_KEYCHAIN = join("Library", "Keychains", "login.keychain-db");
-
 const MAX_ISSUER_HOPS = 8;
 
 const ISSUER_ERRORS = new Set([
@@ -59,13 +55,8 @@ const sandboxProbeCommand = async () => {
   return ["node", `--input-type=${inputTypeOf(path)}`, "-e", await readFile(path, "utf8")];
 };
 
-const parsedLine = (line: string | undefined) => {
-  try {
-    return JSON.parse(line ?? "") as (Partial<Presented> & { failure?: unknown }) | null;
-  } catch {
-    return undefined;
-  }
-};
+const parsedLine = (line: string | undefined) =>
+  parseJsonOrUndefined(line ?? "") as (Partial<Presented> & { failure?: unknown }) | null | undefined;
 
 const readingOf = (stdout: string, stderr: string): TlsReading => {
   const parsed = parsedLine(lastLine(stdout));
@@ -92,24 +83,16 @@ const certificateOf = (pem: string) => {
 const certificatesIn = (text: string) => pemCertificates(text).flatMap((pem) => certificateOf(pem) ?? []);
 
 const hasCertificate = async (path: string) =>
-  certificatesIn(await readFile(path, "utf8").catch(() => "")).length > 0;
+  certificatesIn((await readTextOrUndefined(path)) ?? "").length > 0;
 
 const keychainCertificates = async (deps: CliDeps) => {
   if (deps.platform !== "darwin") {
     return [];
   }
 
-  const keychains = [SYSTEM_KEYCHAIN, join(deps.home, LOGIN_KEYCHAIN)];
-  const found = await Promise.all(
-    keychains.map((keychain) =>
-      deps.runner
-        .run("security", ["find-certificate", "-a", "-p", keychain])
-        .then((result) => (result.code === 0 ? pemCertificates(result.stdout) : []))
-        .catch(() => []),
-    ),
-  );
+  const { certificates } = await readMacosKeychains(deps.runner);
 
-  return found.flat();
+  return certificates.map((entry) => entry.pem);
 };
 
 const hostRequest = async (deps: CliDeps, context: LaunchContext): Promise<ProbeRequest> => {

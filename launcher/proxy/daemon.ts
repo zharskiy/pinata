@@ -1,11 +1,10 @@
-import { mkdir, readFile, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { homedir } from "node:os";
 import { rootCertificates } from "node:tls";
 import { parseArgs } from "node:util";
+import { errorMessage, isPlainObject, readTextOrUndefined } from "../../helpers/index.ts";
 import {
   createProcessRunner,
-  errorMessage,
-  isJsonObject,
   LauncherError,
   parseJsonObject,
   processMark,
@@ -59,7 +58,7 @@ const readInput = async (): Promise<DaemonInput> => {
   const parsed = parseJsonObject(text);
   const input = parsed?.input;
 
-  if (!isJsonObject(input) || typeof parsed?.inputHash !== "string") {
+  if (!isPlainObject(input) || typeof parsed?.inputHash !== "string") {
     throw new LauncherError("the proxy input on stdin is missing");
   }
 
@@ -67,7 +66,7 @@ const readInput = async (): Promise<DaemonInput> => {
 };
 
 const upstreamTrust = async (stateDir: string, extraCa: boolean) => {
-  const extra = extraCa ? await readFile(stateLayout(stateDir).extraPem, "utf8").catch(() => "") : "";
+  const extra = extraCa ? ((await readTextOrUndefined(stateLayout(stateDir).extraPem)) ?? "") : "";
 
   return extra.trim() === "" ? undefined : [...rootCertificates, extra];
 };

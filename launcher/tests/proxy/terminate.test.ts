@@ -189,6 +189,19 @@ const respond = (
     return;
   }
 
+  if (request.url === "/proxy-headers") {
+    response.writeHead(200, {
+      "proxy-agent": "pinata",
+      "proxy-authentication-info": "nextnonce=abc",
+      "proxy-status": "upstream-cache",
+      "x-kept": "yes",
+    });
+
+    response.end("{}");
+
+    return;
+  }
+
   if (request.url === "/echo-auth") {
     response.writeHead(200, { "x-echo-authorization": String(request.headers.authorization) });
 
@@ -327,6 +340,24 @@ describe("a header rule with a placeholder", () => {
     });
 
     expect(body.headers["proxy-authorization"]).toBeUndefined();
+  });
+
+  it("never forwards another proxy- header the client sends inside the tunnel", async () => {
+    const body = await echoed("llm.test", "/v1/messages", { "proxy-status": "client", "x-kept": "yes" });
+
+    expect(body.headers["proxy-status"]).toBeUndefined();
+    expect(body.headers["x-kept"]).toBe("yes");
+  });
+
+  it("never returns the proxy- headers of the upstream reply", async () => {
+    const response = await through("llm.test", "/proxy-headers");
+
+    await readBody(response);
+
+    expect(response.headers["proxy-agent"]).toBeUndefined();
+    expect(response.headers["proxy-authentication-info"]).toBeUndefined();
+    expect(response.headers["proxy-status"]).toBeUndefined();
+    expect(response.headers["x-kept"]).toBe("yes");
   });
 
   it("forwards any other value of the auth header untouched", async () => {

@@ -7,6 +7,7 @@ import {
 } from "node:crypto";
 import { chmod, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { readTextOrUndefined } from "../../helpers/index.ts";
 import { isHostName } from "../config/index.ts";
 import {
   type CommandRunner,
@@ -94,8 +95,6 @@ export const certificateTime = (time: number) => {
 
   return date.getUTCFullYear() < GENERALIZED_TIME_YEAR ? `${stamp.slice(2)}Z` : `${stamp}Z`;
 };
-
-const readOptional = async (path: string) => readFile(path, "utf8").catch(() => undefined);
 
 const parseCertificate = (pem: string | undefined) => {
   try {
@@ -208,8 +207,8 @@ const generateCa = async (layout: StateLayout, runner: CommandRunner) => {
 };
 
 const storedCa = async (layout: StateLayout) => {
-  const key = await readOptional(layout.caKey);
-  const certPem = await readOptional(layout.caCert);
+  const key = await readTextOrUndefined(layout.caKey);
+  const certPem = await readTextOrUndefined(layout.caCert);
   const certificate = parseCertificate(certPem);
 
   return key !== undefined && certPem !== undefined && isFresh(certificate) && keyMatches(key, certificate)

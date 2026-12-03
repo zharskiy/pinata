@@ -258,10 +258,7 @@ const containerNode = (env: Record<string, string>) => (spec: ExecSpec, io: Exec
     io.stdin?.pipe(child.stdin);
   });
 
-const KEYCHAINS = (home: string) => [
-  "/Library/Keychains/System.keychain",
-  join(home, "Library", "Keychains", "login.keychain-db"),
-];
+const KEYCHAINS = ["/Library/Keychains/System.keychain", "login.keychain"];
 
 interface InspectedOptions {
   keychain?: { system?: string; login?: string };
@@ -285,7 +282,7 @@ const doctorThroughInspection = async (options: InspectedOptions = {}) => {
       if (call.file === "security") {
         asked.push(call);
 
-        const [system, login] = KEYCHAINS(harness.deps.home);
+        const [system, login] = KEYCHAINS;
         const keychain = call.args.at(-1);
         const text =
           keychain === system ? options.keychain?.system : keychain === login ? options.keychain?.login : "";
@@ -317,7 +314,7 @@ const doctorWithProbe = async (chain: string[], verdict: string, system = "") =>
       }
 
       return call.file === "security"
-        ? { stdout: call.args.at(-1) === KEYCHAINS("")[0] ? system : "" }
+        ? { stdout: call.args.at(-1) === KEYCHAINS[0] ? system : "" }
         : undefined;
     },
   });
@@ -388,7 +385,7 @@ describe("pinata doctor tls inspection", () => {
       hint: `add { "sha256": "${fingerprint}" } to tls.extraCa in ${harness.userConfigFile}\nif it is not in a macOS keychain, export it to PEM and add { "file": "<path to the PEM>" } instead`,
     });
     expect(asked.filter((call) => call.file === "security").map((call) => call.args)).toEqual(
-      KEYCHAINS(harness.deps.home).map((keychain) => ["find-certificate", "-a", "-p", keychain]),
+      KEYCHAINS.map((keychain) => ["find-certificate", "-a", "-p", keychain]),
     );
     expect(code).toBe(1);
   });

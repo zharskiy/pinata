@@ -9,6 +9,7 @@ import type { Socket } from "node:net";
 import type { Duplex } from "node:stream";
 import { dialHost, type HostMcpRoute } from "../shared/index.ts";
 import type { Denials, RecordAccess } from "./denials.ts";
+import { isEndToEnd } from "./hop-by-hop.ts";
 import { rawReply, sendJson, statusLine } from "./replies.ts";
 
 interface HostMcpOptions {
@@ -22,42 +23,21 @@ const RULE = "host-mcp";
 
 const WAIT_MS = 10_000;
 
-const HOP_BY_HOP = new Set([
-  "connection",
-  "keep-alive",
-  "te",
-  "trailer",
-  "transfer-encoding",
-  "upgrade",
-  "proxy-connection",
-]);
-
 const REQUEST_ONLY = new Set(["host", "origin", "referer", "forwarded", "expect"]);
 
-const connectionTokens = (headers: IncomingHttpHeaders) =>
-  new Set(
-    String(headers.connection ?? "")
-      .split(",")
-      .map((token) => token.trim().toLowerCase())
-      .filter((token) => token !== ""),
-  );
-
-const isHopByHop = (name: string, tokens: Set<string>) =>
-  HOP_BY_HOP.has(name) || tokens.has(name) || name.startsWith("proxy-");
-
 const forwardedRequestHeaders = (headers: IncomingHttpHeaders, route: HostMcpRoute) => {
-  const tokens = connectionTokens(headers);
+  const forwards = isEndToEnd(headers);
   const kept = Object.entries(headers).filter(
-    ([name]) => !isHopByHop(name, tokens) && !REQUEST_ONLY.has(name) && !name.startsWith("x-forwarded-"),
+    ([name]) => forwards(name) && !REQUEST_ONLY.has(name) && !name.startsWith("x-forwarded-"),
   );
 
   return { ...Object.fromEntries(kept), host: `${route.target.host}:${route.target.port}` };
 };
 
 const returnedHeaders = (headers: IncomingHttpHeaders) => {
-  const tokens = connectionTokens(headers);
+  const forwards = isEndToEnd(headers);
 
-  return Object.fromEntries(Object.entries(headers).filter(([name]) => !isHopByHop(name, tokens)));
+  return Object.fromEntries(Object.entries(headers).filter(([name]) => forwards(name)));
 };
 
 const targetOf = (route: HostMcpRoute) => `${route.target.host}:${route.target.port}`;

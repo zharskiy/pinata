@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openLauncherCa } from "../../proxy/tls-ca.ts";
-import { ensureTrustBundle } from "../../proxy/trust.ts";
+import { ensureTrustBundle, readMacosKeychains } from "../../proxy/trust.ts";
 import { createProcessRunner, LauncherError } from "../../shared/index.ts";
 import { argvOf, createScriptedRunner } from "../support/fake-runner.ts";
 
@@ -297,6 +297,34 @@ describe("ensureTrustBundle", () => {
         sources: [{ file: join(state.stateDir, "missing.pem") }],
       }),
     ).rejects.toThrow("is not readable");
+  });
+});
+
+describe("readMacosKeychains", () => {
+  it("reads the System keychain and the login keychain by the name security resolves, in that order", async () => {
+    const fake = keychains(`${state.corpPem}\nnot a certificate`, state.otherPem);
+    const reading = await readMacosKeychains(fake.runner);
+
+    expect(fake.calls.map(argvOf)).toEqual([
+      ["security", "find-certificate", "-a", "-p", SYSTEM],
+      ["security", "find-certificate", "-a", "-p", LOGIN],
+    ]);
+    expect(reading.certificates.map((entry) => entry.certificate.fingerprint256)).toEqual([
+      fingerprintOf(state.corpPem),
+      fingerprintOf(state.otherPem),
+    ]);
+    expect(reading.unreadable).toEqual([]);
+  });
+
+  it("names a keychain security could not read and keeps the other's certificates", async () => {
+    const fake = createScriptedRunner([
+      { argv: ["security", "find-certificate", "-a", "-p", SYSTEM], result: { code: 50, stderr: "denied" } },
+      { argv: ["security", "find-certificate", "-a", "-p", LOGIN], result: { stdout: state.corpPem } },
+    ]);
+    const reading = await readMacosKeychains(fake.runner);
+
+    expect(reading.certificates.map((entry) => entry.pem.trim())).toEqual([state.corpPem.trim()]);
+    expect(reading.unreadable).toEqual([SYSTEM]);
   });
 });
 

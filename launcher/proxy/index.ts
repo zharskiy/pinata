@@ -16,4 +16,4 @@ export {
   stopProxy,
 } from "./start.ts";
 export type { TrustBundle } from "./trust.ts";
-export { ensureTrustBundle } from "./trust.ts";
+export { ensureTrustBundle, readMacosKeychains } from "./trust.ts";

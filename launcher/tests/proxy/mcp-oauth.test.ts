@@ -2,6 +2,7 @@ import { mkdir, readdir, readFile, realpath, writeFile } from "node:fs/promises"
 import { createServer as createHttpsServer, type Server } from "node:https";
 import { basename, join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { readTextOrUndefined } from "../../../helpers/index.ts";
 import type { CredentialRule } from "../../config/index.ts";
 import { createSecretResolver, type SecretResolver } from "../../proxy/secrets/index.ts";
 import type { LauncherCa } from "../../proxy/tls-ca.ts";
@@ -108,7 +109,7 @@ const writeEntry = (access: string, tokensExpireAt: number) =>
   );
 
 const piRuns = async () => {
-  const text = await readFile(state.log, "utf8").catch(() => "");
+  const text = (await readTextOrUndefined(state.log)) ?? "";
 
   return text
     .split("\n")
@@ -139,7 +140,7 @@ const loggedRuns = (count: number) =>
   waitUntil(async () => ((await piRuns()).length >= count ? true : undefined));
 
 const childPid = async () => {
-  const text = await readFile(state.log, "utf8").catch(() => "");
+  const text = (await readTextOrUndefined(state.log)) ?? "";
   const line = text.split("\n").find((entry) => entry.includes('"child"'));
 
   return line === undefined ? undefined : (JSON.parse(line) as { child: number }).child;

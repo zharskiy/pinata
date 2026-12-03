@@ -1,6 +1,6 @@
 import { X509Certificate } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
+import { readTextOrUndefined } from "../../helpers/index.ts";
 import type { ExtraCa } from "../config/index.ts";
 import {
   type CommandRunner,
@@ -87,7 +87,7 @@ const checkUsable = (now: number) => (found: Found) => {
 
 const fileCertificates = async (file: string): Promise<Found[]> => {
   const path = expandHome(file, homedir());
-  const text = await readFile(path, "utf8").catch(() => undefined);
+  const text = await readTextOrUndefined(path);
 
   if (text === undefined) {
     throw new LauncherError(`tls.extraCa: ${path} is not readable`, "fix the path or remove the entry");
@@ -117,16 +117,22 @@ const keychainCertificates = async (runner: CommandRunner, keychain: string): Pr
     : { certificates: [], unreadable: [keychain] };
 };
 
+export const readMacosKeychains = async (runner: CommandRunner): Promise<KeychainReading> => {
+  const readings = await Promise.all(
+    MACOS_KEYCHAINS.map((keychain) => keychainCertificates(runner, keychain)),
+  );
+
+  return {
+    certificates: readings.flatMap((reading) => reading.certificates),
+    unreadable: readings.flatMap((reading) => reading.unreadable),
+  };
+};
+
 const keychainReader = (input: TrustBundleInput) => {
   let loaded: Promise<KeychainReading> | undefined;
 
   return () => {
-    loaded ??= Promise.all(
-      MACOS_KEYCHAINS.map((keychain) => keychainCertificates(input.runner, keychain)),
-    ).then((readings) => ({
-      certificates: readings.flatMap((reading) => reading.certificates),
-      unreadable: readings.flatMap((reading) => reading.unreadable),
-    }));
+    loaded ??= readMacosKeychains(input.runner);
 
     return loaded;
   };
@@ -171,7 +177,7 @@ const sourceCertificates = (input: TrustBundleInput) => {
 };
 
 const writeIfChanged = async (path: string, text: string) => {
-  const current = await readFile(path, "utf8").catch(() => undefined);
+  const current = await readTextOrUndefined(path);
 
   if (current !== text) {
     await writeFileAtomic(path, text, { mode: PUBLIC_MODE });
