@@ -1,4 +1,4 @@
-import { X509Certificate } from "node:crypto";
+import type { X509Certificate } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { errorMessage, parseJsonOrUndefined, readTextOrUndefined } from "../../../helpers/index.ts";
 import { execCapture } from "../../engine/index.ts";
@@ -8,7 +8,13 @@ import {
   readMacosKeychains,
   unreadableKeychains,
 } from "../../proxy/index.ts";
-import { lastLine, launcherEntry, pemCertificates, stateLayout } from "../../shared/index.ts";
+import {
+  lastLine,
+  launcherEntry,
+  parsedCertificate,
+  pemCertificates,
+  stateLayout,
+} from "../../shared/index.ts";
 import type { LaunchContext } from "../core/context.ts";
 import { type CliDeps, pathsOf } from "../core/deps.ts";
 import { type CheckResult, failed, passed } from "./doctor-checks.ts";
@@ -78,15 +84,7 @@ const readingOf = (stdout: string, stderr: string): TlsReading => {
   return { failure: `the TLS probe gave no result (${lastLine(stderr) ?? "no output"})` };
 };
 
-const certificateOf = (pem: string) => {
-  try {
-    return new X509Certificate(pem);
-  } catch {
-    return undefined;
-  }
-};
-
-const certificatesIn = (text: string) => pemCertificates(text).flatMap((pem) => certificateOf(pem) ?? []);
+const certificatesIn = (text: string) => pemCertificates(text).flatMap((pem) => parsedCertificate(pem) ?? []);
 
 const hasCertificate = async (path: string) =>
   certificatesIn((await readTextOrUndefined(path)) ?? "").length > 0;
@@ -214,7 +212,7 @@ const PEM_HINT =
   'if it is not in a macOS keychain, export it to PEM and add { "file": "<path to the PEM>" } instead';
 
 const untrusted = (presented: Presented, host: HostTls) => {
-  const certificates = presented.chain.flatMap((pem) => certificateOf(pem) ?? []);
+  const certificates = presented.chain.flatMap((pem) => parsedCertificate(pem) ?? []);
   const top = certificates.at(-1);
 
   if (top === undefined) {
@@ -258,7 +256,7 @@ const untrusted = (presented: Presented, host: HostTls) => {
 };
 
 const topIssuer = (presented: Presented) => {
-  const top = certificateOf(presented.chain.at(-1) ?? "");
+  const top = parsedCertificate(presented.chain.at(-1) ?? "");
 
   return top === undefined ? "an unknown CA" : commonName(top.issuer);
 };
