@@ -1,8 +1,8 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { readTextIfExists, readTextOrUndefined } from "../index.ts";
+import { isDirectory, isDirectorySync, readTextIfExists, readTextOrUndefined } from "../index.ts";
 
 const state = { dir: "" };
 const created: string[] = [];
@@ -37,5 +37,29 @@ describe("readTextIfExists", () => {
     expect(await readTextIfExists(file)).toBe("text");
     expect(await readTextIfExists(join(state.dir, "missing"))).toBeUndefined();
     await expect(readTextIfExists(state.dir)).rejects.toMatchObject({ code: "EISDIR" });
+  });
+});
+
+describe("isDirectory", () => {
+  it("is true only for a directory, through a link too, and false for a file or a missing path", async () => {
+    const file = join(state.dir, "a.txt");
+    const link = join(state.dir, "link");
+
+    await writeFile(file, "text");
+
+    await symlink(state.dir, link);
+
+    expect([await isDirectory(state.dir), await isDirectory(link), await isDirectory(file)]).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    expect(await isDirectory(join(state.dir, "missing"))).toBe(false);
+    expect([isDirectorySync(state.dir), isDirectorySync(link), isDirectorySync(file)]).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    expect(isDirectorySync(join(state.dir, "missing"))).toBe(false);
   });
 });
