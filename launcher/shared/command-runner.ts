@@ -1,5 +1,6 @@
 import { type ChildProcess, type StdioOptions, spawn } from "node:child_process";
 import { constants } from "node:os";
+import { signalExitCode } from "../../helpers/index.ts";
 import { LauncherError } from "./errors.ts";
 
 interface InteractiveOptions {
@@ -24,8 +25,6 @@ export interface CommandRunner {
   spawnInteractive(file: string, args: string[], options?: InteractiveOptions): Promise<number>;
 }
 
-const SIGNAL_EXIT_BASE = 128;
-
 const TIMEOUT_EXIT_CODE = 124;
 
 const exitCode = (code: number | null, signal: NodeJS.Signals | null) => {
@@ -33,9 +32,7 @@ const exitCode = (code: number | null, signal: NodeJS.Signals | null) => {
     return code;
   }
 
-  const number = signal === null ? undefined : constants.signals[signal];
-
-  return number === undefined ? 1 : SIGNAL_EXIT_BASE + number;
+  return signal !== null && constants.signals[signal] !== undefined ? signalExitCode(signal) : 1;
 };
 
 const launchError = (file: string, error: NodeJS.ErrnoException) =>

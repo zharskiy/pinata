@@ -1,6 +1,5 @@
-import { constants } from "node:os";
 import { launchSettings, noticeSettings } from "../../../common/sandbox-contract/index.ts";
-import { errorMessage } from "../../../helpers/index.ts";
+import { errorMessage, signalExitCode } from "../../../helpers/index.ts";
 import {
   CHANGELOG_SEEN,
   guestPathOf,
@@ -150,8 +149,6 @@ const SKIPPING_WAITS =
   "pinata: the cleanup will not wait for other pinata commands; another Ctrl-C ends pinata at once, leaving the rest to the next start";
 
 const PREPARATION_SIGNALS: NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
-
-const SIGNAL_EXIT_BASE = 128;
 
 const stagedWith =
   (report: StageReport): Staged =>
@@ -723,7 +720,7 @@ export const withSandbox = async (
 
       ended.unwinding = preparation.catch(() => undefined);
 
-      return SIGNAL_EXIT_BASE + constants.signals[outcome.name];
+      return signalExitCode(outcome.name);
     }
 
     signal.stop();

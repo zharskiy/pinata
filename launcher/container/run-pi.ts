@@ -1,7 +1,6 @@
-import { constants } from "node:os";
 import { Writable } from "node:stream";
 import { launchSettings } from "../../common/sandbox-contract/index.ts";
-import { settlesWithin } from "../../helpers/index.ts";
+import { settlesWithin, signalExitCode } from "../../helpers/index.ts";
 import type { Engine, TerminalSize } from "../engine/index.ts";
 import type { Workspace } from "../workspace/index.ts";
 import { copyTee, type HostClipboard, pasteBridge } from "./clipboard.ts";
@@ -38,8 +37,6 @@ interface PiStreams {
   stdout: NodeJS.WritableStream;
   release(): void;
 }
-
-const SIGNAL_EXIT_BASE = 128;
 
 const GRACE_MS = 5000;
 
@@ -102,7 +99,7 @@ const quietExec = (input: RunPiInput, script: string) =>
 
 const settleSignal = async (input: RunPiInput, running: Promise<number>, signal: NodeJS.Signals) => {
   const grace = input.graceMs ?? GRACE_MS;
-  const signalled = SIGNAL_EXIT_BASE + constants.signals[signal];
+  const signalled = signalExitCode(signal);
   const code = running.catch(() => signalled);
 
   await quietExec(input, `kill -TERM "$(cat ${PID_FILE})"`);
