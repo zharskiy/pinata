@@ -5,13 +5,15 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createFileAtomic, writeFileAtomic, writeFileAtomicSync } from "../index.ts";
 
 const state = { dir: "" };
+const created: string[] = [];
 
 beforeEach(async () => {
   state.dir = await mkdtemp(join(tmpdir(), "helpers-atomic-"));
+  created.push(state.dir);
 });
 
 afterEach(async () => {
-  await rm(state.dir, { recursive: true, force: true });
+  await Promise.all(created.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
 });
 
 const modeOf = async (path: string) => (await stat(path)).mode & 0o777;

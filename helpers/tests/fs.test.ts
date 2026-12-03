@@ -5,13 +5,15 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readTextIfExists, readTextOrUndefined } from "../index.ts";
 
 const state = { dir: "" };
+const created: string[] = [];
 
 beforeEach(async () => {
   state.dir = await mkdtemp(join(tmpdir(), "helpers-fs-"));
+  created.push(state.dir);
 });
 
 afterEach(async () => {
-  await rm(state.dir, { recursive: true, force: true });
+  await Promise.all(created.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
 });
 
 describe("readTextOrUndefined", () => {
