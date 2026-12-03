@@ -144,13 +144,9 @@ export const createEngine = (options: EngineOptions): Engine => {
   };
 
   const inspectContainer = async (id: string) => {
-    const response = await client.call({ method: "GET", path: `/containers/${segment(id)}/json` }, [404]);
+    const inspected = await client.inspect<EngineInspect>(`/containers/${segment(id)}/json`);
 
-    if (response.status === 404) {
-      return undefined;
-    }
-
-    return inspectOf(JSON.parse(response.body.toString("utf8")) as EngineInspect);
+    return inspected === undefined ? undefined : inspectOf(inspected);
   };
 
   const containerLogs = async (id: string, lines: number) => {

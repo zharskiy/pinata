@@ -56,11 +56,7 @@ export const createRelayOperations = (
     });
   };
 
-  const inspectRelay = async () => {
-    const response = await client.call({ method: "GET", path: `/containers/${segment(name)}/json` }, [404]);
-
-    return response.status === 404 ? undefined : (JSON.parse(response.body.toString("utf8")) as RelayInspect);
-  };
+  const inspectRelay = () => client.inspect<RelayInspect>(`/containers/${segment(name)}/json`);
 
   const usable = (relay: RelayInspect | undefined, request: RelayRequest, subnet: string) =>
     relay !== undefined &&
