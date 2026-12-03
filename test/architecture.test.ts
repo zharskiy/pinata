@@ -52,6 +52,14 @@ const LAUNCHER_GRAPH: Record<string, string[]> = {
   ],
   bin: ["cli"],
 };
+const LAUNCHER_ROWS = [
+  ["bin"],
+  ["cli"],
+  ["image", "container", "provision", "proxy"],
+  ["workspace", "hostpi"],
+  ["config", "grants", "launches", "vm", "engine"],
+  ["shared"],
+];
 const CLI = join(LAUNCHER, "cli");
 const CLI_NODES = ["prompt", "core"];
 const CLI_SURFACE = "surface";
@@ -121,12 +129,14 @@ const allFiles = () => CODE_ROOTS.flatMap(sourceFiles);
 
 const isInside = (dir: string) => (path: string) => path.startsWith(`${dir}${sep}`);
 
-const allSpecifiersOf = (file: string) =>
+const specifiersIn = (text: string) =>
   [
-    ...readFileSync(file, "utf8").matchAll(
-      /(?:import|export)[^"']*?from\s+["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)|import\s+["']([^"']+)["']/g,
+    ...text.matchAll(
+      /(?:import|export)[^"'`]*?from\s+["'`]([^"'`]+)["'`]|import\(\s*["'`]([^"'`]+)["'`]\s*\)|import\s+["'`]([^"'`]+)["'`]/g,
     ),
   ].map((match) => match[1] ?? match[2] ?? match[3] ?? "");
+
+const allSpecifiersOf = (file: string) => specifiersIn(readFileSync(file, "utf8"));
 
 const specifiersOf = (file: string) => allSpecifiersOf(file).filter((specifier) => specifier.startsWith("."));
 
@@ -262,6 +272,19 @@ const launcherGraph = () => {
   );
 };
 
+const launcherRowOf = (block: string) => LAUNCHER_ROWS.findIndex((row) => row.includes(block));
+
+const DYNAMIC_IMPORT = /\bimport\s*\(/g;
+const PLAIN_IMPORT_ARGUMENT = /^\s*(?:"[^"]*"|'[^']*'|`[^`$]*`)\s*\)/;
+
+const nonLiteralImportLines = (text: string) =>
+  [...text.matchAll(DYNAMIC_IMPORT)]
+    .filter((match) => !PLAIN_IMPORT_ARGUMENT.test(text.slice((match.index ?? 0) + match[0].length)))
+    .map((match) => text.slice(0, match.index).split("\n").length);
+
+const nonLiteralImports = (file: string) =>
+  nonLiteralImportLines(readFileSync(file, "utf8")).map((at) => `${repoPathOf(file)}:${at}`);
+
 const cliNodeOf = (path: string) => {
   const first = relative(CLI, path).split(sep)[0] ?? "";
 
@@ -289,19 +312,20 @@ const cliGraph = () => {
   );
 };
 
+const LAUNCHER_SCHEMA = /^schema\/[^/]+\.json$/;
 const VM_KNOWLEDGE = /colima|(?<![a-z])lima/i;
 const VM_FOLDER = "vm";
-const VM_KNOWLEDGE_EXCLUDED = {
-  pattern: /^schema\/[^/]+\.json$/,
-  reason: "the schema descriptions document config keys for users, and they must not change",
-};
 const VM_KNOWLEDGE_ALLOWED = {
   token: '".colima"',
   files: ["config/validate.ts", "workspace/mounts.ts"],
-  reason: "protected credential directory, not runtime knowledge",
 };
+const ENGINE_FOLDER = "engine";
+const ENGINE_API =
+  /\b(HostConfig|NetworkMode|NetworkingConfig|EndpointsConfig|CapAdd|CapDrop|SecurityOpt|Tmpfs|ReadonlyRootfs|PidsLimit|NanoCpus|AutoRemove)\b|["'`]\/(containers|images|networks|volumes|exec|build|_ping)\b|["'`]container:|com\.docker\./;
 
 const launcherPathOf = (file: string) => relative(LAUNCHER, file).split(sep).join(posix.sep);
+
+const repoPathOf = (file: string) => relative(ROOT, file).split(sep).join(posix.sep);
 
 const shippedLauncherTree = (dir: string): string[] =>
   entriesOf(dir).flatMap((path) => {
@@ -314,14 +338,15 @@ const shippedLauncherTree = (dir: string): string[] =>
     return path.endsWith(".md") ? [] : [path];
   });
 
-const vmKnowledgeScanned = () =>
-  shippedLauncherTree(LAUNCHER).filter(
-    (file) =>
-      launcherFolderOf(file) !== VM_FOLDER && !VM_KNOWLEDGE_EXCLUDED.pattern.test(launcherPathOf(file)),
-  );
+const vmKnowledgeScanned = () => [
+  ...shippedLauncherTree(LAUNCHER).filter(
+    (file) => launcherFolderOf(file) !== VM_FOLDER && !LAUNCHER_SCHEMA.test(launcherPathOf(file)),
+  ),
+  ...[COMMON, PLATFORM, EXTENSIONS].flatMap(shippedFiles),
+];
 
 const withoutAllowedToken = (path: string, line: string) =>
-  VM_KNOWLEDGE_ALLOWED.files.includes(path) ? line.replace(VM_KNOWLEDGE_ALLOWED.token, "") : line;
+  VM_KNOWLEDGE_ALLOWED.files.includes(path) ? line.replaceAll(VM_KNOWLEDGE_ALLOWED.token, "") : line;
 
 const vmKnowledgeHits = (files: string[]) =>
   files.flatMap((file) => {
@@ -331,8 +356,20 @@ const vmKnowledgeHits = (files: string[]) =>
       .split("\n")
       .map((line, index) => ({ line: withoutAllowedToken(path, line), at: index + 1 }))
       .filter(({ line }) => VM_KNOWLEDGE.test(line))
-      .map(({ at }) => `launcher/${path}:${at}`);
+      .map(({ at }) => `${repoPathOf(file)}:${at}`);
   });
+
+const engineApiScanned = () =>
+  shippedLauncherTree(LAUNCHER).filter((file) => launcherFolderOf(file) !== ENGINE_FOLDER);
+
+const engineApiHits = (files: string[]) =>
+  files.flatMap((file) =>
+    readFileSync(file, "utf8")
+      .split("\n")
+      .map((line, index) => ({ line, at: index + 1 }))
+      .filter(({ line }) => ENGINE_API.test(line))
+      .map(({ at }) => `${repoPathOf(file)}:${at}`),
+  );
 
 const SANDBOX_CONTRACT = join(COMMON, "sandbox-contract");
 const SANDBOX_CONTRACT_NAMES = [
@@ -343,16 +380,20 @@ const SANDBOX_CONTRACT_NAMES = [
   /["'`]PINATA["'`]/,
   /\.PINATA\b/,
   /\bPINATA\s*:/,
+  /\bPINATA=/,
+  /\$\{?PINATA\b/,
 ];
 
 const namesSandboxContract = (line: string) => SANDBOX_CONTRACT_NAMES.some((pattern) => pattern.test(line));
 
-const sandboxContractScanned = () =>
-  [LAUNCHER, PLATFORM, EXTENSIONS, COMMON]
+const sandboxContractScanned = () => [
+  ...shippedLauncherTree(LAUNCHER).filter((file) => !LAUNCHER_SCHEMA.test(launcherPathOf(file))),
+  ...[PLATFORM, EXTENSIONS, COMMON]
     .flatMap(sourceFiles)
     .filter(
       (file) => !relative(ROOT, file).split(sep).includes("tests") && !isInside(SANDBOX_CONTRACT)(file),
-    );
+    ),
+];
 
 const sandboxContractHits = (files: string[]) =>
   files.flatMap((file) =>
@@ -586,19 +627,57 @@ describe("architecture", () => {
     expect(launcherGraph()).toEqual(LAUNCHER_GRAPH);
   });
 
+  it("places every launcher block in exactly one layer row and points every edge to a lower row", () => {
+    const placed = LAUNCHER_ROWS.flat();
+    const sideways = Object.entries(LAUNCHER_GRAPH).flatMap(([from, targets]) =>
+      targets.filter((to) => launcherRowOf(to) <= launcherRowOf(from)).map((to) => `${from} -> ${to}`),
+    );
+
+    expect([...placed].sort()).toEqual(Object.keys(LAUNCHER_GRAPH).sort());
+    expect(new Set(placed).size).toBe(placed.length);
+    expect(sideways).toEqual([]);
+  });
+
+  it("imports in shipped launcher code only by a plain string literal, outside launcher/hostpi/*.mjs", () => {
+    const offenders = shippedLauncherFiles()
+      .filter((file) => !isLauncherPiAsset(file))
+      .flatMap(nonLiteralImports);
+
+    expect(offenders).toEqual([]);
+    expect(shippedLauncherFiles().filter(isLauncherPiAsset).flatMap(nonLiteralImports)).not.toEqual([]);
+  });
+
+  it("reads import specifiers in any quote and flags an import whose argument is not a plain string literal", () => {
+    const literal = "await import(`../vm/index.ts`);\nimport x from `../vm/index.ts`;";
+
+    expect(specifiersIn(literal)).toEqual(["../vm/index.ts", "../vm/index.ts"]);
+    expect(nonLiteralImportLines(literal)).toEqual([]);
+    expect(
+      nonLiteralImportLines("const a = 1;\nawait import(`../vm/` + name);\nawait import(target);"),
+    ).toEqual([2, 3]);
+  });
+
   it("keeps the cli node graph to exactly the documented edges", () => {
     expect(cliGraph()).toEqual(CLI_GRAPH);
   });
 
-  it(`keeps Colima knowledge inside launcher/${VM_FOLDER}/`, () => {
+  it(`keeps Colima knowledge in shipped code inside launcher/${VM_FOLDER}/, apart from the schema text users read and the protected ${VM_KNOWLEDGE_ALLOWED.token} credential directory`, () => {
     const scanned = vmKnowledgeScanned();
-    const allowed = VM_KNOWLEDGE_ALLOWED.files.map(
-      (path) => readFileSync(join(LAUNCHER, path), "utf8").split(VM_KNOWLEDGE_ALLOWED.token).length - 1,
+    const stale = VM_KNOWLEDGE_ALLOWED.files.filter(
+      (path) => !readFileSync(join(LAUNCHER, path), "utf8").includes(VM_KNOWLEDGE_ALLOWED.token),
     );
 
-    expect(scanned.map(launcherPathOf)).toEqual(expect.arrayContaining(["image/Dockerfile", "cli/main.ts"]));
+    expect(scanned.map(repoPathOf)).toEqual(
+      expect.arrayContaining([
+        "launcher/image/Dockerfile",
+        "launcher/cli/main.ts",
+        "common/session-prune/index.ts",
+        "platform/shared/index.ts",
+        "extensions/update-notice/api/plugin.ts",
+      ]),
+    );
     expect(vmKnowledgeHits(scanned)).toEqual([]);
-    expect(allowed).toEqual(VM_KNOWLEDGE_ALLOWED.files.map(() => 1));
+    expect(stale).toEqual([]);
   });
 
   it("recognises Colima knowledge by its names, not by any word that holds lima", () => {
@@ -608,11 +687,42 @@ describe("architecture", () => {
     expect(VM_KNOWLEDGE.test("pullImage")).toBe(false);
   });
 
+  it(`keeps Docker Engine API knowledge in shipped launcher code inside launcher/${ENGINE_FOLDER}/`, () => {
+    const scanned = engineApiScanned();
+
+    expect(scanned.map(launcherPathOf)).toEqual(
+      expect.arrayContaining(["image/Dockerfile", "image/entrypoint.sh", "container/spec.ts", "cli/main.ts"]),
+    );
+    expect(engineApiHits(scanned)).toEqual([]);
+  });
+
+  it("recognises Docker Engine API knowledge by its fields, paths and labels, not by plain words", () => {
+    const caught = [
+      "HostConfig: {",
+      'NetworkMode: "container:abc",',
+      '"/containers/create"',
+      "`/images/abc/json`",
+      '"/_ping"',
+      '"com.docker.compose.project"',
+    ];
+
+    expect(caught.filter((sample) => !ENGINE_API.test(sample))).toEqual([]);
+    expect(ENGINE_API.test("const containers = images.map(build);")).toBe(false);
+    expect(ENGINE_API.test('"image/build.ts"')).toBe(false);
+  });
+
   it("names the sandbox contract's variables and seen-changelog file only in common/sandbox-contract/", () => {
     const scanned = sandboxContractScanned();
 
-    expect(scanned.map((file) => relative(ROOT, file))).toEqual(
-      expect.arrayContaining(["launcher/cli/core/launch.ts", "extensions/update-notice/api/plugin.ts"]),
+    expect(scanned.map(repoPathOf)).toEqual(
+      expect.arrayContaining([
+        "launcher/cli/core/launch.ts",
+        "launcher/image/entrypoint.sh",
+        "launcher/image/Dockerfile",
+        "launcher/hostpi/provider-hosts.mjs",
+        "launcher/bin/pinata.js",
+        "extensions/update-notice/api/plugin.ts",
+      ]),
     );
     expect(sandboxContractHits(scanned)).toEqual([]);
   });
@@ -624,11 +734,17 @@ describe("architecture", () => {
       "PINATA_SESSION_NOTICE",
       '"pi-update-notice.json"',
       "changelogSeen",
+      '["PINATA=1"]',
+      'if [ -n "$PINATA_LAUNCH_ID" ]; then',
+      `test -n "\${PINATA:-}"`,
     ];
 
     expect(caught.filter((sample) => !namesSandboxContract(sample))).toEqual([]);
     expect(namesSandboxContract('const PREAMBLE_PREFIX = "PINATA ";')).toBe(false);
     expect(namesSandboxContract("PINATA_STATUS: GUEST_PATHS.statusFile,")).toBe(false);
+    expect(namesSandboxContract(`node "$forwarder" "$PINATA_SERVICES_HOST" \${PINATA_SERVICE_PORTS}`)).toBe(
+      false,
+    );
   });
 
   it("never lets shipped launcher code import launcher/tests/", () => {
@@ -713,13 +829,7 @@ const nameHits = (files: string[], names: string[]) =>
     });
   });
 
-const LAUNCHER_EXTENSION_NAMES = {
-  allowed: "config/write-back-table.ts",
-  reason: "the write-back allowlist, which test/write-back.test.ts pins to the extensions",
-  excluded: /^schema\/[^/]+\.json$/,
-  excludedReason:
-    "the schema documents the table's files for users and must not change; launcher/tests/config/schema.test.ts pins it to the table",
-};
+const LAUNCHER_EXTENSION_NAMES_FILE = "config/write-back-table.ts";
 
 const launcherNamePatterns = (names: string[]) => names.flatMap((name) => namePatterns(name, "\\b"));
 
@@ -739,7 +849,7 @@ const launcherExtensionNameScanned = () =>
   shippedLauncherTree(LAUNCHER).filter((file) => {
     const path = launcherPathOf(file);
 
-    return path !== LAUNCHER_EXTENSION_NAMES.allowed && !LAUNCHER_EXTENSION_NAMES.excluded.test(path);
+    return path !== LAUNCHER_EXTENSION_NAMES_FILE && !LAUNCHER_SCHEMA.test(path);
   });
 
 describe("extension independence", () => {
@@ -770,7 +880,7 @@ describe("extension independence", () => {
     expect(channels.filter((channel) => !channel.startsWith("pi:"))).toEqual([]);
   });
 
-  it(`keeps extension names in shipped launcher code to launcher/${LAUNCHER_EXTENSION_NAMES.allowed}`, () => {
+  it(`keeps extension names in shipped launcher code to the write-back allowlist launcher/${LAUNCHER_EXTENSION_NAMES_FILE} and the schema text it pins`, () => {
     const scanned = launcherExtensionNameScanned();
 
     expect(scanned.map(launcherPathOf)).toEqual(
@@ -778,7 +888,7 @@ describe("extension independence", () => {
     );
     expect(launcherExtensionNameHits(scanned, folderNames())).toEqual([]);
     expect(
-      launcherExtensionNameHits([join(LAUNCHER, LAUNCHER_EXTENSION_NAMES.allowed)], folderNames()),
+      launcherExtensionNameHits([join(LAUNCHER, LAUNCHER_EXTENSION_NAMES_FILE)], folderNames()),
     ).not.toEqual([]);
   });
 
