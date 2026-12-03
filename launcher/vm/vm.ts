@@ -198,6 +198,14 @@ export const createVm = (options: ColimaVmOptions): Vm => {
       return detect();
     }, Promise.resolve(undefined));
 
+  const awaitEngine = async (failure: string, hint: string, delaysMs?: number[]) => {
+    const detection = await detectAgain(delaysMs);
+
+    if (detection?.available !== true) {
+      throw new LauncherError(`${failure}: ${detection?.reason ?? "not detected"}`, hint);
+    }
+  };
+
   const withLock = <T>(action: () => Promise<T>) =>
     withFileLock(stateLayout(options.stateDir).vmLock, action, { timeoutMs: LOCK_TIMEOUT_MS });
 
@@ -205,7 +213,7 @@ export const createVm = (options: ColimaVmOptions): Vm => {
     home,
     profile,
     run,
-    detectAgain,
+    awaitEngine,
     withLock,
   };
   const shares = createColimaShares(colima);
@@ -248,14 +256,7 @@ export const createVm = (options: ColimaVmOptions): Vm => {
 
     await run(START_FAILURE, startArgs(profile, { shares, size: coldSize }), startHint(shares));
 
-    const detection = await detectAgain();
-
-    if (detection?.available !== true) {
-      throw new LauncherError(
-        `the sandbox VM started but its engine is unreachable: ${detection?.reason ?? "not detected"}`,
-        startHint(shares),
-      );
-    }
+    await awaitEngine("the sandbox VM started but its engine is unreachable", startHint(shares));
   };
 
   const ensureUp = (report: VmReport, shares: VmShare[], target: VmTarget) =>
@@ -344,14 +345,7 @@ export const createVm = (options: ColimaVmOptions): Vm => {
   const waitForEngine = async (change: string, progress: VmApplyOptions["progress"], plan: VmShare[]) => {
     progress("waiting");
 
-    const detection = await detectAgain();
-
-    if (detection?.available !== true) {
-      throw new LauncherError(
-        `the sandbox VM did not come back after ${change}: ${detection?.reason ?? "not detected"}`,
-        startHint(plan),
-      );
-    }
+    await awaitEngine(`the sandbox VM did not come back after ${change}`, startHint(plan));
   };
 
   const create = async (desired: VmDesired, progress: VmApplyOptions["progress"]) => {

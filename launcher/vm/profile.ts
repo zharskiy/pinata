@@ -14,7 +14,7 @@ export interface Colima {
   home: string;
   profile: string;
   run(failure: string, args: string[], hint: string): Promise<void>;
-  detectAgain(delaysMs?: number[]): Promise<VmDetection | undefined>;
+  awaitEngine(failure: string, hint: string, delaysMs?: number[]): Promise<void>;
   withLock<T>(action: () => Promise<T>): Promise<T>;
 }
 

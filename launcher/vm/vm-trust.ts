@@ -68,16 +68,12 @@ export const createColimaTrust = (colima: Colima, shell: VmShell) => {
   const restartEngine = () =>
     step(["systemctl", "restart", ...ENGINE_SERVICES], { timeoutMs: RESTART_TIMEOUT_MS });
 
-  const awaitEngine = async () => {
-    const detection = await colima.detectAgain(ENGINE_RESTART_DELAYS_MS);
-
-    if (detection?.available !== true) {
-      throw new LauncherError(
-        `the sandbox VM engine did not come back after installing the tls.extraCa certificates: ${detection?.reason ?? "not detected"}`,
-        `run colima ssh --profile ${colima.profile} -- sudo systemctl restart docker`,
-      );
-    }
-  };
+  const awaitEngine = () =>
+    colima.awaitEngine(
+      "the sandbox VM engine did not come back after installing the tls.extraCa certificates",
+      `run colima ssh --profile ${colima.profile} -- sudo systemctl restart docker`,
+      ENGINE_RESTART_DELAYS_MS,
+    );
 
   const install = async (certificates: string[], hash: string) => {
     await step(["rm", "-rf", "--", MARKER, CERT_DIR]);
