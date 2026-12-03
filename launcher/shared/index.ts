@@ -54,7 +54,7 @@ export {
   tildeForm,
   withoutTrailingSlash,
 } from "./paths.ts";
-export { pemCertificates } from "./pem.ts";
+export { parsedCertificate, pemCertificates } from "./pem.ts";
 export {
   isLauncherSetVariable,
   LAUNCHER_SET_VARIABLES,

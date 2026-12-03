@@ -12,6 +12,7 @@ import { isHostName } from "../config/index.ts";
 import {
   type CommandRunner,
   LauncherError,
+  parsedCertificate,
   type RunOptions,
   stateLayout,
   withFileLock,
@@ -94,14 +95,6 @@ export const certificateTime = (time: number) => {
   const stamp = date.toISOString().replace(/[-:T]/g, "").slice(0, 14);
 
   return date.getUTCFullYear() < GENERALIZED_TIME_YEAR ? `${stamp.slice(2)}Z` : `${stamp}Z`;
-};
-
-const parseCertificate = (pem: string | undefined) => {
-  try {
-    return pem === undefined ? undefined : new X509Certificate(pem);
-  } catch {
-    return undefined;
-  }
 };
 
 const isFresh = (certificate: X509Certificate | undefined): certificate is X509Certificate =>
@@ -209,7 +202,7 @@ const generateCa = async (layout: StateLayout, runner: CommandRunner) => {
 const storedCa = async (layout: StateLayout) => {
   const key = await readTextOrUndefined(layout.caKey);
   const certPem = await readTextOrUndefined(layout.caCert);
-  const certificate = parseCertificate(certPem);
+  const certificate = certPem === undefined ? undefined : parsedCertificate(certPem);
 
   return key !== undefined && certPem !== undefined && isFresh(certificate) && keyMatches(key, certificate)
     ? { certPem, certificate }
