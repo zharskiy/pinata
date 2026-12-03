@@ -391,8 +391,17 @@ describe("waiting for the entrypoint", () => {
     return readyExecsOf(fake)[0]?.command[2] ?? "";
   };
 
-  const runReadyScript = (script: string, marker: string, tries: number) => {
-    const local = script.replaceAll(READY_MARKER, marker).replace(/-lt \d+/, `-lt ${tries}`);
+  const runReadyScript = (
+    script: string,
+    marker: string,
+    tries: number,
+    status: string = GUEST_PATHS.forwardStatus,
+  ) => {
+    const local = script
+      .replace(new RegExp(`${READY_MARKER}|${GUEST_PATHS.forwardStatus}`, "g"), (guest) =>
+        guest === READY_MARKER ? marker : status,
+      )
+      .replace(/-lt \d+/, `-lt ${tries}`);
 
     return new Promise<number | null>((resolve) => {
       spawn("sh", ["-c", local]).on("close", resolve);
@@ -461,15 +470,13 @@ describe("waiting for the entrypoint", () => {
 
     await writeFile(marker, "");
 
-    const local = script.replaceAll(GUEST_PATHS.forwardStatus, status);
-
     await writeFile(status, "");
 
-    expect(await runReadyScript(local, marker, 600)).toBe(0);
+    expect(await runReadyScript(script, marker, 600, status)).toBe(0);
 
     await writeFile(status, "port 5432 on ::1: listen EADDRINUSE\n");
 
-    expect(await runReadyScript(local, marker, 600)).toBe(4);
+    expect(await runReadyScript(script, marker, 600, status)).toBe(4);
   });
 
   it("waits for the ready marker", async () => {
