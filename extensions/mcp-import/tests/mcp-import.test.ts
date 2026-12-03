@@ -18,7 +18,7 @@ type Setup = {
   existing?: unknown;
   projectTrusted?: boolean;
   mode?: "tui" | "rpc";
-  sandboxed?: boolean;
+  readOnlyUserScope?: boolean;
 };
 
 const setup = ({
@@ -32,7 +32,7 @@ const setup = ({
   existing,
   projectTrusted = true,
   mode = "tui",
-  sandboxed = false,
+  readOnlyUserScope = false,
 }: Setup = {}) => {
   const root = temp.make("pi-mcp-import-");
   const home = join(root, "home");
@@ -77,7 +77,7 @@ const setup = ({
 
   const host = createFakeHost({ agentDir, cwd, projectTrusted, mode });
 
-  createMcpImport(host, home, codexHome ? { CODEX_HOME: codexHome } : {}, sandboxed);
+  createMcpImport(host, home, codexHome ? { CODEX_HOME: codexHome } : {}, readOnlyUserScope);
   host.start();
 
   return { host, home, cwd, userFile: join(agentDir, "mcp.json"), projectFile: join(cwd, ".pi", "mcp.json") };
@@ -574,23 +574,23 @@ describe("/mcp-import without arguments", () => {
   });
 });
 
-const SANDBOX_HINT =
-  "pi-mcp-import: user scope belongs to the host in pinata's sandbox: exit pinata's sessions and run `pinata install` on the host, and the servers arrive at the next launch. Here, use /mcp-import <claude|cursor|codex> project.";
+const READ_ONLY_HINT =
+  "pi-mcp-import: user scope is read-only here; use /mcp-import <claude|cursor|codex> project.";
 
-describe("/mcp-import in pinata's sandbox", () => {
+describe("/mcp-import with a read-only user scope", () => {
   it("refuses user scope, reading and writing nothing", async () => {
-    const { host, userFile } = setup({ claude: { mcpServers: { github: GITHUB } }, sandboxed: true });
+    const { host, userFile } = setup({ claude: { mcpServers: { github: GITHUB } }, readOnlyUserScope: true });
 
     await host.runCommand("mcp-import", "claude apply");
 
     expect(existsSync(userFile)).toBe(false);
-    expect(host.notices).toEqual([{ message: SANDBOX_HINT, level: "error" }]);
+    expect(host.notices).toEqual([{ message: READ_ONLY_HINT, level: "error" }]);
   });
 
   it("still writes project servers to .pi/mcp.json", async () => {
     const { host, projectFile } = setup({
       mcpJson: { mcpServers: { tool: { command: "tool" } } },
-      sandboxed: true,
+      readOnlyUserScope: true,
     });
 
     await host.runCommand("mcp-import", "claude project apply");
@@ -602,7 +602,7 @@ describe("/mcp-import in pinata's sandbox", () => {
     const { host, projectFile, userFile } = setup({
       claude: { mcpServers: { github: GITHUB } },
       mcpJson: { mcpServers: { tool: { command: "tool" } } },
-      sandboxed: true,
+      readOnlyUserScope: true,
     });
 
     const running = host.runCommand("mcp-import");
@@ -614,11 +614,11 @@ describe("/mcp-import in pinata's sandbox", () => {
 
     expect(readJson(projectFile)).toEqual({ mcpServers: { tool: { command: "tool" } } });
     expect(existsSync(userFile)).toBe(false);
-    expect(host.notices[0]).toEqual({ message: SANDBOX_HINT, level: "info" });
+    expect(host.notices[0]).toEqual({ message: READ_ONLY_HINT, level: "info" });
   });
 
   it("refuses the picker in an untrusted project, which has nothing to offer", async () => {
-    const { host } = setup({ projectTrusted: false, sandboxed: true });
+    const { host } = setup({ projectTrusted: false, readOnlyUserScope: true });
 
     await host.runCommand("mcp-import");
 
