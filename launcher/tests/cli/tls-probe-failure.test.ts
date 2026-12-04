@@ -2,12 +2,16 @@ import { EventEmitter } from "node:events";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const unreadable = Buffer.from("not a certificate");
+const stdin = 0;
+const request = JSON.stringify({ host: "example.test", port: 443, trusts: ["default"], timeoutMs: 1_000 });
 
-vi.mock("node:fs", async (original) => ({
-  ...(await original<typeof import("node:fs")>()),
-  readFileSync: () =>
-    JSON.stringify({ host: "example.test", port: 443, trusts: ["default"], timeoutMs: 1_000 }),
-}));
+vi.mock("node:fs", async (original) => {
+  const fs = await original<typeof import("node:fs")>();
+  const readFileSync = (...args: Parameters<typeof fs.readFileSync>) =>
+    args[0] === stdin ? request : fs.readFileSync(...args);
+
+  return { ...fs, readFileSync };
+});
 
 vi.mock("node:tls", () => ({
   rootCertificates: [],
