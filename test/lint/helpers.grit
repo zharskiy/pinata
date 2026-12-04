@@ -48,6 +48,12 @@ or {
   } as $hit where {
     register_diagnostic(span=$hit, message="Use KIB, MIB or GIB from helpers/index.ts. The boundary is deliberate: helpers/ owns this shape, rather than suppress this or edit biome.json.")
   },
+  `0o777` as $hit where {
+    register_diagnostic(span=$hit, message="Use PERMISSION_BITS from helpers/index.ts. The boundary is deliberate: helpers/ owns this shape, rather than suppress this or edit biome.json.")
+  },
+  `0o7777` as $hit where {
+    register_diagnostic(span=$hit, message="Use MODE_BITS from helpers/index.ts. The boundary is deliberate: helpers/ owns this shape, rather than suppress this or edit biome.json.")
+  },
   `$items.reduce($step, Promise.resolve())` as $hit where {
     register_diagnostic(span=$hit, message="Use inSequence from helpers/index.ts. The boundary is deliberate: helpers/ owns this shape, rather than suppress this or edit biome.json.")
   }

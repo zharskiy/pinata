@@ -5,6 +5,7 @@ import {
   errorMessage,
   isDirectory,
   isPlainObject,
+  PERMISSION_BITS,
   PRIVATE_DIR_MODE,
   PRIVATE_FILE_MODE,
   readTextIfExists,
@@ -15,8 +16,6 @@ import type { VmSpec } from "../../vm/index.ts";
 import type { Change, ConfigDocument, DocumentRead, Section } from "./types.ts";
 
 const DEFAULT_INDENT = "  ";
-
-const PERMISSION_BITS = 0o777;
 
 const INDENTED_LINE = /^([ \t]+)\S/m;
 

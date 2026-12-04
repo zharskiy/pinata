@@ -2,10 +2,9 @@ import { randomBytes } from "node:crypto";
 import { chmodSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { link, open, rename, rm, stat } from "node:fs/promises";
 import { hasErrorCode } from "./errors.ts";
+import { MODE_BITS } from "./fs.ts";
 
 export type AtomicWriteOptions = { mode?: number };
-
-const MODE_BITS = 0o7777;
 
 const temporaryPathOf = (path: string) => `${path}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
 

@@ -3,7 +3,7 @@ import { constants, type Dirent, type Stats } from "node:fs";
 import { type FileHandle, lstat, open, readdir, readlink } from "node:fs/promises";
 import { join } from "node:path";
 import { PassThrough, type Readable } from "node:stream";
-import { errorMessage, inSequence } from "../../helpers/index.ts";
+import { errorMessage, inSequence, OWNER_ACCESS_BITS, PERMISSION_BITS } from "../../helpers/index.ts";
 
 const O_NOFOLLOW_ANY = 0x20000000;
 
@@ -20,10 +20,6 @@ const NAME_FIELD = 100;
 const OWNER_ID = 1000;
 
 const OWNER_NAME = "pi";
-
-const PERMISSION_BITS = 0o777;
-
-const FOLDER_OWNER_BITS = 0o700;
 
 const LONG_NAME = Buffer.from("././@LongLink");
 
@@ -326,7 +322,7 @@ const folderMember = async (walk: Walk, root: string, folder: string): Promise<v
     return;
   }
 
-  const mode = (listing.stats.mode & PERMISSION_BITS) | FOLDER_OWNER_BITS;
+  const mode = (listing.stats.mode & PERMISSION_BITS) | OWNER_ACCESS_BITS;
   const header = { name: Buffer.from(`${folder}/`), type: "5" as const, size: 0 };
 
   await walk.write(entryBlocks({ ...header, mode, mtime: secondsOf(listing.stats) }));

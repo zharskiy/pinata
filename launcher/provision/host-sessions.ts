@@ -19,6 +19,8 @@ import {
   isWithin,
   KIB,
   MIB,
+  MODE_BITS,
+  OWNER_ACCESS_BITS,
   PRIVATE_DIR_MODE,
   PRIVATE_FILE_MODE,
   parseJsonOrUndefined,
@@ -61,10 +63,6 @@ const SESSION_SUFFIX = ".jsonl";
 
 const REJECTED_SUFFIX = ".rejected";
 
-const OWNER_ACCESS = 0o700;
-
-const MODE_BITS = 0o7777;
-
 const READ_FLAGS = constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW;
 
 const PROBE_SCRIPT = [
@@ -106,11 +104,11 @@ const removeSpecial = async (path: string, info: Stats): Promise<Removal> => {
 };
 
 const ownerAccess = async (dir: string, info: Stats) => {
-  if (info.uid !== process.getuid?.() || (info.mode & OWNER_ACCESS) === OWNER_ACCESS) {
+  if (info.uid !== process.getuid?.() || (info.mode & OWNER_ACCESS_BITS) === OWNER_ACCESS_BITS) {
     return;
   }
 
-  await chmod(dir, (info.mode & MODE_BITS) | OWNER_ACCESS).catch(() => undefined);
+  await chmod(dir, (info.mode & MODE_BITS) | OWNER_ACCESS_BITS).catch(() => undefined);
 };
 
 const parsedEntry = (line: string): unknown => {
