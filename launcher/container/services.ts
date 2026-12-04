@@ -1,5 +1,4 @@
-import { setTimeout as delay } from "node:timers/promises";
-import { errorMessage, inSequence } from "../../helpers/index.ts";
+import { errorMessage, inSequence, pollUntil } from "../../helpers/index.ts";
 import {
   DEFAULT_PIDS,
   DEFAULT_READY_SECONDS,
@@ -215,21 +214,28 @@ const awaitReady = async (
     return assertRunning(input, id, service);
   }
 
-  if (await readyOnce(input, id, service, deadline)) {
-    return;
-  }
+  const ready = await pollUntil(
+    async () => {
+      input.signal?.throwIfAborted();
 
-  input.signal?.throwIfAborted();
+      if (await readyOnce(input, id, service, deadline)) {
+        return true;
+      }
 
-  await assertRunning(input, id, service);
+      input.signal?.throwIfAborted();
 
-  if (Date.now() >= deadline) {
+      await assertRunning(input, id, service);
+
+      return undefined;
+    },
+    READY_POLL_MS,
+    () => Date.now() >= deadline,
+    input.signal,
+  );
+
+  if (ready === undefined) {
     throw await failure(input, id, service, `was not ready within ${service.ready.timeoutSeconds} s`);
   }
-
-  await delay(READY_POLL_MS, undefined, { signal: input.signal });
-
-  return awaitReady(input, id, service, deadline);
 };
 
 const readyDeadline = (service: ResolvedService) => Date.now() + (service.ready?.timeoutSeconds ?? 0) * 1000;
