@@ -124,7 +124,10 @@ start_forwarder() {
 
   while [ ! -e "$forward_status" ]; do
     if ! kill -0 "$forwarder_pid" 2>/dev/null; then
-      [ -e "$forward_status" ] || echo "the port forwarder exited before it listened" > "$forward_status"
+      [ -e "$forward_status" ] || {
+        echo "the port forwarder exited before it listened" > "$forward_status.$$"
+        mv -f "$forward_status.$$" "$forward_status"
+      }
     fi
 
     sleep 0.1

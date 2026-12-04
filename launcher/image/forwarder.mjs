@@ -1,9 +1,17 @@
-import { writeFileSync } from "node:fs";
+import { renameSync, writeFileSync } from "node:fs";
 import net from "node:net";
 
 const LOOPBACKS = ["127.0.0.1", "::1"];
 
 const [status, host, ...ports] = process.argv.slice(2);
+
+const report = (text) => {
+  const draft = `${status}.${process.pid}`;
+
+  writeFileSync(draft, text);
+
+  renameSync(draft, status);
+};
 
 const forward = (port) => (client) => {
   const upstream = net.connect({ host, port, allowHalfOpen: true });
@@ -33,9 +41,9 @@ const listen = (port, address) =>
 try {
   await Promise.all(ports.flatMap((port) => LOOPBACKS.map((address) => listen(Number(port), address))));
 
-  writeFileSync(status, "");
+  report("");
 } catch (error) {
-  writeFileSync(status, `${error.message}\n`);
+  report(`${error.message}\n`);
 
   process.exit(1);
 }
