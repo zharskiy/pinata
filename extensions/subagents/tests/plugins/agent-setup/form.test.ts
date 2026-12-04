@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { char, key } from "../../../../../test/framework/index.ts";
-import { typed as pressed } from "../../../../../test/framework/pi/index.ts";
+import { typed as pressed, typedWithPiKeys } from "../../../../../test/framework/pi/index.ts";
 import { initialSetup, scopeOptions, setupChanges } from "../../../ui/agent-setup/form.ts";
 import { context, PATHS, press, proposedContext, render } from "../../support/setup-context.ts";
 
@@ -232,6 +232,22 @@ describe("agent setup form", () => {
     const { state } = press(ctx, initialSetup(ctx), key("enter"), char("\x01"), char("ab"));
 
     expect(pickerTitle(render(ctx, state))).toBe(" Model (models with credentials)  / type to filter");
+  });
+
+  it("filters the models by shifted kitty keys and deletes with Shift+Backspace", () => {
+    const ctx = context();
+    const kitty = ["\x1b[115:83;2u", "\x1b[109:77;2u", "\x1b[59:58;2u"].map(typedWithPiKeys);
+    const typedQuery = press(ctx, initialSetup(ctx), key("enter"), ...kitty);
+
+    expect(pickerTitle(render(ctx, typedQuery.state))).toMatch(
+      /^ Model \(models with credentials\) {2}\/ SM:▏/,
+    );
+
+    const deleted = press(ctx, typedQuery.state, typedWithPiKeys("\x1b[127;2u"), key("enter"));
+
+    expect(setupChanges(ctx, deleted.state)).toEqual([
+      { name: "lead", patch: { model: "acme/small", thinking: undefined } },
+    ]);
   });
 
   it("clears a model query with Escape before closing the picker", () => {

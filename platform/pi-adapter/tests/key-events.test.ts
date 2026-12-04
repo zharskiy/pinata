@@ -1,3 +1,4 @@
+import { KeybindingsManager, TUI_KEYBINDINGS } from "@earendil-works/pi-tui";
 import { describe, expect, it } from "vitest";
 import { keyPress } from "../ui/key-events.ts";
 import { qwertyTwin } from "../ui/key-layout.ts";
@@ -78,12 +79,38 @@ describe("keyPress", () => {
 
     expect(keyPress(`${ESC}[1095::120u`, keys)).toEqual({
       name: "other",
-      char: undefined,
+      char: "ч",
       shortcut: "x",
       raw: `${ESC}[1095::120u`,
     });
     expect(keyPress(`${ESC}[1095:1063:120;2u`, keys).shortcut).toBe("X");
     expect(keyPress(`${ESC}[1097::111;5u`, keys).shortcut).toBeUndefined();
+  });
+
+  it("types shifted characters sent as kitty or modifyOtherKeys sequences", () => {
+    const keys = { matches: () => false };
+    const sequences = [`${ESC}[97:65;2u`, `${ESC}[59:58;2u`, `${ESC}[27;2;65~`, `${ESC}[27;2;58~`];
+
+    expect(sequences.map((data) => keyPress(data, keys).char)).toEqual(["A", ":", "A", ":"]);
+  });
+
+  it("types nothing for a ctrl- or alt-modified kitty or modifyOtherKeys sequence", () => {
+    const keys = { matches: () => false };
+    const sequences = [`${ESC}[120;5u`, `${ESC}[120;3u`, `${ESC}[27;5;120~`, `${ESC}[27;3;120~`];
+
+    expect(sequences.map((data) => keyPress(data, keys).char)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it("names Shift+Backspace as Backspace through pi's keybindings", () => {
+    const keys = new KeybindingsManager(TUI_KEYBINDINGS);
+
+    expect(keyPress(`${ESC}[127;2u`, keys).name).toBe("backspace");
+    expect(keyPress(`${ESC}[27;2;127~`, keys).name).toBe("backspace");
   });
 
   it("maps every Russian letter and the Ukrainian і ї є and Belarusian ў to the QWERTY key it sits on", () => {

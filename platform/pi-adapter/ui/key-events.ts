@@ -1,4 +1,4 @@
-import { Key, matchesKey, parseKey } from "@earendil-works/pi-tui";
+import { decodePrintableKey, Key, matchesKey, parseKey } from "@earendil-works/pi-tui";
 import type { KeyPress } from "../types/keys.ts";
 import { qwertyTwin } from "./key-layout.ts";
 
@@ -8,6 +8,7 @@ const BINDINGS = [
   ["down", "tui.editor.cursorDown"],
   ["left", "tui.editor.cursorLeft"],
   ["right", "tui.editor.cursorRight"],
+  ["backspace", "tui.editor.deleteCharBackward"],
 ] as const;
 
 const KEY_NAMES = [
@@ -44,8 +45,8 @@ export const keyPress = (data: string, keys: { matches(data: string, id: string)
     return { name, raw: data };
   }
 
-  const char = data.length === 1 ? data : undefined;
-  const shortcut = char === undefined ? baseLayoutLetter(data) : qwertyTwin(char);
+  const typed = data.length === 1 ? data : undefined;
+  const shortcut = typed === undefined ? baseLayoutLetter(data) : qwertyTwin(typed);
 
-  return { name: "other", char, shortcut, raw: data };
+  return { name: "other", char: typed ?? decodePrintableKey(data), shortcut, raw: data };
 };
