@@ -1,9 +1,9 @@
 import { installIdOf } from "../engine/index.ts";
-import { repoHash, sha256Hex, shortHash } from "../shared/index.ts";
+import { KEPT_NAME_HASH, repoHash, sha256Hex, shortHash } from "../shared/index.ts";
 
 const shortRepoHash = (repoRoot: string) => shortHash(repoHash(repoRoot));
 
-const pathHash = (path: string) => sha256Hex(path).slice(0, 8);
+const pathHash = (path: string) => shortHash(sha256Hex(path), KEPT_NAME_HASH);
 
 export const containerName = (repoRoot: string, launchId: string) =>
   `pinata-${shortRepoHash(repoRoot)}-${launchId}`;

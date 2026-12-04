@@ -25,4 +25,6 @@ export const repoHash = (repoRoot: string) => sha256Hex(repoRoot);
 
 const SHORT_HASH = 12;
 
-export const shortHash = (hash: string) => hash.slice(0, SHORT_HASH);
+export const KEPT_NAME_HASH = 8;
+
+export const shortHash = (hash: string, length = SHORT_HASH) => hash.slice(0, length);

@@ -5,6 +5,7 @@ import {
   LauncherError,
   lstatOrUndefined,
   realOrResolved,
+  shortHash,
   stateLayout,
   withFileLock,
 } from "../../shared/index.ts";
@@ -31,7 +32,7 @@ export const releaseSandbox = async (
   released
     .filter((repo) => repo.busy)
     .forEach((repo) => {
-      note(`A pi session of ${repo.repoHash.slice(0, 12)} started meanwhile; its sandbox stays`);
+      note(`A pi session of ${shortHash(repo.repoHash)} started meanwhile; its sandbox stays`);
     });
 
   const busy = await withInstallReleased(deps, stateDir, async () => {

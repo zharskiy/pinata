@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { isWithin, pathsOverlap } from "../../helpers/index.ts";
 import { ensureRandomHexFile } from "./atomic-write.ts";
-import { sha256Hex } from "./hash.ts";
+import { KEPT_NAME_HASH, sha256Hex, shortHash } from "./hash.ts";
 
 const SALT_BYTES = 32;
 
@@ -120,11 +120,13 @@ export const stateLayout = (stateDir: string) => ({
   build: join(stateDir, "build"),
   buildContext: (name: string) => join(stateDir, "build", name),
   buildLock: join(stateDir, "locks", "build.lock"),
-  seedLock: (volume: string) => join(stateDir, "locks", `seed-${sha256Hex(volume).slice(0, 8)}.lock`),
+  seedLock: (volume: string) =>
+    join(stateDir, "locks", `seed-${shortHash(sha256Hex(volume), KEPT_NAME_HASH)}.lock`),
   mcpLogin: join(stateDir, "mcp-login.json"),
   mcpLoginFileLock: join(stateDir, "locks", "mcp-login-file.lock"),
   mcpLoginDirPrefix: join(stateDir, "mcp-login-"),
-  mcpLoginLock: (key: string) => join(stateDir, "locks", `mcp-login-${sha256Hex(key).slice(0, 8)}.lock`),
+  mcpLoginLock: (key: string) =>
+    join(stateDir, "locks", `mcp-login-${shortHash(sha256Hex(key), KEPT_NAME_HASH)}.lock`),
   providerHostsDir: join(stateDir, "provider-hosts"),
   providerHosts: (piVersion: string) => join(stateDir, "provider-hosts", `${piVersion}.json`),
   ca: join(stateDir, "ca"),
