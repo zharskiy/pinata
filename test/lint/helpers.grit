@@ -37,6 +37,9 @@ or {
   `URL.canParse($value)` as $hit where {
     register_diagnostic(span=$hit, message="Use parsedUrl from helpers/index.ts. The boundary is deliberate: helpers/ owns this shape, rather than suppress this or edit biome.json.")
   },
+  `$url.username = ""` as $hit where {
+    register_diagnostic(span=$hit, message="Use hrefWithoutUserinfo from helpers/index.ts. The boundary is deliberate: helpers/ owns this shape, rather than suppress this or edit biome.json.")
+  },
   `0o600` as $hit where {
     register_diagnostic(span=$hit, message="Use PRIVATE_FILE_MODE from helpers/index.ts. The boundary is deliberate: helpers/ owns this shape, rather than suppress this or edit biome.json.")
   },
