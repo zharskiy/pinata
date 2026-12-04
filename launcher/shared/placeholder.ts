@@ -1,4 +1,4 @@
-import { sha256Hex } from "./hash.ts";
+import { sha256Hex, shortHash } from "./hash.ts";
 import { type JsonObject, parseJsonObject } from "./json-file.ts";
 
 export const PLACEHOLDER_PREFIX = "pinata-";
@@ -20,7 +20,7 @@ const encodeSegment = (value: unknown) => Buffer.from(JSON.stringify(value)).toS
 const isJsonText = (text: string) => parseJsonObject(text) !== undefined;
 
 export const placeholderFor = (salt: string, identity: string) =>
-  `${PLACEHOLDER_PREFIX}${sha256Hex(salt + identity).slice(0, HEX_LENGTH)}`;
+  `${PLACEHOLDER_PREFIX}${shortHash(sha256Hex(salt + identity), HEX_LENGTH)}`;
 
 export const looksLikeJwt = (value: string) => {
   if (!JWT.test(value)) {
