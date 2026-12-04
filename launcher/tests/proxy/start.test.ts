@@ -387,17 +387,19 @@ describe("watchIdle", () => {
     await withLaunchLock(state.stateDir, async () => {
       held.watch = watchIdle({
         stateDir: state.stateDir,
-        intervalMs: 1,
+        intervalMs: 100,
         emptyChecks: 1,
         onIdle: async () => {
           outcome.idle = true;
         },
       });
 
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await new Promise((resolve) => setTimeout(resolve, 150));
 
       await writeJson(join(stateLayout(state.stateDir).launches, `${launch.launchId}.json`), launch);
     });
+
+    await new Promise((resolve) => setTimeout(resolve, 350));
 
     expect(outcome.idle).toBe(false);
 
