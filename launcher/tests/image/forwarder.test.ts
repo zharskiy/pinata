@@ -68,6 +68,54 @@ const startForwarder = async (host: string, ports: number[]) => {
   return { status: await statusOf(status), exited };
 };
 
+type Forwarder = Awaited<ReturnType<typeof startForwarder>>;
+
+const LOOPBACKS = ["127.0.0.1", "::1"];
+
+const PORT_ATTEMPTS = 5;
+
+const bindable = (host: string, port: number) =>
+  new Promise<boolean>((resolve) => {
+    const server = net.createServer();
+
+    server.once("error", () => resolve(false));
+
+    server.listen({ host, port }, () => server.close(() => resolve(true)));
+  });
+
+const freeOnLoopbacks = async (port: number) =>
+  (await Promise.all(LOOPBACKS.map((host) => bindable(host, port)))).every(Boolean);
+
+const unusedPort = async (host: string) => {
+  const probe = net.createServer();
+  const port = await listening(probe, host);
+
+  await new Promise((resolve) => probe.close(resolve));
+
+  return port;
+};
+
+const forwardOnFreshPort = async <T extends { port: number }>(
+  host: string,
+  reserve: () => Promise<T>,
+  attemptsLeft = PORT_ATTEMPTS,
+): Promise<T & { forwarder: Forwarder }> => {
+  const reserved = await reserve();
+  const forwarder = (await freeOnLoopbacks(reserved.port))
+    ? await startForwarder(host, [reserved.port])
+    : undefined;
+
+  if (forwarder !== undefined && !forwarder.status.includes("EADDRINUSE")) {
+    return { ...reserved, forwarder };
+  }
+
+  if (attemptsLeft <= 1) {
+    throw new Error(`no port was free on ${LOOPBACKS.join(" and ")} in ${PORT_ATTEMPTS} attempts`);
+  }
+
+  return forwardOnFreshPort(host, reserve, attemptsLeft - 1);
+};
+
 const roundTrip = (host: string, port: number) =>
   new Promise<string>((resolve, reject) => {
     const socket = net.connect({ host, port }, () => socket.end("ping"));
@@ -84,8 +132,9 @@ describe("the services forwarder", () => {
   it.skipIf(upstreamHost === undefined || !hasIpv6Loopback)(
     "forwards each connection on 127.0.0.1 and ::1 to the same port of the services host, one upstream per connection",
     async () => {
-      const upstream = await echoUpstream(upstreamHost ?? "");
-      const forwarder = await startForwarder(upstreamHost ?? "", [upstream.port]);
+      const { forwarder, ...upstream } = await forwardOnFreshPort(upstreamHost ?? "", () =>
+        echoUpstream(upstreamHost ?? ""),
+      );
 
       expect(forwarder.status).toBe("");
       expect(await roundTrip("127.0.0.1", upstream.port)).toBe("ping");
@@ -103,19 +152,16 @@ describe("the services forwarder", () => {
 
     const forwarder = await startForwarder("127.0.0.1", [port]);
 
-    expect(forwarder.status).toContain(`port ${port} on 127.0.0.1`);
+    expect(forwarder.status).toMatch(new RegExp(`^port ${port} on (127\\.0\\.0\\.1|::1): `));
     expect(await forwarder.exited).toBe(1);
   });
 
   it.skipIf(upstreamHost === undefined || !hasIpv6Loopback)(
     "closes the client when nothing listens on the services host",
     async () => {
-      const probe = net.createServer();
-      const port = await listening(probe, "127.0.0.1");
-
-      await new Promise((resolve) => probe.close(resolve));
-
-      const forwarder = await startForwarder(upstreamHost ?? "", [port]);
+      const { port, forwarder } = await forwardOnFreshPort(upstreamHost ?? "", async () => ({
+        port: await unusedPort(upstreamHost ?? ""),
+      }));
 
       expect(forwarder.status).toBe("");
       expect(await roundTrip("127.0.0.1", port).catch(() => "closed")).toMatch(/^(closed|)$/);
