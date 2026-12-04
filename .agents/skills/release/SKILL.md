@@ -17,6 +17,7 @@ Three facts decide the whole procedure.
 - **The GitHub release is the PR body.** When the release PR is merged, release-please takes the text between the two `---` lines of the PR body as the release notes. It does not read `CHANGELOG.md` for that. `CHANGELOG.md` on the release branch is what lands on `main`. So the rewrite goes into both, with the same text.
 - **A push to `main` throws the rewrite away.** On every push to `main` release-please regenerates the entry from the commits, force-pushes the release branch and replaces the PR body. There is no supported way to protect an edit. So the rewrite is the last thing before the merge, and if `main` moves in between it is done again.
 - **The version does not come from the notes.** It comes from the commit types and is already in the PR title and the version files. Rewording, merging or dropping lines cannot change which version is released.
+- **A version can be forced, only by a commit.** A `Release-As: X.Y.Z` footer in the body of a commit that reaches `main` makes release-please open the release PR for that version, for example `git commit --allow-empty -m "chore: release 2.0.0" -m "Release-As: 2.0.0"`, merged through a normal PR. Use it only when the user asks for a specific version.
 
 ## It runs from wherever the user is
 
@@ -217,7 +218,7 @@ gh release view vX.Y.Z --json url,body
 npm view @zharskiy/pinata version
 ```
 
-The release is done when `npm view` prints X.Y.Z; the registry can lag the job by a minute. If `publish` failed, show the failing step's output and follow "When publishing fails" in `RELEASING.md` as far as rerunning the failed job (`gh run rerun <run id> --failed`); do not publish from this machine.
+The release is done when `npm view` prints X.Y.Z; the registry can lag the job by a minute. If `publish` failed, show the failing step's output and rerun only the failed job (`gh run rerun <run id> --failed`), which GitHub allows for 30 days. Do not rerun every job: release-please has nothing left to do the second time, so `publish` would be skipped. Do not publish from this machine.
 
 ## 8. Report
 
