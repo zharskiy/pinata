@@ -34,6 +34,7 @@ describe("isLauncherSetVariable", () => {
     "TERM",
     "LANG",
     "COLORTERM",
+    "PI_TRUE_COLOR",
     "EDITOR",
     "path",
     "ssl_cert_file",
