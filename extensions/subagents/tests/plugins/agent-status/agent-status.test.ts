@@ -236,15 +236,15 @@ describe("agent_status rows", () => {
       host.renderTool("agent_status", { result, state: { expanded: true }, width }).result?.split("\n");
 
     expect(rendered(80)).toEqual([
-      "    ✓ scout   Map the auth module   1m 05s · 4 calls · 12.3k tokens · $0.04",
+      "    ✓ scout   Map the auth module   1m 5s · 4 calls · 12.3k tokens · $0.04",
       "    ◌ worker  Fix the login red...  Elapsed 42s · 9 calls · 6.1k tokens · $0.01",
       "    gone-1: unknown agent",
     ]);
     expect(rendered(120)?.[0]).toBe(
-      "    ✓ scout   Map the auth module     model-a:low  1m 05s · 4 calls · 12.3k tokens · $0.04",
+      "    ✓ scout   Map the auth module     model-a:low  1m 5s · 4 calls · 12.3k tokens · $0.04",
     );
     expect(rendered(41)).toEqual([
-      "    ✓ scout   Map the a...  1m 05s",
+      "    ✓ scout   Map the a...  1m 5s",
       "    ◌ worker  Fix the l...  Elapsed 42s",
       "    gone-1: unknown agent",
     ]);

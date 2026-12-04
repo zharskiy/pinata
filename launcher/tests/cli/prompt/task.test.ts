@@ -35,7 +35,7 @@ describe("task", () => {
 
     clock.advance(65_000);
 
-    expect(screen.lines()[1]).toMatch(/^│ {2}. Creating the VM… 1m 05s$/);
+    expect(screen.lines()[1]).toMatch(/^│ {2}. Creating the VM… 1m 5s$/);
 
     work.resolve("done");
 

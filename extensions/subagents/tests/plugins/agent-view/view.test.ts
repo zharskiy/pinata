@@ -620,8 +620,8 @@ describe("agent view header", () => {
       contextLimit: 0,
     });
 
-    expect(header(record)[1]).toBe(" 1m 05s · 4 calls");
-    expect(header({ ...record, tokens: 12_300 })[1]).toBe(" 1m 05s · 4 calls · 12.3k tokens");
+    expect(header(record)[1]).toBe(" 1m 5s · 4 calls");
+    expect(header({ ...record, tokens: 12_300 })[1]).toBe(" 1m 5s · 4 calls · 12.3k tokens");
   });
 
   it("shows the chain index and chain links by name", () => {
@@ -1150,7 +1150,7 @@ describe("agent view past sessions", () => {
       endedAt: 65_000,
     });
 
-    expect(lines[2]).toBe(" 1m 05s · 4 calls · 12.3k tokens");
+    expect(lines[2]).toBe(" 1m 5s · 4 calls · 12.3k tokens");
   });
 
   it("shows the cost stored in the manifest", async () => {
@@ -1164,7 +1164,7 @@ describe("agent view past sessions", () => {
     };
     const lines = await openFromManifest(manifest);
 
-    expect(lines[2]).toBe(" 1m 05s · 4 calls · $0.50");
+    expect(lines[2]).toBe(" 1m 5s · 4 calls · $0.50");
   });
 
   const replyLine = (text: string) =>

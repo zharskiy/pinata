@@ -101,15 +101,15 @@ const rendered = (rows: RowInput[], width: number, theme: ThemeLike = plainTheme
 describe("agent rows", () => {
   it("draws the 80-column sample with aligned columns and the model dropped", () => {
     expect(rendered(SAMPLE, 80)).toEqual([
-      "   ⠹ scout          Map the auth module  Elapsed 1m 05s · 4 calls · 12.3k tokens",
-      " › ⠹ reviewer (+1)  Review the diff ...  Elapsed 45s · 2 calls · 8.2k tokens",
-      "   ↳ ⠹ scout        Find callers of ...  Elapsed 12s · 3 calls · 1.1k tokens",
-      "   ◌ worker         Rename parseDate...  Queued",
-      "   ◌ worker         Fix the login re...  Stopping · Elapsed 2m 03s",
-      "   ✓ scout          Map the auth module  1m 05s · 4 calls · 12.3k tokens · $0.04",
-      "   ✗ worker         Fix the login re...  2m 10s · 31 calls · 52.4k tokens",
-      "   ⊘ worker         Fix the login re...  Stopped · 3s · 0 calls",
-      "   ⊘ planner #3     Plan the auth re...  Handed off · 1h 02m · 88 calls",
+      "   ⠹ scout          Map the auth module   Elapsed 1m 5s · 4 calls · 12.3k tokens",
+      " › ⠹ reviewer (+1)  Review the diff o...  Elapsed 45s · 2 calls · 8.2k tokens",
+      "   ↳ ⠹ scout        Find callers of l...  Elapsed 12s · 3 calls · 1.1k tokens",
+      "   ◌ worker         Rename parseDate ...  Queued",
+      "   ◌ worker         Fix the login red...  Stopping · Elapsed 2m 3s",
+      "   ✓ scout          Map the auth module   1m 5s · 4 calls · 12.3k tokens · $0.04",
+      "   ✗ worker         Fix the login red...  2m 10s · 31 calls · 52.4k tokens",
+      "   ⊘ worker         Fix the login red...  Stopped · 3s · 0 calls",
+      "   ⊘ planner #3     Plan the auth rew...  Handed off · 1h 2m · 88 calls",
     ]);
   });
 
@@ -127,16 +127,16 @@ describe("agent rows", () => {
     });
 
     expect(rendered([row(busy), row(reviewer)], 120)).toEqual([
-      "   ⠹ scout     Map the auth module      model-a:low   Elapsed 1m 05s · 4 calls · 12.3k tokens · $0.04 · grep TODO",
+      "   ⠹ scout     Map the auth module      model-a:low   Elapsed 1m 5s · 4 calls · 12.3k tokens · $0.04 · grep TODO",
       "   ✓ reviewer  Review the diff of PR 5  model-b:high  45s · 2 calls · 8.2k tokens · $0.03",
     ]);
   });
 
-  it("cuts the description to 12 and keeps the time and the word at 41 columns", () => {
-    expect(rendered([row(scout), row(queued), row(doneScout)], 41)).toEqual([
-      "   ⠹ scout   Map the a...  Elapsed 1m 05s",
+  it("cuts the description to 12 and keeps the time and the word at 40 columns", () => {
+    expect(rendered([row(scout), row(queued), row(doneScout)], 40)).toEqual([
+      "   ⠹ scout   Map the a...  Elapsed 1m 5s",
       "   ◌ worker  Rename pa...  Queued",
-      "   ✓ scout   Map the a...  1m 05s",
+      "   ✓ scout   Map the a...  1m 5s",
     ]);
   });
 
@@ -145,10 +145,10 @@ describe("agent rows", () => {
     const child = (depth: number, first: boolean) => row({ ...scout, agent: "kid" }, { depth, first });
 
     expect(rendered([parent, child(1, true), child(2, true), child(1, false)], 80)).toEqual([
-      "   ⠹ scout (+3)  Map the auth module  Elapsed 1m 05s · 4 calls · 12.3k tokens",
-      "   ↳ ⠹ kid       Map the auth module  Elapsed 1m 05s · 4 calls · 12.3k tokens",
-      "     ↳ ⠹ kid     Map the auth module  Elapsed 1m 05s · 4 calls · 12.3k tokens",
-      "     ⠹ kid       Map the auth module  Elapsed 1m 05s · 4 calls · 12.3k tokens",
+      "   ⠹ scout (+3)  Map the auth module  Elapsed 1m 5s · 4 calls · 12.3k tokens",
+      "   ↳ ⠹ kid       Map the auth module  Elapsed 1m 5s · 4 calls · 12.3k tokens",
+      "     ↳ ⠹ kid     Map the auth module  Elapsed 1m 5s · 4 calls · 12.3k tokens",
+      "     ⠹ kid       Map the auth module  Elapsed 1m 5s · 4 calls · 12.3k tokens",
     ]);
   });
 
@@ -171,7 +171,7 @@ describe("agent rows", () => {
     );
 
     expect(open).toBe(
-      " <accent><b>›</b></accent> <accent>⠹</accent> <text>scout</text><dim> (+1)</dim>  <muted>Map the auth module</muted>  <dim>model-a:low</dim>  <muted>Elapsed 1m 05s</muted><muted> · </muted><muted>4 calls</muted><muted> · </muted><muted>12.3k tokens</muted>",
+      " <accent><b>›</b></accent> <accent>⠹</accent> <text>scout</text><dim> (+1)</dim>  <muted>Map the auth module</muted>  <dim>model-a:low</dim>  <muted>Elapsed 1m 5s</muted><muted> · </muted><muted>4 calls</muted><muted> · </muted><muted>12.3k tokens</muted>",
     );
     expect(finished).toContain("<success>✓</success> <muted>scout</muted><dim> #2</dim>");
   });

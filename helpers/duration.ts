@@ -1,5 +1,3 @@
-const twoDigits = (value: number) => String(value).padStart(2, "0");
-
 export const formatDuration = (ms: number): string => {
   if (!Number.isFinite(ms)) {
     return "";
@@ -14,8 +12,8 @@ export const formatDuration = (ms: number): string => {
   const minutes = Math.floor(seconds / 60);
 
   if (minutes < 60) {
-    return `${minutes}m ${twoDigits(seconds % 60)}s`;
+    return `${minutes}m ${seconds % 60}s`;
   }
 
-  return `${Math.floor(minutes / 60)}h ${twoDigits(minutes % 60)}m`;
+  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 };

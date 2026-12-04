@@ -19,9 +19,9 @@ Every change goes to the `reviewer` once; fixes after that review are not review
 ## What it looks like
 
 ```
- ✗ 3 agents · 4m 02s · 35 calls · 64.7k tokens · $0.25
+ ✗ 3 agents · 4m 2s · 35 calls · 64.7k tokens · $0.25
    ↳ ✓ scout  Map the auth module · model-a:low
-       1m 05s · 4 calls · 12.3k tokens · $0.04
+       1m 5s · 4 calls · 12.3k tokens · $0.04
      ✗ worker  Fix the login redirect · model-a:low
        tests failed twice · 2m 10s · 31 calls · 52.4k tokens · $0.21
      ⊘ reviewer  Review the diff of PR 5 · model-b:high
