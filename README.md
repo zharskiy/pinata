@@ -107,7 +107,7 @@ npm install -g --legacy-peer-deps @zharskiy/pinata@<version>   # macOS with pi, 
 pinata install
 ```
 
-Pinata never installs, updates or removes pi itself. Install, update, uninstall and everyday use: the [pinata README](launcher/README.md). Settings: its [configuration reference](launcher/CONFIGURATION.md). What it guarantees: its [threat model](launcher/THREAT-MODEL.md). How releases are made: [RELEASING.md](RELEASING.md).
+Pinata never installs, updates or removes pi itself. Install, update, uninstall and everyday use: the [pinata README](launcher/README.md). Settings: its [configuration reference](launcher/CONFIGURATION.md). What it guarantees: its [threat model](launcher/THREAT-MODEL.md).
 
 ## Development
 
