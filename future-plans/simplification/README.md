@@ -126,7 +126,7 @@ About 10.2k source lines; a spawn-and-return subagent tool is 300-500. Backgroun
 
 ## Duplicates kept on purpose
 
-Copies that look alike but were left apart. The rule is one way to do each thing, so each has a reason and a price here. Verdicts: keep (different things), merge with a decision (the owner's), merge freely (no behaviour change).
+Copies that look alike but were left apart. The rule is one way to do each thing, so each has a reason and a price here. Verdicts: keep (different things) or merge with a decision (the owner's).
 
 1. Package-source grammar: `classifySource` in `launcher/cli/intercept.ts`, `isRemoteSource` in `launcher/provision/package-source.ts`, the pin readers in `launcher/provision/host-packages.ts`.
    - Differs: the intercept refuses an odd npm spec and takes a git URL with a query or one path segment for a local path, which `isRemoteSource` counts as remote. The pin reader folds `www.` on hosted domains to name the checkout folder.
@@ -136,28 +136,20 @@ Copies that look alike but were left apart. The rule is one way to do each thing
    - Differs: they share only the two-way socket pipe. The relay also filters clients by subnet and writes the token preamble; it runs through `node -e` and its text is in the relay's input hash. The forwarder maps loopback ports to the services.
    - Price: the relay would load shared code from the image, so its hash would take the image id and the one relay all launches use would be replaced with each image, cutting running sandboxes' egress. It is the token path.
    - Keep: two programs in two containers.
-3. URL userinfo and PEM: `withoutUserinfo` in `launcher/hostpi/endpoints.ts` and `withoutSourceCredential` in `launcher/provision/package-source.ts`; `PEM_BLOCK` in `launcher/vm/vm-trust.ts`, `pemCertificates` in `launcher/shared/pem.ts`, `pemOf` in `launcher/cli/commands/tls-probe.ts`.
-   - Differs: the two URL functions strip alike but decide differently; the package rule keeps a bare `ssh://` user (the `git@` login) and handles the `git:` prefix. The VM's PEM pattern rejects non-base64 characters in a block, but it reads only the bundle pinata wrote from blocks `pemCertificates` found and Node parsed. `pemOf` gives the same text as `X509Certificate.toString()` (checked on Node's 121 root certificates).
-   - Price: none; the VM marker hash stays.
-   - Merge freely: one strip helper behind both rules, `pemCertificates` in the VM, `toString()` in the probe.
-4. Readiness polling: `awaitReady` in `launcher/container/services.ts` and `pollUntil` in `helpers/promise.ts`.
-   - Differs: `awaitReady` checks between tries that the service still runs and sleeps on the launch's abort signal; `pollUntil` has no signal. The running check fits in `pollUntil`'s check function.
-   - Merge freely once `pollUntil` takes an optional `AbortSignal` for its sleep.
-5. Volume hash: `configVolumeName` in `launcher/container/names.ts` cuts the hash to 8 characters, `shortHash` in `launcher/shared/hash.ts` to 12. The seed and MCP sign-in lock names in `launcher/shared/state-layout.ts` also cut to 8.
-   - Price: `pinata-shared-*` volumes hold user data such as service databases and live until the VM is removed. A new length renames them: the next launch starts empty and the old volumes are orphaned. For the locks, only an old and a new pinata running at once stop excluding each other.
-   - Keep the volume name, a persisted format that needs a migration; merge the lock names freely.
-6. Control characters: `control` in `launcher/container/clipboard.ts` and `isControlChar` in `launcher/shared/terminal-text.ts`.
+3. VM certificate reader: `PEM_BLOCK` in `launcher/vm/vm-trust.ts` and `pemCertificates` in `launcher/shared/pem.ts`.
+   - Differs: the VM pattern takes only blocks whose body is base64 and whitespace. Node parses a block with a control character such as NUL, or a non-ASCII character such as `é`, at the start of a base64 line, so pinata writes it to `extra.pem` and only `pemCertificates` reads it back.
+   - Price: the VM would install that block, untested in the VM, and its marker hash would change, so such a VM reinstalls its certificates and restarts its engine once.
+   - Merge with a decision: should the VM install every block pinata writes to the bundle?
+4. Hash length: `shortHash` in `launcher/shared/hash.ts` cuts to 12 characters; `configVolumeName` in `launcher/container/names.ts` and the seed and MCP sign-in lock names in `launcher/shared/state-layout.ts` cut to `KEPT_NAME_HASH`, 8.
+   - Price: `pinata-shared-*` volumes hold user data such as service databases and live until the VM is removed. A new length renames them: the next launch starts empty and the old volumes are orphaned. For the locks, an old and a new pinata running at once stop excluding each other.
+   - Keep: a persisted format that needs a migration.
+5. Control characters: `control` in `launcher/container/clipboard.ts` and `isControlChar` in `launcher/shared/terminal-text.ts`.
    - Differs: both reject C0 and C1; `isControlChar` also rejects bidi controls. The clipboard checks a host file path before typing it into the agent's input.
    - Price: ctrl-V on a file whose name holds a bidi mark (legal in Arabic and Hebrew names) would send a bare ctrl-V. A bidi mark forms no escape sequence; it only reorders how the path displays.
    - Merge with a decision: should the clipboard refuse a path with a bidi control?
-7. Counts: `groupedCount` in `extensions/prune/ui/prune-report.ts` writes "1,234 sessions"; `counted` in `helpers/count.ts` and `paintedCount` in `extensions/transcript/ui/tool-look.ts` write "1234", the latter only adding colour.
+6. Counts: `groupedCount` in `extensions/prune/ui/prune-report.ts` writes "1,234 sessions"; `counted` in `helpers/count.ts` and `paintedCount` in `extensions/transcript/ui/tool-look.ts` write "1234", the latter only adding colour.
    - Price: a visible change in /prune or in every other count.
    - Merge with a decision: group thousands in every count, or in none? `paintedCount` stays as the coloured form.
-8. Image count: `dropImages` in `extensions/session-limits/core/limits.ts` writes "An image" or "N images" by hand; ``noun(count, "An image", `${count} images`)`` gives the same text. Merge freely.
-9. Mode masks: `OWNER_ACCESS` in `launcher/provision/host-sessions.ts` and `FOLDER_OWNER_BITS` in `launcher/container/archive.ts` add the owner's rwx bits to an existing mode; `PRIVATE_DIR_MODE` in `helpers/fs.ts` is the whole mode of a new folder.
-   - Differs: same value, different meaning, so `PRIVATE_DIR_MODE` stays apart. The two masks are copies, as are `PERMISSION_BITS` (0o777, three files and two bare literals) and `MODE_BITS` (0o7777, two files).
-   - Merge the masks freely into `helpers/fs.ts`.
-10. `GIB`: `1024 ** 3` in `launcher/cli/main.ts`, `launcher/cli/setup/detect.ts`, `launcher/engine/container-body.ts` and `launcher/vm/size.ts`. Merge freely into `helpers/`.
 
 ## Open questions
 
