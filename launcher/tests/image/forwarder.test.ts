@@ -83,8 +83,11 @@ const bindable = (host: string, port: number) =>
     server.listen({ host, port }, () => server.close(() => resolve(true)));
   });
 
-const freeOnLoopbacks = async (port: number) =>
-  (await Promise.all(LOOPBACKS.map((host) => bindable(host, port)))).every(Boolean);
+const freeOn = async (port: number, hosts: string[]) =>
+  (await Promise.all(hosts.map((host) => bindable(host, port)))).every(Boolean);
+
+const busyOn = (status: string, hosts: string[]) =>
+  status.includes("EADDRINUSE") && hosts.some((host) => status.includes(` on ${host}: `));
 
 const unusedPort = async (host: string) => {
   const probe = net.createServer();
@@ -95,25 +98,33 @@ const unusedPort = async (host: string) => {
   return port;
 };
 
+interface FreshPort<T> {
+  host: string;
+  reserve: () => Promise<T>;
+  free: string[];
+}
+
 const forwardOnFreshPort = async <T extends { port: number }>(
-  host: string,
-  reserve: () => Promise<T>,
-  attemptsLeft = PORT_ATTEMPTS,
+  fresh: FreshPort<T>,
+  attempt = 1,
+  lastStatus = "",
 ): Promise<T & { forwarder: Forwarder }> => {
-  const reserved = await reserve();
-  const forwarder = (await freeOnLoopbacks(reserved.port))
-    ? await startForwarder(host, [reserved.port])
+  if (attempt > PORT_ATTEMPTS) {
+    throw new Error(
+      `no port was free on ${fresh.free.join(" and ")} in ${PORT_ATTEMPTS} attempts; the forwarder last reported: ${JSON.stringify(lastStatus)}`,
+    );
+  }
+
+  const reserved = await fresh.reserve();
+  const forwarder = (await freeOn(reserved.port, fresh.free))
+    ? await startForwarder(fresh.host, [reserved.port])
     : undefined;
 
-  if (forwarder !== undefined && !forwarder.status.includes("EADDRINUSE")) {
+  if (forwarder !== undefined && !busyOn(forwarder.status, fresh.free)) {
     return { ...reserved, forwarder };
   }
 
-  if (attemptsLeft <= 1) {
-    throw new Error(`no port was free on ${LOOPBACKS.join(" and ")} in ${PORT_ATTEMPTS} attempts`);
-  }
-
-  return forwardOnFreshPort(host, reserve, attemptsLeft - 1);
+  return forwardOnFreshPort(fresh, attempt + 1, forwarder?.status ?? lastStatus);
 };
 
 const roundTrip = (host: string, port: number) =>
@@ -132,9 +143,11 @@ describe("the services forwarder", () => {
   it.skipIf(upstreamHost === undefined || !hasIpv6Loopback)(
     "forwards each connection on 127.0.0.1 and ::1 to the same port of the services host, one upstream per connection",
     async () => {
-      const { forwarder, ...upstream } = await forwardOnFreshPort(upstreamHost ?? "", () =>
-        echoUpstream(upstreamHost ?? ""),
-      );
+      const { forwarder, ...upstream } = await forwardOnFreshPort({
+        host: upstreamHost ?? "",
+        reserve: () => echoUpstream(upstreamHost ?? ""),
+        free: LOOPBACKS,
+      });
 
       expect(forwarder.status).toBe("");
       expect(await roundTrip("127.0.0.1", upstream.port)).toBe("ping");
@@ -145,23 +158,31 @@ describe("the services forwarder", () => {
   );
 
   it("fails and names the port when it cannot listen on it", async () => {
-    const taken = net.createServer();
-    const port = await listening(taken, "127.0.0.1");
+    const { port, forwarder } = await forwardOnFreshPort({
+      host: "127.0.0.1",
+      reserve: async () => {
+        const taken = net.createServer();
+        const port = await listening(taken, "127.0.0.1");
 
-    cleanups.push(() => taken.close());
+        cleanups.push(() => taken.close());
 
-    const forwarder = await startForwarder("127.0.0.1", [port]);
+        return { port };
+      },
+      free: hasIpv6Loopback ? ["::1"] : [],
+    });
 
-    expect(forwarder.status).toMatch(new RegExp(`^port ${port} on (127\\.0\\.0\\.1|::1): `));
+    expect(forwarder.status).toContain(`port ${port} on 127.0.0.1: `);
     expect(await forwarder.exited).toBe(1);
   });
 
   it.skipIf(upstreamHost === undefined || !hasIpv6Loopback)(
     "closes the client when nothing listens on the services host",
     async () => {
-      const { port, forwarder } = await forwardOnFreshPort(upstreamHost ?? "", async () => ({
-        port: await unusedPort(upstreamHost ?? ""),
-      }));
+      const { port, forwarder } = await forwardOnFreshPort({
+        host: upstreamHost ?? "",
+        reserve: async () => ({ port: await unusedPort(upstreamHost ?? "") }),
+        free: LOOPBACKS,
+      });
 
       expect(forwarder.status).toBe("");
       expect(await roundTrip("127.0.0.1", port).catch(() => "closed")).toMatch(/^(closed|)$/);
