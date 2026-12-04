@@ -11,6 +11,7 @@ import { deriveMcp } from "./derive-mcp.ts";
 import { deriveModels } from "./derive-models.ts";
 import { type Endpoint, endpointKey } from "./endpoints.ts";
 import { objectOr } from "./json.ts";
+import { mergeSections } from "./rules.ts";
 import { type DerivedSandboxPi, type DeriveInput, emptyTools, type ToolRegistry } from "./types.ts";
 
 const allowedByDerive = (derive: DeriveConfig, host: string) =>
@@ -64,17 +65,11 @@ export const deriveSandboxPi = (input: DeriveInput): DerivedSandboxPi => {
   const mcp = deriveMcp(context, objectOr(input.files.mcp), auth.credentials, input.hostMcp ?? []);
   const manual = input.manual;
   const tools = input.tools ?? { value: emptyTools(), rules: [], notices: [], registries: [] };
-  const derived = keptDerived(
-    [...auth.rules, ...modelsSection.rules, ...mcp.rules, ...tools.rules],
-    manual,
-    input.derive,
-  );
+  const sections = mergeSections<unknown>([auth, modelsSection, mcp, tools]);
+  const derived = keptDerived(sections.rules, manual, input.derive);
   const notices = [
     ...(input.files.notices ?? []),
-    ...auth.notices,
-    ...modelsSection.notices,
-    ...mcp.notices,
-    ...tools.notices,
+    ...sections.notices,
     ...registryNotices(tools.registries, [...derived, ...manual], input.egress),
   ];
 

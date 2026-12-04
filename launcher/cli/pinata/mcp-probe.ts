@@ -1,7 +1,8 @@
 import { request as httpRequest, type IncomingMessage, type OutgoingHttpHeaders } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { sseSiblings } from "../../../common/mcp-migrate/index.ts";
-import { dialHost, isJsonObject } from "../../shared/index.ts";
+import { isPlainObject, parseJsonOrUndefined } from "../../../helpers/index.ts";
+import { dialHost } from "../../shared/index.ts";
 import { launcherVersion } from "../core/versions.ts";
 
 const LIMIT_MS = 1500;
@@ -47,19 +48,11 @@ const dial = <T>(
 const REQUEST_ID = 1;
 
 const answered = (message: unknown) =>
-  isJsonObject(message) &&
+  isPlainObject(message) &&
   message.id === REQUEST_ID &&
-  isJsonObject(message.result) &&
+  isPlainObject(message.result) &&
   typeof message.result.protocolVersion === "string" &&
-  isJsonObject(message.result.serverInfo);
-
-const parse = (data: string): unknown => {
-  try {
-    return JSON.parse(data);
-  } catch {
-    return undefined;
-  }
-};
+  isPlainObject(message.result.serverInfo);
 
 const eventData = (event: string) =>
   event
@@ -70,11 +63,11 @@ const eventData = (event: string) =>
 
 const firstMessage = (type: string, text: string, ended: boolean) => {
   if (!type.includes("text/event-stream")) {
-    return ended ? (parse(text) ?? null) : undefined;
+    return ended ? (parseJsonOrUndefined(text) ?? null) : undefined;
   }
 
   const events = text.replace(/\r\n?/g, "\n").split("\n\n");
-  const hit = (ended ? events : events.slice(0, -1)).map(eventData).map(parse).find(answered);
+  const hit = (ended ? events : events.slice(0, -1)).map(eventData).map(parseJsonOrUndefined).find(answered);
 
   return hit ?? (ended ? null : undefined);
 };

@@ -16,6 +16,7 @@ export default defineConfig({
           name: "unit",
           include: [
             "common/*/tests/**/*.test.ts",
+            "helpers/tests/**/*.test.ts",
             "launcher/tests/**/*.test.ts",
             "platform/*/tests/**/*.test.ts",
             "extensions/*/tests/**/*.test.ts",
@@ -25,6 +26,7 @@ export default defineConfig({
           ],
           exclude: [...configDefaults.exclude, "**/*.live.test.ts"],
           environment: "node",
+          setupFiles: ["test/framework/removal-guard-setup.ts"],
           env: {
             [RESULTS_ENV]: "",
             ...Object.fromEntries(SANDBOX_SETTING_NAMES.map((name) => [name, ""])),
@@ -41,6 +43,7 @@ export default defineConfig({
             "launcher/tests/live/**/*.live.test.ts",
           ],
           environment: "node",
+          setupFiles: ["test/framework/working-copy-guard-setup.ts"],
           fileParallelism: false,
           testTimeout: 600_000,
           hookTimeout: 120_000,
@@ -53,6 +56,7 @@ export default defineConfig({
           environment: "node",
           pool: "forks",
           maxWorkers: 1,
+          setupFiles: ["test/framework/working-copy-guard-setup.ts"],
           fileParallelism: false,
           testTimeout: 1_800_000,
           hookTimeout: 120_000,

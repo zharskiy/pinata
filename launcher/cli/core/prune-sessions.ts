@@ -1,21 +1,13 @@
 import { tmpdir } from "node:os";
-import {
-  handoffRoot,
-  pidAlive,
-  type Removed,
-  readDays,
-  readLive,
-  sweep,
-} from "../../../common/session-prune/index.ts";
+import { handoffRoot, type Removed, readDays, readLive, sweep } from "../../../common/session-prune/index.ts";
+import { counted, errorMessage, isProcessAlive } from "../../../helpers/index.ts";
 import { listLauncherContainers } from "../../container/index.ts";
 import { LABELS } from "../../engine/index.ts";
 import { launchState } from "../../launches/index.ts";
-import { errorMessage, repoRecordOf } from "../../shared/index.ts";
+import { repoRecordOf } from "../../shared/index.ts";
 import { hostSessionsDir } from "../../workspace/index.ts";
 import type { Backend } from "./backend.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf, writeNotices } from "./deps.ts";
-
-const counted = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
 
 const removedText = (removed: Removed, days: number, empties: number) => {
   const parts = [
@@ -66,7 +58,7 @@ const pruneAll = async (deps: CliDeps, engine: Backend) => {
   const live = async (folders: readonly string[]) => {
     const held = { folders: [...(await launchFolders(deps, agentDir)), ...mounted] };
 
-    return readLive(agentDir, held, folders, { isAlive: pidAlive, side: {} });
+    return readLive(agentDir, held, folders, { isAlive: isProcessAlive, side: {} });
   };
   const outcome = await sweep(
     {

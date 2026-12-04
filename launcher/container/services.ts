@@ -1,5 +1,5 @@
-import { Writable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
+import { errorMessage, inSequence } from "../../helpers/index.ts";
 import {
   DEFAULT_PIDS,
   DEFAULT_READY_SECONDS,
@@ -12,14 +12,13 @@ import {
   type Engine,
   installIdOf,
   LABELS,
-  type MountSpec,
   roleOf,
   SERVICES_ALIAS,
 } from "../engine/index.ts";
-import { errorMessage, LauncherError, stableHash } from "../shared/index.ts";
-import { chownRoots, discardContainer } from "./lifecycle.ts";
+import { LauncherError, stableHash } from "../shared/index.ts";
+import { chownRoots, discard, discardContainer } from "./lifecycle.ts";
 import { configVolumeName, podName, serviceContainerName } from "./names.ts";
-import { HANDOVER_CAPABILITIES } from "./spec.ts";
+import { HANDOVER_CAPABILITIES, volume } from "./spec.ts";
 import { serviceVolumeNames } from "./volumes.ts";
 
 export interface ServicesInput {
@@ -62,13 +61,6 @@ const SERVICE_TMPFS = { mode: "1777" };
 
 const CHANGED_NOTICE =
   "pinata: the services in the config changed; they restart once every pi session has ended";
-
-const volume = (name: string, target: string): MountSpec => ({
-  source: name,
-  target,
-  readOnly: false,
-  kind: "volume",
-});
 
 const resolveService = async (
   input: ServicesInput,
@@ -153,18 +145,11 @@ const serviceSpec = (install: string, service: ResolvedService, pod: string): Co
   autoRemove: false,
 });
 
-const inOrder = <T>(items: T[], action: (item: T) => Promise<unknown>) =>
-  items.reduce<Promise<unknown>>(async (previous, item) => {
-    await previous;
-
-    return action(item);
-  }, Promise.resolve());
-
 const handOver = async (input: ServicesInput, pod: string, services: ResolvedService[]) => {
   const volumes = distinctVolumes(services);
   const users = [...new Set(volumes.map((entry) => entry.user))];
 
-  await inOrder(users, async (user) => {
+  await inSequence(users, async (user) => {
     const paths = volumes.filter((entry) => entry.user === user).map((entry) => podTarget(entry.name));
     const result = await chownRoots(input.backend, pod, user, paths);
 
@@ -176,8 +161,6 @@ const handOver = async (input: ServicesInput, pod: string, services: ResolvedSer
     }
   });
 };
-
-const discard = () => new Writable({ write: (_chunk, _encoding, done) => done() });
 
 const readyOnce = (input: ServicesInput, id: string, service: ResolvedService, deadline: number) => {
   const timeout = AbortSignal.timeout(Math.max(deadline - Date.now(), 1));
@@ -249,6 +232,8 @@ const awaitReady = async (
   return awaitReady(input, id, service, deadline);
 };
 
+const readyDeadline = (service: ResolvedService) => Date.now() + (service.ready?.timeoutSeconds ?? 0) * 1000;
+
 const startService = async (input: ServicesInput, service: ResolvedService, pod: string) => {
   input.signal?.throwIfAborted();
 
@@ -260,9 +245,7 @@ const startService = async (input: ServicesInput, service: ResolvedService, pod:
 
   await input.backend.startContainer(id);
 
-  const deadline = Date.now() + (service.ready?.timeoutSeconds ?? 0) * 1000;
-
-  await awaitReady(input, id, service, deadline);
+  await awaitReady(input, id, service, readyDeadline(service));
 };
 
 const ofRole = (containers: ContainerSummary[], role: string) =>
@@ -291,7 +274,7 @@ const freshPod = async (
 
   await handOver(input, id, services);
 
-  await inOrder(services, (service) => startService(input, service, id));
+  await inSequence(services, (service) => startService(input, service, id));
 
   return id;
 };
@@ -304,11 +287,11 @@ const refreshServices = async (
 ) => {
   const existing = ofRole(containers, "service");
 
-  await inOrder(services, async (service) => {
+  await inSequence(services, async (service) => {
     const current = existing.find((container) => container.labels[LABELS.serviceName] === service.name);
 
     if (current?.state === "running") {
-      return awaitReady(input, current.id, service, Date.now() + (service.ready?.timeoutSeconds ?? 0) * 1000);
+      return awaitReady(input, current.id, service, readyDeadline(service));
     }
 
     if (current !== undefined) {
@@ -338,7 +321,7 @@ const restartOne = async (input: ServicesInput, container: ContainerSummary) => 
 };
 
 const restartStopped = (input: ServicesInput, containers: ContainerSummary[]) =>
-  inOrder(
+  inSequence(
     ofRole(containers, "service").filter((container) => container.state !== "running"),
     (container) => restartOne(input, container),
   );

@@ -5,7 +5,7 @@ import {
   spawn as spawnProcess,
 } from "node:child_process";
 import { closeSync, openSync } from "node:fs";
-import { setTimeout as delay } from "node:timers/promises";
+import { PRIVATE_FILE_MODE, settlesWithin } from "../../helpers/index.ts";
 import {
   type McpLoginState,
   mcpAuthKey,
@@ -61,7 +61,7 @@ const exitOf = (child: ChildProcess) =>
   });
 
 const logStdio = (logFile: string | undefined) => {
-  const fd = logFile === undefined ? undefined : openSync(logFile, "a", 0o600);
+  const fd = logFile === undefined ? undefined : openSync(logFile, "a", PRIVATE_FILE_MODE);
 
   return {
     stdio: (fd === undefined ? "ignore" : ["ignore", fd, fd]) as StdioOptions,
@@ -86,19 +86,6 @@ export const signalGroup = (pid: number | undefined, signal: NodeJS.Signals) => 
     process.kill(-pid, signal);
   } catch {
     return;
-  }
-};
-
-const settledWithin = async (done: Promise<unknown>, waitMs: number) => {
-  const abort = new AbortController();
-
-  try {
-    return await Promise.race([
-      done.then(() => true),
-      delay(waitMs, false, { signal: abort.signal }).catch(() => false),
-    ]);
-  } finally {
-    abort.abort();
   }
 };
 
@@ -241,12 +228,12 @@ export const createSignIn = (deps: SignInDeps): SignIn => {
       signalGroup(login.pid, "SIGTERM");
     });
 
-    if (!(await settledWithin(done, CLOSE_WAIT_MS))) {
+    if (!(await settlesWithin(done, CLOSE_WAIT_MS))) {
       logins.forEach((login) => {
         signalGroup(login.pid, "SIGKILL");
       });
 
-      await settledWithin(done, KILL_WAIT_MS);
+      await settlesWithin(done, KILL_WAIT_MS);
     }
 
     if ([...running.values()].some((login) => !logins.includes(login))) {

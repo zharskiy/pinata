@@ -5,7 +5,7 @@ import { runningContainer, tempDir } from "../provision/fixtures.ts";
 import { createFakeBackend } from "../support/fake-backend.ts";
 
 const targetWith = async (exec: (spec: ExecSpec, io: ExecIo) => Promise<number>) => {
-  const fake = createFakeBackend({ guestAgentDir: await tempDir("doctor-probes") });
+  const fake = createFakeBackend({ guestAgentDir: tempDir("doctor-probes") });
   const containerId = await runningContainer(fake.backend);
 
   fake.backend.exec = exec;

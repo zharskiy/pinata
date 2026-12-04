@@ -1,5 +1,6 @@
 import { dirname, resolve } from "node:path";
 import { CONTAINER_SETTINGS } from "../../common/sandbox-contract/index.ts";
+import { isWithin, pathsOverlap } from "../../helpers/index.ts";
 import type { SandboxConfig } from "../config/index.ts";
 import {
   type ContainerSpec,
@@ -15,7 +16,6 @@ import {
   guestReservedOver,
   isLauncherSetVariable,
   isSecretShapedValue,
-  isWithin,
   LauncherError,
   PI_SESSION_DIR_VARIABLE,
   realOrResolvedSync,
@@ -69,7 +69,7 @@ const bind = (source: string, target: string, readOnly: boolean): MountSpec => (
   kind: "bind",
 });
 
-const volume = (source: string, target: string): MountSpec => ({
+export const volume = (source: string, target: string): MountSpec => ({
   source,
   target,
   readOnly: false,
@@ -211,13 +211,11 @@ const checkMountTable = (mounts: MountSpec[], own: MountSpec[]) => {
   });
 };
 
-const overlap = (one: string, other: string) => isWithin(one, other) || isWithin(other, one);
-
 const checkConfigMounts = (configured: MountSpec[], mounts: MountSpec[]) => {
   const clash = configured
     .flatMap((mount) =>
       mounts
-        .filter((other) => other !== mount && overlap(mount.target, other.target))
+        .filter((other) => other !== mount && pathsOverlap(mount.target, other.target))
         .map((other) => [mount, other]),
     )
     .at(0);

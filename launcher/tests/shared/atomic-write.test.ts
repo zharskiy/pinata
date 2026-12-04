@@ -1,20 +1,20 @@
 import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { ensureRandomHexFile, LauncherError, writeFileAtomic } from "../../shared/index.ts";
+import { ensureRandomHexFile, LauncherError, writeLauncherFile } from "../../shared/index.ts";
 import { tempDir } from "../support/temp-dir.ts";
 
 const state = { dir: "" };
 
 beforeEach(async () => {
-  state.dir = await tempDir("atomic");
+  state.dir = tempDir("atomic");
 });
 
-describe("writeFileAtomic", () => {
+describe("writeLauncherFile", () => {
   it("creates missing folders and writes the content", async () => {
     const path = join(state.dir, "a", "b", "file.txt");
 
-    await writeFileAtomic(path, "hello");
+    await writeLauncherFile(path, "hello");
 
     expect(await readFile(path, "utf8")).toBe("hello");
   });
@@ -24,7 +24,7 @@ describe("writeFileAtomic", () => {
 
     await writeFile(path, "old", { mode: 0o644 });
 
-    await writeFileAtomic(path, Buffer.from("new"), { mode: 0o600 });
+    await writeLauncherFile(path, Buffer.from("new"), { mode: 0o600 });
 
     expect(await readFile(path, "utf8")).toBe("new");
     expect((await stat(path)).mode & 0o777).toBe(0o600);
@@ -36,7 +36,10 @@ describe("writeFileAtomic", () => {
 
     await writeFile(blocker, "");
 
-    await expect(writeFileAtomic(join(blocker, "child"), "x")).rejects.toBeInstanceOf(LauncherError);
+    const failure = await writeLauncherFile(join(blocker, "child"), "x").catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(LauncherError);
+    expect(failure).toMatchObject({ cause: { code: "EEXIST" } });
     expect(await readdir(state.dir)).toEqual(["file"]);
   });
 });

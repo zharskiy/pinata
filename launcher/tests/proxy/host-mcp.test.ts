@@ -12,15 +12,8 @@ import { dirname } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { LauncherCa } from "../../proxy/tls-ca.ts";
 import { type HostMcpRoute, stateLayout } from "../../shared/index.ts";
-import {
-  createStateDir,
-  openCa,
-  removeDir,
-  settingsOf,
-  startTestProxy,
-  type TestProxy,
-  waitFor,
-} from "./harness.ts";
+import { fileTempDir } from "../support/temp-dir.ts";
+import { openCa, settingsOf, startTestProxy, type TestProxy, waitFor } from "./harness.ts";
 import { openConnect, plainGet, readRest } from "./proxy-client.ts";
 
 const listen = (server: Server) =>
@@ -164,7 +157,7 @@ const closedPort = async () => {
 };
 
 beforeAll(async () => {
-  state.stateDir = await createStateDir();
+  state.stateDir = fileTempDir("proxy");
 
   state.ca = await openCa(state.stateDir);
 
@@ -208,8 +201,6 @@ afterAll(async () => {
   await state.proxy?.proxy.close();
 
   await closeServer(state.upstream);
-
-  await removeDir(state.stateDir);
 });
 
 describe("host MCP routes", () => {
@@ -248,6 +239,45 @@ describe("host MCP routes", () => {
       Object.keys(seen?.headers ?? {}).filter((name) =>
         ["origin", "referer", "forwarded", "proxy-authorization", "x-forwarded-host"].includes(name),
       ),
+    ).toEqual([]);
+  });
+
+  it("drops proxy- headers and headers named in repeated Connection headers both ways", async () => {
+    state.handler = (_request, response) => {
+      response.writeHead(200, {
+        "proxy-agent": "upstream",
+        "proxy-status": "upstream",
+        connection: "x-reply-hop",
+        "x-reply-hop": "1",
+        "x-reply-kept": "1",
+      });
+
+      response.end("ok");
+    };
+
+    const reply = await rawExchange(
+      [
+        "GET /stream HTTP/1.1",
+        "Host: jetbrains.mcp.pinata.internal",
+        "Connection: x-one",
+        "Connection: x-two, close",
+        "x-one: 1",
+        "x-two: 2",
+        "proxy-custom: 3",
+        "x-kept: 4",
+        "",
+        "",
+      ].join("\r\n"),
+    );
+    const seen = state.seen[0];
+
+    expect(reply).toContain("x-reply-kept: 1");
+    expect(reply.toLowerCase()).not.toContain("proxy-agent");
+    expect(reply.toLowerCase()).not.toContain("proxy-status");
+    expect(reply.toLowerCase()).not.toContain("x-reply-hop: 1");
+    expect(seen?.headers["x-kept"]).toBe("4");
+    expect(
+      Object.keys(seen?.headers ?? {}).filter((name) => ["x-one", "x-two", "proxy-custom"].includes(name)),
     ).toEqual([]);
   });
 

@@ -7,10 +7,12 @@ import {
 } from "node:crypto";
 import { chmod, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { PRIVATE_DIR_MODE, PRIVATE_FILE_MODE, readTextOrUndefined } from "../../helpers/index.ts";
 import { isHostName } from "../config/index.ts";
 import {
   type CommandRunner,
   LauncherError,
+  parsedCertificate,
   type RunOptions,
   stateLayout,
   withFileLock,
@@ -44,8 +46,6 @@ const BACKDATE_MS = 60 * 60 * 1000;
 const GENERALIZED_TIME_YEAR = 2050;
 
 const RENEW_MARGIN_MS = 24 * 60 * 60 * 1000;
-
-const PRIVATE_MODE = 0o600;
 
 const MINT_LOCK_TIMEOUT_MS = 30_000;
 
@@ -95,16 +95,6 @@ export const certificateTime = (time: number) => {
   return date.getUTCFullYear() < GENERALIZED_TIME_YEAR ? `${stamp.slice(2)}Z` : `${stamp}Z`;
 };
 
-const readOptional = async (path: string) => readFile(path, "utf8").catch(() => undefined);
-
-const parseCertificate = (pem: string | undefined) => {
-  try {
-    return pem === undefined ? undefined : new X509Certificate(pem);
-  } catch {
-    return undefined;
-  }
-};
-
 const isFresh = (certificate: X509Certificate | undefined): certificate is X509Certificate =>
   certificate !== undefined && Date.parse(certificate.validTo) - Date.now() > RENEW_MARGIN_MS;
 
@@ -114,9 +104,9 @@ const newPrivateKey = () =>
   );
 
 const writePrivateKey = async (path: string) => {
-  await writeFile(path, newPrivateKey(), { mode: PRIVATE_MODE });
+  await writeFile(path, newPrivateKey(), { mode: PRIVATE_FILE_MODE });
 
-  await chmod(path, PRIVATE_MODE);
+  await chmod(path, PRIVATE_FILE_MODE);
 };
 
 const publicDer = (key: string | X509Certificate) => {
@@ -208,9 +198,9 @@ const generateCa = async (layout: StateLayout, runner: CommandRunner) => {
 };
 
 const storedCa = async (layout: StateLayout) => {
-  const key = await readOptional(layout.caKey);
-  const certPem = await readOptional(layout.caCert);
-  const certificate = parseCertificate(certPem);
+  const key = await readTextOrUndefined(layout.caKey);
+  const certPem = await readTextOrUndefined(layout.caCert);
+  const certificate = certPem === undefined ? undefined : parsedCertificate(certPem);
 
   return key !== undefined && certPem !== undefined && isFresh(certificate) && keyMatches(key, certificate)
     ? { certPem, certificate }
@@ -275,7 +265,7 @@ export const openLauncherCa = async ({ stateDir, runner }: CaOptions): Promise<L
   const layout = stateLayout(stateDir);
   const certPath = layout.caCert;
 
-  await mkdir(layout.ca, { recursive: true, mode: 0o700 });
+  await mkdir(layout.ca, { recursive: true, mode: PRIVATE_DIR_MODE });
 
   const { certPem } = await ensureCa(layout, runner);
   const leaves = new Map<string, Promise<{ leaf: LeafCertificate; renewAt: number }>>();

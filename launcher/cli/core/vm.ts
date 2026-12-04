@@ -1,13 +1,8 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
+import { isWithin, PRIVATE_DIR_MODE, pathsOverlap } from "../../../helpers/index.ts";
 import { defaultVmMemoryProblem, type SandboxConfig, VM_BOUNDS } from "../../config/index.ts";
-import {
-  isWithin,
-  LauncherError,
-  outermostPaths,
-  realOrResolvedSync,
-  stateLayout,
-} from "../../shared/index.ts";
+import { LauncherError, outermostPaths, realOrResolvedSync, stateLayout } from "../../shared/index.ts";
 import { VM_SHARE_RULES, type VmPath, type VmShare, type VmSpec, type VmTarget } from "../../vm/index.ts";
 import { type HostBind, type HostSessions, requiredRoot, sharedRootOf } from "../../workspace/index.ts";
 import type { Backend } from "./backend.ts";
@@ -16,7 +11,7 @@ import type { LaunchContext } from "./context.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf, writeNotices } from "./deps.ts";
 import { prepareSessionsDir } from "./host-sessions.ts";
 
-export const writableMounts = (context: LaunchContext, sessions: HostSessions) => [
+const writableMounts = (context: LaunchContext, sessions: HostSessions) => [
   context.mountedRoot,
   ...("dir" in sessions ? [sessions.dir] : []),
 ];
@@ -36,8 +31,14 @@ export interface VmSharePlan {
 
 const HOST_RESERVE_GIB = 2;
 
-export const rootPaths = (config: SandboxConfig) =>
+const rootPaths = (config: SandboxConfig) =>
   config.workspaceRoot === undefined ? [] : [config.workspaceRoot];
+
+export const bindGuardOf = (deps: CliDeps, context: LaunchContext, sessions: HostSessions) => ({
+  home: deps.home,
+  env: deps.env,
+  roots: [...writableMounts(context, sessions), ...rootPaths(context.effective.config)],
+});
 
 export const vmTargetOf = (vm: SandboxConfig["vm"]): VmTarget => {
   const size = { cpus: vm.cpus, memoryGiB: vm.memoryGiB, diskGiB: vm.diskGiB };
@@ -112,10 +113,7 @@ const vmDirsOf = (deps: CliDeps) => ({
 const nestedPair = (shares: VmShare[]) =>
   shares
     .flatMap((share, index) => shares.slice(index + 1).map((other) => [share, other] as const))
-    .find(
-      ([share, other]) =>
-        isWithin(share.location, other.location) || isWithin(other.location, share.location),
-    );
+    .find(([share, other]) => pathsOverlap(share.location, other.location));
 
 const assertApart = (shares: VmShare[]) => {
   const pair = nestedPair(shares);
@@ -166,7 +164,7 @@ export const vmSharesFor = (
 export const prepareVmDirs = async (deps: CliDeps) => {
   const dirs = vmDirsOf(deps);
 
-  await mkdir(dirs.sessions, { recursive: true, mode: 0o700 });
+  await mkdir(dirs.sessions, { recursive: true, mode: PRIVATE_DIR_MODE });
 
   await mkdir(dirs.state, { recursive: true });
 };

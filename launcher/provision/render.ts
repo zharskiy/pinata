@@ -4,7 +4,6 @@ import { SUBAGENTS_AGENTS_DIR, SUBAGENTS_KNOWLEDGE_FILE } from "../config/index.
 import { GUEST_PROXY_HOST, GUEST_PROXY_PORT } from "../engine/index.ts";
 import type { DerivedTools, GlabHost } from "../hostpi/index.ts";
 import {
-  escapeXml,
   type IniSection,
   jsonText,
   type MavenHeader,
@@ -15,7 +14,8 @@ import {
   RENDER_STATUS_FILE,
   stateLayout,
   withFileLock,
-  writeFileAtomic,
+  writeLauncherFile,
+  type XmlElement,
   xmlLines,
 } from "../shared/index.ts";
 import { statusFile } from "./status.ts";
@@ -47,51 +47,32 @@ interface Existing {
   directory: boolean;
 }
 
-const xmlElement = (indent: string, name: string, value: string | undefined) =>
-  value === undefined ? [] : [`${indent}<${name}>${escapeXml(value)}</${name}>`];
+const leaf = (name: string, text: string | undefined): XmlElement[] =>
+  text === undefined ? [] : [{ name, children: [], text }];
 
-const httpHeaders = (headers: MavenHeader[]) =>
-  headers.length === 0
-    ? []
-    : [
-        "        <httpHeaders>",
-        ...headers.flatMap((header) => [
-          "          <property>",
-          ...xmlElement("            ", "name", header.name),
-          ...xmlElement("            ", "value", header.value),
-          "          </property>",
-        ]),
-        "        </httpHeaders>",
-      ];
+const branch = (name: string, children: XmlElement[]): XmlElement[] =>
+  children.length === 0 ? [] : [{ name, children, text: "" }];
 
-const serverConfiguration = (server: MavenServer) => {
-  const lines = [
-    ...(server.configuration ?? []).flatMap((element) => xmlLines(element, "        ")),
-    ...httpHeaders(server.headers ?? []),
-  ];
+const headerProperty = (header: MavenHeader) =>
+  branch("property", [...leaf("name", header.name), ...leaf("value", header.value)]);
 
-  return lines.length === 0 ? [] : ["      <configuration>", ...lines, "      </configuration>"];
-};
+const mavenServer = (server: MavenServer) =>
+  branch("server", [
+    ...leaf("id", server.id),
+    ...leaf("username", server.username),
+    ...leaf("password", server.password),
+    ...branch("configuration", [
+      ...(server.configuration ?? []),
+      ...branch("httpHeaders", (server.headers ?? []).flatMap(headerProperty)),
+    ]),
+  ]);
 
-const mavenServer = (server: MavenServer) => [
-  "    <server>",
-  ...xmlElement("      ", "id", server.id),
-  ...xmlElement("      ", "username", server.username),
-  ...xmlElement("      ", "password", server.password),
-  ...serverConfiguration(server),
-  "    </server>",
-];
-
-const mavenMirror = (mirror: MavenRepository) => [
-  "    <mirror>",
-  ...xmlElement("      ", "id", mirror.id),
-  ...xmlElement("      ", "mirrorOf", mirror.mirrorOf),
-  ...xmlElement("      ", "url", mirror.url),
-  "    </mirror>",
-];
-
-const xmlList = (name: string, items: string[][]) =>
-  items.length === 0 ? [] : [`  <${name}>`, ...items.flat(), `  </${name}>`];
+const mavenMirror = (mirror: MavenRepository) =>
+  branch("mirror", [
+    ...leaf("id", mirror.id),
+    ...leaf("mirrorOf", mirror.mirrorOf),
+    ...leaf("url", mirror.url),
+  ]);
 
 const mavenSettings = (maven: DerivedTools["maven"]) =>
   [
@@ -107,9 +88,11 @@ const mavenSettings = (maven: DerivedTools["maven"]) =>
     `      <nonProxyHosts>${nonProxyHosts(GUEST_PROXY_HOST)}</nonProxyHosts>`,
     "    </proxy>",
     "  </proxies>",
-    ...xmlList("servers", maven.servers.map(mavenServer)),
-    ...xmlList("mirrors", maven.mirrors.map(mavenMirror)),
-    ...maven.passthrough.flatMap((element) => xmlLines(element, "  ")),
+    ...[
+      ...branch("servers", maven.servers.flatMap(mavenServer)),
+      ...branch("mirrors", maven.mirrors.flatMap(mavenMirror)),
+      ...maven.passthrough,
+    ].flatMap((element) => xmlLines(element, "  ")),
     "</settings>",
     "",
   ].join("\n");
@@ -286,7 +269,7 @@ const writeChanged = async (dir: string, tree: Tree) => {
       const path = join(dir, relative);
 
       if (!(await isCurrent(path, file.data, file.mode))) {
-        await writeFileAtomic(path, file.data, { mode: file.mode });
+        await writeLauncherFile(path, file.data, { mode: file.mode });
       }
     }),
   );

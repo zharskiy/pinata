@@ -1,3 +1,4 @@
+import { isFiniteNumber } from "../../../helpers/index.ts";
 import type { PromptTokens } from "../../../platform/pi-adapter/index.ts";
 import { cacheHitPercent, reportedCache, sessionCacheHit } from "../../../platform/shared/index.ts";
 import { type Breakdown, MESSAGE_KEYS, sumParts } from "./buckets.ts";
@@ -93,14 +94,14 @@ const cacheFigures = (
 ): CacheFigures | undefined => {
   const sessionHit = sessionCacheHit(session);
 
-  if (sessionHit === undefined || !Number.isFinite(sessionHit)) {
+  if (!isFiniteNumber(sessionHit)) {
     return undefined;
   }
 
   const lastTurn = lastRequest ? (cacheHitPercent(lastRequest) ?? 0) : undefined;
 
   return {
-    lastTurn: lastTurn !== undefined && Number.isFinite(lastTurn) ? lastTurn : undefined,
+    lastTurn: isFiniteNumber(lastTurn) ? lastTurn : undefined,
     lastMissed: lastRequest !== undefined && !reportedCache(lastRequest),
     session: sessionHit,
   };

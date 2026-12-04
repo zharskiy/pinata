@@ -1,9 +1,8 @@
-import { createHash } from "node:crypto";
-import { LauncherError } from "../shared/index.ts";
+import { LauncherError, sha256Hex } from "../shared/index.ts";
 import { confined } from "./container-body.ts";
 import { type EngineClient, EngineTimeout, segment } from "./engine-client.ts";
 import { relayName } from "./install.ts";
-import { LABELS } from "./labels.ts";
+import { LABELS, ownedLabels } from "./labels.ts";
 import type { NetworkOperations } from "./networks.ts";
 import { RELAY_PREAMBLE_VARIABLE, RELAY_SCRIPT } from "./relay-script.ts";
 import type { RelayRequest } from "./types.ts";
@@ -22,13 +21,10 @@ export const RELAY_LISTEN_PORT = 3128;
 const RELAY_PIDS_LIMIT = 1024;
 
 const relayInputsHash = (request: RelayRequest, subnet: string) =>
-  createHash("sha256")
-    .update(JSON.stringify([request.preamble, request.hostPort, subnet, RELAY_SCRIPT]))
-    .digest("hex");
+  sha256Hex(JSON.stringify([request.preamble, request.hostPort, subnet, RELAY_SCRIPT]));
 
 const relayLabels = (install: string, request: RelayRequest, subnet: string) => ({
-  [LABELS.managed]: "true",
-  [LABELS.install]: install,
+  ...ownedLabels(install),
   [LABELS.role]: "relay",
   [LABELS.relayInputs]: relayInputsHash(request, subnet),
 });
@@ -56,11 +52,7 @@ export const createRelayOperations = (
     });
   };
 
-  const inspectRelay = async () => {
-    const response = await client.call({ method: "GET", path: `/containers/${segment(name)}/json` }, [404]);
-
-    return response.status === 404 ? undefined : (JSON.parse(response.body.toString("utf8")) as RelayInspect);
-  };
+  const inspectRelay = () => client.inspect<RelayInspect>(`/containers/${segment(name)}/json`);
 
   const usable = (relay: RelayInspect | undefined, request: RelayRequest, subnet: string) =>
     relay !== undefined &&

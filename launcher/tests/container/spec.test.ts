@@ -1,7 +1,6 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, realpathSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   buildContainerSpec,
   forwardedEnv,
@@ -14,6 +13,7 @@ import { installIdOf, type MountSpec } from "../../engine/index.ts";
 import { isLauncherSetVariable, sha256Hex } from "../../shared/index.ts";
 import { createdBodyOf } from "../support/engine-body.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
+import { fileTempDir } from "../support/temp-dir.ts";
 
 const repoRoot = "/work/repo";
 
@@ -43,11 +43,7 @@ const specInput = (overrides: Partial<ContainerSpecInput> = {}): ContainerSpecIn
   ...overrides,
 });
 
-const scratch = realpathSync(mkdtempSync(join(tmpdir(), "pinata-spec-")));
-
-afterAll(() => {
-  rmSync(scratch, { recursive: true, force: true });
-});
+const scratch = realpathSync(fileTempDir("spec"));
 
 const mountAt = (mounts: MountSpec[], target: string) => mounts.find((mount) => mount.target === target);
 

@@ -1,16 +1,17 @@
-import { access, readFile } from "node:fs/promises";
+import { access } from "node:fs/promises";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { errorMessage, isProcessAlive, readTextOrUndefined } from "../../helpers/index.ts";
 import {
   type CommandRunner,
-  errorMessage,
   LauncherError,
   lastLine,
   stateLayout,
-  withDirectoryLock,
-  withDirectoryLockIfFree,
+  withFileLock,
+  withFileLockIfFree,
 } from "../shared/index.ts";
 import { vmSharesOf, vmSizeOfYaml } from "./colima-yaml.ts";
-import { createFileCacheGuard, processAlive, type Ticker, watchFileCache } from "./file-cache.ts";
+import { createFileCacheGuard, type Ticker, watchFileCache } from "./file-cache.ts";
 import {
   busyText,
   type Colima,
@@ -124,8 +125,6 @@ const assertPlanned = (shares: VmShare[]) => {
   }
 };
 
-const realPause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
-
 interface Restart {
   plan: VmShare[];
   mounts: VmShare[];
@@ -164,7 +163,7 @@ const changeText = (restart: Restart) => {
 };
 
 export const createVm = (options: ColimaVmOptions): Vm => {
-  const { home, runner, detect, pause = realPause } = options;
+  const { home, runner, detect, pause = sleep } = options;
   const profile = ENGINE_PROFILE;
   const colimaRun = (args: string[], extra: { input?: string; timeoutMs?: number } = {}) =>
     runner.run("colima", args, { env: { COLIMA_HOME: join(home, ".colima") }, ...extra });
@@ -198,14 +197,22 @@ export const createVm = (options: ColimaVmOptions): Vm => {
       return detect();
     }, Promise.resolve(undefined));
 
+  const awaitEngine = async (failure: string, hint: string, delaysMs?: number[]) => {
+    const detection = await detectAgain(delaysMs);
+
+    if (detection?.available !== true) {
+      throw new LauncherError(`${failure}: ${detection?.reason ?? "not detected"}`, hint);
+    }
+  };
+
   const withLock = <T>(action: () => Promise<T>) =>
-    withDirectoryLock(stateLayout(options.stateDir).vmLock, action, { timeoutMs: LOCK_TIMEOUT_MS });
+    withFileLock(stateLayout(options.stateDir).vmLock, action, { timeoutMs: LOCK_TIMEOUT_MS });
 
   const colima: Colima = {
     home,
     profile,
     run,
-    detectAgain,
+    awaitEngine,
     withLock,
   };
   const shares = createColimaShares(colima);
@@ -216,8 +223,8 @@ export const createVm = (options: ColimaVmOptions): Vm => {
     runner,
     diskPaths: vmDiskPaths(home, profile),
     shell: vmShell,
-    lockIfFree: (action) => withDirectoryLockIfFree(stateLayout(options.stateDir).vmLock, action),
-    alive: processAlive,
+    lockIfFree: (action) => withFileLockIfFree(stateLayout(options.stateDir).vmLock, action),
+    alive: (pid) => isProcessAlive(Number(pid)),
     now: options.now ?? Date.now,
   });
 
@@ -229,7 +236,7 @@ export const createVm = (options: ColimaVmOptions): Vm => {
       () => false,
     );
 
-  const readProfileYaml = () => readFile(profileYaml, "utf8").catch(() => undefined);
+  const readProfileYaml = () => readTextOrUndefined(profileYaml);
 
   const running = async (failure: string) => {
     const result = await colimaRun(["status", "--profile", profile]).catch((error: unknown) => {
@@ -248,14 +255,7 @@ export const createVm = (options: ColimaVmOptions): Vm => {
 
     await run(START_FAILURE, startArgs(profile, { shares, size: coldSize }), startHint(shares));
 
-    const detection = await detectAgain();
-
-    if (detection?.available !== true) {
-      throw new LauncherError(
-        `the sandbox VM started but its engine is unreachable: ${detection?.reason ?? "not detected"}`,
-        startHint(shares),
-      );
-    }
+    await awaitEngine("the sandbox VM started but its engine is unreachable", startHint(shares));
   };
 
   const ensureUp = (report: VmReport, shares: VmShare[], target: VmTarget) =>
@@ -344,14 +344,7 @@ export const createVm = (options: ColimaVmOptions): Vm => {
   const waitForEngine = async (change: string, progress: VmApplyOptions["progress"], plan: VmShare[]) => {
     progress("waiting");
 
-    const detection = await detectAgain();
-
-    if (detection?.available !== true) {
-      throw new LauncherError(
-        `the sandbox VM did not come back after ${change}: ${detection?.reason ?? "not detected"}`,
-        startHint(plan),
-      );
-    }
+    await awaitEngine(`the sandbox VM did not come back after ${change}`, startHint(plan));
   };
 
   const create = async (desired: VmDesired, progress: VmApplyOptions["progress"]) => {

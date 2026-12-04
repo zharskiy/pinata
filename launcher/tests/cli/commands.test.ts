@@ -1,6 +1,7 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { readTextOrUndefined } from "../../../helpers/index.ts";
 import { run, runPinata } from "../../cli/index.ts";
 import { agentVolumeName, volumePlan } from "../../container/index.ts";
 import { installIdOf, LABELS } from "../../engine/index.ts";
@@ -16,7 +17,7 @@ import {
 import { FAKE_NETWORK } from "../support/fake-backend.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
 import { tempDir } from "../support/temp-dir.ts";
-import { createFakeBackend, createHarness, sweepNow, unreachable } from "./harness.ts";
+import { createFakeBackend, createHarness, fakeHarness, sweepNow } from "./harness.ts";
 
 const packageVersion = async () =>
   (JSON.parse(await readFile(join(launcherRoot(), "..", "package.json"), "utf8")) as { version: string })
@@ -24,8 +25,7 @@ const packageVersion = async () =>
 
 describe("pinata status", () => {
   it("reports runtime, proxy and image, and no container once the last session exited", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { harness } = await fakeHarness();
 
     await run([], harness.deps);
 
@@ -47,8 +47,7 @@ describe("pinata status", () => {
   });
 
   it("names the shared pi folder", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { harness } = await fakeHarness();
     const agent = agentVolumeName(installIdOf(harness.stateDir));
 
     await run([], harness.deps);
@@ -74,8 +73,7 @@ describe("pinata status", () => {
   });
 
   it("reports every launch container of this folder, and no relay", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
     const id = fake.addContainer({
       name: "pinata-repo",
       labels: {
@@ -255,8 +253,7 @@ describe("the sweep", () => {
   };
 
   it("removes the container of a repository no live launch uses, then the relay, network and proxy of the idle install", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
     const orphan = "b".repeat(64);
     const id = await orphanOf(fake, orphan);
 
@@ -272,8 +269,7 @@ describe("the sweep", () => {
   });
 
   it("keeps the proxy, relay and container of a repository whose session is still preparing", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
     const repo = sha256Hex(harness.repoRoot);
 
     await registerLaunch(harness.stateDir, {
@@ -293,9 +289,8 @@ describe("the sweep", () => {
   });
 
   it("forgets a repository whose root no longer exists, with its state, and keeps its volumes", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
-    const gone = await tempDir("gone-repo");
+    const { fake, harness } = await fakeHarness();
+    const gone = tempDir("gone-repo");
     const hash = sha256Hex(gone);
     const files = stateLayout(harness.stateDir).repo(hash);
 
@@ -306,14 +301,13 @@ describe("the sweep", () => {
     await rm(gone, { recursive: true, force: true });
 
     expect(await sweepNow(harness.deps)).toBe(0);
-    expect(await readFile(files.record, "utf8").catch(() => undefined)).toBeUndefined();
+    expect(await readTextOrUndefined(files.record)).toBeUndefined();
     expect(fake.volumes.has("pinata-agent-gone")).toBe(true);
     expect(harness.stdout()).toContain(`forgot ${gone}, which no longer exists\n`);
   });
 
   it("removes this install's idle sandbox images and what earlier versions left, and keeps the current image, images in use and foreign ones", async () => {
-    const fake = createFakeBackend({ localImages: { "foreign:1": "sha256:foreign" } });
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness({ fake: { localImages: { "foreign:1": "sha256:foreign" } } });
     const managed = { [LABELS.managed]: "true" };
     const own = { ...managed, [LABELS.install]: installIdOf(harness.stateDir) };
     const dangling = fake.plantImage([], own);
@@ -349,12 +343,10 @@ describe("the sweep", () => {
   });
 
   it("leaves the daily collection due when it ran without an engine, as under pinata stop of a stopped VM", async () => {
-    const harness = await createHarness({ backend: () => unreachable(createFakeBackend().backend) });
+    const harness = await createHarness();
 
     expect(await runPinata(["stop"], harness.deps)).toBe(0);
-    expect(
-      await readFile(stateLayout(harness.stateDir).gcRecord, "utf8").catch(() => undefined),
-    ).toBeUndefined();
+    expect(await readTextOrUndefined(stateLayout(harness.stateDir).gcRecord)).toBeUndefined();
   });
 
   it("removes what an interrupted image build left in the state dir, unless a build is running", async () => {
@@ -366,7 +358,7 @@ describe("the sweep", () => {
     await writeFile(`${leftover}.tar`, "partial");
 
     expect(await sweepNow(harness.deps)).toBe(0);
-    expect(await readFile(`${leftover}.tar`, "utf8").catch(() => undefined)).toBeUndefined();
+    expect(await readTextOrUndefined(`${leftover}.tar`)).toBeUndefined();
   });
 
   const tokenOf = async (stateDir: string) => {
@@ -380,18 +372,17 @@ describe("the sweep", () => {
   };
 
   it("runs the host side of the sweep when the VM is stopped", async () => {
-    const harness = await createHarness({ backend: () => unreachable(createFakeBackend().backend) });
+    const harness = await createHarness();
     const token = await tokenOf(harness.stateDir);
 
     expect(await sweepNow(harness.deps)).toBe(0);
     expect(harness.proxyStops()).toBe(1);
-    expect(await readFile(token, "utf8").catch(() => undefined)).toBeUndefined();
+    expect(await readTextOrUndefined(token)).toBeUndefined();
     expect(harness.stderr()).not.toContain("unreachable");
   });
 
   it("keeps the pi folder every folder's sandbox shares when the repository that made it is gone", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
     const agent = agentVolumeName(installIdOf(harness.stateDir));
 
     await run([], harness.deps);
@@ -403,8 +394,7 @@ describe("the sweep", () => {
   });
 
   it("keeps the volumes of a repository that still exists after its container is removed", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
 
     await run([], harness.deps);
 
@@ -416,8 +406,7 @@ describe("the sweep", () => {
   });
 
   it("removes no volume in the daily collection", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
 
     await fake.backend.ensureVolume("pinata-agent-other");
 

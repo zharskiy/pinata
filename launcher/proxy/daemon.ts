@@ -1,11 +1,16 @@
-import { mkdir, readFile, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { homedir } from "node:os";
 import { rootCertificates } from "node:tls";
 import { parseArgs } from "node:util";
 import {
-  createProcessRunner,
   errorMessage,
-  isJsonObject,
+  isPlainObject,
+  PRIVATE_DIR_MODE,
+  PRIVATE_FILE_MODE,
+  readTextOrUndefined,
+} from "../../helpers/index.ts";
+import {
+  createProcessRunner,
   LauncherError,
   parseJsonObject,
   processMark,
@@ -15,6 +20,7 @@ import {
 } from "../shared/index.ts";
 import { createAccessLog } from "./access-log.ts";
 import { helperProxyEnv, minimalEnv } from "./child-env.ts";
+import { LISTEN_HOST } from "./client.ts";
 import { createDialer } from "./dial.ts";
 import {
   DAEMON_FAILURE_TAG,
@@ -29,10 +35,6 @@ import { createProxyRuntime } from "./runtime.ts";
 import { createSecretResolver } from "./secrets/index.ts";
 import { startProxyServer } from "./server.ts";
 import { openLauncherCa } from "./tls-ca.ts";
-
-const LISTEN_HOST = "127.0.0.1";
-
-const PRIVATE_MODE = 0o600;
 
 const IDLE_CHECKS = 2;
 
@@ -59,7 +61,7 @@ const readInput = async (): Promise<DaemonInput> => {
   const parsed = parseJsonObject(text);
   const input = parsed?.input;
 
-  if (!isJsonObject(input) || typeof parsed?.inputHash !== "string") {
+  if (!isPlainObject(input) || typeof parsed?.inputHash !== "string") {
     throw new LauncherError("the proxy input on stdin is missing");
   }
 
@@ -67,7 +69,7 @@ const readInput = async (): Promise<DaemonInput> => {
 };
 
 const upstreamTrust = async (stateDir: string, extraCa: boolean) => {
-  const extra = extraCa ? await readFile(stateLayout(stateDir).extraPem, "utf8").catch(() => "") : "";
+  const extra = extraCa ? ((await readTextOrUndefined(stateLayout(stateDir).extraPem)) ?? "") : "";
 
   return extra.trim() === "" ? undefined : [...rootCertificates, extra];
 };
@@ -116,7 +118,7 @@ const run = async (args: DaemonArgs) => {
   });
   const record: ProxyRecord = { ...(await processMark()), port: server.port, inputHash };
 
-  await writeJsonFile(files.record, record, { mode: PRIVATE_MODE });
+  await writeJsonFile(files.record, record, { mode: PRIVATE_FILE_MODE });
 
   const removeRecord = async () => {
     const current = await readJsonObject(files.record);
@@ -164,7 +166,7 @@ const startProxyDaemon = async () => {
   const args = await Promise.resolve().then(parseDaemonArgs).catch(reportFailure);
   const files = stateLayout(args.stateDir).proxy;
 
-  await mkdir(files.directory, { recursive: true, mode: 0o700 });
+  await mkdir(files.directory, { recursive: true, mode: PRIVATE_DIR_MODE });
 
   await run(args).catch(reportFailure);
 };

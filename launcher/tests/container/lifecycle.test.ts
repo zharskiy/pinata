@@ -1,9 +1,8 @@
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { mkdirSync, realpathSync } from "node:fs";
 import { readdir, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   listLauncherContainers,
   ROOT_EXEC_ENV,
@@ -12,11 +11,13 @@ import {
 } from "../../container/lifecycle.ts";
 import { buildContainerSpec, type ContainerSpecInput } from "../../container/spec.ts";
 import { type ExecIo, type ExecSpec, roleOf } from "../../engine/index.ts";
+import { newLaunchId } from "../../launches/index.ts";
 import { GUEST_PATHS, LauncherError } from "../../shared/index.ts";
 import { createFakeBackend, FAKE_INSTALL } from "../support/fake-backend.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
+import { fileTempDir, tempDir } from "../support/temp-dir.ts";
 
-const WORK = realpathSync(mkdtempSync(join(tmpdir(), "pinata-lifecycle-work-")));
+const WORK = realpathSync(fileTempDir("lifecycle-work"));
 
 mkdirSync(join(WORK, "repo"));
 
@@ -29,23 +30,9 @@ const workspace = {
   isGitRepo: true,
 };
 
-const LOCK_STATE = mkdtempSync(join(tmpdir(), "pinata-lifecycle-lock-"));
-
-afterAll(() => {
-  rmSync(LOCK_STATE, { recursive: true, force: true });
-
-  rmSync(WORK, { recursive: true, force: true });
-});
+const LOCK_STATE = fileTempDir("lifecycle-lock");
 
 const READY_MARKER = GUEST_PATHS.ready;
-
-const launches = { count: 0 };
-
-const nextLaunchId = () => {
-  launches.count += 1;
-
-  return launches.count.toString(16).padStart(16, "0");
-};
 
 const specOf = (overrides: Partial<ContainerSpecInput> = {}) =>
   buildContainerSpec({
@@ -53,7 +40,7 @@ const specOf = (overrides: Partial<ContainerSpecInput> = {}) =>
     config: sandboxConfig(),
     image: { digest: "sha256:one", id: "sha256:image-one" },
     stateDir: LOCK_STATE,
-    launchId: nextLaunchId(),
+    launchId: newLaunchId(),
     workspaceRoot: workspace.repoRoot,
     proxy: {
       url: "http://pinata:t@pinata-proxy:3128",
@@ -404,8 +391,17 @@ describe("waiting for the entrypoint", () => {
     return readyExecsOf(fake)[0]?.command[2] ?? "";
   };
 
-  const runReadyScript = (script: string, marker: string, tries: number) => {
-    const local = script.replaceAll(READY_MARKER, marker).replace(/-lt \d+/, `-lt ${tries}`);
+  const runReadyScript = (
+    script: string,
+    marker: string,
+    tries: number,
+    status: string = GUEST_PATHS.forwardStatus,
+  ) => {
+    const local = script
+      .replace(new RegExp(`${READY_MARKER}|${GUEST_PATHS.forwardStatus}`, "g"), (guest) =>
+        guest === READY_MARKER ? marker : status,
+      )
+      .replace(/-lt \d+/, `-lt ${tries}`);
 
     return new Promise<number | null>((resolve) => {
       spawn("sh", ["-c", local]).on("close", resolve);
@@ -468,28 +464,24 @@ describe("waiting for the entrypoint", () => {
 
   it("reports the forwarder's failure once the home is ready, and passes on an empty forwarder status", async () => {
     const script = await readyScript();
-    const dir = mkdtempSync(join(tmpdir(), "pi-ready-forward-"));
+    const dir = tempDir("ready-forward");
     const marker = join(dir, "ready");
     const status = join(dir, "forward");
 
     await writeFile(marker, "");
 
-    const local = script.replaceAll(GUEST_PATHS.forwardStatus, status);
-
     await writeFile(status, "");
 
-    expect(await runReadyScript(local, marker, 600)).toBe(0);
+    expect(await runReadyScript(script, marker, 600, status)).toBe(0);
 
     await writeFile(status, "port 5432 on ::1: listen EADDRINUSE\n");
 
-    expect(await runReadyScript(local, marker, 600)).toBe(4);
-
-    rmSync(dir, { recursive: true, force: true });
+    expect(await runReadyScript(script, marker, 600, status)).toBe(4);
   });
 
   it("waits for the ready marker", async () => {
     const script = await readyScript();
-    const dir = mkdtempSync(join(tmpdir(), "pi-ready-wait-"));
+    const dir = tempDir("ready-wait");
     const marker = join(dir, "ready");
 
     expect(await runReadyScript(script, marker, 3)).toBe(3);
@@ -499,7 +491,5 @@ describe("waiting for the entrypoint", () => {
     await writeFile(marker, "");
 
     expect(await waiting).toBe(0);
-
-    rmSync(dir, { recursive: true, force: true });
   });
 });

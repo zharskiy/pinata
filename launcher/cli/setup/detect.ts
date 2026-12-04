@@ -1,4 +1,4 @@
-import { errorMessage } from "../../shared/index.ts";
+import { errorMessage, valueWithin } from "../../../helpers/index.ts";
 import { VM_TEXT, VM_TOOL } from "../../vm/index.ts";
 import type { Backend } from "../core/backend.ts";
 import { vmSessions } from "../core/busy.ts";
@@ -30,14 +30,12 @@ const BUDGET_MS = 3000;
 
 const GIB = 1024 ** 3;
 
-const withinBudget = <T>(pending: Promise<T>, budgetMs: number, fallback: T) => {
-  const timer = { handle: undefined as NodeJS.Timeout | undefined };
-  const late = new Promise<T>((resolve) => {
-    timer.handle = setTimeout(() => resolve(fallback), budgetMs);
-  });
-
-  return Promise.race([pending.catch(() => fallback), late]).finally(() => clearTimeout(timer.handle));
-};
+const withinBudget = <T>(pending: Promise<T>, budgetMs: number, fallback: T) =>
+  valueWithin(
+    pending.catch(() => fallback),
+    budgetMs,
+    fallback,
+  );
 
 const freeDiskOf = async (deps: DetectDeps) => {
   const stats = await deps.statfs(VM_TOOL.dataDir(deps.home)).catch(() => deps.statfs(deps.home));

@@ -4,7 +4,7 @@ import { pooled } from "../pool.ts";
 
 const later = <T>(value: T, ms: number) => pause(ms).then(() => value);
 
-async function* counted(count: number) {
+async function* countingTo(count: number) {
   yield* Array.from({ length: count }, (_, index) => index);
 }
 
@@ -31,7 +31,7 @@ describe("pooled", () => {
   });
 
   it("drains an async iterable", async () => {
-    expect(await pooled(counted(5), async (index) => index * 2, 2)).toEqual([0, 2, 4, 6, 8]);
+    expect(await pooled(countingTo(5), async (index) => index * 2, 2)).toEqual([0, 2, 4, 6, 8]);
   });
 
   it("stops pulling after a step rejects and rethrows once every running step settled", async () => {
@@ -55,7 +55,7 @@ describe("pooled", () => {
   });
 
   it("closes the iterator when a step rejects", async () => {
-    const source = counted(10);
+    const source = countingTo(10);
     const closed = vi.spyOn(source, "return");
 
     await expect(

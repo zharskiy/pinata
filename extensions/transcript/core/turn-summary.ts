@@ -1,5 +1,5 @@
+import { formatDuration, isFiniteNumber } from "../../../helpers/index.ts";
 import type { AssistantEnd } from "../../../platform/pi-adapter/index.ts";
-import { formatDuration, isFiniteNumber } from "../../../platform/shared/index.ts";
 
 export type TurnWork = { startedAt: number; tools: number };
 

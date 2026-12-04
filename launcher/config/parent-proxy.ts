@@ -1,3 +1,5 @@
+import { parsedUrl } from "../../helpers/index.ts";
+
 type Env = Record<string, string | undefined>;
 
 export type ParentProxyTarget =
@@ -46,11 +48,11 @@ export const parentProxyOf = (env: Env): ParentProxyTarget | undefined => {
     return undefined;
   }
 
-  if (!URL.canParse(text)) {
+  const url = parsedUrl(text);
+
+  if (url === undefined) {
     return { unsupported: "HTTPS_PROXY is not a URL" };
   }
-
-  const url = new URL(text);
 
   return url.protocol === "http:"
     ? httpTarget(url, env)

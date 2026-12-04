@@ -1,6 +1,7 @@
 import { createReadStream } from "node:fs";
 import { rm } from "node:fs/promises";
-import { type CommandRunner, errorMessage, LauncherError } from "../shared/index.ts";
+import { errorMessage } from "../../helpers/index.ts";
+import { type CommandRunner, LauncherError } from "../shared/index.ts";
 import { type EngineClient, segment } from "./engine-client.ts";
 import { repositoryOf, tagOf } from "./image-reference.ts";
 import { LABELS } from "./labels.ts";
@@ -87,11 +88,7 @@ const missingImage = (reference: string, after: "pull" | "build") =>
   new LauncherError(`image ${reference} is missing after ${after}`);
 
 export const createImageOperations = (client: EngineClient, runner: CommandRunner) => {
-  const inspect = async (reference: string) => {
-    const response = await client.call({ method: "GET", path: `/images/${segment(reference)}/json` }, [404]);
-
-    return response.status === 404 ? undefined : (JSON.parse(response.body.toString("utf8")) as EngineImage);
-  };
+  const inspect = (reference: string) => client.inspect<EngineImage>(`/images/${segment(reference)}/json`);
 
   const pull = (reference: string) =>
     client.progress({

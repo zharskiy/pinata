@@ -1,9 +1,8 @@
 import { execFile, spawn } from "node:child_process";
 import { X509Certificate } from "node:crypto";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { type AddressInfo, connect, type Socket } from "node:net";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer as createTlsServer, type Server as TlsServer } from "node:tls";
 import { promisify } from "node:util";
@@ -12,6 +11,7 @@ import { readSandboxTls } from "../../cli/commands/doctor-tls.ts";
 import { type Backend, runPinata } from "../../cli/index.ts";
 import type { ExecIo, ExecSpec } from "../../engine/index.ts";
 import type { FakeCall } from "../support/fake-runner.ts";
+import { fileTempDir } from "../support/temp-dir.ts";
 import { createFakeBackend, createHarness, doctorCheck, isTlsProbeScript, unreachable } from "./harness.ts";
 
 interface Issued {
@@ -147,7 +147,7 @@ const listen = async (server: Server | TlsServer) => {
 };
 
 beforeAll(async () => {
-  state.dir = await mkdtemp(join(tmpdir(), "pinata-doctor-tls-"));
+  state.dir = fileTempDir("doctor-tls");
 
   const root = await selfSigned("root", "/O=Inspecting Proxy Inc./CN=Inspecting Proxy Root CA");
   const intermediate = await signed(
@@ -174,8 +174,6 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await Promise.all(closers.splice(0).map((close) => close()));
-
-  await rm(state.dir, { recursive: true, force: true });
 });
 
 const cleanups: Array<() => Promise<void>> = [];
@@ -258,13 +256,11 @@ const containerNode = (env: Record<string, string>) => (spec: ExecSpec, io: Exec
     io.stdin?.pipe(child.stdin);
   });
 
-const KEYCHAINS = (home: string) => [
-  "/Library/Keychains/System.keychain",
-  join(home, "Library", "Keychains", "login.keychain-db"),
-];
+const KEYCHAINS = ["/Library/Keychains/System.keychain", "login.keychain"];
 
 interface InspectedOptions {
   keychain?: { system?: string; login?: string };
+  lockedLogin?: boolean;
   extras?: boolean;
   answer?: "tunnel" | "502";
 }
@@ -273,7 +269,6 @@ const doctorThroughInspection = async (options: InspectedOptions = {}) => {
   const proxy = await parentProxy(options.answer);
   const asked: FakeCall[] = [];
   const harness = await createHarness({
-    backend: () => unreachable(createFakeBackend().backend),
     env: { HTTPS_PROXY: proxy.url },
     respond: (call) => {
       if (isTlsProbeScript(call)) {
@@ -285,8 +280,13 @@ const doctorThroughInspection = async (options: InspectedOptions = {}) => {
       if (call.file === "security") {
         asked.push(call);
 
-        const [system, login] = KEYCHAINS(harness.deps.home);
+        const [system, login] = KEYCHAINS;
         const keychain = call.args.at(-1);
+
+        if (keychain === login && options.lockedLogin === true) {
+          return { code: 51, stdout: "" };
+        }
+
         const text =
           keychain === system ? options.keychain?.system : keychain === login ? options.keychain?.login : "";
 
@@ -310,14 +310,13 @@ const fingerprintOf = (pem: string) => new X509Certificate(pem).fingerprint256;
 
 const doctorWithProbe = async (chain: string[], verdict: string, system = "") => {
   const harness = await createHarness({
-    backend: () => unreachable(createFakeBackend().backend),
     respond: (call) => {
       if (isTlsProbeScript(call)) {
         return { stdout: `${JSON.stringify({ chain, verdicts: [verdict], extraCaEnv: null })}\n` };
       }
 
       return call.file === "security"
-        ? { stdout: call.args.at(-1) === KEYCHAINS("")[0] ? system : "" }
+        ? { stdout: call.args.at(-1) === KEYCHAINS[0] ? system : "" }
         : undefined;
     },
   });
@@ -335,7 +334,6 @@ describe("pinata doctor tls inspection", () => {
   it("passes when pi.dev's chain verifies against Node's built-in roots, asking the probe directly without a parent proxy", async () => {
     const asked: FakeCall[] = [];
     const harness = await createHarness({
-      backend: () => unreachable(createFakeBackend().backend),
       respond: (call) => {
         if (isTlsProbeScript(call)) {
           asked.push(call);
@@ -388,7 +386,7 @@ describe("pinata doctor tls inspection", () => {
       hint: `add { "sha256": "${fingerprint}" } to tls.extraCa in ${harness.userConfigFile}\nif it is not in a macOS keychain, export it to PEM and add { "file": "<path to the PEM>" } instead`,
     });
     expect(asked.filter((call) => call.file === "security").map((call) => call.args)).toEqual(
-      KEYCHAINS(harness.deps.home).map((keychain) => ["find-certificate", "-a", "-p", keychain]),
+      KEYCHAINS.map((keychain) => ["find-certificate", "-a", "-p", keychain]),
     );
     expect(code).toBe(1);
   });
@@ -415,6 +413,22 @@ describe("pinata doctor tls inspection", () => {
       hint: `ask your IT for the root CA certificate of "Inspecting Proxy Root CA" as PEM and add { "file": "<path to the PEM>" } to tls.extraCa in ${harness.userConfigFile}`,
     });
     expect(found?.detail).not.toContain("sha256");
+  });
+
+  it("says a keychain could not be read instead of calling the root missing", async () => {
+    const { found, harness } = await doctorThroughInspection({
+      keychain: { system: chainOf().stranger },
+      lockedLogin: true,
+    });
+
+    expect(found).toMatchObject({
+      status: "fail",
+      detail: 'TLS to pi.dev is signed by "Inspecting Proxy Root CA", which the sandbox does not trust',
+      reasons: [
+        "the root CA above it (issuer O=Inspecting Proxy Inc., CN=Inspecting Proxy Root CA) is in no keychain pinata could read: security find-certificate could not read login.keychain",
+      ],
+      hint: `unlock login.keychain and run pinata doctor again, or ask your IT for the root CA certificate of "Inspecting Proxy Root CA" as PEM and add { "file": "<path to the PEM>" } to tls.extraCa in ${harness.userConfigFile}`,
+    });
   });
 
   it("asks IT for the PEM when the chain carries its own root but no keychain holds it", async () => {

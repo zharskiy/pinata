@@ -158,7 +158,7 @@ const serverOf = (element: XmlElement): MavenServer[] => {
 
 const XML_ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
 
-export const escapeXml = (text: string) =>
+const escapeXml = (text: string) =>
   text.replace(/[&<>"]/g, (character) => XML_ESCAPES[character] ?? character);
 
 export const xmlLines = (element: XmlElement, indent: string): string[] =>

@@ -1,8 +1,9 @@
-import { type Dirent, readdirSync, statSync } from "node:fs";
+import { type Dirent, readdirSync } from "node:fs";
 import { statfs } from "node:fs/promises";
 import { join } from "node:path";
+import { errorMessage, isDirectorySync, isPlainObject, signalExitCode } from "../../../helpers/index.ts";
 import { getPath, validateConfigFile } from "../../config/index.ts";
-import { errorMessage, isJsonObject, LauncherError, launcherRoot, tildeForm } from "../../shared/index.ts";
+import { LauncherError, launcherRoot, tildeForm } from "../../shared/index.ts";
 import type { VmApplied } from "../../vm/index.ts";
 import { hostBinds } from "../../workspace/index.ts";
 import type { Backend } from "../core/backend.ts";
@@ -36,8 +37,6 @@ export const YES_FLAG = "--yes";
 
 const SETUP_HINT =
   "pass --yes to keep the current settings and apply them; PINATA_ROOT names the folder that holds your projects";
-
-const SIGNAL_EXITS = { SIGTERM: 143, SIGHUP: 129 } as const;
 
 interface SetupContext {
   backend: Backend;
@@ -74,7 +73,7 @@ const bindEntriesOf = (read: DocumentRead) => {
 
   return (Array.isArray(binds) ? binds : []).filter(
     (entry): entry is { source: string; target: string } =>
-      isJsonObject(entry) && typeof entry.source === "string" && typeof entry.target === "string",
+      isPlainObject(entry) && typeof entry.source === "string" && typeof entry.target === "string",
   );
 };
 
@@ -129,9 +128,7 @@ const effectsFor = (deps: CliDeps, context: SetupContext): ApplyEffects => ({
 });
 
 const isFolderEntry = (dir: string, entry: Dirent) =>
-  entry.isDirectory() ||
-  (entry.isSymbolicLink() &&
-    statSync(join(dir, entry.name), { throwIfNoEntry: false })?.isDirectory() === true);
+  entry.isDirectory() || (entry.isSymbolicLink() && isDirectorySync(join(dir, entry.name)));
 
 const folderNames = (dir: string) =>
   readdirSync(dir, { withFileTypes: true })
@@ -232,7 +229,7 @@ const signalExit = () => {
     state.resolve = resolve;
   });
 
-  return { exited, onSignal: (signal: keyof typeof SIGNAL_EXITS) => state.resolve?.(SIGNAL_EXITS[signal]) };
+  return { exited, onSignal: (signal: NodeJS.Signals) => state.resolve?.(signalExitCode(signal)) };
 };
 
 const ask = (deps: CliDeps, ui: Ui) => {

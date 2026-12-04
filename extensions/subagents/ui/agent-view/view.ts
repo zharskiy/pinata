@@ -1,3 +1,4 @@
+import { errorMessage } from "../../../../helpers/index.ts";
 import {
   type ClipboardUi,
   type KeyPress,
@@ -7,7 +8,7 @@ import {
   type ThemeToken,
   type ViewComponent,
 } from "../../../../platform/pi-adapter/index.ts";
-import { DOT, errorText, type HandoffLimit, workingContextText } from "../../../../platform/shared/index.ts";
+import { DOT, type HandoffLimit, workingContextText } from "../../../../platform/shared/index.ts";
 import {
   countLine,
   handoffNotice,
@@ -306,7 +307,7 @@ export const createAgentView = (deps: ViewDeps, api: OverlayApi): ViewComponent 
     api.requestRender();
   };
 
-  const fail = (error: unknown) => show(`Stop failed: ${errorText(error)}`, "warning");
+  const fail = (error: unknown) => show(`Stop failed: ${errorMessage(error)}`, "warning");
 
   const copyRequest = () => {
     if (!hasRequest()) {
@@ -315,7 +316,7 @@ export const createAgentView = (deps: ViewDeps, api: OverlayApi): ViewComponent 
 
     void deps.clipboard.copyText(requestText(payload())).then(
       () => show("Copied the request", "success"),
-      (error) => show(`Copy failed: ${errorText(error)}`, "warning"),
+      (error) => show(`Copy failed: ${errorMessage(error)}`, "warning"),
     );
   };
 

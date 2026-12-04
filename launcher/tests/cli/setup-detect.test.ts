@@ -17,7 +17,7 @@ const running: VmInspect = {
 };
 
 const depsOf = async (overrides: Partial<DetectDeps> = {}): Promise<DetectDeps> => {
-  const home = await realpath(await tempDir("detect-home"));
+  const home = await realpath(tempDir("detect-home"));
 
   await mkdir(join(home, "Projects", "app", ".git"), { recursive: true });
 

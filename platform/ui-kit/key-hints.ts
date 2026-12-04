@@ -1,5 +1,6 @@
-import { PAD, type ThemeLike } from "../pi-adapter/index.ts";
-import { DOT, ELLIPSIS, noun, padded } from "../shared/index.ts";
+import { noun } from "../../helpers/index.ts";
+import { fullRule, PAD, type ThemeLike } from "../pi-adapter/index.ts";
+import { DOT, ELLIPSIS, padded } from "../shared/index.ts";
 import type { Styled } from "./row.ts";
 
 export const EXPAND_BINDING = "app.tools.expand";
@@ -90,8 +91,6 @@ const hintLines = (theme: ThemeLike, hints: readonly KeyHint[], width: number) =
   return groups.map((pairs) => `${PAD}${theme.truncate(keyHints(pairs, theme), room)}`);
 };
 
-export const rule = (theme: ThemeLike, width: number) => theme.fg("accent", "─".repeat(Math.max(1, width)));
-
 export const hintRow = (theme: ThemeLike, hints: readonly KeyHint[], width: number) =>
   `${PAD}${theme.truncate(keyHints(hints, theme), Math.max(1, width - PAD.length))}`;
 
@@ -102,11 +101,11 @@ export const framed = (
   hints: readonly KeyHint[],
   { oneRow = false }: { oneRow?: boolean } = {},
 ) => [
-  rule(theme, width),
+  fullRule(theme, width, "accent"),
   ...lines,
   "",
   ...(oneRow ? [hintRow(theme, hints, width)] : hintLines(theme, hints, width)),
-  rule(theme, width),
+  fullRule(theme, width, "accent"),
 ];
 
 export const titledFrame = (

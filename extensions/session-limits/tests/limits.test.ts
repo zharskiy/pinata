@@ -24,13 +24,7 @@ usePrivateTmpdir();
 
 const temp = useTempDirs();
 
-const tempRoot = () => {
-  const root = temp.make("pi-session-limits-");
-
-  temp.track(dirname(pathFor(basename(root), { main: true })));
-
-  return root;
-};
+const tempRoot = () => temp.make("pi-session-limits-");
 
 const LIMITS = DEFAULT_LIMITS;
 

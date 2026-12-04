@@ -1,6 +1,11 @@
-import { lstatSync, mkdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { lstatSync, mkdirSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
+import {
+  isPlainObject,
+  parseJsonOrUndefined,
+  readTextOrUndefined,
+  writeFileAtomicSync,
+} from "../../helpers/index.ts";
 import {
   folderMarkerOf,
   readFolderMarkers,
@@ -8,7 +13,6 @@ import {
   type Side,
   writeFolderMarker,
 } from "./folder-markers.ts";
-import { isPlainObject, parsed } from "./guards.ts";
 import { pathKey } from "./path-key.ts";
 import { pooled } from "./pool.ts";
 import { entriesIn } from "./real-dirs.ts";
@@ -35,7 +39,6 @@ type Marker = { id: string; pid: number; file?: unknown; parentSession?: unknown
 export const liveDir = (agentDir: string) => join(agentDir, NAMESPACE, "live");
 
 const writeMarker = (path: string, info: Current) => {
-  const temp = `${path}.tmp`;
   const marker = {
     id: info.id,
     pid: process.pid,
@@ -50,13 +53,10 @@ const writeMarker = (path: string, info: Current) => {
       return false;
     }
 
-    writeFileSync(temp, JSON.stringify(marker));
-    renameSync(temp, path);
+    writeFileAtomicSync(path, JSON.stringify(marker));
 
     return true;
   } catch {
-    removeMarker(temp);
-
     return false;
   }
 };
@@ -118,19 +118,9 @@ export const releaseMarkers = (owner: Owner) => {
   owner.markers = [];
 };
 
-export const pidAlive = (pid: number) => {
-  try {
-    process.kill(pid, 0);
-
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
-  }
-};
-
 const readMarker = async (path: string) => ({
   path,
-  data: parsed(await readFile(path, "utf8").catch(() => "")),
+  data: parseJsonOrUndefined((await readTextOrUndefined(path)) ?? ""),
 });
 
 const paths = (owner: { file?: unknown; parentSession?: unknown }) =>

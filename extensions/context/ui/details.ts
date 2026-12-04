@@ -1,5 +1,6 @@
+import { counted } from "../../../helpers/index.ts";
 import type { ThemeLike } from "../../../platform/pi-adapter/index.ts";
-import { counted, DOT, formatTokens } from "../../../platform/shared/index.ts";
+import { DOT, formatTokens } from "../../../platform/shared/index.ts";
 import { MARKS, TITLE_COLUMN } from "../../../platform/ui-kit/index.ts";
 import { type Breakdown, type MessageKey, type Part, sumParts } from "../core/buckets.ts";
 

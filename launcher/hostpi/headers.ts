@@ -1,5 +1,6 @@
+import { isPlainObject } from "../../helpers/index.ts";
 import { SECRET_MARKER, type SecretRef } from "../config/index.ts";
-import { isAuthLikeHeader, isJsonObject, isSecretShapedValue } from "../shared/index.ts";
+import { isAuthLikeHeader, isSecretShapedValue } from "../shared/index.ts";
 import type { Endpoint } from "./endpoints.ts";
 import { jsonPointer } from "./json.ts";
 import { type DeriveContext, mergeSections, placeholderOf, rulesFor, type Section } from "./rules.ts";
@@ -195,7 +196,7 @@ export const deriveHeaders = (
   target: HeaderTarget,
   headers: unknown,
 ): Section<JsonObject | undefined> => {
-  if (!isJsonObject(headers)) {
+  if (!isPlainObject(headers)) {
     return { value: undefined, rules: [], notices: [] };
   }
 

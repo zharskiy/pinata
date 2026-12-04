@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { isPlainObject, parsed } from "./guards.ts";
+import { hasErrorCode, isPlainObject, parseJsonOrUndefined } from "../../helpers/index.ts";
 
 export const NAMESPACE = "pi-prune";
 
@@ -18,7 +18,7 @@ export const validDays = (value: unknown): value is number =>
 const textOf = (path: string) =>
   readFile(path, "utf8").then(
     (text) => ({ text }),
-    (error: NodeJS.ErrnoException) => ({ missing: error.code === "ENOENT" }),
+    (error: unknown) => ({ missing: hasErrorCode(error, "ENOENT") }),
   );
 
 export const readDays = async (agentDir: string): Promise<number | undefined> => {
@@ -28,7 +28,7 @@ export const readDays = async (agentDir: string): Promise<number | undefined> =>
     return read.missing ? DEFAULT_DAYS : undefined;
   }
 
-  const settings = parsed(read.text);
+  const settings = parseJsonOrUndefined(read.text);
 
   if (!isPlainObject(settings)) {
     return undefined;

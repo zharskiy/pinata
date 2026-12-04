@@ -1,22 +1,20 @@
-import { lstat, mkdir, readFile, readlink, realpath, stat } from "node:fs/promises";
+import { lstat, mkdir, readlink, realpath, stat } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { configProblem, withoutPath } from "../../config/index.ts";
 import {
   errorMessage,
-  isJsonObject,
-  type JsonObject,
-  LauncherError,
-  writeFileAtomic,
-} from "../../shared/index.ts";
+  isDirectory,
+  isPlainObject,
+  PRIVATE_DIR_MODE,
+  PRIVATE_FILE_MODE,
+  readTextIfExists,
+} from "../../../helpers/index.ts";
+import { configProblem, withoutPath } from "../../config/index.ts";
+import { type JsonObject, LauncherError, writeLauncherFile } from "../../shared/index.ts";
 import type { VmSpec } from "../../vm/index.ts";
 import type { Change, ConfigDocument, DocumentRead, Section } from "./types.ts";
 
 const DEFAULT_INDENT = "  ";
-
-const CONFIG_MODE = 0o600;
-
-const CONFIG_DIR_MODE = 0o700;
 
 const PERMISSION_BITS = 0o777;
 
@@ -97,7 +95,7 @@ export const readDocument = (file: string, text: string | undefined): DocumentRe
     return { ok: false, kind: "json", message: result.message };
   }
 
-  if (!isJsonObject(result.value)) {
+  if (!isPlainObject(result.value)) {
     return { ok: false, kind: "json", message: "the file holds JSON, but not an object" };
   }
 
@@ -131,7 +129,7 @@ export const isReindented = (document: ConfigDocument) =>
 const joined = (prefix: string, key: string) => (prefix === "" ? key : `${prefix}.${key}`);
 
 const changesAt = (before: unknown, after: unknown, key: string): Change[] => {
-  if (isJsonObject(before) && isJsonObject(after)) {
+  if (isPlainObject(before) && isPlainObject(after)) {
     return diffBetween(before, after, key);
   }
 
@@ -140,11 +138,11 @@ const changesAt = (before: unknown, after: unknown, key: string): Change[] => {
   }
 
   if (before === undefined) {
-    return isJsonObject(after) ? diffBetween({}, after, key) : [{ key, kind: "add", after }];
+    return isPlainObject(after) ? diffBetween({}, after, key) : [{ key, kind: "add", after }];
   }
 
   if (after === undefined) {
-    return isJsonObject(before) ? diffBetween(before, {}, key) : [{ key, kind: "remove", before }];
+    return isPlainObject(before) ? diffBetween(before, {}, key) : [{ key, kind: "remove", before }];
   }
 
   return [{ key, kind: "change", before, after }];
@@ -167,10 +165,8 @@ export const diffOf = (before: JsonObject, after: JsonObject) => diffBetween(bef
 const modeOf = async (file: string) => {
   const info = await stat(file).catch(() => undefined);
 
-  return info === undefined ? CONFIG_MODE : info.mode & PERMISSION_BITS;
+  return info === undefined ? PRIVATE_FILE_MODE : info.mode & PERMISSION_BITS;
 };
-
-const isFolder = async (path: string) => (await stat(path).catch(() => undefined))?.isDirectory() === true;
 
 const targetOf = async (file: string) => {
   const real = await realpath(file).catch(() => undefined);
@@ -187,7 +183,7 @@ const targetOf = async (file: string) => {
 
   const target = resolve(dirname(file), await readlink(file));
 
-  if (!(await isFolder(dirname(target)))) {
+  if (!(await isDirectory(dirname(target)))) {
     throw new LauncherError(
       `could not save ${file}: it is a link to ${target}, whose folder does not exist`,
       "create that folder, or replace the link with a file",
@@ -199,20 +195,8 @@ const targetOf = async (file: string) => {
 
 const reasonOf = (error: unknown) => errorMessage(error).replace(LEADING_PATH, "").replace(PATH_SUFFIX, "");
 
-const currentText = async (file: string) => {
-  try {
-    return await readFile(file, "utf8");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return undefined;
-    }
-
-    throw error;
-  }
-};
-
 export const readConfigText = (file: string) =>
-  currentText(file).catch((error: unknown) => {
+  readTextIfExists(file).catch((error: unknown) => {
     throw new LauncherError(`could not read ${file}: ${reasonOf(error)}`);
   });
 
@@ -227,7 +211,7 @@ const saveError = (file: string, error: unknown) => {
 };
 
 export const writeDocument = async (document: ConfigDocument, text: string) => {
-  const current = await currentText(document.file).catch((error: unknown) => {
+  const current = await readTextIfExists(document.file).catch((error: unknown) => {
     throw new LauncherError(`could not save ${document.file}: could not read it: ${reasonOf(error)}`);
   });
 
@@ -242,9 +226,9 @@ export const writeDocument = async (document: ConfigDocument, text: string) => {
   const mode = await modeOf(target);
 
   try {
-    await mkdir(dirname(target), { recursive: true, mode: CONFIG_DIR_MODE });
+    await mkdir(dirname(target), { recursive: true, mode: PRIVATE_DIR_MODE });
 
-    await writeFileAtomic(target, text, { mode });
+    await writeLauncherFile(target, text, { mode });
   } catch (error) {
     throw saveError(document.file, error);
   }

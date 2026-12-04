@@ -1,5 +1,6 @@
+import { errorMessage } from "../../helpers/index.ts";
 import { parentProxyOf } from "../config/index.ts";
-import { errorMessage, LauncherError } from "../shared/index.ts";
+import { LauncherError } from "../shared/index.ts";
 
 interface BuildProxy {
   args: Record<string, string>;

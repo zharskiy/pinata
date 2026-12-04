@@ -1,5 +1,5 @@
-import { readFile } from "node:fs/promises";
-import { errorMessage, LauncherError, lastLine, type RunResult, sha256Hex } from "../shared/index.ts";
+import { errorMessage, inSequence, readTextOrUndefined } from "../../helpers/index.ts";
+import { LauncherError, lastLine, type RunResult, sha256Hex } from "../shared/index.ts";
 import { type Colima, deferredWhileBusy, logHint } from "./profile.ts";
 import type { VmShareOptions } from "./types.ts";
 
@@ -68,26 +68,19 @@ export const createColimaTrust = (colima: Colima, shell: VmShell) => {
   const restartEngine = () =>
     step(["systemctl", "restart", ...ENGINE_SERVICES], { timeoutMs: RESTART_TIMEOUT_MS });
 
-  const awaitEngine = async () => {
-    const detection = await colima.detectAgain(ENGINE_RESTART_DELAYS_MS);
-
-    if (detection?.available !== true) {
-      throw new LauncherError(
-        `the sandbox VM engine did not come back after installing the tls.extraCa certificates: ${detection?.reason ?? "not detected"}`,
-        `run colima ssh --profile ${colima.profile} -- sudo systemctl restart docker`,
-      );
-    }
-  };
+  const awaitEngine = () =>
+    colima.awaitEngine(
+      "the sandbox VM engine did not come back after installing the tls.extraCa certificates",
+      `run colima ssh --profile ${colima.profile} -- sudo systemctl restart docker`,
+      ENGINE_RESTART_DELAYS_MS,
+    );
 
   const install = async (certificates: string[], hash: string) => {
     await step(["rm", "-rf", "--", MARKER, CERT_DIR]);
 
     await step(["mkdir", "-p", "--", CERT_DIR, MARKER_DIR]);
 
-    await certificates.reduce(
-      (previous, pem, index) => previous.then(() => step(["tee", "--", certPath(index)], { input: pem })),
-      Promise.resolve(),
-    );
+    await inSequence(certificates, (pem, index) => step(["tee", "--", certPath(index)], { input: pem }));
 
     await step(["update-ca-certificates", "--fresh"]);
 
@@ -143,7 +136,7 @@ export const createColimaTrust = (colima: Colima, shell: VmShell) => {
   };
 
   const ensureTrust = async (pemPath: string, options: VmShareOptions) => {
-    const certificates = certificatesIn(await readFile(pemPath, "utf8").catch(() => ""));
+    const certificates = certificatesIn((await readTextOrUndefined(pemPath)) ?? "");
     const hash = certificates.length === 0 ? "" : sha256Hex(certificates.join(""));
 
     if ((await takeMarker()) === hash) {

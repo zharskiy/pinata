@@ -3,24 +3,25 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { testedPiVersion } from "../../cli/core/versions.ts";
 import { run, runPinata } from "../../cli/index.ts";
-import { createFakeBackend, createHarness, isPiSession } from "./harness.ts";
+import { fakeHarness, isPiSession } from "./harness.ts";
 
 type Edit = (write: (name: string, value: unknown) => Promise<void>) => Promise<void>;
 
 const setup = async () => {
   const session: { edit?: Edit } = {};
-  const fake = createFakeBackend({
-    exec: async (spec) => {
-      if (!isPiSession(spec)) {
-        return undefined;
-      }
+  const { fake, harness } = await fakeHarness({
+    fake: {
+      exec: async (spec) => {
+        if (!isPiSession(spec)) {
+          return undefined;
+        }
 
-      await session.edit?.((name, value) => fake.writeGuestFile(name, JSON.stringify(value)));
+        await session.edit?.((name, value) => fake.writeGuestFile(name, JSON.stringify(value)));
 
-      return 0;
+        return 0;
+      },
     },
   });
-  const harness = await createHarness({ backend: () => fake.backend });
   const host = async (name: string) =>
     JSON.parse(await readFile(join(harness.hostAgentDir, name), "utf8").catch(() => "null"));
   const launchWith = async (edit?: Edit) => {

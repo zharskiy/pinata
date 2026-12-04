@@ -5,8 +5,8 @@ import { pathsOf } from "../../cli/core/deps.ts";
 import { run } from "../../cli/index.ts";
 import { repoHash, writeRepoRecord } from "../../shared/index.ts";
 import {
-  createFakeBackend,
   createHarness,
+  fakeHarness,
   noHostPiLine,
   piArgsOf,
   piSessions,
@@ -160,6 +160,18 @@ describe("pi install and pi remove", () => {
     );
   });
 
+  it("gives the notice for a package source in the host sessions dir", async () => {
+    const harness = await createHarness({ backend: noBackend });
+    const ext = join(harness.hostAgentDir, "sessions", "--repo--", "ext");
+
+    await mkdir(ext, { recursive: true });
+
+    expect(await run(["install", ext], harness.deps)).toBe(0);
+    expect(harness.stderr()).toContain(
+      `pinata: ${ext} lies in the workspace root or a folder a sandbox has run in, which a sandbox can rewrite; pi on the host runs it as it is\n`,
+    );
+  });
+
   it("decides by the source path, not the folder pi was started in", async () => {
     const harness = await createHarness({ backend: noBackend });
     const ext = join(harness.deps.home, "tools", "ext");
@@ -201,8 +213,7 @@ describe("pi install and pi remove", () => {
   });
 
   it("passes a project install with -l straight through", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
 
     expect(await run(["install", "npm:local", "-l"], harness.deps)).toBe(0);
     expect(piSessions(fake).map(piArgsOf)).toEqual([["install", "npm:local", "-l"]]);
@@ -456,8 +467,7 @@ const hostPiJobs = (harness: Awaited<ReturnType<typeof createHarness>>) =>
   harness.calls.filter((entry) => entry.interactive);
 
 const launched = async (argv: string[]) => {
-  const fake = createFakeBackend();
-  const harness = await createHarness({ backend: () => fake.backend });
+  const { fake, harness } = await fakeHarness();
   const code = await run(argv, harness.deps);
 
   return {
@@ -571,8 +581,7 @@ describe("pi commands that start no session", () => {
   });
 
   it("lets a subcommand win over a version or help flag, as pi does", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
 
     expect(await run(["auth", "--version"], harness.deps)).toBe(0);
     expect(await run(["install", "--version"], harness.deps)).toBe(0);

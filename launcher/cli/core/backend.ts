@@ -1,4 +1,4 @@
-import { createEngine, type Engine, type EngineOptions } from "../../engine/index.ts";
+import { createEngine, type Engine, type EngineOptions, isSession, LABELS } from "../../engine/index.ts";
 import type { CommandRunner } from "../../shared/index.ts";
 import { createVm, type Vm, vmEngineOptions } from "../../vm/index.ts";
 
@@ -20,3 +20,11 @@ export const createBackend = (options: BackendOptions): Backend => {
 
   return { ...engine, vm: createVm({ home, stateDir, runner, detect: engine.detect }) };
 };
+
+export const reachableOrUndefined = async (backend: Backend | undefined) =>
+  backend !== undefined && (await backend.detect()).available ? backend : undefined;
+
+export const repoSessions = async (backend: Backend, repoHash: string) =>
+  (await backend.findContainers({ [LABELS.repoHash]: repoHash })).filter((container) =>
+    isSession(container.labels),
+  );

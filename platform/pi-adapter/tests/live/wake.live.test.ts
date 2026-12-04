@@ -31,7 +31,9 @@ describeLive("live wake", () => {
   });
 
   afterAll(() => {
-    rmSync(root, { recursive: true, force: true });
+    if (root !== "") {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it(

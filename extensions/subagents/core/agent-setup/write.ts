@@ -1,6 +1,5 @@
+import { errorMessage, isPlainObject } from "../../../../helpers/index.ts";
 import {
-  errorText,
-  isPlainObject,
   readText,
   type SettingsScope,
   settingsPath,
@@ -52,7 +51,7 @@ export const writeChanges = (
 
     return undefined;
   } catch (error) {
-    return `cannot save ${path}: ${errorText(error)}`;
+    return `cannot save ${path}: ${errorMessage(error)}`;
   }
 };
 

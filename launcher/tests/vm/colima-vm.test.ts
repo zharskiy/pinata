@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { run, runPinata } from "../../cli/index.ts";
 import { LABELS } from "../../engine/index.ts";
 import { registerLaunch } from "../../launches/index.ts";
-import { processMark, sha256Hex, stateLayout, withDirectoryLock } from "../../shared/index.ts";
+import { processMark, sha256Hex, stateLayout, withFileLock } from "../../shared/index.ts";
 import { createVm } from "../../vm/vm.ts";
 import { createHarness, sweepNow, writeColimaMounts, writeLimaMounts } from "../cli/harness.ts";
 import { createFakeBackend } from "../support/fake-backend.ts";
@@ -217,7 +217,7 @@ describe("a launch starts the stopped sandbox VM", () => {
 });
 
 const stoppedVm = async (detections: boolean[] = []) => {
-  const root = await realpath(await tempDir("vm"));
+  const root = await realpath(tempDir("vm"));
   const home = join(root, "home");
   const outside = join(root, "outside-share-repo");
   const state = { running: false, detections: [...detections] };
@@ -307,7 +307,7 @@ describe("the stopped sandbox VM", () => {
     const entered = new Promise<void>((resolve) => {
       gate.entered = resolve;
     });
-    const restart = withDirectoryLock(stateLayout(join(context.home, "state")).vmLock, async () => {
+    const restart = withFileLock(stateLayout(join(context.home, "state")).vmLock, async () => {
       gate.entered?.();
 
       await opened;

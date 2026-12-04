@@ -1,3 +1,4 @@
+import { inSequence } from "../../helpers/index.ts";
 import type { AgentRuntime, Host } from "../pi-adapter/index.ts";
 import type { Bus, Disable, EventMap, ExtensionPaths, Plugin, Services } from "../shared/index.ts";
 import { createBus } from "./bus.ts";
@@ -120,17 +121,13 @@ export const createExtensionManager = <E extends EventMap, S, C>(
   const disableAll = async () => {
     const pending = disables.splice(0).reverse();
 
-    await pending.reduce(
-      (chain, disable) =>
-        chain.then(async () => {
-          try {
-            await disable();
-          } catch (error) {
-            options.onError(error);
-          }
-        }),
-      Promise.resolve(),
-    );
+    await inSequence(pending, async (disable) => {
+      try {
+        await disable();
+      } catch (error) {
+        options.onError(error);
+      }
+    });
   };
 
   return {

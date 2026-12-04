@@ -1,11 +1,12 @@
-import { access, mkdir, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { run } from "../../cli/index.ts";
 import type { ExecSpec } from "../../engine/index.ts";
 import { newLaunchId, registerLaunch } from "../../launches/index.ts";
 import { processMark, sha256Hex, stateLayout } from "../../shared/index.ts";
-import { createFakeBackend, createHarness, isPiSession } from "./harness.ts";
+import { exists } from "../support/temp-dir.ts";
+import { createFakeBackend, createHarness, fakeHarness, isPiSession } from "./harness.ts";
 
 const COMMIT_A = "a".repeat(40);
 
@@ -15,12 +16,6 @@ const INSTALLING = "pinata: installing 1 extension in the shared pi folder; this
 
 const DEFERRED =
   "pinata: sandbox packages follow the host: git packages refresh at the next launch (another session is running)";
-
-const exists = (path: string) =>
-  access(path).then(
-    () => true,
-    () => false,
-  );
 
 const removals = (execs: { spec: ExecSpec }[]) =>
   execs.filter((exec) => exec.spec.command[2]?.includes("rm -rf --") === true);
@@ -32,39 +27,40 @@ const setup = async () => {
   const events: string[] = [];
   const installed = { now: false };
   const holder: { lock?: string; settings?: () => Promise<string | undefined> } = {};
-  const fake = createFakeBackend({
-    exec: async (spec, io) => {
-      if (isPiSession(spec)) {
-        events.push("pi");
+  const { fake, harness } = await fakeHarness({
+    fake: {
+      exec: async (spec, io) => {
+        if (isPiSession(spec)) {
+          events.push("pi");
 
-        return 0;
-      }
+          return 0;
+        }
 
-      if (isPiCommand(spec, "list")) {
-        events.push("list");
+        if (isPiCommand(spec, "list")) {
+          events.push("list");
 
-        io.stdout.write(
-          `User packages:\n  npm:tool\n${installed.now ? "    /pi/agent/npm/node_modules/tool\n" : ""}`,
-        );
+          io.stdout.write(
+            `User packages:\n  npm:tool\n${installed.now ? "    /pi/agent/npm/node_modules/tool\n" : ""}`,
+          );
 
-        return 0;
-      }
+          return 0;
+        }
 
-      if (isPiCommand(spec, "--help")) {
-        const locked = holder.lock !== undefined && (await exists(holder.lock));
-        const synced = (await holder.settings?.())?.includes("npm:tool") === true;
+        if (isPiCommand(spec, "--help")) {
+          const locked = holder.lock !== undefined && (await exists(holder.lock));
+          const synced = (await holder.settings?.())?.includes("npm:tool") === true;
 
-        events.push(`install locked=${locked} synced=${synced}`);
+          events.push(`install locked=${locked} synced=${synced}`);
 
-        installed.now = true;
+          installed.now = true;
 
-        return 0;
-      }
+          return 0;
+        }
 
-      return undefined;
+        return undefined;
+      },
     },
   });
-  const harness = await createHarness({ backend: () => fake.backend });
 
   holder.lock = stateLayout(harness.stateDir).agentLock;
 

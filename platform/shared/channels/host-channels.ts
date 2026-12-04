@@ -1,5 +1,5 @@
+import { isFiniteNumber, isPlainObject } from "../../../helpers/index.ts";
 import type { UsageTotals } from "../../pi-adapter/index.ts";
-import { isFiniteNumber, isPlainObject } from "../guards.ts";
 import type { ContextBudget } from "../handoff/handoff-limit.ts";
 
 export const BUSY_CHANNEL = "pi:busy";

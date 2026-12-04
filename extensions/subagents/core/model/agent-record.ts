@@ -13,38 +13,48 @@ export type AgentState = "queued" | "running" | "grace" | "done" | "failed" | "s
 
 export const isClosed = (state: AgentState) => state !== "queued" && state !== "running" && state !== "grace";
 
-const terminalFrom = (
-  registry: Pick<AgentRegistry, "get">,
-  record: AgentRecord,
-  seen: Set<string>,
-): AgentRecord => {
-  seen.add(record.id);
+export type ChainKey = "predecessorId" | "successorId";
 
-  const successor = record.successorId ? registry.get(record.successorId) : undefined;
+type ChainLookup = Pick<AgentRegistry, "get">;
 
-  return successor && !seen.has(successor.id) ? terminalFrom(registry, successor, seen) : record;
+const chainWalk = (registry: ChainLookup, record: AgentRecord, key: ChainKey): AgentRecord[] => {
+  const walked = [record];
+  const seen = new Set([record.id]);
+
+  const step = (current: AgentRecord) => {
+    const linkedId = current[key];
+    const linked = linkedId ? registry.get(linkedId) : undefined;
+
+    if (!linked || seen.has(linked.id)) {
+      return;
+    }
+
+    walked.push(linked);
+    seen.add(linked.id);
+
+    step(linked);
+  };
+
+  step(record);
+
+  return walked;
 };
 
-const linksTo = (
-  registry: Pick<AgentRegistry, "get">,
-  record: AgentRecord,
-  seen: Set<string>,
-): AgentRecord[] => {
-  seen.add(record.id);
+export const chainTerminal = (registry: ChainLookup, record: AgentRecord): AgentRecord =>
+  chainWalk(registry, record, "successorId").at(-1) ?? record;
 
-  const predecessor = record.predecessorId ? registry.get(record.predecessorId) : undefined;
-  const earlier = predecessor && !seen.has(predecessor.id) ? linksTo(registry, predecessor, seen) : [];
+export const chainStart = (registry: ChainLookup, record: AgentRecord): AgentRecord =>
+  chainWalk(registry, record, "predecessorId").at(-1) ?? record;
 
-  earlier.push(record);
+export const chainLinks = (registry: ChainLookup, record: AgentRecord): AgentRecord[] =>
+  chainWalk(registry, record, "predecessorId").reverse();
 
-  return earlier;
+export const callerLink = (registry: ChainLookup, record: AgentRecord): AgentRecord | undefined => {
+  const callerId = chainStart(registry, record).callerId;
+  const caller = callerId === MAIN_CALLER ? undefined : registry.get(callerId);
+
+  return caller && chainTerminal(registry, caller);
 };
-
-export const chainTerminal = (registry: Pick<AgentRegistry, "get">, record: AgentRecord): AgentRecord =>
-  terminalFrom(registry, record, new Set());
-
-export const chainLinks = (registry: Pick<AgentRegistry, "get">, record: AgentRecord): AgentRecord[] =>
-  linksTo(registry, record, new Set());
 
 export type WorktreeCleanup = RunCleanup;
 

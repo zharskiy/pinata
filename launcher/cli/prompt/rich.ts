@@ -1,3 +1,4 @@
+import { formatDuration } from "../../../helpers/index.ts";
 import { completePath } from "./complete.ts";
 import { createFrame, type FrameView } from "./frame.ts";
 import { isCtrl, listenKeys } from "./keys.ts";
@@ -5,7 +6,6 @@ import { editLine, type LineState, lineOf } from "./line-editor.ts";
 import { DIGITS, initialIndex, numberProblem, warningFor } from "./rules.ts";
 import {
   asciiOf,
-  elapsedOf,
   type Glyphs,
   glyphsOf,
   type Paint,
@@ -745,7 +745,7 @@ const taskView = (context: Context, spec: TaskSpec<unknown>) => (): TaskView => 
   const view = (width: number): FrameView => {
     const rail = paint("dim", glyphs.rail);
     const spinner = paint("cyan", glyphs.spinner[state.tick % glyphs.spinner.length] ?? "");
-    const elapsed = paint("dim", elapsedOf(ui.timers.now() - started));
+    const elapsed = paint("dim", formatDuration(ui.timers.now() - started));
     const status = [spinner, ...(state.text === "" ? [] : [fold(state.text)]), elapsed].join(" ");
     const head = spec.title === "" ? [] : [`${paint("cyan", glyphs.active)}  ${fold(spec.title)}`];
     const stops = spec.interruptWarning === "" ? [] : [paint("dim", "ctrl-c stops waiting")];

@@ -1,11 +1,10 @@
 import { type ChildProcess, type SpawnOptions, spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { endLaunch, newLaunchId, registerLaunch, withLaunchLock } from "../../launches/index.ts";
 import { watchIdle } from "../../proxy/idle.ts";
 import {
@@ -19,6 +18,7 @@ import {
 } from "../../proxy/index.ts";
 import { createPreambleGate } from "../../proxy/preamble.ts";
 import { bootTime, processMark, processStart, stateLayout } from "../../shared/index.ts";
+import { fileTempDir } from "../support/temp-dir.ts";
 import { openConnect, plainGet } from "./proxy-client.ts";
 
 const REPO = "1".repeat(64);
@@ -86,8 +86,8 @@ const filesUnder = async (dir: string): Promise<string[]> => {
   return nested.flat();
 };
 
-beforeAll(async () => {
-  state.stateDir = await mkdtemp(join(tmpdir(), "pinata-start-"));
+beforeAll(() => {
+  state.stateDir = fileTempDir("start");
 });
 
 afterEach(async () => {
@@ -96,10 +96,6 @@ afterEach(async () => {
   idlers.splice(0).forEach((child) => {
     child.kill("SIGKILL");
   });
-});
-
-afterAll(async () => {
-  await rm(state.stateDir, { recursive: true, force: true });
 });
 
 describe("ensureProxy", () => {

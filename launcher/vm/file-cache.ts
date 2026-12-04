@@ -67,16 +67,6 @@ const realTicker: Ticker = {
   },
 };
 
-export const processAlive = (pid: string) => {
-  try {
-    process.kill(Number(pid), 0);
-
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
-  }
-};
-
 export const fileLimitsOf = (stdout: string): FileLimits | undefined => {
   const [perProcess, total] = stdout.trim().split("\n").map(Number);
 

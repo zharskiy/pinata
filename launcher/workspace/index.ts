@@ -13,5 +13,5 @@ export {
   rootRefusal,
   sharedRootOf,
 } from "./roots.ts";
-export { hostLinkGuard, isSandboxWritable, sandboxWriteRoots } from "./sandbox-reach.ts";
+export { hostLinkGuard, sandboxWriteRootOf, sandboxWriteRoots } from "./sandbox-reach.ts";
 export type { Workspace } from "./types.ts";

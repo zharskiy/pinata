@@ -1,16 +1,17 @@
+import { errorMessage } from "../../../../helpers/index.ts";
 import {
   type KeyPress,
   type OverlayApi,
   PAD,
   type ThemeToken,
 } from "../../../../platform/pi-adapter/index.ts";
-import { errorText } from "../../../../platform/shared/index.ts";
-import { hintRow } from "../../../../platform/ui-kit/index.ts";
+import { clampIndex, hintRow } from "../../../../platform/ui-kit/index.ts";
 import { clearTargets, listSections, subtitle, visibleRecords } from "../../core/agent-view/list-model.ts";
 import { tickFor } from "../../core/components/refresh.ts";
 import { carrySelection, stoppableAgents, type TreeRow } from "../../core/components/tree.ts";
 import { type AgentRecord, isClosed } from "../../core/model/agent-record.ts";
 import { type RowLayout, renderRow, rowLayout } from "../components/agent-row.ts";
+import { isCursorKey, stepCursor } from "../components/cursor.ts";
 import { innerWidth, padLine, truncatePainted } from "../components/format.ts";
 import { listHint } from "./list-hints.ts";
 import type { ListComponent } from "./overlay.ts";
@@ -119,7 +120,7 @@ export const createAgentList = (deps: ListDeps, api: OverlayApi): ListComponent 
       return;
     }
 
-    showFeedback(`Stop failed: ${errorText(error)}`, "warning", STOP_FAILED_MS);
+    showFeedback(`Stop failed: ${errorMessage(error)}`, "warning", STOP_FAILED_MS);
     api.requestRender();
   };
 
@@ -203,11 +204,13 @@ export const createAgentList = (deps: ListDeps, api: OverlayApi): ListComponent 
       return;
     }
 
-    selectedId = ids[Math.max(0, Math.min(ids.length - 1, index))];
+    selectedId = ids[clampIndex(index, ids.length)];
   };
 
+  const selectedIndex = () => (selectedId === undefined ? -1 : ids.indexOf(selectedId));
+
   const move = (delta: number) => {
-    const index = selectedId === undefined ? -1 : ids.indexOf(selectedId);
+    const index = selectedIndex();
 
     select(index < 0 ? 0 : index + delta);
   };
@@ -251,12 +254,6 @@ export const createAgentList = (deps: ListDeps, api: OverlayApi): ListComponent 
   const page = () => Math.max(1, bodyHeight() - 1);
 
   const names: Partial<Record<KeyPress["name"], () => void>> = {
-    up: () => move(-1),
-    down: () => move(1),
-    pageUp: () => move(-page()),
-    pageDown: () => move(page()),
-    home: () => select(0),
-    end: () => select(ids.length - 1),
     enter: () => {
       const record = selected();
 
@@ -270,8 +267,19 @@ export const createAgentList = (deps: ListDeps, api: OverlayApi): ListComponent 
 
   const chars: Record<string, () => void> = { x: stopSelected, X: stopAll };
 
+  const cursorAction = (key: KeyPress) => {
+    if (!isCursorKey(key.name)) {
+      return undefined;
+    }
+
+    const index = stepCursor(key.name, selectedIndex(), ids.length, page());
+
+    return () => select(index);
+  };
+
   const handleKey = (key: KeyPress) => {
-    const action = key.name === "other" && key.shortcut ? chars[key.shortcut] : names[key.name];
+    const action =
+      key.name === "other" && key.shortcut ? chars[key.shortcut] : (cursorAction(key) ?? names[key.name]);
 
     if (pendingStopAll && action !== stopAll) {
       clearFeedback();

@@ -1,11 +1,11 @@
 import type { Dirent } from "node:fs";
 import { readdirSync, statSync } from "node:fs";
-import { lstat, readdir, realpath, stat } from "node:fs/promises";
+import { lstat, readdir, realpath } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { isDirectory, isDirectorySync, isWithin } from "../../../helpers/index.ts";
 import {
   expandHome,
   isHomeForm,
-  isWithin,
   printable,
   realOrResolved,
   realOrResolvedSync,
@@ -82,8 +82,6 @@ const DEFAULT_LIMITS: ScanLimits = { maxRepos: 50, maxEntries: 4000, budgetMs: 4
 
 const shownPath = (path: string, home: string) => printable(tildeForm(path, home));
 
-const isFolder = (path: string) => statSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
-
 const refusedRoot = (stored: string, home: string) => realOrResolvedSync(resolve(expandHome(stored, home)));
 
 const rootOf = (stored: string, context: RootGuardContext) => {
@@ -95,7 +93,7 @@ const rootOf = (stored: string, context: RootGuardContext) => {
 
   const resolved = refusedRoot(stored, context.home);
 
-  return { resolved, exists: isFolder(resolved) };
+  return { resolved, exists: isDirectorySync(resolved) };
 };
 
 const isScannable = (entry: Dirent) =>
@@ -114,7 +112,7 @@ const isSpent = (state: ScanState, limits: ScanLimits, started: number) =>
   state.entries >= limits.maxEntries ||
   limits.now() - started >= limits.budgetMs;
 
-const counted = (state: ScanState, path: string, mtimeMs: number): ScanState => ({
+const repoFound = (state: ScanState, path: string, mtimeMs: number): ScanState => ({
   ...state,
   repos: state.repos + 1,
   latest: state.latest === undefined || mtimeMs > state.latest.mtimeMs ? { path, mtimeMs } : state.latest,
@@ -128,7 +126,7 @@ const visit = async (state: ScanState, dir: string, depth: number, limits: ScanL
   const mtimeMs = await gitTime(dir);
 
   if (mtimeMs !== undefined) {
-    return counted(state, dir, mtimeMs);
+    return repoFound(state, dir, mtimeMs);
   }
 
   return depth === 0 ? state : visitChildren(state, dir, depth - 1, limits, started);
@@ -162,11 +160,8 @@ export const scanRepos = async (dir: string, limits: Partial<ScanLimits> = {}): 
     : { repos: state.repos, capped, latestRepo: state.latest.path };
 };
 
-const isFolderLater = async (path: string) =>
-  (await stat(path).catch(() => undefined))?.isDirectory() === true;
-
 const acceptable = async (path: string, context: RootGuardContext) => {
-  if (!(await isFolderLater(path))) {
+  if (!(await isDirectory(path))) {
     return false;
   }
 
@@ -219,7 +214,7 @@ const usualFolders = async (context: CandidateContext): Promise<Proposed[]> => {
 
 const candidateOf = async (proposed: Proposed, context: CandidateContext): Promise<FolderCandidate> => {
   const resolved = await realOrResolved(expandHome(proposed.stored, context.home));
-  const exists = await isFolderLater(resolved);
+  const exists = await isDirectory(resolved);
   const scan = exists ? await scanRepos(resolved, context.limits) : { repos: 0, capped: false };
   const cwd = await realpath(context.cwd).catch(() => context.cwd);
 

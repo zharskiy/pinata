@@ -9,7 +9,8 @@ import type { Socket } from "node:net";
 import type { Duplex } from "node:stream";
 import { dialHost, type HostMcpRoute } from "../shared/index.ts";
 import type { Denials, RecordAccess } from "./denials.ts";
-import { rawReply, sendJson, statusLine } from "./replies.ts";
+import { isEndToEnd } from "./hop-by-hop.ts";
+import { rawError, sendJson } from "./replies.ts";
 
 interface HostMcpOptions {
   denials: Denials;
@@ -22,42 +23,21 @@ const RULE = "host-mcp";
 
 const WAIT_MS = 10_000;
 
-const HOP_BY_HOP = new Set([
-  "connection",
-  "keep-alive",
-  "te",
-  "trailer",
-  "transfer-encoding",
-  "upgrade",
-  "proxy-connection",
-]);
-
 const REQUEST_ONLY = new Set(["host", "origin", "referer", "forwarded", "expect"]);
 
-const connectionTokens = (headers: IncomingHttpHeaders) =>
-  new Set(
-    String(headers.connection ?? "")
-      .split(",")
-      .map((token) => token.trim().toLowerCase())
-      .filter((token) => token !== ""),
-  );
-
-const isHopByHop = (name: string, tokens: Set<string>) =>
-  HOP_BY_HOP.has(name) || tokens.has(name) || name.startsWith("proxy-");
-
 const forwardedRequestHeaders = (headers: IncomingHttpHeaders, route: HostMcpRoute) => {
-  const tokens = connectionTokens(headers);
+  const forwards = isEndToEnd(headers);
   const kept = Object.entries(headers).filter(
-    ([name]) => !isHopByHop(name, tokens) && !REQUEST_ONLY.has(name) && !name.startsWith("x-forwarded-"),
+    ([name]) => forwards(name) && !REQUEST_ONLY.has(name) && !name.startsWith("x-forwarded-"),
   );
 
   return { ...Object.fromEntries(kept), host: `${route.target.host}:${route.target.port}` };
 };
 
 const returnedHeaders = (headers: IncomingHttpHeaders) => {
-  const tokens = connectionTokens(headers);
+  const forwards = isEndToEnd(headers);
 
-  return Object.fromEntries(Object.entries(headers).filter(([name]) => !isHopByHop(name, tokens)));
+  return Object.fromEntries(Object.entries(headers).filter(([name]) => forwards(name)));
 };
 
 const targetOf = (route: HostMcpRoute) => `${route.target.host}:${route.target.port}`;
@@ -75,10 +55,6 @@ export const createHostMcp = (options: HostMcpOptions) => {
   const routes = new WeakMap<Socket, HostMcpRoute>();
   const waits = new WeakMap<Socket, NodeJS.Timeout>();
   const busy = new WeakMap<Socket, number>();
-
-  const refuseRaw = (socket: Duplex, error: string) => {
-    socket.end(rawReply(statusLine(403), { error }));
-  };
 
   const refuse = (response: ServerResponse, route: HostMcpRoute, error: string, extra = {}) => {
     options.denials.note(route.host, { rule: RULE, reason: error }, { port: 80 });
@@ -227,11 +203,11 @@ export const createHostMcp = (options: HostMcpOptions) => {
   });
 
   server.on("upgrade", (_request: IncomingMessage, socket: Duplex) => {
-    refuseRaw(socket, "upgrades are not forwarded");
+    rawError(socket, 403, "upgrades are not forwarded");
   });
 
   server.on("connect", (_request: IncomingMessage, socket: Duplex) => {
-    refuseRaw(socket, "CONNECT is not forwarded");
+    rawError(socket, 403, "CONNECT is not forwarded");
   });
 
   server.on("clientError", (_error, socket: Duplex) => {

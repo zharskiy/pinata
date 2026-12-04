@@ -1,11 +1,6 @@
 import { join, resolve } from "node:path";
-import {
-  isJsonObject,
-  LauncherError,
-  lstatOrUndefined,
-  readJsonObject,
-  realOrResolved,
-} from "../../shared/index.ts";
+import { isPlainObject } from "../../../helpers/index.ts";
+import { LauncherError, lstatOrUndefined, readJsonObject, realOrResolved } from "../../shared/index.ts";
 import { busyText, VM_TOOL } from "../../vm/index.ts";
 import { vmSessions } from "../core/busy.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf } from "../core/deps.ts";
@@ -63,8 +58,11 @@ export const refuseBusy = async (deps: CliDeps) => {
   }
 };
 
+export const hasGitDir = async (packageDir: string) =>
+  (await lstatOrUndefined(join(packageDir, ".git"))) !== undefined;
+
 export const isCheckout = async (deps: CliDeps, packageDir: string) => {
-  if ((await lstatOrUndefined(join(packageDir, ".git"))) !== undefined) {
+  if (await hasGitDir(packageDir)) {
     return true;
   }
 
@@ -90,7 +88,7 @@ export const piSources = async (deps: CliDeps) => {
   const packages = (await readJsonObject(join(agentDir, "settings.json")))?.packages;
 
   return (Array.isArray(packages) ? packages : [])
-    .map((entry) => (isJsonObject(entry) ? entry.source : entry))
+    .map((entry) => (isPlainObject(entry) ? entry.source : entry))
     .filter((source): source is string => typeof source === "string")
     .map((source) => (/^[a-z+]+:/.test(source) ? source : resolve(agentDir, source)));
 };

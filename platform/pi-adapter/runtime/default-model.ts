@@ -1,5 +1,6 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { getAgentDir, SettingsManager } from "@earendil-works/pi-coding-agent";
+import { errorMessage } from "../../../helpers/index.ts";
 import { modelRefOf, splitModelRef, type ThinkingLevel } from "../types/model.ts";
 
 const widenScope = (settings: SettingsManager, ctx: ExtensionContext, ref: string) => {
@@ -42,7 +43,7 @@ const writeGlobalSettings = async (
 
     return errors.length > 0 ? errors.join("; ") : undefined;
   } catch (error) {
-    return error instanceof Error ? error.message : String(error);
+    return errorMessage(error);
   }
 };
 

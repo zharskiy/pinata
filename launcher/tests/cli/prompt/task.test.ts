@@ -1,19 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { deferred } from "../../support/deferred.ts";
 import { fakeTimers, KEY, outcome, pause, plainPrompts, press, richPrompts } from "./fake-tty.ts";
 
 const WARNING =
   "The VM is still starting. Press ctrl-c again to stop waiting; your settings are already saved.";
-
-const deferred = <T>() => {
-  const handle = { resolve: (_value: T) => {}, reject: (_error: unknown) => {} };
-
-  const promise = new Promise<T>((resolve, reject) => {
-    handle.resolve = resolve;
-    handle.reject = reject;
-  });
-
-  return { promise, ...handle };
-};
 
 describe("task", () => {
   it("advances the spinner every 100 ms and shows the update text with the elapsed time", async () => {
@@ -45,7 +35,7 @@ describe("task", () => {
 
     clock.advance(65_000);
 
-    expect(screen.lines()[1]).toMatch(/^│ {2}. Creating the VM… 1m 05s$/);
+    expect(screen.lines()[1]).toMatch(/^│ {2}. Creating the VM… 1m 5s$/);
 
     work.resolve("done");
 

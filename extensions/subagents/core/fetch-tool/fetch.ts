@@ -1,4 +1,4 @@
-import { errorText } from "../../../../platform/shared/index.ts";
+import { errorMessage } from "../../../../helpers/index.ts";
 import { mediaType, pageText, supported } from "./text.ts";
 
 type FetchLimits = { timeoutSeconds: number; maxBytes: number; maxChars: number };
@@ -81,7 +81,7 @@ const failure = (error: unknown, caller: AbortSignal | undefined, timer: AbortSi
   }
 
   const cause = error instanceof Error && error.cause instanceof Error ? error.cause.message : "";
-  const message = errorText(error);
+  const message = errorMessage(error);
 
   if (/redirect/i.test(cause) || /redirect/i.test(message)) {
     return new Error("too many redirects");

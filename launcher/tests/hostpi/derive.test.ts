@@ -141,7 +141,7 @@ describe("deriveSandboxPi models.json", () => {
   });
 
   it("binds model-level headers to the model host and resolves them by model id, not array position", async () => {
-    const agentDir = await tempDir("models-identity");
+    const agentDir = tempDir("models-identity");
     const models = hostModels();
     const file = join(agentDir, "models.json");
 

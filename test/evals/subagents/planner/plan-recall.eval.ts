@@ -5,7 +5,7 @@ import {
   createLiveHarness,
   type LiveHarness,
 } from "../../../../extensions/subagents/tests/support/live-harness.ts";
-import { formatDuration } from "../../../../platform/shared/index.ts";
+import { formatDuration } from "../../../../helpers/index.ts";
 import {
   evalRunCount,
   expectPassRate,

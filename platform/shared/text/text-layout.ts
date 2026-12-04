@@ -1,10 +1,9 @@
+import { splitGraphemes } from "../../../helpers/index.ts";
 import { PAD, type ThemeLike } from "../../pi-adapter/index.ts";
 
 export const DOT = " · ";
 
 export const ELLIPSIS = "...";
-
-const graphemes = new Intl.Segmenter();
 
 export const cutStart = (text: string, cols: number, theme: Pick<ThemeLike, "width">) => {
   if (theme.width(text) <= cols) {
@@ -16,7 +15,7 @@ export const cutStart = (text: string, cols: number, theme: Pick<ThemeLike, "wid
   }
 
   const room = cols - ELLIPSIS.length;
-  const parts = Array.from(graphemes.segment(text), ({ segment }) => segment).reverse();
+  const parts = splitGraphemes(text).reverse();
   const ends = parts.reduce<number[]>((sums, part) => {
     sums.push((sums.at(-1) ?? 0) + theme.width(part));
 

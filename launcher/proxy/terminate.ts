@@ -11,7 +11,8 @@ import { type TLSSocket, connect as tlsConnect } from "node:tls";
 import { authorityOf, type CredentialRule } from "../config/index.ts";
 import type { Denials } from "./denials.ts";
 import { CONNECT_TIMEOUT_MS, type Dial, type DialAccess, RestrictedAddressError } from "./dial.ts";
-import { PROXY_AGENT, rawHead, rawReply, rawResponse, statusLine } from "./replies.ts";
+import { isEndToEnd } from "./hop-by-hop.ts";
+import { PROXY_AGENT, rawError, rawHead, rawResponse, sendJson, statusLine } from "./replies.ts";
 import { parseRequestTarget } from "./request-target.ts";
 import {
   type HeaderPair,
@@ -54,21 +55,6 @@ interface LocalReply {
   body: Buffer;
 }
 
-const HOP_BY_HOP = new Set([
-  "connection",
-  "keep-alive",
-  "proxy-connection",
-  "proxy-authorization",
-  "proxy-authenticate",
-  "te",
-  "trailer",
-  "transfer-encoding",
-  "upgrade",
-  "host",
-]);
-
-const UPGRADE_HEADERS = new Set(["connection", "upgrade"]);
-
 const UNAUTHORIZED = 401;
 
 const HEADER_BREAK = /[\r\n\0]/;
@@ -80,24 +66,13 @@ interface RoutedPath {
   decodedPath: string;
 }
 
-const connectionTokens = (headers: IncomingHttpHeaders) =>
-  new Set(
-    String(headers.connection ?? "")
-      .split(",")
-      .map((token) => token.trim().toLowerCase())
-      .filter((token) => token !== "" && !UPGRADE_HEADERS.has(token)),
-  );
-
-const isForwarded = (name: string, dropped: Set<string>, keepUpgrade: boolean) =>
-  (keepUpgrade && UPGRADE_HEADERS.has(name)) || (!HOP_BY_HOP.has(name) && !dropped.has(name));
-
 const rawPairs = (raw: string[]): HeaderPair[] =>
   raw.filter((_, index) => index % 2 === 0).map((name, index) => [name, raw[index * 2 + 1] ?? ""] as const);
 
 const forwardedPairs = (raw: string[], headers: IncomingHttpHeaders, keepUpgrade: boolean) => {
-  const dropped = connectionTokens(headers);
+  const forwards = isEndToEnd(headers, keepUpgrade);
 
-  return rawPairs(raw).filter(([name]) => isForwarded(name.toLowerCase(), dropped, keepUpgrade));
+  return rawPairs(raw).filter(([name]) => forwards(name) && name.toLowerCase() !== "host");
 };
 
 const headerObject = (pairs: HeaderPair[], host: string) =>
@@ -144,10 +119,6 @@ const sendAndClose = (response: ServerResponse, status: number, error: string) =
   response.once("finish", () => response.socket?.destroySoon());
 
   sendLocal(response, errorReply(status, error), [["connection", "close"]]);
-};
-
-const rawError = (client: Duplex, status: number, error: string) => {
-  client.end(rawReply(statusLine(status), { error }));
 };
 
 const rawLocal = (client: Duplex, reply: SecretReply) => {
@@ -224,11 +195,7 @@ const failure = (response: ServerResponse, error: unknown) => {
     return;
   }
 
-  const body = JSON.stringify({ error: upstreamFailure(error) });
-
-  response.writeHead(502, { "content-type": "application/json", "proxy-agent": PROXY_AGENT });
-
-  response.end(body);
+  sendJson(response, 502, { error: upstreamFailure(error) });
 };
 
 const credentialDenial = (rule: CredentialRule, result: SecretResult) => {
@@ -578,7 +545,10 @@ export const createTerminator = (options: TerminatorOptions) => {
 
     request.on("upgrade", (upstream, socket, upstreamHead) => {
       client.write(
-        statusBlock(upstream, scrubResponseHeaders(rawPairs(upstream.rawHeaders), applied.secrets)),
+        statusBlock(
+          upstream,
+          scrubResponseHeaders(forwardedPairs(upstream.rawHeaders, upstream.headers, true), applied.secrets),
+        ),
       );
 
       client.write(upstreamHead);

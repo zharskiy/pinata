@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { PREPARE_WAITING, runSetup, withPrepareLock } from "../../cli/core/prepare.ts";
 import { bootTime, stateLayout, withFileLock } from "../../shared/index.ts";
 import { runningContainer } from "../provision/fixtures.ts";
+import { deferred } from "../support/deferred.ts";
 import { createFakeBackend } from "../support/fake-backend.ts";
 import { tempDir } from "../support/temp-dir.ts";
 
@@ -22,7 +23,7 @@ const deadPid = async () => {
 const lockOf = (stateDir: string) => stateLayout(stateDir).repo(REPO).prepareLock;
 
 const prepared = async () => {
-  const stateDir = await tempDir("prepare");
+  const stateDir = tempDir("prepare");
   const lines: string[] = [];
   const lock = {
     stateDir,
@@ -32,15 +33,6 @@ const prepared = async () => {
   };
 
   return { stateDir, lines, lock };
-};
-
-const gate = () => {
-  const opened: { resolve: () => void } = { resolve: () => undefined };
-  const promise = new Promise<void>((resolve) => {
-    opened.resolve = resolve;
-  });
-
-  return { promise, resolve: () => opened.resolve() };
 };
 
 describe("withPrepareLock", () => {
@@ -54,7 +46,7 @@ describe("withPrepareLock", () => {
   it("says once that it waits while another session holds the lock, then runs after it", async () => {
     const { stateDir, lines, lock } = await prepared();
     const order: string[] = [];
-    const release = gate();
+    const release = deferred();
     const holder = withFileLock(lockOf(stateDir), async () => {
       order.push("holder");
 
@@ -97,7 +89,7 @@ describe("withPrepareLock", () => {
   it("stops waiting when the launch is cancelled", async () => {
     const { stateDir, lock } = await prepared();
     const cancel = new AbortController();
-    const release = gate();
+    const release = deferred();
     const holder = withFileLock(lockOf(stateDir), () => release.promise);
 
     await new Promise((resolve) => setTimeout(resolve, 20));

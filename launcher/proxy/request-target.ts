@@ -1,4 +1,4 @@
-import { normalizeHost, TLS_PORT } from "../config/index.ts";
+import { HTTP_PORT, normalizeHost, TLS_PORT } from "../config/index.ts";
 
 export type RequestTarget = { ok: true; path: string; decodedPath: string } | { ok: false; reason: string };
 
@@ -17,8 +17,6 @@ const decode = (text: string) => {
 };
 
 const isDotSegment = (segment: string) => segment === "." || segment === "..";
-
-export const HTTP_PORT = 80;
 
 const WRITTEN_PORT = /:\d+$/;
 

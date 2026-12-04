@@ -1,14 +1,15 @@
-import { X509Certificate } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import type { X509Certificate } from "node:crypto";
 import { homedir } from "node:os";
+import { readTextOrUndefined } from "../../helpers/index.ts";
 import type { ExtraCa } from "../config/index.ts";
 import {
   type CommandRunner,
   expandHome,
   LauncherError,
+  parsedCertificate,
   pemCertificates,
   stateLayout,
-  writeFileAtomic,
+  writeLauncherFile,
 } from "../shared/index.ts";
 import { openLauncherCa } from "./tls-ca.ts";
 
@@ -37,17 +38,9 @@ const PUBLIC_MODE = 0o644;
 
 const FILE_HINT = 'export the CA to a PEM file and list it as { "file": "~/ca.pem" }';
 
-const parsed = (pem: string) => {
-  try {
-    return new X509Certificate(pem);
-  } catch {
-    return undefined;
-  }
-};
-
 const certificatesIn = (text: string) =>
   pemCertificates(text).flatMap((pem) => {
-    const certificate = parsed(pem);
+    const certificate = parsedCertificate(pem);
 
     return certificate === undefined ? [] : [{ pem, certificate }];
   });
@@ -87,7 +80,7 @@ const checkUsable = (now: number) => (found: Found) => {
 
 const fileCertificates = async (file: string): Promise<Found[]> => {
   const path = expandHome(file, homedir());
-  const text = await readFile(path, "utf8").catch(() => undefined);
+  const text = await readTextOrUndefined(path);
 
   if (text === undefined) {
     throw new LauncherError(`tls.extraCa: ${path} is not readable`, "fix the path or remove the entry");
@@ -117,23 +110,32 @@ const keychainCertificates = async (runner: CommandRunner, keychain: string): Pr
     : { certificates: [], unreadable: [keychain] };
 };
 
+export const readMacosKeychains = async (runner: CommandRunner): Promise<KeychainReading> => {
+  const readings = await Promise.all(
+    MACOS_KEYCHAINS.map((keychain) => keychainCertificates(runner, keychain)),
+  );
+
+  return {
+    certificates: readings.flatMap((reading) => reading.certificates),
+    unreadable: readings.flatMap((reading) => reading.unreadable),
+  };
+};
+
 const keychainReader = (input: TrustBundleInput) => {
   let loaded: Promise<KeychainReading> | undefined;
 
   return () => {
-    loaded ??= Promise.all(
-      MACOS_KEYCHAINS.map((keychain) => keychainCertificates(input.runner, keychain)),
-    ).then((readings) => ({
-      certificates: readings.flatMap((reading) => reading.certificates),
-      unreadable: readings.flatMap((reading) => reading.unreadable),
-    }));
+    loaded ??= readMacosKeychains(input.runner);
 
     return loaded;
   };
 };
 
+export const unreadableKeychains = (unreadable: string[]) =>
+  `security find-certificate could not read ${unreadable.join(", ")}`;
+
 const unreadableNote = (unreadable: string[]) =>
-  unreadable.length === 0 ? "" : ` (security find-certificate could not read ${unreadable.join(", ")})`;
+  unreadable.length === 0 ? "" : ` (${unreadableKeychains(unreadable)})`;
 
 const fingerprintCertificates = async (
   fingerprint: string,
@@ -171,10 +173,10 @@ const sourceCertificates = (input: TrustBundleInput) => {
 };
 
 const writeIfChanged = async (path: string, text: string) => {
-  const current = await readFile(path, "utf8").catch(() => undefined);
+  const current = await readTextOrUndefined(path);
 
   if (current !== text) {
-    await writeFileAtomic(path, text, { mode: PUBLIC_MODE });
+    await writeLauncherFile(path, text, { mode: PUBLIC_MODE });
   }
 };
 

@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
+import { isPlainObject } from "../../helpers/index.ts";
 import {
   type FileKeys,
   MAX_WRITE_BACK_CHARS,
@@ -9,7 +10,7 @@ import {
   writeBackFileProblem,
 } from "../config/index.ts";
 import type { JsonObject } from "../hostpi/index.ts";
-import { isJsonObject, parseJsonObject, printable, stableHash } from "../shared/index.ts";
+import { parseJsonObject, printable, stableHash } from "../shared/index.ts";
 
 type ValueCheck = (value: unknown) => boolean;
 
@@ -158,14 +159,14 @@ export const parseBaseline = (
   synced: readonly SyncedFile[],
   allowlist: string,
 ): Baseline | undefined => {
-  const record = isJsonObject(value) ? value : {};
+  const record = isPlainObject(value) ? value : {};
   const files = record.files;
 
   if (record.allowlist !== allowlist) {
     return undefined;
   }
 
-  if (!isJsonObject(files)) {
+  if (!isPlainObject(files)) {
     return undefined;
   }
 
@@ -173,19 +174,19 @@ export const parseBaseline = (
     synced.flatMap((file) => {
       const entry = files[file.name];
 
-      return isJsonObject(entry) ? [[file.name, syncedValues(file, entry)]] : [];
+      return isPlainObject(entry) ? [[file.name, syncedValues(file, entry)]] : [];
     }),
   );
 };
 
 export const allowlistChanged = (value: unknown, allowlist: string) =>
-  isJsonObject(value) && typeof value.allowlist === "string" && value.allowlist !== allowlist;
+  isPlainObject(value) && typeof value.allowlist === "string" && value.allowlist !== allowlist;
 
 const isCopyName = (name: unknown): name is string =>
   typeof name === "string" && name !== SETTINGS_FILE_NAME && writeBackFileProblem(name) === undefined;
 
 export const copiedOf = (value: unknown): string[] => {
-  const copied = isJsonObject(value) ? value.copied : undefined;
+  const copied = isPlainObject(value) ? value.copied : undefined;
 
   return Array.isArray(copied) ? copied.filter(isCopyName) : [];
 };

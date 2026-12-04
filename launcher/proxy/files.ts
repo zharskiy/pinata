@@ -1,3 +1,4 @@
+import { isPlainObject } from "../../helpers/index.ts";
 import type { CredentialRule } from "../config/index.ts";
 import {
   HOST_MCP_NAME,
@@ -5,7 +6,6 @@ import {
   type HostMcpRoute,
   hostMcpName,
   isHostMcpPath,
-  isJsonObject,
 } from "../shared/index.ts";
 
 export const DAEMON_FAILURE_TAG = "pinata-proxy failed:";
@@ -53,12 +53,12 @@ const isPort = (value: unknown) =>
   Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 65535;
 
 const isHostMcpRoute = (value: unknown) =>
-  isJsonObject(value) &&
+  isPlainObject(value) &&
   typeof value.name === "string" &&
   HOST_MCP_NAME.test(value.name) &&
   value.host === hostMcpName(value.name) &&
   isHostMcpPath(value.path) &&
-  isJsonObject(value.target) &&
+  isPlainObject(value.target) &&
   typeof value.target.host === "string" &&
   HOST_MCP_TARGETS.includes(value.target.host) &&
   isPort(value.target.port);

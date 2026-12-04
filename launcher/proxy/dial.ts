@@ -1,5 +1,6 @@
 import { lookup as dnsLookup, type LookupAddress, type LookupOptions } from "node:dns";
 import { connect, type LookupFunction, type Socket } from "node:net";
+import { connectedWithin } from "../../helpers/index.ts";
 import { bypassesParent, dialViaParent, type ParentRoute } from "./parent.ts";
 import { restrictedAddress } from "./policy.ts";
 
@@ -99,40 +100,12 @@ const lookupWith =
     );
   };
 
-const connected = (socket: Socket, host: string, port: number, timeoutMs: number) =>
-  new Promise<Socket>((resolve, reject) => {
-    const fail = (error: Error) => {
-      clearTimeout(timer);
-
-      reject(error);
-    };
-
-    const timer = setTimeout(() => {
-      socket.off("error", fail);
-
-      socket.destroy();
-
-      reject(new Error(`${host}:${port} did not accept the connection in time`));
-    }, timeoutMs);
-
-    socket.once("connect", () => {
-      clearTimeout(timer);
-
-      socket.off("error", fail);
-
-      resolve(socket);
-    });
-
-    socket.once("error", fail);
-  });
-
 const direct =
   (lookups: { public: LookupFunction; private: LookupFunction }, timeoutMs: number) =>
   (host: string, port: number, access: DialAccess) =>
-    connected(
+    connectedWithin(
       connect({ host, port, lookup: access === "public" ? lookups.public : lookups.private }),
-      host,
-      port,
+      `${host}:${port}`,
       timeoutMs,
     );
 

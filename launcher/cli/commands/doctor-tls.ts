@@ -1,9 +1,20 @@
-import { X509Certificate } from "node:crypto";
+import type { X509Certificate } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { errorMessage, parseJsonOrUndefined, readTextOrUndefined } from "../../../helpers/index.ts";
 import { execCapture } from "../../engine/index.ts";
-import { bypassesParent, parentRouteFor } from "../../proxy/index.ts";
-import { errorMessage, lastLine, launcherEntry, pemCertificates, stateLayout } from "../../shared/index.ts";
+import {
+  bypassesParent,
+  parentRouteFor,
+  readMacosKeychains,
+  unreadableKeychains,
+} from "../../proxy/index.ts";
+import {
+  lastLine,
+  launcherEntry,
+  parsedCertificate,
+  pemCertificates,
+  stateLayout,
+} from "../../shared/index.ts";
 import type { LaunchContext } from "../core/context.ts";
 import { type CliDeps, pathsOf } from "../core/deps.ts";
 import { type CheckResult, failed, passed } from "./doctor-checks.ts";
@@ -21,6 +32,7 @@ type TlsReading = { failure: string } | Presented;
 export interface HostTls {
   reading: TlsReading;
   keychain: string[];
+  unreadableKeychains: string[];
   configFile: string;
 }
 
@@ -33,10 +45,6 @@ const AUTHORITY = `${TLS_PROBE_HOST}:${TLS_PROBE_PORT}`;
 const HANDSHAKE_TIMEOUT_MS = 10_000;
 
 const PROBE_TIMEOUT_MS = 30_000;
-
-const SYSTEM_KEYCHAIN = "/Library/Keychains/System.keychain";
-
-const LOGIN_KEYCHAIN = join("Library", "Keychains", "login.keychain-db");
 
 const MAX_ISSUER_HOPS = 8;
 
@@ -59,13 +67,8 @@ const sandboxProbeCommand = async () => {
   return ["node", `--input-type=${inputTypeOf(path)}`, "-e", await readFile(path, "utf8")];
 };
 
-const parsedLine = (line: string | undefined) => {
-  try {
-    return JSON.parse(line ?? "") as (Partial<Presented> & { failure?: unknown }) | null;
-  } catch {
-    return undefined;
-  }
-};
+const parsedLine = (line: string | undefined) =>
+  parseJsonOrUndefined(line ?? "") as (Partial<Presented> & { failure?: unknown }) | null | undefined;
 
 const readingOf = (stdout: string, stderr: string): TlsReading => {
   const parsed = parsedLine(lastLine(stdout));
@@ -81,35 +84,21 @@ const readingOf = (stdout: string, stderr: string): TlsReading => {
   return { failure: `the TLS probe gave no result (${lastLine(stderr) ?? "no output"})` };
 };
 
-const certificateOf = (pem: string) => {
-  try {
-    return new X509Certificate(pem);
-  } catch {
-    return undefined;
-  }
-};
-
-const certificatesIn = (text: string) => pemCertificates(text).flatMap((pem) => certificateOf(pem) ?? []);
+const certificatesIn = (text: string) => pemCertificates(text).flatMap((pem) => parsedCertificate(pem) ?? []);
 
 const hasCertificate = async (path: string) =>
-  certificatesIn(await readFile(path, "utf8").catch(() => "")).length > 0;
+  certificatesIn((await readTextOrUndefined(path)) ?? "").length > 0;
+
+const NO_KEYCHAINS: { pems: string[]; unreadable: string[] } = { pems: [], unreadable: [] };
 
 const keychainCertificates = async (deps: CliDeps) => {
   if (deps.platform !== "darwin") {
-    return [];
+    return NO_KEYCHAINS;
   }
 
-  const keychains = [SYSTEM_KEYCHAIN, join(deps.home, LOGIN_KEYCHAIN)];
-  const found = await Promise.all(
-    keychains.map((keychain) =>
-      deps.runner
-        .run("security", ["find-certificate", "-a", "-p", keychain])
-        .then((result) => (result.code === 0 ? pemCertificates(result.stdout) : []))
-        .catch(() => []),
-    ),
-  );
+  const { certificates, unreadable } = await readMacosKeychains(deps.runner);
 
-  return found.flat();
+  return { pems: certificates.map((entry) => entry.pem), unreadable };
 };
 
 const hostRequest = async (deps: CliDeps, context: LaunchContext): Promise<ProbeRequest> => {
@@ -157,9 +146,14 @@ const isUntrusted = (reading: TlsReading) =>
 
 export const readHostTls = async (deps: CliDeps, context: LaunchContext): Promise<HostTls> => {
   const reading = await hostReading(deps, context);
-  const keychain = isUntrusted(reading) ? await keychainCertificates(deps) : [];
+  const { pems, unreadable } = isUntrusted(reading) ? await keychainCertificates(deps) : NO_KEYCHAINS;
 
-  return { reading, keychain, configFile: pathsOf(deps).userConfigFile };
+  return {
+    reading,
+    keychain: pems,
+    unreadableKeychains: unreadable,
+    configFile: pathsOf(deps).userConfigFile,
+  };
 };
 
 export const readSandboxTls = async (target: ProbeTarget): Promise<TlsReading> => {
@@ -218,7 +212,7 @@ const PEM_HINT =
   'if it is not in a macOS keychain, export it to PEM and add { "file": "<path to the PEM>" } instead';
 
 const untrusted = (presented: Presented, host: HostTls) => {
-  const certificates = presented.chain.flatMap((pem) => certificateOf(pem) ?? []);
+  const certificates = presented.chain.flatMap((pem) => parsedCertificate(pem) ?? []);
   const top = certificates.at(-1);
 
   if (top === undefined) {
@@ -231,12 +225,25 @@ const untrusted = (presented: Presented, host: HostTls) => {
 
   if (root === undefined || !inKeychain) {
     const issuer = commonName(top.issuer);
+    const detail = `TLS to ${TLS_PROBE_HOST} is signed by "${issuer}", which the sandbox does not trust`;
+    const issuerName = top.issuer.replaceAll("\n", ", ");
+    const askIt = `ask your IT for the root CA certificate of "${issuer}" as PEM and add { "file": "<path to the PEM>" } to tls.extraCa in ${host.configFile}`;
+    const unreadable = host.unreadableKeychains;
 
-    return failed(`TLS to ${TLS_PROBE_HOST} is signed by "${issuer}", which the sandbox does not trust`, {
+    if (unreadable.length > 0) {
+      return failed(detail, {
+        reasons: [
+          `the root CA above it (issuer ${issuerName}) is in no keychain pinata could read: ${unreadableKeychains(unreadable)}`,
+        ],
+        hint: `unlock ${unreadable.join(", ")} and run pinata doctor again, or ${askIt}`,
+      });
+    }
+
+    return failed(detail, {
       reasons: [
-        `no certificate in the macOS System or login keychain is the root CA above it (issuer ${top.issuer.replaceAll("\n", ", ")})`,
+        `no certificate in the macOS System or login keychain is the root CA above it (issuer ${issuerName})`,
       ],
-      hint: `ask your IT for the root CA certificate of "${issuer}" as PEM and add { "file": "<path to the PEM>" } to tls.extraCa in ${host.configFile}`,
+      hint: askIt,
     });
   }
 
@@ -249,7 +256,7 @@ const untrusted = (presented: Presented, host: HostTls) => {
 };
 
 const topIssuer = (presented: Presented) => {
-  const top = certificateOf(presented.chain.at(-1) ?? "");
+  const top = parsedCertificate(presented.chain.at(-1) ?? "");
 
   return top === undefined ? "an unknown CA" : commonName(top.issuer);
 };

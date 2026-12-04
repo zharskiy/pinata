@@ -2,7 +2,7 @@ import { LauncherError } from "../shared/index.ts";
 import { labelFilters } from "./container-body.ts";
 import { type EngineClient, segment } from "./engine-client.ts";
 import { networkName } from "./install.ts";
-import { LABELS } from "./labels.ts";
+import { LABELS, ownedLabels } from "./labels.ts";
 
 interface NetworkInspect {
   Labels?: Record<string, string> | null;
@@ -49,15 +49,9 @@ const subnetOf = (name: string, network: NetworkInspect) => {
 
 export const createNetworkOperations = (client: EngineClient, install: string, upgradeHint: string) => {
   const name = networkName(install);
-  const labels = { [LABELS.managed]: "true", [LABELS.install]: install };
+  const labels = ownedLabels(install);
 
-  const inspectNetwork = async () => {
-    const response = await client.call({ method: "GET", path: `/networks/${segment(name)}` }, [404]);
-
-    return response.status === 404
-      ? undefined
-      : (JSON.parse(response.body.toString("utf8")) as NetworkInspect);
-  };
+  const inspectNetwork = () => client.inspect<NetworkInspect>(`/networks/${segment(name)}`);
 
   const create = async () => {
     const { Version } = await client.json<{ Version?: string }>({ method: "GET", path: "/version" });

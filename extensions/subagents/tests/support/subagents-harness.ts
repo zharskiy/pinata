@@ -1,6 +1,5 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import type { AgentRuntime } from "../../../../platform/pi-adapter/index.ts";
 import {
   catalogModel,
@@ -13,7 +12,7 @@ import {
   usePrivateTmpdir,
   useTempDirs,
 } from "../../../../test/framework/index.ts";
-import { handoffPathFor, NAMESPACE, userAgentsDir } from "../../core/model/paths.ts";
+import { userAgentsDir } from "../../core/model/paths.ts";
 import type { Plugin } from "../../core/model/plugin.ts";
 import { defaultSettings, type Settings } from "../../core/model/settings.ts";
 import type { RunAgentParams } from "../../core/run-agent/tools.ts";
@@ -68,9 +67,6 @@ export const startPlugins = <R extends AgentRuntime>(
   plugins: Plugin[],
   overrides: Partial<Settings> = {},
 ) => {
-  tempDirs.track(join(tmpdir(), NAMESPACE, host.info.id));
-  tempDirs.track(dirname(handoffPathFor(host.info, "main")));
-
   const settings = pluginSettings(overrides);
 
   return startExtension({

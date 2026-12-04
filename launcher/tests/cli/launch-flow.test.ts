@@ -1,9 +1,9 @@
 import { EventEmitter } from "node:events";
-import { lstat, mkdir, realpath, symlink, writeFile } from "node:fs/promises";
+import { mkdir, realpath, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { setTimeout as sleep } from "node:timers/promises";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { onClosedOutput } from "../../cli/core/deps.ts";
 import { CLEANUP_WAITING, GROUND_WAITING, withGroundLock } from "../../cli/core/ground.ts";
 import { hostPathNotices, projectSkillLinkNotices } from "../../cli/core/launch-notices.ts";
@@ -13,8 +13,8 @@ import { liveLaunches } from "../../launches/index.ts";
 import { LauncherError } from "../../shared/index.ts";
 import type { VmPath, VmTarget } from "../../vm/index.ts";
 import { hostSessionsDir } from "../../workspace/index.ts";
-import { tempDir } from "../support/temp-dir.ts";
-import { createFakeBackend, createHarness, piSessions, renderDirOf } from "./harness.ts";
+import { exists, tempDir } from "../support/temp-dir.ts";
+import { createFakeBackend, createHarness, fakeHarness, piSessions, renderDirOf } from "./harness.ts";
 
 const STOPPING = "pinata: stopping after the current step\n";
 
@@ -27,21 +27,13 @@ const POLL_MS = 5;
 
 const POLLS = 400;
 
-const waitFor = async (ready: () => boolean, left = POLLS): Promise<boolean> => {
-  if (ready() || left === 0) {
-    return ready();
-  }
-
-  await sleep(POLL_MS);
-
-  return waitFor(ready, left - 1);
-};
-
-const exists = (path: string) =>
-  lstat(path).then(
-    () => true,
-    () => false,
-  );
+const waitFor = (ready: () => boolean) =>
+  vi
+    .waitFor(() => expect(ready()).toBe(true), { interval: POLL_MS, timeout: POLL_MS * POLLS })
+    .then(
+      () => true,
+      () => false,
+    );
 
 const occurrences = (text: string, part: string) => text.split(part).length - 1;
 
@@ -410,19 +402,20 @@ describe("the doctor and the VM", () => {
 
   it("does not watch the VM's file cache, even with vm.releaseFileCache on", async () => {
     const watched: string[] = [];
-    const fake = createFakeBackend({
-      vm: {
-        ensureRunning: async () => {
-          watched.push("running");
-        },
-        watchFileCache: () => {
-          watched.push("watch");
+    const { harness } = await fakeHarness({
+      fake: {
+        vm: {
+          ensureRunning: async () => {
+            watched.push("running");
+          },
+          watchFileCache: () => {
+            watched.push("watch");
 
-          return { stop: async () => undefined };
+            return { stop: async () => undefined };
+          },
         },
       },
     });
-    const harness = await createHarness({ backend: () => fake.backend });
 
     await harness.writeJson(harness.userConfigFile, { vm: { releaseFileCache: true } });
 
@@ -505,7 +498,7 @@ describe("a closed output", () => {
 
 describe("pi arguments that name host files", () => {
   it("names a file argument that lies outside the folders mounted at their own path", async () => {
-    const root = await realpath(await tempDir("host-paths"));
+    const root = await realpath(tempDir("host-paths"));
     const repo = join(root, "repo");
     const outside = join(root, "notes");
 
@@ -550,7 +543,7 @@ describe("pi arguments that name host files", () => {
 
 describe("project skill links", () => {
   it("names the links of the project skill folders whose targets the sandbox cannot see", async () => {
-    const root = await realpath(await tempDir("skill-links"));
+    const root = await realpath(tempDir("skill-links"));
     const repo = join(root, "repo");
     const cwd = join(repo, "src");
     const dotfiles = join(root, "dotfiles");

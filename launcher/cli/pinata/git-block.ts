@@ -1,5 +1,6 @@
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
+import { inSequence } from "../../../helpers/index.ts";
 import { gitValue } from "../../provision/index.ts";
 import { realOrResolved } from "../../shared/index.ts";
 import type { CliDeps } from "../core/deps.ts";
@@ -52,10 +53,7 @@ const gitBlock = (deps: CliDeps, packageDir: string, file: string): MarkedBlock 
 });
 
 const removeFrom = (deps: CliDeps, steps: Steps, packageDir: string, files: string[]) =>
-  files.reduce(
-    (previous, file) => previous.then(() => setBlock(deps, steps, gitBlock(deps, packageDir, file), false)),
-    Promise.resolve(),
-  );
+  inSequence(files, (file) => setBlock(deps, steps, gitBlock(deps, packageDir, file), false));
 
 const othersOf = async (files: string[], target: string) => {
   const real = await realOrResolved(target);

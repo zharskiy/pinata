@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { readTextOrUndefined } from "../../../helpers/index.ts";
 import type { SecretRef } from "../../config/index.ts";
 import {
   hasUrlUserinfo,
@@ -10,11 +11,11 @@ import {
   parseMavenSettings,
   type XmlElement,
 } from "../../shared/index.ts";
-import { type Endpoint, endpointOf, uniqueEndpoints, withoutUserinfo } from "../endpoints.ts";
+import { type Endpoint, httpsEndpoint, uniqueEndpoints, withoutUserinfo } from "../endpoints.ts";
 import { mergeSections, noticeOnly, placeholderOf, rulesFor, type Section } from "../rules.ts";
 import type { DerivedTools, ToolsInput } from "../types.ts";
 import { EMPTY_MAVEN } from "../types.ts";
-import { type Registry, readOptional, registriesOf } from "./files.ts";
+import { type Registry, registriesOf } from "./files.ts";
 
 type MavenRender = DerivedTools["maven"];
 
@@ -30,11 +31,7 @@ const endpointsFor = (settings: MavenSettings, id: string): Endpoint[] =>
   uniqueEndpoints(
     [...settings.mirrors, ...settings.repositories]
       .filter((repository) => repository.id === id)
-      .flatMap((repository) => {
-        const result = endpointOf(repository.url);
-
-        return "endpoint" in result ? [result.endpoint] : [];
-      }),
+      .flatMap((repository) => httpsEndpoint(repository.url)),
   );
 
 interface ServerContext {
@@ -231,7 +228,7 @@ export const deriveMaven = async (
   input: ToolsInput,
 ): Promise<Section<MavenRender> & { registries: Registry[] }> => {
   const file = join(input.home, ".m2", "settings.xml");
-  const text = await readOptional(file);
+  const text = await readTextOrUndefined(file);
 
   if (text === undefined) {
     return { ...noticeOnly(EMPTY_MAVEN), registries: [] };

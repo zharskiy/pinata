@@ -1,15 +1,10 @@
 import { posix } from "node:path";
+import { stripVTControlCharacters } from "node:util";
+import { counted, errorMessage, isPlainObject, noun, parseJsonOrUndefined } from "../../../helpers/index.ts";
 import { type CredentialRule, fillTemplate, TLS_PORT } from "../../config/index.ts";
 import { execCapture } from "../../engine/index.ts";
 import { credentialHosts, probeHostSessions, readVolumeFile } from "../../provision/index.ts";
-import {
-  errorMessage,
-  GUEST_PATHS,
-  isAuthLikeHeader,
-  isPlaceholder,
-  isSecretName,
-  lastLine,
-} from "../../shared/index.ts";
+import { GUEST_PATHS, isAuthLikeHeader, isPlaceholder, isSecretName, lastLine } from "../../shared/index.ts";
 import type { Backend } from "../core/backend.ts";
 import { type CheckResult, failed, type NamedCheck, passed, skipped } from "./doctor-checks.ts";
 
@@ -107,14 +102,6 @@ const stringLeaves = (value: unknown, path: string): Leaf[] => {
   );
 };
 
-const parsedJson = (output: string) => {
-  try {
-    return JSON.parse(output) as unknown;
-  } catch {
-    return undefined;
-  }
-};
-
 const lastSegment = (path: string) => path.split(".").at(-1) ?? "";
 
 const isPlaceholderValue = (value: string) =>
@@ -187,7 +174,7 @@ const tokenEnvNames = (entries: EnvEntry[], proxyToken: string | undefined) =>
 const readGuestJson = async (target: ProbeTarget, path: string) => {
   const file = await execText(target, ["cat", path]);
 
-  return file.code === 0 ? parsedJson(file.stdout) : {};
+  return file.code === 0 ? parseJsonOrUndefined(file.stdout) : {};
 };
 
 export const sweepCredentials = async (
@@ -222,10 +209,9 @@ export const sweepCredentials = async (
 
   return problems.length === 0
     ? cleanSweep(skippedSetNames(entries, configured))
-    : failed(
-        `${problems.length} finding${problems.length === 1 ? "" : "s"} in the environment, auth.json or mcp.json`,
-        { reasons: problems },
-      );
+    : failed(`${counted(problems.length, "finding")} in the environment, auth.json or mcp.json`, {
+        reasons: problems,
+      });
 };
 
 export const checkNoRoute = async (target: ProbeTarget) => {
@@ -240,14 +226,11 @@ export const checkNoRoute = async (target: ProbeTarget) => {
     : passed(`no direct route to the internet (tried ${ROUTE_TARGET})`);
 };
 
-const ANSI_ESCAPE = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
-
 const CONNECTED_SERVER = /^\s*\S.*: connected, \d+ tools? \(/;
 
 const connectedCount = (stdout: string) =>
-  stdout
+  stripVTControlCharacters(stdout)
     .split("\n")
-    .map((line) => line.replace(ANSI_ESCAPE, ""))
     .filter((line) => CONNECTED_SERVER.test(line)).length;
 
 const mcpListed = (count: number) =>
@@ -256,7 +239,7 @@ const mcpListed = (count: number) =>
     count === 0
       ? {}
       : {
-          brief: `${count} MCP server${count === 1 ? "" : "s"} connect${count === 1 ? "s" : ""} from the sandbox`,
+          brief: `${counted(count, "MCP server")} ${noun(count, "connects", "connect")} from the sandbox`,
         },
   );
 
@@ -363,13 +346,13 @@ const askRule = async (target: ProbeTarget, rule: CredentialRule): Promise<RuleA
 };
 
 const gatewayReason = (body: string | undefined) => {
-  try {
-    const parsed = JSON.parse(body ?? "") as { error?: unknown };
+  const parsed = parseJsonOrUndefined(body ?? "");
 
-    return typeof parsed.error === "string" ? parsed.error : body;
-  } catch {
-    return body === undefined || body === "" ? "no reason given" : body;
+  if (isPlainObject(parsed) && typeof parsed.error === "string") {
+    return parsed.error;
   }
+
+  return body === undefined || body === "" ? "no reason given" : body;
 };
 
 export interface RuleHint {

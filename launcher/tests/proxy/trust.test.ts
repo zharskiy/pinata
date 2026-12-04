@@ -1,14 +1,15 @@
 import { execFile } from "node:child_process";
 import { X509Certificate } from "node:crypto";
-import { mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { openLauncherCa } from "../../proxy/tls-ca.ts";
-import { ensureTrustBundle } from "../../proxy/trust.ts";
-import { createProcessRunner, LauncherError } from "../../shared/index.ts";
+import { ensureTrustBundle, readMacosKeychains } from "../../proxy/trust.ts";
+import { createProcessRunner } from "../../shared/index.ts";
 import { argvOf, createScriptedRunner } from "../support/fake-runner.ts";
+import { rejectionOf } from "../support/rejection.ts";
+import { fileTempDir, tempDir } from "../support/temp-dir.ts";
 
 const state = { stateDir: "", corpPem: "", otherPem: "", launcherPem: "", leafPem: "", plainRootPem: "" };
 
@@ -44,20 +45,8 @@ const plainSelfSigned = async (dir: string) => {
   return readFile(pem, "utf8");
 };
 
-const failureOf = async (promise: Promise<unknown>) => {
-  try {
-    await promise;
-  } catch (error) {
-    return error instanceof LauncherError
-      ? { message: error.message, hint: error.hint }
-      : { message: String(error) };
-  }
-
-  return undefined;
-};
-
 beforeAll(async () => {
-  state.stateDir = await mkdtemp(join(tmpdir(), "pinata-trust-"));
+  state.stateDir = fileTempDir("trust");
   state.launcherPem = (await openCa(state.stateDir)).certPem;
   state.corpPem = (await openCa(join(state.stateDir, "corp"))).certPem;
 
@@ -67,10 +56,6 @@ beforeAll(async () => {
   state.leafPem = (await other.leaf("llm.example.com")).cert;
   state.plainRootPem = await plainSelfSigned(state.stateDir);
 }, 30_000);
-
-afterAll(async () => {
-  await rm(state.stateDir, { recursive: true, force: true });
-});
 
 describe("ensureTrustBundle", () => {
   it("finds a sha256 entry in the System keychain and joins it with the launcher CA and a CA file", async () => {
@@ -117,7 +102,7 @@ describe("ensureTrustBundle", () => {
     const missing = "ab".repeat(32);
 
     expect(
-      await failureOf(
+      await rejectionOf(
         ensureTrustBundle({
           stateDir: state.stateDir,
           runner: keychains(state.corpPem, state.otherPem).runner,
@@ -125,7 +110,7 @@ describe("ensureTrustBundle", () => {
           sources: [{ sha256: missing }],
         }),
       ),
-    ).toEqual({
+    ).toMatchObject({
       message: `tls.extraCa: no certificate with sha256 ${missing} in the macOS keychains`,
       hint: `run pinata doctor to get the sha256 of your network's CA; for a CA that is not in a keychain, export the CA to a PEM file and list it as { "file": "~/ca.pem" }`,
     });
@@ -139,7 +124,7 @@ describe("ensureTrustBundle", () => {
 
     expect(
       (
-        await failureOf(
+        await rejectionOf(
           ensureTrustBundle({
             stateDir: state.stateDir,
             runner: createScriptedRunner([]).runner,
@@ -151,7 +136,7 @@ describe("ensureTrustBundle", () => {
     ).toBe(`tls.extraCa: ${file} holds ${subject}, which is not a CA`);
     expect(
       (
-        await failureOf(
+        await rejectionOf(
           ensureTrustBundle({
             stateDir: state.stateDir,
             runner: keychains(state.leafPem, "").runner,
@@ -204,7 +189,7 @@ describe("ensureTrustBundle", () => {
 
     expect(
       (
-        await failureOf(
+        await rejectionOf(
           ensureTrustBundle({
             stateDir: state.stateDir,
             runner: fake.runner,
@@ -227,7 +212,7 @@ describe("ensureTrustBundle", () => {
 
     expect(
       (
-        await failureOf(
+        await rejectionOf(
           ensureTrustBundle({
             stateDir: state.stateDir,
             runner: createScriptedRunner([]).runner,
@@ -247,7 +232,7 @@ describe("ensureTrustBundle", () => {
     const fingerprint = fingerprintOf(state.corpPem);
 
     expect(
-      await failureOf(
+      await rejectionOf(
         ensureTrustBundle({
           stateDir: state.stateDir,
           runner: fake.runner,
@@ -255,7 +240,7 @@ describe("ensureTrustBundle", () => {
           sources: [{ sha256: fingerprint }],
         }),
       ),
-    ).toEqual({
+    ).toMatchObject({
       message: `tls.extraCa: sha256 ${fingerprint} is looked up in the macOS keychains, and this host is linux`,
       hint: 'export the CA to a PEM file and list it as { "file": "~/ca.pem" }',
     });
@@ -300,6 +285,34 @@ describe("ensureTrustBundle", () => {
   });
 });
 
+describe("readMacosKeychains", () => {
+  it("reads the System keychain and the login keychain by the name security resolves, in that order", async () => {
+    const fake = keychains(`${state.corpPem}\nnot a certificate`, state.otherPem);
+    const reading = await readMacosKeychains(fake.runner);
+
+    expect(fake.calls.map(argvOf)).toEqual([
+      ["security", "find-certificate", "-a", "-p", SYSTEM],
+      ["security", "find-certificate", "-a", "-p", LOGIN],
+    ]);
+    expect(reading.certificates.map((entry) => entry.certificate.fingerprint256)).toEqual([
+      fingerprintOf(state.corpPem),
+      fingerprintOf(state.otherPem),
+    ]);
+    expect(reading.unreadable).toEqual([]);
+  });
+
+  it("names a keychain security could not read and keeps the other's certificates", async () => {
+    const fake = createScriptedRunner([
+      { argv: ["security", "find-certificate", "-a", "-p", SYSTEM], result: { code: 50, stderr: "denied" } },
+      { argv: ["security", "find-certificate", "-a", "-p", LOGIN], result: { stdout: state.corpPem } },
+    ]);
+    const reading = await readMacosKeychains(fake.runner);
+
+    expect(reading.certificates.map((entry) => entry.pem.trim())).toEqual([state.corpPem.trim()]);
+    expect(reading.unreadable).toEqual([SYSTEM]);
+  });
+});
+
 describe("the trust bundle files", () => {
   const bundleIn = (stateDir: string, sources: Array<{ file: string }>) =>
     ensureTrustBundle({
@@ -314,15 +327,7 @@ describe("the trust bundle files", () => {
       .filter((name) => name.startsWith("trust"))
       .sort();
 
-  const withStateDir = async (action: (stateDir: string) => Promise<void>) => {
-    const stateDir = await mkdtemp(join(tmpdir(), "pinata-trust-files-"));
-
-    try {
-      await action(stateDir);
-    } finally {
-      await rm(stateDir, { recursive: true, force: true });
-    }
-  };
+  const withStateDir = (action: (stateDir: string) => Promise<void>) => action(tempDir("trust-files"));
 
   it("writes no run-time bundle", () =>
     withStateDir(async (stateDir) => {

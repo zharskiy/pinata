@@ -1,11 +1,12 @@
 import { rm, rmdir } from "node:fs/promises";
 import { join, relative } from "node:path";
+import { inSequence } from "../../../helpers/index.ts";
 import {
   LauncherError,
   lstatOrUndefined,
   realOrResolved,
   stateLayout,
-  withDirectoryLock,
+  withFileLock,
 } from "../../shared/index.ts";
 import { busyText, VM_TOOL } from "../../vm/index.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf } from "../core/deps.ts";
@@ -15,7 +16,7 @@ import { removeBootJob } from "../core/open-files.ts";
 import { releaseRepos, withInstallReleased } from "../core/release.ts";
 import { runQuietly, type Steps, stepsOf, tilde } from "../core/steps.ts";
 import { setGitBlock } from "./git-block.ts";
-import { hostPiQuietly, PACKAGE, piSources, refuseBusy } from "./host.ts";
+import { hasGitDir, hostPiQuietly, PACKAGE, piSources, refuseBusy } from "./host.ts";
 import { setPathBlock } from "./path-block.ts";
 import { removePinataLink, removeShim } from "./shim.ts";
 
@@ -72,7 +73,7 @@ export const removeSandbox = async (
 
   const released = () =>
     releaseSandbox(deps, steps.note, async () => {
-      await withDirectoryLock(stateLayout(pathsOf(deps).stateDir).vmLock, teardown, {
+      await withFileLock(stateLayout(pathsOf(deps).stateDir).vmLock, teardown, {
         timeoutMs: VM_LOCK_TIMEOUT_MS,
       });
 
@@ -107,12 +108,7 @@ const removeExtensions = async (deps: CliDeps, steps: Steps, packageDir: string)
     return;
   }
 
-  await steps.task(EXTENSIONS, () =>
-    own.reduce(
-      (previous, source) => previous.then(() => hostPiQuietly(deps, ["remove", source])),
-      Promise.resolve(),
-    ),
-  );
+  await steps.task(EXTENSIONS, () => inSequence(own, (source) => hostPiQuietly(deps, ["remove", source])));
 };
 
 const COMMAND = {
@@ -180,7 +176,7 @@ export const uninstall = async (deps: CliDeps, packageDir: string, sandboxOnly: 
 
   await removeState(deps, steps);
 
-  if ((await lstatOrUndefined(join(packageDir, ".git"))) === undefined) {
+  if (!(await hasGitDir(packageDir))) {
     await steps.task(COMMAND, () => runQuietly(deps, ["npm", "uninstall", "-g", PACKAGE]));
   }
 

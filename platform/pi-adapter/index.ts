@@ -1,7 +1,6 @@
 export { type CatalogModel, type ModelPreferences, resolveModel } from "./child/model-resolver.ts";
 export { createPiExtension } from "./runtime/extension.ts";
 export { globalRecord } from "./runtime/global-record.ts";
-export { settleWithin } from "./runtime/settle-within.ts";
 export { padEntry } from "./tools/entry-renderers.ts";
 export type {
   ContextFacts,
@@ -89,5 +88,5 @@ export type {
   WidgetHandle,
 } from "./types/view.ts";
 export { CHILD_COLUMN, CHILD_MARK, childLead, isBlankLine, PAD } from "./ui/row-layout.ts";
-export { labelledRule } from "./ui/rules.ts";
+export { fullRule, labelledRule } from "./ui/rules.ts";
 export { textMetrics } from "./ui/theme-bridge.ts";

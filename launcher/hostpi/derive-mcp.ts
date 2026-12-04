@@ -1,5 +1,6 @@
 import { isAbsolute, join } from "node:path";
-import { type HostMcpRoute, isJsonObject, isSecretShapedValue } from "../shared/index.ts";
+import { isPlainObject } from "../../helpers/index.ts";
+import { type HostMcpRoute, isSecretShapedValue } from "../shared/index.ts";
 import type { ProviderCredentials } from "./derive-auth.ts";
 import { type Endpoint, endpointOf, hasQueryCredential, strippedUrl } from "./endpoints.ts";
 import { deriveHeaders } from "./headers.ts";
@@ -291,7 +292,7 @@ const stdioServer = (context: DeriveContext, name: string, original: JsonObject)
   const { server } = stdio;
   const argNotices = [...hostPathNotices(name, server), ...stdio.notices];
 
-  if (!isJsonObject(server.env)) {
+  if (!isPlainObject(server.env)) {
     return { value: [name, server], rules: [], notices: argNotices };
   }
 
@@ -320,7 +321,7 @@ const serverSection = (
   credentials: ProviderCredentials,
   routed: Set<string>,
 ): ServerSection => {
-  if (!isJsonObject(server)) {
+  if (!isPlainObject(server)) {
     return { value: [name, server], rules: [], notices: [] };
   }
 

@@ -11,6 +11,8 @@ const PLATFORM = join(ROOT, "platform");
 const LAYERS = ["pi-adapter", "shared", "ui-kit", "extension-manager"].map((name) => join(PLATFORM, name));
 const LAUNCHER = join(ROOT, "launcher");
 const COMMON = join(ROOT, "common");
+const HELPERS = join(ROOT, "helpers");
+const HELPERS_INDEX = join(HELPERS, "index.ts");
 const LAUNCHER_ENTRY_FOLDERS = ["bin"];
 const LAUNCHER_BUILD = "dist";
 const LAUNCHER_ENTRY_TARGETS = [
@@ -68,7 +70,7 @@ const CLI_GRAPH: Record<string, string[]> = {
   core: ["prompt"],
   [CLI_SURFACE]: ["core", "prompt"],
 };
-const CODE_ROOTS = [...LAYERS, EXTENSIONS, TEST, LAUNCHER, COMMON];
+const CODE_ROOTS = [...LAYERS, EXTENSIONS, TEST, LAUNCHER, COMMON, HELPERS];
 const EXTENSION_ENTRIES = [
   "index.ts",
   "api",
@@ -221,7 +223,11 @@ const isAllowedLauncherSpecifier = (file: string) => (specifier: string) => {
   if (specifier.startsWith(".")) {
     const target = resolve(dirname(file), specifier);
 
-    return isInside(LAUNCHER)(target) || (!isLauncherTest(file) && isCommonIndex(target));
+    return (
+      isInside(LAUNCHER)(target) ||
+      target === HELPERS_INDEX ||
+      (!isLauncherTest(file) && isCommonIndex(target))
+    );
   }
 
   return isLauncherTest(file) && LAUNCHER_TEST_PACKAGES.includes(specifier);
@@ -336,6 +342,7 @@ const blockImportRule = (block: string) => {
     "its own files",
     ...allowed.map((other) => `${other}/index.ts`),
     "common/<name>/index.ts",
+    "helpers/index.ts",
   ];
 
   return {
@@ -348,6 +355,7 @@ const blockImportRule = (block: string) => {
       ...subfoldersOf(join(LAUNCHER, block)).map((folder) => `!../${folder}/**`),
       ...allowed.map((other) => `!**/../${other}/index.ts`),
       "!**/../common/*/index.ts",
+      "!**/../helpers/index.ts",
     ],
     message: `${block}/ imports only ${listed(reachable, "and")}. ${LINT_BOUNDARY}`,
   };
@@ -434,7 +442,7 @@ const vmKnowledgeScanned = () => [
   ...shippedLauncherTree(LAUNCHER).filter(
     (file) => launcherFolderOf(file) !== VM_FOLDER && !LAUNCHER_SCHEMA.test(launcherPathOf(file)),
   ),
-  ...[COMMON, PLATFORM, EXTENSIONS].flatMap(shippedFiles),
+  ...[COMMON, PLATFORM, EXTENSIONS, HELPERS].flatMap(shippedFiles),
 ];
 
 const withoutAllowedToken = (path: string, line: string) =>
@@ -478,7 +486,7 @@ const namesSandboxContract = (line: string) => SANDBOX_CONTRACT_NAMES.some((patt
 
 const sandboxContractScanned = () => [
   ...shippedLauncherTree(LAUNCHER).filter((file) => !LAUNCHER_SCHEMA.test(launcherPathOf(file))),
-  ...[PLATFORM, EXTENSIONS, COMMON]
+  ...[PLATFORM, EXTENSIONS, COMMON, HELPERS]
     .flatMap(sourceFiles)
     .filter(
       (file) => !relative(ROOT, file).split(sep).includes("tests") && !isInside(SANDBOX_CONTRACT)(file),
@@ -519,7 +527,9 @@ const isAllowedCommonSpecifier = (file: string) => (specifier: string) => {
   }
 
   if (specifier.startsWith(".")) {
-    return isInside(join(COMMON, commonUnitOf(file)))(resolve(dirname(file), specifier));
+    const target = resolve(dirname(file), specifier);
+
+    return isInside(join(COMMON, commonUnitOf(file)))(target) || target === HELPERS_INDEX;
   }
 
   return (
@@ -617,7 +627,7 @@ describe("architecture", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("keeps launcher/ standalone: node built-ins, launcher files and common/<name>/index.ts only, vitest in its tests", () => {
+  it("keeps launcher/ standalone: node built-ins, launcher files, common/<name>/index.ts and helpers/index.ts only, vitest in its tests", () => {
     const offenders = launcherFiles(LAUNCHER).flatMap((file) =>
       allSpecifiersOf(file)
         .filter((specifier) => !isAllowedLauncherSpecifier(file)(specifier))
@@ -627,7 +637,7 @@ describe("architecture", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("keeps common/ to node built-ins, package dependencies and its own unit, vitest in its tests", () => {
+  it("keeps common/ to node built-ins, package dependencies, its own unit and helpers/index.ts, vitest in its tests", () => {
     const offenders = sourceFiles(COMMON).flatMap((file) =>
       allSpecifiersOf(file)
         .filter((specifier) => !isAllowedCommonSpecifier(file)(specifier))
@@ -995,7 +1005,7 @@ const extensionVariableHits = (files: string[], names: string[]) => {
 
 const extensionVariableScanned = () => [
   ...shippedLauncherTree(LAUNCHER).filter((file) => !LAUNCHER_SCHEMA.test(launcherPathOf(file))),
-  ...[PLATFORM, COMMON]
+  ...[PLATFORM, COMMON, HELPERS]
     .flatMap(sourceFiles)
     .filter(
       (file) => !relative(ROOT, file).split(sep).includes("tests") && !isInside(SANDBOX_CONTRACT)(file),
@@ -1116,5 +1126,107 @@ describe("extension independence", () => {
     );
 
     expect(namespaces.filter(([name, namespace]) => namespace !== `pi-${name}`)).toEqual([]);
+  });
+});
+
+const HELPERS_TESTS = join(HELPERS, "tests");
+const PRODUCT_WORDS = /pinata|\bpi\b|\.pi\/|sandbox|session|agent|launcher|extension|colima|docker/i;
+const HELPER_EXPORTS = /export\s*\{([^}]*)\}\s*from/g;
+const TOP_LEVEL_DECLARATION =
+  /^(?:export\s+)?(?:declare\s+)?(?:const|let|var|(?:async\s+)?function\*?|class)\s+([A-Za-z_$][\w$]*)/;
+
+const isAllowedHelpersSpecifier = (file: string) => (specifier: string) => {
+  if (specifier.startsWith("node:")) {
+    return true;
+  }
+
+  if (specifier.startsWith(".")) {
+    const target = resolve(dirname(file), specifier);
+
+    return isInside(HELPERS)(target) && (isInside(HELPERS_TESTS)(file) || !isInside(HELPERS_TESTS)(target));
+  }
+
+  return specifier === "vitest" && isInside(HELPERS_TESTS)(file);
+};
+
+const shippedHelperFiles = () => sourceFiles(HELPERS).filter((file) => !isInside(HELPERS_TESTS)(file));
+
+const helperNamesIn = (text: string) =>
+  [...text.matchAll(HELPER_EXPORTS)]
+    .flatMap((match) => (match[1] ?? "").split(","))
+    .map((name) => name.trim())
+    .filter((name) => name !== "" && !name.startsWith("type "));
+
+const topLevelNameOf = (line: string) => TOP_LEVEL_DECLARATION.exec(line)?.[1];
+
+const helperShadows = (files: string[], names: string[]) =>
+  files.flatMap((file) =>
+    readFileSync(file, "utf8")
+      .split("\n")
+      .map((line, index) => ({ name: topLevelNameOf(line), at: index + 1 }))
+      .filter(({ name }) => name !== undefined && names.includes(name))
+      .map(({ name, at }) => `${repoPathOf(file)}:${at} declares ${name}`),
+  );
+
+describe("helpers", () => {
+  it("keeps helpers/ to node built-ins and its own files, vitest in its tests", () => {
+    const offenders = sourceFiles(HELPERS).flatMap((file) =>
+      allSpecifiersOf(file)
+        .filter((specifier) => !isAllowedHelpersSpecifier(file)(specifier))
+        .map((specifier) => `${repoPathOf(file)} imports ${specifier}`),
+    );
+
+    expect(offenders).toEqual([]);
+  });
+
+  it("reaches helpers/ from outside only through helpers/index.ts", () => {
+    const offenders = allFiles()
+      .filter((file) => !isInside(HELPERS)(file))
+      .flatMap((file) =>
+        importsOf(file)
+          .filter((target) => isInside(HELPERS)(target) && target !== HELPERS_INDEX)
+          .map((target) => `${repoPathOf(file)} imports ${repoPathOf(target)}`),
+      );
+
+    expect(offenders).toEqual([]);
+  });
+
+  it("keeps product words out of helpers/ code", () => {
+    const offenders = shippedHelperFiles()
+      .filter((file) => PRODUCT_WORDS.test(readFileSync(file, "utf8")))
+      .map(repoPathOf);
+
+    expect(shippedHelperFiles().length).toBeGreaterThan(0);
+    expect(offenders).toEqual([]);
+  });
+
+  it("lets no top-level function or const outside helpers/ take the name of a helpers/ export", () => {
+    const names = helperNamesIn(readFileSync(HELPERS_INDEX, "utf8"));
+    const files = allFiles().filter((file) => !isInside(HELPERS)(file));
+
+    expect(names).toEqual(expect.arrayContaining(["errorMessage", "isPlainObject"]));
+    expect(helperShadows(files, names)).toEqual([]);
+  });
+
+  it("recognises a top-level declaration, not a nested one or a type", () => {
+    const declared = [
+      "export const errorMessage = (error: unknown) => String(error);",
+      "const errorMessage = 1;",
+      "export async function errorMessage() {}",
+      "function errorMessage() {}",
+      "let errorMessage;",
+    ];
+
+    expect(declared.map(topLevelNameOf)).toEqual(Array(5).fill("errorMessage"));
+    expect(
+      ["  const errorMessage = 1;", "type errorMessage = string;", "export { errorMessage };"].map(
+        topLevelNameOf,
+      ),
+    ).toEqual([undefined, undefined, undefined]);
+    expect(helperNamesIn('export { a, type B, c } from "./a.ts";\nexport { d } from "./d.ts";')).toEqual([
+      "a",
+      "c",
+      "d",
+    ]);
   });
 });

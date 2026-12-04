@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { counted, noun } from "../../helpers/index.ts";
 import { sizeFlags } from "./size.ts";
 import { ENGINE_PROFILE } from "./tool.ts";
 import type { VmBusy, VmShare, VmTarget } from "./types.ts";
@@ -14,7 +15,7 @@ export interface Colima {
   home: string;
   profile: string;
   run(failure: string, args: string[], hint: string): Promise<void>;
-  detectAgain(delaysMs?: number[]): Promise<VmDetection | undefined>;
+  awaitEngine(failure: string, hint: string, delaysMs?: number[]): Promise<void>;
   withLock<T>(action: () => Promise<T>): Promise<T>;
 }
 
@@ -80,7 +81,7 @@ export const vmEngineOptions = (
 });
 
 export const sessionsRunning = (count: number) =>
-  count === 1 ? "1 pi session is running" : `${count} pi sessions are running`;
+  `${counted(count, "pi session")} ${noun(count, "is", "are")} running`;
 
 const deferredUntilIdle = (change: string) =>
   `the sandbox VM will ${change} at the next launch with no other pi session running`;

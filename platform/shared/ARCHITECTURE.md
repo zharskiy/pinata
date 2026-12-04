@@ -11,7 +11,7 @@ Pi-free, theme-free, host-free helpers that more than one extension, or an exten
 - Settings are the user file `<agentDir>/<file>` overridden key by key by `<cwd>/.pi/<file>`, and the project file is read only in a trusted project. `settingsPath` is the single choice between the two paths, shared by the reader, the writer and every extension that builds a settings path itself. A setting that a committed project file must not set for everyone is read with the file scope `"user"`: the project file is then ignored and reported.
 - Formats that two extensions share live here because extensions never import each other's internals: the handoff document, prompt, tool and seam label. `common/session-prune/` keeps its own copy of the handoff layout, since `common/` may not import `platform/`; `test/session-prune.test.ts` pins the two copies equal.
 - `writeHandoffFile` recreates the folder and writes once more when the folder vanished between the two steps, because a session sweep may clear an empty handoff folder from another process.
-- `formatDuration` and `formatPercent` return `""`, and `formatCost` returns `undefined`, for a value that is not a finite number, and every caller then leaves out that figure with its label, brackets or separator, so a missing figure never prints as `NaN` or a stray label.
+- `formatPercent` returns `""` (as `formatDuration` from `helpers/index.ts` does), and `formatCost` returns `undefined`, for a value that is not a finite number, and every caller then leaves out that figure with its label, brackets or separator, so a missing figure never prints as `NaN` or a stray label.
 
 ## Channels
 

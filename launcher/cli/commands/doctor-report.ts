@@ -1,3 +1,4 @@
+import { counted } from "../../../helpers/index.ts";
 import { asciiOf, painterOf, type Tone } from "../prompt/style.ts";
 import { type CheckStatus, inLayout, type NamedCheck, SECTIONS } from "./doctor-checks.ts";
 import { defaultRows, verboseRows } from "./doctor-view.ts";
@@ -86,7 +87,7 @@ const outcomeOf = (checks: NamedCheck[]) => {
     return warnings.length === 0 ? "All checks passed." : `No check failed, ${warned}.`;
   }
 
-  const failed = `${failures.length} check${failures.length === 1 ? "" : "s"} failed (${failures.join(", ")})`;
+  const failed = `${counted(failures.length, "check")} failed (${failures.join(", ")})`;
 
   return warnings.length === 0 ? `${failed}.` : `${failed} and ${warned}.`;
 };

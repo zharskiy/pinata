@@ -1,12 +1,10 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expandHome, PI_AGENT_DIR_VARIABLE, realOrResolved, withMcpLoginDir } from "../shared/index.ts";
-import { isSandboxWritable } from "../workspace/index.ts";
+import { expandHome, PI_AGENT_DIR_VARIABLE, withMcpLoginDir } from "../shared/index.ts";
+import { sandboxWriteRootOf, sandboxWriteRoots } from "../workspace/index.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf, writeLine } from "./core/deps.ts";
 import { requireJobPi, resolveJobPi, sandboxReachOf, spawnHostJob } from "./core/host-pi.ts";
-import { type HostRoute, hostRoute } from "./host-routes.ts";
-
-const LOCAL_FLAGS = ["-l", "--local"];
+import { type HostRoute, hasLocalFlag, hostRoute } from "./host-routes.ts";
 
 const runOnHost = async (
   deps: CliDeps,
@@ -127,10 +125,9 @@ const localPathOf = (text: string) => {
 
 const resolvedLocal = async (deps: CliDeps, text: string) => {
   const path = resolve(deps.cwd, expandHome(localPathOf(text), deps.home));
+  const roots = await sandboxWriteRoots(await sandboxReachOf(deps));
 
-  const paths = [path, await realOrResolved(path)];
-
-  return { path, sandboxWritable: await isSandboxWritable(paths, await sandboxReachOf(deps)) };
+  return { path, sandboxWritable: sandboxWriteRootOf(path, roots) !== undefined };
 };
 
 const refuse = (deps: CliDeps, source: string, reason: string) => {
@@ -182,7 +179,7 @@ const mcpCommand = (deps: CliDeps, args: string[]) => {
 };
 
 const packageSource = (args: string[]) => {
-  if (args.some((arg) => LOCAL_FLAGS.includes(arg))) {
+  if (hasLocalFlag(args)) {
     return undefined;
   }
 

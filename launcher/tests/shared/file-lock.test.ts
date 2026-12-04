@@ -1,34 +1,26 @@
 import { execFile, spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, readdir, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { beforeEach, describe, expect, it } from "vitest";
+import { errorMessage } from "../../../helpers/index.ts";
 import {
   bootTime,
-  errorMessage,
   type LauncherError,
   processStart,
-  withDirectoryLock,
-  withDirectoryLockIfFree,
   withFileLock,
   withFileLockIfFree,
 } from "../../shared/index.ts";
-import { tempDir } from "../support/temp-dir.ts";
+import { exists, tempDir } from "../support/temp-dir.ts";
 
 const state = { dir: "" };
 
 beforeEach(async () => {
-  state.dir = await tempDir("lock");
+  state.dir = tempDir("lock");
 });
-
-const exists = (path: string) =>
-  stat(path).then(
-    () => true,
-    () => false,
-  );
 
 const lockError = (attempt: Promise<unknown>) =>
   attempt.then(
@@ -265,103 +257,28 @@ describe("withFileLock", () => {
   }, 30_000);
 });
 
-describe("withDirectoryLock", () => {
-  it("holds an empty directory, the lock format pi uses for the same file", async () => {
-    const lockPath = join(state.dir, "vm.lock");
-
-    const inside = await withDirectoryLock(lockPath, async () => ({
-      directory: (await stat(lockPath)).isDirectory(),
-      entries: await readdir(lockPath),
-    }));
-
-    expect(inside).toEqual({ directory: true, entries: [] });
-    expect(await exists(lockPath)).toBe(false);
-  });
-
-  it("waits for a directory lock that its holder keeps fresh", async () => {
+describe("a directory left at the lock path by an earlier release", () => {
+  it("removes an empty lock directory and takes the lock", async () => {
     const lockPath = join(state.dir, "vm.lock");
 
     await mkdir(lockPath);
 
-    const problem = await lockError(withDirectoryLock(lockPath, async () => "never", { timeoutMs: 100 }));
-
-    expect(problem).toBe(`${lockPath}: lock is held by another process`);
-    expect(await exists(lockPath)).toBe(true);
-  });
-
-  it("reports a held directory lock as busy at once instead of waiting for it", async () => {
-    const lockPath = join(state.dir, "vm.lock");
-
-    await mkdir(lockPath);
-
-    const begun = Date.now();
-
-    expect(await withDirectoryLockIfFree(lockPath, async () => "never")).toEqual({ busy: true });
-    expect(Date.now() - begun).toBeLessThan(1000);
-    expect(await exists(lockPath)).toBe(true);
-  });
-
-  it("runs the action under a free directory lock and removes the lock afterwards", async () => {
-    const lockPath = join(state.dir, "vm.lock");
-
-    expect(await withDirectoryLockIfFree(lockPath, async () => "taken")).toEqual({
-      busy: false,
-      value: "taken",
-    });
-    expect(await exists(lockPath)).toBe(false);
-  });
-
-  it("takes over a directory lock that stopped being refreshed", async () => {
-    const lockPath = join(state.dir, "vm.lock");
-
-    await mkdir(lockPath);
-
-    await utimes(lockPath, longAgo(), longAgo());
-
-    expect(await withDirectoryLock(lockPath, async () => "taken", { timeoutMs: 200 })).toBe("taken");
+    expect(await withFileLockIfFree(lockPath, async () => "taken")).toEqual({ busy: false, value: "taken" });
     expect(await readdir(state.dir)).toEqual([]);
   });
 
-  it("keeps a long holder's lock fresh so a short stale window does not let others in", async () => {
+  it("never removes a directory with contents and reports the lock as held", async () => {
     const lockPath = join(state.dir, "vm.lock");
-    const events: string[] = [];
-    const long = withDirectoryLock(
-      lockPath,
-      async () => {
-        events.push("long in");
-
-        await sleep(1_000);
-
-        events.push("long out");
-      },
-      { staleMs: 400 },
-    );
-
-    await sleep(50);
-
-    const short = withDirectoryLock(
-      lockPath,
-      async () => {
-        events.push("short");
-      },
-      { staleMs: 400, timeoutMs: 5_000, retryMs: 10 },
-    );
-
-    await Promise.all([long, short]);
-
-    expect(events).toEqual(["long in", "long out", "short"]);
-  });
-
-  it("lets processes racing for an abandoned directory lock in one at a time", async () => {
-    const lockPath = join(state.dir, "vm.lock");
-    const log = join(state.dir, "log");
 
     await mkdir(lockPath);
 
-    await utimes(lockPath, longAgo(), longAgo());
+    await writeFile(join(lockPath, "kept"), "kept");
 
-    await Promise.all(Array.from({ length: 4 }, () => contender("withDirectoryLock", lockPath, log)));
+    const problem = await lockError(withFileLock(lockPath, async () => "never", { timeoutMs: 100 }));
 
-    await expectNoOverlap(log, 12);
-  }, 30_000);
+    expect(problem).toBe(`${lockPath}: lock is held by another process`);
+    expect(await withFileLockIfFree(lockPath, async () => "never")).toEqual({ busy: true });
+    expect(await readFile(join(lockPath, "kept"), "utf8")).toBe("kept");
+    expect(await readdir(state.dir)).toEqual(["vm.lock"]);
+  });
 });

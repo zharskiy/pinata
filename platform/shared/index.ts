@@ -21,7 +21,6 @@ export {
   type UsageReport,
 } from "./channels/host-channels.ts";
 export { HINT_STATUS_PREFIX, MIRROR_STATUS_PREFIX } from "./channels/status-keys.ts";
-export { isFiniteNumber, isPlainObject } from "./guards.ts";
 export {
   HANDOFF_REQUEST_TYPE,
   HANDOFF_SEED_TYPE,
@@ -65,21 +64,17 @@ export {
   type SettingsLocation,
   type SettingsSchema,
   type SettingsScope,
+  saveUserSettings,
   settingsPath,
   writeSettingsFile,
 } from "./plugin/settings-files.ts";
 export { ensureProjectSubdir, projectPath } from "./project-dir.ts";
 export {
-  counted,
-  errorText,
   formatCost,
-  formatDuration,
   formatMoney,
   formatPercent,
   formatTokens,
   formatWindow,
-  homeRelative,
-  noun,
   shortPath,
 } from "./text/format.ts";
 export { type FrontmatterValue, parseFrontmatter } from "./text/front-matter.ts";

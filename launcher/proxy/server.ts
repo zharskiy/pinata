@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import type { AddressInfo, Socket } from "node:net";
 import { userInfo } from "node:os";
 import type { Duplex } from "node:stream";
-import { authorityOf, matchesPattern, normalizeHost, TLS_PORT } from "../config/index.ts";
+import { authorityOf, HTTP_PORT, matchesPattern, normalizeHost, TLS_PORT } from "../config/index.ts";
 import { LauncherError } from "../shared/index.ts";
 import type { AccessLogEntry } from "./access-log.ts";
 import { createDenialPages } from "./denial-page.ts";
@@ -13,8 +13,8 @@ import { createHostMcp } from "./host-mcp.ts";
 import { createInterceptor } from "./intercept.ts";
 import { compilePolicy, type EgressDecider } from "./policy.ts";
 import { createPreambleGate } from "./preamble.ts";
-import { ESTABLISHED, rawReply, statusLine } from "./replies.ts";
-import { HTTP_PORT, parseAuthority } from "./request-target.ts";
+import { ESTABLISHED, rawError } from "./replies.ts";
+import { parseAuthority } from "./request-target.ts";
 import { createRoutes, PLAIN_HTTP } from "./routes.ts";
 import type { ProxyRuntime } from "./runtime.ts";
 import type { SecretResolver } from "./secrets/index.ts";
@@ -191,7 +191,7 @@ export const startProxyServer = async (options: ProxyServerOptions): Promise<Pro
     if (problem instanceof ResolutionTimeoutError) {
       denials.note(host, { rule: "upstream", reason: problem.message }, { port });
 
-      client.end(rawReply(statusLine(502), { error: upstreamFailure(problem) }));
+      rawError(client, 502, upstreamFailure(problem));
 
       return;
     }

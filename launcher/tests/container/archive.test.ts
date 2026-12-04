@@ -32,7 +32,7 @@ const LONG_FOLDER = "a-folder-whose-name-is-long-enough".repeat(3);
 
 const LONG_TARGET = `${"../".repeat(30)}somewhere/${"x".repeat(40)}`;
 
-const realTemp = async (prefix: string) => realpath(await tempDir(prefix));
+const realTemp = async (prefix: string) => realpath(tempDir(prefix));
 
 const collected = async (stream: Readable) => {
   const chunks: Buffer[] = [];

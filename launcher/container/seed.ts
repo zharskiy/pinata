@@ -1,15 +1,9 @@
 import { realpath, stat } from "node:fs/promises";
 import { Writable } from "node:stream";
+import { errorMessage, inSequence } from "../../helpers/index.ts";
 import type { SandboxConfig } from "../config/index.ts";
 import { type Engine, execCapture } from "../engine/index.ts";
-import {
-  errorMessage,
-  LauncherError,
-  lastLine,
-  printable,
-  stateLayout,
-  withWaitingLock,
-} from "../shared/index.ts";
+import { LauncherError, lastLine, printable, stateLayout, withWaitingLock } from "../shared/index.ts";
 import type { VolumeSource } from "../workspace/index.ts";
 import { type ArchiveTally, sourceArchive } from "./archive.ts";
 import { mountedVolumes } from "./volumes.ts";
@@ -262,8 +256,6 @@ const failureLine = (seed: VolumeSeed, error: unknown) =>
   `pinata: warning: ${seed.shownSource} was not copied into the volume at ${seed.shownTarget} (${errorMessage(error)}); the next launch tries again`;
 
 export const seedVolumes = (input: SeedInput) =>
-  input.seeds.reduce(async (previous, seed) => {
-    await previous;
-
-    await seedVolume(input, seed).catch((error: unknown) => input.progress(failureLine(seed, error)));
-  }, Promise.resolve());
+  inSequence(input.seeds, (seed) =>
+    seedVolume(input, seed).catch((error: unknown) => input.progress(failureLine(seed, error))),
+  );

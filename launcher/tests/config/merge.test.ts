@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { isPlainObject } from "../../../helpers/index.ts";
 import { defaultConfig } from "../../config/defaults.ts";
 import { getPath } from "../../config/index.ts";
 import { mergeConfig } from "../../config/merge.ts";
 import type { UserConfig } from "../../config/types.ts";
 import { configKeys, validateConfig } from "../../config/validate.ts";
-import { isJsonObject } from "../../shared/index.ts";
 
 const merge = (config: UserConfig) => mergeConfig(defaultConfig(), config);
 
@@ -58,7 +58,7 @@ const leafKeys = () => [
   ...settableKeys().filter((key) => {
     const value = getPath(COMPLETE_CONFIG, key);
 
-    return value !== undefined && !isJsonObject(value);
+    return value !== undefined && !isPlainObject(value);
   }),
   "env.set",
 ];

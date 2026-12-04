@@ -5,7 +5,7 @@ import { run } from "../../../cli/index.ts";
 import { LauncherError, stateLayout } from "../../../shared/index.ts";
 import type { VmInspect } from "../../../vm/index.ts";
 import { argvOf } from "../../support/fake-runner.ts";
-import { createFakeBackend, createHarness } from "../harness.ts";
+import { fakeHarness } from "../harness.ts";
 import { createPinata } from "./support.ts";
 
 const RUNNING: VmInspect = { state: "running", size: { cpus: 4, memoryGiB: 8, diskGiB: 60 }, shares: [] };
@@ -200,9 +200,8 @@ describe("a launch and the open-file limit", () => {
     [122880, true],
     [MAX_FILES_TARGET, false],
   ])("reads kern.maxfiles %s and says to run pinata install only when it is low", async (value, low) => {
-    const fake = createFakeBackend({});
-    const harness = await createHarness({
-      backend: () => fake.backend,
+    const { harness } = await fakeHarness({
+      fake: {},
       respond: (call) => (call.file === "/usr/sbin/sysctl" ? { stdout: `${value}\n` } : undefined),
     });
 
@@ -214,9 +213,8 @@ describe("a launch and the open-file limit", () => {
   });
 
   it("says it once, not at every launch", async () => {
-    const fake = createFakeBackend({});
-    const harness = await createHarness({
-      backend: () => fake.backend,
+    const { harness } = await fakeHarness({
+      fake: {},
       respond: (call) => (call.file === "/usr/sbin/sysctl" ? { stdout: "122880\n" } : undefined),
     });
 

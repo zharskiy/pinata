@@ -1,5 +1,5 @@
+import { counted } from "../../../../helpers/index.ts";
 import { PAD, type ThemeLike } from "../../../../platform/pi-adapter/index.ts";
-import { counted } from "../../../../platform/shared/index.ts";
 import { innerWidth, padLine, wrapCols } from "../components/format.ts";
 
 const INDENT = `${PAD}  `;

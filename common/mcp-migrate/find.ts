@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
+import { errorMessage, isPlainObject } from "../../helpers/index.ts";
 import type { Found, Migrator, Places, Scope, Servers } from "./migrator.ts";
-import { isPlainObject } from "./server.ts";
-import { errorText, parseJson } from "./text.ts";
+import { parseJson } from "./text.ts";
 
 type Read = { data?: unknown; problem?: string };
 
@@ -13,7 +13,7 @@ const readConfig = (path: string, parseText: (text: string) => unknown): Read =>
   try {
     return { data: parseText(readFileSync(path, "utf8")) };
   } catch (error) {
-    return { problem: `cannot read ${path}: ${errorText(error)}` };
+    return { problem: `cannot read ${path}: ${errorMessage(error)}` };
   }
 };
 

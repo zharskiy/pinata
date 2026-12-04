@@ -1,8 +1,14 @@
 import { type ChildProcess, type SpawnOptions, spawn as spawnProcess } from "node:child_process";
 import { createHmac } from "node:crypto";
-import { closeSync, openSync, statSync } from "node:fs";
-import { mkdir, open, readFile, rm } from "node:fs/promises";
-import { setTimeout as sleep } from "node:timers/promises";
+import { closeSync, openSync } from "node:fs";
+import { mkdir, open, rm } from "node:fs/promises";
+import {
+  fileSizeOrZero,
+  PRIVATE_DIR_MODE,
+  PRIVATE_FILE_MODE,
+  pollUntil,
+  readTextOrUndefined,
+} from "../../helpers/index.ts";
 import {
   type CommandRunner,
   createProcessRunner,
@@ -48,8 +54,6 @@ export interface ProxyStart {
 }
 
 export const PROXY_LOG_LIMIT = 5 * 1024 * 1024;
-
-const PRIVATE_MODE = 0o600;
 
 const START_TIMEOUT_MS = 10_000;
 
@@ -125,9 +129,7 @@ const proxyInputHash = async (stateDir: string, input: ProxyInput) => {
   const secrets = createHmac("sha256", salt)
     .update(JSON.stringify([Object.entries(envSecrets).sort(), parentAuth ?? null]))
     .digest("hex");
-  const extraCaPem = input.extraCa
-    ? await readFile(stateLayout(stateDir).extraPem, "utf8").catch(() => "")
-    : "";
+  const extraCaPem = input.extraCa ? ((await readTextOrUndefined(stateLayout(stateDir).extraPem)) ?? "") : "";
 
   return stableHash({ ...rest, secrets, extraCaPem });
 };
@@ -135,46 +137,15 @@ const proxyInputHash = async (stateDir: string, input: ProxyInput) => {
 const isHealthy = async (record: ProxyRecord, token: string) =>
   (await readHealth(record.port, token))?.pid === record.pid;
 
-const isHealthyWithRetries = async (
-  record: ProxyRecord,
-  token: string,
-  tries = HEALTH_TRIES,
-): Promise<boolean> => {
-  if (await isHealthy(record, token)) {
-    return true;
-  }
+const isHealthyWithRetries = async (record: ProxyRecord, token: string) => {
+  const tries = { left: HEALTH_TRIES };
+  const healthy = await pollUntil(
+    async () => (await isHealthy(record, token)) || undefined,
+    HEALTH_RETRY_MS,
+    () => --tries.left <= 0,
+  );
 
-  if (tries <= 1) {
-    return false;
-  }
-
-  await sleep(HEALTH_RETRY_MS);
-
-  return isHealthyWithRetries(record, token, tries - 1);
-};
-
-const waitFor = async <T>(
-  check: () => Promise<T | undefined>,
-  stopped: () => boolean,
-  deadline: number,
-): Promise<T | undefined> => {
-  const value = await check();
-
-  if (value !== undefined || stopped() || Date.now() >= deadline) {
-    return value;
-  }
-
-  await sleep(POLL_MS);
-
-  return waitFor(check, stopped, deadline);
-};
-
-const sizeOf = (path: string) => {
-  try {
-    return statSync(path).size;
-  } catch {
-    return 0;
-  }
+  return healthy ?? false;
 };
 
 const failureSince = async (path: string, offset: number) => {
@@ -209,8 +180,8 @@ const spawnDaemon = (options: EnsureProxyOptions, inputHash: string) => {
 
   capLog(files.log, PROXY_LOG_LIMIT);
 
-  const offset = sizeOf(files.log);
-  const log = openSync(files.log, "a", PRIVATE_MODE);
+  const offset = fileSizeOrZero(files.log);
+  const log = openSync(files.log, "a", PRIVATE_FILE_MODE);
   const child = (options.spawn ?? spawnProcess)(
     process.execPath,
     [launcherEntry("proxy/daemon.ts"), "--state", stateDir],
@@ -232,7 +203,7 @@ const startDaemon = async (options: EnsureProxyOptions, inputHash: string): Prom
   const { stateDir, input } = options;
   const files = proxyFiles(stateDir);
 
-  await mkdir(files.directory, { recursive: true, mode: 0o700 });
+  await mkdir(files.directory, { recursive: true, mode: PRIVATE_DIR_MODE });
 
   const { child, offset } = spawnDaemon(options, inputHash);
   const exited = { done: false };
@@ -253,11 +224,8 @@ const startDaemon = async (options: EnsureProxyOptions, inputHash: string): Prom
       : undefined;
   };
 
-  const record = await waitFor(
-    started,
-    () => exited.done,
-    Date.now() + (options.timeoutMs ?? START_TIMEOUT_MS),
-  );
+  const deadline = Date.now() + (options.timeoutMs ?? START_TIMEOUT_MS);
+  const record = await pollUntil(started, POLL_MS, () => exited.done || Date.now() >= deadline);
 
   if (record === undefined) {
     child.kill("SIGKILL");
@@ -315,11 +283,11 @@ export const ensureProxy = async (options: EnsureProxyOptions): Promise<ProxySta
   const files = proxyFiles(stateDir);
   const settings = egressSettingsOf(input);
 
-  await mkdir(files.directory, { recursive: true, mode: 0o700 });
+  await mkdir(files.directory, { recursive: true, mode: PRIVATE_DIR_MODE });
 
   const previous = parseEgressSettings(await readJsonObject(files.egress));
 
-  await writeJsonFile(files.egress, settings, { mode: PRIVATE_MODE });
+  await writeJsonFile(files.egress, settings, { mode: PRIVATE_FILE_MODE });
 
   const others = { live: undefined as boolean | undefined };
   const othersLive = async () => {
@@ -349,7 +317,7 @@ export const ensureProxy = async (options: EnsureProxyOptions): Promise<ProxySta
 const TOKEN = new RegExp(`^[0-9a-f]{${TOKEN_BYTES * 2}}$`);
 
 const readToken = async (stateDir: string) => {
-  const text = await readFile(proxyFiles(stateDir).token, "utf8").catch(() => "");
+  const text = (await readTextOrUndefined(proxyFiles(stateDir).token)) ?? "";
 
   return TOKEN.test(text) ? text : undefined;
 };

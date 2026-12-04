@@ -6,6 +6,7 @@ import { type BuildOptions, installIdOf } from "../../engine/index.ts";
 import { buildSandboxImage, sandboxInputs } from "../../image/build.ts";
 import { LauncherError } from "../../shared/index.ts";
 import { createFakeBackend } from "../support/fake-backend.ts";
+import { rejectionOf } from "../support/rejection.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
 import { tempDir, writeText } from "../support/temp-dir.ts";
 
@@ -21,7 +22,7 @@ const inputsWith = (
 const certificate = (body: string) => `-----BEGIN CERTIFICATE-----\n${body}\n-----END CERTIFICATE-----`;
 
 const pemFile = async (text: string) => {
-  const path = join(await tempDir("build-ca"), "ca.pem");
+  const path = join(tempDir("build-ca"), "ca.pem");
 
   await writeText(path, text);
 
@@ -29,18 +30,12 @@ const pemFile = async (text: string) => {
 };
 
 const userFile = async (text: string) => {
-  const path = join(await tempDir("build-user"), "extra.Dockerfile");
+  const path = join(tempDir("build-user"), "extra.Dockerfile");
 
   await writeText(path, text);
 
   return path;
 };
-
-const failureOf = (promise: Promise<unknown>) =>
-  promise.then(
-    () => undefined,
-    (error: LauncherError) => error,
-  );
 
 describe("sandboxInputs", () => {
   it("puts the Dockerfile, the sandbox scripts and the JDK net.properties into the context", async () => {
@@ -157,7 +152,7 @@ describe("sandboxInputs", () => {
 describe("buildSandboxImage", () => {
   it("builds the context under its content tag with the build args and this install's label", async () => {
     const fake = createFakeBackend();
-    const stateDir = await tempDir("build-state");
+    const stateDir = tempDir("build-state");
     const inputs = await inputsWith({ packages: ["jq"] });
     const image = await buildSandboxImage({ backend: fake.backend, stateDir }, inputs);
 
@@ -191,7 +186,7 @@ describe("buildSandboxImage", () => {
       },
     };
 
-    await buildSandboxImage({ backend, stateDir: await tempDir("build-state") }, await inputsWith());
+    await buildSandboxImage({ backend, stateDir: tempDir("build-state") }, await inputsWith());
 
     expect(caFolders).toEqual([
       [
@@ -213,8 +208,8 @@ describe("buildSandboxImage", () => {
       buildImage: async () => Promise.reject(new LauncherError(npmFailure)),
     };
     const inputs = await sandboxInputs({ config: sandboxConfig(), piVersion: "9.9.9-dev" });
-    const failure = await failureOf(
-      buildSandboxImage({ backend, stateDir: await tempDir("build-state") }, inputs),
+    const failure = await rejectionOf(
+      buildSandboxImage({ backend, stateDir: tempDir("build-state") }, inputs),
     );
 
     expect(failure?.message).toBe(npmFailure);
@@ -232,8 +227,8 @@ describe("buildSandboxImage", () => {
           new LauncherError("engine: npm error 404 Not Found - GET https://registry.npmjs.org/x", "own"),
         ),
     };
-    const failure = await failureOf(
-      buildSandboxImage({ backend, stateDir: await tempDir("build-state") }, await inputsWith()),
+    const failure = await rejectionOf(
+      buildSandboxImage({ backend, stateDir: tempDir("build-state") }, await inputsWith()),
     );
 
     expect(failure?.hint).toBe("own");
@@ -241,7 +236,7 @@ describe("buildSandboxImage", () => {
 
   it("removes the build context afterwards", async () => {
     const fake = createFakeBackend();
-    const stateDir = await tempDir("build-state");
+    const stateDir = tempDir("build-state");
 
     await buildSandboxImage({ backend: fake.backend, stateDir }, await inputsWith());
 

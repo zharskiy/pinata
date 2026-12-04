@@ -1,5 +1,7 @@
+import { Writable } from "node:stream";
+import { errorMessage } from "../../helpers/index.ts";
 import { type ContainerSummary, type Engine, execCapture, isSession, LABELS } from "../engine/index.ts";
-import { errorMessage, GUEST_PATHS, LauncherError } from "../shared/index.ts";
+import { GUEST_PATHS, LauncherError } from "../shared/index.ts";
 import type { LauncherContainerSpec } from "./spec.ts";
 
 export interface LaunchContainerInput {
@@ -26,6 +28,8 @@ export const discardContainer = async (
 
   await backend.removeContainer(container.id);
 };
+
+export const discard = () => new Writable({ write: (_chunk, _encoding, done) => done() });
 
 const runtimeSpec = ({ ownedPaths: _owned, ...spec }: LauncherContainerSpec) => spec;
 
@@ -64,14 +68,16 @@ export const ROOT_EXEC_ENV: Record<string, string> = {
   ...Object.fromEntries(LOADER_AND_LIBC_VARIABLES.map((name) => [name, ""])),
 };
 
-const handoverScript = (owner: string) => `/bin/chown -h ${owner} "$@"`;
+const handoverScript = (owner: string, marker: string | undefined) => {
+  const chown = `/bin/chown -h ${owner} "$@"`;
 
-const HANDOVER_SCRIPT = `${handoverScript(DEFAULT_OWNER)} && : > ${GUEST_PATHS.handover}`;
+  return marker === undefined ? chown : `${chown} && : > ${marker}`;
+};
 
-export const chownRoots = (backend: Engine, id: string, owner: string, paths: string[]) =>
+export const chownRoots = (backend: Engine, id: string, owner: string, paths: string[], marker?: string) =>
   execCapture(backend, {
     containerId: id,
-    command: [ROOT_SHELL, "-c", handoverScript(owner), "sh", ...paths],
+    command: [ROOT_SHELL, "-c", handoverScript(owner, marker), "sh", ...paths],
     env: ROOT_EXEC_ENV,
     workdir: "/",
     user: ROOT_USER,
@@ -104,13 +110,7 @@ const handOverVolumes = async (backend: Engine, id: string, spec: LauncherContai
     return;
   }
 
-  const result = await execCapture(backend, {
-    containerId: id,
-    command: [ROOT_SHELL, "-c", HANDOVER_SCRIPT, "sh", ...spec.ownedPaths],
-    env: ROOT_EXEC_ENV,
-    workdir: "/",
-    user: ROOT_USER,
-  });
+  const result = await chownRoots(backend, id, DEFAULT_OWNER, spec.ownedPaths, GUEST_PATHS.handover);
 
   if (result.code !== 0) {
     throw new LauncherError(

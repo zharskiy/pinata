@@ -1,6 +1,6 @@
-import { readFile } from "node:fs/promises";
+import { readTextOrUndefined } from "../../../helpers/index.ts";
 import { hasUrlUserinfo, type ToolConfigFormat } from "../../shared/index.ts";
-import { type Endpoint, endpointOf, withoutUserinfo } from "../endpoints.ts";
+import { type Endpoint, endpointOf, httpsEndpoint, withoutUserinfo } from "../endpoints.ts";
 import { isInsideRoots } from "../path-search.ts";
 import { noticeOnly, placeholderOf, rulesFor, type Section } from "../rules.ts";
 import type { ToolsInput } from "../types.ts";
@@ -9,10 +9,8 @@ export const PROBE_TIMEOUT_MS = 10_000;
 
 export const TOKEN_PROBE_TIMEOUT_MS = 30_000;
 
-export const readOptional = (path: string) => readFile(path, "utf8").catch(() => undefined);
-
 export const firstExisting = async (paths: string[]) => {
-  const texts = await Promise.all(paths.map(readOptional));
+  const texts = await Promise.all(paths.map((path) => readTextOrUndefined(path)));
   const index = texts.findIndex((text) => text !== undefined);
 
   return index < 0 ? undefined : { path: paths[index] ?? "", text: texts[index] ?? "" };
@@ -40,11 +38,7 @@ export interface Registry {
 }
 
 export const registriesOf = (label: string, urls: string[]): Registry[] =>
-  urls.flatMap((url) => {
-    const result = endpointOf(withoutUserinfo(url));
-
-    return "endpoint" in result ? [{ label, endpoint: result.endpoint }] : [];
-  });
+  urls.flatMap((url) => httpsEndpoint(withoutUserinfo(url)).map((endpoint) => ({ label, endpoint })));
 
 export type UrlSecret = { file: string; format: ToolConfigFormat; key: string };
 
@@ -81,14 +75,13 @@ export const urlCredentialSection = (input: ToolsInput, credential: UrlCredentia
     parsed.password = placeholder;
   }
 
-  const pathPrefix = credential.pathPrefix?.(parsed.pathname);
-
   return {
     value: parsed.href,
     rules: rulesFor(credential.identity, [result.endpoint], {
       placeholder,
       secret: { ...credential.secret, ...part },
-    }).map((rule) => (pathPrefix === undefined ? rule : { ...rule, pathPrefix })),
+      pathPrefix: credential.pathPrefix?.(parsed.pathname),
+    }),
     notices: [],
   };
 };

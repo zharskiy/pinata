@@ -22,12 +22,17 @@ export const placeholderOf = (context: { salt: string }, identity: string) =>
 
 export const noticeOnly = <T>(value: T, ...notices: string[]): Section<T> => ({ value, rules: [], notices });
 
-export const rulesFor = (identity: string, endpoints: Endpoint[], body: RuleBody): CredentialRule[] =>
+export const rulesFor = (
+  identity: string,
+  endpoints: Endpoint[],
+  { pathPrefix, ...body }: RuleBody,
+): CredentialRule[] =>
   endpoints.map((endpoint) => ({
     id: `${DERIVED_PREFIX}${identity}`,
     host: endpoint.host,
     ...(endpoint.port === undefined ? {} : { port: endpoint.port }),
     ...body,
+    ...(pathPrefix === undefined ? {} : { pathPrefix }),
   }));
 
 export const mergeSections = <T>(sections: Array<Section<T>>) => ({

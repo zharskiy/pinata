@@ -6,15 +6,14 @@ import { configVolumeName, mountedVolumes } from "../../container/index.ts";
 import { sha256Hex, stateLayout } from "../../shared/index.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
 import { tempDir } from "../support/temp-dir.ts";
-import { createFakeBackend, createHarness, sweepNow } from "./harness.ts";
+import { createFakeBackend, createHarness, fakeHarness, sweepNow } from "./harness.ts";
 
 const SHARED = "~/.cache/pip";
 
 const DATA = "/opt/data";
 
 const volumeHarness = async () => {
-  const fake = createFakeBackend();
-  const harness = await createHarness({ backend: () => fake.backend });
+  const { fake, harness } = await fakeHarness();
   const volumes = [SHARED, { target: DATA }];
   const config = sandboxConfig({ mounts: { volumes } });
 
@@ -45,7 +44,7 @@ describe("the sweep and configured volumes", () => {
 
   it("keeps a configured volume once a folder that mounted it is gone", async () => {
     const { fake, harness, data } = await volumeHarness();
-    const gone = await tempDir("gone-volume-repo");
+    const gone = tempDir("gone-volume-repo");
     const volume = configVolumeName(harness.stateDir, DATA);
 
     await harness.writeJson(stateLayout(harness.stateDir).repo(sha256Hex(gone)).record, { root: gone });

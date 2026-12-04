@@ -1,3 +1,4 @@
+import { noun } from "../../../helpers/index.ts";
 import {
   type CheckResult,
   inLayout,
@@ -79,13 +80,13 @@ const isPassingRule = (check: NamedCheck) => isRule(check) && check.result.statu
 
 const rulesSummary = (passing: NamedCheck[], others: boolean): NamedCheck => {
   const logins = passing.every((check) => check.login === true);
-  const noun = logins ? "login" : "credential rule";
+  const rule = logins ? "login" : "credential rule";
 
   return {
     name: logins ? "logins" : "credential hosts",
     section: "credentials",
     result: passed(
-      `${passing.length} ${others ? "other " : ""}${noun}${passing.length === 1 ? "" : "s"} answered through the proxy (${VERBOSE_FLAG} lists them)`,
+      `${passing.length} ${others ? "other " : ""}${noun(passing.length, rule)} answered through the proxy (${VERBOSE_FLAG} lists them)`,
     ),
   };
 };

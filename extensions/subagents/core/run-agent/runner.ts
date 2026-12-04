@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { dirname } from "node:path";
+import { errorMessage, settlesWithin } from "../../../../helpers/index.ts";
 import {
   type AgentRuntime,
   type AnyToolSpec,
@@ -9,12 +10,10 @@ import {
   type CustomMessage,
   type SessionInfo,
   type StopReason,
-  settleWithin,
   splitModelRequest,
   type UsageTotals,
 } from "../../../../platform/pi-adapter/index.ts";
 import {
-  errorText,
   HANDOFF_SEED_TYPE,
   type HandoffSeedDetails,
   type HandoffValidation,
@@ -279,7 +278,7 @@ export const createRunner = (deps: RunnerDeps): Runner => {
       await send(child);
       await sendHeld(live, child);
     } catch (error) {
-      deps.registry.close(id, { state: "failed", error: `wake failed: ${errorText(error)}` });
+      deps.registry.close(id, { state: "failed", error: `wake failed: ${errorMessage(error)}` });
       await releaseLive(id);
     }
   };
@@ -308,7 +307,7 @@ export const createRunner = (deps: RunnerDeps): Runner => {
     return live.outbox;
   };
 
-  const abortChild = (child: ChildSession) => settleWithin(child.abort(), ABORT_WAIT_MS);
+  const abortChild = (child: ChildSession) => settlesWithin(child.abort(), ABORT_WAIT_MS);
 
   const releaseSlot = (live: Live) => {
     live.release?.();
@@ -400,7 +399,7 @@ export const createRunner = (deps: RunnerDeps): Runner => {
 
       return { text };
     } catch (error) {
-      return { error: `handoff reply not written to ${record.handoffPath}: ${errorText(error)}` };
+      return { error: `handoff reply not written to ${record.handoffPath}: ${errorMessage(error)}` };
     }
   };
 
@@ -689,7 +688,7 @@ export const createRunner = (deps: RunnerDeps): Runner => {
   };
 
   const failRun = (id: string, step: string, error: unknown) => {
-    deps.registry.close(id, { state: "failed", error: `${step}: ${errorText(error)}` });
+    deps.registry.close(id, { state: "failed", error: `${step}: ${errorMessage(error)}` });
     void releaseLive(id);
   };
 
@@ -775,7 +774,7 @@ export const createRunner = (deps: RunnerDeps): Runner => {
       .catch((error: unknown) => {
         deps.registry.close(record.id, {
           state: "failed",
-          error: `spawn failed: ${errorText(error)}`,
+          error: `spawn failed: ${errorMessage(error)}`,
         });
         return undefined;
       });
@@ -805,7 +804,7 @@ export const createRunner = (deps: RunnerDeps): Runner => {
       child.start(slot.seed ?? composeTask(record, slot.item, slot.undelivered));
       await sendHeld(live, child);
     } catch (error) {
-      deps.registry.close(record.id, { state: "failed", error: `start failed: ${errorText(error)}` });
+      deps.registry.close(record.id, { state: "failed", error: `start failed: ${errorMessage(error)}` });
       await releaseLive(record.id);
     }
   };

@@ -1,5 +1,5 @@
-import { constants } from "node:os";
 import { launchSettings, noticeSettings } from "../../../common/sandbox-contract/index.ts";
+import { onSignals, signalExitCode } from "../../../helpers/index.ts";
 import {
   CHANGELOG_SEEN,
   guestPathOf,
@@ -31,7 +31,7 @@ import {
   syncVolumeFiles,
 } from "../../provision/index.ts";
 import { type DenialRecord, preambleText } from "../../proxy/index.ts";
-import { errorMessage, settleAll, stateLayout } from "../../shared/index.ts";
+import { settleAll, stateLayout } from "../../shared/index.ts";
 import type { VmWatch } from "../../vm/index.ts";
 import {
   confirmBinds,
@@ -46,7 +46,7 @@ import type { Backend } from "./backend.ts";
 import { busyLaunches } from "./busy.ts";
 import { hostClipboard } from "./clipboard.ts";
 import { checkHostRoot, type LaunchContext, openContext } from "./context.ts";
-import { type CliDeps, hostAgentDirOf, writeLine, writeNotices } from "./deps.ts";
+import { type CliDeps, hostAgentDirOf, warnFailure, writeLine, writeNotices } from "./deps.ts";
 import { type HostSide, type PreparedHost, prepareHostSide } from "./derive.ts";
 import { startServices, withGroundLock } from "./ground.ts";
 import { NO_SANDBOX, requireJobPi, runHostPi } from "./host-pi.ts";
@@ -69,13 +69,12 @@ import { startUpdateCheck, type UpdateCheck } from "./update-check.ts";
 import {
   assertMemoryFitsVm,
   assertVmFitsHost,
+  bindGuardOf,
   prepareVmShares,
   reconcileVm,
-  rootPaths,
   startVm,
   trustVm,
   vmTargetOf,
-  writableMounts,
 } from "./vm.ts";
 
 interface PreparedContainer {
@@ -150,8 +149,6 @@ const SKIPPING_WAITS =
   "pinata: the cleanup will not wait for other pinata commands; another Ctrl-C ends pinata at once, leaving the rest to the next start";
 
 const PREPARATION_SIGNALS: NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
-
-const SIGNAL_EXIT_BASE = 128;
 
 const stagedWith =
   (report: StageReport): Staged =>
@@ -378,11 +375,7 @@ const prepareContainer = async (
   const { image, route } = parts;
   const { render } = parts.files;
 
-  await writeOnce(
-    deps,
-    context.stateDir,
-    render.notices.map((notice) => `pinata: ${notice}`),
-  );
+  await writeOnce(deps, context.stateDir, render.notices);
 
   cancelled.throwIfAborted();
 
@@ -421,11 +414,7 @@ const prepareContainer = async (
     spec.mounts,
   );
 
-  await writeOnce(
-    deps,
-    context.stateDir,
-    skillLinks.map((notice) => `pinata: ${notice}`),
-  );
+  await writeOnce(deps, context.stateDir, skillLinks);
 
   return { containerId: id, spec, image };
 };
@@ -521,59 +510,35 @@ const prepareSandbox = async (input: PreparedInput) => {
   cancelled.throwIfAborted();
 
   await staged("sync", () => prepareAgentFolder(input, prepared)).catch((error: unknown) => {
-    writeLine(deps.stderr, `pinata: warning: the agent settings were not synced: ${errorMessage(error)}`);
+    warnFailure(deps, "the agent settings were not synced", error);
   });
 
   return { prepared, proxy };
 };
 
 const firstSignal = (deps: CliDeps, say: Progress) => {
-  const source = deps.signals ?? process;
-  const listeners = new Map<NodeJS.Signals, () => void>();
-  const stop = () => {
-    listeners.forEach((listener, name) => {
-      source.off(name, listener);
-    });
-
-    listeners.clear();
-  };
+  const state: { stop: () => void } = { stop: () => undefined };
   const received = new Promise<NodeJS.Signals>((resolve) => {
-    PREPARATION_SIGNALS.forEach((name) => {
-      const listener = () => {
-        stop();
+    state.stop = onSignals(deps.signals ?? process, PREPARATION_SIGNALS, (name) => {
+      state.stop();
 
-        say(STOPPING);
+      say(STOPPING);
 
-        resolve(name);
-      };
-
-      listeners.set(name, listener);
-
-      source.on(name, listener);
+      resolve(name);
     });
   });
 
-  return { received, stop };
+  return { received, stop: () => state.stop() };
 };
 
 const shielded = async <T>(deps: CliDeps, say: Progress, action: (signal: AbortSignal) => Promise<T>) => {
-  const source = deps.signals ?? process;
   const skip = new AbortController();
-  const unlisten = () => {
-    PREPARATION_SIGNALS.forEach((name) => {
-      source.off(name, skipWaits);
-    });
-  };
-  const skipWaits = () => {
+  const unlisten = onSignals(deps.signals ?? process, PREPARATION_SIGNALS, () => {
     skip.abort();
 
     unlisten();
 
     say(SKIPPING_WAITS);
-  };
-
-  PREPARATION_SIGNALS.forEach((name) => {
-    source.on(name, skipWaits);
   });
 
   try {
@@ -666,11 +631,7 @@ export const withSandbox = async (
 ) => {
   const files = await readHostPiFiles(hostAgentDirOf(deps));
   const sessions = hostSessionsOf(deps, context, files.settings);
-  const guard = {
-    home: deps.home,
-    env: deps.env,
-    roots: [...writableMounts(context, sessions), ...rootPaths(context.effective.config)],
-  };
+  const guard = bindGuardOf(deps, context, sessions);
   const binds = probe ? [] : hostBinds(context.effective.config.mounts.binds, guard);
   const volumeSources = probe ? [] : hostVolumeSources(context.effective.config.mounts.volumes, guard);
   const forwarded = forwardedOf(deps, context);
@@ -727,7 +688,7 @@ export const withSandbox = async (
 
       ended.unwinding = preparation.catch(() => undefined);
 
-      return SIGNAL_EXIT_BASE + constants.signals[outcome.name];
+      return signalExitCode(outcome.name);
     }
 
     signal.stop();
@@ -764,7 +725,7 @@ export const withSandbox = async (
         const lock = { stateDir: context.stateDir, signal: skipWaits, progress };
 
         await withAgentLock(lock, () => syncVolume(deps, context, backend, sync)).catch((error: unknown) => {
-          writeLine(deps.stderr, `pinata: warning: settings were not written back: ${errorMessage(error)}`);
+          warnFailure(deps, "settings were not written back", error);
         });
       }
 
@@ -824,7 +785,7 @@ export const launch = async (args: string[], deps: CliDeps) => {
 
     checkHostRoot(deps, context);
 
-    const check = await startUpdateCheck(deps, context, pi);
+    const check = await startUpdateCheck(deps, context, pi, { sandboxed: false });
     const shown = check.failure();
 
     try {
@@ -840,15 +801,11 @@ export const launch = async (args: string[], deps: CliDeps) => {
   }
 
   const { context, backend } = await openContext(deps, "sandbox");
-  const check = await startUpdateCheck(deps, context, pi);
+  const check = await startUpdateCheck(deps, context, pi, { sandboxed: true });
   let shown: string | undefined;
 
   try {
-    await writeOnce(
-      deps,
-      context.stateDir,
-      (await maxFilesNotice(deps)).map((notice) => `pinata: ${notice}`),
-    );
+    await writeOnce(deps, context.stateDir, await maxFilesNotice(deps));
 
     return await withSandbox(
       deps,

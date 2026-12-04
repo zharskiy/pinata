@@ -1,6 +1,13 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type AgentRecord, isClosed, MAIN_CALLER } from "./agent-record.ts";
+import {
+  type AgentRecord,
+  type ChainKey,
+  callerLink,
+  chainStart,
+  isClosed,
+  MAIN_CALLER,
+} from "./agent-record.ts";
 import { MANIFEST_FILE } from "./paths.ts";
 
 type ManifestDefaults = Pick<AgentRecord, "dir" | "handoffPath" | "contextLimit">;
@@ -51,8 +58,6 @@ export const pastRecords = (
     });
 };
 
-type ChainKey = "predecessorId" | "successorId";
-
 type Step = (id: string) => string | undefined;
 
 const OTHER_END: Record<ChainKey, ChainKey> = { predecessorId: "successorId", successorId: "predecessorId" };
@@ -69,16 +74,6 @@ const reaches = (target: string, id: string | undefined, step: Step, seen: Set<s
   seen.add(id);
 
   return reaches(target, step(id), step, seen);
-};
-
-const chainEnd = (
-  byId: ReadonlyMap<string, AgentRecord>,
-  record: AgentRecord,
-  key: ChainKey,
-): AgentRecord => {
-  const linked = record[key] ? byId.get(record[key]) : undefined;
-
-  return linked ? chainEnd(byId, linked, key) : record;
 };
 
 export const repairLinks = (records: AgentRecord[]) => {
@@ -119,15 +114,13 @@ export const repairLinks = (records: AgentRecord[]) => {
 
   const callerOf: Step = (id) => {
     const record = byId.get(id);
-    const callerId = record ? chainEnd(byId, record, "predecessorId").callerId : MAIN_CALLER;
-    const caller = callerId === MAIN_CALLER ? undefined : byId.get(callerId);
 
-    return caller ? chainEnd(byId, caller, "successorId").id : undefined;
+    return record && callerLink(byId, record)?.id;
   };
 
   ordered.forEach((record) => {
     if (reaches(record.id, callerOf(record.id), callerOf, new Set())) {
-      chainEnd(byId, record, "predecessorId").callerId = MAIN_CALLER;
+      chainStart(byId, record).callerId = MAIN_CALLER;
     }
   });
 };

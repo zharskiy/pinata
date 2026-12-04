@@ -10,6 +10,7 @@ import { sandboxConfig } from "../support/sandbox-config.ts";
 import {
   createFakeBackend,
   createHarness,
+  fakeHarness,
   holdLaunch,
   noHostPiLine,
   writeManagedPi,
@@ -18,8 +19,7 @@ import {
 } from "./harness.ts";
 
 const launchHarness = async (options: { hostPi?: false } = {}) => {
-  const fake = createFakeBackend();
-  const harness = await createHarness({ backend: () => fake.backend, ...options });
+  const { fake, harness } = await fakeHarness(options);
 
   return { fake, harness, requests: harness.proxyInputs };
 };
@@ -169,6 +169,35 @@ describe("refuseSandboxWritable", () => {
       `update.check: ${join(work, "tools", "check.mjs")} is inside ${work}, which a sandbox can write`,
     );
   });
+
+  it("refuses an item in the launch's mounted root not yet recorded, and in the host sessions dir by its real path", async () => {
+    const harness = await createHarness();
+    const mounted = join(harness.root, "fresh");
+    const dotfiles = join(harness.root, "dotfiles", "agent");
+    const linked = join(harness.root, "linked-agent");
+    const config = sandboxConfig({});
+    const refusal = (item: string, mountedRoot?: string) =>
+      refuseSandboxWritable(harness.deps, config, "update.check", [item], mountedRoot).then(
+        () => undefined,
+        (error: Error) => error.message,
+      );
+
+    await mkdir(join(dotfiles, "sessions"), { recursive: true });
+
+    await symlink(dotfiles, linked);
+
+    harness.deps.env.PI_CODING_AGENT_DIR = linked;
+
+    const script = join(dotfiles, "sessions", "--repo--", "check.sh");
+
+    expect(await refusal(join(mounted, "check.sh"))).toBeUndefined();
+    expect(await refusal(join(mounted, "check.sh"), mounted)).toBe(
+      `update.check: ${join(mounted, "check.sh")} is inside ${mounted}, which a sandbox can write`,
+    );
+    expect(await refusal(script)).toBe(
+      `update.check: ${script} is inside ${join(dotfiles, "sessions")}, which a sandbox can write`,
+    );
+  });
 });
 
 describe("pi installed with npm install -g", () => {
@@ -284,6 +313,16 @@ describe("pi installed with npm install -g", () => {
     expect(npmCalls(planted)).toEqual([]);
     expect(npmCalls(steered)).toHaveLength(1);
     expect(interactiveCall(steered)).toBeUndefined();
+  });
+
+  it("never asks an npm found inside the host sessions folder", async () => {
+    const harness = await createHarness({ hostPi: false });
+    const planted = await writeNpmPi(join(harness.hostAgentDir, "sessions", "--planted--"), "1.6.0");
+
+    harness.deps.env.PATH = planted.bin;
+
+    expect(await run(["--no-sandbox"], harness.deps)).toBe(1);
+    expect(npmCalls(harness)).toEqual([]);
   });
 
   it("is found when npm and the package lie in a git checkout no sandbox has run in, as Homebrew and nvm install them", async () => {

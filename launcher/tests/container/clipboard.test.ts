@@ -1,11 +1,11 @@
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, realpath, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { Backend } from "../../cli/index.ts";
 import { type ClipboardContent, copyTee, pasteBridge } from "../../container/clipboard.ts";
 import type { ExecIo, ExecSpec, MountSpec } from "../../engine/index.ts";
+import { fileTempDir } from "../support/temp-dir.ts";
 
 const readFailures = vi.hoisted(() => new Map<string, string>());
 
@@ -14,11 +14,12 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 
   return {
     ...actual,
-    readFile: (path: string) => {
-      const code = readFailures.get(path);
+    readFile: (...args: Parameters<typeof actual.readFile>) => {
+      const [path] = args;
+      const code = typeof path === "string" ? readFailures.get(path) : undefined;
 
       return code === undefined
-        ? actual.readFile(path)
+        ? actual.readFile(...args)
         : Promise.reject(Object.assign(new Error(code), { code }));
     },
   };
@@ -119,7 +120,7 @@ describe("pasteBridge", () => {
   const root: { dir: string } = { dir: "" };
 
   beforeAll(async () => {
-    root.dir = await realpath(await mkdtemp(join(tmpdir(), "pinata-paste-")));
+    root.dir = await realpath(fileTempDir("paste"));
 
     await writeFile(join(root.dir, "my shot.png"), PNG);
 
@@ -131,8 +132,6 @@ describe("pasteBridge", () => {
 
     readFailures.set(join(root.dir, "denied.png"), "EPERM");
   });
-
-  afterAll(() => rm(root.dir, { recursive: true, force: true }));
 
   const bridged = async (
     chunks: string[],

@@ -1,5 +1,6 @@
 import { join, resolve } from "node:path";
-import { GUEST_PATHS, hostAgentDir, isWithin, PI_SESSION_DIR_VARIABLE } from "../shared/index.ts";
+import { isWithin } from "../../helpers/index.ts";
+import { GUEST_PATHS, hostAgentDir, PI_SESSION_DIR_VARIABLE } from "../shared/index.ts";
 
 export type HostSessions = { dir: string } | { off: string; notice: boolean };
 

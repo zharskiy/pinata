@@ -1,8 +1,9 @@
 import { realpathSync } from "node:fs";
 import { realpath } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isWithin } from "../../helpers/index.ts";
 
 export const PI_AGENT_DIR_VARIABLE = "PI_CODING_AGENT_DIR";
 
@@ -68,21 +69,10 @@ export const hostAgentDir = (home: string, env: NodeJS.ProcessEnv) => {
 
 const launcherDir = (home: string, env: NodeJS.ProcessEnv) => join(hostAgentDir(home, env), APP);
 
-const realBeneath = (path: string): string => {
-  const absolute = resolve(path);
-  const parent = dirname(absolute);
-
-  try {
-    return realpathSync.native(absolute);
-  } catch {
-    return parent === absolute ? absolute : join(realBeneath(parent), basename(absolute));
-  }
-};
-
 const configuredStateDir = (env: NodeJS.ProcessEnv) => {
   const configured = present(env.PINATA_STATE_DIR);
 
-  return configured === undefined ? undefined : realBeneath(configured);
+  return configured === undefined ? undefined : realOrResolvedSync(configured);
 };
 
 export const launcherPaths = (context: Partial<PathContext> = {}): LauncherPaths => {
@@ -95,31 +85,29 @@ export const launcherPaths = (context: Partial<PathContext> = {}): LauncherPaths
   };
 };
 
-export const isWithin = (path: string, parent: string) => {
-  const rest = relative(parent, path);
-
-  return rest === "" || (rest !== ".." && !rest.startsWith(`..${sep}`) && !isAbsolute(rest));
-};
-
 export const outermostPaths = (paths: string[]) => {
   const unique = [...new Set(paths)];
 
   return unique.filter((path) => !unique.some((other) => other !== path && isWithin(path, other)));
 };
 
-export const realOrResolved = async (path: string) => {
+export const realOrResolved = async (path: string): Promise<string> => {
   const absolute = resolve(path);
+  const parent = dirname(absolute);
 
-  return realpath(absolute).catch(() => absolute);
+  return realpath(absolute).catch(async () =>
+    parent === absolute ? absolute : join(await realOrResolved(parent), basename(absolute)),
+  );
 };
 
-export const realOrResolvedSync = (path: string) => {
+export const realOrResolvedSync = (path: string): string => {
   const absolute = resolve(path);
+  const parent = dirname(absolute);
 
   try {
     return realpathSync.native(absolute);
   } catch {
-    return absolute;
+    return parent === absolute ? absolute : join(realOrResolvedSync(parent), basename(absolute));
   }
 };
 

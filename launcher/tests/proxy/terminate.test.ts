@@ -7,14 +7,13 @@ import type { CredentialRule } from "../../config/index.ts";
 import { createDialer } from "../../proxy/dial.ts";
 import type { SecretReply, SecretResolver } from "../../proxy/secrets/index.ts";
 import type { LauncherCa } from "../../proxy/tls-ca.ts";
+import { fileTempDir } from "../support/temp-dir.ts";
 import {
   closeServer,
-  createStateDir,
   fakeResolver,
   listen,
   openCa,
   portOf,
-  removeDir,
   resolveTo,
   startTestProxy,
   type TestProxy,
@@ -189,6 +188,19 @@ const respond = (
     return;
   }
 
+  if (request.url === "/proxy-headers") {
+    response.writeHead(200, {
+      "proxy-agent": "pinata",
+      "proxy-authentication-info": "nextnonce=abc",
+      "proxy-status": "upstream-cache",
+      "x-kept": "yes",
+    });
+
+    response.end("{}");
+
+    return;
+  }
+
   if (request.url === "/echo-auth") {
     response.writeHead(200, { "x-echo-authorization": String(request.headers.authorization) });
 
@@ -255,7 +267,7 @@ const startUpstream = async () => {
     }
 
     socket.write(
-      `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nX-Seen-Key: ${request.headers["x-api-key"]}\r\n\r\n`,
+      `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade, X-Upstream-Hop\r\nX-Upstream-Hop: 1\r\nProxy-Agent: upstream\r\nX-Seen-Key: ${request.headers["x-api-key"]}\r\n\r\n`,
     );
 
     socket.pipe(socket);
@@ -267,7 +279,7 @@ const startUpstream = async () => {
 };
 
 beforeAll(async () => {
-  state.stateDir = await createStateDir();
+  state.stateDir = fileTempDir("proxy");
   state.ca = await openCa(state.stateDir);
   state.upstream = await startUpstream();
   state.test = await startTestProxy({
@@ -294,8 +306,6 @@ afterAll(async () => {
   await state.test?.proxy.close();
 
   await closeServer(state.upstream);
-
-  await removeDir(state.stateDir);
 });
 
 const through = (host: string, path: string, headers: Record<string, string> = {}) =>
@@ -327,6 +337,24 @@ describe("a header rule with a placeholder", () => {
     });
 
     expect(body.headers["proxy-authorization"]).toBeUndefined();
+  });
+
+  it("never forwards another proxy- header the client sends inside the tunnel", async () => {
+    const body = await echoed("llm.test", "/v1/messages", { "proxy-status": "client", "x-kept": "yes" });
+
+    expect(body.headers["proxy-status"]).toBeUndefined();
+    expect(body.headers["x-kept"]).toBe("yes");
+  });
+
+  it("never returns the proxy- headers of the upstream reply", async () => {
+    const response = await through("llm.test", "/proxy-headers");
+
+    await readBody(response);
+
+    expect(response.headers["proxy-agent"]).toBeUndefined();
+    expect(response.headers["proxy-authentication-info"]).toBeUndefined();
+    expect(response.headers["proxy-status"]).toBeUndefined();
+    expect(response.headers["x-kept"]).toBe("yes");
   });
 
   it("forwards any other value of the auth header untouched", async () => {
@@ -380,6 +408,32 @@ describe("a header rule with a placeholder", () => {
     expect(reply).toBe("ping");
 
     secure.destroy();
+  });
+
+  it("drops proxy- headers and headers named in Connection from the upgrade reply", async () => {
+    const secure = await secureTunnel(
+      state.test.proxy.port,
+      "llm.test:443",
+      "llm.test",
+      state.ca.certPem,
+      state.token,
+    );
+
+    secure.write(
+      `GET /socket HTTP/1.1\r\nHost: llm.test\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nx-api-key: ${PLACEHOLDER}\r\n\r\n`,
+    );
+
+    const head = await new Promise<string>((resolve) =>
+      secure.once("data", (chunk: Buffer) => resolve(String(chunk))),
+    );
+
+    secure.destroy();
+
+    expect(head).toContain("101 Switching Protocols");
+    expect(head).toMatch(/^Upgrade: websocket\r$/im);
+    expect(head).toMatch(/^Connection: Upgrade, X-Upstream-Hop\r$/im);
+    expect(head).not.toMatch(/^Proxy-Agent:/im);
+    expect(head).not.toMatch(/^X-Upstream-Hop:/im);
   });
 
   it("logs the terminated connection without the credential", async () => {
@@ -562,7 +616,7 @@ describe("a rule on a non-443 port", () => {
   const local: { test?: TestProxy; stateDir: string } = { stateDir: "" };
 
   beforeAll(async () => {
-    local.stateDir = await createStateDir();
+    local.stateDir = fileTempDir("proxy");
     local.test = await startTestProxy({
       stateDir: local.stateDir,
       policy: { allow: [] },
@@ -575,8 +629,6 @@ describe("a rule on a non-443 port", () => {
 
   afterAll(async () => {
     await local.test?.proxy.close();
-
-    await removeDir(local.stateDir);
   });
 
   it("intercepts the host on the rule port and injects the credential", async () => {
@@ -714,7 +766,7 @@ describe("an upstream certificate the proxy does not trust", () => {
   const local: { test?: TestProxy; stateDir: string } = { stateDir: "" };
 
   beforeAll(async () => {
-    local.stateDir = await createStateDir();
+    local.stateDir = fileTempDir("proxy");
     local.test = await startTestProxy({
       stateDir: local.stateDir,
       policy: { allow: ["api.test"] },
@@ -728,8 +780,6 @@ describe("an upstream certificate the proxy does not trust", () => {
 
   afterAll(async () => {
     await local.test?.proxy.close();
-
-    await removeDir(local.stateDir);
   });
 
   it("answers 502 with the certificate error and names tls.extraCa", async () => {
@@ -762,7 +812,7 @@ describe("an upstream that never finishes the TLS handshake", () => {
   const local: { test?: TestProxy; stateDir: string; dialled: Duplex[] } = { stateDir: "", dialled: [] };
 
   beforeAll(async () => {
-    local.stateDir = await createStateDir();
+    local.stateDir = fileTempDir("proxy");
     local.test = await startTestProxy({
       stateDir: local.stateDir,
       policy: { allow: ["api.test"] },
@@ -785,8 +835,6 @@ describe("an upstream that never finishes the TLS handshake", () => {
 
   afterAll(async () => {
     await local.test?.proxy.close();
-
-    await removeDir(local.stateDir);
   });
 
   it("answers 502 with the handshake timeout and notes the denial", async () => {
@@ -821,7 +869,7 @@ describe("a terminated response slower than the handshake bound", () => {
   const local: { test?: TestProxy; stateDir: string } = { stateDir: "" };
 
   beforeAll(async () => {
-    local.stateDir = await createStateDir();
+    local.stateDir = fileTempDir("proxy");
     local.test = await startTestProxy({
       stateDir: local.stateDir,
       policy: { allow: ["api.test"] },
@@ -835,8 +883,6 @@ describe("a terminated response slower than the handshake bound", () => {
 
   afterAll(async () => {
     await local.test?.proxy.close();
-
-    await removeDir(local.stateDir);
   });
 
   it("completes once the upstream answers after the bound has passed", async () => {
@@ -873,7 +919,7 @@ describe("restricted addresses after DNS", () => {
   const local: { test?: TestProxy; stateDir: string; token: string } = { stateDir: "", token: "" };
 
   beforeAll(async () => {
-    local.stateDir = await createStateDir();
+    local.stateDir = fileTempDir("proxy");
     local.test = await startTestProxy({
       stateDir: local.stateDir,
       policy: { allow: ["api.test"] },
@@ -887,8 +933,6 @@ describe("restricted addresses after DNS", () => {
 
   afterAll(async () => {
     await local.test?.proxy.close();
-
-    await removeDir(local.stateDir);
   });
 
   it("refuses a terminated rule host that resolves to a private address before the tunnel opens", async () => {
@@ -927,7 +971,7 @@ describe("a rule that answers with a sign-in reply", () => {
   };
 
   beforeAll(async () => {
-    local.stateDir = await createStateDir();
+    local.stateDir = fileTempDir("proxy");
     local.test = await startTestProxy({
       stateDir: local.stateDir,
       policy: { allow: ["api.test"] },
@@ -949,8 +993,6 @@ describe("a rule that answers with a sign-in reply", () => {
 
   afterAll(async () => {
     await local.test?.proxy.close();
-
-    await removeDir(local.stateDir);
   });
 
   const secure = () =>

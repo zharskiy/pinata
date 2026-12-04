@@ -20,6 +20,7 @@ import {
 } from "../../engine/index.ts";
 import { createdBodyOf } from "../support/engine-body.ts";
 import { createFakeBackend, FAKE_INSTALL, FAKE_NETWORK } from "../support/fake-backend.ts";
+import { rejectionOf } from "../support/rejection.ts";
 
 const STATE = "/state";
 
@@ -62,16 +63,6 @@ const live = (fake: Fake) =>
 
 const ofRole = (fake: Fake, role: string) =>
   [...fake.containers.values()].filter((entry) => roleOf(entry.summary.labels) === role);
-
-const problemOf = async (pending: Promise<unknown>) => {
-  try {
-    await pending;
-
-    return undefined;
-  } catch (error) {
-    return error as Error & { hint?: string };
-  }
-};
 
 const dbVolume = configVolumeName(STATE, "dbdata");
 
@@ -235,7 +226,7 @@ describe("ensureServices", () => {
 
     const { input } = inputOf(fake, { services, othersLive: async () => true });
 
-    expect((await problemOf(ensureServices(input)))?.message).toBe("service db was not ready within 1 s");
+    expect((await rejectionOf(ensureServices(input)))?.message).toBe("service db was not ready within 1 s");
   });
 
   it("keeps the running services and says so when they changed while another session uses them", async () => {
@@ -265,7 +256,7 @@ describe("ensureServices", () => {
     const fake = createFakeBackend();
     const failing = { ...db, command: ["sh", "-c", "echo listening failed; exit 3"] };
     const { input } = inputOf(fake, { services: [failing, cache] });
-    const error = await problemOf(ensureServices(input));
+    const error = await rejectionOf(ensureServices(input));
 
     expect(error?.message).toBe("service db exited with code 3 before it was ready\nlistening failed");
     expect(error?.hint).toBe("check services[0] in the config");
@@ -289,7 +280,7 @@ describe("ensureServices", () => {
     const { input } = inputOf(fake, {
       services: [{ ...db, ready: { command: ["db-ready"], timeoutSeconds: 1 } }],
     });
-    const error = await problemOf(ensureServices(input));
+    const error = await rejectionOf(ensureServices(input));
 
     expect(error?.message).toBe("service db was not ready within 1 s\nwaiting for disk");
     expect(fake.containers.size).toBe(0);
@@ -301,7 +292,7 @@ describe("ensureServices", () => {
     const failing = { ...cache, command: ["sh", "-c", "exit 1"] };
     const { input } = inputOf(fake, { services: [db, failing], othersLive: async () => true });
 
-    expect((await problemOf(ensureServices(input)))?.message).toBe(
+    expect((await rejectionOf(ensureServices(input)))?.message).toBe(
       "service cache exited with code 1 before it was ready",
     );
     expect(live(fake).map((summary) => roleOf(summary.labels))).toEqual(["pod", "service"]);
@@ -321,7 +312,7 @@ describe("ensureServices", () => {
       },
     });
     const { input } = inputOf(fake, { signal: cancel.signal });
-    const error = await problemOf(ensureServices(input));
+    const error = await rejectionOf(ensureServices(input));
 
     expect(error?.message).toBe("cancelled");
     expect(fake.containers.size).toBe(0);
@@ -368,7 +359,7 @@ describe("changed services while another session uses them", () => {
 
     const { input } = inputOf(fake, { services: [db], othersLive: async () => true });
 
-    expect((await problemOf(ensureServices(input)))?.message).toBe(
+    expect((await rejectionOf(ensureServices(input)))?.message).toBe(
       "service cache is stopped and could not be started",
     );
     expect(live(fake)).toHaveLength(2);

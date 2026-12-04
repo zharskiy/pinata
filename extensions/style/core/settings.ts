@@ -1,10 +1,8 @@
 import {
-  errorText,
   readSettingsFiles,
   type SettingsLocation,
   type SettingsSchema,
-  settingsPath,
-  writeSettingsFile,
+  saveUserSettings,
 } from "../../../platform/shared/index.ts";
 
 type StyleSettings = { style: string };
@@ -23,11 +21,5 @@ export const readStyleSettings = (names: readonly string[], location: SettingsLo
   return { user: user.style, project: project.style, errors };
 };
 
-export const saveStyle = (location: SettingsLocation, style: string): string | undefined => {
-  try {
-    writeSettingsFile(location, "user", SETTINGS_FILE, `${JSON.stringify({ style }, null, 2)}\n`);
-    return undefined;
-  } catch (error) {
-    return `cannot save ${settingsPath(location, "user", SETTINGS_FILE)}: ${errorText(error)}`;
-  }
-};
+export const saveStyle = (location: SettingsLocation, style: string) =>
+  saveUserSettings(location, SETTINGS_FILE, { style });

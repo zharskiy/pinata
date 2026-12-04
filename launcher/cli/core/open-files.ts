@@ -1,3 +1,4 @@
+import { inSequence } from "../../../helpers/index.ts";
 import { LauncherError } from "../../shared/index.ts";
 import { isSet } from "../prompt/terminal.ts";
 import { type CliDeps, isTerminal } from "./deps.ts";
@@ -84,11 +85,7 @@ interface SudoCommand {
 const shownCommand = (command: SudoCommand) => command.argv.join(" ");
 
 const runAll = (deps: CliDeps, commands: SudoCommand[]) =>
-  commands.reduce(async (previous: Promise<unknown>, command) => {
-    await previous;
-
-    return runQuietly(deps, command.argv, { input: command.input });
-  }, Promise.resolve<unknown>(undefined));
+  inSequence(commands, (command) => runQuietly(deps, command.argv, { input: command.input }));
 
 const failureOf = (error: unknown) => {
   if (error instanceof LauncherError) {

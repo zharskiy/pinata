@@ -6,7 +6,7 @@ import { tempDir } from "../support/temp-dir.ts";
 const state = { dir: "" };
 
 beforeEach(async () => {
-  state.dir = await tempDir("mcp-login");
+  state.dir = tempDir("mcp-login");
 });
 
 const KEYS = Array.from({ length: 4 }, (_, index) => `mcp__server_${index}|https://mcp${index}.test/`);

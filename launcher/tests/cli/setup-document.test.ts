@@ -184,7 +184,7 @@ describe("diffOf", () => {
 
 describe("writing the config document", () => {
   const fileIn = async () => {
-    const dir = await tempDir("setup-write");
+    const dir = tempDir("setup-write");
 
     return { dir, file: join(dir, "pinata", "config.json") };
   };

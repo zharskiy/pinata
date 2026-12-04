@@ -1,17 +1,11 @@
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { NOTICE_STATUSES, type SessionNotice } from "../../../common/sandbox-contract/index.ts";
+import { errorMessage, isPlainObject, parseJsonOrUndefined } from "../../../helpers/index.ts";
 import { MAX_WRITE_BACK_CHARS } from "../../config/index.ts";
 import type { HostPi } from "../../hostpi/index.ts";
 import { signalGroup } from "../../proxy/index.ts";
-import {
-  errorMessage,
-  isControlChar,
-  isJsonObject,
-  type JsonObject,
-  stateLayout,
-  writeFileAtomic,
-} from "../../shared/index.ts";
+import { isControlChar, type JsonObject, stateLayout, writeLauncherFile } from "../../shared/index.ts";
 import type { LaunchContext } from "./context.ts";
 import { type CliDeps, isTerminal } from "./deps.ts";
 import { refuseSandboxWritable } from "./host-pi.ts";
@@ -38,7 +32,7 @@ const NO_CHECK: UpdateCheck = {
 const isText = (value: unknown): value is string => typeof value === "string";
 
 const fits = (value: unknown, required: string[], optional: string[]): value is JsonObject =>
-  isJsonObject(value) &&
+  isPlainObject(value) &&
   required.every((key) => isText(value[key])) &&
   optional.every((key) => value[key] === undefined || isText(value[key]));
 
@@ -56,16 +50,8 @@ const picked = (value: JsonObject, keys: string[]) =>
     }),
   );
 
-const jsonOf = (text: string): unknown => {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-};
-
 const parse = (value: unknown) => {
-  const log = isJsonObject(value) ? value.changelog : undefined;
+  const log = isPlainObject(value) ? value.changelog : undefined;
 
   if (
     !fits(value, ["status"], ["message"]) ||
@@ -89,11 +75,16 @@ const interactive = (deps: CliDeps) => isTerminal(deps.terminal.stdin) && isTerm
 
 const failureLine = (reason: string) => `update.check failed: ${reason} (run it by hand to see why)`;
 
+interface CheckRun {
+  sandboxed: boolean;
+  timeoutMs?: number;
+}
+
 export const startUpdateCheck = async (
   deps: CliDeps,
   context: LaunchContext,
   pi: HostPi,
-  timeoutMs = TIMEOUT_MS,
+  { sandboxed, timeoutMs = TIMEOUT_MS }: CheckRun,
 ): Promise<UpdateCheck> => {
   const argv = context.effective.config.update.check;
 
@@ -101,7 +92,13 @@ export const startUpdateCheck = async (
     return NO_CHECK;
   }
 
-  const refusal = await refuseSandboxWritable(deps, context.effective.config, "update.check", argv).then(
+  const refusal = await refuseSandboxWritable(
+    deps,
+    context.effective.config,
+    "update.check",
+    argv,
+    sandboxed ? context.mountedRoot : undefined,
+  ).then(
     () => undefined,
     (error: unknown) => errorMessage(error),
   );
@@ -177,7 +174,7 @@ export const startUpdateCheck = async (
       return;
     }
 
-    const result = parse(jsonOf(Buffer.concat(chunks).toString()));
+    const result = parse(parseJsonOrUndefined(Buffer.concat(chunks).toString()));
 
     if (result === undefined) {
       settle(undefined, failureLine("invalid output"));
@@ -187,7 +184,9 @@ export const startUpdateCheck = async (
 
     settle(result);
 
-    saving = writeFileAtomic(file, JSON.stringify({ pinata, pi: pi.version, result })).catch(() => undefined);
+    saving = writeLauncherFile(file, JSON.stringify({ pinata, pi: pi.version, result })).catch(
+      () => undefined,
+    );
   });
 
   const last = () => {

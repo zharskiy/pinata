@@ -1,10 +1,10 @@
 import { removeLaunchContainer } from "../../container/index.ts";
 import { endLaunch, type Launch, newLaunchId, othersLive, registerLaunch } from "../../launches/index.ts";
-import { errorMessage, processMark, writeRepoRecord } from "../../shared/index.ts";
+import { processMark, writeRepoRecord } from "../../shared/index.ts";
 import type { HostSessions } from "../../workspace/index.ts";
-import type { Backend } from "./backend.ts";
+import { type Backend, reachableOrUndefined } from "./backend.ts";
 import type { LaunchContext } from "./context.ts";
-import { type CliDeps, writeLine, writeNotices } from "./deps.ts";
+import { type CliDeps, warnFailure, writeLine, writeNotices } from "./deps.ts";
 import { sweepRepoSessions } from "./host-sessions.ts";
 import { whenLastOfRepo, withPrepareLock } from "./prepare.ts";
 import { clearMarkers, removeRepoSandbox, sweepOrphans } from "./sweep.ts";
@@ -44,10 +44,7 @@ const removeOwnContainer = async (deps: CliDeps, launch: Launch, backend?: Backe
   return removeLaunchContainer(backend, launch.launchId).then(
     () => true,
     (error: unknown) => {
-      writeLine(
-        deps.stderr,
-        `pinata: warning: the launch's container was not removed: ${errorMessage(error)}`,
-      );
+      warnFailure(deps, "the launch's container was not removed", error);
 
       return false;
     },
@@ -99,7 +96,7 @@ export const finishLaunch = async (
   ending: { launch: Launch; sessions: HostSessions; signal: AbortSignal },
 ) => {
   const { launch, signal } = ending;
-  const engine = (await backend.detect()).available ? backend : undefined;
+  const engine = await reachableOrUndefined(backend);
 
   if (await removeOwnContainer(deps, launch, engine)) {
     await clearOwnMarkers(deps, launch, ending.sessions);
@@ -108,7 +105,7 @@ export const finishLaunch = async (
   const ended = await endLaunch(context.stateDir, launch.launchId)
     .then((remaining) => endRepo(deps, context, { remaining, backend: engine, signal }))
     .catch((error: unknown) => {
-      writeLine(deps.stderr, `pinata: warning: could not end the launch: ${errorMessage(error)}`);
+      warnFailure(deps, "could not end the launch", error);
 
       return false;
     });

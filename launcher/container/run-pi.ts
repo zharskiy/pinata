@@ -1,9 +1,9 @@
-import { constants } from "node:os";
-import { Writable } from "node:stream";
 import { launchSettings } from "../../common/sandbox-contract/index.ts";
+import { onSignals, type SignalSource, settlesWithin, signalExitCode } from "../../helpers/index.ts";
 import type { Engine, TerminalSize } from "../engine/index.ts";
 import type { Workspace } from "../workspace/index.ts";
 import { copyTee, type HostClipboard, pasteBridge } from "./clipboard.ts";
+import { discard } from "./lifecycle.ts";
 
 export interface HostTerminal {
   stdin: NodeJS.ReadableStream & { isTTY?: boolean; setRawMode?: (mode: boolean) => unknown };
@@ -12,11 +12,6 @@ export interface HostTerminal {
   columns: number;
   rows: number;
   onResize(listener: (size: TerminalSize) => void): () => void;
-}
-
-export interface SignalSource {
-  on(signal: NodeJS.Signals, listener: () => void): unknown;
-  off(signal: NodeJS.Signals, listener: () => void): unknown;
 }
 
 export interface RunPiInput {
@@ -38,8 +33,6 @@ interface PiStreams {
   release(): void;
 }
 
-const SIGNAL_EXIT_BASE = 128;
-
 const GRACE_MS = 5000;
 
 const SIGNALS: NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
@@ -48,11 +41,6 @@ const PID_FILE = "/tmp/pinata-pi.pid";
 
 const isInteractive = (terminal: HostTerminal) =>
   terminal.stdin.isTTY === true && terminal.stdout.isTTY === true;
-
-const discard = () =>
-  new Writable({
-    write: (_chunk, _encoding, done) => done(),
-  });
 
 const withRawMode = async <T>(terminal: HostTerminal, interactive: boolean, action: () => Promise<T>) => {
   const raw = interactive && terminal.stdin.setRawMode !== undefined;
@@ -71,40 +59,16 @@ const withRawMode = async <T>(terminal: HostTerminal, interactive: boolean, acti
 };
 
 const listenFor = (source: SignalSource, names: NodeJS.Signals[]) => {
-  const stops: Array<() => void> = [];
+  let stop = () => {};
   const received = new Promise<NodeJS.Signals>((resolve) => {
-    names.forEach((name) => {
-      const listener = () => resolve(name);
-
-      source.on(name, listener);
-
-      stops.push(() => source.off(name, listener));
-    });
+    stop = onSignals(source, names, resolve);
   });
-
-  const stop = () =>
-    stops.forEach((unsubscribe) => {
-      unsubscribe();
-    });
 
   return { received, stop };
 };
 
-const endsWithin = (running: Promise<unknown>, ms: number) => {
-  const timer: { handle?: NodeJS.Timeout } = {};
-  const ended = running.then(
-    () => true,
-    () => true,
-  );
-  const timeout = new Promise<boolean>((resolve) => {
-    timer.handle = setTimeout(() => resolve(false), ms);
-  });
-
-  return Promise.race([ended, timeout]).finally(() => clearTimeout(timer.handle));
-};
-
 const quietExec = (input: RunPiInput, script: string) =>
-  endsWithin(
+  settlesWithin(
     input.backend.exec(
       { containerId: input.containerId, command: ["sh", "-c", script], env: {}, workdir: "/" },
       { stdout: discard(), stderr: discard(), tty: false },
@@ -114,16 +78,16 @@ const quietExec = (input: RunPiInput, script: string) =>
 
 const settleSignal = async (input: RunPiInput, running: Promise<number>, signal: NodeJS.Signals) => {
   const grace = input.graceMs ?? GRACE_MS;
-  const signalled = SIGNAL_EXIT_BASE + constants.signals[signal];
+  const signalled = signalExitCode(signal);
   const code = running.catch(() => signalled);
 
   await quietExec(input, `kill -TERM "$(cat ${PID_FILE})"`);
 
-  if (await endsWithin(running, grace)) {
+  if (await settlesWithin(running, grace)) {
     return code;
   }
 
-  await endsWithin(input.backend.stopContainer(input.containerId, 0), grace);
+  await settlesWithin(input.backend.stopContainer(input.containerId, 0), grace);
 
   return signalled;
 };

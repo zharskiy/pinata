@@ -1,6 +1,5 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough, Writable } from "node:stream";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -25,6 +24,7 @@ import {
   type FakeEngineOptions,
 } from "../support/fake-engine.ts";
 import { createFakeRunner } from "../support/fake-runner.ts";
+import { tempDir } from "../support/temp-dir.ts";
 
 const IMAGE = "example.test/pinata:1";
 
@@ -57,14 +57,6 @@ const cleanups: Array<() => Promise<unknown>> = [];
 afterEach(async () => {
   await Promise.all(cleanups.splice(0).map((cleanup) => cleanup()));
 });
-
-const temporaryDir = async () => {
-  const dir = await mkdtemp(join(tmpdir(), "psb-"));
-
-  cleanups.push(() => rm(dir, { recursive: true, force: true }));
-
-  return dir;
-};
 
 const startEngine = async (options: FakeEngineOptions = {}) => {
   const engine = await createFakeEngine({ registry: { [IMAGE]: DIGEST }, ...options });
@@ -189,7 +181,7 @@ describe("engine status", () => {
   });
 
   it("reports an unreachable socket as unavailable with the path", async () => {
-    const dir = await temporaryDir();
+    const dir = tempDir("engine");
     const socketPath = join(dir, "missing.sock");
     const backend = createBackend({
       home: "/nonexistent",
@@ -205,7 +197,7 @@ describe("engine status", () => {
   });
 
   it("hints at the plain profile start, which leaves the docker context alone", async () => {
-    const dir = await temporaryDir();
+    const dir = tempDir("engine");
     const backend = createBackend({
       home: "/nonexistent",
       stateDir: "/nonexistent",
@@ -222,14 +214,11 @@ describe("engine status", () => {
   });
 
   const hungSocket = async () => {
-    const dir = await mkdtemp(join("/tmp", "psb-"));
-    const socketPath = join(dir, "hung.sock");
+    const socketPath = join(tempDir("engine"), "hung.sock");
     const server = createServer(() => undefined).listen(socketPath);
 
     cleanups.push(async () => {
       server.close();
-
-      await rm(dir, { recursive: true, force: true });
     });
 
     return socketPath;
@@ -264,8 +253,7 @@ describe("engine status", () => {
   });
 
   const halfAnswer = async (close: boolean) => {
-    const dir = await mkdtemp(join("/tmp", "psb-"));
-    const socketPath = join(dir, "half.sock");
+    const socketPath = join(tempDir("engine"), "half.sock");
     const server = createServer((connection) => {
       connection.once("data", () => {
         connection.write(
@@ -280,8 +268,6 @@ describe("engine status", () => {
 
     cleanups.push(async () => {
       server.close();
-
-      await rm(dir, { recursive: true, force: true });
     });
 
     return socketPath;
@@ -440,7 +426,7 @@ describe("engine container translation", () => {
   });
 
   it("names a host folder the VM does not share when the engine misses the bind source", async () => {
-    const host = await temporaryDir();
+    const host = tempDir("engine");
     const engine = await startEngine({ vmShares: ["/nowhere"] });
     const backend = backendFor(engine);
     const mounts = [{ kind: "bind" as const, source: host, target: "/work/repo", readOnly: false }];
@@ -522,7 +508,7 @@ describe("engine images", () => {
 
   it("builds an image from a context directory, streams its steps and returns its id", async () => {
     const engine = await startEngine();
-    const context = await temporaryDir();
+    const context = tempDir("engine");
 
     await writeFile(join(context, "Dockerfile"), "FROM scratch\n");
 
@@ -545,7 +531,7 @@ describe("engine images", () => {
 
   it("archives the build context without extended attributes", async () => {
     const engine = await startEngine();
-    const context = await temporaryDir();
+    const context = tempDir("engine");
     const processRunner = createProcessRunner();
     const tarCalls: string[][] = [];
 
@@ -575,7 +561,7 @@ describe("engine images", () => {
 
   const failingBuild = async (output: string[], error: string) => {
     const engine = await startEngine({ failBuild: { output, error } });
-    const context = await temporaryDir();
+    const context = tempDir("engine");
 
     await writeFile(join(context, "Dockerfile"), "FROM scratch\n");
 
@@ -660,7 +646,7 @@ describe("engine images", () => {
 
   it("sends build args to the build and none when there are none", async () => {
     const engine = await startEngine();
-    const context = await temporaryDir();
+    const context = tempDir("engine");
 
     await writeFile(join(context, "Dockerfile"), "FROM scratch\n");
 
@@ -686,7 +672,7 @@ describe("engine images", () => {
 
   it("gives every build the network, labels it managed and adds the labels it is given", async () => {
     const engine = await startEngine();
-    const context = await temporaryDir();
+    const context = tempDir("engine");
 
     await writeFile(join(context, "Dockerfile"), "FROM scratch\n");
 
@@ -711,7 +697,7 @@ describe("engine images", () => {
 
   it("labels builds as managed, lists images with their tags and use, and removes only unused ones", async () => {
     const engine = await startEngine();
-    const context = await temporaryDir();
+    const context = tempDir("engine");
     const backend = createBackend({
       home: "/nonexistent",
       stateDir: "/nonexistent",
@@ -755,7 +741,7 @@ describe("engine images", () => {
 
   it("refuses to remove an image with two tags by id and removes it tag by tag", async () => {
     const engine = await startEngine();
-    const context = await temporaryDir();
+    const context = tempDir("engine");
     const backend = createBackend({
       home: "/nonexistent",
       stateDir: "/nonexistent",

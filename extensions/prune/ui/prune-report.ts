@@ -1,6 +1,7 @@
 import { itemsOf, NAMESPACE, type Removed, SETTINGS_FILE } from "../../../common/session-prune/index.ts";
+import { errorMessage, noun } from "../../../helpers/index.ts";
 import { PAD, type RowLines } from "../../../platform/pi-adapter/index.ts";
-import { ELLIPSIS, errorText, noun } from "../../../platform/shared/index.ts";
+import { ELLIPSIS } from "../../../platform/shared/index.ts";
 import { MARKS } from "../../../platform/ui-kit/index.ts";
 
 export const NO_TERMINAL = `${NAMESPACE}: /prune needs the interactive terminal; days in ${SETTINGS_FILE} sets automatic pruning`;
@@ -23,12 +24,12 @@ export const progressLine =
 
 const GROUPED = new Intl.NumberFormat("en-US");
 
-const counted = (count: number, word: string) => `${GROUPED.format(count)} ${noun(count, word)}`;
+const groupedCount = (count: number, word: string) => `${GROUPED.format(count)} ${noun(count, word)}`;
 
 const listed = (pairs: readonly (readonly [number, string])[]) =>
-  pairs.map(([count, word]) => counted(count, word)).join(", ");
+  pairs.map(([count, word]) => groupedCount(count, word)).join(", ");
 
-export const daysText = (days: number) => counted(days, "day");
+export const daysText = (days: number) => groupedCount(days, "day");
 
 const parts = (removed: Removed) =>
   (
@@ -66,11 +67,12 @@ export const bytesText = (bytes: number) => {
 export const rowText = (removed: Removed) =>
   removed.bytes > 0 ? `${countsText(removed)}, ${bytesText(removed.bytes)}` : countsText(removed);
 
-export const foreignRowText = (count: number) => `${counted(count, "session")} kept, maybe open elsewhere`;
+export const foreignRowText = (count: number) =>
+  `${groupedCount(count, "session")} kept, maybe open elsewhere`;
 
 export const foreignText = (count: number, days: number) =>
   [
-    `${counted(count, "session")} not touched for ${daysText(days)} ${noun(count, "is", "are")} kept only because a pi this one cannot check marks ${noun(count, "it", "them")} open: one that runs apart from this one, with its own process ids.`,
+    `${groupedCount(count, "session")} not touched for ${daysText(days)} ${noun(count, "is", "are")} kept only because a pi this one cannot check marks ${noun(count, "it", "them")} open: one that runs apart from this one, with its own process ids.`,
     "If that pi still runs, its session is lost.",
     `Remove anyway, with ${noun(count, "its", "their")} agent runs and handoff dirs? This cannot be undone.`,
   ].join(" ");
@@ -108,9 +110,9 @@ export const outcomeText = (removed: Removed, expected: Removed, days: number) =
 
 export const abortedText = (reason: string) => `${NAMESPACE}: nothing removed, ${reason}`;
 
-export const failedText = (error: unknown) => `${NAMESPACE}: prune failed, ${errorText(error)}`;
+export const failedText = (error: unknown) => `${NAMESPACE}: prune failed, ${errorMessage(error)}`;
 
-export const sweepFailedText = (error: unknown) => `${NAMESPACE}: sweep failed, ${errorText(error)}`;
+export const sweepFailedText = (error: unknown) => `${NAMESPACE}: sweep failed, ${errorMessage(error)}`;
 
 export const saveFailedText = (failure: string) => `${NAMESPACE}: ${failure}`;
 

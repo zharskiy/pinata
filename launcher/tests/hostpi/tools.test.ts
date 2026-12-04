@@ -29,7 +29,7 @@ interface Setup {
 }
 
 const derive = async (setup: Setup = {}) => {
-  const home = await tempDir("tools-home");
+  const home = tempDir("tools-home");
   const bin = join(home, "bin");
 
   await Promise.all((setup.bins ?? []).map((name) => writeExecutable(join(bin, name))));
@@ -453,7 +453,7 @@ describe("URL userinfo in npmrc and pip.conf", () => {
       files: { ".npmrc": URL_NPMRC, ".config/pip/pip.conf": URL_PIP },
     });
     const sandbox = deriveSandboxPi({ ...pureInput(), tools });
-    const stateDir = await tempDir("tools-render");
+    const stateDir = tempDir("tools-render");
     const { renderDir } = await renderAgentDir({
       stateDir,
       hostAgentDir: join(home, "agent"),
@@ -600,7 +600,7 @@ describe("Maven settings in the sandbox", () => {
     const { home, tools } = await derive({ files: { ".m2/settings.xml": MAVEN_SETTINGS } });
     const sandbox = deriveSandboxPi({ ...pureInput(), tools });
     const { renderDir } = await renderAgentDir({
-      stateDir: await tempDir("maven-render"),
+      stateDir: tempDir("maven-render"),
       hostAgentDir: join(home, "agent"),
       hostHome: home,
       derived: sandbox,

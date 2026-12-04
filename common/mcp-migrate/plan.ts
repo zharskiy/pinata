@@ -1,6 +1,7 @@
+import { errorMessage, isPlainObject } from "../../helpers/index.ts";
 import type { Migrator, Origin, Places, Server } from "./migrator.ts";
-import { isLoopbackSse, isPlainObject, legacySse, sibling, sseSiblings } from "./server.ts";
-import { errorText, parseJson } from "./text.ts";
+import { isLoopbackSse, legacySse, sibling, sseSiblings } from "./server.ts";
+import { parseJson } from "./text.ts";
 
 export type Entry = { name: string; origin: string; server: Server; notes: string[] };
 
@@ -44,7 +45,7 @@ const parseTarget = (target: Target): Parsed | string => {
 
     return { config, servers: isPlainObject(config.mcpServers) ? config.mcpServers : {}, indent };
   } catch (error) {
-    return `${target.label}: ${errorText(error)}`;
+    return `${target.label}: ${errorMessage(error)}`;
   }
 };
 

@@ -1,5 +1,6 @@
+import { errorMessage } from "../../../../helpers/index.ts";
 import type { ThemeLike } from "../../../../platform/pi-adapter/index.ts";
-import { errorText, HINT_STATUS_PREFIX } from "../../../../platform/shared/index.ts";
+import { HINT_STATUS_PREFIX } from "../../../../platform/shared/index.ts";
 import {
   createPanelState,
   type PanelActionsAvailable,
@@ -79,7 +80,7 @@ export const agentPanelPlugin: Plugin = {
     };
 
     const report = (action: string, error: unknown) => {
-      host.ui.notify(`${NAMESPACE}: ${action} failed: ${errorText(error)}`, "warning");
+      host.ui.notify(`${NAMESPACE}: ${action} failed: ${errorMessage(error)}`, "warning");
     };
 
     const actions: PanelActions = {

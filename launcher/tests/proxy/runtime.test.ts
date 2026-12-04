@@ -1,9 +1,9 @@
-import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { chmod, mkdir, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createProxyRuntime } from "../../proxy/runtime.ts";
 import { stateLayout } from "../../shared/index.ts";
+import { tempDir } from "../support/temp-dir.ts";
 import { settingsOf } from "./harness.ts";
 
 const state = { stateDir: "" };
@@ -18,15 +18,13 @@ const runtimeWith = (allow: string[]) =>
   });
 
 beforeEach(async () => {
-  state.stateDir = await mkdtemp(join(tmpdir(), "pinata-runtime-"));
+  state.stateDir = tempDir("runtime");
 
   await mkdir(dirname(egressPath()), { recursive: true });
 });
 
 afterEach(async () => {
   await chmod(egressPath(), 0o600).catch(() => undefined);
-
-  await rm(state.stateDir, { recursive: true, force: true });
 });
 
 describe("live egress settings", () => {

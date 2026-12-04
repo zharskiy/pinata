@@ -1,4 +1,4 @@
-import { chmod, lstat, mkdir, readdir, readFile, realpath, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { sweepOrphans } from "../../cli/core/sweep.ts";
@@ -7,14 +7,8 @@ import { LABELS } from "../../engine/index.ts";
 import { readGrants } from "../../grants/index.ts";
 import { endLaunch, liveLaunches, newLaunchId, registerLaunch } from "../../launches/index.ts";
 import { processMark, repoRecordOf, sha256Hex, stateLayout, writeRepoRecord } from "../../shared/index.ts";
-import { tempDir } from "../support/temp-dir.ts";
-import { createFakeBackend, createHarness, sweepNow } from "./harness.ts";
-
-const exists = (path: string) =>
-  lstat(path).then(
-    () => true,
-    () => false,
-  );
+import { exists, tempDir } from "../support/temp-dir.ts";
+import { createFakeBackend, createHarness, fakeHarness, sweepNow } from "./harness.ts";
 
 const DEAD_PID = 2 ** 22 + 4321;
 
@@ -32,7 +26,7 @@ describe("the sweep of a repository no launch uses", () => {
       },
     };
     const harness = await createHarness({ backend: () => backend });
-    const root = join(await realpath(await tempDir("failed-engine")), "repo");
+    const root = join(await realpath(tempDir("failed-engine")), "repo");
     const hash = sha256Hex(root);
 
     await mkdir(root, { recursive: true });
@@ -53,9 +47,8 @@ describe("the sweep of a repository no launch uses", () => {
 
 describe("the sweep of what is left in the state dir", () => {
   it("keeps a repository under a mount point that is not mounted, though its empty folder is there", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
-    const mountRoot = join(await realpath(await tempDir("volumes")), "share");
+    const { fake, harness } = await fakeHarness();
+    const mountRoot = join(await realpath(tempDir("volumes")), "share");
     const root = join(mountRoot, "repo");
     const hash = sha256Hex(root);
     const files = stateLayout(harness.stateDir).repo(hash);
@@ -72,9 +65,8 @@ describe("the sweep of what is left in the state dir", () => {
   });
 
   it("forgets a repository whose folder is gone at the sweep, with its grants, and keeps its volumes", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
-    const root = join(await realpath(await tempDir("gone")), "repo");
+    const { fake, harness } = await fakeHarness();
+    const root = join(await realpath(tempDir("gone")), "repo");
     const hash = sha256Hex(root);
     const layout = stateLayout(harness.stateDir);
 
@@ -101,9 +93,8 @@ describe("the sweep of what is left in the state dir", () => {
   });
 
   it("keeps a repository whose root cannot be checked for another reason than it is missing", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
-    const locked = await realpath(await tempDir("locked"));
+    const { harness } = await fakeHarness();
+    const locked = await realpath(tempDir("locked"));
     const root = join(locked, "inner", "repo");
     const hash = sha256Hex(root);
     const files = stateLayout(harness.stateDir).repo(hash);
@@ -135,8 +126,7 @@ describe("the sweep of what is left in the state dir", () => {
   });
 
   it("removes the entry a killed launcher left", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { harness } = await fakeHarness();
     const hash = sha256Hex(harness.repoRoot);
     const entry = join(stateLayout(harness.stateDir).launches, `${newLaunchId()}.json`);
 
@@ -157,8 +147,7 @@ describe("the sweep of what is left in the state dir", () => {
   });
 
   it("removes the container of an ended launch while another launch of the repository runs", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
     const hash = sha256Hex(harness.repoRoot);
     const live = { launchId: newLaunchId(), repoHash: hash, startedAt: 1, ...(await processMark()) };
     const container = (launchId?: string) =>
@@ -189,8 +178,7 @@ describe("the sweep of what is left in the state dir", () => {
   });
 
   it("never takes a pod or a service of a running repository for an ended launch", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
     const hash = sha256Hex(harness.repoRoot);
     const live = { launchId: newLaunchId(), repoHash: hash, startedAt: 1, ...(await processMark()) };
     const companion = (role: string) =>
@@ -219,8 +207,7 @@ describe("the sweep of what is left in the state dir", () => {
   });
 
   it("removes a repository's session, pod and relay, the session with a short stop", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
     const orphan = "e".repeat(64);
     const repo = { [LABELS.managed]: "true", [LABELS.repoHash]: orphan };
     const agent = fake.addContainer({
@@ -247,8 +234,7 @@ describe("the sweep of what is left in the state dir", () => {
   });
 
   it("forgets a repository it knows only from engine labels once its sandbox is removed", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
     const orphan = "d".repeat(64);
     const id = fake.addContainer({
       name: `pinata-${orphan.slice(0, 12)}`,

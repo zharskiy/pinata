@@ -26,9 +26,15 @@ const printing = (value: unknown) => `process.stdout.write(${JSON.stringify(JSON
 
 const SLEEPING = "setInterval(() => undefined, 1000);";
 
-const startCheck = async (script: string, options: { timeoutMs?: number; root?: boolean } = {}) => {
+interface CheckOptions {
+  timeoutMs?: number;
+  root?: "configured" | "mounted";
+  sandboxed?: boolean;
+}
+
+const startCheck = async (script: string, options: CheckOptions = {}) => {
   const harness = await createHarness();
-  const dir = await tempDir("check");
+  const dir = tempDir("check");
   const file = join(dir, "check.mjs");
 
   await writeText(file, script);
@@ -40,14 +46,18 @@ const startCheck = async (script: string, options: { timeoutMs?: number; root?: 
   const config = sandboxConfig({
     update: {
       check:
-        options.root === true
-          ? ["/usr/bin/touch", join(await realpath(dir), "ran")]
-          : [process.execPath, file],
+        options.root === undefined
+          ? [process.execPath, file]
+          : ["/usr/bin/touch", join(await realpath(dir), "ran")],
     },
-    workspaceRoot: options.root === true ? dir : undefined,
+    workspaceRoot: options.root === "configured" ? dir : undefined,
   });
-  const context = { effective: { config }, stateDir: harness.stateDir } as LaunchContext;
-  const check = await startUpdateCheck(harness.deps, context, PI, options.timeoutMs);
+  const mounted = options.root === "mounted" ? { mountedRoot: dir } : {};
+  const context = { effective: { config }, stateDir: harness.stateDir, ...mounted } as LaunchContext;
+  const check = await startUpdateCheck(harness.deps, context, PI, {
+    sandboxed: options.sandboxed ?? true,
+    timeoutMs: options.timeoutMs,
+  });
 
   return { check, dir, file, last: stateLayout(harness.stateDir).update };
 };
@@ -153,7 +163,7 @@ describe("update.check", () => {
   });
 
   it("kills the whole group on stop(), a sleeping grandchild too", async () => {
-    const dir = await tempDir("grandchild");
+    const dir = tempDir("grandchild");
     const pidFile = join(dir, "pid");
     const { check } = await startCheck(
       `import { spawn } from "node:child_process";
@@ -177,7 +187,7 @@ ${SLEEPING}`,
   });
 
   it("writes no last result when stop() comes after a valid exit but before the close", async () => {
-    const pidFile = join(await tempDir("exited"), "pid");
+    const pidFile = join(tempDir("exited"), "pid");
     const { check, last } = await startCheck(
       `import { writeFileSync } from "node:fs";
 ${printing({ status: "current" })}
@@ -210,7 +220,7 @@ writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));`,
   });
 
   it("refuses a script inside the workspace root and does not run it", async () => {
-    const { check, dir } = await startCheck("", { root: true });
+    const { check, dir } = await startCheck("", { root: "configured" });
     const marker = join(await realpath(dir), "ran");
 
     expect(check.failure()).toMatch(
@@ -220,6 +230,26 @@ writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));`,
     await delay(300);
 
     expect(await exists(marker)).toBe(false);
+  });
+
+  it("refuses a script inside the root this launch mounts before any config names it", async () => {
+    const { check, dir } = await startCheck("", { root: "mounted" });
+    const marker = join(await realpath(dir), "ran");
+
+    expect(check.failure()).toMatch(
+      new RegExp(`^update\\.check: ${marker} is inside .*, which a sandbox can write$`),
+    );
+  });
+
+  it("runs a script inside the current root on a launch without a sandbox", async () => {
+    const { check, dir } = await startCheck("", { root: "mounted", sandboxed: false });
+    const marker = join(await realpath(dir), "ran");
+
+    expect(check.failure()).toBeUndefined();
+
+    await vi.waitFor(async () => expect(await exists(marker)).toBe(true), { timeout: 10_000 });
+
+    check.stop();
   });
 
   it("keeps the last result after a failed run", async () => {

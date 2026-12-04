@@ -1,5 +1,6 @@
 import { dirname } from "node:path";
-import { isWithin, tildeForm } from "../../shared/index.ts";
+import { counted, isWithin, noun } from "../../../helpers/index.ts";
+import { tildeForm } from "../../shared/index.ts";
 import { sessionsRunning, VM_TEXT, type VmApplied, type VmPhase, type VmSpec } from "../../vm/index.ts";
 import { printable, widthOf, wrap } from "../prompt/style.ts";
 import { existingVm, type VmBounds } from "./plan.ts";
@@ -126,10 +127,8 @@ export const vmInterruptWarning = (phase: VmPhase | undefined) =>
 export const stepTitle = (title: string, step: Step | undefined) =>
   step === undefined ? title : `${title}   step ${step.index} of ${step.count}`;
 
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
-
 export const sizeText = (size: VmSpec) =>
-  `${plural(size.cpus, "CPU", "CPUs")} · ${size.memoryGiB} GiB memory · ${size.diskGiB} GiB disk`;
+  `${counted(size.cpus, "CPU")} · ${size.memoryGiB} GiB memory · ${size.diskGiB} GiB disk`;
 
 const shown = (path: string, home: string) => printable(tildeForm(path, home));
 
@@ -148,7 +147,7 @@ const vmLine = (facts: HostFacts) => {
 const macLine = (facts: HostFacts) => {
   const disk = facts.freeDiskGiB === undefined ? "" : ` · ${facts.freeDiskGiB} GiB free disk`;
 
-  return `${plural(facts.cpus, "CPU", "CPUs")} · ${facts.memoryGiB} GiB memory${disk}`;
+  return `${counted(facts.cpus, "CPU")} · ${facts.memoryGiB} GiB memory${disk}`;
 };
 
 export const introLines = (facts: HostFacts, firstRun: boolean, plain: boolean) => {
@@ -189,7 +188,7 @@ const repoTag = (candidate: FolderCandidate, digits: number) => {
     return `${count}+ git repositories`;
   }
 
-  return candidate.repos === 1 ? `${count} git repository` : `${count} git repositories`;
+  return `${count} ${noun(candidate.repos, "git repository", "git repositories")}`;
 };
 
 const originTags = (candidate: FolderCandidate, digits: number) => {
@@ -307,7 +306,7 @@ const partsText = (parts: VmPart[]) => {
   return parts[0] === "size" ? "size" : "folders";
 };
 
-const afterExit = (sessions: number) => (sessions === 1 ? "after it exits" : "after they all exit");
+const afterExit = (sessions: number) => noun(sessions, "after it exits", "after they all exit");
 
 export const vmActionText = (action: VmAction) => {
   if (action.kind === "create") {
@@ -430,8 +429,7 @@ export const applyLines = (plan: Plan, facts: HostFacts, shape: FileShape, room:
   return ["When you apply:", ...file, ...vm];
 };
 
-const indentText = (indent: string) =>
-  indent.startsWith("\t") ? "tabs" : plural(indent.length, "space", "spaces");
+const indentText = (indent: string) => (indent.startsWith("\t") ? "tabs" : counted(indent.length, "space"));
 
 export const NOTHING_TO_DO =
   "Everything is set up: the file and the sandbox VM already match these settings.";

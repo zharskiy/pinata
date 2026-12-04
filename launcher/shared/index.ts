@@ -1,11 +1,9 @@
-export { ensureRandomHexFile, writeFileAtomic } from "./atomic-write.ts";
+export { ensureRandomHexFile, writeLauncherFile } from "./atomic-write.ts";
 export type { CommandRunner, RunOptions, RunResult } from "./command-runner.ts";
 export { createProcessRunner, withResolvedCommand } from "./command-runner.ts";
-export { errorMessage, LauncherError } from "./errors.ts";
+export { LauncherError } from "./errors.ts";
 export type { LockOutcome } from "./file-lock.ts";
 export {
-  withDirectoryLock,
-  withDirectoryLockIfFree,
   withFileLock,
   withFileLockIfFree,
   withFileLockUnless,
@@ -18,7 +16,6 @@ export type { IniSection } from "./ini.ts";
 export { iniWords, parseIni } from "./ini.ts";
 export type { JsonObject } from "./json-file.ts";
 export {
-  isJsonObject,
   jsonText,
   parseJsonObject,
   readJsonFile,
@@ -28,7 +25,7 @@ export {
 } from "./json-file.ts";
 export { bootTime, isLive, processMark, terminateProcess } from "./liveness.ts";
 export type { MavenHeader, MavenRepository, MavenServer, MavenSettings, XmlElement } from "./maven-xml.ts";
-export { escapeXml, parseMavenSettings, xmlLines } from "./maven-xml.ts";
+export { parseMavenSettings, xmlLines } from "./maven-xml.ts";
 export type { McpAuthEntry, McpLoginState } from "./mcp-auth-key.ts";
 export {
   isFreshMcpToken,
@@ -47,7 +44,6 @@ export {
   expandHome,
   hostAgentDir,
   isHomeForm,
-  isWithin,
   launcherEntry,
   launcherPaths,
   launcherRoot,
@@ -58,7 +54,7 @@ export {
   tildeForm,
   withoutTrailingSlash,
 } from "./paths.ts";
-export { pemCertificates } from "./pem.ts";
+export { parsedCertificate, pemCertificates } from "./pem.ts";
 export {
   isLauncherSetVariable,
   LAUNCHER_SET_VARIABLES,
@@ -99,3 +95,4 @@ export {
 export { isControlChar, lastLine, printable } from "./terminal-text.ts";
 export type { ToolConfigFormat, ToolConfigSelect } from "./tool-config.ts";
 export { isToolConfigKey, TOOL_CONFIG_FORMATS, toolConfigValue, urlPartOf } from "./tool-config.ts";
+export { isSafeVersion } from "./version.ts";

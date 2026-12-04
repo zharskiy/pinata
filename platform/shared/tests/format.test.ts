@@ -1,14 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  errorText,
-  formatCost,
-  formatDuration,
-  formatMoney,
-  formatPercent,
-  formatTokens,
-  formatWindow,
-  homeRelative,
-} from "../text/format.ts";
+import { errorMessage } from "../../../helpers/index.ts";
+import { formatCost, formatMoney, formatPercent, formatTokens, formatWindow } from "../text/format.ts";
 
 describe("shared formatters", () => {
   it("formats tokens as 999, 1.0k, 1.2M", () => {
@@ -32,36 +24,18 @@ describe("shared formatters", () => {
     ]);
   });
 
-  it("formats durations as seconds, minutes and hours", () => {
-    expect(formatDuration(3_000)).toBe("3s");
-    expect(formatDuration(75_000)).toBe("1m 15s");
-    expect(formatDuration(3_600_000)).toBe("1h 0m");
-    expect(formatDuration(0)).toBe("0s");
-    expect(formatDuration(62_000)).toBe("1m 2s");
-    expect(formatDuration(3_720_000)).toBe("1h 2m");
-    expect(formatDuration(-5)).toBe("0s");
-  });
-
-  it("formats a duration, cost or percentage that is not a finite number as empty", () => {
+  it("formats a cost or percentage that is not a finite number as empty", () => {
     const broken = [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
 
-    expect(broken.map(formatDuration)).toEqual(["", "", ""]);
     expect(broken.map((usd) => formatCost(usd))).toEqual([undefined, undefined, undefined]);
     expect(broken.map((usd) => formatMoney(usd))).toEqual(["$0.00", "$0.00", "$0.00"]);
     expect(broken.map((percent) => formatPercent(percent))).toEqual(["", "", ""]);
   });
 
   it("reads the message of an error and stringifies anything else", () => {
-    expect(errorText(new Error("boom"))).toBe("boom");
-    expect(errorText("plain")).toBe("plain");
-    expect(errorText(undefined)).toBe("undefined");
-  });
-
-  it("shortens paths under the home directory to ~ and leaves others alone", () => {
-    expect(homeRelative("/home/me/.pi/agent/mcp.json", "/home/me")).toBe("~/.pi/agent/mcp.json");
-    expect(homeRelative("/home/me", "/home/me")).toBe("~");
-    expect(homeRelative("/home/meow/x", "/home/me")).toBe("/home/meow/x");
-    expect(homeRelative("/home/me/x", "")).toBe("/home/me/x");
+    expect(errorMessage(new Error("boom"))).toBe("boom");
+    expect(errorMessage("plain")).toBe("plain");
+    expect(errorMessage(undefined)).toBe("undefined");
   });
 });
 

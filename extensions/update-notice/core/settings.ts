@@ -1,32 +1,23 @@
 import {
-  errorText,
-  readText,
+  readSettingsFile,
   type SettingsLocation,
+  type SettingsSchema,
+  saveUserSettings,
   settingsPath,
-  writeSettingsFile,
 } from "../../../platform/shared/index.ts";
 
 type Location = Pick<SettingsLocation, "agentDir" | "cwd">;
 
+type SeenSettings = { changelogSeen: string };
+
 const SETTINGS_FILE = "pi-update-notice.json";
 
-const SEEN_KEY = "changelogSeen";
-
-export const readSeen = (location: Location) => {
-  try {
-    const seen = JSON.parse(readText(settingsPath(location, "user", SETTINGS_FILE)) ?? "{}")[SEEN_KEY];
-
-    return typeof seen === "string" ? seen : undefined;
-  } catch {
-    return undefined;
-  }
+const schema: SettingsSchema<SeenSettings> = {
+  changelogSeen: { type: "pattern", pattern: /^/, of: "a string" },
 };
 
-export const saveSeen = (location: Location, id: string): string | undefined => {
-  try {
-    writeSettingsFile(location, "user", SETTINGS_FILE, `${JSON.stringify({ [SEEN_KEY]: id }, null, 2)}\n`);
-    return undefined;
-  } catch (error) {
-    return `cannot save ${settingsPath(location, "user", SETTINGS_FILE)}: ${errorText(error)}`;
-  }
-};
+export const readSeen = (location: Location) =>
+  readSettingsFile(schema, settingsPath(location, "user", SETTINGS_FILE)).patch.changelogSeen;
+
+export const saveSeen = (location: Location, id: string) =>
+  saveUserSettings(location, SETTINGS_FILE, { changelogSeen: id });

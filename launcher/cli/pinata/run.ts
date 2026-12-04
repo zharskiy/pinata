@@ -1,68 +1,32 @@
 import { dirname } from "node:path";
-import { parseArgs } from "node:util";
-import { errorMessage, LauncherError, launcherRoot } from "../../shared/index.ts";
+import { LauncherError, launcherRoot } from "../../shared/index.ts";
 import { configCommand } from "../commands/config.ts";
 import { doctorCommand } from "../commands/doctor.ts";
 import { VERBOSE_FLAG } from "../commands/doctor-checks.ts";
 import { egressCommand } from "../commands/egress.ts";
-import { helpCommand, usageOf } from "../commands/help.ts";
+import { helpCommand, isHelpFlag } from "../commands/help.ts";
 import { initCommand, YES_FLAG } from "../commands/init.ts";
 import { listCommand } from "../commands/list.ts";
-import { assertOptions } from "../commands/options.ts";
+import { assertOptions, END_OF_OPTIONS } from "../commands/options.ts";
 import { restartCommand } from "../commands/restart.ts";
 import { statusCommand } from "../commands/status.ts";
 import { stopCommand } from "../commands/stop.ts";
 import { type CliDeps, writeLine } from "../core/deps.ts";
 import { launcherVersion } from "../core/versions.ts";
-import { renderFailure } from "../run.ts";
-import { install } from "./install.ts";
+import { exitCodeOf } from "../run.ts";
+import { install, NO_MCP_IMPORT_FLAG } from "./install.ts";
 import { uninstall } from "./uninstall.ts";
 import { update } from "./update.ts";
 
 interface Command {
   run: (deps: CliDeps, args: string[], packageDir: string) => Promise<number> | number;
-  options?: string[] | "parsed";
+  options?: string[];
 }
-
-const HELP_FLAGS = ["-h", "--help"];
 
 const SANDBOX_FLAG = "--sandbox";
 
-const INSTALL_OPTIONS = { yes: { type: "boolean" }, "no-mcp-import": { type: "boolean" } } as const;
-
-const parseOptions = <T extends Record<string, { type: "string" | "boolean" }>>(
-  command: string,
-  args: string[],
-  options: T,
-) => {
-  try {
-    return parseArgs({ args, options, strict: true, allowPositionals: true });
-  } catch (error) {
-    throw new LauncherError(`${command}: ${errorMessage(error)}`, usageOf(command));
-  }
-};
-
-const assertPositionals = (command: string, positionals: string[], most: number) => {
-  if (positionals.length > most) {
-    throw new LauncherError(`${command}: unexpected argument "${positionals[most]}"`, usageOf(command));
-  }
-};
-
-const installCommand = (deps: CliDeps, args: string[], packageDir: string) => {
-  const { values, positionals } = parseOptions("install", args, INSTALL_OPTIONS);
-
-  assertPositionals("install", positionals, 0);
-
-  return install(deps, packageDir, values);
-};
-
-const updateCommand = (deps: CliDeps, args: string[], packageDir: string) => {
-  const { positionals } = parseOptions("update", args, {});
-
-  assertPositionals("update", positionals, 0);
-
-  return update(deps, packageDir);
-};
+const installCommand = (deps: CliDeps, args: string[], packageDir: string) =>
+  install(deps, packageDir, { yes: args.includes(YES_FLAG), noMcpImport: args.includes(NO_MCP_IMPORT_FLAG) });
 
 const printVersion = async (deps: CliDeps) => {
   writeLine(deps.stdout, await launcherVersion());
@@ -73,8 +37,8 @@ const printVersion = async (deps: CliDeps) => {
 const help: Command = { run: helpCommand };
 
 const COMMANDS: Record<string, Command> = {
-  install: { run: installCommand, options: "parsed" },
-  update: { run: updateCommand, options: "parsed" },
+  install: { run: installCommand, options: [YES_FLAG, NO_MCP_IMPORT_FLAG, END_OF_OPTIONS] },
+  update: { run: (deps, _args, packageDir) => update(deps, packageDir), options: [END_OF_OPTIONS] },
   uninstall: {
     run: (deps, args, packageDir) => uninstall(deps, packageDir, args.includes(SANDBOX_FLAG)),
     options: [SANDBOX_FLAG],
@@ -100,25 +64,16 @@ const dispatch = (deps: CliDeps, [name = "help", ...args]: string[], packageDir:
     throw new LauncherError(`unknown command "pinata ${name}"`, "pinata help");
   }
 
-  if (args.some((arg) => HELP_FLAGS.includes(arg))) {
+  if (args.some(isHelpFlag)) {
     return helpCommand(deps);
   }
 
-  if (command.options === undefined) {
-    return command.run(deps, args, packageDir);
-  }
-
-  if (command.options !== "parsed") {
+  if (command.options !== undefined) {
     assertOptions(name, args, command.options);
   }
 
   return command.run(deps, args, packageDir);
 };
 
-export const runPinata = async (argv: string[], deps: CliDeps, packageDir = dirname(launcherRoot())) => {
-  try {
-    return await dispatch(deps, argv, packageDir);
-  } catch (error) {
-    return renderFailure(error, deps.stderr);
-  }
-};
+export const runPinata = (argv: string[], deps: CliDeps, packageDir = dirname(launcherRoot())) =>
+  exitCodeOf(deps.stderr, () => dispatch(deps, argv, packageDir));

@@ -2,6 +2,7 @@ import { type ClientRequest, request as httpRequest, type IncomingMessage } from
 import type { Socket } from "node:net";
 import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { parseJsonOrUndefined } from "../../helpers/index.ts";
 import { LauncherError } from "../shared/index.ts";
 
 interface EngineRequest {
@@ -29,6 +30,7 @@ export interface Hijacked {
 export interface EngineClient {
   call(request: EngineRequest, accepted?: number[]): Promise<EngineResponse>;
   json<T>(request: EngineRequest, accepted?: number[]): Promise<T>;
+  inspect<T>(path: string): Promise<T | undefined>;
   progress(request: EngineRequest, onLine?: (line: ProgressLine) => void): Promise<void>;
   upgrade(request: EngineRequest): Promise<Hijacked>;
 }
@@ -66,11 +68,7 @@ const headersOf = (request: EngineRequest, extra: Record<string, string>) => {
 export const messageOf = (body: Buffer) => {
   const text = body.toString("utf8").trim();
 
-  try {
-    return (JSON.parse(text) as { message?: string }).message ?? text;
-  } catch {
-    return text;
-  }
+  return (parseJsonOrUndefined(text) as { message?: string } | null | undefined)?.message ?? text;
 };
 
 export const engineError = (request: Pick<EngineRequest, "method" | "path">, response: EngineResponse) =>
@@ -269,6 +267,12 @@ export const createEngineClient = (
     return (response.body.length === 0 ? undefined : JSON.parse(response.body.toString("utf8"))) as T;
   };
 
+  const inspect = async <T>(path: string) => {
+    const response = await call({ method: "GET", path }, [404]);
+
+    return response.status === 404 ? undefined : (JSON.parse(response.body.toString("utf8")) as T);
+  };
+
   const progress = async (request: EngineRequest, onLine: (line: ProgressLine) => void = () => undefined) => {
     const response = await send(request);
 
@@ -298,5 +302,5 @@ export const createEngineClient = (
       writeBody(outgoing, request);
     });
 
-  return { call, json, progress, upgrade };
+  return { call, json, inspect, progress, upgrade };
 };

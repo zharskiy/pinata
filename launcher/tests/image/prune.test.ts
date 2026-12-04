@@ -11,7 +11,7 @@ const MANAGED = { [LABELS.managed]: "true" };
 
 const setup = async () => {
   const fake = createFakeBackend();
-  const stateDir = await tempDir("prune-state");
+  const stateDir = tempDir("prune-state");
   const own = { ...MANAGED, [LABELS.install]: installIdOf(stateDir) };
 
   return { fake, stateDir, own };

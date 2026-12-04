@@ -1,4 +1,6 @@
 import { once } from "node:events";
+import { setTimeout as sleep } from "node:timers/promises";
+import { hasErrorCode } from "../../helpers/index.ts";
 import { envList } from "./container-body.ts";
 import { type EngineClient, type Hijacked, segment } from "./engine-client.ts";
 import type { ExecIo, ExecSpec, TerminalSize } from "./types.ts";
@@ -106,7 +108,7 @@ const attachInput = (stdin: NodeJS.ReadableStream | undefined, socket: Hijacked[
   };
 };
 
-const isBrokenPipe = (error: NodeJS.ErrnoException) => error.code === "EPIPE";
+const isBrokenPipe = (error: NodeJS.ErrnoException) => hasErrorCode(error, "EPIPE");
 
 const flushed = (output: NodeJS.WritableStream) =>
   new Promise<void>((done) => {
@@ -214,8 +216,6 @@ const abortWith = (signal: AbortSignal | undefined, abort: () => void) => {
 
   return () => signal.removeEventListener("abort", abort);
 };
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const exitCodeOf = async (
   client: EngineClient,

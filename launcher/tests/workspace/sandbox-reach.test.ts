@@ -1,12 +1,12 @@
-import { mkdir, realpath, symlink } from "node:fs/promises";
+import { mkdir, realpath, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { repoHash, writeRepoRecord } from "../../shared/index.ts";
-import { hostLinkGuard, isSandboxWritable, sandboxWriteRoots } from "../../workspace/index.ts";
+import { hostLinkGuard, sandboxWriteRootOf, sandboxWriteRoots } from "../../workspace/index.ts";
 import { tempDir } from "../support/temp-dir.ts";
 
 const setup = async () => {
-  const base = await realpath(await tempDir("reach"));
+  const base = await realpath(tempDir("reach"));
   const work = join(base, "work");
   const elsewhere = join(base, "elsewhere", "old");
   const stateDir = join(base, "state");
@@ -19,15 +19,20 @@ const setup = async () => {
   return { home: join(base, "home"), env: {}, stateDir, work, elsewhere, base };
 };
 
+const sessionsOf = (home: string) => join(home, ".pi", "agent", "sessions");
+
+const writable = async (path: string, context: Parameters<typeof sandboxWriteRoots>[0]) =>
+  sandboxWriteRootOf(path, await sandboxWriteRoots(context)) !== undefined;
+
 describe("sandbox reach", () => {
   it("answers by the workspace root and the folders a sandbox has run in", async () => {
     const { work, elsewhere, base, ...rest } = await setup();
     const context = { ...rest, workspaceRoot: work };
 
-    expect(await sandboxWriteRoots(context)).toEqual([work, elsewhere]);
-    expect(await isSandboxWritable([join(work, "b", "ext.ts")], context)).toBe(true);
-    expect(await isSandboxWritable([join(elsewhere, "x")], context)).toBe(true);
-    expect(await isSandboxWritable([join(base, "other", "x")], context)).toBe(false);
+    expect(await sandboxWriteRoots(context)).toEqual([work, elsewhere, sessionsOf(rest.home)]);
+    expect(await writable(join(work, "b", "ext.ts"), context)).toBe(true);
+    expect(await writable(join(elsewhere, "x"), context)).toBe(true);
+    expect(await writable(join(base, "other", "x"), context)).toBe(false);
   });
 
   it("keeps the root a sandbox mounted writable after the root changes or the config cannot be read", async () => {
@@ -40,17 +45,102 @@ describe("sandbox reach", () => {
     const changed = await sandboxWriteRoots({ ...rest, stateDir, workspaceRoot: moved });
     const unreadable = await sandboxWriteRoots({ ...rest, stateDir });
 
-    expect(new Set(changed)).toEqual(new Set([moved, elsewhere, project, work]));
-    expect(new Set(unreadable)).toEqual(new Set([elsewhere, project, work]));
-    expect(await isSandboxWritable([join(work, "b", "ext.ts")], { ...rest, stateDir })).toBe(true);
+    const sessions = sessionsOf(rest.home);
+
+    expect(new Set(changed)).toEqual(new Set([moved, elsewhere, project, work, sessions]));
+    expect(new Set(unreadable)).toEqual(new Set([elsewhere, project, work, sessions]));
+    expect(await writable(join(work, "b", "ext.ts"), { ...rest, stateDir })).toBe(true);
   });
 
   it("falls back to the recorded folders without a usable workspace root", async () => {
     const { work, elsewhere, ...context } = await setup();
 
-    expect(await sandboxWriteRoots(context)).toEqual([elsewhere]);
-    expect(await sandboxWriteRoots({ ...context, workspaceRoot: context.home })).toEqual([elsewhere]);
-    expect(await isSandboxWritable([join(work, "a")], context)).toBe(false);
+    const sessions = sessionsOf(context.home);
+
+    expect(await sandboxWriteRoots(context)).toEqual([elsewhere, sessions]);
+    expect(await sandboxWriteRoots({ ...context, workspaceRoot: context.home })).toEqual([
+      elsewhere,
+      sessions,
+    ]);
+    expect(await writable(join(work, "a"), context)).toBe(false);
+  });
+
+  it("counts the launch's mounted root and the host sessions dir as writable", async () => {
+    const { work, elsewhere, base, ...context } = await setup();
+    const mounted = join(base, "fresh");
+
+    expect(await writable(join(mounted, "bin", "check"), context)).toBe(false);
+    expect(await writable(join(mounted, "bin", "check"), { ...context, mountedRoot: mounted })).toBe(true);
+    expect(await writable(join(sessionsOf(context.home), "--repo--", "x.sh"), context)).toBe(true);
+  });
+
+  it("answers by the lexical and the real path, through a linked agent dir and for a path not yet made", async () => {
+    const { work, elsewhere, base, ...context } = await setup();
+    const dotfiles = join(base, "dotfiles", "pi");
+    const linkedRepo = join(base, "linked-repo");
+
+    await mkdir(join(dotfiles, "agent", "sessions"), { recursive: true });
+
+    await mkdir(context.home, { recursive: true });
+
+    await symlink(dotfiles, join(context.home, ".pi"));
+
+    await symlink(work, linkedRepo);
+
+    const roots = await sandboxWriteRoots(context);
+    const realSessions = join(dotfiles, "agent", "sessions");
+
+    expect(sandboxWriteRootOf(join(realSessions, "--repo--", "check.sh"), roots)).toBe(realSessions);
+    expect(sandboxWriteRootOf(join(sessionsOf(context.home), "--repo--", "check.sh"), roots)).toBe(
+      realSessions,
+    );
+    expect(
+      sandboxWriteRootOf(join(linkedRepo, "a"), await sandboxWriteRoots({ ...context, workspaceRoot: work })),
+    ).toBe(work);
+    expect(sandboxWriteRootOf(join(base, "dotfiles"), roots)).toBeUndefined();
+  });
+
+  it("matches a path not yet made that is spelled through a link no root is known by", async () => {
+    const { work, elsewhere, base, ...context } = await setup();
+    const dotfiles = join(base, "dotfiles", "pi");
+    const alias = join(base, "alias");
+
+    await mkdir(join(dotfiles, "agent", "sessions"), { recursive: true });
+
+    await mkdir(context.home, { recursive: true });
+
+    await symlink(dotfiles, join(context.home, ".pi"));
+
+    await symlink(base, alias);
+
+    const roots = await sandboxWriteRoots(context);
+    const spelled = join(alias, "home", ".pi", "agent", "sessions", "new", "check.sh");
+
+    expect(sandboxWriteRootOf(spelled, roots)).toBe(join(dotfiles, "agent", "sessions"));
+  });
+
+  it("matches a link inside a root written through the link form of the root, wherever the link points", async () => {
+    const { work, elsewhere, base, ...context } = await setup();
+    const dotfiles = join(base, "dotfiles", "pi");
+    const outside = join(base, "outside", "check.sh");
+
+    await mkdir(join(dotfiles, "agent", "sessions"), { recursive: true });
+
+    await mkdir(join(base, "outside"), { recursive: true });
+
+    await writeFile(outside, "");
+
+    await mkdir(context.home, { recursive: true });
+
+    await symlink(dotfiles, join(context.home, ".pi"));
+
+    await symlink(outside, join(dotfiles, "agent", "sessions", "check.sh"));
+
+    const roots = await sandboxWriteRoots(context);
+
+    expect(sandboxWriteRootOf(join(sessionsOf(context.home), "check.sh"), roots)).toBe(
+      sessionsOf(context.home),
+    );
   });
 
   it("refuses host links into or above a folder a sandbox can write, and link targets in protected paths", async () => {

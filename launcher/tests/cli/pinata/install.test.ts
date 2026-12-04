@@ -1,5 +1,5 @@
 import { lstat, mkdir, readFile, readlink, symlink, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { launcherVersion } from "../../../cli/core/versions.ts";
 import { shimScript } from "../../../cli/pinata/shim.ts";
@@ -13,6 +13,9 @@ const BLOCK = (home: string) =>
 const BROKEN = ["# pinata begin\n", `${"# pinata begin\nx\n# pinata end\n".repeat(2)}`];
 
 const RUNNING: VmInspect = { state: "running", size: { cpus: 4, memoryGiB: 8, diskGiB: 60 }, shares: [] };
+
+const runLines = (pinata: Awaited<ReturnType<typeof createPinata>>) =>
+  pinata.lines().map((line) => line.replaceAll(dirname(pinata.home), "<root>"));
 
 describe("pinata install", () => {
   it("prints one line per step and a closing block, and a rerun says only that nothing changed", async () => {
@@ -399,12 +402,16 @@ describe("pinata install", () => {
   });
 
   it.each([
-    [["install", "extra"], 'pinata: install: unexpected argument "extra"'],
-    [["install", "--force"], "pinata: install: Unknown option '--force'"],
-    [["install", "--mcp"], "pinata: install: Unknown option '--mcp'"],
-    [["update", "1.0.0"], 'pinata: update: unexpected argument "1.0.0"'],
-    [["update", "--yes"], "pinata: update: Unknown option '--yes'"],
+    [["install", "extra"], 'pinata: unknown install option "extra"'],
+    [["install", "--force"], 'pinata: unknown install option "--force"'],
+    [["install", "--mcp"], 'pinata: unknown install option "--mcp"'],
+    [["update", "1.0.0"], 'pinata: unknown update option "1.0.0"'],
+    [["update", "--yes"], 'pinata: unknown update option "--yes"'],
     [["uninstall", "--yes"], 'pinata: unknown uninstall option "--yes"'],
+    [["install", "--", "--yes"], 'pinata: unknown install option "--yes"'],
+    [["install", "--", "--"], 'pinata: unknown install option "--"'],
+    [["update", "--", "1.0.0"], 'pinata: unknown update option "1.0.0"'],
+    [["uninstall", "--"], 'pinata: unknown uninstall option "--"'],
   ])("refuses %j and names its usage", async (argv, message) => {
     const pinata = await createPinata();
 
@@ -413,6 +420,18 @@ describe("pinata install", () => {
       new RegExp(`^${message.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}.*\n  hint: pinata ${argv[0]}`),
     );
     expect(pinata.lines()).toEqual([]);
+  });
+
+  it("ends install's and update's options at a lone --", async () => {
+    const reference = await createPinata({ global: true });
+    const pinata = await createPinata({ global: true });
+
+    expect(await reference.run("install", "--yes")).toBe(0);
+    expect(await reference.run("update")).toBe(0);
+    expect(await pinata.run("install", "--yes", "--")).toBe(0);
+    expect(await pinata.run("update", "--")).toBe(0);
+    expect(runLines(pinata)).toEqual(runLines(reference));
+    expect(pinata.harness.stderr()).toBe("");
   });
 
   it("prints the full help for --help on install, update and uninstall", async () => {

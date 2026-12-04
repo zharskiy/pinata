@@ -1,7 +1,13 @@
-import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
+import {
+  isPlainObject,
+  PRIVATE_DIR_MODE,
+  PRIVATE_FILE_MODE,
+  readTextOrUndefined,
+} from "../../helpers/index.ts";
 import { withFileLock } from "./file-lock.ts";
-import { isJsonObject, parseJsonObject, readJsonObject, writeJsonFile } from "./json-file.ts";
+import { parseJsonObject, readJsonObject, writeJsonFile } from "./json-file.ts";
 import { stateLayout } from "./state-layout.ts";
 
 export interface McpAuthEntry {
@@ -24,19 +30,17 @@ export const MCP_TOKEN_SKEW_MS = 30_000;
 
 const HOST_STORE = "mcp-auth.json";
 
-const PRIVATE_MODE = 0o600;
-
 export const mcpAuthKey = (server: string, url: string) =>
   `mcp__${server.replaceAll("-", "_")}|${new URL(url).href}`;
 
 const textOf = (value: unknown) => (typeof value === "string" && value !== "" ? value : undefined);
 
 const entryOf = (value: unknown): McpAuthEntry | undefined => {
-  if (!isJsonObject(value)) {
+  if (!isPlainObject(value)) {
     return undefined;
   }
 
-  const tokens = isJsonObject(value.tokens) ? value.tokens : {};
+  const tokens = isPlainObject(value.tokens) ? value.tokens : {};
   const access = textOf(tokens.access_token);
   const refresh = textOf(tokens.refresh_token);
   const expiresAt = typeof value.tokensExpireAt === "number" ? value.tokensExpireAt : undefined;
@@ -53,7 +57,7 @@ export const readMcpAuthEntry = async (
   server: string,
   url: string,
 ): Promise<McpAuthEntry | undefined> => {
-  const text = await readFile(join(hostAgentDir, HOST_STORE), "utf8").catch(() => undefined);
+  const text = await readTextOrUndefined(join(hostAgentDir, HOST_STORE));
   const store = text === undefined ? undefined : parseJsonObject(text);
 
   return store === undefined
@@ -76,7 +80,7 @@ export const mcpLoginCommand = (piCommand: string[], server: string) => [
 ];
 
 const makeMcpLoginDir = async (stateDir: string) => {
-  await mkdir(stateDir, { recursive: true, mode: 0o700 });
+  await mkdir(stateDir, { recursive: true, mode: PRIVATE_DIR_MODE });
 
   return mkdtemp(stateLayout(stateDir).mcpLoginDirPrefix);
 };
@@ -91,7 +95,7 @@ export const withMcpLoginDir = async <T>(stateDir: string, use: (cwd: string) =>
   }
 };
 
-const stateOf = (value: unknown): McpLoginState => (isJsonObject(value) ? (value as McpLoginState) : {});
+const stateOf = (value: unknown): McpLoginState => (isPlainObject(value) ? (value as McpLoginState) : {});
 
 export const readMcpLogins = async (stateDir: string): Promise<McpLogins> =>
   Object.fromEntries(
@@ -110,7 +114,11 @@ export const updateMcpLogin = (
     const logins = await readMcpLogins(stateDir);
     const next = update(logins[key] ?? {});
 
-    await writeJsonFile(stateLayout(stateDir).mcpLogin, { ...logins, [key]: next }, { mode: PRIVATE_MODE });
+    await writeJsonFile(
+      stateLayout(stateDir).mcpLogin,
+      { ...logins, [key]: next },
+      { mode: PRIVATE_FILE_MODE },
+    );
 
     return next;
   });

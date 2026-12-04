@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { run, runPinata } from "../../cli/index.ts";
 import { installIdOf, LABELS, roleOf, SERVICES_ALIAS } from "../../engine/index.ts";
 import { FAKE_NETWORK } from "../support/fake-backend.ts";
-import { createFakeBackend, createHarness, holdLaunch, renderDirOf } from "./harness.ts";
+import { fakeHarness, holdLaunch, renderDirOf } from "./harness.ts";
 
 const SERVICES = [
   { name: "db", command: ["db", "--serve"], ready: { command: ["db-ready"] } },
@@ -13,8 +13,7 @@ const SERVICES = [
 
 describe("a launch with services", () => {
   it("starts the pod on the install network and the services before the agent, then stops them at the end", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
 
     await harness.writeJson(harness.userConfigFile, { services: SERVICES });
 
@@ -39,8 +38,7 @@ describe("a launch with services", () => {
   });
 
   it("keeps the services running while another pi session of this install is live", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
 
     await holdLaunch(harness);
 
@@ -54,8 +52,7 @@ describe("a launch with services", () => {
   });
 
   it("hands the agent the ports of every service for its forwarder", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
     const services = [
       { ...SERVICES[0], ports: [5432] },
       { ...SERVICES[1], ports: [6379, 6380] },
@@ -72,8 +69,7 @@ describe("a launch with services", () => {
   });
 
   it("tells the agent the services and their ports in the status file", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { harness } = await fakeHarness();
 
     await harness.writeJson(harness.userConfigFile, {
       services: [{ ...SERVICES[0], ports: [5432] }, SERVICES[1]],
@@ -90,8 +86,7 @@ describe("a launch with services", () => {
   });
 
   it("lists the install services and their state in pinata status", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
 
     await harness.writeJson(harness.userConfigFile, { services: SERVICES });
 
@@ -117,8 +112,7 @@ describe("a launch with services", () => {
   });
 
   it("starts only the agent, on the internal network, without services", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
 
     await run([], harness.deps);
 

@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { errorText } from "../../../platform/shared/index.ts";
+import { errorMessage } from "../../../helpers/index.ts";
 
 const repoRoot = resolve(import.meta.dirname, "..", "..", "..");
 
@@ -32,7 +32,7 @@ const seedStep = (command: string, args: string[], sha: string, cwd = repoRoot) 
   try {
     execFileSync(command, args, { cwd, stdio: ["ignore", "ignore", "pipe"] });
   } catch (error) {
-    throw new Error(`seeding the live project from ${sha} failed: ${errorText(error)}`);
+    throw new Error(`seeding the live project from ${sha} failed: ${errorMessage(error)}`);
   }
 };
 

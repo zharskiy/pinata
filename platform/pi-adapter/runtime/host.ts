@@ -5,6 +5,7 @@ import type {
   SessionManager,
 } from "@earendil-works/pi-coding-agent";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
+import { errorMessage, inSequence, timerSlot } from "../../../helpers/index.ts";
 import { contextHost } from "../context/context-facts.ts";
 import { contextOf, sumUsage } from "../context/usage-math.ts";
 import { createEditorHooks } from "../editor/editor.ts";
@@ -79,24 +80,18 @@ type NewSessionRequest = NonNullable<Parameters<ExtensionCommandContext["newSess
 type FreshSession = Parameters<NonNullable<NewSessionRequest["withSession"]>>[0];
 
 const warnOf = (fresh: FreshSession, lead: string) => (error: unknown) => {
-  const reason = error instanceof Error ? error.message : String(error);
+  const reason = errorMessage(error);
 
   fresh.ui.notify(`${lead}: ${reason}`, "warning");
 };
 
 const sendFollowUps = (fresh: FreshSession, followUps: UserMessage[]) => {
-  void followUps
-    .reduce<Promise<void>>(
-      (chain, { text, images }) =>
-        chain.then(() =>
-          fresh.sendUserMessage(
-            [{ type: "text", text }, ...images.map((image) => ({ type: "image" as const, ...image }))],
-            { deliverAs: "followUp", expandPromptTemplates: true },
-          ),
-        ),
-      Promise.resolve(),
-    )
-    .catch(warnOf(fresh, "A message kept for the new session could not be sent"));
+  void inSequence(followUps, ({ text, images }) =>
+    fresh.sendUserMessage(
+      [{ type: "text", text }, ...images.map((image) => ({ type: "image" as const, ...image }))],
+      { deliverAs: "followUp", expandPromptTemplates: true },
+    ),
+  ).catch(warnOf(fresh, "A message kept for the new session could not be sent"));
 };
 
 const fillSession = async (
@@ -173,7 +168,7 @@ export const createPiHost = (pi: ExtensionAPI, state: HostState): Host => {
   let phaseState = initialPhase();
   let runActive = false;
   const held: PiCustom[] = [];
-  let heldTimer: ReturnType<typeof setTimeout> | undefined;
+  const heldPoll = timerSlot({ unref: true });
   const editor = createEditorHooks(() => tuiContext(state));
   const notices = createNotices(state);
   const banner = createBanner(pi, state);
@@ -248,18 +243,12 @@ export const createPiHost = (pi: ExtensionAPI, state: HostState): Host => {
   const endsRun = (ctx: ExtensionContext, stopReason: string, toolCalls: number) =>
     toolCalls === 0 && stopReason === "stop" && !ctx.hasPendingMessages() && !followUpsQueued(sessionOf(ctx));
 
-  const stopHeldPoll = () => {
-    clearTimeout(heldTimer);
-    heldTimer = undefined;
-  };
-
   const pollHeld = () => {
-    heldTimer = setTimeout(deliverHeld, HELD_POLL_MS);
-    heldTimer.unref();
+    heldPoll.arm(deliverHeld, HELD_POLL_MS);
   };
 
   const deliverHeld = () => {
-    stopHeldPoll();
+    heldPoll.clear();
 
     if (!state.ctx || runActive || held.length === 0) {
       return;
@@ -302,7 +291,7 @@ export const createPiHost = (pi: ExtensionAPI, state: HostState): Host => {
       return;
     }
 
-    if (!heldTimer) {
+    if (!heldPoll.armed()) {
       pollHeld();
     }
   };
@@ -341,24 +330,20 @@ export const createPiHost = (pi: ExtensionAPI, state: HostState): Host => {
     runActive = false;
     held.length = 0;
     currentModel = undefined;
-    stopHeldPoll();
+    heldPoll.clear();
 
     if (state.ctx) {
       dropFollowUps(sessionOf(state.ctx));
       forgetSessionSelection(state.ctx);
     }
 
-    await shutdownHandlers.reduce<Promise<void>>(
-      (chain, handler) =>
-        chain.then(async () => {
-          try {
-            await handler(event.reason);
-          } catch (error) {
-            errors.push(error);
-          }
-        }),
-      Promise.resolve(),
-    );
+    await inSequence(shutdownHandlers, async (handler) => {
+      try {
+        await handler(event.reason);
+      } catch (error) {
+        errors.push(error);
+      }
+    });
 
     editor.release();
     notices.release();
@@ -387,7 +372,7 @@ export const createPiHost = (pi: ExtensionAPI, state: HostState): Host => {
   pi.on("agent_start", (_event, ctx) => {
     capture(ctx);
     runActive = true;
-    stopHeldPoll();
+    heldPoll.clear();
     held.splice(0).forEach((custom) => {
       followUp(ctx, custom);
     });

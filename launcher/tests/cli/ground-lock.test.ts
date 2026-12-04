@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   CLEANUP_WAITING,
   GROUND_WAITING,
@@ -14,19 +14,12 @@ import { newLaunchId, registerLaunch } from "../../launches/index.ts";
 import { processMark, stateLayout } from "../../shared/index.ts";
 import { createFakeBackend, FAKE_NETWORK, FAKE_RELAY } from "../support/fake-backend.ts";
 import { tempDir } from "../support/temp-dir.ts";
-import { createHarness } from "./harness.ts";
+import { createHarness, fakeHarness } from "./harness.ts";
 
 type Fake = ReturnType<typeof createFakeBackend>;
 
-const until = async (ready: () => boolean, left = 400): Promise<void> => {
-  if (ready() || left === 0) {
-    return;
-  }
-
-  await sleep(5);
-
-  await until(ready, left - 1);
-};
+const until = (ready: () => boolean) =>
+  vi.waitFor(() => expect(ready()).toBe(true), { interval: 5, timeout: 2000 });
 
 const DB = { name: "db", command: ["db"] };
 
@@ -62,7 +55,7 @@ const start = (fake: Fake, stateDir: string, launchId: string, services = [DB, C
 describe("the ground lock and the install-wide services", () => {
   it("starts nothing and takes no lock without services", async () => {
     const fake = createFakeBackend();
-    const stateDir = await tempDir("services");
+    const stateDir = tempDir("services");
 
     await withGroundLock({ stateDir }, () => start(fake, stateDir, "own", []).started);
 
@@ -71,7 +64,7 @@ describe("the ground lock and the install-wide services", () => {
 
   it("waits for the ground lock, says so, then starts the services", async () => {
     const fake = createFakeBackend();
-    const stateDir = await tempDir("services");
+    const stateDir = tempDir("services");
     const release = { now: (): void => undefined };
     const held = new Promise<void>((resolve) => {
       release.now = resolve;
@@ -106,7 +99,7 @@ describe("the ground lock and the install-wide services", () => {
 
   it("keeps changed services while a session of another repository is live, and counts no own launch", async () => {
     const fake = createFakeBackend();
-    const stateDir = await tempDir("services");
+    const stateDir = tempDir("services");
     const own = await registered(stateDir, "a".repeat(64));
 
     await start(fake, stateDir, own).started;
@@ -130,8 +123,7 @@ describe("the ground lock and the install-wide services", () => {
   });
 
   it("waits while the ground lock is held, says so, then stops the idle ground", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
     const stateDir = harness.stateDir;
     const release = { now: (): void => undefined };
     const held = new Promise<void>((resolve) => {
@@ -187,8 +179,7 @@ describe("the ground lock and the install-wide services", () => {
   });
 
   it("ends the wait for the ground lock on an aborted signal and stops nothing", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
     const stateDir = harness.stateDir;
     const skip = new AbortController();
 
@@ -209,8 +200,7 @@ describe("the ground lock and the install-wide services", () => {
   });
 
   it("stops nothing while a session is live", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
     const stateDir = harness.stateDir;
 
     await start(fake, stateDir, "own").started;
@@ -278,9 +268,11 @@ describe("the ground lock and the install-wide services", () => {
 
     const second = run([], harness.deps);
 
-    await until(() => harness.stderr().includes(GROUND_WAITING));
-
-    teardown.open();
+    try {
+      await until(() => harness.stderr().includes(GROUND_WAITING));
+    } finally {
+      teardown.open();
+    }
 
     expect(await first).toBe(0);
     expect(await second).toBe(0);
@@ -293,8 +285,7 @@ describe("the ground lock and the install-wide services", () => {
   });
 
   it("stops the idle services, removes the relay and the install network, and stops the proxy", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({ backend: () => fake.backend });
+    const { fake, harness } = await fakeHarness();
 
     await start(fake, harness.stateDir, "own").started;
 

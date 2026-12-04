@@ -1,19 +1,8 @@
 import { isAbsolute, join, resolve } from "node:path";
 import { parse, TomlError } from "smol-toml";
+import { homeRelative, isFiniteNumber, isPlainObject, isStringArray } from "../../../helpers/index.ts";
 import type { ConfigFile, Conversion, Migrator, Places, Scope, Server } from "../migrator.ts";
-import {
-  dropUnknown,
-  escapeCommands,
-  isPlainObject,
-  isStringArray,
-  isStringRecord,
-  mapStrings,
-  pick,
-} from "../server.ts";
-import { homeRelative } from "../text.ts";
-
-const isFiniteNumber = (value: unknown): value is number =>
-  typeof value === "number" && Number.isFinite(value);
+import { dropUnknown, escapeCommands, isStringRecord, mapStrings, pick } from "../server.ts";
 
 const CODEX_KEYS = ["enabled", "tool_timeout_sec", "enabled_tools", "disabled_tools"];
 

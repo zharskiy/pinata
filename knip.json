@@ -9,6 +9,7 @@
   ],
   "project": [
     "common/**/*.ts",
+    "helpers/**/*.ts",
     "launcher/**/*.ts",
     "platform/**/*.ts",
     "extensions/**/*.ts",

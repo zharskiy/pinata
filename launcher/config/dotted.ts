@@ -1,10 +1,11 @@
-import { isJsonObject, type JsonObject } from "../shared/index.ts";
+import { isPlainObject } from "../../helpers/index.ts";
+import type { JsonObject } from "../shared/index.ts";
 
 export const getPath = (target: unknown, key: string) =>
   key
     .split(".")
     .reduce<unknown>(
-      (node, part) => (isJsonObject(node) && Object.hasOwn(node, part) ? node[part] : undefined),
+      (node, part) => (isPlainObject(node) && Object.hasOwn(node, part) ? node[part] : undefined),
       target,
     );
 
@@ -17,7 +18,7 @@ export const setPath = (target: JsonObject, key: string, value: unknown): JsonOb
 
   const child = target[head];
 
-  return { ...target, [head]: setPath(isJsonObject(child) ? child : {}, rest.join("."), value) };
+  return { ...target, [head]: setPath(isPlainObject(child) ? child : {}, rest.join("."), value) };
 };
 
 export const withoutPath = (target: JsonObject, key: string): JsonObject => {
@@ -35,7 +36,7 @@ export const withoutPath = (target: JsonObject, key: string): JsonObject => {
 
   const child = target[head];
 
-  if (!isJsonObject(child)) {
+  if (!isPlainObject(child)) {
     return target;
   }
 

@@ -3,6 +3,7 @@ import { constants, type Dirent, type Stats } from "node:fs";
 import { type FileHandle, lstat, open, readdir, readlink } from "node:fs/promises";
 import { join } from "node:path";
 import { PassThrough, type Readable } from "node:stream";
+import { errorMessage, inSequence } from "../../helpers/index.ts";
 
 const O_NOFOLLOW_ANY = 0x20000000;
 
@@ -314,11 +315,9 @@ const memberBlocks = async (walk: Walk, root: string, folder: string, listing: L
 };
 
 const folderEntries = async (walk: Walk, root: string, folder: string, listing: Listing) =>
-  listing.entries.reduce(async (previous, entry) => {
-    await previous;
-
-    await memberBlocks(walk, root, folder, listing, entry).catch(leftOutOn(walk));
-  }, Promise.resolve());
+  inSequence(listing.entries, (entry) =>
+    memberBlocks(walk, root, folder, listing, entry).catch(leftOutOn(walk)),
+  );
 
 const folderMember = async (walk: Walk, root: string, folder: string): Promise<void> => {
   const listing = await listFolder(join(root, folder)).catch(leftOutOn(walk));
@@ -356,8 +355,6 @@ const writerOf =
     }
   };
 
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
 export const sourceArchive = (root: string): SourceArchive => {
   const output = new PassThrough();
   const tally = { leftOut: 0, changed: 0 };
@@ -382,7 +379,7 @@ export const sourceArchive = (root: string): SourceArchive => {
 
   void produce()
     .catch((error: unknown) => {
-      state.failure = error instanceof ArchiveStopped ? "the archive was stopped" : errorText(error);
+      state.failure = error instanceof ArchiveStopped ? "the archive was stopped" : errorMessage(error);
     })
     .finally(() => output.end());
 

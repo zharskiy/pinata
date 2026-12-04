@@ -1,3 +1,5 @@
+import { parsedUrl } from "../../helpers/index.ts";
+import { TLS_PORT } from "../config/index.ts";
 import { hasUrlUserinfo, isSecretName } from "../shared/index.ts";
 
 export interface Endpoint {
@@ -9,27 +11,28 @@ export type EndpointResult = { endpoint: Endpoint } | { local: string } | { inva
 
 const LOOPBACK = /^(localhost|.*\.localhost|127(\.\d+){3}|\[::1\]|::1|0\.0\.0\.0)$/;
 
-const TLS_PORT = 443;
-
 export const endpointOf = (url: unknown): EndpointResult => {
-  if (typeof url !== "string") {
+  const parsed = parsedUrl(url);
+
+  if (parsed === undefined) {
     return { invalid: true };
   }
 
-  try {
-    const parsed = new URL(url);
-    const host = parsed.hostname.toLowerCase();
+  const host = parsed.hostname.toLowerCase();
 
-    if (parsed.protocol !== "https:" || LOOPBACK.test(host)) {
-      return { local: host };
-    }
-
-    const port = parsed.port === "" ? TLS_PORT : Number(parsed.port);
-
-    return { endpoint: port === TLS_PORT ? { host } : { host, port } };
-  } catch {
-    return { invalid: true };
+  if (parsed.protocol !== "https:" || LOOPBACK.test(host)) {
+    return { local: host };
   }
+
+  const port = parsed.port === "" ? TLS_PORT : Number(parsed.port);
+
+  return { endpoint: port === TLS_PORT ? { host } : { host, port } };
+};
+
+export const httpsEndpoint = (url: unknown): Endpoint[] => {
+  const result = endpointOf(url);
+
+  return "endpoint" in result ? [result.endpoint] : [];
 };
 
 export const endpointKey = (endpoint: Endpoint) =>
@@ -39,19 +42,17 @@ export const uniqueEndpoints = (endpoints: Endpoint[]) => [
   ...new Map(endpoints.map((endpoint) => [endpointKey(endpoint), endpoint])).values(),
 ];
 
-const parsed = (url: unknown) => (typeof url === "string" && URL.canParse(url) ? new URL(url) : undefined);
-
 const SECRET_QUERY_NAME = /^(auth|sig|signature|pass|passwd|pwd)$/i;
 
 export const hasQueryCredential = (url: unknown) =>
-  [...(parsed(url)?.searchParams.keys() ?? [])].some(
+  [...(parsedUrl(url)?.searchParams.keys() ?? [])].some(
     (name) => isSecretName(name) || SECRET_QUERY_NAME.test(name),
   );
 
-export const hasUrlPassword = (url: unknown) => (parsed(url)?.password ?? "") !== "";
+export const hasUrlPassword = (url: unknown) => (parsedUrl(url)?.password ?? "") !== "";
 
 export const withoutUserinfo = (url: unknown) => {
-  const parts = parsed(url);
+  const parts = parsedUrl(url);
 
   if (parts === undefined) {
     return "";

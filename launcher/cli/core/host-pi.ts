@@ -1,18 +1,17 @@
-import { realpath } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
 import { loadEffectiveConfig, type SandboxConfig } from "../../config/index.ts";
 import { type HostPi, locateManagedPi, locateNpmPi } from "../../hostpi/index.ts";
-import { isWithin, LauncherError } from "../../shared/index.ts";
-import { sandboxWriteRoots } from "../../workspace/index.ts";
+import { LauncherError } from "../../shared/index.ts";
+import { sandboxWriteRootOf, sandboxWriteRoots } from "../../workspace/index.ts";
 import type { LaunchContext } from "./context.ts";
-import { type CliDeps, hostAgentDirOf, pathsOf, writeLine } from "./deps.ts";
+import { type CliDeps, hostAgentDirOf, pathsOf, warn } from "./deps.ts";
 import { sweepForHostPi } from "./host-sessions.ts";
 import { PI_PACKAGE } from "./versions.ts";
 
 export const NO_SANDBOX = "--no-sandbox";
 
-const outsideRoots = (roots: string[]) => async (path: string, real: string) =>
-  !roots.some((root) => isWithin(path, root) || isWithin(real, root));
+const outsideRoots = (roots: string[]) => async (path: string) =>
+  sandboxWriteRootOf(path, roots) === undefined;
 
 const reachOf = (deps: CliDeps, config: SandboxConfig | undefined) => ({
   home: deps.home,
@@ -32,16 +31,14 @@ export const refuseSandboxWritable = async (
   config: SandboxConfig,
   key: string,
   argv: string[],
+  mountedRoot?: string,
 ) => {
-  const roots = [...(await sandboxWriteRoots(reachOf(deps, config))), join(hostAgentDirOf(deps), "sessions")];
-  const items = argv.filter((item) => item.includes("/")).map((item) => resolve(deps.home, item));
-  const reals = await Promise.all(items.map((item) => realpath(item).catch(() => item)));
-  const hits = items.flatMap((item, at) =>
-    roots
-      .filter((root) => isWithin(item, root) || isWithin(reals[at] ?? item, root))
-      .map((root) => ({ item, root })),
-  );
-  const [hit] = hits;
+  const roots = await sandboxWriteRoots({ ...reachOf(deps, config), mountedRoot });
+  const hit = argv
+    .filter((item) => item.includes("/"))
+    .map((item) => resolve(deps.home, item))
+    .map((item) => ({ item, root: sandboxWriteRootOf(item, roots) }))
+    .find((each) => each.root !== undefined);
 
   if (hit !== undefined) {
     throw new LauncherError(`${key}: ${hit.item} is inside ${hit.root}, which a sandbox can write`);
@@ -94,7 +91,7 @@ export const runHostPi = async (
   piArgs: string[],
   env: Record<string, string>,
 ) => {
-  writeLine(deps.stderr, `pinata: warning: running ${pi.location} on the host, outside the sandbox`);
+  warn(deps, `running ${pi.location} on the host, outside the sandbox`);
 
   await sweepForHostPi(deps, context);
 

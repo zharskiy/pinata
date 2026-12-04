@@ -1,9 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { plainTheme, tokenTaggingTheme } from "../../../test/framework/index.ts";
 import type { ThemeLike } from "../index.ts";
-import { labelledRule, paddedRule } from "../ui/rules.ts";
+import { fullRule, labelledRule, paddedRule } from "../ui/rules.ts";
 
 const tagged: ThemeLike = tokenTaggingTheme();
+
+describe("fullRule", () => {
+  it("draws a line across the width in the given colour, at least one column wide", () => {
+    expect(fullRule(plainTheme, 5, "accent")).toBe("─────");
+    expect(fullRule(plainTheme, 0, "accent")).toBe("─");
+    expect(fullRule(tagged, 3, "accent")).toContain("<accent>");
+  });
+});
 
 describe("labelledRule", () => {
   it("fills the width after the label and paints it dim", () => {

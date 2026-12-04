@@ -12,6 +12,7 @@ import {
   SessionManager,
   SettingsManager,
 } from "@earendil-works/pi-coding-agent";
+import { errorMessage, settlesWithin } from "../../../helpers/index.ts";
 import { contextOf, sumUsage } from "../context/usage-math.ts";
 import { childScope } from "../runtime/child-scope.ts";
 import {
@@ -24,7 +25,6 @@ import {
   toolCallCount,
 } from "../runtime/message-text.ts";
 import { promptRecordEntry, readSessionFile } from "../runtime/session-file.ts";
-import { settleWithin } from "../runtime/settle-within.ts";
 import { toPiTool } from "../tools/tool-bridge.ts";
 import { MCP_PREFIX } from "../tools/tool-source.ts";
 import type { CustomMessage, RoutedMessage, SkillInfo } from "../types/messages.ts";
@@ -135,7 +135,7 @@ export const createPiRuntime = (
     const customsInPiQueue: PiCustom[] = [];
 
     const report = (step: string, error: unknown) => {
-      const reason = error instanceof Error ? error.message : String(error);
+      const reason = errorMessage(error);
 
       parent.reportError(`${options.namespace}: agent ${spec.id}: ${step}: ${reason}`);
     };
@@ -218,7 +218,7 @@ export const createPiRuntime = (
       disposed = true;
       customsInPiQueue.length = 0;
 
-      await settleWithin(
+      await settlesWithin(
         session.extensionRunner.emit({ type: "session_shutdown", reason: "quit" }),
         SHUTDOWN_TIMEOUT_MS,
       );

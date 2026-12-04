@@ -23,7 +23,7 @@ const stepIndex = (steps: string[], start: string) => {
 };
 
 const userFile = async (text: string) => {
-  const path = join(await tempDir("dockerfile"), "extra.Dockerfile");
+  const path = join(tempDir("dockerfile"), "extra.Dockerfile");
 
   await writeFile(path, text);
 
@@ -185,7 +185,7 @@ describe("sandboxDockerfile", () => {
   });
 
   it("reads an image.dockerfile path that starts with ~/ from the home", async () => {
-    const home = await tempDir("dockerfile-home");
+    const home = tempDir("dockerfile-home");
 
     await writeFile(join(home, "extra.Dockerfile"), "RUN echo from-home > /opt/home\n");
 
@@ -193,7 +193,7 @@ describe("sandboxDockerfile", () => {
   });
 
   it("fails with the path when image.dockerfile cannot be read", async () => {
-    const path = join(await tempDir("dockerfile-missing"), "missing.Dockerfile");
+    const path = join(tempDir("dockerfile-missing"), "missing.Dockerfile");
 
     await expect(sandboxDockerfile(path, undefined)).rejects.toThrow(
       `image.dockerfile: cannot read ${path}:`,

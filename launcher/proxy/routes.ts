@@ -1,7 +1,8 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { HTTP_PORT } from "../config/index.ts";
 import { type Denials, denialBody } from "./denials.ts";
 import { sendJson } from "./replies.ts";
-import { HTTP_PORT, parseAuthority } from "./request-target.ts";
+import { parseAuthority } from "./request-target.ts";
 
 const UNPARSEABLE = "unparseable";
 

@@ -1,10 +1,11 @@
 import { join } from "node:path";
+import { readTextOrUndefined } from "../../../helpers/index.ts";
 import type { SecretRef } from "../../config/index.ts";
 import { hasUrlUserinfo, isSecretName, type NpmrcEntry, parseNpmrc } from "../../shared/index.ts";
 import { endpointOf } from "../endpoints.ts";
 import { mergeSections, noticeOnly, placeholderOf, rulesFor, type Section } from "../rules.ts";
 import type { ToolsInput } from "../types.ts";
-import { type Registry, readOptional, registriesOf, urlCredentialSection } from "./files.ts";
+import { type Registry, registriesOf, urlCredentialSection } from "./files.ts";
 
 const REGISTRY_CREDENTIAL = /^\/\/([^/]+)(\/.*)?:(_authToken|_auth|_password)$/;
 
@@ -86,13 +87,9 @@ const credentialSection = (
     variable === undefined
       ? { file: join(input.home, ".npmrc"), format: "npmrc", key: entry.key }
       : { env: variable };
-  const pathPrefix = pathPrefixOf(path);
-
   return {
     value: [{ key: entry.key, value }],
-    rules: rulesFor(identity, [target.endpoint], { placeholder, secret }).map((rule) =>
-      pathPrefix === undefined ? rule : { ...rule, pathPrefix },
-    ),
+    rules: rulesFor(identity, [target.endpoint], { placeholder, secret, pathPrefix: pathPrefixOf(path) }),
     notices: [],
   };
 };
@@ -165,7 +162,7 @@ const plainSection = (input: ToolsInput, entry: NpmrcEntry): Section<NpmrcEntry[
 export const deriveNpmrc = async (
   input: ToolsInput,
 ): Promise<Section<NpmrcEntry[] | undefined> & { registries: Registry[] }> => {
-  const text = await readOptional(join(input.home, ".npmrc"));
+  const text = await readTextOrUndefined(join(input.home, ".npmrc"));
 
   if (text === undefined) {
     return { ...noticeOnly(undefined), registries: [] };

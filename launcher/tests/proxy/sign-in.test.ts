@@ -1,25 +1,22 @@
 import { type ChildProcess, type SpawnOptions, spawn } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createSignIn } from "../../proxy/sign-in.ts";
 import { mcpAuthKey, readMcpLogins, stateLayout, withFileLock } from "../../shared/index.ts";
+import { tempDir } from "../support/temp-dir.ts";
 
 const IGNORES_TERM = "process.on('SIGTERM', () => undefined); setInterval(() => undefined, 1000);";
 
 const state = { dir: "", children: [] as ChildProcess[] };
 
-beforeEach(async () => {
-  state.dir = await mkdtemp(join(tmpdir(), "pinata-sign-in-"));
+beforeEach(() => {
+  state.dir = tempDir("sign-in");
 });
 
-afterEach(async () => {
+afterEach(() => {
   state.children.splice(0).forEach((child) => {
     child.kill("SIGKILL");
   });
-
-  await rm(state.dir, { recursive: true, force: true });
 });
 
 const isRunning = (pid: number | undefined) => {

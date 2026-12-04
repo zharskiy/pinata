@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { errorMessage, parseJsonObject } from "../shared/index.ts";
+import { errorMessage, hasErrorCode } from "../../helpers/index.ts";
+import { parseJsonObject } from "../shared/index.ts";
 import type { HostPiFiles, JsonObject } from "./types.ts";
 
 type FileKey = "auth" | "models" | "mcp" | "settings";
@@ -27,7 +28,7 @@ const readObject = async (path: string): Promise<ReadOutcome> => {
   try {
     return parseObject(path, await readFile(path, "utf8"));
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+    if (hasErrorCode(error, "ENOENT")) {
       return {};
     }
 

@@ -1,5 +1,5 @@
 export { clearLaunchMarkers, type Side } from "./folder-markers.ts";
-export { claimMarkers, pidAlive, readLive, releaseMarkers } from "./live-markers.ts";
+export { claimMarkers, readLive, releaseMarkers } from "./live-markers.ts";
 export {
   fallbackStemsRoot,
   handoffRoot,

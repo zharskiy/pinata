@@ -1,7 +1,7 @@
-import { access, mkdir } from "node:fs/promises";
+import { access } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { stateLayout } from "../../shared/index.ts";
+import { stateLayout, withFileLock } from "../../shared/index.ts";
 import {
   createFileCacheGuard,
   type FileCacheDeps,
@@ -17,6 +17,7 @@ import {
   watchFileCache,
 } from "../../vm/file-cache.ts";
 import { createVm } from "../../vm/vm.ts";
+import { deferred } from "../support/deferred.ts";
 import { createFakeClock } from "../support/fake-clock.ts";
 import { argvOf, createFakeRunner, type FakeAnswer, type FakeCall } from "../support/fake-runner.ts";
 import { tempDir } from "../support/temp-dir.ts";
@@ -118,17 +119,8 @@ const guardOf = (host: HostState, overrides: Partial<FileCacheDeps> = {}) => {
 
 const discoveries = (calls: FakeCall[]) => calls.filter((call) => call.args[2] === "-t").length;
 
-const counted = (calls: FakeCall[]) =>
+const countedPids = (calls: FakeCall[]) =>
   calls.filter((call) => call.args[2] === "-p").map((call) => call.args[3]);
-
-const deferred = <T>() => {
-  const handle: { resolve: (value: T) => void } = { resolve: () => undefined };
-  const promise = new Promise<T>((done) => {
-    handle.resolve = done;
-  });
-
-  return { promise, resolve: (value: T) => handle.resolve(value) };
-};
 
 const manualTicker = () => {
   const queued: Array<{ ms: number; run: () => void; cancelled: boolean }> = [];
@@ -213,8 +205,8 @@ describe("the VM process", () => {
 
     await guard.tick();
 
-    expect(counted(calls).slice(0, 3).sort()).toEqual(["300", "700", "800"]);
-    expect(counted(calls).at(-1)).toBe("700");
+    expect(countedPids(calls).slice(0, 3).sort()).toEqual(["300", "700", "800"]);
+    expect(countedPids(calls).at(-1)).toBe("700");
   });
 
   it("is found again when the cached process is gone, as after a VM restart", async () => {
@@ -228,7 +220,7 @@ describe("the VM process", () => {
 
     expect(await guard.tick()).toBe("below");
     expect(discoveries(calls)).toBe(2);
-    expect(counted(calls).at(-1)).toBe("900");
+    expect(countedPids(calls).at(-1)).toBe("900");
   });
 
   it("is found again every 5 minutes, so a wrong process found first does not switch the release off", async () => {
@@ -260,7 +252,7 @@ describe("the VM process", () => {
       [LSOF, "-n", "-P", "-t", DISK],
       [LSOF, "-n", "-P", "-t", LEGACY_DISK],
     ]);
-    expect(counted(calls)).toEqual(["700"]);
+    expect(countedPids(calls)).toEqual(["700"]);
   });
 
   it("is counted once when it holds several of the disks", async () => {
@@ -268,7 +260,7 @@ describe("the VM process", () => {
     const { guard, calls } = guardOf(host, { diskPaths: [DISK, LEGACY_DISK] });
 
     expect(await guard.tick()).toBe("below");
-    expect(counted(calls)).toEqual(["700"]);
+    expect(countedPids(calls)).toEqual(["700"]);
   });
 
   it("does nothing when no process holds the VM's disk", async () => {
@@ -379,7 +371,7 @@ describe("a lookup of the VM process that fails", () => {
     clock.advance(REDISCOVER_INTERVAL_MS);
 
     expect(await guard.tick()).toBe("below");
-    expect(counted(calls).at(-1)).toBe("900");
+    expect(countedPids(calls).at(-1)).toBe("900");
   });
 
   it("finds nothing when no process is known", async () => {
@@ -595,7 +587,7 @@ describe("the file cache watch", () => {
 
 describe("the colima VM's file cache watch", () => {
   const setup = async (respond: (call: FakeCall) => FakeAnswer | Promise<FakeAnswer> = () => ({})) => {
-    const home = await tempDir("file-cache");
+    const home = tempDir("file-cache");
     const host: HostState = {
       pids: ["700"],
       held: [join(home, ".colima", "_lima", "colima-pinata", "disk")],
@@ -649,17 +641,17 @@ describe("the colima VM's file cache watch", () => {
   it("does not wait for the VM lock while a launch holds it", async () => {
     const { home, vm, fire, fake, colimaCalls } = await setup();
 
-    await mkdir(stateLayout(home).vmLock, { recursive: true });
+    await withFileLock(stateLayout(home).vmLock, async () => {
+      const watch = vm.watchFileCache?.();
 
-    const watch = vm.watchFileCache?.();
+      fire();
 
-    fire();
+      await vi.waitFor(() => expect(fake.calls.filter((call) => call.file === SYSCTL)).toHaveLength(1));
 
-    await vi.waitFor(() => expect(fake.calls.filter((call) => call.file === SYSCTL)).toHaveLength(1));
+      await new Promise((done) => setTimeout(done, 50));
 
-    await new Promise((done) => setTimeout(done, 50));
-
-    await watch?.stop();
+      await watch?.stop();
+    });
 
     expect(colimaCalls()).toEqual([]);
   });
@@ -692,7 +684,7 @@ describe("the colima VM's file cache watch", () => {
   });
 
   it("returns at once from a stop during a sample, and releases nothing after it", async () => {
-    const home = await tempDir("file-cache");
+    const home = tempDir("file-cache");
     const lsof = deferred<FakeAnswer>();
     const fake = createFakeRunner((call) => {
       if (call.file === LSOF && call.args[2] === "-t") {

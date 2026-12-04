@@ -1,6 +1,7 @@
 import { stripVTControlCharacters } from "node:util";
+import { counted, errorMessage, PRIVATE_FILE_MODE } from "../../helpers/index.ts";
 import { type Engine, execCapture } from "../engine/index.ts";
-import { errorMessage, readJsonObject, sha256Hex, writeJsonFile } from "../shared/index.ts";
+import { readJsonObject, sha256Hex, writeJsonFile } from "../shared/index.ts";
 import { isRemoteSource, withoutSourceCredential } from "./package-source.ts";
 import type { PackageChanges } from "./types.ts";
 
@@ -49,8 +50,6 @@ const TIMED_OUT_EXITS = new Set([124, 137]);
 const REASON_LENGTH = 200;
 
 const OFFLINE_VALUES = new Set(["1", "true", "yes"]);
-
-const PRIVATE_FILE_MODE = 0o600;
 
 const inContainer = (seconds: number, command: string[]) => [
   "timeout",
@@ -147,7 +146,7 @@ const failureReason = (stderr: string, source: string) => {
 };
 
 const installingNotice = (count: number) =>
-  `installing ${count} ${count === 1 ? "extension" : "extensions"} in the shared pi folder; this can take a few minutes`;
+  `installing ${counted(count, "extension")} in the shared pi folder; this can take a few minutes`;
 
 const stillMissingNotice = (source: string, reason: string | undefined) =>
   `warning: ${shownSource(source)} could not be installed in the shared pi folder${reason === undefined ? "" : ` (${reason})`}; pi tries again when it starts`;

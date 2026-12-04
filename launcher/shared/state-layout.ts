@@ -1,7 +1,7 @@
 import { join } from "node:path";
+import { isWithin, pathsOverlap } from "../../helpers/index.ts";
 import { ensureRandomHexFile } from "./atomic-write.ts";
 import { sha256Hex } from "./hash.ts";
-import { isWithin } from "./paths.ts";
 
 const SALT_BYTES = 32;
 
@@ -63,12 +63,10 @@ export const GUEST_MOUNT_POINTS = [GUEST_HOME, "/tmp"];
 
 export const GUEST_MARKERS = [GUEST_PATHS.handover, GUEST_PATHS.ready, GUEST_PATHS.forwardStatus];
 
-const overlaps = (one: string, other: string) => isWithin(one, other) || isWithin(other, one);
-
 export const guestReservedOver = (target: string) =>
-  GUEST_TREES.find((tree) => overlaps(tree, target)) ??
+  GUEST_TREES.find((tree) => pathsOverlap(tree, target)) ??
   GUEST_MOUNT_POINTS.find((point) => isWithin(point, target)) ??
-  GUEST_MARKERS.find((marker) => overlaps(marker, target));
+  GUEST_MARKERS.find((marker) => pathsOverlap(marker, target));
 
 export const rotatedLogOf = (path: string) => `${path}.1`;
 

@@ -15,7 +15,8 @@ import {
   type VolumeSeed,
   volumeSeeds,
 } from "../../container/seed.ts";
-import type { ContainerSpec, ExecSpec } from "../../engine/index.ts";
+import type { ExecSpec } from "../../engine/index.ts";
+import { containerSpec } from "../support/container-spec.ts";
 import { createFakeBackend, type FakeExec, stdinOf } from "../support/fake-backend.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
 import { tempDir } from "../support/temp-dir.ts";
@@ -32,21 +33,12 @@ interface Scenario {
   onExtract?: () => void;
 }
 
-const CONTAINER_SPEC: ContainerSpec = {
+const CONTAINER_SPEC = containerSpec({
   name: "pinata-seed-test",
   image: "sha256:image-one",
-  labels: {},
-  mounts: [],
-  network: { kind: "none" },
-  env: {},
-  workdir: "/",
-  readOnlyRoot: true,
-  tmpfs: [],
-  init: true,
-  resources: { pids: 4096 },
   capabilities: [],
   autoRemove: false,
-};
+});
 
 const isCommand = (spec: ExecSpec, program: string) => spec.command[0] === program;
 
@@ -131,7 +123,7 @@ const seedOf = (source: string, volume = "pinata-shared-test", requested = sourc
 
 const runSeeds = async (sandbox: Sandbox, seeds: VolumeSeed[], overrides: Partial<SeedInput> = {}) => {
   const lines: string[] = [];
-  const stateDir = await tempDir("seed-state");
+  const stateDir = tempDir("seed-state");
 
   await seedVolumes({
     backend: sandbox.fake.backend,
@@ -163,7 +155,7 @@ const extractOf = (sandbox: Sandbox) => sandbox.fake.execs.find((exec) => isComm
 const wroteMarker = (sandbox: Sandbox) => commandsOf(sandbox).some((command) => command[0] === "dd");
 
 const sourceTree = async () => {
-  const root = await realpath(await tempDir("seed-source"));
+  const root = await realpath(tempDir("seed-source"));
   const source = join(root, "repository");
   const outside = join(root, "outside");
 
@@ -320,7 +312,7 @@ describe("seedVolumes", () => {
   it("copies once when two launches seed one volume at once, the second finding the marker", async () => {
     const { source } = await sourceTree();
     const sandbox = await fakeSandbox();
-    const stateDir = await tempDir("seed-shared-state");
+    const stateDir = tempDir("seed-shared-state");
 
     await Promise.all([
       runSeeds(sandbox, [seedOf(source)], { stateDir }),
@@ -332,7 +324,7 @@ describe("seedVolumes", () => {
   });
 
   it("gives one notice and no marker when the source does not exist or is not a folder", async () => {
-    const root = await realpath(await tempDir("seed-missing"));
+    const root = await realpath(tempDir("seed-missing"));
     const file = join(root, "file");
 
     await writeFile(file, "x");

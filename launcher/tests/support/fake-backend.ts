@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
+import { readTextOrUndefined } from "../../../helpers/index.ts";
 import { type Backend, NO_ROUTE_PROBE } from "../../cli/index.ts";
 import type {
   ContainerSpec,
@@ -16,6 +17,7 @@ import { LABELS, networkName, relayName } from "../../engine/index.ts";
 import { GUEST_PATHS, LauncherError } from "../../shared/index.ts";
 import type { Vm } from "../../vm/index.ts";
 import { fakeUidOf, isFakeScript, runFakeScript } from "./fake-engine.ts";
+import { fileTempDir } from "./temp-dir.ts";
 
 interface FakeContainer {
   summary: ContainerSummary;
@@ -219,6 +221,13 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
   const imageLabels = new Map<string, Record<string, string>>();
   const imageCreated = new Map<string, number>();
   const imageRemovals: string[] = [];
+  let shellHome: string | undefined;
+
+  const shellEnv = (env: Record<string, string> = {}) => {
+    shellHome ??= fileTempDir("fake-shell-home");
+
+    return { HOME: shellHome, ...env };
+  };
 
   const removalOf = (id: string) => gone.has(id);
   const sequence = { next: 0 };
@@ -295,7 +304,7 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
       spec.command[0] === "sh" &&
       !isPiSessionExec(spec) &&
       !isRootExec(spec)
-      ? shellIn(options.guestAgentDir, spec, {}, io)
+      ? shellIn(options.guestAgentDir, spec, shellEnv(), io)
       : 0;
   };
 
@@ -308,7 +317,7 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
 
     return spec.command[0] === "cat"
       ? catIn(options.guestAgentDir, spec, io)
-      : shellIn(options.guestAgentDir, spec, containerSpec?.env ?? {}, io);
+      : shellIn(options.guestAgentDir, spec, shellEnv(containerSpec?.env), io);
   };
 
   const assertRunning = (id: string) => {
@@ -702,7 +711,7 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
     return join(options.guestAgentDir, name);
   };
 
-  const guestFile = (name: string) => readFile(guestPath(name), "utf8").catch(() => undefined);
+  const guestFile = (name: string) => readTextOrUndefined(guestPath(name));
 
   const writeGuestFile = (name: string, text: string) => writeFile(guestPath(name), text);
 

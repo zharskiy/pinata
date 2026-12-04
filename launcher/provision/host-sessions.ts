@@ -13,14 +13,16 @@ import {
 } from "node:fs/promises";
 import { basename, isAbsolute, join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
-import { type Engine, execCapture } from "../engine/index.ts";
 import {
   errorMessage,
+  hasErrorCode,
   isWithin,
-  lstatOrUndefined,
-  PI_SESSION_DIR_VARIABLE,
-  sameEntry,
-} from "../shared/index.ts";
+  PRIVATE_DIR_MODE,
+  PRIVATE_FILE_MODE,
+  parseJsonOrUndefined,
+} from "../../helpers/index.ts";
+import { type Engine, execCapture } from "../engine/index.ts";
+import { lstatOrUndefined, PI_SESSION_DIR_VARIABLE, sameEntry } from "../shared/index.ts";
 import { inPool } from "./pool.ts";
 
 interface SweepInput {
@@ -44,8 +46,6 @@ interface Scan {
   pending: string;
   scanned: number;
 }
-
-const PRIVATE_DIR = 0o700;
 
 const HEADER_LIMIT = 1024 * 1024;
 
@@ -81,7 +81,7 @@ const NO_REMOVAL: Removal = { removed: 0, failures: [] };
 const KEEP: Verdict = { keep: true };
 
 export const prepareHostSessions = async (dir: string) => {
-  await mkdir(dir, { recursive: true, mode: PRIVATE_DIR });
+  await mkdir(dir, { recursive: true, mode: PRIVATE_DIR_MODE });
 };
 
 const isSpecial = (info: Stats) => !info.isFile() && !info.isDirectory();
@@ -118,11 +118,7 @@ const parsedEntry = (line: string): unknown => {
     return undefined;
   }
 
-  try {
-    return JSON.parse(line) || undefined;
-  } catch {
-    return undefined;
-  }
+  return parseJsonOrUndefined(line) || undefined;
 };
 
 const headerVerdict = (entry: unknown, repoRoot: string): Verdict => {
@@ -204,11 +200,11 @@ const readVerdict = async (path: string, info: Stats, repoRoot: string): Promise
   }
 };
 
-const isGone = (error: unknown) => (error as NodeJS.ErrnoException | undefined)?.code === "ENOENT";
-
 const verdictOf = (path: string, info: Stats, repoRoot: string): Promise<Verdict | undefined> =>
   readVerdict(path, info, repoRoot).catch((error: unknown) =>
-    isGone(error) ? undefined : { keep: false, reason: `could not be read (${errorMessage(error)})` },
+    hasErrorCode(error, "ENOENT")
+      ? undefined
+      : { keep: false, reason: `could not be read (${errorMessage(error)})` },
   );
 
 const rejectedName = (path: string) => `${path}${REJECTED_SUFFIX}-${randomBytes(4).toString("hex")}`;
@@ -327,7 +323,7 @@ export const probeHostSessions = async (backend: Engine, containerId: string, di
   const marker = `.pinata-probe-${randomBytes(6).toString("hex")}`;
   const path = join(dir, marker);
 
-  await writeFile(path, "", { flag: "wx", mode: 0o600 });
+  await writeFile(path, "", { flag: "wx", mode: PRIVATE_FILE_MODE });
 
   try {
     const result = await execCapture(backend, {

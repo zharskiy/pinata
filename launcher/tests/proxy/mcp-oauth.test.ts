@@ -2,13 +2,15 @@ import { mkdir, readdir, readFile, realpath, writeFile } from "node:fs/promises"
 import { createServer as createHttpsServer, type Server } from "node:https";
 import { basename, join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { readTextOrUndefined } from "../../../helpers/index.ts";
 import type { CredentialRule } from "../../config/index.ts";
 import { createSecretResolver, type SecretResolver } from "../../proxy/secrets/index.ts";
 import type { LauncherCa } from "../../proxy/tls-ca.ts";
 import { mcpAuthKey } from "../../shared/index.ts";
 import { createFakeClock } from "../support/fake-clock.ts";
 import { createFakeRunner } from "../support/fake-runner.ts";
-import { closeServer, createStateDir, listen, openCa, portOf, removeDir, startTestProxy } from "./harness.ts";
+import { fileTempDir, tempDir } from "../support/temp-dir.ts";
+import { closeServer, listen, openCa, portOf, startTestProxy, waitFor } from "./harness.ts";
 import { readBody, requestThrough } from "./proxy-client.ts";
 
 const URL_TEXT = "https://mcp.test/mcp";
@@ -66,7 +68,7 @@ const state = { dir: "", stateDir: "", agentDir: "", script: "", log: "" };
 const resolvers: SecretResolver[] = [];
 
 beforeEach(async () => {
-  state.dir = await createStateDir();
+  state.dir = tempDir("proxy");
   state.stateDir = join(state.dir, "state");
   state.agentDir = join(state.dir, "agent");
   state.script = join(state.dir, "fake-pi.mjs");
@@ -79,8 +81,6 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await Promise.all(resolvers.splice(0).map((resolver) => resolver.close()));
-
-  await removeDir(state.dir);
 });
 
 const resolverWith = (mode: string, options: { now?: () => number; signInWaitMs?: number } = {}) => {
@@ -108,7 +108,7 @@ const writeEntry = (access: string, tokensExpireAt: number) =>
   );
 
 const piRuns = async () => {
-  const text = await readFile(state.log, "utf8").catch(() => "");
+  const text = (await readTextOrUndefined(state.log)) ?? "";
 
   return text
     .split("\n")
@@ -119,27 +119,13 @@ const piRuns = async () => {
     .filter((entry) => entry.args !== undefined);
 };
 
-const waitUntil = async <T>(find: () => Promise<T | undefined>, attempts = 200): Promise<T> => {
-  const found = await find();
-
-  if (found !== undefined) {
-    return found;
-  }
-
-  if (attempts === 0) {
-    throw new Error("condition not met");
-  }
-
-  await new Promise((resolve) => setTimeout(resolve, 20));
-
-  return waitUntil(find, attempts - 1);
-};
+const waitUntil = <T>(find: () => Promise<T | undefined>) => waitFor(find, 4000);
 
 const loggedRuns = (count: number) =>
   waitUntil(async () => ((await piRuns()).length >= count ? true : undefined));
 
 const childPid = async () => {
-  const text = await readFile(state.log, "utf8").catch(() => "");
+  const text = (await readTextOrUndefined(state.log)) ?? "";
   const line = text.split("\n").find((entry) => entry.includes('"child"'));
 
   return line === undefined ? undefined : (JSON.parse(line) as { child: number }).child;
@@ -403,7 +389,7 @@ describe("mcpOAuth sign-in through the proxy", () => {
   };
 
   beforeAll(async () => {
-    proxy.caDir = await createStateDir();
+    proxy.caDir = fileTempDir("proxy");
     proxy.ca = await openCa(proxy.caDir);
     proxy.upstream = createHttpsServer(await proxy.ca.leaf("mcp.test"), (request, response) => {
       proxy.seen.push(request.headers.authorization);
@@ -426,10 +412,6 @@ describe("mcpOAuth sign-in through the proxy", () => {
 
   afterAll(async () => {
     await closeServer(proxy.upstream);
-
-    if (proxy.caDir !== undefined) {
-      await removeDir(proxy.caDir);
-    }
   });
 
   const started = async (

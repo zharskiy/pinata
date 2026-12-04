@@ -1,4 +1,5 @@
-import { DOT, formatDuration } from "../../../platform/shared/index.ts";
+import { formatDuration } from "../../../helpers/index.ts";
+import { DOT } from "../../../platform/shared/index.ts";
 import { keyHintText } from "../../../platform/ui-kit/index.ts";
 import { TICK_MS } from "../core/indicator-state.ts";
 

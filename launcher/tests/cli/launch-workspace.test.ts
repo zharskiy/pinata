@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { pathsOf } from "../../cli/core/deps.ts";
+import { hostAgentDirOf, pathsOf } from "../../cli/core/deps.ts";
 import { sandboxReachOf } from "../../cli/core/host-pi.ts";
 import { launcherVersion } from "../../cli/core/versions.ts";
 import { run, runPinata } from "../../cli/index.ts";
@@ -111,15 +111,22 @@ describe("pi in a project of the workspace root", () => {
 
     await writeFile(configFile, JSON.stringify({ workspaceRoot: moved }));
 
+    const sessions = join(hostAgentDirOf(harness.deps), "sessions");
+
     expect(await sandboxWriteRoots(await sandboxReachOf(harness.deps))).toEqual([
       moved,
       project,
       harness.work,
+      sessions,
     ]);
 
     await writeFile(configFile, "{ not json");
 
-    expect(await sandboxWriteRoots(await sandboxReachOf(harness.deps))).toEqual([project, harness.work]);
+    expect(await sandboxWriteRoots(await sandboxReachOf(harness.deps))).toEqual([
+      project,
+      harness.work,
+      sessions,
+    ]);
   });
 
   it("runs status and restart in a folder outside git", async () => {

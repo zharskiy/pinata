@@ -269,12 +269,12 @@ describe("the VM step", () => {
     const failure = {
       kind: "vm-failed",
       action: restart,
-      elapsed: "1m 05s",
+      elapsed: "1m 5s",
       reason: "colima stop failed\nsome detail",
     } as const;
 
     expect(eventLines(failure, FACTS, false)).toEqual([
-      "✖ Could not restart the VM after 1m 05s.",
+      "✖ Could not restart the VM after 1m 5s.",
       "  some detail",
     ]);
   });
