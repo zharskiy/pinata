@@ -1,11 +1,11 @@
 import { open } from "node:fs/promises";
-import { isPlainObject, parseJsonOrUndefined } from "../../helpers/index.ts";
+import { isPlainObject, KIB, parseJsonOrUndefined } from "../../helpers/index.ts";
 
 export type SessionHeader = { id: string; parentSession?: string };
 
 export type HeaderRead = { header: SessionHeader | undefined } | { gone: true } | { error: string };
 
-const HEADER_LIMIT = 64 * 1024;
+const HEADER_LIMIT = 64 * KIB;
 
 const headerOf = (line: string): SessionHeader | undefined => {
   const text = line.trim();

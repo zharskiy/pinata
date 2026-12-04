@@ -1,5 +1,6 @@
 export type { AtomicWriteOptions } from "./atomic-write.ts";
 export { createFileAtomic, writeFileAtomic, writeFileAtomicSync } from "./atomic-write.ts";
+export { GIB, KIB, MIB } from "./bytes.ts";
 export { counted, noun } from "./count.ts";
 export { formatDuration } from "./duration.ts";
 export { errorMessage, hasErrorCode } from "./errors.ts";

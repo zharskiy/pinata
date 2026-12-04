@@ -3,6 +3,7 @@ import { once } from "node:events";
 import { readFile, realpath, stat } from "node:fs/promises";
 import { extname } from "node:path";
 import { PassThrough, Writable } from "node:stream";
+import { MIB } from "../../helpers/index.ts";
 import { type Engine, execCapture, type MountSpec } from "../engine/index.ts";
 import { visibleInside } from "./host-paths.ts";
 
@@ -31,7 +32,7 @@ const OSC52_OPENER = `${ESC}]52;`;
 
 const OSC52 = new RegExp(String.raw`${ESC}\]52;[^;${BEL}${ESC}]*;([A-Za-z0-9+/=]+)(?:${BEL}|${ESC}\\)`, "g");
 
-const CARRY_MAX = 1024 * 1024;
+const CARRY_MAX = MIB;
 
 const PASTE = new RegExp(String.raw`^${ESC}\[200~(.*?)(\s*)${ESC}\[201~$`, "s");
 
@@ -41,7 +42,7 @@ const CTRL_V = new RegExp(
 
 const IMAGE_EXTENSIONS = [".png", ".jpg", ".jpeg", ".gif", ".webp"];
 
-const IMAGE_MAX_BYTES = 20 * 1024 * 1024;
+const IMAGE_MAX_BYTES = 20 * MIB;
 
 const GUEST_DIR = "/tmp/pi-paste";
 

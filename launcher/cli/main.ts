@@ -1,6 +1,7 @@
 import { statfs } from "node:fs/promises";
 import { availableParallelism, homedir, totalmem } from "node:os";
 import { basename } from "node:path";
+import { GIB } from "../../helpers/index.ts";
 import { ensureProxy, ensureTrustBundle, readDenials, readProxy, stopProxy } from "../proxy/index.ts";
 import { createProcessRunner } from "../shared/index.ts";
 import { createBackend } from "./core/backend.ts";
@@ -9,8 +10,6 @@ import { hostTerminal } from "./core/terminal.ts";
 import { runPinata } from "./pinata/run.ts";
 import { openDevTty } from "./prompt/terminal.ts";
 import { exitCodeOf, run } from "./run.ts";
-
-const GIB = 1024 ** 3;
 
 const realDeps = (): CliDeps => {
   const env = process.env;

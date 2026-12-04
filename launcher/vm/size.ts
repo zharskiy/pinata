@@ -1,10 +1,9 @@
+import { GIB } from "../../helpers/index.ts";
 import { LauncherError, parseJsonObject, type RunResult } from "../shared/index.ts";
 import { vmSizeOfYaml } from "./colima-yaml.ts";
 import { VM_TEXT } from "./tool.ts";
 import type { VmReport, VmSize, VmSpec, VmTarget } from "./types.ts";
 import { vmSizeDrift } from "./vm-size.ts";
-
-const GIB = 1024 ** 3;
 
 const STATUS_TIMEOUT_MS = 3000;
 

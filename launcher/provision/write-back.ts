@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { isPlainObject } from "../../helpers/index.ts";
+import { isPlainObject, KIB, MIB } from "../../helpers/index.ts";
 import {
   type FileKeys,
   MAX_WRITE_BACK_CHARS,
@@ -37,11 +37,9 @@ export type Baseline = Record<string, JsonObject>;
 
 type VolumeParse = { value: JsonObject } | { notices: string[] };
 
-const KIB = 1024;
-
 const EXTENSION_FILE_BYTES = 64 * KIB;
 
-const SETTINGS_FILE_BYTES = 1024 * KIB;
+const SETTINGS_FILE_BYTES = MIB;
 
 const SHOWN_CHARS = 60;
 

@@ -1,3 +1,4 @@
+import { GIB, MIB } from "../../helpers/index.ts";
 import type {
   ContainerInspect,
   ContainerSpec,
@@ -17,10 +18,6 @@ export interface EngineContainer {
 }
 
 const NANO_CPUS = 1_000_000_000;
-
-const MIB = 1024 ** 2;
-
-const GIB = 1024 ** 3;
 
 const STATES: Record<string, ContainerState> = {
   running: "running",

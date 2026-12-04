@@ -4,6 +4,7 @@ import { closeSync, openSync } from "node:fs";
 import { mkdir, open, rm } from "node:fs/promises";
 import {
   fileSizeOrZero,
+  MIB,
   PRIVATE_DIR_MODE,
   PRIVATE_FILE_MODE,
   pollUntil,
@@ -53,7 +54,7 @@ export interface ProxyStart {
   notices: string[];
 }
 
-export const PROXY_LOG_LIMIT = 5 * 1024 * 1024;
+export const PROXY_LOG_LIMIT = 5 * MIB;
 
 const START_TIMEOUT_MS = 10_000;
 

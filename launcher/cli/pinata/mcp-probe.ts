@@ -1,13 +1,13 @@
 import { request as httpRequest, type IncomingMessage, type OutgoingHttpHeaders } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { sseSiblings } from "../../../common/mcp-migrate/index.ts";
-import { isPlainObject, parseJsonOrUndefined } from "../../../helpers/index.ts";
+import { isPlainObject, KIB, parseJsonOrUndefined } from "../../../helpers/index.ts";
 import { dialHost } from "../../shared/index.ts";
 import { launcherVersion } from "../core/versions.ts";
 
 const LIMIT_MS = 1500;
 
-const MAX_BODY = 64 * 1024;
+const MAX_BODY = 64 * KIB;
 
 const PROTOCOL_VERSION = "2025-03-26";
 

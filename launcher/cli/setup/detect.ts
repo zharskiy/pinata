@@ -1,4 +1,4 @@
-import { errorMessage, valueWithin } from "../../../helpers/index.ts";
+import { errorMessage, GIB, valueWithin } from "../../../helpers/index.ts";
 import { VM_TEXT, VM_TOOL } from "../../vm/index.ts";
 import type { Backend } from "../core/backend.ts";
 import { vmSessions } from "../core/busy.ts";
@@ -27,8 +27,6 @@ export interface DetectDeps {
 }
 
 const BUDGET_MS = 3000;
-
-const GIB = 1024 ** 3;
 
 const withinBudget = <T>(pending: Promise<T>, budgetMs: number, fallback: T) =>
   valueWithin(

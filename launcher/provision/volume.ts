@@ -1,5 +1,5 @@
 import { posix } from "node:path";
-import { errorMessage } from "../../helpers/index.ts";
+import { errorMessage, MIB } from "../../helpers/index.ts";
 import { type Engine, execCapture } from "../engine/index.ts";
 import type { JsonObject } from "../hostpi/index.ts";
 import { GUEST_PATHS, jsonText, LauncherError } from "../shared/index.ts";
@@ -47,7 +47,7 @@ const READ_TIMEOUT_MS = 5000;
 
 const REMOVE_TIMEOUT_MS = 60_000;
 
-const CHECKED_FILE_BYTES = 1024 * 1024;
+const CHECKED_FILE_BYTES = MIB;
 
 export class VolumeUnchangedError extends LauncherError {}
 
