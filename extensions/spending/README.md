@@ -12,6 +12,8 @@ Part of [pinata](../../README.md) · [Quick start](#quick-start) · [Development
 
 Pi's own accounting covers the main session's messages. Background agents and other extensions spend money outside them, which that figure does not show. This extension adds the main session and everything other extensions spend on its behalf into one total.
 
+Pi's own `/session` stats and built-in footer cost include agent spend too, but only what agents spent in this session file, without what a fork or handoff carried over or what pinata versions before this mirror recorded.
+
 Totals never go down. It keeps that total across resume, fork and handoff, but a plain `/new` starts at zero. It counts the parent session's spend once, when the forked or handed-off session is created. When the parent session file cannot be read it warns `pi-spending: could not read the parent session <file>; totals cover this session only`.
 
 ## What it looks like

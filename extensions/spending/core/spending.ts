@@ -1,7 +1,7 @@
 import { basename } from "node:path";
 import { isFiniteNumber } from "../../../helpers/index.ts";
 import type { Host, UsageTotals } from "../../../platform/pi-adapter/index.ts";
-import { parseUsageReport, type SessionCost } from "../../../platform/shared/index.ts";
+import { parseUsageReport, type SessionCost, type UsageReport } from "../../../platform/shared/index.ts";
 import { CONTINUATION_MARKER, createLedger, USAGE_ENTRY } from "./ledger.ts";
 
 export const NAMESPACE = "pi-spending";
@@ -25,7 +25,13 @@ export const createSpending = (host: Host) => {
   let costOffset = 0;
   let tokensOffset = 0;
 
-  const ledger = createLedger((customType, data) => host.appendEntry(customType, data));
+  const mirror = (report: UsageReport, usage: UsageTotals) => {
+    if (report.model) {
+      host.mirrorUsage({ model: report.model, usage, note: `${report.source}/${report.id}` });
+    }
+  };
+
+  const ledger = createLedger((customType, data) => host.appendEntry(customType, data), mirror);
 
   const lastOffset = (customType: string, file?: string) => {
     const value = host.readEntries<unknown>(customType, file).at(-1);

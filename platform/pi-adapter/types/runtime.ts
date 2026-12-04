@@ -36,6 +36,7 @@ export type ChildSession = {
   abort(): Promise<void>;
   dispose(): Promise<void>;
   ownUsage(): UsageTotals;
+  modelRef(): string;
   runTexts(): string[];
 };
 

@@ -4,7 +4,7 @@ Adds the main session's cost and what other extensions report spending on its be
 
 ## How it fits
 
-- Main cost is `sumUsage` over every entry of every branch of the session file, as priced by pi, plus the last `pi-spending:main-offset` entry.
+- Main cost is `sumUsage` over every entry of every branch of the session file, as priced by pi, plus the last `pi-spending:main-offset` entry. `sumUsage` skips the usage this extension mirrors into pi, since the ledger already counts it.
 - Other sources report on `pi:usage { source, id, usage }`. Subagents forwards each agent's own usage at any depth with `source: "agents"`.
 - Each refresh publishes `pi:session-cost`, the total and its labelled parts (none until a source spent something), and sets the `mirror:spending` status for pi's default footer.
 
@@ -16,6 +16,8 @@ Adds the main session's cost and what other extensions report spending on its be
 - Only the first `session_start` of an instance inherits. Pi's rpc mode rebinds extensions twice for fork, clone and new-with-parent, and a second inheritance would append a second marker after the absorbed reports, which a later resume would drop.
 - A resumed or reloaded session with a parent header inherits nothing again. A plain `/new` starts at zero, while a handoff keeps the totals, since it continues the same work in a new session. Without a session file there is no parent, so a handoff starts at zero.
 - A parent that cannot be read falls back to this session's own entries, with a warning.
+- The ledger is the only source of the figures pinata shows. Persisting a changed report also mirrors it into pi with `mirrorUsage`, so pi's `/session` stats and its footer include agent spend. The mirror carries only the increase over that `(source, id)`'s last persisted report, written right after the ledger entry: a crash between the two loses that increase from pi's figure, never adds it twice, and ours stays right.
+- Restored and inherited reports are never mirrored, and a session from before the mirror is not back-filled, so pi's figures cover spend reported since then. Pi copies a fork's path, mirrored usage included, but does no lineage, so its figures can differ from ours after a fork, a handoff or for old sessions.
 - Main tokens carry over through `pi-spending:main-tokens-offset`. A parent forked before that entry existed has none, so tokens undercount its ancestors while cost stays right.
 
 ## Depends on

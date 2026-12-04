@@ -23,7 +23,7 @@ import { toolRowsHost } from "../tools/tool-rows.ts";
 import type { ContextSnapshot } from "../types/context.ts";
 import type { Host } from "../types/host-capabilities.ts";
 import type { CommandSpec, CustomMessage, UserMessage } from "../types/messages.ts";
-import { isThinkingLevel, modelRefOf } from "../types/model.ts";
+import { isThinkingLevel, modelRefOf, splitModelRef } from "../types/model.ts";
 import type {
   AssistantEnd,
   DialogEvent,
@@ -37,6 +37,7 @@ import type {
   UserInput,
 } from "../types/session.ts";
 import type { AnyToolSpec, ToolSpec } from "../types/tools.ts";
+import { MIRRORED_USAGE_KIND } from "../types/usage.ts";
 import { createBanner } from "../ui/banner.ts";
 import { createThinkingLabelUi, createUi } from "../ui/create-ui.ts";
 import { footerHost } from "../ui/footer.ts";
@@ -657,6 +658,15 @@ export const createPiHost = (pi: ExtensionAPI, state: HostState): Host => {
     },
     readEntries,
     sessionUsage: (file) => sumUsage(entriesOf(file)),
+    mirrorUsage: ({ model, usage, note }) => {
+      if (!state.ctx) {
+        return;
+      }
+
+      const { provider, id } = splitModelRef(model);
+
+      pi.appendUsage({ kind: MIRRORED_USAGE_KIND, provider, model: id, usage, ...(note ? { note } : {}) });
+    },
     sessionId: readSessionId,
     session: () => sessionInfo(liveCtx(state), reason),
     onAgentStart: (handler) => {

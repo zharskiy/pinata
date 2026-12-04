@@ -394,4 +394,173 @@ describe("spending", () => {
       parts: [{ label: "main", cost: 1, tokens: 300 }, {}],
     });
   });
+
+  describe("mirror into pi", () => {
+    const MODEL = "acme/model-a";
+
+    const reportFrom = (host: FakeHost, id: string, cost: number, tokens = 100, model = MODEL) => {
+      host.emit(USAGE_CHANNEL, { source: "agents", id, usage: usageTotals(cost, tokens), model });
+    };
+
+    const reportWithoutModel = (host: FakeHost, id: string, cost: number) => {
+      host.emit(USAGE_CHANNEL, { source: "agents", id, usage: usageTotals(cost) });
+    };
+
+    const mirrored = (id: string, cost: number, tokens = 100, model = MODEL) => ({
+      model,
+      usage: usageTotals(cost, tokens),
+      note: `agents/${id}`,
+    });
+
+    it("mirrors a changed report once, then only the increase over the last persisted figure", () => {
+      const { host } = setup();
+
+      reportFrom(host, "a1", 1, 100);
+      host.settle();
+
+      expect(host.mirrored).toEqual([mirrored("a1", 1, 100)]);
+
+      reportFrom(host, "a1", 3, 300);
+      reportFrom(host, "a1", 3, 300);
+      reportFrom(host, "a1", 2, 300);
+      host.settle();
+
+      expect(host.mirrored).toEqual([mirrored("a1", 1, 100), mirrored("a1", 2, 200)]);
+    });
+
+    it("attributes each increase to the model reported with it", () => {
+      const { host } = setup();
+
+      reportFrom(host, "a1", 1, 100, "acme/model-a");
+      reportFrom(host, "a1", 3, 100, "acme/model-b");
+
+      expect(host.mirrored).toEqual([
+        mirrored("a1", 1, 100, "acme/model-a"),
+        mirrored("a1", 2, 0, "acme/model-b"),
+      ]);
+    });
+
+    it("persists a report without a model but does not mirror it", () => {
+      const { host, usageEntries } = setup();
+
+      reportWithoutModel(host, "a1", 1);
+      host.emit(USAGE_CHANNEL, { source: "agents", id: "a2", usage: usageTotals(1), model: "no-slash" });
+
+      expect(usageEntries()).toHaveLength(2);
+      expect(host.mirrored).toEqual([]);
+    });
+
+    it("mirrors on idle and at shutdown, not on every event while busy", async () => {
+      const { host } = setup();
+
+      host.agentStart();
+      reportFrom(host, "a1", 1);
+      reportFrom(host, "a1", 2);
+
+      expect(host.mirrored).toEqual([]);
+
+      host.settle();
+      host.settle();
+
+      expect(host.mirrored).toEqual([mirrored("a1", 2)]);
+
+      host.agentStart();
+      reportFrom(host, "a1", 4, 300);
+      await host.shutdown();
+      reportFrom(host, "a1", 8, 900);
+
+      expect(host.mirrored).toEqual([mirrored("a1", 2), mirrored("a1", 2, 200)]);
+    });
+
+    it("mirrors nothing again after a resume, and later only the increase over the restored figure", () => {
+      const { host } = setup();
+
+      reportFrom(host, "a1", 1);
+
+      const resumed = createFakeHost({ id: "main-session" });
+
+      resumed.entries.push(...host.entries);
+      bootSpending(resumed);
+      resumed.start();
+      resumed.settle();
+
+      expect(resumed.mirrored).toEqual([]);
+      expect(resumed.statuses.get(STATUS_KEY)).toBe("main $0.00 · agents $1.00 · total $1.00");
+
+      reportFrom(resumed, "a1", 4, 300);
+
+      expect(resumed.mirrored).toEqual([mirrored("a1", 3, 200)]);
+    });
+
+    it("never mirrors the reports a fork or a handoff inherits", () => {
+      const parent = {
+        entries: [
+          {
+            customType: USAGE_ENTRY,
+            data: { source: "agents", id: "a1", usage: usageTotals(1), model: MODEL },
+          },
+        ],
+        usage: usageTotals(2),
+      };
+      const fork = createFakeHost();
+
+      fork.files.set("/sessions/parent.jsonl", parent);
+      fork.entries.push(structuredClone(parent.entries[0]));
+      bootSpending(fork);
+      fork.start(createdFrom("/sessions/parent.jsonl"));
+      fork.settle();
+
+      expect(fork.mirrored).toEqual([]);
+      expect(fork.statuses.get(STATUS_KEY)).toBe("main $2.00 · agents $1.00 · total $3.00");
+
+      reportFrom(fork, "a2", 1);
+
+      expect(fork.mirrored).toEqual([mirrored("a2", 1)]);
+
+      const handoff = createFakeHost();
+
+      handoff.files.set("/sessions/parent.jsonl", parent);
+      bootSpending(handoff);
+      handoff.start(createdFrom("/sessions/parent.jsonl"));
+      handoff.settle();
+
+      expect(handoff.mirrored).toEqual([]);
+      expect(handoff.statuses.get(STATUS_KEY)).toBe("main $2.00 · agents $1.00 · total $3.00");
+    });
+
+    it("resumes a session written before the mirror without back-filling it", () => {
+      const host = createFakeHost();
+
+      host.entries.push({
+        customType: USAGE_ENTRY,
+        data: { source: "agents", id: "a1", usage: usageTotals(1) },
+      });
+      bootSpending(host);
+      host.start();
+      host.settle();
+
+      expect(host.mirrored).toEqual([]);
+      expect(host.statuses.get(STATUS_KEY)).toBe("main $0.00 · agents $1.00 · total $1.00");
+
+      reportFrom(host, "a1", 2);
+
+      expect(host.mirrored).toEqual([mirrored("a1", 1, 0)]);
+    });
+
+    it("publishes the same totals whether a report is mirrored or not", () => {
+      const withModel = setup();
+      const withoutModel = setup();
+
+      withModel.host.usage = usageTotals(1);
+      withoutModel.host.usage = usageTotals(1);
+      reportFrom(withModel.host, "a1", 0.5);
+      reportWithoutModel(withoutModel.host, "a1", 0.5);
+      withModel.host.settle();
+      withoutModel.host.settle();
+
+      expect(withModel.host.mirrored).toHaveLength(1);
+      expect(withModel.lastCost()).toEqual(withoutModel.lastCost());
+      expect(withModel.host.statuses.get(STATUS_KEY)).toBe("main $1.00 · agents $0.50 · total $1.50");
+    });
+  });
 });

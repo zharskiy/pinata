@@ -27,7 +27,29 @@ const isMarker = ({ source, id }: UsageReport) =>
 
 const keyOf = (source: string, id: string) => JSON.stringify([source, id]);
 
-export const createLedger = (append: (customType: string, data: unknown) => void) => {
+const increase = (after: number, before: number) => Math.max(0, after - before);
+
+const usageSince = (after: UsageTotals, before: UsageTotals): UsageTotals => ({
+  input: increase(after.input, before.input),
+  output: increase(after.output, before.output),
+  cacheRead: increase(after.cacheRead, before.cacheRead),
+  cacheWrite: increase(after.cacheWrite, before.cacheWrite),
+  totalTokens: increase(after.totalTokens, before.totalTokens),
+  cost: {
+    input: increase(after.cost.input, before.cost.input),
+    output: increase(after.cost.output, before.cost.output),
+    cacheRead: increase(after.cost.cacheRead, before.cost.cacheRead),
+    cacheWrite: increase(after.cost.cacheWrite, before.cost.cacheWrite),
+    total: increase(after.cost.total, before.cost.total),
+  },
+});
+
+type Change = { key: string; report: UsageReport };
+
+export const createLedger = (
+  append: (customType: string, data: unknown) => void,
+  mirror: (report: UsageReport, increase: UsageTotals) => void = () => {},
+) => {
   const current = new Map<string, UsageReport>();
   const persisted = new Map<string, UsageTotals>();
 
@@ -43,30 +65,50 @@ export const createLedger = (append: (customType: string, data: unknown) => void
     return true;
   };
 
-  const persist = () => {
-    const changed = Array.from(current, ([key, report]) => ({ key, report })).filter(({ key, report }) =>
+  const changes = (): Change[] =>
+    Array.from(current, ([key, report]) => ({ key, report })).filter(({ key, report }) =>
       isAhead(report.usage, persisted.get(key)),
     );
 
-    changed.forEach(({ key, report }) => {
-      persisted.set(key, report.usage);
-      append(USAGE_ENTRY, report);
+  const write = ({ key, report }: Change) => {
+    persisted.set(key, report.usage);
+    append(USAGE_ENTRY, report);
+  };
+
+  const persist = () => {
+    changes().forEach((change) => {
+      const added = usageSince(change.report.usage, persisted.get(change.key) ?? emptyUsage());
+
+      write(change);
+
+      if (isAhead(added, emptyUsage())) {
+        mirror(change.report, added);
+      }
     });
   };
 
-  const absorb = (entries: readonly unknown[], idPrefix = "") => {
+  const adopt = (entries: readonly unknown[], idPrefix: string) => {
     const reports = entries
       .map(parseUsageReport)
       .filter((report): report is UsageReport => report !== undefined);
     const own = reports.slice(reports.findLastIndex(isMarker) + 1);
 
-    own.forEach((report) => {
-      keep({ ...report, id: idPrefix + report.id });
-    });
+    return own
+      .map((report) => ({ ...report, id: idPrefix + report.id }))
+      .filter(keep)
+      .map((report) => keyOf(report.source, report.id));
+  };
+
+  const absorb = (entries: readonly unknown[], idPrefix = "") => {
+    const absorbed = new Set(adopt(entries, idPrefix));
+
+    changes()
+      .filter(({ key }) => absorbed.has(key))
+      .forEach(write);
   };
 
   const restore = (entries: readonly unknown[]) => {
-    absorb(entries);
+    adopt(entries, "");
 
     current.forEach((report, key) => {
       persisted.set(key, report.usage);

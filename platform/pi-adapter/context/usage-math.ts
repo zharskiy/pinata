@@ -1,10 +1,11 @@
 import type { ContextSnapshot, PromptTokens } from "../types/context.ts";
-import { addUsage, emptyUsage, type UsageTotals } from "../types/usage.ts";
+import { addUsage, emptyUsage, MIRRORED_USAGE_KIND, type UsageTotals } from "../types/usage.ts";
 
 type RawUsage = Partial<Omit<UsageTotals, "cost">> & { cost?: Partial<UsageTotals["cost"]> };
 
 type RawEntry = {
   type: string;
+  kind?: string;
   usage?: RawUsage;
   message?: { role: string; usage?: RawUsage };
 };
@@ -25,6 +26,10 @@ const totalsOf = (usage: RawUsage): UsageTotals => ({
 });
 
 const entryUsage = (entry: RawEntry) => {
+  if (entry.type === "usage" && entry.kind === MIRRORED_USAGE_KIND) {
+    return undefined;
+  }
+
   if (entry.type === "usage" || entry.type === "compaction" || entry.type === "branch_summary") {
     return entry.usage;
   }

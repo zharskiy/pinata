@@ -16,6 +16,7 @@ import {
   type IdleInfo,
   type KeyPress,
   type MessageRender,
+  type MirroredUsage,
   type ModelInfo,
   type NewSessionOptions,
   type NotifyChannel,
@@ -53,6 +54,7 @@ export type FakeHost = Host & {
   mainPrompt?: string;
   promptSections: Map<string, string>;
   entries: { customType: string; data: unknown }[];
+  mirrored: MirroredUsage[];
   chat: ChatItem[];
   files: Map<string, FakeSessionFile>;
   hidden: { message: CustomMessage; delivery: "followUp" | "run" }[];
@@ -234,6 +236,7 @@ export const createFakeHost = (info: Partial<SessionInfo> = {}): FakeHost => {
     commands: new Map(),
     promptSections: new Map(),
     entries: [],
+    mirrored: [],
     chat: [],
     files: new Map(),
     hidden: [],
@@ -559,6 +562,13 @@ export const createFakeHost = (info: Partial<SessionInfo> = {}): FakeHost => {
         .entries.filter((entry) => entry.customType === customType)
         .map((entry) => entry.data as T),
     sessionUsage: (file) => sessionFile(file).usage,
+    mirrorUsage: (record) => {
+      if (stale) {
+        return;
+      }
+
+      host.mirrored.push(structuredClone(record));
+    },
     sessionId: (file) => host.files.get(file)?.id,
     session: () => {
       if (!started) {

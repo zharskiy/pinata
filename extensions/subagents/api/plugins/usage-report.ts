@@ -5,7 +5,7 @@ export const usageReportPlugin: Plugin = {
   id: "usage-report",
   requires: ["run-agent"],
   enable: ({ host, bus }) =>
-    bus.on("agent:usage", ({ id, usage }) => {
-      host.publish(USAGE_CHANNEL, { source: "agents", id, usage });
+    bus.on("agent:usage", ({ id, usage, model }) => {
+      host.publish(USAGE_CHANNEL, { source: "agents", id, usage, ...(model ? { model } : {}) });
     }),
 };

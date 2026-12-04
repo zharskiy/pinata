@@ -757,3 +757,27 @@ describe("child prompting", () => {
     expect(scripted.calls).toEqual(["emit session_shutdown", "dispose"]);
   });
 });
+
+describe("child session model", () => {
+  it("names the model the child runs on, falling back to the resolved one", async () => {
+    const session: { model?: typeof fakeModel } & Record<string, unknown> = {
+      bindExtensions: async () => {},
+      subscribe: () => () => {},
+      sessionFile: undefined,
+    };
+
+    captured.session = session;
+
+    try {
+      const child = await runtime.spawn(spec({ model: "acme/model-b" }));
+
+      expect(child.modelRef()).toBe("acme/model-b");
+
+      session.model = fakeModel;
+
+      expect(child.modelRef()).toBe("fake/model");
+    } finally {
+      captured.session = undefined;
+    }
+  });
+});
