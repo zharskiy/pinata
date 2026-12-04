@@ -138,7 +138,7 @@ export const watchLimits = ({ host, limits, segment, releaseDelayMs = 1_000 }: L
     }
 
     host.ui.notify(
-      `${count === 1 ? "An image" : `${count} images`} attached during the handoff ${reason}; attach ${noun(count, "it", "them")} again.`,
+      `${noun(count, "An image", `${count} images`)} attached during the handoff ${reason}; attach ${noun(count, "it", "them")} again.`,
       "warning",
     );
   };
