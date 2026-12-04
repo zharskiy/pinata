@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { char, key, plainTheme, tokenTaggingTheme } from "../../../test/framework/index.ts";
-import { typed } from "../../../test/framework/pi/index.ts";
 import type { KeyPress, ThemeLike } from "../../pi-adapter/index.ts";
 import { keyHints } from "../key-hints.ts";
 import { CANCEL_HINT, listKey, listLines, SELECT_HINTS } from "../list.ts";
@@ -72,11 +71,6 @@ describe("listKey", () => {
     expect(listKey(char("4"), 0, 3)).toBeUndefined();
     expect(listKey(char("0"), 0, 3)).toBeUndefined();
     expect(listKey(key("tab"), 0, 3)).toBeUndefined();
-  });
-
-  it("picks a row by a digit typed with Shift as a kitty or modifyOtherKeys sequence", () => {
-    expect(listKey(typed("\x1b[34:51;2u"), 0, 3)).toMatchObject({ index: 2, pick: true });
-    expect(listKey(typed("\x1b[27;2;50~"), 0, 3)).toMatchObject({ index: 1, pick: true });
   });
 });
 

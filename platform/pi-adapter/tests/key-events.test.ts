@@ -98,12 +98,7 @@ describe("keyPress", () => {
     const keys = { matches: () => false };
     const sequences = [`${ESC}[120;5u`, `${ESC}[120;3u`, `${ESC}[27;5;120~`, `${ESC}[27;3;120~`];
 
-    expect(sequences.map((data) => keyPress(data, keys).char)).toEqual([
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-    ]);
+    expect(sequences.map((data) => keyPress(data, keys).char)).toEqual(Array(4).fill(undefined));
   });
 
   it("names Shift+Backspace as Backspace through pi's keybindings", () => {

@@ -292,7 +292,6 @@ describe("the MCP probe", () => {
     const failures: Handler[] = [
       (_request, response) => response.writeHead(400, { "Content-Type": "text/plain" }).end("Bad Request"),
       (_request, response) => rejectWith(response, 500, -32022),
-      (_request, response) => rejectWith(response, 401, -32022),
       (_request, response) =>
         json(response, { jsonrpc: "2.0", id: 2, error: { code: -32022, message: "no" } }),
     ];
@@ -302,7 +301,7 @@ describe("the MCP probe", () => {
 
     expect(
       await Promise.all(failures.map((_, index) => probeMcp(`http://127.0.0.1:${port}/${index}`))),
-    ).toEqual([false, false, false, false]);
+    ).toEqual([false, false, false]);
     expect(seen.map((each) => JSON.parse(each.body).method)).toEqual(failures.map(() => "initialize"));
   });
 

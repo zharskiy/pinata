@@ -73,8 +73,7 @@ export const writeSessionMarker = (path: string) => {
   const folder = dirname(dirname(dirname(path)));
 
   try {
-    makeDir(dirname(folder));
-    makeDir(folder);
+    [dirname(folder), folder].forEach(makeDir);
   } catch {
     return false;
   }

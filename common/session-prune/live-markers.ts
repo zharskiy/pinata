@@ -90,12 +90,9 @@ const resolved = (path: string) => {
 const inSessionsRoot = (folder: string, agentDir: string) => {
   const root = resolved(join(agentDir, "sessions"));
   const own = real(folder);
+  const parent = missing(folder) ? resolved(dirname(folder)) : own && dirname(own);
 
-  if (root === undefined) {
-    return false;
-  }
-
-  return own === undefined ? missing(folder) && resolved(dirname(folder)) === root : dirname(own) === root;
+  return root !== undefined && parent === root;
 };
 
 const isSessionDir = (folder: string, sessionDir: string | undefined) => {

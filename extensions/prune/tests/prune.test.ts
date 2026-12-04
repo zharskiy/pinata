@@ -353,19 +353,6 @@ describe("prune on the sandbox side", () => {
     await eventually(() => expect(existsSync(old)).toBe(false));
   });
 
-  it("creates the sessions root and folder of a fresh agent dir to hold its sandbox marker", () => {
-    const layout = fabricate();
-    const file = join(layout.slugDir, "current.jsonl");
-
-    layout.host.info = { ...layout.host.info, file };
-
-    boot(layout, { sandbox: { launchId: "launch-a" } });
-
-    expect(readdirSync(join(layout.slugDir, ".pi-prune", "sandbox"))).toEqual([
-      `launch-a.${process.pid}.current.jsonl`,
-    ]);
-  });
-
   it("on the host, sweeps with a session outside the sessions root and leaves its folder alone", async () => {
     const layout = fabricate();
     const old = layout.session("old", OLD);

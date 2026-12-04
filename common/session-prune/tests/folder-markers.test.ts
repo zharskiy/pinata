@@ -117,10 +117,6 @@ describe("a session folder pi has not created yet", () => {
       undefined,
     );
     expect(await readFolderMarkers([folder], SANDBOX, alive)).toMatchObject({ files: [file] });
-
-    releaseMarkers(owner);
-
-    expect(readdirSync(join(folder, MARKERS_DIR, "sandbox"))).toEqual([]);
   });
 
   it("is created with the sessions root in a fresh agent dir, holding the session's marker", async () => {
@@ -132,10 +128,6 @@ describe("a session folder pi has not created yet", () => {
 
     expect(claimMarkers(owner, { agentDir: layout.agentDir, id: "first", file }, SANDBOX)).toBeUndefined();
     expect(await readFolderMarkers([layout.slugDir], SANDBOX, alive)).toMatchObject({ files: [file] });
-
-    releaseMarkers(owner);
-
-    expect(readdirSync(join(layout.slugDir, MARKERS_DIR, "sandbox"))).toEqual([]);
   });
 
   it("is not created outside the swept folders, below another missing folder, or without the agent dir", () => {

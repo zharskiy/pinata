@@ -25,4 +25,4 @@ export {
   renderPaneToolRows,
   renderToolRows,
 } from "./tool-row-rendering.ts";
-export { typed, typedWithPiKeys } from "./typed-keys.ts";
+export { typed } from "./typed-keys.ts";

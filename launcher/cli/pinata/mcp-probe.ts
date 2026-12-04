@@ -180,8 +180,7 @@ export const probeMcp = async (url: string, limit = LIMIT_MS) => {
     const answer = await post(target, limit, await initialize());
 
     if (answer !== undefined && rejected(answer)) {
-      const left = limit - (Date.now() - started);
-      const found = await post(target, left, await discover(), STATELESS_HEADERS);
+      const found = await post(target, limit - (Date.now() - started), await discover(), STATELESS_HEADERS);
 
       return found?.status === 200 && discovered(found.message);
     }

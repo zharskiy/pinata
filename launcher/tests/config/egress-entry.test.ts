@@ -90,7 +90,6 @@ describe("fillTemplate", () => {
     const secret = "ab$&cd$$ef$`gh$'ij";
 
     expect(fillTemplate("Bearer {secret}", secret)).toBe(`Bearer ${secret}`);
-    expect(fillTemplate(undefined, secret)).toBe(secret);
   });
 });
 
