@@ -5,10 +5,11 @@ import {
   clearLaunchMarkers,
   folderMarkerOf,
   MARKERS_DIR,
+  readFolderMarkers,
   removeMarker,
   writeFolderMarker,
 } from "../folder-markers.ts";
-import { claimMarkers, liveDir } from "../live-markers.ts";
+import { claimMarkers, liveDir, releaseMarkers } from "../live-markers.ts";
 import { pruneConfirmed } from "../prune.ts";
 import { fabricate, OLD, RECENT, runFiles } from "./support/session-layout.ts";
 
@@ -83,6 +84,106 @@ describe("where folder markers are written", () => {
       false,
     ]);
     expect(readdirSync(liveDir(layout.agentDir))).toEqual([`mine.${process.pid}.json`]);
+  });
+});
+
+describe("a session folder pi has not created yet", () => {
+  const alive = () => true;
+
+  it("is created under the sessions root with the session's marker, which the sweep reads and release removes", async () => {
+    const layout = fabricate();
+    const file = join(layout.slugDir, "first.jsonl");
+    const owner: { markers?: string[] } = {};
+
+    mkdirSync(join(layout.agentDir, "sessions"), { recursive: true });
+
+    expect(claimMarkers(owner, { agentDir: layout.agentDir, id: "first", file }, {})).toBeUndefined();
+    expect(await readFolderMarkers([layout.slugDir], {}, alive)).toMatchObject({ files: [file] });
+
+    releaseMarkers(owner);
+
+    expect(readdirSync(join(layout.slugDir, MARKERS_DIR, "host"))).toEqual([]);
+  });
+
+  it("is created as pi's custom session folder with the sandbox marker", async () => {
+    const layout = fabricate();
+    const folder = join(layout.root, "host-sessions", "--project--");
+    const file = join(folder, "first.jsonl");
+    const owner: { markers?: string[] } = {};
+
+    mkdirSync(join(layout.root, "host-sessions"));
+
+    expect(claimMarkers(owner, { agentDir: layout.agentDir, id: "first", file }, SANDBOX, folder)).toBe(
+      undefined,
+    );
+    expect(await readFolderMarkers([folder], SANDBOX, alive)).toMatchObject({ files: [file] });
+
+    releaseMarkers(owner);
+
+    expect(readdirSync(join(folder, MARKERS_DIR, "sandbox"))).toEqual([]);
+  });
+
+  it("is created with the sessions root in a fresh agent dir, holding the session's marker", async () => {
+    const layout = fabricate();
+    const file = join(layout.slugDir, "first.jsonl");
+    const owner: { markers?: string[] } = {};
+
+    mkdirSync(layout.agentDir);
+
+    expect(claimMarkers(owner, { agentDir: layout.agentDir, id: "first", file }, SANDBOX)).toBeUndefined();
+    expect(await readFolderMarkers([layout.slugDir], SANDBOX, alive)).toMatchObject({ files: [file] });
+
+    releaseMarkers(owner);
+
+    expect(readdirSync(join(layout.slugDir, MARKERS_DIR, "sandbox"))).toEqual([]);
+  });
+
+  it("is not created outside the swept folders, below another missing folder, or without the agent dir", () => {
+    const layout = fabricate();
+    const owner = { markers: [] };
+    const custom = join(layout.root, "host-sessions", "--project--");
+    const folders = [join(layout.root, "notes"), join(layout.agentDir, "other", "--project--"), custom];
+
+    const claim = (folder: string) =>
+      claimMarkers(
+        owner,
+        { agentDir: layout.agentDir, id: "first", file: join(folder, "first.jsonl") },
+        SANDBOX,
+        custom,
+      );
+
+    const early = claim(layout.slugDir);
+
+    mkdirSync(layout.agentDir);
+
+    expect([early, ...folders.map(claim)]).toEqual(Array(4).fill(undefined));
+    expect(
+      [...folders, layout.slugDir, join(layout.agentDir, "sessions"), join(layout.agentDir, "other")].map(
+        existsSync,
+      ),
+    ).toEqual([false, false, false, false, false, false]);
+  });
+
+  it("is not created at a dangling link, whether at the session folder or at the sessions root", () => {
+    const layout = fabricate();
+    const sessions = join(layout.agentDir, "sessions");
+    const link = join(sessions, "--linked--");
+    const owner = { markers: [] };
+
+    const claim = (folder: string) =>
+      claimMarkers(owner, { agentDir: layout.agentDir, id: "first", file: join(folder, "first.jsonl") }, {});
+
+    mkdirSync(layout.agentDir);
+    symlinkSync(join(layout.root, "nowhere"), sessions);
+
+    const atRoot = claim(layout.slugDir);
+
+    rmSync(sessions);
+    mkdirSync(sessions);
+    symlinkSync(join(layout.root, "nowhere"), link);
+
+    expect([atRoot, claim(link)]).toEqual([undefined, undefined]);
+    expect([layout.slugDir, join(layout.root, "nowhere")].map(existsSync)).toEqual([false, false]);
   });
 });
 

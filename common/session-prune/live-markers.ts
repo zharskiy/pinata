@@ -1,6 +1,7 @@
 import { lstatSync, mkdirSync, realpathSync } from "node:fs";
-import { dirname, isAbsolute, join } from "node:path";
+import { basename, dirname, isAbsolute, join } from "node:path";
 import {
+  hasErrorCode,
   isPlainObject,
   parseJsonOrUndefined,
   readTextOrUndefined,
@@ -12,6 +13,7 @@ import {
   removeMarker,
   type Side,
   writeFolderMarker,
+  writeSessionMarker,
 } from "./folder-markers.ts";
 import { pathKey } from "./path-key.ts";
 import { pooled } from "./pool.ts";
@@ -69,18 +71,41 @@ const real = (path: string) => {
   }
 };
 
-const swept = (file: string, agentDir: string, sessionDir: string | undefined) => {
-  const folder = isAbsolute(file) ? real(dirname(file)) : undefined;
+const missing = (path: string) => {
+  try {
+    lstatSync(path);
 
-  if (!folder) {
+    return false;
+  } catch (error) {
+    return hasErrorCode(error, "ENOENT");
+  }
+};
+
+const resolved = (path: string) => {
+  const parent = missing(path) ? real(dirname(path)) : undefined;
+
+  return real(path) ?? (parent && join(parent, basename(path)));
+};
+
+const inSessionsRoot = (folder: string, agentDir: string) => {
+  const root = resolved(join(agentDir, "sessions"));
+  const own = real(folder);
+
+  if (root === undefined) {
     return false;
   }
 
-  return (
-    dirname(folder) === real(join(agentDir, "sessions")) ||
-    (sessionDir !== undefined && folder === real(sessionDir))
-  );
+  return own === undefined ? missing(folder) && resolved(dirname(folder)) === root : dirname(own) === root;
 };
+
+const isSessionDir = (folder: string, sessionDir: string | undefined) => {
+  const own = resolved(folder);
+
+  return own !== undefined && sessionDir !== undefined && own === resolved(sessionDir);
+};
+
+const swept = (file: string, agentDir: string, sessionDir: string | undefined) =>
+  isAbsolute(file) && (inSessionsRoot(dirname(file), agentDir) || isSessionDir(dirname(file), sessionDir));
 
 const folderMarkers = (
   file: string | undefined,
@@ -101,7 +126,7 @@ export const claimMarkers = (owner: Owner, info: Current, side: Side, sessionDir
   const wanted = markerPaths(info, side, sessionDir);
   const failed = [
     ...wanted.central.filter((path) => !writeMarker(path, info)),
-    ...wanted.own.filter((path) => !writeFolderMarker(path)),
+    ...wanted.own.filter((path) => !writeSessionMarker(path)),
   ];
   const parents = wanted.parent.filter(writeFolderMarker);
   const next = [...wanted.central, ...wanted.own].filter((path) => !failed.includes(path)).concat(parents);

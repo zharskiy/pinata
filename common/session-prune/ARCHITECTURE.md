@@ -51,6 +51,7 @@ How the code keeps that rule:
 
 - A host pi writes a central marker, `<agentDir>/pi-prune/live/<session id>.<pid>.json`, to a temporary name and renames it into place, so no reader sees a half-written marker, and judges every central marker by pid. A sandboxed pi never writes, reads or removes central markers.
 - Both sides write folder markers, empty files in `<session folder>/.pi-prune/<side>/`, for the session file and its `parentSession`, only when that file's real folder is a swept session folder; a file elsewhere gets none.
+- Pi creates a session's folder only at its first write, so the claim judges a missing folder by its parent's real path and creates it for its own marker, with `<agentDir>/sessions/` when that is missing too; it creates nothing for a folder that is not swept.
 - A pi judges by pid only markers of its own side, since it cannot see the other side's processes. Pinata's launcher holds no session, holds the session folders its launches use and passes no launch id, so every sandbox marker counts as live to it; it removes a launch's markers with `clearLaunchMarkers` once that launch's containers are gone.
 
 ## Depends on
