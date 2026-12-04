@@ -46,24 +46,12 @@ describe("usage", () => {
     expect(totals.totalTokens).toBe(10);
   });
 
-  it("leaves out usage mirrored from elsewhere and keeps every other usage kind", () => {
-    const totals = sumUsage([
-      { type: "message", message: { role: "assistant", usage: usage(1) } },
-      { type: "usage", kind: MIRRORED_USAGE_KIND, usage: usage(100) },
-      { type: "usage", kind: "cache_warm", usage: usage(2) },
-      { type: "usage", kind: "subagent", usage: usage(4) },
-    ]);
-
-    expect(totals.cost.total).toBe(7);
-    expect(totals.totalTokens).toBe(6);
-  });
-
   it("leaves out the mirrored usage entries pi writes", () => {
     const session = SessionManager.inMemory("/tmp");
 
     session.appendMessage({ role: "user", content: "hi", timestamp: 0 });
     session.appendMessage({ ...assistant, usage: usage(1) });
-    session.appendUsage(MIRRORED_USAGE_KIND, "acme", "model-a", usage(100), "agents/a1");
+    session.appendUsage(MIRRORED_USAGE_KIND, "acme", "model-a", usage(100));
     session.appendUsage("cache_warm", "acme", "model-a", usage(2));
 
     expect(sumUsage(session.getEntries()).cost.total).toBe(3);

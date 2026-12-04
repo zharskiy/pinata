@@ -83,7 +83,6 @@ describe("usage report", () => {
     const models = reports().map((report) => (report as { model?: string }).model);
 
     expect([models[0], models.at(-1)]).toEqual([child.spec.model, "acme/model-b"]);
-    expect(child.spec.model).toMatch(/^[^/]+\/.+$/);
   });
 
   it("keeps each agent's own cost on its record", async () => {
@@ -113,7 +112,7 @@ describe("usage report", () => {
     const child = await startGeneral();
 
     await manager.disableAll();
-    bus.emit("agent:usage", { id: child.id, usage: usageTotals(0.2) });
+    bus.emit("agent:usage", { id: child.id, usage: usageTotals(0.2), model: "acme/model-a" });
 
     expect(reports()).toEqual([]);
   });

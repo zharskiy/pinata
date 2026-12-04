@@ -1992,11 +1992,11 @@ describe("pi adapter conformance", () => {
         });
         host.onIdle(() => {
           contextTokens.push(context?.getContextUsage()?.tokens);
-          host.mirrorUsage({ model: "acme/model-a", usage: spend(1), note: "agents/a1" });
+          host.mirrorUsage("acme/model-a", spend(1));
           contextTokens.push(context?.getContextUsage()?.tokens);
         });
         host.onSessionShutdown(() => {
-          host.mirrorUsage({ model: "acme/model-b", usage: spend(2) });
+          host.mirrorUsage("acme/model-b", spend(2));
         });
       };
 
@@ -2030,14 +2030,7 @@ describe("pi adapter conformance", () => {
       const context = session.sessionManager.buildSessionContext().messages.map((message) => message.role);
 
       expect(usageEntries).toEqual([
-        {
-          type: "usage",
-          kind: MIRRORED_USAGE_KIND,
-          provider: "acme",
-          model: "model-a",
-          usage: spend(1),
-          note: "agents/a1",
-        },
+        { type: "usage", kind: MIRRORED_USAGE_KIND, provider: "acme", model: "model-a", usage: spend(1) },
         { type: "usage", kind: MIRRORED_USAGE_KIND, provider: "acme", model: "model-b", usage: spend(2) },
       ]);
       expect(appended).toEqual(["usage", "usage"]);

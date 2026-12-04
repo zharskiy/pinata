@@ -12,7 +12,7 @@ import type {
   UserInput,
 } from "./session.ts";
 import type { ToolRows, ToolSpec } from "./tools.ts";
-import type { MirroredUsage, UsageTotals } from "./usage.ts";
+import type { UsageTotals } from "./usage.ts";
 import type { EntryOptions, EntryRender, MessageRender } from "./view.ts";
 
 type ToolHost = {
@@ -62,7 +62,7 @@ export type SessionHost = {
   session(): SessionInfo;
   sessionName(): string | undefined;
   sessionUsage(file?: string): UsageTotals;
-  mirrorUsage(record: MirroredUsage): void;
+  mirrorUsage(model: string, usage: UsageTotals): void;
   sessionId(file: string): string | undefined;
   context(): ContextSnapshot;
   contextFacts(): ContextFacts | undefined;

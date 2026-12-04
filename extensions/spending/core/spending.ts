@@ -27,7 +27,7 @@ export const createSpending = (host: Host) => {
 
   const mirror = (report: UsageReport, usage: UsageTotals) => {
     if (report.model) {
-      host.mirrorUsage({ model: report.model, usage, note: `${report.source}/${report.id}` });
+      host.mirrorUsage(report.model, usage);
     }
   };
 

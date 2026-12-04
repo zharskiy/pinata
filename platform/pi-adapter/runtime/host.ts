@@ -658,14 +658,14 @@ export const createPiHost = (pi: ExtensionAPI, state: HostState): Host => {
     },
     readEntries,
     sessionUsage: (file) => sumUsage(entriesOf(file)),
-    mirrorUsage: ({ model, usage, note }) => {
+    mirrorUsage: (model, usage) => {
       if (!state.ctx) {
         return;
       }
 
       const { provider, id } = splitModelRef(model);
 
-      pi.appendUsage({ kind: MIRRORED_USAGE_KIND, provider, model: id, usage, ...(note ? { note } : {}) });
+      pi.appendUsage({ kind: MIRRORED_USAGE_KIND, provider, model: id, usage });
     },
     sessionId: readSessionId,
     session: () => sessionInfo(liveCtx(state), reason),

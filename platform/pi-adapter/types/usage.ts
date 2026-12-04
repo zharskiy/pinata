@@ -7,8 +7,6 @@ export type UsageTotals = {
   cost: { input: number; output: number; cacheRead: number; cacheWrite: number; total: number };
 };
 
-export type MirroredUsage = { model: string; usage: UsageTotals; note?: string };
-
 export const MIRRORED_USAGE_KIND = "pi-adapter:mirrored";
 
 export const emptyUsage = (): UsageTotals => ({

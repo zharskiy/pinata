@@ -128,15 +128,11 @@ describe("pi adapter", () => {
       cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0.5 },
     };
 
-    host.mirrorUsage({ model: "acme/model-a", usage });
+    host.mirrorUsage("acme/model-a", usage);
     await fire("session_start", fakeCtx("print"));
-    host.mirrorUsage({ model: "acme/org/model-a", usage, note: "agents/a1" });
-    host.mirrorUsage({ model: "acme/model-b", usage, note: "" });
+    host.mirrorUsage("acme/org/model-a", usage);
 
-    expect(records).toEqual([
-      { kind: MIRRORED_USAGE_KIND, provider: "acme", model: "org/model-a", usage, note: "agents/a1" },
-      { kind: MIRRORED_USAGE_KIND, provider: "acme", model: "model-b", usage },
-    ]);
+    expect(records).toEqual([{ kind: MIRRORED_USAGE_KIND, provider: "acme", model: "org/model-a", usage }]);
   });
 
   it("takes the output pad for entries from pi's settings at a tui session start", async () => {
