@@ -137,12 +137,12 @@ Copies that look alike but were left apart. The rule is one way to do each thing
    - Price: the relay would load shared code from the image, so its hash would take the image id and the one relay all launches use would be replaced with each image, cutting running sandboxes' egress. It is the token path.
    - Keep: two programs in two containers.
 3. VM certificate reader: `PEM_BLOCK` in `launcher/vm/vm-trust.ts` and `pemCertificates` in `launcher/shared/pem.ts`.
-   - Differs: the VM pattern takes only blocks whose body is base64 and whitespace. Node parses a block with a control character such as NUL, or a non-ASCII character such as `é`, at the start of a base64 line, so pinata writes it to `extra.pem` and only `pemCertificates` reads it back.
+   - Differs: the VM pattern takes only blocks whose body is base64 and whitespace. Node 26.10 was observed to parse a block with a control character such as NUL, or a non-ASCII character such as `é`, at the start of a base64 line; pinata writes such a block to `extra.pem` and only `pemCertificates` reads it back.
    - Price: the VM would install that block, untested in the VM, and its marker hash would change, so such a VM reinstalls its certificates and restarts its engine once.
    - Merge with a decision: should the VM install every block pinata writes to the bundle?
-4. Hash length: `shortHash` in `launcher/shared/hash.ts` cuts to 12 characters; `configVolumeName` in `launcher/container/names.ts` and the seed and MCP sign-in lock names in `launcher/shared/state-layout.ts` cut to `KEPT_NAME_HASH`, 8.
-   - Price: `pinata-shared-*` volumes hold user data such as service databases and live until the VM is removed. A new length renames them: the next launch starts empty and the old volumes are orphaned. For the locks, an old and a new pinata running at once stop excluding each other.
-   - Keep: a persisted format that needs a migration.
+4. Hash length: `shortHash` in `launcher/shared/hash.ts` cuts to 12 characters unless given a length; `configVolumeName` in `launcher/container/names.ts` and the seed and MCP sign-in lock names in `launcher/shared/state-layout.ts` pass `KEPT_NAME_HASH`, 8.
+   - Price: `pinata-shared-*` volumes hold user data such as service databases and live until the VM is removed. A new length renames them: the next launch starts empty and the old volumes are orphaned. For the lock names, an old and a new pinata running at once stop excluding each other.
+   - Keep: the volume name is a persisted format that needs a migration; the lock names are kept so that versions running side by side still exclude each other.
 5. Control characters: `control` in `launcher/container/clipboard.ts` and `isControlChar` in `launcher/shared/terminal-text.ts`.
    - Differs: both reject C0 and C1; `isControlChar` also rejects bidi controls. The clipboard checks a host file path before typing it into the agent's input.
    - Price: ctrl-V on a file whose name holds a bidi mark (legal in Arabic and Hebrew names) would send a bare ctrl-V. A bidi mark forms no escape sequence; it only reorders how the path displays.
