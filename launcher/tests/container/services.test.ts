@@ -1,3 +1,4 @@
+import { getEventListeners } from "node:events";
 import { describe, expect, it } from "vitest";
 import type { ServiceEntry } from "../../config/index.ts";
 import {
@@ -316,6 +317,43 @@ describe("ensureServices", () => {
 
     expect(error?.message).toBe("cancelled");
     expect(fake.containers.size).toBe(0);
+  });
+
+  it("stops in the wait between tries when the launch is cancelled, with the wait's abort error and no further try", async () => {
+    const cancel = new AbortController();
+    const fake = createFakeBackend({
+      exec: (spec) => {
+        if (spec.command[0] !== "db-ready") {
+          return undefined;
+        }
+
+        setTimeout(() => cancel.abort(new Error("cancelled")), 50);
+
+        return 1;
+      },
+    });
+    const { input } = inputOf(fake, { signal: cancel.signal });
+    const error = await rejectionOf(ensureServices(input));
+
+    expect([error?.name, error?.message]).toEqual(["AbortError", "The operation was aborted"]);
+    expect(fake.execs.filter((exec) => exec.spec.command[0] === "db-ready")).toHaveLength(1);
+    expect(getEventListeners(cancel.signal, "abort")).toHaveLength(0);
+    expect(fake.containers.size).toBe(0);
+  });
+
+  it("tries the readiness command once per try until it passes and leaves no abort listener", async () => {
+    const cancel = new AbortController();
+    const answers = [1, 1, 0];
+    const fake = createFakeBackend({
+      exec: (spec) => (spec.command[0] === "db-ready" ? answers.shift() : undefined),
+    });
+    const { input } = inputOf(fake, { services: [db], signal: cancel.signal });
+
+    await ensureServices(input);
+
+    expect(fake.execs.filter((exec) => exec.spec.command[0] === "db-ready")).toHaveLength(3);
+    expect(answers).toEqual([]);
+    expect(getEventListeners(cancel.signal, "abort")).toHaveLength(0);
   });
 });
 
