@@ -77,6 +77,19 @@ const at =
 
 const answer: Handler = (_request, response) => json(response, RESULT);
 
+const DISCOVERED = {
+  jsonrpc: "2.0",
+  id: 1,
+  result: { supportedVersions: ["2026-07-28"], capabilities: { tools: { listChanged: true } } },
+};
+
+const rejectWith = (response: ServerResponse, status: number, code: number) => {
+  response.writeHead(status, { "Content-Type": "application/json" });
+  response.end(
+    JSON.stringify({ jsonrpc: "2.0", id: 1, error: { code, message: "Unsupported protocol version" } }),
+  );
+};
+
 const loopbackSix = await new Promise<boolean>((resolve) => {
   const probe = createTcpServer();
 
@@ -216,6 +229,81 @@ describe("the MCP probe", () => {
     });
 
     expect(await probeMcp(`http://127.0.0.1:${port}/stream`)).toBe(true);
+  });
+
+  it("counts a stateless server that rejects initialize and answers server/discover", async () => {
+    const { port, seen } = await upstream((request, response) => {
+      if (request.headers["mcp-method"] === "server/discover") {
+        json(response, DISCOVERED);
+
+        return;
+      }
+
+      rejectWith(response, 400, -32022);
+    });
+
+    expect(await probeMcp(`http://127.0.0.1:${port}/mcp`)).toBe(true);
+    expect(seen.map((each) => JSON.parse(each.body).method)).toEqual(["initialize", "server/discover"]);
+    expect(seen[1].headers["mcp-protocol-version"]).toBe("2026-07-28");
+    expect(seen[1].headers["mcp-session-id"]).toBeUndefined();
+    expect(JSON.parse(seen[1].body)).toMatchObject({
+      params: { _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28" } },
+    });
+  });
+
+  it("counts a server/discover answer sent as an event stream after an initialize error answered with 200", async () => {
+    const { port } = await upstream((request, response) => {
+      if (request.headers["mcp-method"] === "server/discover") {
+        response.writeHead(200, { "Content-Type": "text/event-stream" });
+        response.write(`data: ${JSON.stringify(DISCOVERED)}\n\n`);
+
+        return;
+      }
+
+      rejectWith(response, 200, -32601);
+    });
+
+    expect(await probeMcp(`http://127.0.0.1:${port}/mcp`)).toBe(true);
+  });
+
+  it("does not count a server that rejects initialize and fails server/discover", async () => {
+    const answers = [
+      (response: ServerResponse) => rejectWith(response, 400, -32601),
+      (response: ServerResponse) =>
+        json(response, { ...DISCOVERED, result: { supportedVersions: ["2025-11-25"], capabilities: {} } }),
+      (response: ServerResponse) => response.writeHead(404).end(),
+    ];
+    const { port } = await upstream((request, response) => {
+      if (request.headers["mcp-method"] !== "server/discover") {
+        rejectWith(response, 400, -32022);
+
+        return;
+      }
+
+      answers[Number(request.url?.slice(1))](response);
+    });
+
+    expect(
+      await Promise.all(answers.map((_, index) => probeMcp(`http://127.0.0.1:${port}/${index}`))),
+    ).toEqual([false, false, false]);
+  });
+
+  it("asks nothing more of a server whose initialize fails without a JSON-RPC rejection", async () => {
+    const failures: Handler[] = [
+      (_request, response) => response.writeHead(400, { "Content-Type": "text/plain" }).end("Bad Request"),
+      (_request, response) => rejectWith(response, 500, -32022),
+      (_request, response) => rejectWith(response, 401, -32022),
+      (_request, response) =>
+        json(response, { jsonrpc: "2.0", id: 2, error: { code: -32022, message: "no" } }),
+    ];
+    const { port, seen } = await upstream((request, response) =>
+      failures[Number(request.url?.slice(1))](request, response),
+    );
+
+    expect(
+      await Promise.all(failures.map((_, index) => probeMcp(`http://127.0.0.1:${port}/${index}`))),
+    ).toEqual([false, false, false, false]);
+    expect(seen.map((each) => JSON.parse(each.body).method)).toEqual(failures.map(() => "initialize"));
   });
 
   it.skipIf(!loopbackSix)("dials an IPv6 loopback url without its brackets", async () => {

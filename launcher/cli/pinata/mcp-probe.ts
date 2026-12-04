@@ -11,7 +11,11 @@ const MAX_BODY = 64 * KIB;
 
 const PROTOCOL_VERSION = "2025-03-26";
 
-type Answer = { session?: string; message: unknown };
+const STATELESS_VERSION = "2026-07-28";
+
+const STATELESS_HEADERS = { "Mcp-Protocol-Version": STATELESS_VERSION, "Mcp-Method": "server/discover" };
+
+type Answer = { status?: number; session?: string; message: unknown };
 
 const dial = <T>(
   url: URL,
@@ -47,12 +51,33 @@ const dial = <T>(
 
 const REQUEST_ID = 1;
 
+const replied = (message: unknown) =>
+  isPlainObject(message) &&
+  message.id === REQUEST_ID &&
+  (isPlainObject(message.result) || isPlainObject(message.error));
+
 const answered = (message: unknown) =>
   isPlainObject(message) &&
   message.id === REQUEST_ID &&
   isPlainObject(message.result) &&
   typeof message.result.protocolVersion === "string" &&
   isPlainObject(message.result.serverInfo);
+
+const discovered = (message: unknown) =>
+  isPlainObject(message) &&
+  message.id === REQUEST_ID &&
+  isPlainObject(message.result) &&
+  isPlainObject(message.result.capabilities) &&
+  Array.isArray(message.result.supportedVersions) &&
+  message.result.supportedVersions.includes(STATELESS_VERSION);
+
+const rejected = ({ status, message }: Answer) =>
+  isPlainObject(message) &&
+  message.jsonrpc === "2.0" &&
+  isPlainObject(message.error) &&
+  typeof message.error.code === "number" &&
+  typeof message.error.message === "string" &&
+  (status === 400 || message.id === REQUEST_ID);
 
 const eventData = (event: string) =>
   event
@@ -67,13 +92,13 @@ const firstMessage = (type: string, text: string, ended: boolean) => {
   }
 
   const events = text.replace(/\r\n?/g, "\n").split("\n\n");
-  const hit = (ended ? events : events.slice(0, -1)).map(eventData).map(parseJsonOrUndefined).find(answered);
+  const hit = (ended ? events : events.slice(0, -1)).map(eventData).map(parseJsonOrUndefined).find(replied);
 
   return hit ?? (ended ? null : undefined);
 };
 
 const readAnswer = (response: IncomingMessage, settle: (value: Answer | undefined) => void) => {
-  if (response.statusCode !== 200) {
+  if (response.statusCode !== 200 && response.statusCode !== 400) {
     settle(undefined);
 
     return;
@@ -81,7 +106,11 @@ const readAnswer = (response: IncomingMessage, settle: (value: Answer | undefine
 
   const type = response.headers["content-type"] ?? "";
   const session = response.headers["mcp-session-id"];
-  const answer = (message: unknown) => ({ ...(typeof session === "string" ? { session } : {}), message });
+  const answer = (message: unknown) => ({
+    status: response.statusCode,
+    ...(typeof session === "string" ? { session } : {}),
+    message,
+  });
   const chunks: Buffer[] = [];
 
   response.on("data", (chunk: Buffer) => {
@@ -98,17 +127,39 @@ const readAnswer = (response: IncomingMessage, settle: (value: Answer | undefine
   response.on("end", () => settle(answer(firstMessage(type, Buffer.concat(chunks).toString("utf8"), true))));
 };
 
+const clientInfo = async () => ({ name: "pinata", version: await launcherVersion().catch(() => "unknown") });
+
 const initialize = async () =>
   JSON.stringify({
     jsonrpc: "2.0",
     id: REQUEST_ID,
     method: "initialize",
+    params: { protocolVersion: PROTOCOL_VERSION, capabilities: {}, clientInfo: await clientInfo() },
+  });
+
+const discover = async () =>
+  JSON.stringify({
+    jsonrpc: "2.0",
+    id: REQUEST_ID,
+    method: "server/discover",
     params: {
-      protocolVersion: PROTOCOL_VERSION,
-      capabilities: {},
-      clientInfo: { name: "pinata", version: await launcherVersion().catch(() => "unknown") },
+      _meta: {
+        "io.modelcontextprotocol/protocolVersion": STATELESS_VERSION,
+        "io.modelcontextprotocol/clientInfo": await clientInfo(),
+        "io.modelcontextprotocol/clientCapabilities": {},
+      },
     },
   });
+
+const post = (url: URL, limit: number, body: string, headers: OutgoingHttpHeaders = {}) =>
+  dial<Answer>(
+    url,
+    "POST",
+    { "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...headers },
+    limit,
+    readAnswer,
+    body,
+  );
 
 const closeSession = (url: URL, session: string, limit: number) =>
   dial<true>(
@@ -125,16 +176,17 @@ const closeSession = (url: URL, session: string, limit: number) =>
 export const probeMcp = async (url: string, limit = LIMIT_MS) => {
   try {
     const target = new URL(url);
-    const answer = await dial<Answer>(
-      target,
-      "POST",
-      { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
-      limit,
-      readAnswer,
-      await initialize(),
-    );
+    const started = Date.now();
+    const answer = await post(target, limit, await initialize());
 
-    if (!answered(answer?.message)) {
+    if (answer !== undefined && rejected(answer)) {
+      const left = limit - (Date.now() - started);
+      const found = await post(target, left, await discover(), STATELESS_HEADERS);
+
+      return found?.status === 200 && discovered(found.message);
+    }
+
+    if (answer?.status !== 200 || !answered(answer.message)) {
       return false;
     }
 
