@@ -73,7 +73,7 @@ describe("withPrepareLock", () => {
       },
     );
 
-    await said.promise;
+    await Promise.race([said.promise, waiter]);
 
     expect(lines).toEqual([PREPARE_WAITING]);
 
