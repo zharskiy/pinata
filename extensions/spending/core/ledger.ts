@@ -27,20 +27,18 @@ const isMarker = ({ source, id }: UsageReport) =>
 
 const keyOf = (source: string, id: string) => JSON.stringify([source, id]);
 
-const increase = (after: number, before: number) => Math.max(0, after - before);
-
 const usageSince = (after: UsageTotals, before: UsageTotals): UsageTotals => ({
-  input: increase(after.input, before.input),
-  output: increase(after.output, before.output),
-  cacheRead: increase(after.cacheRead, before.cacheRead),
-  cacheWrite: increase(after.cacheWrite, before.cacheWrite),
-  totalTokens: increase(after.totalTokens, before.totalTokens),
+  input: after.input - before.input,
+  output: after.output - before.output,
+  cacheRead: after.cacheRead - before.cacheRead,
+  cacheWrite: after.cacheWrite - before.cacheWrite,
+  totalTokens: after.totalTokens - before.totalTokens,
   cost: {
-    input: increase(after.cost.input, before.cost.input),
-    output: increase(after.cost.output, before.cost.output),
-    cacheRead: increase(after.cost.cacheRead, before.cost.cacheRead),
-    cacheWrite: increase(after.cost.cacheWrite, before.cost.cacheWrite),
-    total: increase(after.cost.total, before.cost.total),
+    input: after.cost.input - before.cost.input,
+    output: after.cost.output - before.cost.output,
+    cacheRead: after.cost.cacheRead - before.cost.cacheRead,
+    cacheWrite: after.cost.cacheWrite - before.cost.cacheWrite,
+    total: after.cost.total - before.cost.total,
   },
 });
 

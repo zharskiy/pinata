@@ -428,6 +428,26 @@ describe("spending", () => {
       expect(host.mirrored).toEqual([mirrored("a1", 1, 100), mirrored("a1", 2, 200)]);
     });
 
+    it("mirrors plain field differences, so a field that falls and rises again adds up to the latest report", () => {
+      const { host } = setup();
+      const zero = usageTotals(0, 0);
+      const report = (input: number, output: number, cost: number) => {
+        host.emit(USAGE_CHANNEL, {
+          source: "agents",
+          id: "a1",
+          model: MODEL,
+          usage: { ...zero, input, output, totalTokens: input + output, cost: { ...zero.cost, total: cost } },
+        });
+      };
+
+      report(10, 0, 1);
+      report(5, 10, 2);
+      report(10, 10, 3);
+
+      expect(host.mirrored.map(({ usage }) => usage.input)).toEqual([10, -5, 5]);
+      expect(host.mirrored.reduce((sum, { usage }) => sum + usage.input, 0)).toBe(10);
+    });
+
     it("attributes each increase to the model reported with it", () => {
       const { host } = setup();
 

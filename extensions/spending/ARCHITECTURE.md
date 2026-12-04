@@ -17,6 +17,7 @@ Adds the main session's cost and what other extensions report spending on its be
 - A resumed or reloaded session with a parent header inherits nothing again. A plain `/new` starts at zero, while a handoff keeps the totals, since it continues the same work in a new session. Without a session file there is no parent, so a handoff starts at zero.
 - A parent that cannot be read falls back to this session's own entries, with a warning.
 - The ledger is the only source of the figures pinata shows. Persisting a changed report also mirrors it into pi with `mirrorUsage`, so pi's `/session` stats and its footer include agent spend. The mirror carries only the increase over that `(source, id)`'s last persisted report, written right after the ledger entry: a crash between the two loses that increase from pi's figure, never adds it twice, and ours stays right.
+- An increase gathered while the main session is busy goes to the latest report's model, so pi's per-model split can be off while its totals are right.
 - Restored and inherited reports are never mirrored, and a session from before the mirror is not back-filled, so pi's figures cover spend reported since then. Pi copies a fork's path, mirrored usage included, but does no lineage, so its figures can differ from ours after a fork, a handoff or for old sessions.
 - Main tokens carry over through `pi-spending:main-tokens-offset`. A parent forked before that entry existed has none, so tokens undercount its ancestors while cost stays right.
 

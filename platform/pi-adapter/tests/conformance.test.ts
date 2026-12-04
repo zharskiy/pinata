@@ -1979,14 +1979,21 @@ describe("pi adapter conformance", () => {
       const dir = temp.make("pi-conformance-");
       const faux = fauxProvider();
       const appended: string[] = [];
+      const contextTokens: (number | null | undefined)[] = [];
 
       faux.setResponses([fauxAssistantMessage(fauxText("done"))]);
 
       const mirror: pi.ExtensionFactory = (api) => {
         const host = createPiHost(api, { tools: new Map() });
+        let context: pi.ExtensionContext | undefined;
 
+        api.on("session_start", (_event, ctx) => {
+          context = ctx;
+        });
         host.onIdle(() => {
+          contextTokens.push(context?.getContextUsage()?.tokens);
           host.mirrorUsage({ model: "acme/model-a", usage: spend(1), note: "agents/a1" });
+          contextTokens.push(context?.getContextUsage()?.tokens);
         });
         host.onSessionShutdown(() => {
           host.mirrorUsage({ model: "acme/model-b", usage: spend(2) });
@@ -2013,7 +2020,6 @@ describe("pi adapter conformance", () => {
 
       const roles = session.agent.state.messages.map((message) => message.role);
       const stats = session.getSessionStats();
-      const contextTokens = session.getContextUsage()?.tokens;
 
       await runtime.dispose();
 
@@ -2038,7 +2044,7 @@ describe("pi adapter conformance", () => {
       expect(stats.cost).toBeCloseTo(1);
       expect(context).toEqual(roles);
       expect(roles).not.toContain("usage");
-      expect(contextTokens).toBe(session.getContextUsage()?.tokens);
+      expect(contextTokens).toEqual([expect.any(Number), contextTokens[0]]);
     });
 
     it("copies the usage entries on the forked path into a branched session", () => {
