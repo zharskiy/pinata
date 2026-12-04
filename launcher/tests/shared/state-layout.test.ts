@@ -59,6 +59,13 @@ describe("stateLayout", () => {
     expect(layout.imageRecord).toBe("/state/image.json");
   });
 
+  it("keeps the lock names that older versions take for the same seed volume and MCP sign-in", () => {
+    const layout = stateLayout("/state");
+
+    expect(layout.seedLock("pinata-shared-abc")).toBe("/state/locks/seed-ffb4822a.lock");
+    expect(layout.mcpLoginLock("https://mcp.example.test/")).toBe("/state/locks/mcp-login-365c4cb8.lock");
+  });
+
   it("puts only the rendered files and the trust bundle under vm/, the one dir the VM shares", () => {
     const layout = stateLayout("/state");
     const inVm = (path: string) => path.startsWith("/state/vm/");
