@@ -872,6 +872,10 @@ describe("prompt assembly", () => {
     expect(knowledgeText("Ask {{wiki}} for $1 and $&.", "company-kb")).toBe("Ask {{wiki}} for $1 and $&.");
   });
 
+  it("puts a server name with $ replacement patterns in as written", () => {
+    expect(knowledgeText("Ask {{server}}.", "kb$&$$$`$'")).toBe("Ask mcp__kb$&$$$`$'.");
+  });
+
   it("appends the knowledge text last only for agents that can reach MCP tools", () => {
     const harness = createHarness([agentDefinitionsPlugin], { overrides: { knowledgeTool: "company-kb" } });
     const agentsDir = join(harness.host.info.agentDir, "agents");

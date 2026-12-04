@@ -1,3 +1,4 @@
+import { replaceLiteral } from "../../helpers/index.ts";
 import { type CredentialRule, fillTemplate, normalizeHost, TLS_PORT } from "../config/index.ts";
 import { isAuthLikeHeader } from "../shared/index.ts";
 
@@ -93,10 +94,11 @@ const substituteOne = (pair: HeaderPair, rule: CredentialRule, secret: string): 
   const decoded = basicText(value);
 
   if (decoded === undefined) {
-    return { pair: [name, value.replaceAll(placeholder, secret)] };
+    return { pair: [name, replaceLiteral(value, placeholder, secret)] };
   }
 
-  const encoded = Buffer.from(decoded.replaceAll(placeholder, latin1(secret)), "latin1").toString("base64");
+  const filled = replaceLiteral(decoded, placeholder, latin1(secret));
+  const encoded = Buffer.from(filled, "latin1").toString("base64");
 
   return { pair: [name, `Basic ${encoded}`], sent: { value: encoded, placeholder: BASIC.exec(value)?.[1] } };
 };
@@ -152,7 +154,7 @@ export const rewriteRequestHeaders = (
 const scrubValue = (value: string, secrets: ScrubSecret[]) =>
   secrets
     .filter((secret) => secret.value !== "")
-    .reduce((text, secret) => text.replaceAll(secret.value, secret.placeholder ?? REDACTED), value);
+    .reduce((text, secret) => replaceLiteral(text, secret.value, secret.placeholder ?? REDACTED), value);
 
 export const scrubResponseHeaders = (headers: HeaderPair[], secrets: ScrubSecret[]): HeaderPair[] =>
   headers.map(([name, value]): HeaderPair => [name, scrubValue(value, secrets)]);
