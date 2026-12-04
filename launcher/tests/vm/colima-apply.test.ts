@@ -1,14 +1,13 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { GIB } from "../../../helpers/index.ts";
 import type { RunResult } from "../../shared/index.ts";
 import type { VmDesired, VmPhase, VmShare } from "../../vm/index.ts";
 import type { VmReconcile } from "../../vm/types.ts";
 import { createVm } from "../../vm/vm.ts";
 import { createFakeRunner, type FakeCall } from "../support/fake-runner.ts";
 import { tempDir } from "../support/temp-dir.ts";
-
-const GIB = 1024 ** 3;
 
 type Mount = VmShare & { mountPoint?: string };
 

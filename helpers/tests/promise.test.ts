@@ -53,6 +53,22 @@ describe("pollUntil", () => {
     await expect(pollUntil(check, 1, giveUp)).resolves.toBeUndefined();
     expect(calls).toEqual({ checks: 2, giveUps: 2 });
   });
+
+  it("stops in the wait between tries when its signal aborts, without another check", async () => {
+    const stop = new AbortController();
+    const calls = { checks: 0 };
+    const check = () => {
+      calls.checks += 1;
+      setTimeout(() => stop.abort(), 10);
+
+      return undefined;
+    };
+
+    await expect(pollUntil(check, 60_000, () => false, stop.signal)).rejects.toMatchObject({
+      name: "AbortError",
+    });
+    expect(calls).toEqual({ checks: 1 });
+  });
 });
 
 describe("inSequence", () => {

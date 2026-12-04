@@ -1,5 +1,6 @@
 import { lstat, mkdir, readdir, readFile, realpath, rm, stat } from "node:fs/promises";
 import { join, posix } from "node:path";
+import { PERMISSION_BITS } from "../../helpers/index.ts";
 import { SUBAGENTS_AGENTS_DIR, SUBAGENTS_KNOWLEDGE_FILE } from "../config/index.ts";
 import { GUEST_PROXY_HOST, GUEST_PROXY_PORT } from "../engine/index.ts";
 import type { DerivedTools, GlabHost } from "../hostpi/index.ts";
@@ -256,7 +257,12 @@ const removeStale = async (dir: string, tree: Tree) => {
 const isCurrent = async (path: string, data: Buffer, mode: number) => {
   const info = await lstat(path).catch(() => undefined);
 
-  if (info === undefined || !info.isFile() || (info.mode & 0o777) !== mode || info.size !== data.length) {
+  if (
+    info === undefined ||
+    !info.isFile() ||
+    (info.mode & PERMISSION_BITS) !== mode ||
+    info.size !== data.length
+  ) {
     return false;
   }
 

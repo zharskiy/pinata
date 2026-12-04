@@ -6,6 +6,7 @@ import {
   type SessionEntry,
   sessionEntryToContextMessages,
 } from "@earendil-works/pi-coding-agent";
+import { KIB } from "../../../helpers/index.ts";
 import type { PromptTool, SessionRecord } from "../types/messages.ts";
 import type { SessionHeader } from "../types/session.ts";
 import type { TranscriptItem } from "../types/view.ts";
@@ -129,7 +130,7 @@ const parseEntries = (content: string): RawEntry[] => {
 
 export const readSessionEntries = (file: string): unknown[] => parseEntries(readFileSync(file, "utf8"));
 
-const HEADER_LIMIT = 64 * 1024;
+const HEADER_LIMIT = 64 * KIB;
 
 const headerOf = (line: string): SessionHeader | undefined => {
   const [entry] = parseSessionEntries(line) as RawEntry[];

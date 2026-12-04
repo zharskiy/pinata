@@ -1,10 +1,11 @@
 import { constants, type Stats } from "node:fs";
 import { lstat, open } from "node:fs/promises";
+import { MIB } from "../../helpers/index.ts";
 import { LauncherError } from "./errors.ts";
 
 const READ_FLAGS = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
 
-const MAX_BYTES = 8 * 1024 * 1024;
+const MAX_BYTES = 8 * MIB;
 
 export const lstatOrUndefined = (path: string): Promise<Stats | undefined> =>
   lstat(path).catch(() => undefined);

@@ -1,4 +1,4 @@
-import { isPlainObject, parsedUrl } from "../../helpers/index.ts";
+import { hrefWithoutUserinfo, isPlainObject, parsedUrl } from "../../helpers/index.ts";
 import type { JsonObject } from "../shared/index.ts";
 
 export const sourceOfEntry = (entry: unknown) => {
@@ -33,11 +33,7 @@ export const withoutSourceCredential = (source: string) => {
 
   const host = url.host;
 
-  url.username = "";
-
-  url.password = "";
-
-  return { source: `${match[1] ?? ""}${url.href}`, host };
+  return { source: `${match[1] ?? ""}${hrefWithoutUserinfo(url)}`, host };
 };
 
 export const credentialHosts = (packages: unknown) =>

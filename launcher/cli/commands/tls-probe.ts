@@ -1,3 +1,4 @@
+import { X509Certificate } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { connect as connectTcp, type Socket } from "node:net";
 import { connect as connectTls, type DetailedPeerCertificate, rootCertificates } from "node:tls";
@@ -19,7 +20,7 @@ export interface ProbeRequest {
 }
 
 interface Handshake {
-  chain: string[];
+  raws: Buffer[];
   verdict: string | null;
 }
 
@@ -88,9 +89,6 @@ const tunnel = (through: ProxyTarget) =>
     );
   });
 
-const pemOf = (raw: Buffer) =>
-  `-----BEGIN CERTIFICATE-----\n${(raw.toString("base64").match(/.{1,64}/g) ?? []).join("\n")}\n-----END CERTIFICATE-----\n`;
-
 const chainOf = (
   cert: DetailedPeerCertificate | undefined,
   seen: DetailedPeerCertificate[],
@@ -115,7 +113,7 @@ const caOf = (trust: Trust) => {
 const handshake = async (trust: Trust) => {
   const socket = proxy ? await tunnel(proxy) : undefined;
 
-  return new Promise<Handshake>((resolve, reject) => {
+  const { raws, verdict } = await new Promise<Handshake>((resolve, reject) => {
     const target = socket ? { socket } : { host: input.host, port: input.port };
     const secure = connectTls({
       ...target,
@@ -131,14 +129,16 @@ const handshake = async (trust: Trust) => {
     secure.once("error", reject);
 
     secure.once("secureConnect", () => {
-      const chain = chainOf(secure.getPeerCertificate(true), []).map((cert) => pemOf(cert.raw));
+      const raws = chainOf(secure.getPeerCertificate(true), []).map((cert) => cert.raw);
       const verdict = secure.authorized ? null : String(secure.authorizationError);
 
       secure.destroy();
 
-      resolve({ chain, verdict });
+      resolve({ raws, verdict });
     });
   });
+
+  return { chain: raws.map((raw) => new X509Certificate(raw).toString()), verdict };
 };
 
 const failureOf = (error: unknown) => {

@@ -1,6 +1,6 @@
 import { readdir, realpath, stat } from "node:fs/promises";
 import { basename, dirname, extname, join, posix } from "node:path";
-import { isWithin } from "../../helpers/index.ts";
+import { isWithin, MIB } from "../../helpers/index.ts";
 import { isSecretName, lstatOrUndefined, readRegularFile } from "../shared/index.ts";
 import { inPool } from "./pool.ts";
 import type { HostLinkGuard } from "./types.ts";
@@ -19,7 +19,7 @@ export interface HostSource {
   agentsSkillsRoot?: string;
 }
 
-const MAX_FILE_BYTES = 8 * 1024 * 1024;
+const MAX_FILE_BYTES = 8 * MIB;
 
 const EXECUTABLE_BITS = 0o111;
 

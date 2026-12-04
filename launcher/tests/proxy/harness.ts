@@ -113,6 +113,7 @@ export interface TestProxyOptions {
   privateHosts?: string[];
   ports?: () => Record<string, number>;
   dial?: Dialer;
+  helloTimeoutMs?: number;
   handshakeTimeoutMs?: number;
   hostMcpWaitMs?: number;
 }
@@ -141,7 +142,7 @@ export const startTestProxy = async (options: TestProxyOptions): Promise<TestPro
     log: (entry) => log.push(entry),
     dial: options.dial ?? mappedDial(options.ports ?? (() => ({}))),
     upstreamCa: options.upstreamCa ?? ca.certPem,
-    helloTimeoutMs: 500,
+    helloTimeoutMs: options.helloTimeoutMs ?? 500,
     handshakeTimeoutMs: options.handshakeTimeoutMs,
     hostMcpWaitMs: options.hostMcpWaitMs,
   });

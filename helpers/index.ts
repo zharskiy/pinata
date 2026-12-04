@@ -1,5 +1,6 @@
 export type { AtomicWriteOptions } from "./atomic-write.ts";
 export { createFileAtomic, writeFileAtomic, writeFileAtomicSync } from "./atomic-write.ts";
+export { GIB, KIB, MIB } from "./bytes.ts";
 export { counted, noun } from "./count.ts";
 export { formatDuration } from "./duration.ts";
 export { errorMessage, hasErrorCode } from "./errors.ts";
@@ -7,6 +8,9 @@ export {
   fileSizeOrZero,
   isDirectory,
   isDirectorySync,
+  MODE_BITS,
+  OWNER_ACCESS_BITS,
+  PERMISSION_BITS,
   PRIVATE_DIR_MODE,
   PRIVATE_FILE_MODE,
   readTextIfExists,
@@ -21,4 +25,4 @@ export { isProcessAlive, onSignals, signalExitCode } from "./process.ts";
 export { inSequence, pollUntil, settlesWithin, valueWithin } from "./promise.ts";
 export { splitGraphemes } from "./text.ts";
 export { timerSlot } from "./timers.ts";
-export { parsedUrl } from "./url.ts";
+export { hrefWithoutUserinfo, parsedUrl } from "./url.ts";

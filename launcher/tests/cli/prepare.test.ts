@@ -46,21 +46,34 @@ describe("withPrepareLock", () => {
   it("says once that it waits while another session holds the lock, then runs after it", async () => {
     const { stateDir, lines, lock } = await prepared();
     const order: string[] = [];
+    const held = deferred();
     const release = deferred();
+    const said = deferred();
     const holder = withFileLock(lockOf(stateDir), async () => {
       order.push("holder");
 
+      held.resolve();
+
       await release.promise;
     });
-    const waiter = (async () => {
-      await new Promise((resolve) => setTimeout(resolve, 20));
 
-      return withPrepareLock(lock, async () => {
+    await held.promise;
+
+    const waiter = withPrepareLock(
+      {
+        ...lock,
+        progress: (line) => {
+          lock.progress(line);
+
+          said.resolve();
+        },
+      },
+      async () => {
         order.push("waiter");
-      });
-    })();
+      },
+    );
 
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    await Promise.race([said.promise, waiter]);
 
     expect(lines).toEqual([PREPARE_WAITING]);
 
@@ -90,9 +103,14 @@ describe("withPrepareLock", () => {
     const { stateDir, lock } = await prepared();
     const cancel = new AbortController();
     const release = deferred();
-    const holder = withFileLock(lockOf(stateDir), () => release.promise);
+    const held = deferred();
+    const holder = withFileLock(lockOf(stateDir), () => {
+      held.resolve();
 
-    await new Promise((resolve) => setTimeout(resolve, 20));
+      return release.promise;
+    });
+
+    await held.promise;
 
     const waiting = withPrepareLock({ ...lock, signal: cancel.signal }, async () => "ran");
 

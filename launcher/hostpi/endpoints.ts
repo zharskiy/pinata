@@ -1,4 +1,4 @@
-import { parsedUrl } from "../../helpers/index.ts";
+import { hrefWithoutUserinfo, parsedUrl } from "../../helpers/index.ts";
 import { TLS_PORT } from "../config/index.ts";
 import { hasUrlUserinfo, isSecretName } from "../shared/index.ts";
 
@@ -54,15 +54,7 @@ export const hasUrlPassword = (url: unknown) => (parsedUrl(url)?.password ?? "")
 export const withoutUserinfo = (url: unknown) => {
   const parts = parsedUrl(url);
 
-  if (parts === undefined) {
-    return "";
-  }
-
-  parts.username = "";
-
-  parts.password = "";
-
-  return parts.href;
+  return parts === undefined ? "" : hrefWithoutUserinfo(parts);
 };
 
 export const strippedUrl = (label: string, key: string, url: unknown) =>

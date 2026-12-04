@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { endLaunch, newLaunchId, registerLaunch, withLaunchLock } from "../../launches/index.ts";
+import { endLaunch, newLaunchId, withLaunchLock } from "../../launches/index.ts";
 import { watchIdle } from "../../proxy/idle.ts";
 import {
   ensureProxy,
@@ -18,7 +18,7 @@ import {
 } from "../../proxy/index.ts";
 import { createPreambleGate } from "../../proxy/preamble.ts";
 import { bootTime, processMark, processStart, stateLayout } from "../../shared/index.ts";
-import { fileTempDir } from "../support/temp-dir.ts";
+import { fileTempDir, writeJson } from "../support/temp-dir.ts";
 import { openConnect, plainGet } from "./proxy-client.ts";
 
 const REPO = "1".repeat(64);
@@ -374,7 +374,7 @@ describe("stopProxy", () => {
 });
 
 describe("watchIdle", () => {
-  it("waits for the launch lock, so a launch that registers while it is held keeps the proxy up", async () => {
+  it("waits for the launch lock, so a launch recorded while it is held keeps the proxy up", async () => {
     const outcome = { idle: false };
     const launch = {
       launchId: newLaunchId(),
@@ -382,26 +382,24 @@ describe("watchIdle", () => {
       repoHash: REPO,
       startedAt: 1,
     };
-    const held: { watch?: ReturnType<typeof watchIdle>; pending?: ReturnType<typeof registerLaunch> } = {};
+    const held: { watch?: ReturnType<typeof watchIdle> } = {};
 
     await withLaunchLock(state.stateDir, async () => {
       held.watch = watchIdle({
         stateDir: state.stateDir,
-        intervalMs: 30,
-        emptyChecks: 2,
+        intervalMs: 100,
+        emptyChecks: 1,
         onIdle: async () => {
           outcome.idle = true;
         },
       });
 
-      held.pending = registerLaunch(state.stateDir, launch);
+      await new Promise((resolve) => setTimeout(resolve, 150));
 
-      await new Promise((resolve) => setTimeout(resolve, 120));
+      await writeJson(join(stateLayout(state.stateDir).launches, `${launch.launchId}.json`), launch);
     });
 
-    await held.pending;
-
-    await new Promise((resolve) => setTimeout(resolve, 120));
+    await new Promise((resolve) => setTimeout(resolve, 350));
 
     expect(outcome.idle).toBe(false);
 

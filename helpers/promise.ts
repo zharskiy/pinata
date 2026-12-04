@@ -23,6 +23,7 @@ export const pollUntil = async <T>(
   check: () => Promise<T | undefined> | T | undefined,
   intervalMs: number,
   giveUp: () => boolean,
+  signal?: AbortSignal,
 ): Promise<T | undefined> => {
   const value = await check();
 
@@ -30,9 +31,9 @@ export const pollUntil = async <T>(
     return value;
   }
 
-  await sleep(intervalMs);
+  await sleep(intervalMs, undefined, { signal });
 
-  return pollUntil(check, intervalMs, giveUp);
+  return pollUntil(check, intervalMs, giveUp, signal);
 };
 
 export const inSequence = <T>(items: readonly T[], step: (item: T, index: number) => unknown) =>

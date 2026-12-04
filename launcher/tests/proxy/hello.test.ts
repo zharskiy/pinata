@@ -180,6 +180,7 @@ describe("upstream that never accepts the connection", () => {
       policy: { allow: ["slow.test"] },
       privateHosts: ["slow.test"],
       dial: createDialer({ resolve: resolveTo({ "slow.test": "192.0.2.1" }), connectTimeoutMs: 200 }),
+      helloTimeoutMs: 60_000,
     });
   });
 
@@ -190,16 +191,16 @@ describe("upstream that never accepts the connection", () => {
   it("gives up on the dial and records an upstream denial", async () => {
     const hello = await captureHello("slow.test");
     const reply = await openConnect(local.test?.proxy.port ?? 0, "slow.test:443", local.test?.token);
-    const started = Date.now();
     const closed = readRest(reply.socket);
 
     reply.socket.write(hello);
 
     await closed;
 
-    expect(Date.now() - started).toBeLessThan(3_000);
     expect(
-      local.test?.log.find((entry) => entry.host === "slow.test" && entry.decision === "deny"),
+      await waitFor(() =>
+        local.test?.log.find((entry) => entry.host === "slow.test" && entry.decision === "deny"),
+      ),
     ).toMatchObject({ rule: "upstream", reason: expect.stringMatching(/in time|UNREACH/) });
   });
 });

@@ -7,7 +7,7 @@ import {
   type Migrator,
   planImport,
 } from "../../../common/mcp-migrate/index.ts";
-import { errorMessage, PRIVATE_FILE_MODE } from "../../../helpers/index.ts";
+import { errorMessage, PERMISSION_BITS, PRIVATE_FILE_MODE } from "../../../helpers/index.ts";
 import { readText, realOrResolved, writeLauncherFile } from "../../shared/index.ts";
 import { sandboxWriteRootOf, sandboxWriteRoots } from "../../workspace/index.ts";
 import { type CliDeps, hostAgentDirOf } from "../core/deps.ts";
@@ -18,7 +18,7 @@ import { workingUrls } from "./mcp-probe.ts";
 
 const modeOf = (path: string) =>
   stat(path).then(
-    (info) => info.mode & 0o777,
+    (info) => info.mode & PERMISSION_BITS,
     () => PRIVATE_FILE_MODE,
   );
 
