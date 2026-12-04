@@ -20,7 +20,7 @@ export interface ProbeRequest {
 }
 
 interface Handshake {
-  chain: string[];
+  raws: Buffer[];
   verdict: string | null;
 }
 
@@ -113,7 +113,7 @@ const caOf = (trust: Trust) => {
 const handshake = async (trust: Trust) => {
   const socket = proxy ? await tunnel(proxy) : undefined;
 
-  return new Promise<Handshake>((resolve, reject) => {
+  const { raws, verdict } = await new Promise<Handshake>((resolve, reject) => {
     const target = socket ? { socket } : { host: input.host, port: input.port };
     const secure = connectTls({
       ...target,
@@ -129,16 +129,16 @@ const handshake = async (trust: Trust) => {
     secure.once("error", reject);
 
     secure.once("secureConnect", () => {
-      const chain = chainOf(secure.getPeerCertificate(true), []).map((cert) =>
-        new X509Certificate(cert.raw).toString(),
-      );
+      const raws = chainOf(secure.getPeerCertificate(true), []).map((cert) => cert.raw);
       const verdict = secure.authorized ? null : String(secure.authorizationError);
 
       secure.destroy();
 
-      resolve({ chain, verdict });
+      resolve({ raws, verdict });
     });
   });
+
+  return { chain: raws.map((raw) => new X509Certificate(raw).toString()), verdict };
 };
 
 const failureOf = (error: unknown) => {
