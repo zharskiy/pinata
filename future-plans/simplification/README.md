@@ -1,6 +1,6 @@
 # Simplification: what is decided
 
-Status: decided on 2026-12-05, nothing scheduled. Each item under "Do" ships alone with docs and `npm run check` green.
+Status: decided on 2026-12-05. Items 1 to 10 under "Do" are implemented; item 11 was tried and declined. Each item keeps the decision as taken; an "Outcome" line says where the result differs from it.
 
 Source: a read-only review of the whole repo at commit `384844df`, then a check of every claim against the code at `db2080f2`. Line counts are measured source lines without tests unless marked as an estimate. The review's first figures were mostly too high; the ones here are the checked ones.
 
@@ -23,11 +23,13 @@ Three choices generate most of the launcher's size (35.4k source lines).
 - Saves about 1.0-1.1k source and 700 test lines, the accepted risk "Host config widens egress" for these tools and the glab confused-deputy entry in `launcher/THREAT-MODEL.md`. `GITLAB_TOKEN` and `GITLAB_HOST` stop being reserved names.
 - Breaking: the first `npm install` from a private registry fails with 401 until the user adds the recipe.
 - Covers the glab part of [launcher-no-bundled-tools](../launcher-no-bundled-tools/README.md); the image side of glab is planned there.
-- `launcher/CONFIGURATION.md` has a size cap in `test/docs.test.ts`; four recipes may need a file of their own.
+- Outcome: the recipes are in `launcher/TOOL-CREDENTIALS.md`, five with the GitHub CLI. A test checks each against the config validator and runs its `setup` lines.
 
 ### 2. Config keys, in the same release as 1
 
 An unknown key stops the launch, so every removed key gets an entry in `examples/company/config.removed-keys.json` or a deprecated shim.
+
+Outcome: `launcher/config/removed-keys.ts` answers each removed key with its replacement until 2027-06-05. `credentials.derive.hosts` stays as the one key.
 
 - `credentials.derive.enabled` and `credentials.derive.hosts` become one key: `enabled: false` already equals `hosts: []`.
 - The secret form `{file, pointer}` goes: it equals `{file, format: "json", key}`, and `format` defaults to `json`.
@@ -39,7 +41,9 @@ An unknown key stops the launch, so every removed key gets an entry in `examples
 
 - The race is real: in `launcher/shared/file-lock.ts` a takeover renames a dead holder's guard aside. If a process died while holding a guard, two others that both saw it can each move aside a guard a third has just created, and two holders coexist. It needs a crash inside a takeover and three launches contending within milliseconds.
 - Worst damage: two seeds writing one agent volume; a teardown under a live launch; `colima delete` during a VM start.
-- Fix: a takeover never renames a path that may be live. Name the guard after the stale file's mark, so every rename targets a name only one takeover can hold. About 30 lines and a concurrency test; nothing removed.
+- Fix: a takeover never renames a path that may be live.
+- Outcome: the guard keeps its fixed name `<lock>.takeover`, so an older pinata running beside a new one still excludes it. A dead guard is itself taken over only under `<guard>.takeover`, one level per crash, ending where the file name gets too long with an error naming the guard to delete. A guard named after the stale file's mark was tried first and dropped: old and new versions shared no guard.
+- Also fixed: a lock file that cannot be read counts as held, not dead, and a takeover whose rename fails waits instead of spinning.
 
 ### 4. Doctor: typed check ids
 
@@ -59,7 +63,7 @@ Check names are free strings matched across three files, so a misspelled name si
 - Today: install imports from every source it finds unless `--no-mcp-import` is passed.
 - After: one checklist of the sources found on the Mac, in the order Claude Code, Cursor, Codex, then "nothing". Ticking none imports nothing.
 - `pinata update` never asks and never imports. It does not today; a test must pin it.
-- Open: what `--yes` and a non-terminal install do (import everything found, as today, or nothing).
+- Outcome: `--yes` and an install without a terminal import everything found, as before. Cancelling the checklist exits 130. `pinata update` passes `--no-mcp-import` and sets `PINATA_NO_MCP_IMPORT=1` for `update.command`, which `pinata install` honours, so a company script cannot import either.
 
 ### 7. Subagents: drop the one-line setup
 
@@ -70,6 +74,8 @@ Check names are free strings matched across three files, so a misspelled name si
 - Counts: thousands are grouped in every count ("1,500 lines"), as /prune does today. `groupedCount` in `extensions/prune/ui/prune-report.ts` and `counted` in `helpers/count.ts` become one; the coloured form in `extensions/transcript/ui/tool-look.ts` stays.
 - VM certificates: `launcher/vm/vm-trust.ts` installs every block pinata writes to the bundle, using `pemCertificates` from `launcher/shared/pem.ts`. A company CA file with a stray character is trusted by the proxy and the image today and silently skipped by the VM. Price: the marker hash changes, so such a VM reinstalls its certificates and restarts once.
 - Package sources: the strict grammar of `classifySource` in `launcher/cli/intercept.ts` rules everywhere, so a source it rejects (a git URL with a query, an odd npm spec) is neither pinned nor installed as remote by `launcher/provision/package-source.ts`.
+- Outcome for package sources: three forms pi accepts were added to the grammar after review (a git URL with a trailing slash, `#ref` on a `git:` shorthand, `_` in an npm tag). Still skipped: a shorthand host without a dot and refs holding `+`, `~` or `:`. A skipped source prints a notice.
+- Outcome for VM certificates: the marker hash did not change for a well-formed bundle.
 - Clipboard: `launcher/container/clipboard.ts` uses `isControlChar` from `launcher/shared/terminal-text.ts`, so a path with a bidi control is refused. Price: ctrl-V on an image whose name holds a right-to-left mark sends a bare ctrl-V.
 
 ### 9. Launcher internals
@@ -80,19 +86,24 @@ Nothing a user sees. About 130 lines.
 - One cache in `launcher/proxy/tls-ca.ts` returning the `SecureContext`, instead of three. The denial page uses an ephemeral leaf; keep that apart.
 - The image build context is produced in memory by the tar header writer in `launcher/container/archive.ts`, without the temp folder, the system `tar` and the xattr workaround. The header functions need exporting, and about ten test files fake the current `buildImage` signature.
 
+Outcome: the tar writer is `launcher/shared/tar.ts`. The source did not shrink; the gain is no temp folder and no system `tar`. `launcher/image/build-leftovers.ts` sweeps folders an older release left, until 2027-06-05.
+
 ### 10. pi's frontmatter parser
 
 `platform/shared/text/front-matter.ts` goes; agent and style files are parsed by pi's `parseFrontmatter`, re-exported through `platform/pi-adapter/index.ts`. About 100 source and 50 test lines.
 
 - pi's parser throws on invalid YAML. The agent loader, autosetup and the style loader must turn the throw into a load error; the style loader runs at startup, where an uncaught throw breaks every style.
+- Outcome: the style loader skips a file that fails to parse; styles come only from the shipped folder, and a test loads it. pi prints a warning to stderr for an unknown YAML tag; silencing it needs pi upstream.
 - Visible: a file with `description: Use when: x` (an unquoted colon and space) stops loading until quoted; a trailing `# comment` is no longer part of the value; `null` is null, not a string. The shipped agent files load either way.
 
 ### 11. dependency-cruiser for the import graph
 
-It replaces the import parser and the graph tests in `test/architecture.test.ts`. About 300-400 lines for one dev dependency.
+Declined after it was built. The plan was to replace the import parser and the graph tests in `test/architecture.test.ts`, about 300-400 lines for one dev dependency.
 
-- Biome stays: its import overrides give editor feedback, and the grit rules in `test/lint/` are not import rules. Never loosen `biome.json` for this.
-- The sentence in `AGENTS.md` naming what enforces the layers changes with it.
+- Measured: hand-written code +357/−382, so about 25 lines saved.
+- Two dev dependencies, not one: TypeScript 7 has no JS API, so dependency-cruiser needs `@swc/core`. 56 lockfile packages, 16 MB.
+- One rule got weaker: an import in type position, `typeof import("...")`, was no longer caught.
+- The attempt is on the branch `simplification/dependency-cruiser`.
 
 ## Keep
 
@@ -125,4 +136,5 @@ Found by the review, not put to a decision, left as they are.
 - Load-time cycle detection for subagents: about 45 lines for an early error the depth cap would otherwise turn into wasted runs.
 - The plugin dependency graph in `platform/extension-manager/`, used only by subagents: a move, not a removal.
 - Needs pi upstream: an export of pi's fuzzy model resolver (`platform/pi-adapter/child/model-resolver.ts` duplicates it and adds suggestions), and public hooks for the private editor fields, the TUI reference and the prompt text the adapter reaches into.
+- A lock holder that dies and whose pid is reused by another process keeps waiters waiting until their timeout: `stillHeld` in `launcher/shared/file-lock.ts` checks only that the pid is alive once it has seen the mark.
 - `mcpOAuth` in rules users write, and the `*.` form in `egress.deny`: small, low confidence.
