@@ -1,6 +1,6 @@
 import { execFile, spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, readdir, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
@@ -11,8 +11,6 @@ import {
   bootTime,
   type LauncherError,
   processStart,
-  sha256Hex,
-  shortHash,
   withFileLock,
   withFileLockIfFree,
 } from "../../shared/index.ts";
@@ -48,14 +46,8 @@ const ownerText = async (pid: number | undefined, boot = bootTime(), start?: str
   `${pid} ${boot} ${start ?? (await startOf(pid))} 0123456789abcdef`;
 
 const writeDeadOwner = async (path: string) => {
-  const text = await ownerText(await deadPid(), bootTime(), "Mon-Nov-9-00:00:00-2026");
-
-  await writeFile(path, text);
-
-  return `${(await stat(path)).ino}:${text}`;
+  await writeFile(path, await ownerText(await deadPid(), bootTime(), "Mon-Nov-9-00:00:00-2026"));
 };
-
-const guardOf = (path: string, mark: string) => `${path}.takeover.${shortHash(sha256Hex(mark))}`;
 
 const spawned = async () => {
   const holder = sleeper();
@@ -221,9 +213,10 @@ describe("withFileLock", () => {
 
   it("takes a dead holder's lock at once when a crashed taker left its takeover guard", async () => {
     const lockPath = join(state.dir, "store.json.lock");
-    const guard = guardOf(lockPath, await writeDeadOwner(lockPath));
 
-    await writeDeadOwner(guard);
+    await writeDeadOwner(lockPath);
+
+    await writeDeadOwner(`${lockPath}.takeover`);
 
     expect(await withFileLockIfFree(lockPath, async () => "taken")).toEqual({ busy: false, value: "taken" });
     expect(await readdir(state.dir)).toEqual([]);
@@ -231,27 +224,38 @@ describe("withFileLock", () => {
 
   it("takes a dead holder's lock at once when crashed takers left a guard and the guard's own guard", async () => {
     const lockPath = join(state.dir, "store.json.lock");
-    const guard = guardOf(lockPath, await writeDeadOwner(lockPath));
 
-    await writeDeadOwner(guardOf(guard, await writeDeadOwner(guard)));
+    await writeDeadOwner(lockPath);
+
+    await writeDeadOwner(`${lockPath}.takeover`);
+
+    await writeDeadOwner(`${lockPath}.takeover.takeover`);
 
     expect(await withFileLockIfFree(lockPath, async () => "taken")).toEqual({ busy: false, value: "taken" });
     expect(await readdir(state.dir)).toEqual([]);
   });
 
-  it("removes the guards crashed takeovers left once it holds the lock, and keeps an earlier release's guard", async () => {
-    const lockPath = join(state.dir, "store.json.lock");
-    const gone = `${await deadPid()} ${bootTime()} Mon-Nov-9-00:00:00-2026 0123456789abcdef`;
-    const leftover = guardOf(lockPath, `1:${gone}`);
+  it("names the dead guard to delete when its own guard's name would be too long", async () => {
+    const lockPath = join(state.dir, `${"x".repeat(217)}.lock`);
+    const guard = `${lockPath}.takeover`;
 
-    await writeDeadOwner(leftover);
+    await writeDeadOwner(lockPath);
 
-    await writeDeadOwner(guardOf(leftover, `2:${gone}`));
+    await writeDeadOwner(guard);
 
-    await writeFile(`${lockPath}.takeover`, gone);
+    const problem = await withFileLock(lockPath, async () => "never").catch((error: LauncherError) => error);
+
+    expect(problem).toMatchObject({
+      message: expect.stringContaining(`${guard}: lock is held by another process (pid `),
+      hint: `delete ${guard} if no other pinata command is running, and run the command again`,
+    });
+    expect(problem).toMatchObject({
+      message: expect.stringContaining("which has exited, and cannot be taken over"),
+    });
+
+    await rm(guard);
 
     expect(await withFileLock(lockPath, async () => "taken")).toBe("taken");
-    expect(await readdir(state.dir)).toEqual(["store.json.lock.takeover"]);
   });
 
   it("waits within its timeout, without spinning, while a live process holds the takeover guard", async () => {
@@ -259,7 +263,9 @@ describe("withFileLock", () => {
     const guard = await spawned();
 
     try {
-      await writeFile(guardOf(lockPath, await writeDeadOwner(lockPath)), await ownerText(guard.pid));
+      await writeDeadOwner(lockPath);
+
+      await writeFile(`${lockPath}.takeover`, await ownerText(guard.pid));
 
       const begun = Date.now();
       const cpu = process.cpuUsage();

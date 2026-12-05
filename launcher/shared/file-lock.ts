@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { link, mkdir, open, readdir, rename, rm, rmdir, stat, writeFile } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { link, mkdir, open, rename, rm, rmdir, stat, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
   errorMessage,
@@ -10,7 +10,6 @@ import {
   PRIVATE_FILE_MODE,
 } from "../../helpers/index.ts";
 import { LauncherError } from "./errors.ts";
-import { sha256Hex, shortHash } from "./hash.ts";
 import { isLive, processMark } from "./liveness.ts";
 
 export interface FileLockOptions {
@@ -118,26 +117,44 @@ const moveAside = async (path: string, stale: LockSnapshot) => {
   await rm(moved, { force: true }).catch(() => rmdir(moved).catch(() => undefined));
 };
 
-const MOST_NESTED_TAKEOVERS = 3;
+class LockBusy extends LauncherError {}
 
-const guardOf = (path: string, mark: string) => `${path}.takeover.${shortHash(sha256Hex(mark))}`;
+const heldBy = (path: string, snapshot: LockSnapshot | undefined) => {
+  const owner = snapshot !== undefined && Number.isInteger(snapshot.owner) ? ` (pid ${snapshot.owner})` : "";
 
-const GUARD_TAIL = /^(?:\.takeover\.[0-9a-f]+)+$/;
+  return `${path}: lock is held by another process${owner}`;
+};
 
-const takeOver = async (path: string, stale: LockSnapshot, depth = 0, retried = false): Promise<boolean> => {
-  const guard = guardOf(path, stale.mark);
-  const mark = await createPidLock(guard);
+const deleteHint = (path: string) =>
+  `delete ${path} if no other pinata command is running, and run the command again`;
+
+const cannotTakeOver = (path: string, stale: LockSnapshot, error: unknown) =>
+  new LauncherError(
+    `${heldBy(path, stale)}, which has exited, and cannot be taken over: ${errorMessage(error)}`,
+    deleteHint(path),
+  );
+
+const busy = (path: string, snapshot: LockSnapshot | undefined, dead: boolean) =>
+  dead
+    ? new LockBusy(
+        `${heldBy(path, snapshot)}, which has exited, and could not be taken over`,
+        deleteHint(path),
+      )
+    : new LockBusy(heldBy(path, snapshot), "wait for it to finish and run the command again");
+
+const takeOver = async (path: string, stale: LockSnapshot): Promise<boolean> => {
+  const guard = `${path}.takeover`;
+
+  const mark = await createPidLock(guard).catch((error: unknown) => {
+    throw cannotTakeOver(path, stale, error);
+  });
 
   if (mark === undefined) {
     const holder = await snapshotOf(guard);
 
-    const dead = holder !== undefined && depth < MOST_NESTED_TAKEOVERS && !(await isHeld(holder));
+    const dead = holder !== undefined && !(await isHeld(holder));
 
-    if (dead) {
-      await takeOver(guard, holder, depth + 1);
-    }
-
-    return retried ? false : takeOver(path, stale, depth, true);
+    return dead && (await takeOver(guard, holder)) && takeOver(path, stale);
   }
 
   try {
@@ -151,17 +168,6 @@ const takeOver = async (path: string, stale: LockSnapshot, depth = 0, retried = 
   } finally {
     await release(guard, mark);
   }
-};
-
-class LockBusy extends LauncherError {}
-
-const busy = (path: string, snapshot: LockSnapshot | undefined) => {
-  const owner = snapshot !== undefined && Number.isInteger(snapshot.owner) ? ` (pid ${snapshot.owner})` : "";
-
-  return new LockBusy(
-    `${path}: lock is held by another process${owner}`,
-    "wait for it to finish and run the command again",
-  );
 };
 
 const removedEmptyDirectory = (path: string) =>
@@ -190,7 +196,7 @@ const acquire = async (path: string, settings: LockSettings): Promise<string> =>
   }
 
   if (Date.now() >= settings.deadline) {
-    throw busy(path, snapshot);
+    throw busy(path, snapshot, dead);
   }
 
   settings.onWait?.();
@@ -227,28 +233,10 @@ const createPidLock = async (path: string): Promise<string | undefined> => {
   }
 };
 
-const leftoverGuardsOf = async (path: string, mark: string) => {
-  const lock = basename(path);
-  const own = basename(guardOf(path, mark));
-  const names = await readdir(dirname(path)).catch(() => []);
-
-  return names
-    .filter(
-      (name) => name.startsWith(lock) && GUARD_TAIL.test(name.slice(lock.length)) && !name.startsWith(own),
-    )
-    .map((name) => join(dirname(path), name));
-};
-
 const release = async (path: string, mark: string) => {
-  if ((await snapshotOf(path))?.mark !== mark) {
-    return;
+  if ((await snapshotOf(path))?.mark === mark) {
+    await rm(path, { force: true });
   }
-
-  const leftovers = await leftoverGuardsOf(path, mark);
-
-  await Promise.all(leftovers.map((guard) => rm(guard, { force: true }).catch(() => undefined)));
-
-  await rm(path, { force: true });
 };
 
 export const withFileLock = async <T>(

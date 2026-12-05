@@ -1,8 +1,11 @@
 import { spawn } from "node:child_process";
-import { stat, writeFile } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
+import { link, open, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { bootTime, sha256Hex, shortHash, withFileLock } from "../../shared/index.ts";
+import { hasErrorCode } from "../../../helpers/index.ts";
+import { bootTime, isLive, processMark, withFileLock } from "../../shared/index.ts";
 import { tempDir } from "../support/temp-dir.ts";
 
 const script = await vi.hoisted(async () => {
@@ -14,6 +17,8 @@ const script = await vi.hoisted(async () => {
     reached: new Set<string>(),
     waiters: [] as (() => void)[],
     hooks: new Map<string, () => Promise<void>>(),
+    missed: [] as string[],
+    moved: [] as string[],
   };
 });
 
@@ -25,7 +30,7 @@ const reach = (event: string) => {
   });
 };
 
-const FALLBACK_MS = 500;
+const LONGEST_WAIT_MS = 3000;
 
 const awaitEvent = (event: string) =>
   new Promise<void>((resolve) => {
@@ -39,21 +44,29 @@ const awaitEvent = (event: string) =>
       script.waiters.push(check);
     };
 
-    setTimeout(resolve, FALLBACK_MS);
+    setTimeout(() => {
+      if (!script.reached.has(event)) {
+        script.missed.push(event);
+      }
+
+      resolve();
+    }, LONGEST_WAIT_MS);
 
     check();
   });
 
 const kindOf = (path: unknown) => {
-  if (typeof path !== "string" || /\.(?:draft|stale)\./.test(path)) {
-    return "other";
+  if (typeof path !== "string" || !path.startsWith(script.lock)) {
+    return undefined;
   }
 
-  if (path === script.lock) {
+  const tail = path.slice(script.lock.length);
+
+  if (tail === "") {
     return "lock";
   }
 
-  return path.startsWith(`${script.lock}.takeover`) ? "guard" : "other";
+  return /^(?:\.takeover)+$/.test(tail) ? `g${tail.split(".takeover").length - 1}` : undefined;
 };
 
 const runHook = async (step: string) => {
@@ -72,10 +85,20 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 
   return {
     ...actual,
+    open: async (...args: Parameters<typeof actual.open>) => {
+      const kind = kindOf(args[0]);
+      const handle = await actual.open(...args);
+
+      if (kind !== undefined) {
+        await runHook(`read ${kind}`);
+      }
+
+      return handle;
+    },
     rename: async (...args: Parameters<typeof actual.rename>) => {
       const kind = kindOf(args[0]);
 
-      if (kind === "other") {
+      if (kind === undefined) {
         return actual.rename(...args);
       }
 
@@ -83,12 +106,14 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 
       await actual.rename(...args);
 
-      await runHook(`renamed ${kind}`);
+      script.moved.push(await actual.readFile(args[1], "utf8"));
+
+      reach(`${script.actor.getStore()}:renamed ${kind}`);
     },
     link: async (...args: Parameters<typeof actual.link>) => {
       const kind = kindOf(args[1]);
 
-      if (kind === "other") {
+      if (kind === undefined) {
         return actual.link(...args);
       }
 
@@ -98,19 +123,35 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 
       await actual.link(...args);
 
-      reach(`${script.actor.getStore()}:created ${kind}`);
+      reach(`${script.actor.getStore()}:${step}d ${kind}`);
     },
   };
 });
 
 const state = { dir: "" };
 
+const seeded: string[] = [];
+
+const occupancy = { now: 0, most: 0 };
+
 beforeEach(() => {
   state.dir = tempDir("lock-race");
+
+  script.lock = join(state.dir, "vm.lock");
 
   script.reached.clear();
 
   script.hooks.clear();
+
+  script.missed.length = 0;
+
+  script.moved.length = 0;
+
+  seeded.length = 0;
+
+  occupancy.now = 0;
+
+  occupancy.most = 0;
 });
 
 const deadPid = async () => {
@@ -121,62 +162,209 @@ const deadPid = async () => {
   return child.pid ?? 0;
 };
 
-const writeDeadHolder = async (path: string, nonce: string) => {
-  const text = `${await deadPid()} ${bootTime()} Mon-Nov-9-00:00:00-2026 ${nonce}`;
+const writeDeadHolder = async (path: string) => {
+  const text = `${await deadPid()} ${bootTime()} Mon-Nov-9-00:00:00-2026 ${randomBytes(8).toString("hex")}`;
+
+  seeded.push(text);
 
   await writeFile(path, text);
-
-  return `${(await stat(path)).ino}:${text}`;
 };
 
-const guardOf = (path: string, mark: string) => `${path}.takeover.${shortHash(sha256Hex(mark))}`;
+const OVERLAP_WINDOW_MS = 100;
 
-const occupancy = { now: 0, most: 0 };
+const occupy = async (name: string) => {
+  occupancy.now += 1;
 
-const contend = (name: string, other: string) =>
+  occupancy.most = Math.max(occupancy.most, occupancy.now);
+
+  reach(`${name}:in`);
+
+  await sleep(OVERLAP_WINDOW_MS);
+
+  occupancy.now -= 1;
+};
+
+const contend = (name: string) =>
   script.actor.run(name, () =>
-    withFileLock(
-      script.lock,
-      async () => {
-        occupancy.now += 1;
-
-        occupancy.most = Math.max(occupancy.most, occupancy.now);
-
-        reach(`${name}:in`);
-
-        await awaitEvent(`${other}:in`);
-
-        occupancy.now -= 1;
-      },
-      { timeoutMs: 5000, retryMs: 5 },
-    ).then(
+    withFileLock(script.lock, () => occupy(name), { timeoutMs: 5000, retryMs: 5 }).then(
       () => name,
       () => `${name} gave up`,
     ),
   );
 
+const expectScriptPlayedOut = () => {
+  expect(script.missed).toEqual([]);
+  expect([...script.hooks.keys()]).toEqual([]);
+  expect(script.moved.filter((text) => !seeded.includes(text))).toEqual([]);
+  expect(occupancy.most).toBe(1);
+};
+
 describe("takers of a dead lock whose takeover guard a crashed taker left behind", () => {
-  it("never let two processes hold the lock, however their steps interleave", async () => {
-    script.lock = join(state.dir, "vm.lock");
+  it("never move the guard another taker created after both saw the dead one", async () => {
+    await writeDeadHolder(script.lock);
 
-    const stale = await writeDeadHolder(script.lock, "00000000000000d0");
+    await writeDeadHolder(`${script.lock}.takeover`);
 
-    await writeDeadHolder(`${script.lock}.takeover`, "00000000000000e0");
+    script.hooks.set("A:read g1", () => awaitEvent("B:read g1"));
+    script.hooks.set("B:read g1", () => awaitEvent("A:created g1"));
 
-    await writeDeadHolder(guardOf(script.lock, stale), "00000000000000e1");
+    expect(await Promise.all([contend("A"), contend("B")])).toEqual(["A", "B"]);
 
-    script.hooks.set("A:rename guard", () => awaitEvent("B:rename guard"));
-    script.hooks.set("B:rename guard", () => awaitEvent("A:created guard"));
-    script.hooks.set("B:restore guard", () => awaitEvent("C:created guard"));
-    script.hooks.set("A:rename lock", () => awaitEvent("C:rename lock"));
-    script.hooks.set("C:rename lock", () => awaitEvent("A:in"));
-    script.hooks.set("C:restore lock", () => awaitEvent("B:in"));
+    expectScriptPlayedOut();
+  }, 30_000);
 
-    const late = awaitEvent("B:renamed guard").then(() => contend("C", "A"));
+  it("never move a live guard when crashed takers left the guard and the guard's own guard", async () => {
+    await writeDeadHolder(script.lock);
 
-    const entered = await Promise.all([contend("A", "B"), contend("B", "A"), late]);
+    await writeDeadHolder(`${script.lock}.takeover`);
 
-    expect(occupancy.most).toBe(1);
-    expect(entered).toEqual(["A", "B", "C"]);
+    await writeDeadHolder(`${script.lock}.takeover.takeover`);
+
+    script.hooks.set("A:read g2", () => awaitEvent("B:read g2"));
+    script.hooks.set("B:read g2", () => awaitEvent("A:created g2"));
+
+    expect(await Promise.all([contend("A"), contend("B")])).toEqual(["A", "B"]);
+
+    expectScriptPlayedOut();
+  }, 30_000);
+});
+
+interface OldSnapshot {
+  mark: string;
+  dead: boolean;
+}
+
+const oldSnapshotOf = async (path: string): Promise<OldSnapshot | undefined> => {
+  const handle = await open(path, "r").catch(() => undefined);
+  const info = await handle?.stat().catch(() => undefined);
+  const text = (await handle?.readFile("utf8").catch(() => "")) ?? "";
+
+  await handle?.close();
+
+  if (info === undefined) {
+    return undefined;
+  }
+
+  const [pid = "", boot = "", start = ""] = text.split(" ");
+
+  const live = await isLive({ pid: Number.parseInt(pid, 10), boot: Number(boot), start });
+
+  return { mark: `${info.ino}:${text}`, dead: !live };
+};
+
+const oldCreate = async (path: string) => {
+  const self = await processMark();
+  const text = `${self.pid} ${self.boot} ${self.start} ${randomBytes(8).toString("hex")}`;
+  const draft = `${path}.draft.${self.pid}.${randomBytes(4).toString("hex")}`;
+
+  await writeFile(draft, text);
+
+  try {
+    await link(draft, path);
+
+    return (await oldSnapshotOf(draft))?.mark;
+  } catch (error) {
+    if (hasErrorCode(error, "EEXIST")) {
+      return undefined;
+    }
+
+    throw error;
+  } finally {
+    await rm(draft, { force: true });
+  }
+};
+
+const oldRelease = async (path: string, mark: string) => {
+  if ((await oldSnapshotOf(path))?.mark === mark) {
+    await rm(path, { force: true });
+  }
+};
+
+const oldMoveAside = async (path: string, stale: OldSnapshot) => {
+  const moved = `${path}.stale.${process.pid}.${randomBytes(4).toString("hex")}`;
+  const renamed = await rename(path, moved).then(
+    () => true,
+    () => false,
+  );
+
+  if (!renamed) {
+    return;
+  }
+
+  const found = await oldSnapshotOf(moved);
+
+  if (found === undefined || (found.mark !== stale.mark && !found.dead)) {
+    await link(moved, path).catch(() => undefined);
+  }
+
+  await rm(moved, { force: true });
+};
+
+const oldTakeOver = async (path: string, stale: OldSnapshot, retried = false): Promise<boolean> => {
+  const guard = `${path}.takeover`;
+  const mark = await oldCreate(guard);
+
+  if (mark === undefined) {
+    const holder = await oldSnapshotOf(guard);
+
+    if (holder?.dead === true) {
+      await oldMoveAside(guard, holder);
+    }
+
+    return retried ? false : oldTakeOver(path, stale, true);
+  }
+
+  try {
+    const current = await oldSnapshotOf(path);
+
+    if (current?.mark === stale.mark && current.dead) {
+      await oldMoveAside(path, stale);
+    }
+
+    return true;
+  } finally {
+    await oldRelease(guard, mark);
+  }
+};
+
+const oldAcquire = async (path: string): Promise<string> => {
+  const mark = await oldCreate(path);
+
+  if (mark !== undefined) {
+    return mark;
+  }
+
+  const snapshot = await oldSnapshotOf(path);
+
+  if (snapshot?.dead === true && (await oldTakeOver(path, snapshot))) {
+    return oldAcquire(path);
+  }
+
+  await sleep(5);
+
+  return oldAcquire(path);
+};
+
+const contendAsOldRelease = (name: string) =>
+  script.actor.run(name, async () => {
+    const mark = await oldAcquire(script.lock);
+
+    await occupy(name);
+
+    await oldRelease(script.lock, mark);
+
+    return name;
+  });
+
+describe("a taker of an older release, which knows a single takeover guard, racing this one", () => {
+  it("shares the first takeover guard with it, so one of them holds the lock at a time", async () => {
+    await writeDeadHolder(script.lock);
+
+    script.hooks.set("N:create g1", () => awaitEvent("O:created g1"));
+    script.hooks.set("O:rename lock", () => awaitEvent("N:read g1"));
+
+    expect(await Promise.all([contendAsOldRelease("O"), contend("N")])).toEqual(["O", "N"]);
+
+    expectScriptPlayedOut();
   }, 30_000);
 });
