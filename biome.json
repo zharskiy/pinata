@@ -1628,7 +1628,6 @@
                       "!node:*/**",
                       "!./**",
                       "!../*.ts",
-                      "!../tools/**",
                       "!**/../config/index.ts",
                       "!**/../shared/index.ts",
                       "!**/../common/*/index.ts",
