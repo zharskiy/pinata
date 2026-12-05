@@ -558,9 +558,7 @@ const sandboxChecks = async (deps: CliDeps, context: LaunchContext, backend: Bac
   const code = await withSandbox(deps, context, backend, pi, use, {
     report,
     progress: run.progress.line,
-    signIn: false,
-    share: false,
-    probe: true,
+    mode: "probe",
     denials: (records) => run.checks.push(...blockedChecks(deps, seen.rules ?? [])(records)),
   }).catch((error: unknown) => {
     if (seen.failed === undefined) {

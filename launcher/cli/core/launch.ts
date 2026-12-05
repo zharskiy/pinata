@@ -107,11 +107,8 @@ type Progress = (line: string) => void;
 interface SandboxOptions {
   report?: StageReport;
   progress?: Progress;
-  signIn?: boolean;
-  share?: boolean;
+  mode: "launch" | "probe";
   denials?: (records: DenialRecord[]) => void;
-  writeBack?: boolean;
-  probe?: boolean;
   piArgs?: string[];
 }
 
@@ -619,14 +616,13 @@ export const withSandbox = async (
   {
     report = () => undefined,
     progress: given,
-    signIn = true,
-    share = true,
+    mode,
     denials = reportDenials(deps),
-    writeBack = false,
-    probe = false,
     piArgs = [],
-  }: SandboxOptions = {},
+  }: SandboxOptions,
 ) => {
+  const probe = mode === "probe";
+  const writeBack = !probe;
   const files = await readHostPiFiles(hostAgentDirOf(deps));
   const sessions = hostSessionsOf(deps, context, files.settings);
   const guard = bindGuardOf(deps, context, sessions);
@@ -674,7 +670,7 @@ export const withSandbox = async (
         forwarded,
         piArgs,
       },
-      { deriving, signIn, share },
+      { deriving, signIn: !probe, share: !probe },
     );
     const outcome = await Promise.race([
       preparation.then((ready) => ({ ready })),
@@ -815,7 +811,7 @@ export const launch = async (args: string[], deps: CliDeps) => {
 
         return startPi(deps, context, sandbox, piArgs, check, shown);
       },
-      { writeBack: true, piArgs },
+      { mode: "launch", piArgs },
     );
   } finally {
     await endCheck(deps, check, shown);

@@ -457,9 +457,9 @@ describe("a failure right after the launch registered", () => {
 
     const pi = await requireJobPi(harness.deps);
 
-    await expect(withSandbox(harness.deps, failing, backend, pi, async () => 0)).rejects.toThrow(
-      "write-back table failed",
-    );
+    await expect(
+      withSandbox(harness.deps, failing, backend, pi, async () => 0, { mode: "launch" }),
+    ).rejects.toThrow("write-back table failed");
 
     expect(await liveLaunches(harness.stateDir)).toEqual([]);
   });
