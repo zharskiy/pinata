@@ -10,7 +10,7 @@ Users read [README.md](README.md); keys are in [CONFIGURATION.md](CONFIGURATION.
 2. `cli/core/context.ts` finds the folder, loads the one user config and checks `workspaceRoot` and the git dirs before any VM work.
 3. The launch registers under the folder's preparation lock, so stop, restart and uninstall count it while it prepares.
 4. `cli/core/vm.ts` builds the share list and reconciles the VM's shares and size in at most one restart.
-5. `cli/core/derive.ts` turns the host pi files and tool configs into placeholder copies and credential rules, and collects the CAs.
+5. `cli/core/derive.ts` turns the host pi files into placeholder copies and credential rules, reads the git identity, and collects the CAs.
 6. The proxy and the image are ensured in parallel with the render dir; the install's network, relay and services follow under the ground lock.
 7. The container is created under the agent lock, volumes are handed to `pi`, seeded, and `setup` runs.
 8. The agent files sync: write-back to the host first, then host settings into the volume, then missing extensions install.
@@ -41,7 +41,7 @@ shared
 | `vm/` | anything Colima or Lima | the VM's start, shares, size, trust store and file cache, the profile, every Colima command and sentence | the engine API; it may name the engine's socket and services inside the VM |
 | `engine/` | a Docker Engine API call over a socket it is handed | the engine client, its calls for containers, exec, images, networks and volumes, the relay, labels, the install id and the network, relay and services-alias names | Colima |
 | `workspace/` | which host paths enter the sandbox | launch folder discovery, `workspaceRoot`, the sandbox-writable roots, the mount guard of host paths | the engine API, though it guards the user's `DOCKER_HOST` socket as a host path; of `vm/` it uses only the share rules |
-| `hostpi/` | how host pi files and host tools become placeholders and rules | finding the managed or npm host pi, the derivers | `vm/`, the engine |
+| `hostpi/` | how host pi files become placeholders and rules | finding the managed or npm host pi, the derivers, the git identity | `vm/`, the engine |
 | `image/` | the sandbox image | the Dockerfile and its context, build, image trust and prune | `vm/` |
 | `container/` | one agent container and the pi run in it | spec, creating and seeding the volumes, services, clipboard bridges, the pi exec | `vm/` |
 | `provision/` | that the render dir and the agent volume match the host | render, the files inside the agent volume, write-back, package pinning and install | `vm/` |
@@ -81,7 +81,7 @@ shared
 - No real secret enters the container: derivers and renderers take placeholders only (`pinata-` plus a salted hash, JWT-shaped for a JWT so claims still read), the proxy never substitutes in a query or body and scrubs secrets from response headers; `tests/support/expect-no-leak.ts` checks specs, argv, env, stdin and render files.
 - The container's only way out is the install's proxy through the relay, on an internal network with an isolated gateway; the SNI check and the private-range deny are always on.
 - `workspaceRoot` is never the home or above it, holds no protected path, and holds the git dir and common dir of every launch folder. It is mounted read-write whole: per-repository git guards were dropped, since file binds are defeated by another letter case on a case-insensitive filesystem.
-- Host executables and inputs (host pi, glab, git, the `update.check` argv, `mcp.json`, MCP import sources) must lie outside the sandbox-writable roots by path and by real path. A local `pi install` source inside them only gets a warning.
+- Host executables and inputs (host pi, git, the `update.check` argv, `mcp.json`, MCP import sources) must lie outside the sandbox-writable roots by path and by real path. A local `pi install` source inside them only gets a warning.
 - Intercepted host jobs that load settings run in an empty `<state>/mcp-login-<random>/` folder, so a project's `.pi/settings.json` (`npmCommand`) never runs on the host. `pi list`, `mcp list`, `config -l` and `install -l` stay in the sandbox for the same reason.
 - Liveness is pid, boot time and process start time, never a timer, so a sleeping Mac or a stopped pinata keeps its sandbox. The start time is `ps -o lstart=` on macOS, to the second, so a pid reused within the same second of the same boot counts as live. A running pid counts as live when the start-time tool itself fails, and as dead when no start time is obtainable.
 - Locks nest in one order: preparation, ground, registry, or preparation, agent, sync or render. The VM lock and the seed locks are leaves, and the ground teardown only tries the build lock; the registry lock holds nothing else except in the uninstall and restart, which take ground, registry, then VM around `colima delete` so no launch registers meanwhile.

@@ -37,7 +37,6 @@ const specInput = (overrides: Partial<ContainerSpecInput> = {}): ContainerSpecIn
   servicePorts: [],
   renderDir: "/state/render",
   hostSessions: { off: "sessions.host is off", notice: false },
-  toolEnv: {},
   binds: [],
   timeZone: "Europe/Berlin",
   ...overrides,
@@ -327,7 +326,6 @@ describe("buildContainerSpec", () => {
     const spec = buildContainerSpec(
       specInput({
         hostSessions: { dir: "/Users/dev/.pi/agent/sessions/--work-repo--" },
-        toolEnv: { GITLAB_TOKEN: "pinata-gl", GITLAB_HOST: "gitlab.com" },
       }),
     );
     const names = Object.keys(spec.env).filter((name) => !["GIT_OPTIONAL_LOCKS", "TZ"].includes(name));

@@ -7,12 +7,7 @@ import type { HostLinkGuard } from "../../provision/types.ts";
 import { stateLayout } from "../../shared/index.ts";
 import { NO_STATUS, OPEN_GUARD, tempDir, writeText } from "./fixtures.ts";
 
-const NO_TOOLS: DerivedTools = {
-  glab: [],
-  maven: { servers: [], mirrors: [], passthrough: [] },
-  git: {},
-  env: {},
-};
+const NO_TOOLS: DerivedTools = { git: {} };
 
 const derived = (
   key = "pinata-aaaaaaaaaaaaaaaaaaaaaaaa",
@@ -257,25 +252,14 @@ describe("renderAgentDir", () => {
     expect(proxy).not.toContain("<password>");
   });
 
-  it("renders the tool files of the derived glab, npm, pip, Maven and git settings", async () => {
+  it("renders the git settings and the proxy-only Maven settings", async () => {
     const stateDir = tempDir("render-state");
     const host = tempDir("render-host");
-    const P = "pinata-bbbbbbbbbbbbbbbbbbbbbbbb";
     const result = await renderAgentDir({
       stateDir,
       hostAgentDir: host,
       hostHome: host,
-      derived: derived(undefined, {
-        glab: [{ host: "gitlab.corp.test", token: P, user: "me", apiHost: "api.gitlab.corp.test" }],
-        npmrc: [{ key: "//npm.corp.test/:_authToken", value: P }],
-        pip: [{ name: "global", entries: [["index-url", `https://me:${P}@pypi.corp.test/simple`]] }],
-        maven: {
-          servers: [{ id: "corp", username: "me", password: P }],
-          mirrors: [{ id: "corp", url: "https://maven.corp.test/repo", mirrorOf: "*" }],
-          passthrough: [],
-        },
-        git: { name: 'Max "Z"', email: "max@corp.test" },
-      }),
+      derived: derived(undefined, { git: { name: 'Max "Z"', email: "max@corp.test" } }),
       status: NO_STATUS,
       guard: OPEN_GUARD,
     });
@@ -283,22 +267,10 @@ describe("renderAgentDir", () => {
 
     expect((await readdir(join(result.renderDir, "tools"))).sort()).toEqual([
       "gitconfig",
-      "glab-config.yml",
       "m2-settings.xml",
-      "npmrc",
-      "pip.conf",
       "status.json",
     ]);
-    expect(await read("glab-config.yml")).toContain(
-      `hosts:\n    gitlab.corp.test:\n        token: "${P}"\n        user: "me"\n        api_host: "api.gitlab.corp.test"\n        git_protocol: "https"\n        use_keyring: "false"\n`,
-    );
-    expect(await read("npmrc")).toBe(`//npm.corp.test/:_authToken=${P}\n`);
-    expect(await read("pip.conf")).toBe(`[global]\nindex-url = https://me:${P}@pypi.corp.test/simple\n`);
-    expect(await read("m2-settings.xml")).toMatch(
-      new RegExp(
-        `<proxy>[\\s\\S]*<servers>[\\s\\S]*<password>${P}</password>[\\s\\S]*<mirrorOf>\\*</mirrorOf>`,
-      ),
-    );
+    expect(await read("m2-settings.xml")).not.toContain("<servers>");
     expect(await read("gitconfig")).toBe(
       [
         "[core]",
@@ -307,12 +279,6 @@ describe("renderAgentDir", () => {
         "[user]",
         '\tname = "Max \\"Z\\""',
         '\temail = "max@corp.test"',
-        '[credential "https://gitlab.corp.test"]',
-        '\thelper = ""',
-        '\thelper = "!glab auth git-credential"',
-        '[url "https://gitlab.corp.test/"]',
-        '\tinsteadOf = "git@gitlab.corp.test:"',
-        '\tinsteadOf = "ssh://git@gitlab.corp.test/"',
         "",
       ].join("\n"),
     );

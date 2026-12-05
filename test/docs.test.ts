@@ -29,6 +29,7 @@ const BUDGETS: Record<string, number> = {
   "launcher/THREAT-MODEL.md": 18_500,
   "launcher/CONFIGURATION.md": 27_500,
   "launcher/README.md": 11_000,
+  "launcher/TOOL-CREDENTIALS.md": 7_500,
   "test/evals/README.md": 3_400,
   "examples/company/README.md": 9_000,
   ".agents/skills/new-extension/SKILL.md": 15_600,

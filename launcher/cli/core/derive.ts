@@ -1,5 +1,4 @@
 import { join } from "node:path";
-import { egressAllowList } from "../../config/index.ts";
 import {
   type DerivedSandboxPi,
   deriveHostTools,
@@ -44,7 +43,6 @@ const writableMcpFile = (deps: CliDeps, roots: string[], opted: string[]) => {
 
 const deriveFor = async (deps: CliDeps, context: LaunchContext, files: HostPiFiles, pi: HostPi) => {
   const { config } = context.effective;
-  const salting = ensureSalt(context.stateDir);
   const excludedRoots = await sandboxWriteRoots({
     ...(await sandboxReachOf(deps)),
     mountedRoot: context.mountedRoot,
@@ -52,25 +50,14 @@ const deriveFor = async (deps: CliDeps, context: LaunchContext, files: HostPiFil
   const refused = writableMcpFile(deps, excludedRoots, config.egress.hostMcp);
   const [providers, salt, tools] = await settleAll([
     providerHostsOf(deps, context, pi),
-    salting,
-    salting.then((salt) =>
-      deriveHostTools({
-        home: deps.home,
-        env: deps.env,
-        platform: deps.platform,
-        runner: deps.runner,
-        salt,
-        enabled: config.credentials.derive.enabled,
-        excludedRoots,
-      }),
-    ),
+    ensureSalt(context.stateDir),
+    deriveHostTools({ env: deps.env, runner: deps.runner, excludedRoots }),
   ]);
   const derived = deriveSandboxPi({
     files,
     tools,
     providerHosts: providers.hosts,
     manual: config.credentials.rules,
-    egress: egressAllowList(config.egress),
     hostMcp: refused.length > 0 ? [] : config.egress.hostMcp,
     salt,
     env: deps.env,

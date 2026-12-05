@@ -22,7 +22,7 @@ describe("isLauncherSetVariable", () => {
     "PI_PRUNE_SIDE",
     "PI_UPDATE_NOTICE_JSON",
     "PI_SELF_UPDATE_COMMAND",
-    "GITLAB_HOST",
+    "GIT_TERMINAL_PROMPT",
     "HOME",
     "PATH",
     "PWD",
@@ -43,6 +43,8 @@ describe("isLauncherSetVariable", () => {
     "PINATA_PROXY_TOKEN",
     "PINATA_PROXY_HOST",
     "PINATA_PROXY_PORT",
+    "GITLAB_TOKEN",
+    "GITLAB_HOST",
   ])("is false for %s", (name) => {
     expect(isLauncherSetVariable(name)).toBe(false);
   });

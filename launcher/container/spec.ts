@@ -48,7 +48,6 @@ export interface ContainerSpecInput {
   servicePorts: number[];
   renderDir: string;
   hostSessions: HostSessions;
-  toolEnv: Record<string, string>;
   binds: GuestBind[];
   timeZone?: string;
 }
@@ -133,7 +132,6 @@ const timeZoneEnv = (zone: string | undefined): Record<string, string> =>
 
 const sandboxEnv = (input: ContainerSpecInput) => ({
   ...proxyEnv(input),
-  ...input.toolEnv,
   ...sessionsEnv(input),
   NODE_EXTRA_CA_CERTS: GUEST_CA_BUNDLE,
   SSL_CERT_FILE: GUEST_CA_BUNDLE,

@@ -10,7 +10,6 @@ export type {
   DerivedSandboxPi,
   DerivedTools,
   DeriveInput,
-  GlabHost,
   HostPi,
   HostPiFiles,
   JsonObject,

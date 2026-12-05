@@ -371,7 +371,6 @@ const prepareContainer = async (
   },
 ): Promise<PreparedContainer> => {
   const { deps, context, backend, launch, sessions, cancelled } = input;
-  const { host } = input.prepared;
   const { image, route } = parts;
   const { render } = parts.files;
 
@@ -390,7 +389,6 @@ const prepareContainer = async (
     servicePorts: servicePortsOf(input),
     renderDir: render.renderDir,
     hostSessions: sessions,
-    toolEnv: host.derived.tools.env,
     binds: input.binds.map((entry) => ({ source: entry.source, target: guestPathOf(entry.target) })),
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   });

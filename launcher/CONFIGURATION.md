@@ -117,7 +117,7 @@ A blocked request gets a 403 page, and when pi exits pinata prints one line per 
 
 ## Image
 
-Debian bookworm with Node 24, git, ripgrep, curl, jq, python3, glab and your host pi's version of pi. There is no `gh` ([recipe](#the-github-cli)).
+Debian bookworm with Node 24, git, ripgrep, curl, jq, python3 and your host pi's version of pi. There is no `gh` ([recipe](#the-github-cli)) and no `glab` ([recipe](TOOL-CREDENTIALS.md#glab)).
 
 ```json
 { "image": { "packages": ["openjdk-17-jdk-headless"], "npmGlobal": ["typescript@5.6.3"] } }
@@ -250,11 +250,8 @@ Git on both sides shares `.git`, and a `git status` that rewrites `.git/index` m
 
 ### Derived credentials
 
-Every launch reads host pi's `auth.json`, provider API keys in your shell, `models.json`, `mcp.json` HTTP servers, glab hosts, `~/.npmrc`, `~/.m2/settings.xml`, `pip.conf` and your git identity. Inside they hold placeholders the proxy replaces, so glab, git push, npm, pip and Maven work as on your Mac. A glab token reaches everything it can on its host.
+Every launch reads host pi's `auth.json`, provider API keys in your shell, `models.json`, `mcp.json` HTTP servers and your git identity. Inside they hold placeholders the proxy replaces. Package registries and glab get nothing: add their [recipes](TOOL-CREDENTIALS.md).
 
-- uv ignores `pip.conf` and resolves against public PyPI, a dependency-confusion path: point uv at your index and add a rule ([THREAT-MODEL.md](THREAT-MODEL.md)).
-- A token a tool reads from a variable inside, such as `${NPM_TOKEN}` in a project `.npmrc`, gets no placeholder.
-- Maven passwords encrypted with `settings-security.xml` stay on your Mac.
 - An HTTP MCP server whose url carries a secret-like query parameter is left out of the sandbox; give it a header instead.
 
 ### Rules you write
@@ -332,7 +329,7 @@ Copy the same file to each Mac. Start from [examples/config.json](examples/confi
 
 ## Recipes
 
-Merge each with the keys you already have.
+Merge each with the keys you already have. npm, pip, Maven and glab are in [TOOL-CREDENTIALS.md](TOOL-CREDENTIALS.md).
 
 ### The GitHub CLI
 
@@ -363,7 +360,7 @@ Merge each with the keys you already have.
 
 ### Git remotes with SSH URLs
 
-The sandbox has no SSH keys; glab hosts already use HTTPS. For another host:
+The sandbox has no SSH keys. For a host without a [glab](TOOL-CREDENTIALS.md#glab) or [GitHub](#the-github-cli) recipe:
 
 ```json
 {
@@ -418,7 +415,6 @@ Add `chromium` with `image.packages`, keep a version manager's folder such as `~
 - Image pulls send no registry credentials, so a service image must be pullable anonymously.
 - A custom host session dir (`PI_CODING_AGENT_SESSION_DIR`, `sessionDir`, `--session-dir`) is not shared, and host sessions started in a subfolder are not visible inside.
 - Handoff documents of sandboxed sessions live in the container's `/tmp` and are gone when it exits.
-- When `glab config get token` does not answer in time, as at a Keychain prompt, glab has no credentials for that launch.
 
 ## Environment variables pinata reads
 
@@ -427,7 +423,6 @@ Add `chromium` with `image.packages`, keep a version manager's folder such as `~
 | `PINATA_USER_CONFIG` | path of the config file |
 | `PINATA_STATE_DIR` | state folder, default `pinata/state` in the agent folder |
 | `PI_CODING_AGENT_DIR` | host pi's agent folder; config and state follow it |
-| `GLAB_CONFIG_DIR`, `XDG_CONFIG_HOME` | where the glab config is read |
 | `PINATA_ROOT` | projects folder for `pinata init` |
 | `PINATA_PLAIN` | `pinata init` and `pinata install` ask plain numbered questions |
 | `CI` | `pinata init` without `--yes` refuses |

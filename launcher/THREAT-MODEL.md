@@ -6,7 +6,7 @@ What the sandbox protects, what enforces it, what it accepts. Mechanics: [ARCHIT
 
 The agent is assumed hostile: it runs anything, writes whatever it can reach and sends anything the proxy lets through. Assets:
 
-- **Host credentials:** pi's `auth.json`, `models.json`, `mcp.json`, `mcp-auth.json`, environment variables, keychain items, glab tokens, registry and parent-proxy passwords.
+- **Host credentials:** pi's `auth.json`, `models.json`, `mcp.json`, `mcp-auth.json`, environment variables, keychain items, files and commands that credential rules read, and parent-proxy passwords.
 - **Host files:** the home outside the workspace root, `~/.pi`, and pinata's state and config under `<agent dir>/pinata/`, the proxy CA key included.
 - **Host pi sessions** in `<agent dir>/sessions/`.
 - **Host git** outside the workspace root: the hooks and config it runs.
@@ -76,7 +76,7 @@ MCP secret names (`isMcpSecretName`): split at camelCase and non-alphanumerics; 
 | --- | --- | --- | --- |
 | Sandbox plants the host pi | Managed or npm global pi only; npm, package and entry outside sandbox-writable folders; links refused. | `hostpi/locate.ts`, `cli/core/host-pi.ts` | `cli/host-pi.test.ts` |
 | Host-routed `pi` commands load sandbox code | Only exact command lines, run from an empty folder; `npm:` path specs refused. | `cli/host-routes.ts`, `cli/intercept.ts` | `cli/intercept.test.ts` |
-| `!command` runs a planted value | Only host agent-dir files are read, never a project `.pi/`; `git` and `glab` are never taken from sandbox-writable folders. | `hostpi/files.ts`, `hostpi/path-search.ts` | `hostpi/tools.test.ts` |
+| `!command` runs a planted value | Only host agent-dir files are read, never a project `.pi/`; `git` is never taken from a sandbox-writable folder. | `hostpi/files.ts`, `hostpi/path-search.ts` | `hostpi/tools.test.ts` |
 | Host MCP route reaches more | Named host servers with loopback http URLs only; fixed target and path; no upgrade, redirect or inner CONNECT. | `proxy/host-mcp.ts`, `hostpi/host-mcp.ts` | `proxy/host-mcp.test.ts` |
 | MCP import reads a planted source | Sandbox-writable sources are skipped; only loopback `/sse` URLs are probed. | `cli/pinata/import-mcp.ts` | `cli/pinata/import-mcp.test.ts` |
 | `update.check`/`update.command` runs a planted program | An argv path in a sandbox-writable root is refused; output is filtered. | `cli/core/update-check.ts`, `cli/pinata/update.ts` | `cli/update-check.test.ts` |
@@ -103,7 +103,7 @@ MCP secret names (`isMcpSecretName`): split at camelCase and non-alphanumerics; 
 
 - **Writable workspace root.** Every container mounts the whole root read-write, so the agent can change hooks, `.git/config`, `.envrc`, package scripts and local pi packages of every project, and host tools run them as the developer. It can also read tokens in remote URLs of any `.git/config`. Accepted because the root holds only projects the user already trusts the agent with; keep anything else outside it.
 - **`egress.hostMcp` blast radius.** Every process of every session can call the named server as the user. An IDE server with a terminal tool gives the sandbox arbitrary host commands: the CA key, `auth.json` and pinata's config are then reachable. Removing a name takes effect at the next launch; open streams run on. Hence off by default, user config only, and each launch prints every route.
-- **Confused deputy.** The agent can make authenticated calls to every rule host; a derived glab token can push, add deploy keys and change CI variables.
+- **Confused deputy.** The agent can make authenticated calls to every rule host with every right the secret carries; a GitLab token from a recipe can push, add deploy keys and change CI variables.
 - **Echo.** Response bodies are not scrubbed, so a rule host that echoes headers returns the secret; allow only rule hosts that do not echo.
 - **Exfiltration and domain fronting** through any allowed host, a CDN fronting sites behind it.
 - **Write-back ceiling is a deny list** of what host pi trusts today: a key a later pi or extension treats as a command, path or URL is not on it, and a loosely checked added key hands the agent that lever. An added `pi-*.json` is readable inside, and a write can race host pi.

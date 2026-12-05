@@ -48,7 +48,7 @@ What `install.sh` does, in order:
 - The result is written to a draft beside the config and checked with `PINATA_USER_CONFIG=<draft> pinata config` using the pinata just installed. On failure your file is unchanged and the script stops with pinata's message. On success the draft replaces the file. When the merge changes nothing, the file itself is checked, so a pin bump alone also stops on a key the new pinata refuses.
 
 The fragment's `egress.allow` starts with `registry.npmjs.org` because the sandbox installs pinata's extensions from npm at launch (pi inside installs `npm:@zharskiy/pinata` from the registry); pinata adds no registry for the user, and without that host the proxy answers 403 and the extensions do not load in the sandbox.
-With a company mirror, set `env.set` `NPM_CONFIG_REGISTRY` to it ([a private HTTPS package server](../../launcher/CONFIGURATION.md#a-private-https-package-server)), allow the mirror's host instead and drop `registry.npmjs.org`.
+With a company mirror, set `env.set` `NPM_CONFIG_REGISTRY` to it ([a private HTTPS package server](../../launcher/CONFIGURATION.md#a-private-https-package-server)), allow the mirror's host instead and drop `registry.npmjs.org`. A registry that needs a login takes a [recipe](../../launcher/TOOL-CREDENTIALS.md) instead of the `egress.allow` entry.
 
 The script does not track which keys the company set. A key the company stops setting stays in each user's file until it is listed in `config.removed-keys.json`.
 

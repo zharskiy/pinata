@@ -81,6 +81,7 @@ PINATA_ROOT="$HOME/Projects" pinata install
 - **Log in on the host.** Provider `/login` does not work inside; run `pi auth login <provider>` or `pi --no-sandbox`.
 - **Packages and MCP servers change on the host.** The sandbox picks up `pi install` and `pi mcp add` at its next launch, and installs the package versions your Mac has.
 - **Skills come as copies.** Pi's skills, agents, prompts and themes are copied in at every launch, without secret-looking files or links into folders a sandbox can write.
+- **Private registries and glab need a recipe.** Your Mac's `~/.npmrc`, `pip.conf` and `~/.m2/settings.xml` give the sandbox nothing, and glab is not installed; [TOOL-CREDENTIALS.md](TOOL-CREDENTIALS.md) has a recipe for each.
 - **No Docker.** Declare a database in [`services`](CONFIGURATION.md#services) instead.
 - **Only HTTPS leaves.** Your Mac's `localhost` is out of reach, except MCP servers named in `egress.hostMcp`. Raw-socket tools such as `ping` do not work.
 - **Home lives in memory.** Keep caches in [`mounts.volumes`](CONFIGURATION.md#volumes); pi's own files live in one volume every folder shares.
@@ -134,6 +135,7 @@ Start with `pinata doctor`.
 | `there is no root in the sandbox` | Install packages with `image.packages` and run servers as [services](CONFIGURATION.md#services). |
 | `Setting locale failed` | Drop `LANG` from `env.allow`, or generate the locale in `image.dockerfile`. |
 | `Too many open files in system` | Run `pinata install` at a terminal to raise `kern.maxfiles`; `pinata stop` frees the files at once. |
+| A private npm, pip or Maven registry answers 401 | Add its [recipe](TOOL-CREDENTIALS.md). |
 | The npm registry lacks your host pi version | Install a published pi version on your Mac. |
 | A running session missed a config change | See [When changes apply](CONFIGURATION.md#when-changes-apply). |
 

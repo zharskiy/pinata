@@ -3,21 +3,14 @@ import { join, posix } from "node:path";
 import { PERMISSION_BITS } from "../../helpers/index.ts";
 import { SUBAGENTS_AGENTS_DIR, SUBAGENTS_KNOWLEDGE_FILE } from "../config/index.ts";
 import { GUEST_PROXY_HOST, GUEST_PROXY_PORT } from "../engine/index.ts";
-import type { DerivedTools, GlabHost } from "../hostpi/index.ts";
+import type { DerivedTools } from "../hostpi/index.ts";
 import {
-  type IniSection,
   jsonText,
-  type MavenHeader,
-  type MavenRepository,
-  type MavenServer,
-  type NpmrcEntry,
   nonProxyHosts,
   RENDER_STATUS_FILE,
   stateLayout,
   withFileLock,
   writeLauncherFile,
-  type XmlElement,
-  xmlLines,
 } from "../shared/index.ts";
 import { statusFile } from "./status.ts";
 import { type HostSource, readHostEntries, type Tree } from "./tree.ts";
@@ -48,75 +41,22 @@ interface Existing {
   directory: boolean;
 }
 
-const leaf = (name: string, text: string | undefined): XmlElement[] =>
-  text === undefined ? [] : [{ name, children: [], text }];
-
-const branch = (name: string, children: XmlElement[]): XmlElement[] =>
-  children.length === 0 ? [] : [{ name, children, text: "" }];
-
-const headerProperty = (header: MavenHeader) =>
-  branch("property", [...leaf("name", header.name), ...leaf("value", header.value)]);
-
-const mavenServer = (server: MavenServer) =>
-  branch("server", [
-    ...leaf("id", server.id),
-    ...leaf("username", server.username),
-    ...leaf("password", server.password),
-    ...branch("configuration", [
-      ...(server.configuration ?? []),
-      ...branch("httpHeaders", (server.headers ?? []).flatMap(headerProperty)),
-    ]),
-  ]);
-
-const mavenMirror = (mirror: MavenRepository) =>
-  branch("mirror", [
-    ...leaf("id", mirror.id),
-    ...leaf("mirrorOf", mirror.mirrorOf),
-    ...leaf("url", mirror.url),
-  ]);
-
-const mavenSettings = (maven: DerivedTools["maven"]) =>
-  [
-    '<?xml version="1.0" encoding="UTF-8"?>',
-    '<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0">',
-    "  <proxies>",
-    "    <proxy>",
-    "      <id>pinata</id>",
-    "      <active>true</active>",
-    "      <protocol>http</protocol>",
-    `      <host>${GUEST_PROXY_HOST}</host>`,
-    `      <port>${GUEST_PROXY_PORT}</port>`,
-    `      <nonProxyHosts>${nonProxyHosts(GUEST_PROXY_HOST)}</nonProxyHosts>`,
-    "    </proxy>",
-    "  </proxies>",
-    ...[
-      ...branch("servers", maven.servers.flatMap(mavenServer)),
-      ...branch("mirrors", maven.mirrors.flatMap(mavenMirror)),
-      ...maven.passthrough,
-    ].flatMap((element) => xmlLines(element, "  ")),
-    "</settings>",
-    "",
-  ].join("\n");
-
-const yaml = (text: string) => JSON.stringify(text);
-
-const glabField = (name: string, value: string | undefined) =>
-  value === undefined ? [] : [`        ${name}: ${yaml(value)}`];
-
-const glabConfig = (hosts: GlabHost[]) => [
-  'check_update: "false"',
-  'telemetry: "false"',
-  "hosts:",
-  ...hosts.flatMap((entry) => [
-    `    ${entry.host}:`,
-    ...glabField("token", entry.token),
-    ...glabField("user", entry.user),
-    ...glabField("api_host", entry.apiHost),
-    ...glabField("api_protocol", entry.apiProtocol),
-    ...glabField("git_protocol", "https"),
-    ...glabField("use_keyring", "false"),
-  ]),
-];
+const MAVEN_SETTINGS = [
+  '<?xml version="1.0" encoding="UTF-8"?>',
+  '<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0">',
+  "  <proxies>",
+  "    <proxy>",
+  "      <id>pinata</id>",
+  "      <active>true</active>",
+  "      <protocol>http</protocol>",
+  `      <host>${GUEST_PROXY_HOST}</host>`,
+  `      <port>${GUEST_PROXY_PORT}</port>`,
+  `      <nonProxyHosts>${nonProxyHosts(GUEST_PROXY_HOST)}</nonProxyHosts>`,
+  "    </proxy>",
+  "  </proxies>",
+  "</settings>",
+  "",
+].join("\n");
 
 export const gitValue = (text: string) =>
   `"${text
@@ -134,44 +74,18 @@ const gitIdentity = (git: DerivedTools["git"]) => {
   return entries.length === 0 ? [] : ["[user]", ...entries];
 };
 
-const gitHost = (host: string, helper: string) => [
-  `[credential "https://${host}"]`,
-  '\thelper = ""',
-  `\thelper = ${gitValue(helper)}`,
-  `[url "https://${host}/"]`,
-  `\tinsteadOf = ${gitValue(`git@${host}:`)}`,
-  `\tinsteadOf = ${gitValue(`ssh://git@${host}/`)}`,
-];
-
 const gitConfig = (tools: DerivedTools) => [
   "[core]",
   "\tcheckStat = minimal",
   "\ttrustctime = false",
   ...gitIdentity(tools.git),
-  ...tools.glab.flatMap((entry) => gitHost(entry.host, "!glab auth git-credential")),
 ];
-
-const npmrc = (entries: NpmrcEntry[]) => entries.map((entry) => `${entry.key}=${entry.value}`);
-
-const iniEntry = ([name, value]: [string, string]) =>
-  value.includes("\n")
-    ? [`${name} =`, ...value.split("\n").map((line) => `    ${line}`)]
-    : [`${name} = ${value}`];
-
-const pipConfig = (sections: IniSection[]) =>
-  sections.flatMap((section) => [`[${section.name}]`, ...section.entries.flatMap(iniEntry)]);
 
 const lines = (items: string[]) => Buffer.from(`${items.join("\n")}\n`);
 
-const optional = (name: string, items: string[]): Array<[string, Buffer]> =>
-  items.length === 0 ? [] : [[name, lines(items)]];
-
 const toolFiles = (tools: DerivedTools): Array<[string, Buffer]> => [
-  ["tools/m2-settings.xml", Buffer.from(mavenSettings(tools.maven))],
-  ...(tools.glab.length === 0 ? [] : optional("tools/glab-config.yml", glabConfig(tools.glab))),
-  ...optional("tools/gitconfig", gitConfig(tools)),
-  ...optional("tools/npmrc", npmrc(tools.npmrc ?? [])),
-  ...optional("tools/pip.conf", pipConfig(tools.pip ?? [])),
+  ["tools/m2-settings.xml", Buffer.from(MAVEN_SETTINGS)],
+  ["tools/gitconfig", lines(gitConfig(tools))],
 ];
 
 export const hostAgentsSkillsDir = (hostHome: string) => join(hostHome, ".agents", "skills");

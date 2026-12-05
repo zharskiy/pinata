@@ -783,31 +783,4 @@ describe("deriveSandboxPi fix wave", () => {
     );
     expect(result.notices.some((notice) => notice.startsWith("mcp npx:"))).toBe(false);
   });
-
-  it("names registry hosts that have neither a credential rule nor an egress entry", () => {
-    const registries = [
-      { label: "npmrc", endpoint: { host: "npm.corp.example" } },
-      { label: "maven", endpoint: { host: "nexus.corp.example", port: 8443 } },
-      { label: "pip", endpoint: { host: "pypi.org" } },
-      { label: "npmrc", endpoint: { host: "api.keyed.example" } },
-    ];
-    const tools = {
-      value: { glab: [], maven: { servers: [], mirrors: [], passthrough: [] }, git: {}, env: {} },
-      rules: [],
-      notices: [],
-      registries,
-    };
-    const notices = deriveSandboxPi(input({ tools, egress: ["pypi.org", "nexus.corp.example"] })).notices;
-
-    expect(notices).toContain(
-      'npmrc: npm.corp.example has no credential rule and is not in the egress allowlist; add "npm.corp.example" to egress.allow to reach it',
-    );
-    expect(notices).toContain(
-      'maven: nexus.corp.example:8443 has no credential rule and is not in the egress allowlist; add "nexus.corp.example:8443" to egress.allow to reach it',
-    );
-    expect(notices.filter((notice) => notice.includes("egress.allow"))).toHaveLength(2);
-    expect(deriveSandboxPi(input({ tools })).notices.some((notice) => notice.includes("egress.allow"))).toBe(
-      false,
-    );
-  });
 });
