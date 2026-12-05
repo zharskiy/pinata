@@ -31,17 +31,17 @@ npm install -g --legacy-peer-deps @zharskiy/pinata@<version>
 pinata install [--yes] [--no-mcp-import]
 ```
 
-Pinata never installs, updates or removes pi. Install it with `curl -fsSL https://pi.dev/install.sh | sh` or `npm install -g @earendil-works/pi-coding-agent`. Pinata uses pi's managed install, else the pi of `npm install -g`, never a `pi` on `PATH` or in a project.
+Pinata never installs, updates or removes pi. Install it with `curl -fsSL https://pi.dev/install.sh | sh` or `npm install -g @earendil-works/pi-coding-agent`. Pinata uses pi's managed install, else the `npm install -g` one, never a `pi` on `PATH` or in a project.
 
-`pinata install` registers pinata's extensions with host pi, writes the `pi` script to `~/.local/bin`, adds marked blocks to your shell profile and global git config, raises `kern.maxfiles` with `sudo`, and runs `pinata init`. Open a new terminal afterwards.
+`pinata install` registers pinata's extensions with host pi, writes the `pi` script to `~/.local/bin`, adds marked blocks to your shell profile and global git config, raises `kern.maxfiles` with `sudo`, and runs `pinata init`. Open a new terminal.
 
-Every install imports the user-scope MCP servers of Claude Code, Cursor and Codex into `~/.pi/agent/mcp.json` and moves a local `/sse` url to the `/mcp` or `/stream` url that answers. On a terminal it first asks which of the apps it found to import from, all ticked, or Nothing; `--yes`, `CI` or no terminal imports from all of them. A server you remove from pi's `mcp.json` comes back: set `"enabled": false` instead, untick its app, or pass `--no-mcp-import`.
+Every install imports the user-scope MCP servers of Claude Code, Cursor and Codex into `~/.pi/agent/mcp.json` and moves a local `/sse` url to the `/mcp` or `/stream` one that answers. On a terminal it first asks which of the apps it found to import from; `--yes`, `CI` or no terminal imports from all. A server you remove from pi's `mcp.json` comes back: set `"enabled": false`, untick its app, or pass `--no-mcp-import`.
 
 `pinata update` installs the latest pinata and runs its `pinata install` without the import. Pi in the sandbox follows the host pi.
 
 ### Set up the sandbox
 
-`pinata init` asks which folder holds your projects, the VM size and whether settings changed inside come back to your Mac, then shows a review; nothing is saved until you choose Apply. Run it again to change them. `PINATA_PLAIN=1` asks plain numbered questions, here and in `pinata install`. In a script, name the folder with `PINATA_ROOT`:
+`pinata init` asks which folder holds your projects, the VM size and whether settings changed inside come back to your Mac; nothing is saved until you choose Apply on the review. Run it again to change. `PINATA_PLAIN=1` asks plain numbered questions. In a script, name the folder with `PINATA_ROOT`:
 
 ```bash
 PINATA_ROOT="$HOME/Projects" pinata install
@@ -65,23 +65,23 @@ PINATA_ROOT="$HOME/Projects" pinata install
 | `pi --version` | the pi version the sandbox runs, without starting a sandbox |
 | `pinata install [--yes] [--no-mcp-import]`, `pinata update`, `pinata uninstall [--sandbox]` | set up or repair the install, install the latest pinata, or remove it ([Uninstall](#uninstall)) |
 | `pinata --version`, `pinata help` | version and usage |
-| `pinata init [--yes]` | set up or change the folder that holds your projects, VM size and settings write-back, then apply them to the sandbox VM; --yes asks nothing and applies the current settings |
+| `pinata init [--yes]` | set up or change the projects folder, VM size and settings write-back, then apply them; --yes asks nothing |
 | `pinata status`, `pinata list` | the sandbox, its sessions, grants and volumes |
-| `pinata config` | the effective config and whether each key comes from the config file or the default |
+| `pinata config` | the effective config, each key marked file or default |
 | `pinata egress allow <host[:port]>`, `pinata egress revoke <host[:port]>` | allow a host for every session until revoked, or remove the grant |
 | `pinata egress list [--denied]` | the grants, or the hosts the proxy blocked |
 | `pinata stop` | stop the services and the sandbox VM when no pi session runs |
 | `pinata restart` | delete the sandbox VM with everything in it and create it again, once no pi session runs; the next pi rebuilds the image and reinstalls your extensions |
-| `pinata doctor [--verbose]` | prepare the sandbox like pi and report what needs attention by area, with the fix for each problem; --verbose lists every check with its detail |
+| `pinata doctor [--verbose]` | prepare the sandbox like pi and report what needs attention by area, with the fix for each problem; --verbose lists every check |
 
 `pinata restart` also deletes your services' data, the sessions kept inside with `sessions.host` off, and the sandbox data of every other pinata install that shares the VM.
 
 ## What is different inside the sandbox
 
 - **Log in on the host.** Provider `/login` does not work inside; run `pi auth login <provider>` or `pi --no-sandbox`.
-- **Packages and MCP servers change on the host.** The sandbox picks up `pi install` and `pi mcp add` at its next launch, and installs the package versions your Mac has.
+- **Packages and MCP servers change on the host.** The sandbox picks up `pi install` and `pi mcp add` at its next launch, with your Mac's package versions.
 - **Skills come as copies.** Pi's skills, agents, prompts and themes are copied in at every launch, without secret-looking files or links into folders a sandbox can write.
-- **Private registries and glab need a recipe.** Your Mac's `~/.npmrc`, `pip.conf` and `~/.m2/settings.xml` give the sandbox nothing, and glab is not installed; [TOOL-CREDENTIALS.md](TOOL-CREDENTIALS.md) has a recipe for each.
+- **Private registries and glab need a recipe.** Your Mac's npm, pip and Maven settings give the sandbox nothing, and glab is absent; see [TOOL-CREDENTIALS.md](TOOL-CREDENTIALS.md).
 - **No Docker.** Declare a database in [`services`](CONFIGURATION.md#services) instead.
 - **Only HTTPS leaves.** Your Mac's `localhost` is out of reach, except MCP servers named in `egress.hostMcp`. Raw-socket tools such as `ping` do not work.
 - **Home lives in memory.** Keep caches in [`mounts.volumes`](CONFIGURATION.md#volumes); pi's own files live in one volume every folder shares.
@@ -135,7 +135,7 @@ Start with `pinata doctor`.
 | `there is no root in the sandbox` | Install packages with `image.packages` and run servers as [services](CONFIGURATION.md#services). |
 | `Setting locale failed` | Drop `LANG` from `env.allow`, or generate the locale in `image.dockerfile`. |
 | `Too many open files in system` | Run `pinata install` at a terminal to raise `kern.maxfiles`; `pinata stop` frees the files at once. |
-| A private npm, pip or Maven registry answers 401 | Add its [recipe](TOOL-CREDENTIALS.md). |
+| A private registry answers 401 | Add its [recipe](TOOL-CREDENTIALS.md). |
 | The npm registry lacks your host pi version | Install a published pi version on your Mac. |
 | A running session missed a config change | See [When changes apply](CONFIGURATION.md#when-changes-apply). |
 
