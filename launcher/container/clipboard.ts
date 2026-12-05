@@ -5,6 +5,7 @@ import { extname } from "node:path";
 import { PassThrough, Writable } from "node:stream";
 import { MIB } from "../../helpers/index.ts";
 import { type Engine, execCapture, type MountSpec } from "../engine/index.ts";
+import { isControlChar } from "../shared/index.ts";
 import { visibleInside } from "./host-paths.ts";
 
 export type ClipboardContent = { image: Buffer } | { file: string };
@@ -63,13 +64,6 @@ const TOO_LARGE_NOTICE = `${NOT_COPIED} it is larger than 20 MiB`;
 const COPY_FAILED_NOTICE = `${NOT_COPIED} the copy into the container failed`;
 
 const OPEN_ESCAPE = new RegExp(String.raw`^${ESC}(?:\[[\x20-\x3f]*|[\]P^_X][^${BEL}${ESC}]*|[\x20-\x2f]*)$`);
-
-const control = (text: string) =>
-  [...text].some((character) => {
-    const code = character.codePointAt(0) ?? 0;
-
-    return code < 0x20 || (code >= 0x7f && code <= 0x9f);
-  });
 
 const notification = (notice: string) => `${ESC}]9;${notice}${BEL}`;
 
@@ -270,7 +264,7 @@ const filePaste = async (path: string, sandbox: Sandbox, clipboard: HostClipboar
   }
 
   if ("visible" in imported) {
-    return control(path) ? {} : { replaced: bracketed(path) };
+    return [...path].some(isControlChar) ? {} : { replaced: bracketed(path) };
   }
 
   return "notice" in imported ? imported : { replaced: bracketed(imported.guestPath) };
