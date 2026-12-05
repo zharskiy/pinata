@@ -56,10 +56,11 @@ const ticksOf = <T>(spec: ChecklistSpec<T>, answer: string, fallback: T[]): Pars
   const values = spec.choices
     .filter((_choice, index) => picks.some((word) => Number(word) === index + 1))
     .map((choice) => choice.value);
-  const alone = spec.choices.find((choice) => choice.value === spec.alone);
 
-  if (alone !== undefined && values.length > 1 && values.includes(alone.value)) {
-    return { error: `Choose ${printable(alone.label)} on its own.` };
+  if (spec.alone !== undefined && values.length > 1 && values.includes(spec.alone)) {
+    const label = spec.choices.find((choice) => choice.value === spec.alone)?.label ?? "";
+
+    return { error: `Choose ${printable(label)} on its own.` };
   }
 
   return { value: values };
@@ -261,14 +262,12 @@ export const createPlainPrompts = (ui: Ui): Prompts => {
     },
     checklist: async (spec) => {
       const fallback = inOrder(spec.choices, spec.initial);
-      const numbers = spec.choices.flatMap((choice, index) =>
-        fallback.includes(choice.value) ? [String(index + 1)] : [],
+      const ticked = spec.choices.map((choice) => fallback.includes(choice.value));
+      const numbers = ticked.flatMap((on, index) => (on ? [String(index + 1)] : []));
+      const list = spec.choices.map(
+        (choice, index) =>
+          `  ${index + 1}) ${ticked[index] ? "[x]" : "[ ]"} ${printable(choice.label)}${tagOf(choice)}`,
       );
-      const list = spec.choices.map((choice, index) => {
-        const mark = fallback.includes(choice.value) ? "[x]" : "[ ]";
-
-        return `  ${index + 1}) ${mark} ${printable(choice.label)}${tagOf(choice)}`;
-      });
 
       print([spec.title, ...detailOf(spec.detail), ...list]);
 
