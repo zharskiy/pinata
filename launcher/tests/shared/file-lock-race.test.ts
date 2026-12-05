@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { link, open, rename, rm, writeFile } from "node:fs/promises";
+import { link, open, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -367,4 +367,37 @@ describe("a taker of an older release, which knows a single takeover guard, raci
 
     expectScriptPlayedOut();
   }, 30_000);
+});
+
+describe("a dead holder's lock that cannot be moved aside", () => {
+  it("is retried after each delay until the timeout, which names the lock to delete", async () => {
+    await writeDeadHolder(script.lock);
+
+    const attempts = { left: 1000 };
+
+    const refuse = async () => {
+      attempts.left -= 1;
+
+      script.hooks.set("R:rename lock", refuse);
+
+      if (attempts.left > 0) {
+        throw Object.assign(new Error("operation not permitted"), { code: "EPERM" });
+      }
+    };
+
+    script.hooks.set("R:rename lock", refuse);
+
+    const problem = await script.actor
+      .run("R", () => withFileLock(script.lock, async () => "taken", { timeoutMs: 200, retryMs: 20 }))
+      .catch((error: Error) => error);
+
+    script.hooks.clear();
+
+    expect(problem).toMatchObject({
+      message: expect.stringContaining(`${script.lock}: lock is held by another process`),
+      hint: `delete ${script.lock} if no other pinata command is running, and run the command again`,
+    });
+    expect(1000 - attempts.left).toBeLessThan(20);
+    expect(await readFile(script.lock, "utf8")).toBe(seeded.at(-1));
+  });
 });

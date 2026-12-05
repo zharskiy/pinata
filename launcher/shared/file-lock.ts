@@ -66,11 +66,15 @@ const snapshotOf = async (path: string): Promise<LockSnapshot | undefined> => {
   }
 
   const handle = await open(path, "r").catch(() => undefined);
-  const text = (await handle?.readFile("utf8").catch(() => "")) ?? "";
-
-  const [owner = "", boot = "", start = ""] = text.split(" ");
+  const text = await handle?.readFile("utf8").catch(() => undefined);
 
   await handle?.close();
+
+  if (text === undefined) {
+    return undefined;
+  }
+
+  const [owner = "", boot = "", start = ""] = text.split(" ");
 
   return { owner: Number.parseInt(owner, 10), boot: Number(boot), start, mark: `${info.ino}:${text}` };
 };
@@ -105,7 +109,7 @@ const moveAside = async (path: string, stale: LockSnapshot) => {
   );
 
   if (!renamed) {
-    return;
+    return false;
   }
 
   const found = await snapshotOf(moved);
@@ -115,6 +119,8 @@ const moveAside = async (path: string, stale: LockSnapshot) => {
   }
 
   await rm(moved, { force: true }).catch(() => rmdir(moved).catch(() => undefined));
+
+  return true;
 };
 
 class LockBusy extends LauncherError {}
@@ -160,11 +166,11 @@ const takeOver = async (path: string, stale: LockSnapshot): Promise<boolean> => 
   try {
     const current = await snapshotOf(path);
 
-    if (current !== undefined && sameLock(current, stale) && !(await isHeld(current))) {
-      await moveAside(path, stale);
+    if (current === undefined || !sameLock(current, stale)) {
+      return true;
     }
 
-    return true;
+    return !(await isHeld(current)) && (await moveAside(path, stale));
   } finally {
     await release(guard, mark);
   }
@@ -212,16 +218,16 @@ const createPidLock = async (path: string): Promise<string | undefined> => {
   const draft = sibling(path, "draft");
 
   const self = await processMark();
+  const text = `${self.pid} ${self.boot} ${self.start} ${randomBytes(8).toString("hex")}`;
 
-  await writeFile(draft, `${self.pid} ${self.boot} ${self.start} ${randomBytes(8).toString("hex")}`, {
-    mode: PRIVATE_FILE_MODE,
-    flag: "wx",
-  });
+  await writeFile(draft, text, { mode: PRIVATE_FILE_MODE, flag: "wx" });
 
   try {
+    const { ino } = await stat(draft);
+
     await link(draft, path);
 
-    return (await snapshotOf(draft))?.mark;
+    return `${ino}:${text}`;
   } catch (error) {
     if (hasErrorCode(error, "EEXIST")) {
       return undefined;

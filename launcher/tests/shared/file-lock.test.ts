@@ -1,6 +1,6 @@
 import { execFile, spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, readdir, readFile, rm, utimes, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, rm, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
@@ -190,6 +190,20 @@ describe("withFileLock", () => {
 
     expect(await withFileLock(lockPath, async () => "taken", { timeoutMs: 100 })).toBe("taken");
     expect(await readdir(state.dir)).toEqual([]);
+  });
+
+  it("treats a lock it cannot read as held, even when it names a dead process", async () => {
+    const lockPath = join(state.dir, "store.json.lock");
+    const owner = await ownerText(await deadPid(), bootTime(), "Mon-Nov-9-00:00:00-2026");
+
+    await writeFile(lockPath, owner, { mode: 0o000 });
+
+    const problem = await lockError(withFileLock(lockPath, async () => "never", { timeoutMs: 100 }));
+
+    await chmod(lockPath, 0o600);
+
+    expect(problem).toBe(`${lockPath}: lock is held by another process`);
+    expect(await readFile(lockPath, "utf8")).toBe(owner);
   });
 
   it("does not remove a newer holder's lock when its own lock was taken from it", async () => {
