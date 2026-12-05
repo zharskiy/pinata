@@ -17,9 +17,11 @@ import { createTestCa, type TestCa, type TestCertificate } from "../fixtures/tes
 import {
   engineSocket,
   listContainers,
+  listImages,
   listNetworks,
   listVolumes,
   removeContainer,
+  removeImage,
   removeNetwork,
   removeVolume,
 } from "./engine.ts";
@@ -421,7 +423,15 @@ export const createLiveSandbox = async (name: string): Promise<LiveSandbox> => {
         removed(await removeVolume(volume.Name)) ? [] : [`volume ${volume.Name}`],
       ),
     );
-    const kept = [...containers, ...networks, ...removals].flat();
+    const images = (await listImages({ [LABELS.install]: install, [LABELS.managed]: "true" })).filter(
+      (image) => image.Labels?.[LABELS.install] === install && image.Labels?.[LABELS.managed] === "true",
+    );
+    const imageRemovals = await Promise.all(
+      images.map(async (image) =>
+        removed(await removeImage(image.Id)) ? [] : [`image ${image.RepoTags?.join(",") ?? image.Id}`],
+      ),
+    );
+    const kept = [...containers, ...networks, ...removals, ...imageRemovals].flat();
 
     if (left.named.length > 0) {
       throw new Error(`the last session left ${left.named.join(", ")}; cleanup had to remove them`);

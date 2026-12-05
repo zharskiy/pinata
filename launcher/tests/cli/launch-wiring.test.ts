@@ -1,6 +1,6 @@
 import { lstat, mkdir, readFile, realpath, rm, symlink } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { launcherVersion, testedPiVersion } from "../../cli/core/versions.ts";
 import { run } from "../../cli/index.ts";
 import { LABELS, type RelayRequest } from "../../engine/index.ts";
@@ -497,7 +497,29 @@ describe("the VM's file cache watch", () => {
 });
 
 describe("the update check at launch", () => {
-  const SLEEPING = `writeFileSync(process.env.PID_FILE, String(process.pid));\nsetInterval(() => undefined, 1000);`;
+  const SLEEPING = `writeFileSync(process.env.PID_FILE, String(process.pid));\nsetTimeout(() => process.exit(0), 60_000);`;
+  const pidFiles: string[] = [];
+
+  afterEach(async () => {
+    const pids = await Promise.all(
+      pidFiles.splice(0).map((file) =>
+        readFile(file, "utf8").then(
+          (text) => Number(text),
+          () => undefined,
+        ),
+      ),
+    );
+
+    pids.forEach((pid) => {
+      if (pid !== undefined && pid > 1) {
+        try {
+          process.kill(-pid, "SIGKILL");
+        } catch {
+          return;
+        }
+      }
+    });
+  });
 
   const checkLaunch = async (
     options: {
@@ -516,6 +538,8 @@ describe("the update check at launch", () => {
     const pidFile = join(harness.root, "check.pid");
 
     harness.deps.env.PID_FILE = pidFile;
+
+    pidFiles.push(pidFile);
 
     await writeText(script, `import { writeFileSync } from "node:fs";\n${SLEEPING}`);
 

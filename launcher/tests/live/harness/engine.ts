@@ -15,6 +15,12 @@ export interface EngineVolume {
   Labels?: Record<string, string> | null;
 }
 
+export interface EngineImage {
+  Id: string;
+  RepoTags?: string[] | null;
+  Labels?: Record<string, string> | null;
+}
+
 export interface EngineNetwork {
   Id: string;
   Name: string;
@@ -67,6 +73,13 @@ export const listVolumes = async () => {
   return response.body?.Volumes ?? [];
 };
 
+export const listImages = async (labels: Record<string, string>) => {
+  const label = Object.entries(labels).map(([key, value]) => `${key}=${value}`);
+  const response = await call<EngineImage[]>("GET", `/images/json?filters=${filters({ label })}`);
+
+  return response.body ?? [];
+};
+
 export const listNetworks = async () => {
   const response = await call<EngineNetwork[]>("GET", `/networks?filters=${filters({ name: ["pinata"] })}`);
 
@@ -76,5 +89,7 @@ export const listNetworks = async () => {
 export const removeContainer = (id: string) => call("DELETE", `/containers/${id}?force=1&v=1`);
 
 export const removeVolume = (name: string) => call("DELETE", `/volumes/${encodeURIComponent(name)}?force=1`);
+
+export const removeImage = (id: string) => call("DELETE", `/images/${encodeURIComponent(id)}?force=1`);
 
 export const removeNetwork = (id: string) => call("DELETE", `/networks/${id}`);
