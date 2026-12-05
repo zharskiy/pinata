@@ -221,7 +221,7 @@ With `sessions.host` on, the container binds the repository's host session folde
 | `<state>/salt`, `grants.json`, `grants.json.lock`, `image.json`, `gc.json`, `mcp-login.json` | as named; `image.json` removed by restart |
 | `<state>/provider-hosts/<pi version>.json` | first launch under that pi version, replacing other versions |
 | `<state>/ca/` (`ca-cert.pem`, `ca-key.pem`, `ca.lock`, `extra.pem`, temporary `new-*`, `work-*`, swept after an hour) | first launch; leaves stay in memory |
-| `<state>/locks/*.lock` (launches, ground, vm, build, render, agent, sync, `prepare-<h>`, `seed-<hash>`, `mcp-login-*`) and `<lock>.takeover` | while held |
+| `<state>/locks/*.lock` (launches, ground, vm, build, render, agent, sync, `prepare-<h>`, `seed-<hash>`, `mcp-login-*`) and `<lock>.takeover.<h>` | while held |
 | `<state>/mcp-login-<random>/` | empty cwd of a host job; removed after use, else by the sweep after a day |
 | `<state>/build/build-<random>/` and its `.tar` | each image build; removed after, leftovers by the sweep and restart |
 | `<state>/replaced-pi-link` | install, when it replaces pi's managed link; read by uninstall |

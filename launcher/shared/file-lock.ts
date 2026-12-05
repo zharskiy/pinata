@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { link, mkdir, open, rename, rm, rmdir, stat, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { link, mkdir, open, readdir, rename, rm, rmdir, stat, writeFile } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
   errorMessage,
@@ -10,6 +10,7 @@ import {
   PRIVATE_FILE_MODE,
 } from "../../helpers/index.ts";
 import { LauncherError } from "./errors.ts";
+import { sha256Hex, shortHash } from "./hash.ts";
 import { isLive, processMark } from "./liveness.ts";
 
 export interface FileLockOptions {
@@ -117,22 +118,26 @@ const moveAside = async (path: string, stale: LockSnapshot) => {
   await rm(moved, { force: true }).catch(() => rmdir(moved).catch(() => undefined));
 };
 
-const clearDeadGuard = async (guard: string) => {
-  const snapshot = await snapshotOf(guard);
+const MOST_NESTED_TAKEOVERS = 3;
 
-  if (snapshot !== undefined && !(await isHeld(snapshot))) {
-    await moveAside(guard, snapshot);
-  }
-};
+const guardOf = (path: string, mark: string) => `${path}.takeover.${shortHash(sha256Hex(mark))}`;
 
-const takeOver = async (path: string, stale: LockSnapshot, retried = false): Promise<boolean> => {
-  const guard = `${path}.takeover`;
+const GUARD_TAIL = /^(?:\.takeover\.[0-9a-f]+)+$/;
+
+const takeOver = async (path: string, stale: LockSnapshot, depth = 0, retried = false): Promise<boolean> => {
+  const guard = guardOf(path, stale.mark);
   const mark = await createPidLock(guard);
 
   if (mark === undefined) {
-    await clearDeadGuard(guard);
+    const holder = await snapshotOf(guard);
 
-    return retried ? false : takeOver(path, stale, true);
+    const dead = holder !== undefined && depth < MOST_NESTED_TAKEOVERS && !(await isHeld(holder));
+
+    if (dead) {
+      await takeOver(guard, holder, depth + 1);
+    }
+
+    return retried ? false : takeOver(path, stale, depth, true);
   }
 
   try {
@@ -222,10 +227,28 @@ const createPidLock = async (path: string): Promise<string | undefined> => {
   }
 };
 
+const leftoverGuardsOf = async (path: string, mark: string) => {
+  const lock = basename(path);
+  const own = basename(guardOf(path, mark));
+  const names = await readdir(dirname(path)).catch(() => []);
+
+  return names
+    .filter(
+      (name) => name.startsWith(lock) && GUARD_TAIL.test(name.slice(lock.length)) && !name.startsWith(own),
+    )
+    .map((name) => join(dirname(path), name));
+};
+
 const release = async (path: string, mark: string) => {
-  if ((await snapshotOf(path))?.mark === mark) {
-    await rm(path, { force: true });
+  if ((await snapshotOf(path))?.mark !== mark) {
+    return;
   }
+
+  const leftovers = await leftoverGuardsOf(path, mark);
+
+  await Promise.all(leftovers.map((guard) => rm(guard, { force: true }).catch(() => undefined)));
+
+  await rm(path, { force: true });
 };
 
 export const withFileLock = async <T>(
