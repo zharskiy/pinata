@@ -61,7 +61,7 @@ export const createEngine = (options: EngineOptions): Engine => {
   const { socket, hints } = options;
   const timeouts = options.timeouts ?? ENGINE_TIMEOUTS;
   const client = createEngineClient(socket, timeouts, hints);
-  const images = createImageOperations(client, options.runner);
+  const images = createImageOperations(client);
   const install = installIdOf(options.stateDir);
   const owned = ownedLabels(install);
   const volumes = createVolumeOperations(client, install);

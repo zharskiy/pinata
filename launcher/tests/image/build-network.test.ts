@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BuildOptions } from "../../engine/index.ts";
 import { ensureSandboxImage } from "../../image/index.ts";
-import { LauncherError } from "../../shared/index.ts";
+import { LauncherError, type TarContents } from "../../shared/index.ts";
 import { createFakeBackend } from "../support/fake-backend.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
 import { tempDir as sharedTempDir } from "../support/temp-dir.ts";
@@ -15,10 +15,10 @@ const recordingBackend = () => {
   const buildArgs: Array<Record<string, string> | undefined> = [];
   const backend = {
     ...fake.backend,
-    buildImage: async (contextDir: string, tag: string, options?: BuildOptions) => {
+    buildImage: async (context: TarContents, tag: string, options?: BuildOptions) => {
       buildArgs.push(options?.args);
 
-      return fake.backend.buildImage(contextDir, tag, options);
+      return fake.backend.buildImage(context, tag, options);
     },
   };
 

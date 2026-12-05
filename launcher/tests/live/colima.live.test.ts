@@ -12,7 +12,7 @@ import {
 } from "../../container/index.ts";
 import { execCapture, installIdOf, LABELS } from "../../engine/index.ts";
 import { ensureSandboxImage } from "../../image/index.ts";
-import { createProcessRunner, launcherRoot } from "../../shared/index.ts";
+import { createProcessRunner, launcherRoot, type TarContents } from "../../shared/index.ts";
 import { runBackendConformance } from "../engine/conformance.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
 import { listNetworks, removeNetwork } from "./harness/engine.ts";
@@ -62,17 +62,11 @@ const removeIfMade = async (dir: string) => {
 const newLaunch = () => randomBytes(8).toString("hex");
 
 const buildFrom = async (
-  build: (contextDir: string, tag: string) => Promise<unknown>,
+  build: (context: TarContents, tag: string) => Promise<unknown>,
   tag: string,
   dockerfile: string,
 ) => {
-  const context = await mkdtemp(join(tmpdir(), "pinata-live-"));
-
-  await writeFile(join(context, "Dockerfile"), dockerfile);
-
-  await build(context, tag);
-
-  await rm(context, { recursive: true, force: true });
+  await build({ files: { Dockerfile: dockerfile } }, tag);
 };
 
 runBackendConformance(

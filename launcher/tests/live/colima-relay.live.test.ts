@@ -1,7 +1,6 @@
 import { existsSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:net";
-import { homedir, tmpdir } from "node:os";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -22,13 +21,7 @@ const socketPath = [join(homedir(), ".colima", "pinata", "docker.sock")].find((p
 const enabled = process.env.PINATA_LIVE === "1" && socketPath !== undefined;
 
 const buildImage = async (backend: Backend, tag: string, dockerfile: string) => {
-  const context = await mkdtemp(join(tmpdir(), "pinata-relay-live-"));
-
-  await writeFile(join(context, "Dockerfile"), dockerfile);
-
-  await backend.buildImage(context, tag);
-
-  await rm(context, { recursive: true, force: true });
+  await backend.buildImage({ files: { Dockerfile: dockerfile } }, tag);
 };
 
 const listen = () =>

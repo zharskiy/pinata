@@ -137,7 +137,6 @@ The Dockerfile is ordered for the engine's layer cache, from what changes least 
 - Pinata's CA comes after the pi install, because a new install draws a new CA and pi need not be downloaded again for it.
 - `trust-jdk.sh` is copied before the user's `image.dockerfile` lines, so they can call it.
 - A parent proxy with credentials is never passed to the build, since build arguments would bake them into the image; a build still succeeds while the steps it reaches are cached, since those need no network. A loopback parent proxy host is rewritten to `host.lima.internal`.
-- The build context is archived with `--no-xattrs`: macOS can tag new files with `com.apple.provenance`, bsdtar archives attributes by default, and the engine rejects them when unpacking.
 - `image.json` is written only after a build or reuse succeeds, so a failed build keeps the last image current.
 
 ### Agent files sync
@@ -222,7 +221,6 @@ With `sessions.host` on, the container binds the repository's host session folde
 | `<state>/ca/` (`ca-cert.pem`, `ca-key.pem`, `ca.lock`, `extra.pem`, temporary `new-*`, `work-*`, swept after an hour) | first launch; leaves stay in memory |
 | `<state>/locks/*.lock` (launches, ground, vm, build, render, agent, sync, `prepare-<h>`, `seed-<hash>`, `mcp-login-*`) and `<lock>.takeover.<h>` | while held |
 | `<state>/mcp-login-<random>/` | empty cwd of a host job; removed after use, else by the sweep after a day |
-| `<state>/build/build-<random>/` and its `.tar` | each image build; removed after, leftovers by the sweep and restart |
 | `<state>/replaced-pi-link` | install, when it replaces pi's managed link; read by uninstall |
 | `<agent dir>/sessions/` (0700) | a launch or `pinata init`, when missing |
 | `<agent dir>/sessions/<slug>/` | host sessions: creation, a share probe (swept after an hour), the sweep's `.rejected-<random>` renames and its deletion of links and special files, removal of a launch's `.pi-prune/sandbox/` markers |

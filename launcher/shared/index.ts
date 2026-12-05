@@ -87,6 +87,8 @@ export {
   rotatedLogOf,
   stateLayout,
 } from "./state-layout.ts";
+export type { TarContents } from "./tar.ts";
+export { entryBlocks, numericField, paddingOf, TAR_BLOCK, tarOf } from "./tar.ts";
 export { isControlChar, lastLine, printable } from "./terminal-text.ts";
 export type { ToolConfigFormat, UrlPart } from "./tool-config.ts";
 export {
