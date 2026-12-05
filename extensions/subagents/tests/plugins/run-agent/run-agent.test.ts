@@ -396,7 +396,7 @@ describe("run_agent batches", () => {
     expect(child.spec.tools).toEqual(["read", "grep", "find", "ls"]);
     expect(child.spec.promptAppend[1]).toContain("# Agent: scout");
     expect(child.task).toBe(
-      `Task from main (agent id ${record.id}):\nAgent folder: ${record.dir}\nfind auth\n\nInput files:\n- src/a.ts`,
+      `Task from main (agent id ${record.id}):\nAgent folder: ${record.dir}\nfind auth\n\nReply with your result; never call \`handoff\` unless the harness asks.\n\nInput files:\n- src/a.ts`,
     );
     expect(JSON.parse(readFileSync(join(record.dir, "manifest.json"), "utf8"))).toMatchObject({
       id: record.id,

@@ -12,7 +12,7 @@ export const composeTask = (record: AgentRecord, item: TaskInput, undelivered: s
     lines.push("Original task:");
   }
 
-  lines.push(item.task);
+  lines.push(item.task, "", "Reply with your result; never call `handoff` unless the harness asks.");
 
   if (files.length > 0) {
     lines.push("", "Input files:");
