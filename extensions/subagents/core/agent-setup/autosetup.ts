@@ -1,8 +1,8 @@
 import { readdirSync } from "node:fs";
 import { basename } from "node:path";
 import { errorMessage } from "../../../../helpers/index.ts";
-import type { SkillInfo } from "../../../../platform/pi-adapter/index.ts";
-import { parseFrontmatter, readText } from "../../../../platform/shared/index.ts";
+import { parseFrontmatter, type SkillInfo } from "../../../../platform/pi-adapter/index.ts";
+import { readText } from "../../../../platform/shared/index.ts";
 import { cutChars } from "../components/receipt.ts";
 import { type AgentDefinition, grantOrNone } from "../model/agent-record.ts";
 import { AGENT_SCOPE_ALL, type AgentOverrides, ALL_SKILLS_TEXT } from "../model/agent-schema.ts";
@@ -36,8 +36,14 @@ type BriefInput = {
 export const hasSkillsOverride = (agents: AgentOverrides, chores: string[]) =>
   Object.entries(agents).some(([name, override]) => override.skills !== undefined && !chores.includes(name));
 
+const skillBody = (text: string) => {
+  const parsed = parseFrontmatter(text);
+
+  return "body" in parsed ? parsed.body : text;
+};
+
 const isInteractive = (text: string) => {
-  const lower = text.toLowerCase();
+  const lower = skillBody(text).toLowerCase();
 
   return INTERACTIVE_TERMS.some((term) => lower.includes(term.toLowerCase()));
 };
@@ -46,7 +52,7 @@ export const candidateSkills = (catalog: SkillInfo[]) => {
   const classified = catalog.map((skill) => {
     const text = readText(skill.path);
 
-    return { skill, interactive: text !== undefined && isInteractive(parseFrontmatter(text).body) };
+    return { skill, interactive: text !== undefined && isInteractive(text) };
   });
 
   return {

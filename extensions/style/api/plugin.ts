@@ -7,9 +7,10 @@ import { createStyleSection } from "../core/style.ts";
 import { loadStyles, type Style } from "../core/styles.ts";
 import { pickStyle } from "../ui/pick.ts";
 
-export const createStyle = (host: Host, styles: ReadonlyMap<string, Style>) => {
+export const createStyle = (host: Host, styles: ReadonlyMap<string, Style>, loadErrors: string[] = []) => {
   const { names, fallback, current, apply } = createStyleSection(host, styles);
   let projectStyle: string | undefined;
+  let unreported = loadErrors;
 
   const report = reportSettingsErrors(host, NAMESPACE);
 
@@ -18,6 +19,13 @@ export const createStyle = (host: Host, styles: ReadonlyMap<string, Style>) => {
 
     projectStyle = stored.project;
     report(stored.errors);
+
+    unreported.forEach((error) => {
+      host.ui.notify(`${NAMESPACE}: ${error}`, "warning");
+    });
+
+    unreported = [];
+
     apply(projectStyle ?? stored.user ?? fallback);
   });
 
@@ -85,6 +93,8 @@ export const createStyle = (host: Host, styles: ReadonlyMap<string, Style>) => {
 export const stylePlugin: Plugin<never, never, undefined> = {
   id: "style",
   enable({ host, paths }) {
-    createStyle(host, loadStyles(join(paths.root, "prompts")));
+    const { styles, errors } = loadStyles(join(paths.root, "prompts"));
+
+    createStyle(host, styles, errors);
   },
 };

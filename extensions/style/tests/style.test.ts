@@ -24,6 +24,7 @@ type Files = {
   mode?: "tui" | "print";
   blocked?: boolean;
   styles?: ReadonlyMap<string, Style>;
+  loadErrors?: string[];
 };
 
 const setup = ({
@@ -33,6 +34,7 @@ const setup = ({
   mode = "tui",
   blocked = false,
   styles = STYLES,
+  loadErrors = [],
 }: Files = {}) => {
   const root = temp();
   const agentDir = blocked ? join(root, "blocked", "agent") : join(root, "agent");
@@ -56,7 +58,7 @@ const setup = ({
 
   const host = createFakeHost({ agentDir, cwd, projectTrusted, mode });
 
-  createStyle(host, styles);
+  createStyle(host, styles, loadErrors);
   host.start();
 
   return { host, userFile: join(agentDir, SETTINGS_FILE) };
@@ -73,10 +75,35 @@ describe("style files", () => {
     writeFileSync(join(dir, "normal.md"), "Ignored.\n");
     writeFileSync(join(dir, "notes.txt"), "Ignored.\n");
 
-    expect(Array.from(loadStyles(dir))).toEqual([
+    expect(Array.from(loadStyles(dir).styles)).toEqual([
       ["plain", { prompt: "Be plain.", description: undefined }],
       ["terse", { prompt: "Be terse.", description: "few words" }],
     ]);
+    expect(loadStyles(dir).errors).toEqual([]);
+  });
+
+  it("skips a style with invalid YAML, names it in an error and loads the rest", () => {
+    const dir = temp();
+
+    writeFileSync(join(dir, "broken.md"), "---\ndescription: Use when: x\n---\n\nBroken.\n");
+    writeFileSync(join(dir, "terse.md"), '---\ndescription: "Use when: short"\n---\n\nBe terse.\n');
+
+    const { styles, errors } = loadStyles(dir);
+
+    expect(Array.from(styles)).toEqual([["terse", { prompt: "Be terse.", description: "Use when: short" }]]);
+    expect(errors).toEqual([
+      expect.stringMatching(
+        new RegExp(`^style ${join(dir, "broken.md")} not loaded: frontmatter is not valid YAML: .+`),
+      ),
+    ]);
+  });
+
+  it("ignores a description that is not text", () => {
+    expect(parseStyle("---\ndescription: 12\n---\nBody")).toEqual({ prompt: "Body", description: undefined });
+    expect(parseStyle("---\ndescription:\n  a: b\n---\nBody")).toEqual({
+      prompt: "Body",
+      description: undefined,
+    });
   });
 
   it("strips the front matter from the prompt and trims the description", () => {
@@ -106,6 +133,17 @@ describe("style", () => {
   it("applies concise without a settings file", () => {
     const { host } = setup();
 
+    expect(host.promptSections.get(SECTION)).toBe(TERSE);
+  });
+
+  it("warns once about a style file that did not load and still applies the others", () => {
+    const { host } = setup({ loadErrors: ["style /p/broken.md not loaded: bad"] });
+
+    host.start();
+
+    expect(host.notices).toEqual([
+      { message: "pi-style: style /p/broken.md not loaded: bad", level: "warning" },
+    ]);
     expect(host.promptSections.get(SECTION)).toBe(TERSE);
   });
 

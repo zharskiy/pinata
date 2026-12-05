@@ -50,7 +50,7 @@ Letter keys (`x`, `shift+x`, `r`, `c`) also work in Russian, Ukrainian and Belar
 
 ### Define your own agents
 
-Agent files are Markdown with frontmatter, loaded from the shipped agents, then `~/.pi/agent/agents/`, then `.pi/agents/` of a trusted project. A later file replaces an earlier one of the same `name`. An agent whose `subagents` names an agent that is not loaded does not load.
+Agent files are Markdown with YAML frontmatter; quote a value that contains `: ` or ` #`. They load from the shipped agents, then `~/.pi/agent/agents/`, then `.pi/agents/` of a trusted project. A later file replaces an earlier one of the same `name`. An agent whose `subagents` names an agent that is not loaded does not load.
 
 | Field | Default | Meaning |
 |---|---|---|

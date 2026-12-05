@@ -4,7 +4,7 @@ The user ran {{command}} and wants a new agent that the main session can start w
 2. Write one file with your write tool. {{file}} Do not overwrite an existing file; if the name is taken, agree on another with the user.
 3. Start from the skeleton below that fits: the lead skeleton for an agent that changes files, the chore skeleton for one that only reads and reports. Keep every frontmatter field and its value unless a bullet here says otherwise, and replace every <...> placeholder.
    - name: letters, digits, `_` and `-`; not one of the names taken below.
-   - description: one line, "Use for … Not for … Returns …". The main session picks agents by this line, so state when to use it and how it differs from the agents that exist.
+   - description: one line inside the double quotes, "Use for … Not for … Returns …". The main session picks agents by this line, so state when to use it and how it differs from the agents that exist.
    - model: keep inherit unless the user names a model; then write it exactly as the user wrote it.
    - skills: names from the skill list below that fit the job, or [].
    - body: the agent's instructions, addressed as "You": its one job, how to start, what to leave alone, when to stop, and its own result sections under Sections:.
