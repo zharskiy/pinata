@@ -1,159 +1,128 @@
-# Simplification: overengineered parts and kept duplicates
+# Simplification: what is decided
 
-Status: researched, nothing decided. Each item is the owner's decision and is looked at only after the duplication clean-up is done.
+Status: decided on 2026-12-05, nothing scheduled. Each item under "Do" ships alone with docs and `npm run check` green.
 
-Source: a read-only review of the whole repo at commit `384844df` (2026-12-03). Line counts are the reviewers' estimates, not measurements. A few cited sites per area were checked against the code; the rest are claims to verify before acting. Duplication and bug findings from the same review are handled first, in code; only the duplicates that clean-up kept are listed here.
+Source: a read-only review of the whole repo at commit `384844df`, then a check of every claim against the code at `db2080f2`. Line counts are measured source lines without tests unless marked as an estimate. The review's first figures were mostly too high; the ones here are the checked ones.
 
-## What is not overengineered
+## Root causes, and the answer to each
 
-The review compared the launcher with Docker Sandboxes (`sbx`), which has the same shape: a VM, a proxy on the host that every connection goes through, credentials injected there, placeholders inside. These parts match the standard or have no standard replacement, and stay:
+Three choices generate most of the launcher's size (35.4k source lines).
 
-- The proxy core: policy, the SNI-equals-CONNECT check, the private-range check at connect time, the token preamble through the relay, placeholder swaps only in headers.
-- The hand-written ClientHello parser (`launcher/proxy/sni.ts`): a tunnel has to read SNI without terminating TLS.
-- The CA through `openssl ca` (`launcher/proxy/tls-ca.ts`): Node cannot mint certificates.
-- The no-follow tar writer (`launcher/container/archive.ts`): no standard tar refuses a link in every path component.
-- The raw Docker Engine client (`launcher/engine/`): the clipboard bridge needs the raw exec stream, and Colima does not guarantee a docker CLI.
-- The internal network with the relay, the local image build, the VM share safety rules, the file-cache watch.
-- The pi adapter (`platform/pi-adapter/`): about 6.3k source lines, about 86% real logic. A thin re-export adapter would save about 10% and undo "a pi upgrade touches one folder".
-- `common/session-prune` safety checks, the session-limits state machine, `common/mcp-migrate`.
+1. Pinata takes the name `pi` and mirrors the host's pi state into the sandbox: command interception, the shim and PATH edits, one image per host pi version, rendering, sync, write-back, the host sessions mount, MCP import. About 6.8k lines, 19% of the launcher. Kept: typing `pi` stays sandboxed with the Mac's packages, version and login, and no real token enters the container. A sandbox that owns its state would put tokens in the volume.
+2. One VM, agent volume, proxy, network and relay serve every launch, with no supervisor process: 13 lock kinds, the launch registry, refcounted teardown, the sweep. About 1.3k lines. Kept without a supervisor; see "Keep".
+3. Hand-written parsers, a validator, a terminal UI and lock code where a library would do. There is no no-dependency rule: the launcher already depends on `smol-toml` through `common/mcp-migrate`. A dependency in `launcher/cli/` would share a process with credentials, because the CLI process reads `auth.json` and the env secrets and hands them to the proxy; only `launcher/proxy/` is a process of its own. Each choice that would have added a dependency (a prompt library, a schema library) was declined.
 
-## Root causes
+## Do
 
-Three choices generate most of the launcher's size. The items below are their consequences.
+### 1. Remove the per-tool credential derivers
 
-1. Pinata takes the name `pi` and mirrors the host's pi state into the sandbox: command interception, the shim and PATH edits, one image per host pi version, rendering, sync, write-back, the host sessions mount, MCP import. About 6-7k lines. Docker Sandboxes and Dev Containers let the sandbox own the agent's state.
-2. One VM, agent volume, proxy, network and relay serve every launch, with no supervisor process: the launch registry, about ten lock kinds with nesting rules, refcounted teardown, the sweep. About 2k lines and most of the invariants list.
-3. No runtime dependencies in the launcher, together with "works as on your Mac with zero config": hand-written parsers (YAML, INI, npmrc, Maven XML), a validator, a terminal UI, lock code. About 4-5k lines. What it buys is real: the host side holds every credential in memory.
+- Today: each launch reads `~/.npmrc`, pip.conf, `~/.m2/settings.xml` and glab's config (`launcher/hostpi/tools/`), so private registries and glab work with zero config.
+- After: no deriver for glab, npm, pip or Maven. `launcher/CONFIGURATION.md` gains one recipe per tool, as the GitHub CLI already has: the egress host, the `credentials.rules` entry and the `setup` line that writes the sandbox-side config with the placeholder.
+- Stays: what pi itself needs (auth, models, MCP OAuth), the git identity, and the readers behind the `credentials.rules` file formats (`launcher/shared/tool-config.ts`, `launcher/shared/ini.ts`, the Maven server reader), which the recipes use.
+- A recipe cannot do what a deriver did: find hosts in the host file, decode base64 `_auth`, add the registry to egress by itself, refuse to run glab from a sandbox-writable folder, print a notice when something is dropped. The recipes must say so where it matters.
+- Saves about 1.0-1.1k source and 700 test lines, the accepted risk "Host config widens egress" for these tools and the glab confused-deputy entry in `launcher/THREAT-MODEL.md`. `GITLAB_TOKEN` and `GITLAB_HOST` stop being reserved names.
+- Breaking: the first `npm install` from a private registry fails with 401 until the user adds the recipe.
+- Covers the glab part of [launcher-no-bundled-tools](../launcher-no-bundled-tools/README.md); the image side of glab is planned there.
+- `launcher/CONFIGURATION.md` has a size cap in `test/docs.test.ts`; four recipes may need a file of their own.
 
-A middle path for the third: allow dependencies only in `launcher/cli/`, never in `launcher/proxy/` or `launcher/hostpi/`. The proxy runs as its own process, so they would never load where the secrets live, and the architecture test could enforce it.
+### 2. Config keys, in the same release as 1
 
-## Launcher items
+An unknown key stops the launch, so every removed key gets an entry in `examples/company/config.removed-keys.json` or a deprecated shim.
 
-Ranked by lines and concepts removed against risk.
+- `credentials.derive.enabled` and `credentials.derive.hosts` become one key: `enabled: false` already equals `hosts: []`.
+- The secret form `{file, pointer}` goes: it equals `{file, format: "json", key}`, and `format` defaults to `json`.
+- `urlPassword: true` and `urlUsername: true` become one key with the value `password` or `username`.
+- `resources.cpus` and `resources.memoryGiB` go: the VM size is the limit. Lost: capping one session when several share the VM.
+- `env.allow` defaults to empty and the terminal variables are always forwarded outside the config. Not breaking; removes the only special merge rule.
 
-### 1. The `pinata init` terminal UI
+### 3. Fix the lock takeover race
 
-- Today: `launcher/cli/prompt/` is a hand-built widget library (`rich.ts` 838 lines, plus `keys.ts`, `frame.ts`, `line-editor.ts`, `complete.ts`, `style.ts`) for one wizard. `plain.ts` (256 lines) already asks every question. The setup code branches on rich or plain at about 45 sites in `launcher/cli/setup/`.
-- Standard: plain `readline/promises` prompts, or `@clack/prompts`.
-- Saves: 1.3-2k lines and the 45 branches.
-- Tradeoff: no arrow-key lists or inline completion on first run, or one runtime dependency (its dependency tree was not checked).
-- Confidence: high on the facts, medium on the remedy.
+- The race is real: in `launcher/shared/file-lock.ts` a takeover renames a dead holder's guard aside. If a process died while holding a guard, two others that both saw it can each move aside a guard a third has just created, and two holders coexist. It needs a crash inside a takeover and three launches contending within milliseconds.
+- Worst damage: two seeds writing one agent volume; a teardown under a live launch; `colima delete` during a VM start.
+- Fix: a takeover never renames a path that may be live. Name the guard after the stale file's mark, so every rename targets a name only one takeover can hold. About 30 lines and a concurrency test; nothing removed.
 
-### 2. The config shape written three times
+### 4. Doctor: typed check ids
 
-- Today: `CONFIG_SPEC` in `launcher/config/validate.ts` (880 lines) interpreted by `launcher/config/shape.ts`; hand-written types in `launcher/config/types.ts`; a hand-written 1,200-line `launcher/schema/sandbox-config.schema.json` for editors; and `launcher/tests/config/schema.test.ts` (622 lines), which exists to keep them in step. A second small schema language (`ValueSpec` in `launcher/config/write-back-table.ts`) runs beside the first.
-- Standard: one schema as the source, with JSON Schema generated from it (zod 4 has `z.toJSONSchema`).
-- Without a dependency: generate the JSON file from `CONFIG_SPEC` at build time (a generator of about 150 lines) and compile `ValueSpec` into the same spec type.
-- Saves: about 1.5k lines. Cross-field checks stay as code either way.
-- Tradeoff: a build step, or one dependency.
-- Confidence: high.
+Check names are free strings matched across three files, so a misspelled name silently ungroups a check. One typed id with its layout and group attached; paths shortened where messages are built. About 60 lines. Every check and hint stays.
 
-### 3. Per-tool credential derivers
+### 5. The prompt kit gets a front door
 
-- Today: `launcher/hostpi/tools/` derives credentials for glab, npm, pip and Maven from host config, with parsers in `launcher/shared/` (`maven-xml.ts`, `ini.ts`, `npmrc.ts`, `tool-config.ts`). About 1.3k lines and 800 test lines, open-ended: one deriver per tool.
-- Standard: declared per-service credentials. The generic mechanism already exists (`credentials.rules`), and the GitHub CLI is already a recipe in `launcher/CONFIGURATION.md`.
-- Keep: what pi itself needs (auth, models, MCP OAuth).
-- Tradeoff: glab, npm and Maven users add a recipe instead of getting zero config. Removes the accepted risk that host config widens egress.
-- Overlaps with [launcher-no-bundled-tools](../launcher-no-bundled-tools/README.md), which already plans the glab part.
-- Confidence: medium.
+`launcher/cli/prompt/` stays where it is and stays hand-built. It is already a leaf: it imports one launcher file (`launcher/shared/terminal-text.ts`) and knows one product word (`PINATA_PLAIN`). It is not for `common/`: extensions cannot use it, since inside pi the terminal belongs to pi. It is not for `launcher/shared/`: only the CLI prompts.
 
-### 4. Two-way settings sync
+- One `index.ts` is the only entry; 20 files reach into single files today.
+- `launcher/cli/commands/init.ts` reads `PINATA_PLAIN` and passes a flag.
+- The architecture test forbids the kit from importing any launcher block except `launcher/shared/`.
+- A multi-select widget is added for item 6.
 
-- Today: the host `settings.json` replaces the volume copy at every launch, so keeping changes made inside needs a three-way merge with a baseline (`launcher/provision/write-back.ts`, 250 lines) and a security allowlist (`launcher/config/write-back-table.ts`).
-- Standard: one-way. Dev Containers dotfiles and Docker Sandboxes files both flow in only.
-- Shape: split keys by owner. The host owns packages, auth and host-only keys, which flow in. The sandbox owns preferences, which live in the volume and are never overwritten.
-- Saves: about 650 lines, an architecture-test rule and the accepted risk "write-back ceiling is a deny list".
-- Tradeoff: a preference changed in the sandbox does not reach a `pi --no-sandbox` session.
-- Confidence: medium.
+### 6. `pinata install` asks which MCP sources to import
 
-### 5. Locks and liveness
+- Today: install imports from every source it finds unless `--no-mcp-import` is passed.
+- After: one checklist of the sources found on the Mac, in the order Claude Code, Cursor, Codex, then "nothing". Ticking none imports nothing.
+- `pinata update` never asks and never imports. It does not today; a test must pin it.
+- Open: what `--yes` and a non-terminal install do (import everything found, as today, or nothing).
 
-- Today: `launcher/shared/file-lock.ts`, `liveness.ts` and `process-start.ts` judge a holder by pid, boot time and `ps -o lstart=`, because Node has no `flock`. With the registry and the sweep this is about 1.8k lines, and it leaves the accepted gap "pid reused in the same second counts as live".
-- Alternative without a dependency: each lock or launch holds a listening Unix socket; a refused connect means the holder is dead. Watch the 104-byte socket path limit on macOS.
-- Larger version: the proxy daemon becomes the supervisor. Launches connect to it and it tears down shared resources when the last one disconnects. Removes the ground lock, part of the registry and the refcounting in the sweep.
-- Saves: 400-800 lines.
-- Tradeoff: invasive. 33 lock call sites and the lock-order invariants in `launcher/ARCHITECTURE.md`.
-- Known race, found in review: in `launcher/shared/file-lock.ts` the takeover of a dead holder's guard renames that guard aside (`moveAside`). Two processes that both saw the dead guard can each move aside a guard that a third process has just created, so after several unlucky interleavings two holders can coexist. It predates the duplication clean-up; the fix is a takeover that never renames a path that may be live, and it belongs with this redesign.
-- Confidence: medium.
+### 7. Subagents: drop the one-line setup
 
-### 6. Doctor
+`/agents setup planner model=… thinking=… skills=…` goes; the form and the autosetup proposal stay. About 140 source and 72 test lines. Lost: setting an agent up without the TUI.
 
-- Today: about 2.4k lines across `launcher/cli/commands/doctor*.ts` and `tls-probe.ts`. Most probes call the launch functions, which is right. The report layer is keyed by check-name strings matched across three files, so a misspelled name silently ungroups a check, and it rewrites text after rendering.
-- Shape: a typed check id with layout and grouping attached; paths shortened where messages are built.
-- Saves: about 60 lines for the cleanup; up to about 1k if the checks themselves are cut back to `brew doctor` depth, at the cost of less specific fix hints.
-- Confidence: medium.
+### 8. Merge four kept duplicates
 
-### 7. Smaller launcher items
+- Counts: thousands are grouped in every count ("1,500 lines"), as /prune does today. `groupedCount` in `extensions/prune/ui/prune-report.ts` and `counted` in `helpers/count.ts` become one; the coloured form in `extensions/transcript/ui/tool-look.ts` stays.
+- VM certificates: `launcher/vm/vm-trust.ts` installs every block pinata writes to the bundle, using `pemCertificates` from `launcher/shared/pem.ts`. A company CA file with a stray character is trusted by the proxy and the image today and silently skipped by the VM. Price: the marker hash changes, so such a VM reinstalls its certificates and restarts once.
+- Package sources: the strict grammar of `classifySource` in `launcher/cli/intercept.ts` rules everywhere, so a source it rejects (a git URL with a query, an odd npm spec) is neither pinned nor installed as remote by `launcher/provision/package-source.ts`.
+- Clipboard: `launcher/container/clipboard.ts` uses `isControlChar` from `launcher/shared/terminal-text.ts`, so a path with a bidi control is refused. Price: ctrl-V on an image whose name holds a right-to-left mark sends a bare ctrl-V.
 
-- Image build context: built in memory, written to a temp folder, archived by the system `tar`, streamed, deleted (`launcher/image/context.ts`, `launcher/engine/images.ts`). The tar header writer in `launcher/container/archive.ts` can produce it in memory. Saves about 40 lines, the temp files, the `tar` binary and a documented xattr workaround. High confidence.
-- `withSandbox` in `launcher/cli/core/launch.ts` takes four booleans that always change together and a 17-field bag; there are two callers. One `mode: "launch" | "probe"`. About 50 lines; it sits on the lock path.
-- Parent-proxy CONNECT client written by hand (`launcher/proxy/parent.ts`); `http.request` with method CONNECT does it. About 60 lines; head limits and error mapping differ.
-- Three caches over certificates and TLS contexts in the proxy; one in `tls-ca.ts` returning the `SecureContext`. About 35 lines.
-- Volume seeding (`launcher/container/archive.ts`, `seed.ts`, about 660 lines): `setup` commands could fill a volume instead. Low confidence; users lose "copy a host folder into a volume".
-- Host MCP routes and sign-in in the proxy (about 500 lines): off by default and the largest accepted risk in the threat model. Dropping them is a product decision.
-- MCP import in `launcher/cli/pinata/` (about 300 lines): unrelated to sandboxing.
+### 9. Launcher internals
 
-## Extension items
+Nothing a user sees. About 130 lines.
 
-### Subagents
+- `withSandbox` in `launcher/cli/core/launch.ts` takes one `mode: "launch" | "probe"` instead of four booleans that come in two combinations. It sits on the lock path.
+- One cache in `launcher/proxy/tls-ca.ts` returning the `SecureContext`, instead of three. The denial page uses an ephemeral leaf; keep that apart.
+- The image build context is produced in memory by the tar header writer in `launcher/container/archive.ts`, without the temp folder, the system `tar` and the xattr workaround. The header functions need exporting, and about ten test files fake the current `buildImage` signature.
 
-About 10.2k source lines; a spawn-and-return subagent tool is 300-500. Background batches, nesting, worktrees, skills narrowing, manifests and the views justify about 5-6k. The rest comes from these, all but the last in the README contract:
+### 10. pi's frontmatter parser
 
-1. Handoff chains instead of pi's own compaction of child sessions. About 700 source lines, 1.1k test lines, and three hacks of its own (reply-as-handoff fallback, an extra grace turn, holding results while a handoff is pending). Dropping it breaks "a successor continues".
-2. Stop grace period (`stopGraceSeconds`). About 120 source lines and 264 test lines. Simpler: stop aborts and keeps the partial output.
-3. Three setup entry paths for three override fields: the form, the one-line `key=value` parser, the autosetup proposal tool. Keep the form; 115-370 lines.
-4. The request payload viewer, with a hook that records the first provider request of every child session. About 160 lines.
-5. The `agent_status` tool, which builds a fake agent record to reuse a renderer and whose own description says not to poll it. 70-295 lines. Not in the README.
-6. The frontmatter field registry and load-time cycle detection, although the depth cap already bounds nesting. About 120 lines.
+`platform/shared/text/front-matter.ts` goes; agent and style files are parsed by pi's `parseFrontmatter`, re-exported through `platform/pi-adapter/index.ts`. About 100 source and 50 test lines.
 
-### Platform
+- pi's parser throws on invalid YAML. The agent loader, autosetup and the style loader must turn the throw into a load error; the style loader runs at startup, where an uncaught throw breaks every style.
+- Visible: a file with `description: Use when: x` (an unquoted colon and space) stops loading until quoted; a trailing `# comment` is no longer part of the value; `null` is null, not a string. The shipped agent files load either way.
 
-- `platform/shared/text/front-matter.ts` (119 lines) parses a YAML subset; pi exports `parseFrontmatter` backed by a real YAML parser. Odd agent files may parse differently.
-- `platform/pi-adapter/child/model-resolver.ts` (364 lines) duplicates pi's fuzzy model resolver, which pi does not export. Needs an upstream export; about 250 lines.
-- The plugin dependency graph in `platform/extension-manager/` (ordering, `requires`, services) is used only by subagents; 15 of 16 extensions pass one plugin. It could move into subagents. About 110 lines moved, not removed.
-- The adapter reaches into pi internals in several places (private editor fields, a widget mounted only to get the TUI reference, pi's prompt text copied word for word). Each needs a public hook upstream.
+### 11. dependency-cruiser for the import graph
 
-### Other extensions
+It replaces the import parser and the graph tests in `test/architecture.test.ts`. About 300-400 lines for one dev dependency.
 
-- `extensions/transcript/core/word-spans.ts`: a 117-line hand-rolled word diff. jsdiff is already installed through pi; it would become a direct dependency.
-- `extensions/mcp-import`: an args flow and an interactive flow for one job. 80-120 lines; the args flow works outside the TUI.
+- Biome stays: its import overrides give editor feedback, and the grit rules in `test/lint/` are not import rules. Never loosen `biome.json` for this.
+- The sentence in `AGENTS.md` naming what enforces the layers changes with it.
 
-## Test items
+## Keep
 
-- Two Docker fakes: `launcher/tests/support/fake-engine.ts` (1,024 lines, an HTTP server on a socket) and `fake-backend.ts` (735 lines, in memory, used by 54 files), with a conformance suite to keep them in step. One fake would save about 800 lines; 116 assertions read the in-memory fake's records.
-- `test/architecture.test.ts` (1,120 lines) has its own import parser and regenerates a 51-override block in `biome.json`, then asserts the file equals it. dependency-cruiser as the single source would save about 500 lines for one dev dependency.
-- Time is injected through three seams in launcher source (`Timers`, `Ticker`, `now` at about 25 sites) for four home-made clocks, while the launcher tests use vitest's fake timers once. Fake timers mix badly with the real sockets and child processes these tests use.
+Looked at and kept, with the reason.
+
+- Settings write-back, with `writeBack.add`: a model, theme or thinking level picked inside reaches `pi --no-sandbox`. One-way sync saves only 300-400 lines, because a per-key owner list is the same table in another shape.
+- The lock design. A socket per lock does not fit: lock paths are about 122 bytes, over the 104-byte limit on macOS, and unlink-then-bind repeats the takeover race. A supervising proxy saves 300-450 lines, loses every launch's count when it crashes, and gives the process that holds credentials control of Docker and the VM.
+- The rich `pinata init` wizard, with plain mode beside it.
+- The config shape in three places (`launcher/config/validate.ts`, `launcher/config/types.ts`, `launcher/schema/sandbox-config.schema.json`). A generator saves 300-800 lines, not 1.5k: 82 descriptions and 72 patterns would first move into the spec, and the spec cannot express the schema's `not` and `if/then` rules.
+- Every doctor check, including the probes inside the sandbox: they are what shows the security claims hold.
+- `egress.hostMcp`, opt-in. MCP OAuth sign-in is a different feature, always on, and was never a candidate.
+- Volume seeding (`source` in `mounts.volumes`): the only way to get a writable copy of a Mac folder into a volume.
+- `vm.releaseFileCache`, `resources.openFiles`, `resources.shmMiB`.
+- Subagents handoff chains (compaction is switched off for agents on purpose, and the main session shares the handoff code), the stop grace period, autosetup, `agent_status`, the request viewer. The hook that records an agent's first request must stay in any case: the live grants test reads it to prove nothing leaks into a bare agent.
+- The `/mcp-import` picker.
 
 ## Duplicates kept on purpose
 
-Copies that look alike but were left apart. The rule is one way to do each thing, so each has a reason and a price here. Verdicts: keep (different things) or merge with a decision (the owner's).
+1. TCP forwarder: `RELAY_SCRIPT` in `launcher/engine/relay-script.ts` and `launcher/image/forwarder.mjs`. They share only the two-way socket pipe. The relay also filters clients by subnet and writes the token preamble, and its text is in the relay's input hash. Shared code would come from the image, so the one relay all launches use would be replaced with each image, cutting running sandboxes' egress.
+2. Hash length: `shortHash` in `launcher/shared/hash.ts` cuts to 12 characters; `launcher/container/names.ts` and the seed and MCP sign-in lock names in `launcher/shared/state-layout.ts` pass 8. The `pinata-shared-*` volume names are a persisted format holding user data, so a new length needs a migration; the lock names stay so that two pinata versions running side by side still exclude each other.
 
-1. Package-source grammar: `classifySource` in `launcher/cli/intercept.ts`, `isRemoteSource` in `launcher/provision/package-source.ts`, the pin readers in `launcher/provision/host-packages.ts`.
-   - Differs: the intercept refuses an odd npm spec and takes a git URL with a query or one path segment for a local path, which `isRemoteSource` counts as remote. The pin reader folds `www.` on hosted domains to name the checkout folder.
-   - Price: one parser on the host-install gate that also names the `git/<host>/<path>` pin folders in the agent volume.
-   - Merge with a decision: does the strict grammar rule everywhere, so a source it rejects is neither pinned nor counted as remote?
-2. TCP forwarder: `RELAY_SCRIPT` in `launcher/engine/relay-script.ts` and `launcher/image/forwarder.mjs`.
-   - Differs: they share only the two-way socket pipe. The relay also filters clients by subnet and writes the token preamble; it runs through `node -e` and its text is in the relay's input hash. The forwarder maps loopback ports to the services.
-   - Price: the relay would load shared code from the image, so its hash would take the image id and the one relay all launches use would be replaced with each image, cutting running sandboxes' egress. It is the token path.
-   - Keep: two programs in two containers.
-3. VM certificate reader: `PEM_BLOCK` in `launcher/vm/vm-trust.ts` and `pemCertificates` in `launcher/shared/pem.ts`.
-   - Differs: the VM pattern takes only blocks whose body is base64 and whitespace. Node 26.10 was observed to parse a block with a control character such as NUL, or a non-ASCII character such as `é`, at the start of a base64 line; pinata writes such a block to `extra.pem` and only `pemCertificates` reads it back.
-   - Price: the VM would install that block, untested in the VM, and its marker hash would change, so such a VM reinstalls its certificates and restarts its engine once.
-   - Merge with a decision: should the VM install every block pinata writes to the bundle?
-4. Hash length: `shortHash` in `launcher/shared/hash.ts` cuts to 12 characters unless given a length; `configVolumeName` in `launcher/container/names.ts` and the seed and MCP sign-in lock names in `launcher/shared/state-layout.ts` pass `KEPT_NAME_HASH`, 8.
-   - Price: `pinata-shared-*` volumes hold user data such as service databases and live until the VM is removed. A new length renames them: the next launch starts empty and the old volumes are orphaned. For the lock names, an old and a new pinata running at once stop excluding each other.
-   - Keep: the volume name is a persisted format that needs a migration; the lock names are kept so that versions running side by side still exclude each other.
-5. Control characters: `control` in `launcher/container/clipboard.ts` and `isControlChar` in `launcher/shared/terminal-text.ts`.
-   - Differs: both reject C0 and C1; `isControlChar` also rejects bidi controls. The clipboard checks a host file path before typing it into the agent's input.
-   - Price: ctrl-V on a file whose name holds a bidi mark (legal in Arabic and Hebrew names) would send a bare ctrl-V. A bidi mark forms no escape sequence; it only reorders how the path displays.
-   - Merge with a decision: should the clipboard refuse a path with a bidi control?
-6. Counts: `groupedCount` in `extensions/prune/ui/prune-report.ts` writes "1,234 sessions"; `counted` in `helpers/count.ts` and `paintedCount` in `extensions/transcript/ui/tool-look.ts` write "1234", the latter only adding colour.
-   - Price: a visible change in /prune or in every other count.
-   - Merge with a decision: group thousands in every count, or in none? `paintedCount` stays as the coloured form.
+## Not taken up
 
-## Open questions
+Found by the review, not put to a decision, left as they are.
 
-1. Does pinata keep the name `pi`? Most of root cause 1 follows from the answer.
-2. Is the no-dependency rule absolute, or does it protect only the processes that hold secrets?
-3. Which README contract features in subagents are used enough to keep?
-4. Is a supervisor process acceptable on the host?
+- `extensions/transcript/core/word-spans.ts` against jsdiff: about 80 lines for a new direct dependency and shifted highlight boundaries.
+- The hand-written CONNECT client in `launcher/proxy/parent.ts`: 40-60 lines; `http.request` changes the head limit, the timeouts and the error wording that tests pin.
+- Two Docker fakes (`launcher/tests/support/fake-engine.ts`, `launcher/tests/support/fake-backend.ts`): the saving is unverified and 46 test files read the in-memory fake's records.
+- Time injected through `Timers`, `Ticker` and `now`: fake timers mix badly with the real sockets and child processes these tests use.
+- Load-time cycle detection for subagents: about 45 lines for an early error the depth cap would otherwise turn into wasted runs.
+- The plugin dependency graph in `platform/extension-manager/`, used only by subagents: a move, not a removal.
+- Needs pi upstream: an export of pi's fuzzy model resolver (`platform/pi-adapter/child/model-resolver.ts` duplicates it and adds suggestions), and public hooks for the private editor fields, the TUI reference and the prompt text the adapter reaches into.
+- `mcpOAuth` in rules users write, and the `*.` form in `egress.deny`: small, low confidence.
