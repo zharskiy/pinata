@@ -101,7 +101,10 @@ describeLive("live grants", () => {
 
   it("gives tools: [] and skills: [] only the handoff tool, no skill and no MCP tool", async () => {
     const before = hiddenMessageTexts(live.host).length;
-    const id = await live.run("bare", "Reply with the alpha code word, or NONE if you do not know it.");
+    const id = await live.run(
+      "bare",
+      "Reply with the alpha code word, or NONE if you do not know it. Do not call any tool.",
+    );
 
     await live.waitForWakes(before + 1);
 
