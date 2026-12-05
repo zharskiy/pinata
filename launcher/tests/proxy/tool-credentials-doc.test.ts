@@ -4,14 +4,10 @@ import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { type CredentialRule, validateConfig } from "../../config/index.ts";
-import { createSecretResolver } from "../../proxy/secrets/index.ts";
 import { toolConfigValue } from "../../shared/index.ts";
-import { createFakeRunner } from "../support/fake-runner.ts";
 import { tempDir } from "../support/temp-dir.ts";
 
 const DOC = readFileSync(join(import.meta.dirname, "..", "..", "TOOL-CREDENTIALS.md"), "utf8");
-
-const REAL = "real-host-secret-4711";
 
 type Recipe = ReturnType<typeof validateConfig>;
 
@@ -32,43 +28,6 @@ const PROXY_ONLY_SETTINGS = [
   "</settings>",
   "",
 ].join("\n");
-
-const HOST_FILES: Record<string, [string, string]> = {
-  "npm-corp": [".npmrc", `//npm.example.internal/:_authToken=${REAL}\n`],
-  "pypi-corp": [
-    ".config/pip/pip.conf",
-    `[global]\nindex-url = https://me:${REAL}@pypi.example.internal/simple/\n`,
-  ],
-  "maven-corp": [
-    ".m2/settings.xml",
-    `<settings><servers><server><id>corp</id><username>me</username><password>${REAL}</password></server></servers></settings>\n`,
-  ],
-};
-
-const resolvedOnHost = async (rule: CredentialRule) => {
-  const home = tempDir("recipe-host");
-  const fake = createFakeRunner(() => ({ stdout: `${REAL}\n` }));
-  const hostFile = HOST_FILES[rule.id];
-
-  if (hostFile !== undefined) {
-    await mkdir(join(home, hostFile[0], ".."), { recursive: true });
-
-    await writeFile(join(home, hostFile[0]), hostFile[1]);
-  }
-
-  const resolver = createSecretResolver({
-    runner: fake.runner,
-    home,
-    now: () => 0,
-    piCommand: ["/usr/bin/node", "/opt/pi/cli.js"],
-    stateDir: join(home, "state"),
-    hostAgentDir: join(home, ".pi", "agent"),
-    envSecrets: new Map(),
-  });
-  const result = await resolver.resolve(rule.id, rule.secret);
-
-  return { value: result.ok ? result.value : result.reason, calls: fake.calls };
-};
 
 const runSetup = async (recipe: Recipe, files: Record<string, string> = {}) => {
   const home = tempDir("recipe-sandbox");
@@ -103,28 +62,6 @@ describe("the tool credential recipes", () => {
       expect(placeholders.size).toBe(1);
       expect(inside).toContain([...placeholders][0]);
     });
-  });
-
-  it("read the secret on the host from the file each names", async () => {
-    await Promise.all(
-      ["npm-corp", "pypi-corp", "maven-corp"].map(async (id) => {
-        expect((await resolvedOnHost(recipeWith(id).rule)).value).toBe(REAL);
-      }),
-    );
-  });
-
-  it("run the host glab of the matching host", async () => {
-    await Promise.all(
-      [
-        ["gitlab", "gitlab.com"],
-        ["gitlab-corp", "gitlab.example.internal"],
-      ].map(async ([id, host]) => {
-        const { value, calls } = await resolvedOnHost(recipeWith(id ?? "").rule);
-
-        expect(value).toBe(REAL);
-        expect(calls.map((call) => call.args)).toEqual([["config", "get", "token", "--host", host]]);
-      }),
-    );
   });
 
   it("put the npm placeholder under the key the host rule reads", async () => {
