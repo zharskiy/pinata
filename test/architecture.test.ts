@@ -70,8 +70,8 @@ const CLI_GRAPH: Record<string, string[]> = {
   core: ["prompt"],
   [CLI_SURFACE]: ["core", "prompt"],
 };
-const CLI_NODE_BLOCKS: Record<string, string[]> = { prompt: ["shared"] };
-const CLI_INDEX_ONLY = ["prompt"];
+const CLI_PROMPT = join(CLI, "prompt");
+const CLI_PROMPT_BLOCKS = ["shared"];
 const CODE_ROOTS = [...LAYERS, EXTENSIONS, TEST, LAUNCHER, COMMON, HELPERS];
 const EXTENSION_ENTRIES = [
   "index.ts",
@@ -362,16 +362,10 @@ const blockImportRule = (block: string, allowed = LAUNCHER_GRAPH[block] ?? [], n
   };
 };
 
-const cliNodeBlockRule = (node: string) =>
-  CLI_NODE_BLOCKS[node] === undefined
-    ? blockImportRule("cli")
-    : blockImportRule("cli", CLI_NODE_BLOCKS[node], `cli/${node}`);
-
-const cliIndexOnlyRules = (node: string) =>
-  CLI_INDEX_ONLY.filter((other) => other !== node).map((other) => ({
-    group: [`**/${other}/**`, `!**/${other}/index.ts`],
-    message: `cli/${other}/ is reached only through cli/${other}/index.ts. ${LINT_BOUNDARY}`,
-  }));
+const promptIndexOnlyRule = {
+  group: ["**/prompt/**", "!**/prompt/index.ts"],
+  message: `cli/prompt/ is reached only through cli/prompt/index.ts. ${LINT_BOUNDARY}`,
+};
 
 const cliSurfaceFolders = () => subfoldersOf(CLI).filter((name) => !CLI_NODES.includes(name));
 
@@ -396,14 +390,14 @@ const launcherLintOverrides = () =>
     .flatMap((block) => [
       restrictedImports(`launcher/${block}/**`, [
         blockImportRule(block),
-        ...(block === "cli" ? cliIndexOnlyRules(CLI_SURFACE) : []),
+        ...(block === "cli" ? [promptIndexOnlyRule] : []),
       ]),
       ...(block === "cli"
         ? CLI_NODES.map((node) =>
             restrictedImports(`launcher/cli/${node}/**`, [
-              cliNodeBlockRule(node),
-              cliNodeImportRule(node),
-              ...cliIndexOnlyRules(node),
+              ...(node === "prompt"
+                ? [blockImportRule("cli", CLI_PROMPT_BLOCKS, "cli/prompt"), cliNodeImportRule(node)]
+                : [blockImportRule("cli"), cliNodeImportRule(node), promptIndexOnlyRule]),
             ]),
           )
         : []),
@@ -780,35 +774,30 @@ describe("architecture", () => {
     expect(cliGraph()).toEqual(CLI_GRAPH);
   });
 
-  it("reaches each index-only cli/ node from the rest of shipped launcher code only through its index.ts", () => {
-    const offenders = CLI_INDEX_ONLY.flatMap((node) => {
-      const dir = join(CLI, node);
-
-      return shippedLauncherFiles()
-        .filter((file) => !isInside(dir)(file))
-        .flatMap((file) =>
-          importsOf(file)
-            .filter((target) => isInside(dir)(target) && target !== join(dir, "index.ts"))
-            .map((target) => `${repoPathOf(file)} imports ${repoPathOf(target)}`),
-        );
-    });
+  it("reaches cli/prompt from the rest of shipped launcher code only through its index.ts", () => {
+    const offenders = shippedLauncherFiles()
+      .filter((file) => !isInside(CLI_PROMPT)(file))
+      .flatMap((file) =>
+        importsOf(file)
+          .filter((target) => isInside(CLI_PROMPT)(target) && target !== join(CLI_PROMPT, "index.ts"))
+          .map((target) => `${repoPathOf(file)} imports ${repoPathOf(target)}`),
+      );
 
     expect(offenders).toEqual([]);
   });
 
-  it("keeps each cli/ node with its own block list to those launcher blocks", () => {
-    const offenders = Object.entries(CLI_NODE_BLOCKS).flatMap(([node, blocks]) => {
-      const dir = join(CLI, node);
-
-      return shippedLauncherFiles()
-        .filter(isInside(dir))
-        .flatMap((file) =>
-          importsOf(file)
-            .filter(isInside(LAUNCHER))
-            .filter((target) => !isInside(dir)(target) && !blocks.includes(launcherFolderOf(target)))
-            .map((target) => `${repoPathOf(file)} imports ${repoPathOf(target)}`),
-        );
-    });
+  it("keeps cli/prompt to its own launcher blocks", () => {
+    const offenders = shippedLauncherFiles()
+      .filter(isInside(CLI_PROMPT))
+      .flatMap((file) =>
+        importsOf(file)
+          .filter(isInside(LAUNCHER))
+          .filter(
+            (target) =>
+              !isInside(CLI_PROMPT)(target) && !CLI_PROMPT_BLOCKS.includes(launcherFolderOf(target)),
+          )
+          .map((target) => `${repoPathOf(file)} imports ${repoPathOf(target)}`),
+      );
 
     expect(offenders).toEqual([]);
   });
