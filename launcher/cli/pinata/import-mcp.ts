@@ -1,6 +1,7 @@
 import { stat } from "node:fs/promises";
 import { join, sep } from "node:path";
 import {
+  type Found,
   findServers,
   loopbackSseUrls,
   MIGRATORS,
@@ -38,12 +39,17 @@ const outsideSandbox = (migrator: Migrator, roots: string[], steps: Steps): Migr
     }),
 });
 
-const importServers = async (deps: CliDeps, steps: Steps) => {
+export type PickSources = (names: string[]) => Promise<string[] | number>;
+
+const hasServers = (found: Found) => found.origins.some((origin) => Object.keys(origin.servers).length > 0);
+
+const importServers = async (deps: CliDeps, steps: Steps, pick: PickSources) => {
   const places = { home: deps.home, cwd: deps.cwd, env: deps.env };
   const roots = await sandboxWriteRoots(await sandboxReachOf(deps));
-  const found = MIGRATORS.map((migrator) =>
-    findServers(outsideSandbox(migrator, roots, steps), "user", places),
-  );
+  const found = MIGRATORS.map((migrator) => ({
+    name: migrator.name,
+    ...findServers(outsideSandbox(migrator, roots, steps), "user", places),
+  }));
 
   found
     .flatMap((each) => each.problems)
@@ -53,8 +59,15 @@ const importServers = async (deps: CliDeps, steps: Steps) => {
       steps.warn(`${withoutControls(shown)}; its MCP servers were not imported`);
     });
 
-  const origins = found.flatMap((each) => each.origins);
-  const sourced = origins.some((origin) => Object.keys(origin.servers).length > 0);
+  const offered = found.filter(hasServers).map((each) => each.name);
+  const picked = offered.length === 0 ? [] : await pick(offered);
+
+  if (typeof picked === "number") {
+    return picked;
+  }
+
+  const origins = found.filter((each) => picked.includes(each.name)).flatMap((each) => each.origins);
+  const sourced = origins.length > 0;
   const file = join(hostAgentDirOf(deps), "mcp.json");
   const label = tilde(deps, file);
   const real = await realOrResolved(file);
@@ -123,7 +136,7 @@ const importServers = async (deps: CliDeps, steps: Steps) => {
   });
 };
 
-export const importMcpServers = (deps: CliDeps, steps: Steps) =>
-  importServers(deps, steps).catch((error) => {
+export const importMcpServers = (deps: CliDeps, steps: Steps, pick: PickSources) =>
+  importServers(deps, steps, pick).catch((error) => {
     steps.warn(`MCP import failed (${withoutControls(errorMessage(error))}); no MCP servers imported`);
   });

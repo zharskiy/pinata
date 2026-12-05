@@ -35,13 +35,13 @@ Pinata never installs, updates or removes pi. Install it with `curl -fsSL https:
 
 `pinata install` registers pinata's extensions with host pi, writes the `pi` script to `~/.local/bin`, adds marked blocks to your shell profile and global git config, raises `kern.maxfiles` with `sudo`, and runs `pinata init`. Open a new terminal afterwards.
 
-Every install imports the user-scope MCP servers of Claude Code, Cursor and Codex into `~/.pi/agent/mcp.json` and moves a local `/sse` url to the `/mcp` or `/stream` url that answers. A server you remove from pi's `mcp.json` comes back: set `"enabled": false` instead, or pass `--no-mcp-import`.
+Every install imports the user-scope MCP servers of Claude Code, Cursor and Codex into `~/.pi/agent/mcp.json` and moves a local `/sse` url to the `/mcp` or `/stream` url that answers. On a terminal it first asks which of the apps it found to import from, all ticked, or Nothing; `--yes`, `CI` or no terminal imports from all of them. A server you remove from pi's `mcp.json` comes back: set `"enabled": false` instead, untick its app, or pass `--no-mcp-import`.
 
 `pinata update` installs the latest pinata and runs its `pinata install` without the import. Pi in the sandbox follows the host pi.
 
 ### Set up the sandbox
 
-`pinata init` asks which folder holds your projects, the VM size and whether settings changed inside come back to your Mac, then shows a review; nothing is saved until you choose Apply. Run it again to change them. `PINATA_PLAIN=1` asks plain numbered questions. In a script, name the folder with `PINATA_ROOT`:
+`pinata init` asks which folder holds your projects, the VM size and whether settings changed inside come back to your Mac, then shows a review; nothing is saved until you choose Apply. Run it again to change them. `PINATA_PLAIN=1` asks plain numbered questions, here and in `pinata install`. In a script, name the folder with `PINATA_ROOT`:
 
 ```bash
 PINATA_ROOT="$HOME/Projects" pinata install

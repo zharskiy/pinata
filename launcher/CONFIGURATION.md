@@ -429,6 +429,6 @@ Add `chromium` with `image.packages`, keep a version manager's folder such as `~
 | `PI_CODING_AGENT_DIR` | host pi's agent folder; config and state follow it |
 | `GLAB_CONFIG_DIR`, `XDG_CONFIG_HOME` | where the glab config is read |
 | `PINATA_ROOT` | projects folder for `pinata init` |
-| `PINATA_PLAIN` | `pinata init` asks plain numbered questions |
+| `PINATA_PLAIN` | `pinata init` and `pinata install` ask plain numbered questions |
 | `CI` | `pinata init` without `--yes` refuses |
 | `COLIMA_HOME` | ignored; pinata uses `~/.colima/pinata` |

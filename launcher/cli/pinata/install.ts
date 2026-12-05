@@ -1,16 +1,16 @@
 import { join } from "node:path";
 import { readJsonObject } from "../../shared/index.ts";
-import { acceptAll, initCommand } from "../commands/init.ts";
-import { type CliDeps, isTerminal, pathsOf } from "../core/deps.ts";
+import { acceptAll, initCommand, inTerminal, terminalOf } from "../commands/init.ts";
+import { type CliDeps, hostAgentDirOf, isTerminal, pathsOf } from "../core/deps.ts";
 import { requireJobPi } from "../core/host-pi.ts";
 import { raiseMaxFiles } from "../core/open-files.ts";
 import { type Steps, stepsOf, tilde } from "../core/steps.ts";
 import { launcherVersion } from "../core/versions.ts";
-import { isSet } from "../prompt/index.ts";
+import { BACK, Cancelled, isSet, promptsFor, type Ui } from "../prompt/index.ts";
 import { stepsFrontEnd } from "../setup/apply.ts";
 import { setGitBlock } from "./git-block.ts";
 import { hostPiQuietly, isCheckout, PACKAGE, piSources, preflight, refuseBusy } from "./host.ts";
-import { importMcpServers } from "./import-mcp.ts";
+import { importMcpServers, type PickSources } from "./import-mcp.ts";
 import { setPathBlock } from "./path-block.ts";
 import {
   inspectPinataLink,
@@ -42,6 +42,60 @@ const ensureExtensions = async (deps: CliDeps, steps: Steps, own: string) => {
   await steps.task(EXTENSIONS, () => hostPiQuietly(deps, ["install", own]));
 };
 
+const NOTHING = "";
+
+const SOURCES_TITLE = "Import MCP servers into pi from";
+
+const SOURCES_CANCELLED = "Cancelled. No MCP servers were imported; run pinata install again to finish.";
+
+const CANCELLED_CODE = 130;
+
+const canAsk = (deps: CliDeps, flags: InstallFlags) =>
+  isTerminal(deps.terminal.stdin) && !flags.yes && !isSet(deps.env.CI);
+
+const sourcesSpec = (deps: CliDeps, names: string[]) => ({
+  title: SOURCES_TITLE,
+  detail: [
+    `Their user-scope servers are copied into ${tilde(deps, join(hostAgentDirOf(deps), "mcp.json"))}.`,
+  ],
+  choices: [...names.map((name) => ({ value: name, label: name })), { value: NOTHING, label: "Nothing" }],
+  initial: names,
+  alone: NOTHING,
+  escape: "cancel",
+  collapsed: (values: string[]) => ({
+    title: SOURCES_TITLE,
+    text: values.filter((value) => value !== NOTHING).join(", ") || "Nothing",
+  }),
+});
+
+const askSources = async (deps: CliDeps, ui: Ui, names: string[]) => {
+  const prompts = promptsFor(ui);
+
+  try {
+    const reply = await prompts.checklist(sourcesSpec(deps, names));
+
+    if (reply !== BACK) {
+      return reply.filter((value) => value !== NOTHING);
+    }
+  } catch (error) {
+    if (!(error instanceof Cancelled)) {
+      throw error;
+    }
+  }
+
+  prompts.note([SOURCES_CANCELLED], "end");
+
+  return CANCELLED_CODE;
+};
+
+const sourcePicker =
+  (deps: CliDeps, flags: InstallFlags): PickSources =>
+  async (names) => {
+    const ui = canAsk(deps, flags) ? terminalOf(deps) : undefined;
+
+    return ui === undefined ? names : inTerminal(deps, ui, () => askSources(deps, ui, names));
+  };
+
 const setup = async (deps: CliDeps, steps: Steps, flags: InstallFlags) => {
   const configured = (await readJsonObject(pathsOf(deps).userConfigFile))?.workspaceRoot !== undefined;
 
@@ -49,9 +103,7 @@ const setup = async (deps: CliDeps, steps: Steps, flags: InstallFlags) => {
     return { code: 0, asked: false };
   }
 
-  const ask = isTerminal(deps.terminal.stdin) && !flags.yes && !isSet(deps.env.CI);
-
-  if (ask && !configured) {
+  if (canAsk(deps, flags) && !configured) {
     return { code: await initCommand(deps, []), asked: true };
   }
 
@@ -96,8 +148,12 @@ export const install = async (deps: CliDeps, packageDir: string, flags: InstallF
 
   await ensureExtensions(deps, steps, checkout ? packageDir : `npm:${PACKAGE}@${await launcherVersion()}`);
 
-  if (!flags.noMcpImport) {
-    await importMcpServers(deps, steps);
+  const stopped = flags.noMcpImport
+    ? undefined
+    : await importMcpServers(deps, steps, sourcePicker(deps, flags));
+
+  if (stopped !== undefined) {
+    return stopped;
   }
 
   await installShim(deps, steps, shim, await piLauncherOf(packageDir));

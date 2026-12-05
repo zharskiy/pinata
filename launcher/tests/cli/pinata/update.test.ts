@@ -1,6 +1,8 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { exists, writeJson } from "../../support/temp-dir.ts";
+import { fakeInput, fakeOutput } from "../prompt/fake-tty.ts";
 import { createPinata } from "./support.ts";
 
 type Pinata = Awaited<ReturnType<typeof createPinata>>;
@@ -44,6 +46,20 @@ describe("pinata update", () => {
       { interactive: true, env: undefined },
     ]);
     expect(pinata.harness.stdout()).toBe("ok Updated pinata\n");
+  });
+
+  it("never asks about or imports MCP servers, and has the new install skip them too", async () => {
+    const pinata = await createPinata({ global: true });
+    const output = fakeOutput(100, 40);
+
+    pinata.harness.deps.terminal = { ...pinata.harness.deps.terminal, stdin: fakeInput(), stderr: output };
+
+    await writeJson(join(pinata.home, ".claude.json"), { mcpServers: { github: { command: "gh" } } });
+
+    expect(await pinata.run("update")).toBe(0);
+    expect(output.text()).toBe("");
+    expect(await exists(join(pinata.harness.hostAgentDir, "mcp.json"))).toBe(false);
+    expect(pinata.lines().at(-1)).toMatch(/ install --yes --no-mcp-import$/);
   });
 
   it("shows npm's output when it fails and does not run the new install", async () => {

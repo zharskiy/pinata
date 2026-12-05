@@ -72,6 +72,7 @@ const setup = (options: Options = {}) => {
     };
   const prompts: Prompts = {
     select: counted("prompts", fake.prompts.select),
+    checklist: counted("prompts", fake.prompts.checklist),
     confirm: counted("prompts", fake.prompts.confirm),
     path: counted("prompts", fake.prompts.path),
     number: counted("prompts", fake.prompts.number),

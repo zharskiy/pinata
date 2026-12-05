@@ -241,9 +241,15 @@ const signalExit = () => {
   return { exited, onSignal: (signal: NodeJS.Signals) => state.resolve?.(signalExitCode(signal)) };
 };
 
+export const inTerminal = <T>(deps: CliDeps, ui: Ui, run: () => Promise<T>) => {
+  const signal = signalExit();
+  const guards = { signals: deps.signals ?? process, exits: process, onSignal: signal.onSignal };
+
+  return withTerminal(ui, guards, () => Promise.race([run(), signal.exited]));
+};
+
 const ask = (deps: CliDeps, ui: Ui) => {
   const context = contextOf(deps);
-  const signal = signalExit();
 
   const setup = async () => {
     const read = await readConfig(context.configFile);
@@ -260,12 +266,10 @@ const ask = (deps: CliDeps, ui: Ui) => {
     return runSetup(ioOf(ui), input, effectsFor(deps, context));
   };
 
-  const guards = { signals: deps.signals ?? process, exits: process, onSignal: signal.onSignal };
-
-  return withTerminal(ui, guards, () => Promise.race([setup(), signal.exited]));
+  return inTerminal(deps, ui, setup);
 };
 
-const terminalOf = (deps: CliDeps) =>
+export const terminalOf = (deps: CliDeps) =>
   findTerminal({
     stdin: deps.terminal.stdin,
     stderr: deps.terminal.stderr,

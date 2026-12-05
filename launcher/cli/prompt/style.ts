@@ -10,6 +10,8 @@ export interface Glyphs {
   pointer: string;
   radioOn: string;
   radioOff: string;
+  checkOn: string;
+  checkOff: string;
   warning: string;
   error: string;
   spinner: string[];
@@ -30,6 +32,8 @@ const UNICODE: Glyphs = {
   pointer: "›",
   radioOn: "●",
   radioOff: "○",
+  checkOn: "◼",
+  checkOff: "◻",
   warning: "▲",
   error: "✖",
   spinner: ["◐", "◓", "◑", "◒"],
@@ -50,6 +54,8 @@ const ASCII: Glyphs = {
   pointer: ">",
   radioOn: "(*)",
   radioOff: "( )",
+  checkOn: "[x]",
+  checkOff: "[ ]",
   warning: "!",
   error: "x",
   spinner: ["|", "/", "-", "\\"],
