@@ -1,12 +1,12 @@
 import { createServer, type Server } from "node:http";
 import { type AddressInfo, connect, createServer as createNetServer, type Socket } from "node:net";
-import { connect as connectTls, type TLSSocket } from "node:tls";
+import { connect as connectTls, type SecureContext, type TLSSocket } from "node:tls";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { AccessLogEntry } from "../../proxy/access-log.ts";
 import { createDenialPages } from "../../proxy/denial-page.ts";
 import { createDenials, type RecordAccess } from "../../proxy/denials.ts";
 import { createInterceptor, handshakeDenial } from "../../proxy/intercept.ts";
-import { type LauncherCa, type LeafCertificate, openLauncherCa } from "../../proxy/tls-ca.ts";
+import { type LauncherCa, openLauncherCa } from "../../proxy/tls-ca.ts";
 import { createProcessRunner } from "../../shared/index.ts";
 import { fileTempDir } from "../support/temp-dir.ts";
 
@@ -28,7 +28,7 @@ const LEFT = "the client closed the connection before its TLS hello";
 
 interface ProxyOptions {
   helloTimeoutMs?: number;
-  leaf?: (host: string) => Promise<LeafCertificate>;
+  context?: (host: string) => Promise<SecureContext>;
 }
 
 const captureClientHello = (servername: string) =>
@@ -80,7 +80,7 @@ const startProxy = async (options: ProxyOptions = {}) => {
   };
 
   const intercept = createInterceptor({
-    ca: { leaf: options.leaf ?? ((host) => ca.leaf(host)) },
+    ca: { context: options.context ?? ((host) => ca.context(host)) },
     helloTimeoutMs: options.helloTimeoutMs ?? HELLO_TIMEOUT_MS,
     serve,
     record,
@@ -224,15 +224,15 @@ describe("TLS interception", () => {
       gate.release = resolve;
     });
 
-    const leaf = async (host: string) => {
+    const context = async (host: string) => {
       gate.entered?.();
 
       await released;
 
-      return (state.ca as LauncherCa).leaf(host);
+      return (state.ca as LauncherCa).context(host);
     };
 
-    const proxy = await startProxy({ leaf });
+    const proxy = await startProxy({ context });
     const recorded = proxy.nextEntry();
     const socket = proxy.open();
 

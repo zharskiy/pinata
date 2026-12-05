@@ -71,7 +71,7 @@ const hint = (host: string) =>
 beforeAll(async () => {
   state.stateDir = fileTempDir("proxy");
   state.ca = await openCa(state.stateDir);
-  state.target = createHttpsServer(await state.ca.leaf("target.test"), (request, response) =>
+  state.target = createHttpsServer(await state.ca.ephemeralLeaf("target.test"), (request, response) =>
     response.end(JSON.stringify({ url: request.url, headers: request.headers })),
   );
 

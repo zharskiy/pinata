@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import type { AddressInfo, Socket } from "node:net";
 import { userInfo } from "node:os";
 import type { Duplex } from "node:stream";
+import type { SecureContext } from "node:tls";
 import { authorityOf, HTTP_PORT, matchesPattern, normalizeHost, TLS_PORT } from "../config/index.ts";
 import { LauncherError } from "../shared/index.ts";
 import type { AccessLogEntry } from "./access-log.ts";
@@ -28,7 +29,7 @@ export interface ProxyServerOptions {
   runtime: ProxyRuntime;
   resolver: SecretResolver;
   ca: {
-    leaf(host: string): Promise<LeafCertificate>;
+    context(host: string): Promise<SecureContext>;
     ephemeralLeaf(host: string): Promise<LeafCertificate>;
   };
   log: (entry: AccessLogEntry) => void;

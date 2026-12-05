@@ -46,7 +46,7 @@ const state: {
 beforeAll(async () => {
   state.stateDir = fileTempDir("proxy");
   state.ca = await openCa(state.stateDir);
-  state.upstream = createHttpsServer(await state.ca.leaf(HOST), (_request, response) => {
+  state.upstream = createHttpsServer(await state.ca.ephemeralLeaf(HOST), (_request, response) => {
     response.writeHead(200, { "content-type": "text/plain", "content-length": "2" });
 
     response.end("ok");

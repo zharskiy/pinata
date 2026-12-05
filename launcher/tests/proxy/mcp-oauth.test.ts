@@ -391,7 +391,7 @@ describe("mcpOAuth sign-in through the proxy", () => {
   beforeAll(async () => {
     proxy.caDir = fileTempDir("proxy");
     proxy.ca = await openCa(proxy.caDir);
-    proxy.upstream = createHttpsServer(await proxy.ca.leaf("mcp.test"), (request, response) => {
+    proxy.upstream = createHttpsServer(await proxy.ca.ephemeralLeaf("mcp.test"), (request, response) => {
       proxy.seen.push(request.headers.authorization);
 
       if (proxy.accepting && request.headers.authorization === "Bearer stored-token") {
