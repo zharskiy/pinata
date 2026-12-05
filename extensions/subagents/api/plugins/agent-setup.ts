@@ -9,7 +9,6 @@ import {
   projectListing,
 } from "../../core/agent-setup/autosetup.ts";
 import { CREATE_USAGE, createAgentCommand } from "../../core/agent-setup/create.ts";
-import { parseSetupLine, SETUP_USAGE } from "../../core/agent-setup/line.ts";
 import {
   CANCELLED,
   CONFIRMED_UNCHANGED,
@@ -27,7 +26,6 @@ import type { SetupChange } from "../../core/agent-setup/scope.ts";
 import { overriddenFields, writeChanges } from "../../core/agent-setup/write.ts";
 import { type AgentDefinition, isLead } from "../../core/model/agent-record.ts";
 import { INHERIT_MODEL } from "../../core/model/agent-schema.ts";
-import { resolutionProblem } from "../../core/model/model-resolution.ts";
 import { NAMESPACE, readPrompt } from "../../core/model/paths.ts";
 import type { Plugin } from "../../core/model/plugin.ts";
 import { settingsPaths } from "../../core/model/settings.ts";
@@ -38,6 +36,8 @@ const setupOrder = (left: AgentDefinition, right: AgentDefinition) =>
   Number(!isLead(left)) - Number(!isLead(right)) ||
   Number(left.source !== "builtin") - Number(right.source !== "builtin") ||
   left.name.localeCompare(right.name);
+
+const SETUP_USAGE = "/agents setup";
 
 const PROPOSE_TITLE = "Propose skills automatically for this project?";
 
@@ -180,9 +180,8 @@ export const agentSetupPlugin = (readOnlyUserScope: boolean): Plugin => ({
 
       if (info.mode !== "tui") {
         const files = `${paths.project} or ${paths.user}`;
-        const advice = `edit "agents" in ${files}, or run ${SETUP_USAGE}`;
 
-        notify(`/agents setup needs the interactive terminal; ${advice}`, "error");
+        notify(`/agents setup needs the interactive terminal; edit "agents" in ${files}`, "error");
         return;
       }
 
@@ -214,33 +213,6 @@ export const agentSetupPlugin = (readOnlyUserScope: boolean): Plugin => ({
       }
 
       save(result.scope, result.changes);
-    };
-
-    const runLine = (args: string) => {
-      const request = parseSetupLine(args, {
-        agents: definitions.list().map((definition) => definition.name),
-        chores: chores(),
-        skills: runtime.skillNames(),
-        defaultScope: host.session().projectTrusted ? "project" : "user",
-        resolveModel: (model) => {
-          const resolution = runtime.resolveModel(model);
-
-          return resolution.kind === "resolved"
-            ? { ref: resolution.model.ref }
-            : { error: `model "${model}": ${resolutionProblem(resolution)}` };
-        },
-      });
-
-      if ("error" in request) {
-        notify(request.error, "error");
-        return;
-      }
-
-      if (request.notice) {
-        notify(request.notice, "warning");
-      }
-
-      save(request.scope, [request.change]);
     };
 
     const awaitingInput = (waiting: boolean) =>
@@ -323,17 +295,12 @@ export const agentSetupPlugin = (readOnlyUserScope: boolean): Plugin => ({
       create,
       run: async (args) => {
         if (args.trim()) {
-          runLine(args);
+          notify(`${SETUP_USAGE} takes no arguments; run it alone to open the form`, "error");
           return;
         }
 
         await runForm();
       },
-      complete: (prefix) =>
-        definitions
-          .list()
-          .filter((definition) => definition.name.startsWith(prefix))
-          .map((definition) => ({ value: definition.name, label: definition.description })),
     });
   },
 });

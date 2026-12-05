@@ -55,7 +55,7 @@ Background agents the main session starts with `run_agent`, each an in-process p
 
 ## Non-obvious files
 
-- `core/model/agent-values.ts`: `checkModel` and `checkGrant`, the one value rule shared by agent files, settings overrides and the one-line `/agents setup`.
+- `core/model/agent-values.ts`: `checkModel` and `checkGrant`, the one value rule shared by agent files and settings overrides.
 - `core/model/agent-override.ts`: `editableFields`, the one statement that a chore's skills are not editable.
 - `core/model/handoff.ts`: builds the agents' handoff instruction from the shared template in `platform/shared/handoff/`.
 - `prompts/delegating.md`: the delegation guide shared by the main session and every lead, appended to the `run_agent` description.
