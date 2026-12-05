@@ -39,7 +39,7 @@ Boundaries:
 
 | Threat | Mitigation | Enforced in | Test |
 | --- | --- | --- | --- |
-| Agent reads a real credential | Rendered pi and tool files hold placeholders; a JWT placeholder keeps only lasting claims. | `shared/placeholder.ts`, `provision/render.ts`, `hostpi/tools/` | `shared/placeholder.test.ts`, `provision/render.test.ts` |
+| Agent reads a real credential | Rendered pi files hold placeholders; a JWT placeholder keeps only lasting claims. | `shared/placeholder.ts`, `provision/render.ts` | `shared/placeholder.test.ts`, `provision/render.test.ts` |
 | Secret in a stdio MCP server's env or flags | Placeholder for a secret name (rule below) or a `${…}`, `!…`, bearer-style, JWT or userinfo value. | `hostpi/derive-mcp.ts` | `hostpi/derive.test.ts` |
 | Secret in copied agent resources | Secret folders, files and keys are skipped; no link into a sandbox-writable folder is followed. | `provision/tree.ts`, `workspace/sandbox-reach.ts` | `provision/render.test.ts`, `workspace/sandbox-reach.test.ts` |
 | Secret forwarded by `env.allow` | Pinata's own variables and secret-shaped values are refused. | `container/spec.ts` | `container/spec.test.ts` |
