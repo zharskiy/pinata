@@ -57,6 +57,17 @@ describe("pi install and pi remove", () => {
     );
   });
 
+  it("passes a git URL with a trailing slash, a shorthand #ref and an npm tag with _ as remote sources", async () => {
+    const harness = await createHarness({ backend: noBackend });
+    const sources = ["https://github.com/acme/ext/", "git:github.com/acme/ext#v1", "npm:fresh@beta_1"];
+
+    expect(await Promise.all(sources.map((source) => run(["install", source], harness.deps)))).toEqual(
+      sources.map(() => 0),
+    );
+    expect(hostPiRuns(harness)).toEqual(sources.map((source) => ["install", source]));
+    expect(harness.stderr()).toBe("");
+  });
+
   it("hands a relative local source outside the repository to the host pi as an absolute path", async () => {
     const harness = await createHarness({ backend: noBackend });
     const ext = join(harness.deps.home, "tools", "ext");

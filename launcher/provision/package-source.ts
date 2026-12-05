@@ -14,7 +14,7 @@ export const withSource = (entry: unknown, source: string) =>
 
 const NPM_PREFIX = "npm:";
 
-const NPM_SPEC = /^(@[A-Za-z0-9][A-Za-z0-9._~-]*\/)?[A-Za-z0-9][A-Za-z0-9._~-]*(@[A-Za-z0-9.^~<>=|*+ -]+)?$/;
+const NPM_SPEC = /^(@[A-Za-z0-9][A-Za-z0-9._~-]*\/)?[A-Za-z0-9][A-Za-z0-9._~-]*(@[A-Za-z0-9._^~<>=|*+ -]+)?$/;
 
 const GIT_PREFIX = /^git:(?!\/\/)/;
 
@@ -35,7 +35,7 @@ const isRepoPath = (path: string) => {
 };
 
 const withoutRef = (path: string) => {
-  const [repo = "", ref] = path.split("@", 2);
+  const [repo = "", ref] = path.split(/[@#]/, 2);
 
   return ref === undefined || GIT_REF.test(ref) ? repo : undefined;
 };
@@ -59,7 +59,7 @@ const isGitUrl = (text: string) => {
       GIT_PROTOCOLS.includes(url.protocol) &&
       url.search === "" &&
       (ref === "" || GIT_REF.test(ref)) &&
-      isGitPath(url.hostname, url.pathname.replace(/^\/+/, ""))
+      isGitPath(url.hostname, url.pathname.replace(/^\/+|\/+$/g, ""))
     );
   } catch {
     return false;

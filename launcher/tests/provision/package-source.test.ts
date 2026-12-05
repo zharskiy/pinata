@@ -60,6 +60,10 @@ describe("isRemoteSource", () => {
       "git:git@github.com:owner/repo",
       "https://github.com/owner/repo",
       "ssh://git@example.org/team/ext.git",
+      "https://github.com/owner/repo/",
+      "git:github.com/owner/repo#v1",
+      "git:git@github.com:owner/repo#v1",
+      "npm:tool@beta_1",
     ];
     const other = [
       "npm:foo bar",
@@ -69,6 +73,10 @@ describe("isRemoteSource", () => {
       "HTTPS://github.com/owner/repo",
       "git:example.org/own er/repo",
       "./local/ext",
+      "git:localhost/owner/repo",
+      "git:github.com/owner/repo@v1+x",
+      "git:github.com/owner/repo#v1~1",
+      "https://github.com/owner/repo#v1:x",
     ];
 
     expect(remote.filter(isRemoteSource)).toEqual(remote);

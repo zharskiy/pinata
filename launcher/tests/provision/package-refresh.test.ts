@@ -481,6 +481,52 @@ describe("sandbox packages follow the host", () => {
     expect(await env.stamp()).toEqual({});
   });
 
+  it("pins a git URL with a trailing slash and a shorthand #ref to the checkout of the plain repo", async () => {
+    const env = await setup();
+
+    await env.hostGit("github.com/owner/repo", COMMIT_A);
+
+    await env.hostGit("example.org/team/ext", COMMIT_B);
+
+    await env.sync([
+      "https://github.com/owner/repo/",
+      "git:github.com/owner/repo#v1",
+      "https://example.org/team/ext/",
+    ]);
+
+    expect((await env.volumeSettings()).packages).toEqual([
+      `https://github.com/owner/repo@${COMMIT_A}`,
+      `git:github.com/owner/repo@${COMMIT_A}`,
+      `https://example.org/team/ext@${COMMIT_B}`,
+    ]);
+    expect(await env.stamp()).toEqual({
+      "git:github.com/owner/repo": COMMIT_A,
+      "git:example.org/team/ext": COMMIT_B,
+    });
+  });
+
+  it("leaves a shorthand #ref on another host unpinned, since pi reads it as part of the path", async () => {
+    const env = await setup();
+
+    await env.hostGit("example.org/team/ext", COMMIT_A);
+
+    const result = await env.sync(["git:example.org/team/ext#v1"]);
+
+    expect(result.notices).toEqual([]);
+    expect((await env.volumeSettings()).packages).toEqual(["git:example.org/team/ext#v1"]);
+    expect(await env.stamp()).toEqual({});
+  });
+
+  it("pins an npm tag holding _", async () => {
+    const env = await setup();
+
+    await env.hostNpm("x", "1.4.2");
+
+    await env.sync(["npm:x@beta_1"]);
+
+    expect((await env.volumeSettings()).packages).toEqual(["npm:x@1.4.2"]);
+  });
+
   it("reads a git:// source as a protocol URL", async () => {
     const env = await setup();
 

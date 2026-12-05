@@ -23,7 +23,7 @@ const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/
 
 const EXACT_PIN = /^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 
-const RANGE_OR_TAG = /^[0-9A-Za-z.^~<>=|* -]+$/;
+const RANGE_OR_TAG = /^[0-9A-Za-z._^~<>=|* -]+$/;
 
 const COMMIT = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
 
@@ -114,6 +114,8 @@ const withoutRef = (url: string, start: number) => {
   return at < 0 ? url : url.slice(0, at);
 };
 
+const withoutFragment = (url: string) => url.split("#", 1)[0] ?? url;
+
 const writtenHost = (repo: string, start: number) => {
   if (SCP_LIKE.test(repo)) {
     return repo.slice("git@".length, start - 1);
@@ -140,8 +142,9 @@ const gitLocation = (url: string) => {
     return undefined;
   }
 
-  const repo = withoutRef(url, start);
-  const host = hostOf(repo, start);
+  const written = withoutRef(url, start);
+  const host = hostOf(written, start);
+  const repo = (HOSTED_DOMAINS.has(host) ? withoutFragment(written) : written).replace(/\/+$/, "");
   const path = repo
     .slice(start)
     .replace(/^\/+/, "")
