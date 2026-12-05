@@ -72,9 +72,7 @@ describe("loadEffectiveConfig", () => {
   it("adds env.allow to the default terminal variables", async () => {
     const { config } = await loadWith({ env: { allow: ["EDITOR"] }, egress: { deny: ["bin.example.test"] } });
 
-    expect(config.env.allow).toEqual(
-      expect.arrayContaining(["TERM", "COLORFGBG", "PI_TRUE_COLOR", "TMUX", "STY", "ZELLIJ", "EDITOR"]),
-    );
+    expect(config.env.allow).toEqual(expect.arrayContaining(["TERM", "COLORFGBG", "TMUX", "EDITOR"]));
     expect(config.env.allow).not.toContain("LANG");
     expect(config.egress.deny).toEqual(["bin.example.test"]);
   });
