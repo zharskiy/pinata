@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { withoutSourceCredential } from "../../provision/package-source.ts";
+import { isRemoteSource, withoutSourceCredential } from "../../provision/package-source.ts";
 
 describe("withoutSourceCredential", () => {
   it("strips a password, or a web user, from a URL source and keeps a bare ssh user and the git: prefix", () => {
@@ -48,5 +48,30 @@ describe("withoutSourceCredential", () => {
     expect(cases.map(([source]) => withoutSourceCredential(source))).toEqual(
       cases.map(([, stripped]) => stripped),
     );
+  });
+});
+
+describe("isRemoteSource", () => {
+  it("reads npm and git sources by the grammar pinata's host install uses", () => {
+    const remote = [
+      "npm:tool",
+      "npm:@scope/tool@^1.2",
+      "git:github.com/owner/repo@v1",
+      "git:git@github.com:owner/repo",
+      "https://github.com/owner/repo",
+      "ssh://git@example.org/team/ext.git",
+    ];
+    const other = [
+      "npm:foo bar",
+      "npm:x@npm:other@2.0.0",
+      "https://github.com/owner/repo?x=1",
+      "https://example.org/repo",
+      "HTTPS://github.com/owner/repo",
+      "git:example.org/own er/repo",
+      "./local/ext",
+    ];
+
+    expect(remote.filter(isRemoteSource)).toEqual(remote);
+    expect(other.filter(isRemoteSource)).toEqual([]);
   });
 });

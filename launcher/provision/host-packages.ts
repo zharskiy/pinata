@@ -2,7 +2,7 @@ import { readdir } from "node:fs/promises";
 import { join, posix } from "node:path";
 import { parsedUrl, readTextOrUndefined } from "../../helpers/index.ts";
 import { readJsonObject } from "../shared/index.ts";
-import { sourceOfEntry, withSource } from "./package-source.ts";
+import { isRemoteSource, sourceOfEntry, withSource } from "./package-source.ts";
 
 export interface PackagePin {
   identity: string;
@@ -242,8 +242,13 @@ const gitPin = async (source: string, hostAgentDir: string) => {
     : { pin: { identity, value: `${UNPINNED_PREFIX}${git.head}`, guestDir } };
 };
 
-const pinOf = (source: string, hostAgentDir: string) =>
-  source.startsWith("npm:") ? npmPin(source, hostAgentDir) : gitPin(source, hostAgentDir);
+const pinOf = async (source: string, hostAgentDir: string) => {
+  if (!isRemoteSource(source)) {
+    return undefined;
+  }
+
+  return source.startsWith("npm:") ? npmPin(source, hostAgentDir) : gitPin(source, hostAgentDir);
+};
 
 export const pinHostPackages = async (packages: unknown[], hostAgentDir: string): Promise<PinnedPackages> => {
   const outcomes = await Promise.all(
