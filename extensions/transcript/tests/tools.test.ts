@@ -426,10 +426,10 @@ describe("S8 codemode", () => {
 
     expect(drawn.lines).toEqual([
       ` ✓${title}`,
-      "   ↳ 3 calls, 1 failed · 1611 lines of output (ctrl+o to expand)",
+      "   ↳ 3 calls, 1 failed · 1,611 lines of output (ctrl+o to expand)",
     ]);
     expect(tokenOf(drawn.painted, "1 failed")).toBe("error");
-    expect(tokenOf(drawn.painted, "1611")).toBe("text");
+    expect(tokenOf(drawn.painted, "1,611")).toBe("text");
     expect(drawn.bolded).toContain("codemode");
   });
 

@@ -1,4 +1,4 @@
-import { noun } from "../../../helpers/index.ts";
+import { groupedNumber, noun } from "../../../helpers/index.ts";
 import type { ThemeLike, ToolCallView } from "../../../platform/pi-adapter/index.ts";
 import { ELLIPSIS } from "../../../platform/shared/index.ts";
 import type { RowRender, Styled, TitleParts } from "../../../platform/ui-kit/index.ts";
@@ -31,7 +31,7 @@ export const textArg = (args: Args, ...names: string[]) =>
 export const resultText = (context: Context) => context.view.result?.text ?? "";
 
 export const paintedCount = (count: number, word: string, theme: ThemeLike, plural?: string) =>
-  `${theme.fg("text", String(count))}${theme.fg("muted", ` ${noun(count, word, plural)}`)}`;
+  `${theme.fg("text", groupedNumber(count))}${theme.fg("muted", ` ${noun(count, word, plural)}`)}`;
 
 export const bold = (text: string) => (theme: ThemeLike) => theme.bold(text);
 
