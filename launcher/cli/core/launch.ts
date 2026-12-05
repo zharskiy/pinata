@@ -301,10 +301,10 @@ const prepareAgentFolder = (input: PreparedInput, container: PreparedContainer) 
   });
 
 const statusInput = (config: SandboxConfig): SandboxStatusInput => {
-  const { cpus, memoryGiB, pids, openFiles, shmMiB } = config.resources;
+  const { pids, openFiles, shmMiB } = config.resources;
 
   return {
-    resources: { cpus, memoryGiB, pids, openFiles, shmMiB },
+    resources: { pids, openFiles, shmMiB },
     volumes: configVolumes(config).map((volume) => volume.target),
     binds: config.mounts.binds.map((entry) => guestPathOf(entry.target)),
     setup: config.setup,

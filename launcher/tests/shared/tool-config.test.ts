@@ -70,14 +70,14 @@ describe("ini", () => {
     expect(toolConfigValue(PIP, { format: "ini", key: "global.extra-index-url[0]" })).toBe(
       "https://pypi.org/simple",
     );
-    expect(toolConfigValue(PIP, { format: "ini", key: "global.index-url", urlPassword: true })).toBe(
+    expect(toolConfigValue(PIP, { format: "ini", key: "global.index-url", url: "password" })).toBe(
       "pip@secret",
     );
-    expect(toolConfigValue(PIP, { format: "ini", key: "global.extra-index-url[1]", urlPassword: true })).toBe(
+    expect(toolConfigValue(PIP, { format: "ini", key: "global.extra-index-url[1]", url: "password" })).toBe(
       "second",
     );
     expect(
-      toolConfigValue(PIP, { format: "ini", key: "global.extra-index-url[0]", urlPassword: true }),
+      toolConfigValue(PIP, { format: "ini", key: "global.extra-index-url[0]", url: "password" }),
     ).toBeUndefined();
   });
 });

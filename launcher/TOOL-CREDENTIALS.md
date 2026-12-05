@@ -34,7 +34,7 @@ What a recipe does not do:
 ```json
 {
   "credentials": { "rules": [
-    { "id": "pypi-corp", "host": "pypi.example.internal", "placeholder": "pinata-7d2a9c4e1f6b3a805e9c2d17", "secret": { "file": "~/.config/pip/pip.conf", "format": "ini", "key": "global.index-url", "urlPassword": true } }
+    { "id": "pypi-corp", "host": "pypi.example.internal", "placeholder": "pinata-7d2a9c4e1f6b3a805e9c2d17", "secret": { "file": "~/.config/pip/pip.conf", "format": "ini", "key": "global.index-url", "url": "password" } }
   ] },
   "env": { "set": {
     "PIP_INDEX_URL": "https://me:pinata-7d2a9c4e1f6b3a805e9c2d17@pypi.example.internal/simple/",

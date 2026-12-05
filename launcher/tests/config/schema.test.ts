@@ -448,7 +448,7 @@ describe("sandbox-config.schema.json", () => {
 
   it("accepts and refuses the same file secret keys per format as the validator", async () => {
     const fileSecret = (await readSchema()).properties?.credentials?.properties?.rules?.items?.properties
-      ?.secret?.oneOf?.[2];
+      ?.secret?.oneOf?.[1];
     const keyNode = (format: string) => ({
       allOf: [
         fileSecret?.properties?.key ?? {},

@@ -34,14 +34,13 @@ describe("the vm key", () => {
     expect(configProblem({ vm })).toBe(`config: ${message}`);
   });
 
-  it("refuses a container limit above the VM it runs in", () => {
-    expect(configProblem({ vm: { cpus: 4 }, resources: { cpus: 6 } })).toBe(
-      "config: resources.cpus 6 is larger than vm.cpus 4; resources limits one container inside the VM",
+  it("refuses services whose memory is above the VM they run in", () => {
+    const services = [{ name: "db", command: ["db"], memoryGiB: 9 }];
+
+    expect(configProblem({ vm: { memoryGiB: 8 }, services })).toBe(
+      "config: the services' memoryGiB 9 is larger than vm.memoryGiB 8; the agent and every service share the VM",
     );
-    expect(configProblem({ vm: { memoryGiB: 8 }, resources: { memoryGiB: 9 } })).toBe(
-      "config: resources.memoryGiB 9 is larger than vm.memoryGiB 8; resources limits one container inside the VM",
-    );
-    expect(configProblem({ vm: { cpus: 4 }, resources: { cpus: 4, memoryGiB: 64 } })).toBeUndefined();
-    expect(configProblem({ resources: { cpus: 64 } })).toBeUndefined();
+    expect(configProblem({ vm: { memoryGiB: 10 }, services })).toBeUndefined();
+    expect(configProblem({ services })).toBeUndefined();
   });
 });

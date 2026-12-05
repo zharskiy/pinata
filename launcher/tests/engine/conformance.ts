@@ -87,7 +87,7 @@ export const runBackendConformance = (
     readOnlyRoot: true,
     tmpfs: [{ path: "/tmp", mode: "1777" }],
     init: true,
-    resources: { cpus: 1, memoryGiB: 0.25, pids: 4096 },
+    resources: { memoryGiB: 0.25, pids: 4096 },
     capabilities: ["CHOWN"],
     autoRemove: true,
   });

@@ -11,9 +11,11 @@ import {
   printable,
   TOOL_CONFIG_FORMATS,
   type ToolConfigFormat,
+  URL_PARTS,
 } from "../shared/index.ts";
 import { DEFAULT_SERVICE_USER } from "./defaults.ts";
 import { MAX_PORT, parseHostEntry, SECRET_MARKER } from "./egress-entry.ts";
+import { removedKeyProblem } from "./removed-keys.ts";
 import {
   at,
   type Check,
@@ -48,8 +50,6 @@ const HEADER = /^[A-Za-z0-9-]+$/;
 const FINGERPRINT = /^([0-9A-Fa-f]:?){63}[0-9A-Fa-f]$/;
 
 const RULE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
-
-const JSON_POINTER = /^(\/([^~/]|~[01])*)+$/;
 
 const APT_PACKAGE = /^[a-z0-9][a-z0-9+.-]*(=[A-Za-z0-9.+:~-]+)?$/;
 
@@ -173,8 +173,6 @@ const placeholder: Check = (value) =>
 const template: Check = (value) =>
   value.includes(SECRET_MARKER) ? undefined : `must contain ${SECRET_MARKER}`;
 
-const jsonPointer: Check = (value) => (JSON_POINTER.test(value) ? undefined : "must be a JSON pointer");
-
 const mcpServerName: Check = (value) =>
   HOST_MCP_NAME.test(value) ? undefined : "is not an MCP server name (letters, digits, _ and -, at most 63)";
 
@@ -209,33 +207,10 @@ const ruleMode: ObjectCheck = (value) => {
   return value.template !== undefined && value.header === undefined ? "template needs a header" : undefined;
 };
 
-const oneUrlPart: ObjectCheck = (value) =>
-  value.urlPassword !== undefined && value.urlUsername !== undefined
-    ? "sets both urlPassword and urlUsername"
-    : undefined;
+const fileSecretKey: ObjectCheck = (value) => {
+  const format = (value.format ?? "json") as ToolConfigFormat;
 
-const fileSecretMode: ObjectCheck = (value) => {
-  const selected = [value.format, value.key, value.urlPassword, value.urlUsername].some(
-    (field) => field !== undefined,
-  );
-
-  if (value.pointer !== undefined) {
-    return selected ? "sets pointer together with format, key, urlPassword or urlUsername" : undefined;
-  }
-
-  const both = oneUrlPart(value);
-
-  if (both !== undefined) {
-    return both;
-  }
-
-  if (value.format === undefined || value.key === undefined) {
-    return "needs a pointer, or a format and a key";
-  }
-
-  return isToolConfigKey(value.format as ToolConfigFormat, String(value.key))
-    ? undefined
-    : `key does not fit the ${String(value.format)} format`;
+  return isToolConfigKey(format, String(value.key)) ? undefined : `key does not fit the ${format} format`;
 };
 
 const text = (check?: Check): Spec => ({ type: "string", check });
@@ -259,25 +234,18 @@ const ARGV: Spec = { type: "array", items: text(withoutNul), check: command };
 const SECRET_REF: Spec = {
   type: "keyed",
   variants: {
-    env: {
-      ...shape({ env: text(variable), urlPassword: { type: "true" }, urlUsername: { type: "true" } }, [
-        "env",
-      ]),
-      check: oneUrlPart,
-    },
+    env: shape({ env: text(variable), url: choice(URL_PARTS) }, ["env"]),
     file: {
       ...shape(
         {
           file: text(absolutePath),
-          pointer: text(jsonPointer),
           format: choice(TOOL_CONFIG_FORMATS),
           key: text(nonEmpty),
-          urlPassword: { type: "true" },
-          urlUsername: { type: "true" },
+          url: choice(URL_PARTS),
         },
-        ["file"],
+        ["file", "key"],
       ),
-      check: fileSecretMode,
+      check: fileSecretKey,
     },
     command: shape({ command: { type: "array", items: text(nonEmpty), check: notEmptyList } }, ["command"]),
     piAuth: shape({ piAuth: text(nonEmpty), bearer: flag }, ["piAuth"]),
@@ -545,8 +513,6 @@ export const RESOURCE_BOUNDS = {
   shmMiB: { min: 1, max: VM_BOUNDS.memoryGiB.max * 1024 },
 } as const;
 
-const RESOURCE_KEYS = ["cpus", "memoryGiB"] as const;
-
 const serviceMemoryOf = (services: unknown) =>
   (Array.isArray(services) ? services : []).reduce<number>(
     (sum, service) =>
@@ -554,48 +520,29 @@ const serviceMemoryOf = (services: unknown) =>
     0,
   );
 
-const memoryWithinVm = (
-  agent: number | undefined,
-  services: number,
-  vm: number | undefined,
-  vmName: string,
-) => {
-  if (vm === undefined || services === 0 || (agent ?? 0) + services <= vm) {
+const memoryWithinVm = (services: number, vm: number | undefined, vmName: string) => {
+  if (vm === undefined || services <= vm) {
     return undefined;
   }
 
-  return `resources.memoryGiB ${agent ?? 0} plus the services' memoryGiB ${services} is larger than ${vmName}; the agent and every service share the VM`;
+  return `the services' memoryGiB ${services} is larger than ${vmName}; the agent and every service share the VM`;
 };
 
 export const defaultVmMemoryProblem = (
-  config: { resources: { memoryGiB?: number }; services: Array<{ memoryGiB?: number }> },
+  config: { services: Array<{ memoryGiB?: number }> },
   defaultGiB: number,
-) => {
-  const agent = config.resources.memoryGiB;
-  const vmName = `the ${defaultGiB} GiB the VM gets by default on this Mac (vm.memoryGiB is not set)`;
-
-  if (agent !== undefined && agent > defaultGiB) {
-    return `resources.memoryGiB ${agent} is larger than ${vmName}; resources limits one container inside the VM`;
-  }
-
-  return memoryWithinVm(agent, serviceMemoryOf(config.services), defaultGiB, vmName);
-};
-
-const resourcesWithinVm: ObjectCheck = (value) => {
-  const resources = (value.resources ?? {}) as Record<string, number | undefined>;
-  const vm = (value.vm ?? {}) as Record<string, number | undefined>;
-  const larger = RESOURCE_KEYS.find((key) => (resources[key] ?? 0) > (vm[key] ?? Number.POSITIVE_INFINITY));
-
-  if (larger !== undefined) {
-    return `resources.${larger} ${resources[larger]} is larger than vm.${larger} ${vm[larger]}; resources limits one container inside the VM`;
-  }
-
-  return memoryWithinVm(
-    resources.memoryGiB,
-    serviceMemoryOf(value.services),
-    vm.memoryGiB,
-    `vm.memoryGiB ${vm.memoryGiB}`,
+) =>
+  memoryWithinVm(
+    serviceMemoryOf(config.services),
+    defaultGiB,
+    `the ${defaultGiB} GiB the VM gets by default on this Mac (vm.memoryGiB is not set)`,
   );
+
+const servicesWithinVm: ObjectCheck = (value) => {
+  const memoryGiB = fieldOf(value.vm, "memoryGiB");
+  const vm = typeof memoryGiB === "number" ? memoryGiB : undefined;
+
+  return memoryWithinVm(serviceMemoryOf(value.services), vm, `vm.memoryGiB ${vm}`);
 };
 
 const agentVolumeNames = (mounts: unknown) => {
@@ -618,7 +565,7 @@ const agentSharesAsDefaultUser: ObjectCheck = (value) => {
     : `services: mounts the volume ${String(clash.name)} as ${clash.user}, but mounts.volumes shares it with the agent, so every service that mounts it runs as ${DEFAULT_SERVICE_USER}`;
 };
 
-const configCheck: ObjectCheck = (value) => resourcesWithinVm(value) ?? agentSharesAsDefaultUser(value);
+const configCheck: ObjectCheck = (value) => servicesWithinVm(value) ?? agentSharesAsDefaultUser(value);
 
 const SERVICE_NAME = /^[a-z][a-z0-9-]{0,30}$/;
 
@@ -759,7 +706,7 @@ const CONFIG_SPEC: ObjectSpec = {
     }),
     credentials: shape({
       rules: { type: "array", items: CREDENTIAL_RULE, check: uniqueIds },
-      derive: shape({ enabled: flag, hosts: list(hostPattern) }),
+      derive: shape({ hosts: list(hostPattern) }),
     }),
     egress: shape({
       allow: list(egressEntry),
@@ -790,8 +737,6 @@ const CONFIG_SPEC: ObjectSpec = {
     resources: {
       type: "object",
       properties: {
-        cpus: positive,
-        memoryGiB: positive,
         pids: wholeWithin(RESOURCE_BOUNDS.pids.min, RESOURCE_BOUNDS.pids.max),
         openFiles: wholeWithin(RESOURCE_BOUNDS.openFiles.min, RESOURCE_BOUNDS.openFiles.max),
         shmMiB: wholeWithin(RESOURCE_BOUNDS.shmMiB.min, RESOURCE_BOUNDS.shmMiB.max),
@@ -826,6 +771,12 @@ const normalized = (config: UserConfig): UserConfig => {
 };
 
 export const validateConfig = (value: unknown): UserConfig => {
+  const removed = removedKeyProblem(value);
+
+  if (removed !== undefined) {
+    throw new LauncherError(`config: ${printable(removed)}`);
+  }
+
   const found = problemOf(CONFIG_SPEC, value, "");
 
   if (found !== undefined) {

@@ -17,7 +17,6 @@ export interface TmpfsMount {
 }
 
 interface ContainerResources {
-  cpus?: number;
   memoryGiB?: number;
   pids: number;
   openFiles?: number;

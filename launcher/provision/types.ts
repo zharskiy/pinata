@@ -4,8 +4,6 @@ import type { DerivedSandboxPi } from "../hostpi/index.ts";
 
 export interface SandboxStatusInput {
   resources: {
-    cpus?: number;
-    memoryGiB?: number;
     pids: number;
     openFiles?: number;
     shmMiB?: number;

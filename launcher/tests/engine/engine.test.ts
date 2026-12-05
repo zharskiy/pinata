@@ -100,7 +100,7 @@ const baseSpec: ContainerSpec = {
     { path: "/home/pi", mode: "1777" },
   ],
   init: true,
-  resources: { cpus: 2, memoryGiB: 4, pids: 4096 },
+  resources: { memoryGiB: 4, pids: 4096 },
   capabilities: ["CHOWN"],
   autoRemove: true,
 };

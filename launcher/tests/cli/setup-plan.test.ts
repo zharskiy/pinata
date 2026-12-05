@@ -62,13 +62,12 @@ describe("first run", () => {
 });
 
 describe("ownedProblems", () => {
-  it("names a bad vm value, a refused root and a container limit above the VM", async () => {
+  it("names a bad vm value and a refused root", async () => {
     const home = await realpath(tempDir("plan-home"));
     const context = { home, env: { PI_CODING_AGENT_DIR: join(home, "agent") } };
     const document = documentOf({
       workspaceRoot: "~/.ssh/keys",
       vm: { memoryGiB: 1, cpus: 2 },
-      resources: { cpus: 4 },
       writeBack: { enabled: true },
     });
 
@@ -77,7 +76,6 @@ describe("ownedProblems", () => {
         key: "workspaceRoot",
         message: "~/.ssh/keys lies inside ~/.ssh, which the sandbox must never see.",
       },
-      { key: "vm.cpus", message: expect.stringContaining("resources.cpus 4 is larger than vm.cpus 2") },
       { key: "vm.memoryGiB", message: "config: vm.memoryGiB must be at least 2" },
     ]);
   });
@@ -271,12 +269,12 @@ describe("planOf", () => {
     ).toMatchObject({ next: {}, vm: { kind: "none" }, problems: [NO_ROOT] });
     expect(
       planOf(
-        documentOf({ resources: { cpus: 8 } }),
+        documentOf({ services: [{ name: "db", command: ["db"], memoryGiB: 9 }] }),
         answersOf({ vm: { cpus: 4, memoryGiB: 8, diskGiB: 60 } }),
         factsOf(),
         SHARE,
       ).problems,
-    ).toEqual([expect.stringContaining("resources.cpus 8 is larger than vm.cpus 4")]);
+    ).toEqual([expect.stringContaining("the services' memoryGiB 9 is larger than vm.memoryGiB 8")]);
   });
 });
 

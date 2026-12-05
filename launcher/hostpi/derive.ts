@@ -8,9 +8,8 @@ import { mergeSections } from "./rules.ts";
 import type { DerivedSandboxPi, DeriveInput } from "./types.ts";
 
 const allowedByDerive = (derive: DeriveConfig, host: string) =>
-  derive.enabled &&
-  (derive.hosts === undefined ||
-    derive.hosts.some((pattern) => matchesPattern(normalizeHost(host), normalizeHost(pattern))));
+  derive.hosts === undefined ||
+  derive.hosts.some((pattern) => matchesPattern(normalizeHost(host), normalizeHost(pattern)));
 
 const keptDerived = (derived: CredentialRule[], manual: CredentialRule[], derive: DeriveConfig) => {
   const manualHosts = new Set(manual.map((rule) => rule.host.toLowerCase()));

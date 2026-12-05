@@ -148,8 +148,19 @@ const sandboxEnv = (input: ContainerSpecInput) => ({
   PI_CLIPBOARD_OSC52: "1",
 });
 
+const TERMINAL_VARIABLES = [
+  "TERM",
+  "COLORTERM",
+  "TERM_PROGRAM",
+  "TERM_PROGRAM_VERSION",
+  "LC_TERMINAL",
+  "LC_TERMINAL_VERSION",
+  "COLORFGBG",
+  "TMUX",
+];
+
 export const forwardedNames = (env: SandboxConfig["env"]) =>
-  env.allow.filter((name) => !Object.hasOwn(env.set, name));
+  [...new Set([...TERMINAL_VARIABLES, ...env.allow])].filter((name) => !Object.hasOwn(env.set, name));
 
 export const forwardedEnv = (
   names: string[],
@@ -279,8 +290,6 @@ export const buildContainerSpec = (input: ContainerSpecInput): LauncherContainer
     ],
     init: true,
     resources: {
-      cpus: config.resources.cpus,
-      memoryGiB: config.resources.memoryGiB,
       pids: config.resources.pids,
       openFiles: config.resources.openFiles,
       shmMiB: config.resources.shmMiB,

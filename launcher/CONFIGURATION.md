@@ -6,7 +6,7 @@ Every setting of the sandbox. For installing and everyday use, see [README.md](R
 
 One JSON file, `~/.pi/agent/pinata/config.json` (under `PI_CODING_AGENT_DIR` when set, or where `PINATA_USER_CONFIG` points). It belongs to the user who runs pinata, and nothing in a project folder adds to it.
 
-- A key you set replaces its default; `env.allow` adds to the terminal variables.
+- A key you set replaces its default.
 - `pinata init` is the only writer, and changes only `workspaceRoot`, the `vm` sizes and `writeBack.enabled`.
 - An invalid value or unknown key stops the launch and names the key. `pinata config` shows the result and each key's source.
 
@@ -46,17 +46,15 @@ There are no profiles and no per-project config, so:
 | `image.packages` | none | Debian packages added to the image |
 | `image.npmGlobal` | none | global npm packages, `name@version` |
 | `image.dockerfile` | none | a file of Dockerfile lines, run as root |
-| `credentials.derive.enabled` | `true` | derive credentials from host files; `false` still derives the git identity |
-| `credentials.derive.hosts` | every host | derive only for these hosts |
+| `credentials.derive.hosts` | every host | derive credentials from host pi files only for these hosts; `[]` for none |
 | `credentials.rules` | `[]` | credentials you define |
 | `tls.extraCa` | `[]` | extra CA certificates to trust |
 | `mounts.volumes` | `[]` | folders kept in shared volumes |
 | `mounts.binds` | `[]` | host paths mounted read-only |
 | `setup` | `[]` | commands run before pi at every launch |
 | `services` | `[]` | long-running processes reached on `localhost` |
-| `env.allow` | terminal variables | shell variables passed in |
+| `env.allow` | `[]` | shell variables passed in besides the terminal ones |
 | `env.set` | none | variables with a fixed value |
-| `resources.cpus`, `resources.memoryGiB` | no limit | CPU and memory of each container |
 | `resources.pids` | `4096` | processes and threads of each container |
 | `resources.openFiles` | engine default | open files of each process |
 | `resources.shmMiB` | engine default, 64 | size of `/dev/shm` |
@@ -196,7 +194,7 @@ Processes such as a database, in containers of their own. Every session of a sta
 { "vm": { "cpus": 4, "memoryGiB": 8, "diskGiB": 80 } }
 ```
 
-`pinata init` sets these for Custom and removes them for Automatic, which sizes the VM from this Mac. A size this Mac cannot give is refused at launch. A disk never shrinks. A `resources` value above the matching `vm` value is an error, and services' `memoryGiB` counts with `resources.memoryGiB`.
+`pinata init` sets these for Custom and removes them for Automatic, which sizes the VM from this Mac. A size this Mac cannot give is refused at launch. A disk never shrinks. The agent's container may use the whole VM; services' `memoryGiB` together above `vm.memoryGiB` is an error.
 
 ### Container limits
 
@@ -230,7 +228,7 @@ Required; `pinata init` sets it. Pi starts only inside it and refuses a reposito
 
 ## Variables passed into the sandbox
 
-`env.allow` adds shell variables to `TERM`, `COLORTERM`, `TERM_PROGRAM`, `TERM_PROGRAM_VERSION`, `LC_TERMINAL`, `LC_TERMINAL_VERSION`, `COLORFGBG` and `TMUX`. Names that look like secrets, proxy variables and names pinata sets are refused, and a value that looks like a credential stays on your Mac. The image's only locale is `C.UTF-8`, so a forwarded `LANG` needs its locale generated in `image.dockerfile`.
+`TERM`, `COLORTERM`, `TERM_PROGRAM`, `TERM_PROGRAM_VERSION`, `LC_TERMINAL`, `LC_TERMINAL_VERSION`, `COLORFGBG` and `TMUX` are always passed in, and `env.allow` adds shell variables to them. Names that look like secrets, proxy variables and names pinata sets are refused, and a value that looks like a credential stays on your Mac. The image's only locale is `C.UTF-8`, so a forwarded `LANG` needs its locale generated in `image.dockerfile`.
 
 Inside, `PINATA=1` marks the sandbox, `PINATA_STATUS` names a JSON file of what the config gives the agent, without tokens or host paths, the proxy variables point at `http://pinata-proxy:3128` with `localhost` excluded, and `TZ` is your Mac's.
 
@@ -265,13 +263,13 @@ A rule makes its `host` (and optional `port`, `pathPrefix`) reachable and either
 | `secret` | the secret is |
 | --- | --- |
 | `{ "env": "NAME" }` | a variable of the shell that runs `pi` |
-| `{ "file": "/path", "pointer": "/a/b" }` | a value at a JSON pointer in a host file |
-| `{ "file": "/path", "format": "npmrc", "key": "…" }` | a value in a `json`, `npmrc`, `ini` or `maven-servers` file |
+| `{ "file": "/path", "key": "/a/b" }` | a value at a JSON pointer in a host file |
+| `{ "file": "/path", "format": "npmrc", "key": "…" }` | a value in an `npmrc`, `ini` or `maven-servers` file |
 | `{ "command": ["cmd", "arg"] }` | a host command's output, or `{ "token", "expiresAt" }` |
 | `{ "piAuth": "<provider>" }` | host pi's credential; `"bearer": true` for its bearer token |
 | `{ "mcpOAuth": { "server": "<name>", "url": "https://…" } }` | the token of an MCP server signed in with `pi mcp login` |
 
-`env` and `file` with `format` take `"urlPassword": true` or `"urlUsername": true` to use part of a URL. A command is not checked when the config loads, only when the proxy first needs it, and runs with a minimal environment, so give an absolute path; a password-manager CLI that needs a session variable fails. Its result is kept for 300 s, or until 30 s before its `expiresAt`.
+`env` and `file` take `"url": "password"` or `"url": "username"` to use part of a URL. A command is not checked when the config loads, only when the proxy first needs it, and runs with a minimal environment, so give an absolute path; a password-manager CLI that needs a session variable fails. Its result is kept for 300 s, or until 30 s before its `expiresAt`.
 
 ### Secrets of stdio MCP servers
 

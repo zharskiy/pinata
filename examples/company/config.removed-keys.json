@@ -1,1 +1,1 @@
-["workspaceRoots", "mounts.sharedCaches"]
+["workspaceRoots", "mounts.sharedCaches", "resources.cpus", "resources.memoryGiB"]

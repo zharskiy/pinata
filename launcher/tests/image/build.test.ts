@@ -132,7 +132,7 @@ describe("sandboxInputs", () => {
           rules: [
             { id: "llm", host: "llm.example.com", placeholder: "pinata-llm", secret: { env: "LLM_KEY" } },
           ],
-          derive: { enabled: true },
+          derive: {},
         },
       }),
       piVersion: "1.5.0",

@@ -13,7 +13,7 @@ describe("validateConfig", () => {
       mounts: { volumes: ["~/.npm"], binds: [{ source: "~/ref", target: "/srv/ref" }] },
       setup: [["npm", "ci"]],
       env: { allow: ["TERM", "EDITOR"] },
-      resources: { cpus: 4, memoryGiB: 8 },
+      resources: { pids: 8192, shmMiB: 512 },
     };
 
     expect(validateConfig(config)).toEqual(config);
@@ -50,7 +50,7 @@ describe("validateConfig", () => {
     expect(configProblem({ egress: { allow: ["github.com:"] } })).toBe(
       "config: egress.allow[0] must be a host name or host:port",
     );
-    expect(configProblem({ resources: { cpus: 0 } })).toBe("config: resources.cpus must be greater than 0");
+    expect(configProblem({ resources: { pids: 1.5 } })).toBe("config: resources.pids must be a whole number");
     expect(configProblem({ ssh: { agent: true } })).toBe("config: ssh is not a known key");
     expect(configProblem({ image: { reference: `ghcr.io/acme/pi@sha256:${"a".repeat(64)}` } })).toBe(
       "config: image.reference is not a known key",
