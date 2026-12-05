@@ -1,5 +1,47 @@
 # Changelog
 
+## [1.7.0](https://github.com/zharskiy/pinata/compare/v1.6.0...v1.7.0) (2026-12-05)
+
+
+### Features
+
+* **launcher:** forward PI_TRUE_COLOR into the sandbox ([7fe9bc8](https://github.com/zharskiy/pinata/commit/7fe9bc87f685e585caff557f174a2cafdc145336))
+* **spending:** keep subagent spend only as pi usage entries ([730edbf](https://github.com/zharskiy/pinata/commit/730edbf0434b60747dd7439788a40afd362bf097))
+* **spending:** keep subagent spend only as pi usage entries ([98a893c](https://github.com/zharskiy/pinata/commit/98a893c53abfe04388306a57b73bbacd11ceb22f))
+* **spending:** record agent spend in pi's own session stats ([f711272](https://github.com/zharskiy/pinata/commit/f71127288bcf2381eab213f6b6e857344f133356))
+
+
+### Bug Fixes
+
+* **examples:** expand the home path in the company install script without reading $ patterns ([197bf61](https://github.com/zharskiy/pinata/commit/197bf61bf8b08ddf8ffa721d6a160714c5500218))
+* insert secrets, placeholders and names without expanding $ patterns ([c9797e8](https://github.com/zharskiy/pinata/commit/c9797e8dcbf8b1cf11c1798882c7506678b61977))
+* keep another writer's temp file when the exclusive create fails ([573333e](https://github.com/zharskiy/pinata/commit/573333e438fd42ba40a47bded7a845ef79497281))
+* **launcher:** close the gaps a review found in the three fixes ([f35d6d8](https://github.com/zharskiy/pinata/commit/f35d6d8f6483c2d2ce831c18f0440f07069f96c5))
+* **launcher:** count a server that speaks only stateless MCP as working in the install probe ([a04a3f3](https://github.com/zharskiy/pinata/commit/a04a3f3187c1c11d883eed85c9dc1acddd201d49))
+* **launcher:** drop every proxy-* header on the terminating path ([8ee5960](https://github.com/zharskiy/pinata/commit/8ee5960692186406fd6944e46ff35b5a72e64efe))
+* **launcher:** end install's and update's options at a lone -- ([80fea81](https://github.com/zharskiy/pinata/commit/80fea81ec0ae01f0fb26875887e3937413e7a441))
+* **launcher:** forward only TMUX of the terminal variables pi 1.8.0 reads ([9a295b6](https://github.com/zharskiy/pinata/commit/9a295b66502a439e3091297df9b7ddaceb107695))
+* **launcher:** forward TMUX, STY and ZELLIJ into the sandbox ([698d390](https://github.com/zharskiy/pinata/commit/698d390db53648c79befb61e7ab6b9e822372f7e))
+* **launcher:** refuse host inputs under every sandbox-writable root ([0a1aaf1](https://github.com/zharskiy/pinata/commit/0a1aaf1d3f9af986e63c5fa1019756f1aca13be1))
+* **launcher:** take vm.lock by pid, not by a refreshed timer ([476a7c4](https://github.com/zharskiy/pinata/commit/476a7c452591bed872cc12ab1380c12ff9ecf1e3))
+* **launcher:** wait for the update check's result to be saved before exiting ([823a71c](https://github.com/zharskiy/pinata/commit/823a71c18c06adff0e2a282548bdaa40a2478d94))
+* **launcher:** wait for the update check's result to be saved before exiting ([3a31fb1](https://github.com/zharskiy/pinata/commit/3a31fb11e94b8ce09ab902c32299284356a5fe8b))
+* **launcher:** write the forwarder status in one step ([e59d016](https://github.com/zharskiy/pinata/commit/e59d0162470881449116b5167ec8dab665548361))
+* **pi-adapter:** read shifted and non-Latin keys sent as Kitty or modifyOtherKeys sequences ([68443d3](https://github.com/zharskiy/pinata/commit/68443d384672c30a9c3bace2a4e81f99e6403760))
+* **prune:** claim the folder marker of a session whose folder pi has not created ([9489faa](https://github.com/zharskiy/pinata/commit/9489faa041304858029def9c61361c1facafe430))
+* **spending:** mirror the plain per-field increase and pin what the adapter relies on ([4c6f557](https://github.com/zharskiy/pinata/commit/4c6f55779194ed248129e26b2825153df7c8dd11))
+* **subagents:** add the reply rule to caller messages sent to an agent ([e8a0bcb](https://github.com/zharskiy/pinata/commit/e8a0bcb87c144141abb0f9b9510932c45a420ee8))
+* **subagents:** keep the result out of the handoff tool when the task says hand over ([db2080f](https://github.com/zharskiy/pinata/commit/db2080f2e060b475b3b90f16a41d282e4bbeebba))
+* **subagents:** keep the result out of the handoff tool when the task says hand over ([3e8c127](https://github.com/zharskiy/pinata/commit/3e8c1272c17457fe84cfecf9d779f1bd3888f4eb))
+* **subagents:** publish no held text when nothing is held ([b0421be](https://github.com/zharskiy/pinata/commit/b0421be22d6419e0b6a166ab63ae150044b0f80e))
+* **test:** refuse guarded promise removals by rejecting ([dbfa155](https://github.com/zharskiy/pinata/commit/dbfa15553fd2de5c6c3b5b8b021a20f89dc365f4))
+* write user files in place again instead of by temp file and rename ([f662c41](https://github.com/zharskiy/pinata/commit/f662c414b4b01bcb6183adcca6ef0c0bb951cccf))
+
+
+### Reverts
+
+* test(subagents): tell the bare grants agent not to call a tool ([4b48ff6](https://github.com/zharskiy/pinata/commit/4b48ff6f92a89ec2e4dcb54235d2a2f985f473fd))
+
 ## [1.6.0](https://github.com/zharskiy/pinata/compare/v1.5.0...v1.6.0) (2026-12-02)
 
 
