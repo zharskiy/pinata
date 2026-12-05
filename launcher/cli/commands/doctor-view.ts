@@ -1,88 +1,55 @@
 import { noun } from "../../../helpers/index.ts";
 import {
+  type CheckId,
   type CheckResult,
+  type Group,
   inLayout,
   isNeutral,
   type NamedCheck,
   passed,
+  placementOf,
   type Section,
   VERBOSE_FLAG,
 } from "./doctor-checks.ts";
 
-type Briefs = (name: string) => string | undefined;
-
-interface Group {
-  name: string;
+export interface Row extends NamedCheck {
   section: Section;
-  members: string[];
-  detail: (brief: Briefs, has: (name: string) => boolean) => string | undefined;
 }
 
-const HIDDEN_WHEN_OK = new Set([
-  "pi command",
-  "provider hosts",
-  "open files",
-  "host side",
-  "file cache",
-  "proxy",
-  "proxy health",
-  "mcp",
-]);
+type GroupDetail = (
+  brief: (id: CheckId) => string | undefined,
+  has: (id: CheckId) => boolean,
+) => string | undefined;
 
 const joined = (separator: string, parts: Array<string | undefined>) =>
   parts.filter((part) => part !== undefined && part !== "").join(separator);
 
-const GROUPS: Group[] = [
-  {
-    name: "sessions",
-    section: "host",
-    members: ["sessions", "sessions share"],
-    detail: (brief) => joined(", ", [brief("sessions"), brief("sessions share")]),
-  },
-  {
-    name: "vm",
-    section: "sandbox",
-    members: ["vm shares", "vm", "vm size"],
-    detail: (brief, has) =>
-      joined(", ", [has("vm") ? "running" : undefined, brief("vm size"), brief("vm shares")]),
-  },
-  {
-    name: "sandbox",
-    section: "sandbox",
-    members: ["image", "container", "sync"],
-    detail: (brief, has) => (has("container") ? `starts here (${brief("image") || "its image"})` : undefined),
-  },
-  {
-    name: "tls",
-    section: "network",
-    members: ["tls inspection", "tls in sandbox", "trust"],
-    detail: (brief, has) =>
-      joined("; ", [
-        brief("tls inspection"),
-        has("tls in sandbox") ? "the sandbox trusts HTTPS through the proxy" : undefined,
-      ]),
-  },
-  {
-    name: "secrets",
-    section: "credentials",
-    members: ["credential sweep", "mcp-auth sweep", "settings sweep"],
-    detail: (brief) => joined("; ", ["no real credential inside the sandbox", brief("credential sweep")]),
-  },
-];
+const GROUPS: Record<Group, GroupDetail> = {
+  sessions: (brief) => joined(", ", [brief("sessions"), brief("sessions share")]),
+  vm: (brief, has) => joined(", ", [has("vm") ? "running" : undefined, brief("vm size"), brief("vm shares")]),
+  sandbox: (brief, has) => (has("container") ? `starts here (${brief("image") || "its image"})` : undefined),
+  tls: (brief, has) =>
+    joined("; ", [
+      brief("tls inspection"),
+      has("tls in sandbox") ? "the sandbox trusts HTTPS through the proxy" : undefined,
+    ]),
+  secrets: (brief) => joined("; ", ["no real credential inside the sandbox", brief("credential sweep")]),
+};
 
 const isQuiet = (result: CheckResult) => result.status === "ok" || isNeutral(result);
 
 const hasReasons = (result: CheckResult) => (result.reasons ?? []).length > 0;
 
-const isRule = (check: NamedCheck) => check.group === "rules";
+const isRule = (check: NamedCheck) => check.id === "rule";
 
 const isPassingRule = (check: NamedCheck) => isRule(check) && check.result.status === "ok";
 
-const rulesSummary = (passing: NamedCheck[], others: boolean): NamedCheck => {
+const rulesSummary = (passing: Row[], others: boolean): Row => {
   const logins = passing.every((check) => check.login === true);
   const rule = logins ? "login" : "credential rule";
 
   return {
+    id: "rule",
     name: logins ? "logins" : "credential hosts",
     section: "credentials",
     result: passed(
@@ -91,7 +58,7 @@ const rulesSummary = (passing: NamedCheck[], others: boolean): NamedCheck => {
   };
 };
 
-const collapsed = (checks: NamedCheck[]) => {
+const collapsed = (checks: Row[]) => {
   const passing = checks.filter(isPassingRule);
 
   if (passing.length === 0) {
@@ -113,9 +80,9 @@ const mergedRow = (group: Group, members: NamedCheck[]): NamedCheck[] | undefine
   }
 
   const ok = members.filter((member) => member.result.status === "ok");
-  const brief = (name: string) => ok.find((member) => member.name === name)?.result.brief;
-  const has = (name: string) => ok.some((member) => member.name === name);
-  const detail = group.detail(brief, has);
+  const brief = (id: CheckId) => ok.find((member) => member.id === id)?.result.brief;
+  const has = (id: CheckId) => ok.some((member) => member.id === id);
+  const detail = GROUPS[group](brief, has);
 
   if (detail === undefined || detail === "") {
     return undefined;
@@ -123,18 +90,12 @@ const mergedRow = (group: Group, members: NamedCheck[]): NamedCheck[] | undefine
 
   const reasons = members.flatMap((member) => member.result.reasons ?? []);
 
-  return [
-    {
-      name: group.name,
-      section: group.section,
-      result: passed(detail, reasons.length === 0 ? {} : { reasons }),
-    },
-  ];
+  return [{ id: group, result: passed(detail, reasons.length === 0 ? {} : { reasons }) }];
 };
 
 const grouped = (checks: NamedCheck[]) =>
-  GROUPS.reduce((rows, group) => {
-    const isMember = (check: NamedCheck) => check.group === undefined && group.members.includes(check.name);
+  (Object.keys(GROUPS) as Group[]).reduce((rows, group) => {
+    const isMember = (check: NamedCheck) => placementOf(check.id).group === group;
     const merged = mergedRow(group, rows.filter(isMember));
 
     return merged === undefined
@@ -142,7 +103,7 @@ const grouped = (checks: NamedCheck[]) =>
       : [...rows.filter((check) => !isMember(check)), ...merged];
   }, checks);
 
-const isHiddenWhenOk = (check: NamedCheck) => check.group === undefined && HIDDEN_WHEN_OK.has(check.name);
+const isHiddenWhenOk = (check: NamedCheck) => placementOf(check.id).quiet === true;
 
 const isShown = (check: NamedCheck) => {
   if (isNeutral(check.result)) {
@@ -156,16 +117,17 @@ const isShown = (check: NamedCheck) => {
   return check.result.brief !== undefined || hasReasons(check.result);
 };
 
-const shownByDefault = (check: NamedCheck): NamedCheck => {
-  const moved: NamedCheck = check.section === "leak sweep" ? { ...check, section: "credentials" } : check;
+const shownByDefault = (check: NamedCheck): Row => {
+  const { section } = placementOf(check.id);
+  const moved: Row = { ...check, section: section === "leak sweep" ? "credentials" : section };
   const { brief } = check.result;
 
-  return isHiddenWhenOk(check) && check.name === "mcp" && check.result.status === "ok" && brief !== undefined
+  return check.id === "mcp" && check.result.status === "ok" && brief !== undefined
     ? { ...moved, result: { ...moved.result, detail: brief } }
     : moved;
 };
 
-const withNote = (check: NamedCheck): NamedCheck =>
+const withNote = (check: Row): Row =>
   check.note === undefined
     ? check
     : {
@@ -173,9 +135,10 @@ const withNote = (check: NamedCheck): NamedCheck =>
         result: { ...check.result, detail: joined(" ", [check.result.detail, `(${check.note})`]) },
       };
 
-export const verboseRows = (checks: NamedCheck[]) => inLayout(checks).map(withNote);
+export const verboseRows = (checks: NamedCheck[]) =>
+  inLayout(checks).map((check) => withNote({ ...check, section: placementOf(check.id).section }));
 
-const withFailedRuleNote = (check: NamedCheck) =>
+const withFailedRuleNote = (check: Row) =>
   isRule(check) && check.configured === true && check.result.status !== "ok" ? withNote(check) : check;
 
 export const defaultRows = (checks: NamedCheck[]) =>

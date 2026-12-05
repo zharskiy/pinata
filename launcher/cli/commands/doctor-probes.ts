@@ -456,12 +456,11 @@ export const checkRules = async (
   const configuredIds = new Set(configured.map((rule) => rule.id));
 
   return [
-    { name: "trust", section: "credentials", result: trustResult(answers) },
+    { id: "trust", result: trustResult(answers) },
     ...answers.map(
       (answer): NamedCheck => ({
+        id: "rule",
         name: labelOf(answer.rule),
-        section: "credentials",
-        group: "rules",
         note: `rule ${answer.rule.id}`,
         login: "piAuth" in answer.rule.secret,
         configured: configuredIds.has(answer.rule.id),

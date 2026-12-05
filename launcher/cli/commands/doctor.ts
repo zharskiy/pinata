@@ -40,11 +40,11 @@ import {
 } from "../core/vm.ts";
 import { colourOf } from "../prompt/index.ts";
 import {
+  type CheckId,
   type CheckResult,
   failed,
   type NamedCheck,
   passed,
-  type Section,
   skipped,
   VERBOSE_FLAG,
   verdictOf,
@@ -95,10 +95,15 @@ interface Run {
 
 const NOTICE_PREFIX = "pinata: ";
 
-const stageLabel = (stage: Stage) => (stage === "host" ? "host side" : stage);
-
-const stageSection = (stage: Stage): Section =>
-  stage === "host" ? "host" : stage === "proxy" ? "network" : "sandbox";
+const STAGE_CHECKS: Record<Stage, CheckId> = {
+  vm: "vm",
+  shares: "vm shares",
+  host: "host side",
+  proxy: "proxy",
+  image: "image",
+  container: "container",
+  sync: "sync",
+};
 
 const withoutPrefix = (line: string) =>
   line.startsWith(NOTICE_PREFIX) ? line.slice(NOTICE_PREFIX.length) : line;
@@ -142,8 +147,7 @@ const stageResult = (stage: Stage, outcome: StageOutcome) => {
 };
 
 const stageCheck = (stage: Stage, outcome: StageOutcome): NamedCheck => ({
-  name: stageLabel(stage),
-  section: stageSection(stage),
+  id: STAGE_CHECKS[stage],
   result: stageResult(stage, outcome),
 });
 
@@ -382,8 +386,8 @@ const sharesOf = (deps: CliDeps, context: LaunchContext, backend: Backend) =>
   }));
 
 const single =
-  (name: string, section: Section, check: (input: ProbeInput) => Promise<CheckResult>): Probe =>
-  async (input) => [{ name, section, result: await attempt(() => check(input)) }];
+  (id: CheckId, check: (input: ProbeInput) => Promise<CheckResult>): Probe =>
+  async (input) => [{ id, result: await attempt(() => check(input)) }];
 
 const inOrder =
   (...probes: Probe[]): Probe =>
@@ -437,9 +441,7 @@ const ruleChecks: Probe = (input) => {
     rules,
     ruleHints(input, rules),
     input.context.effective.config.credentials.rules,
-  ).catch((error: unknown) => [
-    { name: "trust", section: "credentials", result: failed(errorMessage(error)) },
-  ]);
+  ).catch((error: unknown) => [{ id: "trust", result: failed(errorMessage(error)) }]);
 };
 
 const sessionsShareCheck = async (target: ProbeTarget, context: LaunchContext) => {
@@ -453,22 +455,22 @@ const sessionsShareCheck = async (target: ProbeTarget, context: LaunchContext) =
 };
 
 const PROBES: Probe[] = [
-  single("proxy health", "network", ({ sandbox }) => proxyHealth(sandbox.proxy)),
-  single("credential sweep", "leak sweep", ({ target, context, sandbox }) =>
+  single("proxy health", ({ sandbox }) => proxyHealth(sandbox.proxy)),
+  single("credential sweep", ({ target, context, sandbox }) =>
     sweepCredentials(target, sandbox.proxy?.token, context.effective.config.env.set),
   ),
-  single("isolation", "network", ({ target }) => checkNoRoute(target)),
-  single("tls in sandbox", "network", async ({ target, hostTls }) =>
+  single("isolation", ({ target }) => checkNoRoute(target)),
+  single("tls in sandbox", async ({ target, hostTls }) =>
     sandboxTlsResult(await readSandboxTls(target), await hostTls()),
   ),
   inOrder(
-    single("mcp", "network", ({ target }) => checkMcp(target)),
-    single("mcp-auth sweep", "leak sweep", ({ target }) => checkMcpAuthSweep(target)),
-    single("settings sweep", "leak sweep", ({ target }) => checkSettingsSweep(target)),
+    single("mcp", ({ target }) => checkMcp(target)),
+    single("mcp-auth sweep", ({ target }) => checkMcpAuthSweep(target)),
+    single("settings sweep", ({ target }) => checkSettingsSweep(target)),
   ),
-  single("sessions share", "sandbox", ({ target, context }) => sessionsShareCheck(target, context)),
+  single("sessions share", ({ target, context }) => sessionsShareCheck(target, context)),
   ruleChecks,
-  single("vm size", "sandbox", ({ deps, context, sandbox }) => sizeCheck(deps, context, sandbox)),
+  single("vm size", ({ deps, context, sandbox }) => sizeCheck(deps, context, sandbox)),
 ];
 
 const probe = async (deps: CliDeps, context: LaunchContext, sandbox: Sandbox, run: Run) => {
@@ -494,8 +496,8 @@ const blockedChecks = (deps: CliDeps, rules: CredentialRule[]) => {
       ),
     ).map(
       (denial): NamedCheck => ({
+        id: "blocked",
         name: `blocked ${denialAuthority(denial)}`,
-        section: "network",
         result: advice(denial),
       }),
     );
@@ -512,8 +514,7 @@ const STAGE_STEPS: Record<Stage, string> = {
 };
 
 const notRun = (stage: Stage | undefined): NamedCheck => ({
-  name: "sandbox checks",
-  section: "sandbox",
+  id: "sandbox checks",
   result: skipped(
     stage === undefined
       ? "not run, because preparing the sandbox was stopped"
@@ -526,8 +527,7 @@ const sandboxChecks = async (deps: CliDeps, context: LaunchContext, backend: Bac
 
   if (pi === undefined) {
     run.checks.push({
-      name: "sandbox",
-      section: "sandbox",
+      id: "sandbox",
       result: skipped("not started: there is no host pi"),
     });
 
@@ -544,7 +544,7 @@ const sandboxChecks = async (deps: CliDeps, context: LaunchContext, backend: Bac
 
     run.checks.push(stageCheck(stage, outcome));
 
-    run.progress.line(`${stageLabel(stage)} ${outcome.ok ? "ready" : "failed"}`);
+    run.progress.line(`${STAGE_CHECKS[stage]} ${outcome.ok ? "ready" : "failed"}`);
   };
   const use = async (sandbox: Sandbox) => {
     seen.rules = sandbox.host.derived.rules;
@@ -581,8 +581,7 @@ const sandboxChecks = async (deps: CliDeps, context: LaunchContext, backend: Bac
 
 const skipSandbox = (run: Run, missing: string[]) => {
   run.checks.push({
-    name: "sandbox",
-    section: "sandbox",
+    id: "sandbox",
     result: skipped(`not started until the VM shares ${missing.join(", ")}`),
   });
 
@@ -596,8 +595,7 @@ const ROOTLESS_SHARES: SharesOutcome = {
 
 const skipRootless = (run: Run) => {
   run.checks.push({
-    name: "sandbox",
-    section: "sandbox",
+    id: "sandbox",
     result: skipped("not started: workspaceRoot is not set, so the VM was not started"),
   });
 
@@ -615,10 +613,9 @@ const fitsHost = async (deps: CliDeps, context: LaunchContext, run: Run) => {
     const hint = error instanceof LauncherError ? error.hint : undefined;
 
     run.checks.push(
-      { name: "vm size", section: "sandbox", result: failed(errorMessage(error), { hint }) },
+      { id: "vm size", result: failed(errorMessage(error), { hint }) },
       {
-        name: "sandbox",
-        section: "sandbox",
+        id: "sandbox",
         result: skipped("not started: vm asks for more than this Mac has"),
       },
     );
@@ -645,7 +642,7 @@ const runChecks = async (deps: CliDeps, progress: Progress, checks: NamedCheck[]
   const rootless = context.effective.config.workspaceRoot === undefined;
   const shares = rootless ? ROOTLESS_SHARES : await sharesOf(deps, context, backend);
 
-  run.checks.push({ name: "vm shares", section: "sandbox", result: shares.result });
+  run.checks.push({ id: "vm shares", result: shares.result });
 
   const signal = (await fitsHost(deps, context, run))
     ? rootless
@@ -656,16 +653,14 @@ const runChecks = async (deps: CliDeps, progress: Progress, checks: NamedCheck[]
     : undefined;
 
   run.checks.push({
-    name: "file cache",
-    section: "sandbox",
+    id: "file cache",
     result: await attempt(() => fileCacheCheck(deps, context, backend.vm, run.vmRunning)),
   });
 
   run.progress.line("checking the host");
 
   run.checks.push(...(await hostChecks(deps, context, packageDir)), {
-    name: "tls inspection",
-    section: "network",
+    id: "tls inspection",
     result: tlsInspectionResult(await run.hostTls()),
   });
 
