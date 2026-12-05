@@ -1,17 +1,15 @@
 import { chmod, lstat, mkdir, readdir, readFile, realpath, rm, stat, symlink } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { DerivedSandboxPi, DerivedTools } from "../../hostpi/index.ts";
+import type { DerivedSandboxPi, GitIdentity } from "../../hostpi/index.ts";
 import { renderAgentDir } from "../../provision/index.ts";
 import type { HostLinkGuard } from "../../provision/types.ts";
 import { stateLayout } from "../../shared/index.ts";
 import { NO_STATUS, OPEN_GUARD, tempDir, writeText } from "./fixtures.ts";
 
-const NO_TOOLS: DerivedTools = { git: {} };
-
 const derived = (
   key = "pinata-aaaaaaaaaaaaaaaaaaaaaaaa",
-  tools: Partial<DerivedTools> = {},
+  gitIdentity: GitIdentity = {},
 ): DerivedSandboxPi => ({
   rules: [],
   hosts: [],
@@ -20,7 +18,7 @@ const derived = (
     "models.json": { providers: {} },
     "mcp.json": { mcpServers: {} },
   },
-  tools: { ...NO_TOOLS, ...tools },
+  gitIdentity,
   oauthServers: [],
   notices: [],
   hostMcp: [],
@@ -259,7 +257,7 @@ describe("renderAgentDir", () => {
       stateDir,
       hostAgentDir: host,
       hostHome: host,
-      derived: derived(undefined, { git: { name: 'Max "Z"', email: "max@corp.test" } }),
+      derived: derived(undefined, { name: 'Max "Z"', email: "max@corp.test" }),
       status: NO_STATUS,
       guard: OPEN_GUARD,
     });

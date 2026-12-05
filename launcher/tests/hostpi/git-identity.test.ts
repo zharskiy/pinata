@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { deriveHostTools } from "../../hostpi/index.ts";
+import { deriveGitIdentity } from "../../hostpi/index.ts";
 import { createFakeRunner, type FakeResponder } from "../support/fake-runner.ts";
 import { tempDir, writeExecutable } from "./fixtures.ts";
 
@@ -16,7 +16,7 @@ const derive = async (setup: Setup = {}) => {
   await writeExecutable(join(bin, "git"));
 
   const fake = createFakeRunner((call) => setup.respond?.(call));
-  const tools = await deriveHostTools({
+  const tools = await deriveGitIdentity({
     env: { PATH: `/nonexistent:${bin}` },
     runner: fake.runner,
     excludedRoots: setup.excludedRoots?.(home) ?? [],
@@ -31,7 +31,7 @@ describe("git identity", () => {
       respond: () => ({ stdout: "user.name Max Z\nuser.email max@corp.test\n" }),
     });
 
-    expect(tools.value.git).toEqual({ name: "Max Z", email: "max@corp.test" });
+    expect(tools.value).toEqual({ name: "Max Z", email: "max@corp.test" });
     expect(tools.notices).toEqual([]);
     expect(calls.map((call) => call.file)).toEqual([join(bin, "git")]);
     expect(calls[0]?.args.slice(0, 4)).toEqual([
@@ -46,13 +46,13 @@ describe("git identity", () => {
     const { tools, calls } = await derive({ excludedRoots: (home) => [join(home, "bin")] });
 
     expect(calls).toEqual([]);
-    expect(tools.value.git).toEqual({});
+    expect(tools.value).toEqual({});
   });
 
   it("skips git with a notice when it does not answer in time", async () => {
     const { bin, tools } = await derive({ respond: () => ({ code: 124, timedOut: true }) });
 
-    expect(tools.value.git).toEqual({});
+    expect(tools.value).toEqual({});
     expect(tools.notices).toEqual([
       `git: ${join(bin, "git")} config --global did not answer within 10 s on the host; skipped`,
     ]);

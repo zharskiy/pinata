@@ -19,7 +19,7 @@ interface ProviderHostEntry {
 
 export type ProviderHosts = Record<string, ProviderHostEntry>;
 
-export interface ToolsInput {
+export interface GitIdentityInput {
   env: Record<string, string | undefined>;
   runner: CommandRunner;
   excludedRoots: string[];
@@ -30,18 +30,9 @@ export interface GitIdentity {
   email?: string;
 }
 
-export interface DerivedTools {
-  git: GitIdentity;
-}
-
-export interface ToolsSection {
-  value: DerivedTools;
-  notices: string[];
-}
-
 export interface DeriveInput {
   files: HostPiFiles;
-  tools?: ToolsSection;
+  gitIdentity?: { value: GitIdentity; notices: string[] };
   providerHosts: ProviderHosts;
   manual: CredentialRule[];
   hostMcp?: string[];
@@ -60,7 +51,7 @@ export interface DerivedSandboxPi {
   rules: CredentialRule[];
   hosts: string[];
   files: DerivedFiles;
-  tools: DerivedTools;
+  gitIdentity: GitIdentity;
   oauthServers: McpOAuthServer[];
   notices: string[];
   hostMcp: HostMcpRoute[];

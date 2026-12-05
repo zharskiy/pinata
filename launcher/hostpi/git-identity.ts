@@ -1,7 +1,7 @@
 import { devNull } from "node:os";
-import { findOnPath } from "../path-search.ts";
-import { noticeOnly, type Section } from "../rules.ts";
-import type { GitIdentity, ToolsInput } from "../types.ts";
+import { findOnPath } from "./path-search.ts";
+import { noticeOnly, type Section } from "./rules.ts";
+import type { GitIdentity, GitIdentityInput } from "./types.ts";
 
 const PROBE_TIMEOUT_MS = 10_000;
 
@@ -18,7 +18,7 @@ const identityOf = (stdout: string): GitIdentity =>
     }),
   );
 
-export const deriveGitIdentity = async (input: ToolsInput): Promise<Section<GitIdentity>> => {
+export const deriveGitIdentity = async (input: GitIdentityInput): Promise<Section<GitIdentity>> => {
   const git = await findOnPath(input.env, "git", input.excludedRoots);
 
   if (git === undefined) {

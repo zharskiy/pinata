@@ -3,7 +3,7 @@ import { join, posix } from "node:path";
 import { PERMISSION_BITS } from "../../helpers/index.ts";
 import { SUBAGENTS_AGENTS_DIR, SUBAGENTS_KNOWLEDGE_FILE } from "../config/index.ts";
 import { GUEST_PROXY_HOST, GUEST_PROXY_PORT } from "../engine/index.ts";
-import type { DerivedTools } from "../hostpi/index.ts";
+import type { GitIdentity } from "../hostpi/index.ts";
 import {
   jsonText,
   nonProxyHosts,
@@ -64,7 +64,7 @@ export const gitValue = (text: string) =>
     .replaceAll("\\", "\\\\")
     .replaceAll('"', '\\"')}"`;
 
-const gitIdentity = (git: DerivedTools["git"]) => {
+const gitIdentity = (git: GitIdentity) => {
   const entries = (["name", "email"] as const).flatMap((key) => {
     const value = git[key];
 
@@ -74,18 +74,18 @@ const gitIdentity = (git: DerivedTools["git"]) => {
   return entries.length === 0 ? [] : ["[user]", ...entries];
 };
 
-const gitConfig = (tools: DerivedTools) => [
+const gitConfig = (git: GitIdentity) => [
   "[core]",
   "\tcheckStat = minimal",
   "\ttrustctime = false",
-  ...gitIdentity(tools.git),
+  ...gitIdentity(git),
 ];
 
 const lines = (items: string[]) => Buffer.from(`${items.join("\n")}\n`);
 
-const toolFiles = (tools: DerivedTools): Array<[string, Buffer]> => [
+const toolFiles = (git: GitIdentity): Array<[string, Buffer]> => [
   ["tools/m2-settings.xml", Buffer.from(MAVEN_SETTINGS)],
-  ["tools/gitconfig", lines(gitConfig(tools))],
+  ["tools/gitconfig", lines(gitConfig(git))],
 ];
 
 export const hostAgentsSkillsDir = (hostHome: string) => join(hostHome, ".agents", "skills");
@@ -126,7 +126,7 @@ const desiredTree = async (input: RenderInput): Promise<{ tree: Tree; notices: s
       { data: Buffer.from(jsonText(value)), mode: FILE_MODE },
     ]),
     [RENDER_STATUS_FILE, { data: statusFile(input.status), mode: FILE_MODE }],
-    ...toolFiles(input.derived.tools).map(([name, data]): [string, { data: Buffer; mode: number }] => [
+    ...toolFiles(input.derived.gitIdentity).map(([name, data]): [string, { data: Buffer; mode: number }] => [
       name,
       { data, mode: FILE_MODE },
     ]),

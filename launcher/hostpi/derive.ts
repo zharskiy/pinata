@@ -30,10 +30,10 @@ export const deriveSandboxPi = (input: DeriveInput): DerivedSandboxPi => {
   const modelsSection = deriveModels(context, { ...models, providers }, input.providerHosts);
   const mcp = deriveMcp(context, objectOr(input.files.mcp), auth.credentials, input.hostMcp ?? []);
   const manual = input.manual;
-  const tools = input.tools ?? { value: { git: {} }, notices: [] };
+  const gitIdentity = input.gitIdentity ?? { value: {}, notices: [] };
   const sections = mergeSections<unknown>([auth, modelsSection, mcp]);
   const derived = keptDerived(sections.rules, manual, input.derive);
-  const notices = [...(input.files.notices ?? []), ...sections.notices, ...tools.notices];
+  const notices = [...(input.files.notices ?? []), ...sections.notices, ...gitIdentity.notices];
 
   return {
     rules: [...derived, ...manual],
@@ -43,7 +43,7 @@ export const deriveSandboxPi = (input: DeriveInput): DerivedSandboxPi => {
       "models.json": modelsSection.value,
       "mcp.json": mcp.value,
     },
-    tools: tools.value,
+    gitIdentity: gitIdentity.value,
     oauthServers: derived.flatMap((rule) =>
       "mcpOAuth" in rule.secret ? [{ name: rule.secret.mcpOAuth.server, url: rule.secret.mcpOAuth.url }] : [],
     ),

@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import {
   type DerivedSandboxPi,
-  deriveHostTools,
+  deriveGitIdentity,
   deriveSandboxPi,
   type HostPi,
   type HostPiFiles,
@@ -48,14 +48,14 @@ const deriveFor = async (deps: CliDeps, context: LaunchContext, files: HostPiFil
     mountedRoot: context.mountedRoot,
   });
   const refused = writableMcpFile(deps, excludedRoots, config.egress.hostMcp);
-  const [providers, salt, tools] = await settleAll([
+  const [providers, salt, gitIdentity] = await settleAll([
     providerHostsOf(deps, context, pi),
     ensureSalt(context.stateDir),
-    deriveHostTools({ env: deps.env, runner: deps.runner, excludedRoots }),
+    deriveGitIdentity({ env: deps.env, runner: deps.runner, excludedRoots }),
   ]);
   const derived = deriveSandboxPi({
     files,
-    tools,
+    gitIdentity,
     providerHosts: providers.hosts,
     manual: config.credentials.rules,
     hostMcp: refused.length > 0 ? [] : config.egress.hostMcp,
