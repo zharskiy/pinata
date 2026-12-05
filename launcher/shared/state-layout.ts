@@ -117,8 +117,6 @@ export const stateLayout = (stateDir: string) => ({
   launches: join(stateDir, "launches"),
   launchesLock: join(stateDir, "locks", "launches.lock"),
   proxy: proxyFiles(join(stateDir, "proxy")),
-  build: join(stateDir, "build"),
-  buildContext: (name: string) => join(stateDir, "build", name),
   buildLock: join(stateDir, "locks", "build.lock"),
   seedLock: (volume: string) =>
     join(stateDir, "locks", `seed-${shortHash(sha256Hex(volume), KEPT_NAME_HASH)}.lock`),

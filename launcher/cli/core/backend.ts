@@ -16,7 +16,7 @@ export interface BackendOptions {
 
 export const createBackend = (options: BackendOptions): Backend => {
   const { home, stateDir, runner, socketPath, timeouts } = options;
-  const engine = createEngine({ stateDir, runner, timeouts, ...vmEngineOptions(home, socketPath) });
+  const engine = createEngine({ stateDir, timeouts, ...vmEngineOptions(home, socketPath) });
 
   return { ...engine, vm: createVm({ home, stateDir, runner, detect: engine.detect }) };
 };
