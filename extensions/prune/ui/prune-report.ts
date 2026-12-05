@@ -63,8 +63,7 @@ export const bytesText = (bytes: number) => {
 export const rowText = (removed: Removed) =>
   removed.bytes > 0 ? `${countsText(removed)}, ${bytesText(removed.bytes)}` : countsText(removed);
 
-export const foreignRowText = (count: number) =>
-  `${counted(count, "session")} kept, maybe open elsewhere`;
+export const foreignRowText = (count: number) => `${counted(count, "session")} kept, maybe open elsewhere`;
 
 export const foreignText = (count: number, days: number) =>
   [
