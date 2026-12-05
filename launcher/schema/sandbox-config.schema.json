@@ -155,6 +155,7 @@
                       },
                       {
                         "if": {
+                          "required": ["format"],
                           "properties": {
                             "format": {
                               "enum": ["npmrc", "maven-servers"]
@@ -171,6 +172,7 @@
                       },
                       {
                         "if": {
+                          "required": ["format"],
                           "properties": {
                             "format": {
                               "const": "ini"
