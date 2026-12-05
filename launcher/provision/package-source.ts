@@ -46,8 +46,6 @@ const isGitPath = (host: string, path: string) => {
   return GIT_HOST.test(host) && repo !== undefined && isRepoPath(repo);
 };
 
-const GIT_PROTOCOLS = ["https:", "http:", "ssh:", "git:"];
-
 const GIT_URL = /^(https?|ssh|git):\/\//;
 
 const isGitUrl = (text: string) => {
@@ -56,7 +54,6 @@ const isGitUrl = (text: string) => {
     const ref = url.hash.slice(1);
 
     return (
-      GIT_PROTOCOLS.includes(url.protocol) &&
       url.search === "" &&
       (ref === "" || GIT_REF.test(ref)) &&
       isGitPath(url.hostname, url.pathname.replace(/^\/+|\/+$/g, ""))
@@ -68,11 +65,12 @@ const isGitUrl = (text: string) => {
 
 const isPrefixedGitShorthand = (text: string) => {
   const scp = SCP_SOURCE.exec(text);
-  const short = scp === null ? SHORT_SOURCE.exec(text) : null;
 
   if (scp !== null) {
     return isGitPath(scp[1] ?? "", scp[2] ?? "");
   }
+
+  const short = SHORT_SOURCE.exec(text);
 
   return short !== null && (short[1] ?? "").includes(".") && isGitPath(short[1] ?? "", short[2] ?? "");
 };
@@ -80,13 +78,14 @@ const isPrefixedGitShorthand = (text: string) => {
 const isGitSource = (source: string) => {
   const text = source.trim();
 
-  if (!GIT_PREFIX.test(text)) {
-    return GIT_URL.test(text) && isGitUrl(text);
+  const prefixed = GIT_PREFIX.test(text);
+  const rest = prefixed ? text.slice("git:".length).trim() : text;
+
+  if (GIT_URL.test(rest)) {
+    return isGitUrl(rest);
   }
 
-  const rest = text.slice("git:".length).trim();
-
-  return GIT_URL.test(rest) ? isGitUrl(rest) : isPrefixedGitShorthand(rest);
+  return prefixed && isPrefixedGitShorthand(rest);
 };
 
 type PackageSource =
