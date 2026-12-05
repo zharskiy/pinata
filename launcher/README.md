@@ -37,7 +37,7 @@ Pinata never installs, updates or removes pi. Install it with `curl -fsSL https:
 
 Every install imports the user-scope MCP servers of Claude Code, Cursor and Codex into `~/.pi/agent/mcp.json` and moves a local `/sse` url to the `/mcp` or `/stream` one that answers. On a terminal it first asks which of the apps it found to import from; `--yes`, `CI` or no terminal imports from all. A server you remove from pi's `mcp.json` comes back: set `"enabled": false`, untick its app, or pass `--no-mcp-import`.
 
-`pinata update` installs the latest pinata and runs its `pinata install` without the import. Pi in the sandbox follows the host pi.
+`pinata update` installs the latest pinata and runs its `pinata install` without the import.
 
 ### Set up the sandbox
 
@@ -52,7 +52,7 @@ PINATA_ROOT="$HOME/Projects" pinata install
 1. Start pi in a project: `cd ~/code/my-app && pi`. The first launch builds the image, which takes minutes; behind a TLS-inspecting proxy, set [`tls.extraCa`](CONFIGURATION.md#corporate-proxy-and-tls-inspection) first.
 2. Work as usual. A request to a host that is not allowed gets an error page saying what to do.
 3. Exit pi. Pinata names each host it blocked and the command that allows it.
-4. Allow it for every session, at once: `pinata egress allow docs.example.com`.
+4. Allow it for every session: `pinata egress allow docs.example.com`.
 5. If something does not work, run `pinata doctor`.
 
 ## Everyday use
@@ -65,14 +65,14 @@ PINATA_ROOT="$HOME/Projects" pinata install
 | `pi --version` | the pi version the sandbox runs, without starting a sandbox |
 | `pinata install [--yes] [--no-mcp-import]`, `pinata update`, `pinata uninstall [--sandbox]` | set up or repair the install, install the latest pinata, or remove it ([Uninstall](#uninstall)) |
 | `pinata --version`, `pinata help` | version and usage |
-| `pinata init [--yes]` | set up or change the projects folder, VM size and settings write-back, then apply them; --yes asks nothing |
+| `pinata init [--yes]` | set up or change the folder that holds your projects, VM size and settings write-back, then apply them to the sandbox VM; --yes asks nothing and applies the current settings |
 | `pinata status`, `pinata list` | the sandbox, its sessions, grants and volumes |
-| `pinata config` | the effective config, each key marked file or default |
+| `pinata config` | the effective config and whether each key comes from the config file or the default |
 | `pinata egress allow <host[:port]>`, `pinata egress revoke <host[:port]>` | allow a host for every session until revoked, or remove the grant |
 | `pinata egress list [--denied]` | the grants, or the hosts the proxy blocked |
 | `pinata stop` | stop the services and the sandbox VM when no pi session runs |
 | `pinata restart` | delete the sandbox VM with everything in it and create it again, once no pi session runs; the next pi rebuilds the image and reinstalls your extensions |
-| `pinata doctor [--verbose]` | prepare the sandbox like pi and report what needs attention by area, with the fix for each problem; --verbose lists every check |
+| `pinata doctor [--verbose]` | prepare the sandbox like pi and report what needs attention by area, with the fix for each problem; --verbose lists every check with its detail |
 
 `pinata restart` also deletes your services' data, the sessions kept inside with `sessions.host` off, and the sandbox data of every other pinata install that shares the VM.
 
@@ -92,7 +92,7 @@ PINATA_ROOT="$HOME/Projects" pinata install
 
 ### Where pi can start
 
-Pi starts in a repository or plain folder inside the [workspace root](CONFIGURATION.md#workspace-root), and not at all while it is unset. Wherever it starts, the sandbox sees the whole root, read-write. A repository whose git data lies outside the root is refused, and so are your home, `/`, system folders and credential folders. If your home is a git repository, pi starts under it only inside a repository of its own.
+Pi starts in a repository or plain folder inside the [workspace root](CONFIGURATION.md#workspace-root), and not while it is unset. Wherever it starts, the sandbox sees the whole root, read-write. A repository whose git data lies outside the root is refused, and so are your home, `/`, system folders and credential folders. If your home is a git repository, pi starts under it only inside a repository of its own.
 
 ## What it protects and what it does not
 
@@ -110,7 +110,7 @@ The full model is in [THREAT-MODEL.md](THREAT-MODEL.md).
 
 ## Configuration
 
-Your settings live in `~/.pi/agent/pinata/config.json`, one file for every folder; nothing in a project configures the sandbox. Every key and recipe is in [CONFIGURATION.md](CONFIGURATION.md).
+Your settings live in `~/.pi/agent/pinata/config.json`, one file for every folder; nothing in a project configures the sandbox. Every key is in [CONFIGURATION.md](CONFIGURATION.md).
 
 ## Rolling out to a team
 
