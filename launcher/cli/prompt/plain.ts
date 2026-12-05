@@ -49,7 +49,7 @@ const ticksOf = <T>(spec: ChecklistSpec<T>, answer: string, fallback: T[]): Pars
   const count = spec.choices.length;
   const picks = answer.split(SEPARATORS).filter((word) => word !== "");
 
-  if (picks.some((word) => "error" in pickOf(word, count, 0))) {
+  if (picks.length === 0 || picks.some((word) => "error" in pickOf(word, count, 0))) {
     return { error: `Type numbers from 1 to ${count}, separated by spaces.` };
   }
 

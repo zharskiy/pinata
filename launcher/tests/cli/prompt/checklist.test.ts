@@ -169,4 +169,24 @@ describe("plain checklist", () => {
       "Choose numbers [none]: 4",
     ]);
   });
+
+  it("re-asks for an answer of separators only", async () => {
+    const { prompts, screen, input } = plainPrompts();
+    const reply = prompts.checklist({ ...SOURCES, initial: [] });
+
+    await answer(input, ",");
+
+    await answer(input, ", ,");
+
+    await answer(input, "4");
+
+    expect(await reply).toEqual(["nothing"]);
+    expect(screen.lines().slice(5, 10)).toEqual([
+      "Choose numbers [none]: ,",
+      "Error: Type numbers from 1 to 4, separated by spaces.",
+      "Choose numbers [none]: , ,",
+      "Error: Type numbers from 1 to 4, separated by spaces.",
+      "Choose numbers [none]: 4",
+    ]);
+  });
 });
