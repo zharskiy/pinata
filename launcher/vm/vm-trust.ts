@@ -1,5 +1,5 @@
 import { errorMessage, inSequence, readTextOrUndefined } from "../../helpers/index.ts";
-import { LauncherError, lastLine, type RunResult, sha256Hex } from "../shared/index.ts";
+import { LauncherError, lastLine, pemCertificates, type RunResult, sha256Hex } from "../shared/index.ts";
 import { type Colima, deferredWhileBusy, logHint } from "./profile.ts";
 import type { VmShareOptions } from "./types.ts";
 
@@ -24,13 +24,11 @@ const ENGINE_RESTART_DELAYS_MS = [0, ...Array.from({ length: 59 }, () => 1000)];
 
 const MISSING_FILE = "No such file or directory";
 
-const PEM_BLOCK = /-----BEGIN CERTIFICATE-----[A-Za-z0-9+/=\s]+-----END CERTIFICATE-----/g;
-
 const FAILURE = "could not install the tls.extraCa certificates in the sandbox VM";
 
 const DEFERRED = "pick up the tls.extraCa certificate change";
 
-const certificatesIn = (text: string) => (text.match(PEM_BLOCK) ?? []).map((pem) => `${pem.trim()}\n`);
+const certificatesIn = (text: string) => pemCertificates(text).map((pem) => `${pem.trim()}\n`);
 
 const certPath = (index: number) => `${CERT_DIR}/pinata-extra-${index + 1}.crt`;
 
