@@ -8,7 +8,7 @@ What a recipe does not do:
 
 - It finds no host. Name each registry or GitLab host yourself.
 - It allows only the rule's host. A registry that sends downloads to another host needs that host in `egress.allow`.
-- Nothing is checked at launch. A missing file or key on your Mac leaves the placeholder in the request, and the registry answers 401.
+- Nothing is checked at launch. A missing file or key on your Mac drops the header carrying the placeholder, the registry answers 401, and when pi exits pinata names the rule among the blocked hosts.
 - A `command` secret runs the program you name. Give an absolute path outside every folder a sandbox can write; pinata does not check it.
 
 ## npm
