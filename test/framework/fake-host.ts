@@ -1,5 +1,6 @@
 import {
   type AssistantEnd,
+  addUsage,
   type Banner,
   type CommandSpec,
   type ContextFacts,
@@ -41,7 +42,14 @@ import { type FakeForm, openFakeForm } from "./fake-form.ts";
 import { plainTheme } from "./themes.ts";
 import { promptTokens } from "./usage-builders.ts";
 
-type FakeSessionFile = { id?: string; entries: { customType: string; data: unknown }[]; usage: UsageTotals };
+type AppendedUsage = { kind: string; model: string; usage: UsageTotals };
+
+type FakeSessionFile = {
+  id?: string;
+  entries: { customType: string; data: unknown }[];
+  usage: UsageTotals;
+  appended?: AppendedUsage[];
+};
 
 type ChatItem = { kind: "assistant"; text: string } | { kind: "entry"; customType: string; data: unknown };
 
@@ -53,7 +61,7 @@ export type FakeHost = Host & {
   mainPrompt?: string;
   promptSections: Map<string, string>;
   entries: { customType: string; data: unknown }[];
-  mirrored: { model: string; usage: UsageTotals }[];
+  appended: AppendedUsage[];
   chat: ChatItem[];
   files: Map<string, FakeSessionFile>;
   hidden: { message: CustomMessage; delivery: "followUp" | "run" }[];
@@ -235,7 +243,7 @@ export const createFakeHost = (info: Partial<SessionInfo> = {}): FakeHost => {
     commands: new Map(),
     promptSections: new Map(),
     entries: [],
-    mirrored: [],
+    appended: [],
     chat: [],
     files: new Map(),
     hidden: [],
@@ -560,13 +568,20 @@ export const createFakeHost = (info: Partial<SessionInfo> = {}): FakeHost => {
       sessionFile(file)
         .entries.filter((entry) => entry.customType === customType)
         .map((entry) => entry.data as T),
-    sessionUsage: (file) => sessionFile(file).usage,
-    mirrorUsage: (model, usage) => {
+    sessionUsage: (file) => {
+      const { usage, appended = [] } = sessionFile(file);
+
+      return appended.reduce(
+        (sums, entry) => sums.set(entry.kind, addUsage(sums.get(entry.kind) ?? emptyUsage(), entry.usage)),
+        new Map<string | undefined, UsageTotals>([[undefined, usage]]),
+      );
+    },
+    appendUsage: (kind, model, usage) => {
       if (stale) {
         return;
       }
 
-      host.mirrored.push(structuredClone({ model, usage }));
+      host.appended.push(structuredClone({ kind, model, usage }));
     },
     sessionId: (file) => host.files.get(file)?.id,
     session: () => {

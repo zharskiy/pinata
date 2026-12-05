@@ -7,7 +7,7 @@ import type {
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import { errorMessage, inSequence, timerSlot } from "../../../helpers/index.ts";
 import { contextHost } from "../context/context-facts.ts";
-import { contextOf, sumUsage } from "../context/usage-math.ts";
+import { contextOf, usageByKind } from "../context/usage-math.ts";
 import { createEditorHooks } from "../editor/editor.ts";
 import { captureTui } from "../editor/input.ts";
 import { replaceMainPrompt } from "../prompt/main-prompt.ts";
@@ -37,7 +37,6 @@ import type {
   UserInput,
 } from "../types/session.ts";
 import type { AnyToolSpec, ToolSpec } from "../types/tools.ts";
-import { MIRRORED_USAGE_KIND } from "../types/usage.ts";
 import { createBanner } from "../ui/banner.ts";
 import { createThinkingLabelUi, createUi } from "../ui/create-ui.ts";
 import { footerHost } from "../ui/footer.ts";
@@ -657,15 +656,15 @@ export const createPiHost = (pi: ExtensionAPI, state: HostState): Host => {
       pi.appendEntry(customType, data);
     },
     readEntries,
-    sessionUsage: (file) => sumUsage(entriesOf(file)),
-    mirrorUsage: (model, usage) => {
+    sessionUsage: (file) => usageByKind(entriesOf(file)),
+    appendUsage: (kind, model, usage) => {
       if (!state.ctx) {
         return;
       }
 
       const { provider, id } = splitModelRef(model);
 
-      pi.appendUsage({ kind: MIRRORED_USAGE_KIND, provider, model: id, usage });
+      pi.appendUsage({ kind, provider, model: id, usage });
     },
     sessionId: readSessionId,
     session: () => sessionInfo(liveCtx(state), reason),

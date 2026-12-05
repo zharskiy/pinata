@@ -1,5 +1,5 @@
 import type { ContextSnapshot, PromptTokens } from "../types/context.ts";
-import { addUsage, emptyUsage, MIRRORED_USAGE_KIND, type UsageTotals } from "../types/usage.ts";
+import { addUsage, emptyUsage, type UsageTotals } from "../types/usage.ts";
 
 type RawUsage = Partial<Omit<UsageTotals, "cost">> & { cost?: Partial<UsageTotals["cost"]> };
 
@@ -26,10 +26,6 @@ const totalsOf = (usage: RawUsage): UsageTotals => ({
 });
 
 const entryUsage = (entry: RawEntry) => {
-  if (entry.type === "usage" && entry.kind === MIRRORED_USAGE_KIND) {
-    return undefined;
-  }
-
   if (entry.type === "usage" || entry.type === "compaction" || entry.type === "branch_summary") {
     return entry.usage;
   }
@@ -52,6 +48,14 @@ export const sumUsage = (entries: readonly unknown[], usageOf = entryUsage): Usa
     .filter((usage) => usage !== undefined)
     .map(totalsOf)
     .reduce(addUsage, emptyUsage());
+
+export const usageByKind = (entries: readonly unknown[]): Map<string | undefined, UsageTotals> =>
+  (entries as RawEntry[]).reduce((sums, entry) => {
+    const usage = entryUsage(entry);
+    const kind = entry.type === "usage" ? entry.kind : undefined;
+
+    return usage ? sums.set(kind, addUsage(sums.get(kind) ?? emptyUsage(), totalsOf(usage))) : sums;
+  }, new Map<string | undefined, UsageTotals>());
 
 export const requestUsageOf = (usage: RawUsage | undefined): PromptTokens => {
   const { input, cacheRead, cacheWrite, output } = totalsOf(usage ?? {});

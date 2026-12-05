@@ -24,7 +24,7 @@ type HandoffPending = { source: string; pending: boolean };
 
 type HeldResults = { source: string; text: string };
 
-export type UsageReport = { source: string; id: string; usage: UsageTotals; model?: string };
+export type UsageReport = { source: string; id: string; usage: UsageTotals; model: string };
 
 const COUNTS = ["input", "output", "cacheRead", "cacheWrite", "totalTokens"] as const;
 
@@ -126,16 +126,17 @@ export const parseHeldResults = (data: unknown): HeldResults | undefined => {
 };
 
 export const parseUsageReport = (data: unknown): UsageReport | undefined => {
-  if (!isPlainObject(data) || !isLabel(data.source) || !isLabel(data.id) || !isUsage(data.usage)) {
+  if (
+    !isPlainObject(data) ||
+    !isLabel(data.source) ||
+    !isLabel(data.id) ||
+    !isUsage(data.usage) ||
+    !isModelRef(data.model)
+  ) {
     return undefined;
   }
 
-  return {
-    source: data.source,
-    id: data.id,
-    usage: data.usage,
-    ...(isModelRef(data.model) ? { model: data.model } : {}),
-  };
+  return { source: data.source, id: data.id, usage: data.usage, model: data.model };
 };
 
 export const SESSION_COST_CHANNEL = "pi:session-cost";

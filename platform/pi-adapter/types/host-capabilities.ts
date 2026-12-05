@@ -61,8 +61,8 @@ export type EntryHost = {
 export type SessionHost = {
   session(): SessionInfo;
   sessionName(): string | undefined;
-  sessionUsage(file?: string): UsageTotals;
-  mirrorUsage(model: string, usage: UsageTotals): void;
+  sessionUsage(file?: string): Map<string | undefined, UsageTotals>;
+  appendUsage(kind: string, model: string, usage: UsageTotals): void;
   sessionId(file: string): string | undefined;
   context(): ContextSnapshot;
   contextFacts(): ContextFacts | undefined;

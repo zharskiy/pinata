@@ -39,7 +39,11 @@ export const spendingPlugin: Plugin<never, never, undefined> = {
       }
 
       started = true;
-      spending.restore(info.created ? info.parentSession : undefined);
+
+      if (info.created && info.parentSession) {
+        spending.inherit(info.parentSession);
+      }
+
       refresh();
     });
 

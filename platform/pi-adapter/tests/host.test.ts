@@ -10,7 +10,6 @@ import { createPiExtension, mcpBuiltinLoaded } from "../runtime/extension.ts";
 import { createPiHost } from "../runtime/host.ts";
 import { sharedPad } from "../tools/row-component.ts";
 import type { NewSessionOptions } from "../types/session.ts";
-import { MIRRORED_USAGE_KIND } from "../types/usage.ts";
 
 type Handler = (event: unknown, ctx: unknown) => unknown;
 
@@ -113,7 +112,7 @@ describe("pi adapter", () => {
     expect(host.session().mode).toBe("tui");
   });
 
-  it("mirrors usage under the adapter's kind with the model ref split, and only inside a live session", async () => {
+  it("appends usage under the caller's kind with the model ref split, and only inside a live session", async () => {
     const { pi, fire } = fakePi();
     const records: unknown[] = [];
     const host = createPiHost({ ...pi, appendUsage: (record: unknown) => records.push(record) } as never, {
@@ -128,11 +127,11 @@ describe("pi adapter", () => {
       cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0.5 },
     };
 
-    host.mirrorUsage("acme/model-a", usage);
+    host.appendUsage("test:kind", "acme/model-a", usage);
     await fire("session_start", fakeCtx("print"));
-    host.mirrorUsage("acme/org/model-a", usage);
+    host.appendUsage("test:kind", "acme/org/model-a", usage);
 
-    expect(records).toEqual([{ kind: MIRRORED_USAGE_KIND, provider: "acme", model: "org/model-a", usage }]);
+    expect(records).toEqual([{ kind: "test:kind", provider: "acme", model: "org/model-a", usage }]);
   });
 
   it("takes the output pad for entries from pi's settings at a tui session start", async () => {

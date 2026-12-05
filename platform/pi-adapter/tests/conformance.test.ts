@@ -37,7 +37,6 @@ import { type PiToolRenderContext, toPiTool } from "../tools/tool-bridge.ts";
 import { piShipped } from "../tools/tool-rows.ts";
 import { BUILTIN_TOOLS } from "../tools/tool-source.ts";
 import { capturePiRenderers } from "../tools/transcript.ts";
-import { MIRRORED_USAGE_KIND } from "../types/usage.ts";
 import { composeLabel, OSC133_ZONE_PREFIX } from "../ui/thinking-label.ts";
 
 const ADAPTER_PI_MAJOR = 1;
@@ -1965,7 +1964,9 @@ describe("pi adapter conformance", () => {
     });
   });
 
-  describe("mirrored usage", () => {
+  describe("appended usage", () => {
+    const KIND = "test:kind";
+
     const spend = (total: number) => ({
       input: 10,
       output: 20,
@@ -1975,7 +1976,15 @@ describe("pi adapter conformance", () => {
       cost: { input: total / 4, output: total / 4, cacheRead: total / 4, cacheWrite: total / 4, total },
     });
 
-    it("stores usage mirrored from an idle and a shutdown handler, counted by pi's stats and kept out of the context", async () => {
+    const usageInFile = (file: string) =>
+      readFileSync(file, "utf8")
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line))
+        .filter((entry) => entry.type === "usage")
+        .map(({ id: _id, parentId: _parentId, timestamp: _timestamp, ...entry }) => entry);
+
+    it("stores usage appended from an idle and a shutdown handler, counted by pi's stats and kept out of the context", async () => {
       const dir = temp.make("pi-conformance-");
       const faux = fauxProvider();
       const appended: string[] = [];
@@ -1983,7 +1992,7 @@ describe("pi adapter conformance", () => {
 
       faux.setResponses([fauxAssistantMessage(fauxText("done"))]);
 
-      const mirror: pi.ExtensionFactory = (api) => {
+      const appender: pi.ExtensionFactory = (api) => {
         const host = createPiHost(api, { tools: new Map() });
         let context: pi.ExtensionContext | undefined;
 
@@ -1992,11 +2001,11 @@ describe("pi adapter conformance", () => {
         });
         host.onIdle(() => {
           contextTokens.push(context?.getContextUsage()?.tokens);
-          host.mirrorUsage("acme/model-a", spend(1));
+          host.appendUsage(KIND, "acme/model-a", spend(1));
           contextTokens.push(context?.getContextUsage()?.tokens);
         });
         host.onSessionShutdown(() => {
-          host.mirrorUsage("acme/model-b", spend(2));
+          host.appendUsage(KIND, "acme/model-b", spend(2));
         });
       };
 
@@ -2004,8 +2013,9 @@ describe("pi adapter conformance", () => {
         dir,
         providers: [faux],
         settings: {},
-        factories: { mirror },
+        factories: { appender },
         model: faux.getModel() as never,
+        persisted: true,
       });
       const session = runtime.session;
 
@@ -2023,15 +2033,12 @@ describe("pi adapter conformance", () => {
 
       await runtime.dispose();
 
-      const usageEntries = session.sessionManager
-        .getEntries()
-        .filter((entry) => entry.type === "usage")
-        .map(({ id: _id, parentId: _parentId, timestamp: _timestamp, ...entry }) => entry);
+      const usageEntries = usageInFile(session.sessionFile ?? "");
       const context = session.sessionManager.buildSessionContext().messages.map((message) => message.role);
 
       expect(usageEntries).toEqual([
-        { type: "usage", kind: MIRRORED_USAGE_KIND, provider: "acme", model: "model-a", usage: spend(1) },
-        { type: "usage", kind: MIRRORED_USAGE_KIND, provider: "acme", model: "model-b", usage: spend(2) },
+        { type: "usage", kind: KIND, provider: "acme", model: "model-a", usage: spend(1) },
+        { type: "usage", kind: KIND, provider: "acme", model: "model-b", usage: spend(2) },
       ]);
       expect(appended).toEqual(["usage", "usage"]);
       expect(stats.cost).toBeCloseTo(1);
@@ -2040,13 +2047,53 @@ describe("pi adapter conformance", () => {
       expect(contextTokens).toEqual([expect.any(Number), contextTokens[0]]);
     });
 
+    it("creates a persisted fork before the parent's shutdown handler appends usage, so only the parent file holds it", async () => {
+      const dir = temp.make("pi-conformance-");
+      const faux = fauxProvider();
+      const filesAtShutdown: number[] = [];
+
+      faux.setResponses([fauxAssistantMessage(fauxText("done"))]);
+
+      const appender: pi.ExtensionFactory = (api) => {
+        const host = createPiHost(api, { tools: new Map() });
+
+        host.onSessionShutdown(() => {
+          filesAtShutdown.push(readdirSync(dir).filter((name) => name.endsWith(".jsonl")).length);
+          host.appendUsage(KIND, "acme/model-a", spend(1));
+        });
+      };
+
+      const { runtime } = await startPiRuntime({
+        dir,
+        providers: [faux],
+        settings: {},
+        factories: { appender },
+        model: faux.getModel() as never,
+        persisted: true,
+      });
+      const parent = runtime.session.sessionFile ?? "";
+
+      await runtime.session.prompt("hi");
+      await runtime.session.agent.waitForIdle();
+      await runtime.fork(runtime.session.sessionManager.getLeafId() ?? "", { position: "at" });
+
+      const forked = runtime.session.sessionFile ?? "";
+
+      expect(forked).not.toBe(parent);
+      expect(filesAtShutdown).toEqual([2]);
+      expect(usageInFile(parent).map((entry) => entry.kind)).toEqual([KIND]);
+      expect(usageInFile(forked)).toEqual([]);
+
+      await runtime.dispose();
+    });
+
     it("copies the usage entries on the forked path into a branched session", () => {
       const dir = temp.make("pi-conformance-");
       const manager = pi.SessionManager.create(dir, dir);
 
       manager.appendMessage({ role: "user", content: "hi", timestamp: 0 });
       manager.appendMessage(fauxAssistantMessage(fauxText("done")));
-      manager.appendUsage(MIRRORED_USAGE_KIND, "acme", "model-a", spend(1), "agents/a1");
+      manager.appendUsage(KIND, "acme", "model-a", spend(1), "agents/a1");
 
       const forked = manager.createBranchedSession(manager.getLeafId() ?? "") ?? "";
       const lines = readFileSync(forked, "utf8")
@@ -2054,9 +2101,7 @@ describe("pi adapter conformance", () => {
         .split("\n")
         .map((line) => JSON.parse(line));
 
-      expect(lines.filter((entry) => entry.type === "usage").map((entry) => entry.kind)).toEqual([
-        MIRRORED_USAGE_KIND,
-      ]);
+      expect(lines.filter((entry) => entry.type === "usage").map((entry) => entry.kind)).toEqual([KIND]);
     });
   });
 });
