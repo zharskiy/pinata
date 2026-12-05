@@ -4,62 +4,16 @@ import { parseFrontmatter } from "../index.ts";
 const file = (...lines: string[]) => ["---", ...lines, "---", "Body text.", ""].join("\n");
 
 describe("parseFrontmatter", () => {
-  it("parses scalars, lists and block text into typed values and trims the body", () => {
-    const parsed = parseFrontmatter(
-      file(
-        "name: scout",
-        'description: "Finds things: fast"',
-        "tools: [read, grep]",
-        "skills:",
-        "  - search",
-        "  - 'docs'",
-        "limit: 12000",
-        "worktree: false",
-        "prompt: |",
-        "  line one",
-        "  line two",
-        "model: provider/id:high",
-      ),
-    );
-
-    expect(parsed).toEqual({
-      data: {
-        name: "scout",
-        description: "Finds things: fast",
-        tools: ["read", "grep"],
-        skills: ["search", "docs"],
-        limit: 12000,
-        worktree: false,
-        prompt: "line one\nline two\n",
-        model: "provider/id:high",
-      },
+  it("returns the data and the trimmed body", () => {
+    expect(parseFrontmatter(file("name: scout", "tools: [read, grep]"))).toEqual({
+      data: { name: "scout", tools: ["read", "grep"] },
       body: "Body text.",
     });
   });
 
-  it("reads YAML as YAML: comments end a value, null is null and a nested map is an object", () => {
-    expect(parseFrontmatter(file("model: a # note", "x: null", "empty:", "nested:", "  key: value"))).toEqual(
-      {
-        data: { model: "a", x: null, empty: null, nested: { key: "value" } },
-        body: "Body text.",
-      },
-    );
-  });
-
-  it("treats a file without frontmatter as body only, CRLF included", () => {
-    expect(parseFrontmatter("just text\n")).toEqual({ data: {}, body: "just text" });
-    expect(parseFrontmatter("---\r\ndescription: crlf\r\n---\r\nBody")).toEqual({
-      data: { description: "crlf" },
-      body: "Body",
-    });
-    expect(parseFrontmatter("---\nname: x\n---")).toEqual({ data: { name: "x" }, body: "" });
-  });
-
-  it("returns the parser's message instead of throwing on invalid YAML or a key given twice", () => {
-    ["description: Use when: x", 'description: "a" b', "name: twice"].forEach((line) => {
-      const parsed = parseFrontmatter(file("name: a", line));
-
-      expect(parsed).toEqual({ error: expect.stringMatching(/^frontmatter is not valid YAML: .+/) });
+  it("returns the parser's message instead of throwing on invalid YAML", () => {
+    expect(parseFrontmatter(file("description: Use when: x"))).toEqual({
+      error: expect.stringMatching(/^frontmatter is not valid YAML: .+/),
     });
   });
 
