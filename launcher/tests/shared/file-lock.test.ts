@@ -192,19 +192,27 @@ describe("withFileLock", () => {
     expect(await readdir(state.dir)).toEqual([]);
   });
 
-  it("treats a lock it cannot read as held, even when it names a dead process", async () => {
-    const lockPath = join(state.dir, "store.json.lock");
-    const owner = await ownerText(await deadPid(), bootTime(), "Mon-Nov-9-00:00:00-2026");
+  it.skipIf(process.getuid?.() === 0)(
+    "treats a lock it cannot read as held, even when it names a dead process, and names it to delete",
+    async () => {
+      const lockPath = join(state.dir, "store.json.lock");
+      const owner = await ownerText(await deadPid(), bootTime(), "Mon-Nov-9-00:00:00-2026");
 
-    await writeFile(lockPath, owner, { mode: 0o000 });
+      await writeFile(lockPath, owner, { mode: 0o000 });
 
-    const problem = await lockError(withFileLock(lockPath, async () => "never", { timeoutMs: 100 }));
+      const problem = await withFileLock(lockPath, async () => "never", { timeoutMs: 100 }).catch(
+        (error: LauncherError) => error,
+      );
 
-    await chmod(lockPath, 0o600);
+      await chmod(lockPath, 0o600);
 
-    expect(problem).toBe(`${lockPath}: lock is held by another process`);
-    expect(await readFile(lockPath, "utf8")).toBe(owner);
-  });
+      expect(problem).toMatchObject({
+        message: `${lockPath}: lock is held by another process`,
+        hint: `delete ${lockPath} if no other pinata command is running, and run the command again`,
+      });
+      expect(await readFile(lockPath, "utf8")).toBe(owner);
+    },
+  );
 
   it("does not remove a newer holder's lock when its own lock was taken from it", async () => {
     const lockPath = join(state.dir, "store.json.lock");

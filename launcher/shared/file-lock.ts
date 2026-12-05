@@ -125,34 +125,29 @@ const moveAside = async (path: string, stale: LockSnapshot) => {
 
 class LockBusy extends LauncherError {}
 
-const heldBy = (path: string, snapshot: LockSnapshot | undefined) => {
+const heldError = (
+  path: string,
+  snapshot: LockSnapshot | undefined,
+  failedTakeover?: string,
+  Kind: typeof LauncherError = LockBusy,
+) => {
   const owner = snapshot !== undefined && Number.isInteger(snapshot.owner) ? ` (pid ${snapshot.owner})` : "";
+  const held = `${path}: lock is held by another process${owner}`;
 
-  return `${path}: lock is held by another process${owner}`;
+  if (snapshot !== undefined && failedTakeover === undefined) {
+    return new Kind(held, "wait for it to finish and run the command again");
+  }
+
+  const message = failedTakeover === undefined ? held : `${held}, which has exited, and ${failedTakeover}`;
+
+  return new Kind(message, `delete ${path} if no other pinata command is running, and run the command again`);
 };
-
-const deleteHint = (path: string) =>
-  `delete ${path} if no other pinata command is running, and run the command again`;
-
-const cannotTakeOver = (path: string, stale: LockSnapshot, error: unknown) =>
-  new LauncherError(
-    `${heldBy(path, stale)}, which has exited, and cannot be taken over: ${errorMessage(error)}`,
-    deleteHint(path),
-  );
-
-const busy = (path: string, snapshot: LockSnapshot | undefined, dead: boolean) =>
-  dead
-    ? new LockBusy(
-        `${heldBy(path, snapshot)}, which has exited, and could not be taken over`,
-        deleteHint(path),
-      )
-    : new LockBusy(heldBy(path, snapshot), "wait for it to finish and run the command again");
 
 const takeOver = async (path: string, stale: LockSnapshot): Promise<boolean> => {
   const guard = `${path}.takeover`;
 
   const mark = await createPidLock(guard).catch((error: unknown) => {
-    throw cannotTakeOver(path, stale, error);
+    throw heldError(path, stale, `cannot be taken over: ${errorMessage(error)}`, LauncherError);
   });
 
   if (mark === undefined) {
@@ -202,7 +197,7 @@ const acquire = async (path: string, settings: LockSettings): Promise<string> =>
   }
 
   if (Date.now() >= settings.deadline) {
-    throw busy(path, snapshot, dead);
+    throw heldError(path, snapshot, dead ? "could not be taken over" : undefined);
   }
 
   settings.onWait?.();
