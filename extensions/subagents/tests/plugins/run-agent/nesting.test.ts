@@ -10,6 +10,7 @@ import { agentRegistryPlugin } from "../../../api/plugins/agent-registry.ts";
 import { agentStatusPlugin } from "../../../api/plugins/agent-status.ts";
 import { runAgentPlugin } from "../../../api/plugins/run-agent.ts";
 import type { Runner } from "../../../core/run-agent/runner.ts";
+import { REPLY_RULE } from "../../../core/run-agent/task.ts";
 import type { RunAgentDetails, RunAgentParams } from "../../../core/run-agent/tools.ts";
 import { createHarness } from "../../support/subagents-harness.ts";
 
@@ -316,8 +317,8 @@ describe("nested agents", () => {
     await flushMicrotasks();
 
     expect(child.messages.map((entry) => [entry.message.text, entry.delivery])).toEqual([
-      ["first", "followUp"],
-      ["second", "steer"],
+      [`first\n\n${REPLY_RULE}`, "followUp"],
+      [`second\n\n${REPLY_RULE}`, "steer"],
     ]);
     expect(child.hidden).toEqual([]);
 

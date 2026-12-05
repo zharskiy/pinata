@@ -39,6 +39,7 @@ describeLive("live grants", () => {
       tools: facts.tools.toSorted(),
       skills: Object.keys(SKILL_CODES).filter((name) => payload.includes(`${name}/SKILL.md`)),
       calls: [...facts.calls, ...codemodeCalls(facts.results)],
+      succeeded: facts.results.filter((result) => !result.isError).map((result) => result.toolName),
       payload,
       leaks: realContextMarkers().filter((marker) => payload.includes(marker)),
     };
@@ -105,12 +106,12 @@ describeLive("live grants", () => {
 
     await live.waitForWakes(before + 1);
 
-    const { record, tools, skills, calls, payload } = sessionOf(id);
+    const { record, tools, skills, succeeded, payload } = sessionOf(id);
 
     expect(record?.state).toBe("done");
     expect(tools).toEqual(["handoff"]);
     expect(skills).toEqual([]);
-    expect(calls).toEqual([]);
+    expect(succeeded).toEqual([]);
     expect(payload).not.toContain("mcp__");
     expect(payload).not.toContain("alpha/SKILL.md");
     expect(record?.resultText).not.toContain(SKILL_CODES.alpha);

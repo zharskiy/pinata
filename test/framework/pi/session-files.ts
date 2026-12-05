@@ -12,7 +12,13 @@ export {
   readSessionFile,
 } from "../../../platform/pi-adapter/runtime/session-file.ts";
 
-type RawMessage = { role?: string; content?: unknown; toolName?: string; details?: unknown };
+type RawMessage = {
+  role?: string;
+  content?: unknown;
+  toolName?: string;
+  details?: unknown;
+  isError?: boolean;
+};
 
 export const sessionFacts = (file: string) => {
   const messages = (readSessionEntries(file) as { type?: string; message?: RawMessage }[])
@@ -28,6 +34,7 @@ export const sessionFacts = (file: string) => {
       toolName: message.toolName ?? "tool",
       text: messageText(message.content),
       details: message.details,
+      isError: message.isError === true,
     }));
 
   return { tools: [...replaySystemMessages(messages).tools.keys()], events, calls, results };
