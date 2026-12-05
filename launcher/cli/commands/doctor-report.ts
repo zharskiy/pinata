@@ -1,5 +1,5 @@
 import { counted } from "../../../helpers/index.ts";
-import { asciiOf, painterOf, type Tone } from "../prompt/style.ts";
+import { asciiOf, painterOf, type Tone } from "../prompt/index.ts";
 import { type CheckStatus, inLayout, type NamedCheck, SECTIONS } from "./doctor-checks.ts";
 import { defaultRows, verboseRows } from "./doctor-view.ts";
 

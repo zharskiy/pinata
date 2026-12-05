@@ -46,7 +46,7 @@ shared
 | `container/` | one agent container and the pi run in it | spec, creating and seeding the volumes, services, clipboard bridges, the pi exec | `vm/` |
 | `provision/` | that the render dir and the agent volume match the host | render, the files inside the agent volume, write-back, package pinning and install | `vm/` |
 | `proxy/` | the egress proxy daemon | policy, TLS interception, secret sources, host MCP routes and sign-in, idle stop | `vm/`, the engine |
-| `cli/prompt/` | a terminal widget or text form | prompts, line editing, terminal style | the rest of `cli/` |
+| `cli/prompt/` | a terminal widget or text form; reached only through `index.ts` | prompts, line editing, terminal style | the rest of `cli/`, blocks but `shared/`, `PINATA_*` variables |
 | `cli/core/` | a launch step, or an operation two commands share | the launch pipeline, locks with their waiting lines, the sweep, the ground teardown, the composer `backend.ts` | any command, `setup/`, `pinata/` |
 | `cli/` surface | a command a user types: entry files and host jobs, `commands/` (sandbox commands), `setup/` (`pinata init`), `pinata/` (install, update, uninstall) | parsing and output of each command | - |
 
@@ -71,7 +71,6 @@ shared
 | `cli/pinata/shim.ts` | `~/.local/bin/pi`, the script, and the pi link it may replace and restore |
 | `cli/core/open-files.ts` | `kern.maxfiles`, which the VM's virtiofs share uses up, and its boot job |
 | `vm/vm-decision.ts` | the one VM decision shared by a launch and `pinata init` |
-| `engine/install.ts` | the install id and the install's network, relay and services names |
 | `workspace/sandbox-reach.ts` | `sandboxWriteRoots` and `hostLinkGuard` |
 | `hostpi/provider-hosts.mjs` | runs against the host pi's own packages; nothing imports it |
 | `proxy/sign-in.ts` | the proxy's host MCP sign-in, and `signalGroup`, which the update check uses too |

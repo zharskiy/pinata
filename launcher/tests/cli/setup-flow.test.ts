@@ -1,7 +1,7 @@
 import { mkdir, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { Prompts } from "../../cli/prompt/types.ts";
+import type { Prompts } from "../../cli/prompt/index.ts";
 import { readDocument } from "../../cli/setup/document.ts";
 import { runSetup, type SetupInput } from "../../cli/setup/flow.ts";
 import type { Answers, FolderCandidate, HostFacts, SetupIo, VmAction } from "../../cli/setup/types.ts";

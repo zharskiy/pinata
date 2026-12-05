@@ -2,7 +2,7 @@ import { errorMessage, formatDuration } from "../../../helpers/index.ts";
 import { LauncherError, tildeForm } from "../../shared/index.ts";
 import type { VmPhase } from "../../vm/index.ts";
 import type { Steps } from "../core/steps.ts";
-import { Cancelled, type NotePlace, type Timers } from "../prompt/types.ts";
+import { Cancelled, type NotePlace, type Timers } from "../prompt/index.ts";
 import { isPlanEmpty } from "./plan.ts";
 import {
   eventLines,

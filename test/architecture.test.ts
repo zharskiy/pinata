@@ -70,6 +70,8 @@ const CLI_GRAPH: Record<string, string[]> = {
   core: ["prompt"],
   [CLI_SURFACE]: ["core", "prompt"],
 };
+const CLI_NODE_BLOCKS: Record<string, string[]> = { prompt: ["shared"] };
+const CLI_INDEX_ONLY = ["prompt"];
 const CODE_ROOTS = [...LAYERS, EXTENSIONS, TEST, LAUNCHER, COMMON, HELPERS];
 const EXTENSION_ENTRIES = [
   "index.ts",
@@ -335,8 +337,7 @@ const subfoldersOf = (dir: string) =>
     .map((path) => basename(path))
     .sort();
 
-const blockImportRule = (block: string) => {
-  const allowed = LAUNCHER_GRAPH[block] ?? [];
+const blockImportRule = (block: string, allowed = LAUNCHER_GRAPH[block] ?? [], name = block) => {
   const reachable = [
     "node:*",
     "its own files",
@@ -357,9 +358,20 @@ const blockImportRule = (block: string) => {
       "!**/../common/*/index.ts",
       "!**/../helpers/index.ts",
     ],
-    message: `${block}/ imports only ${listed(reachable, "and")}. ${LINT_BOUNDARY}`,
+    message: `${name}/ imports only ${listed(reachable, "and")}. ${LINT_BOUNDARY}`,
   };
 };
+
+const cliNodeBlockRule = (node: string) =>
+  CLI_NODE_BLOCKS[node] === undefined
+    ? blockImportRule("cli")
+    : blockImportRule("cli", CLI_NODE_BLOCKS[node], `cli/${node}`);
+
+const cliIndexOnlyRules = (node: string) =>
+  CLI_INDEX_ONLY.filter((other) => other !== node).map((other) => ({
+    group: [`**/${other}/**`, `!**/${other}/index.ts`],
+    message: `cli/${other}/ is reached only through cli/${other}/index.ts. ${LINT_BOUNDARY}`,
+  }));
 
 const cliSurfaceFolders = () => subfoldersOf(CLI).filter((name) => !CLI_NODES.includes(name));
 
@@ -382,10 +394,17 @@ const launcherLintOverrides = () =>
     .filter((block) => !LAUNCHER_ENTRY_FOLDERS.includes(block))
     .sort()
     .flatMap((block) => [
-      restrictedImports(`launcher/${block}/**`, [blockImportRule(block)]),
+      restrictedImports(`launcher/${block}/**`, [
+        blockImportRule(block),
+        ...(block === "cli" ? cliIndexOnlyRules(CLI_SURFACE) : []),
+      ]),
       ...(block === "cli"
         ? CLI_NODES.map((node) =>
-            restrictedImports(`launcher/cli/${node}/**`, [blockImportRule(block), cliNodeImportRule(node)]),
+            restrictedImports(`launcher/cli/${node}/**`, [
+              cliNodeBlockRule(node),
+              cliNodeImportRule(node),
+              ...cliIndexOnlyRules(node),
+            ]),
           )
         : []),
     ]);
@@ -759,6 +778,39 @@ describe("architecture", () => {
 
   it("keeps the cli node graph to exactly the documented edges", () => {
     expect(cliGraph()).toEqual(CLI_GRAPH);
+  });
+
+  it("reaches each index-only cli/ node from the rest of shipped launcher code only through its index.ts", () => {
+    const offenders = CLI_INDEX_ONLY.flatMap((node) => {
+      const dir = join(CLI, node);
+
+      return shippedLauncherFiles()
+        .filter((file) => !isInside(dir)(file))
+        .flatMap((file) =>
+          importsOf(file)
+            .filter((target) => isInside(dir)(target) && target !== join(dir, "index.ts"))
+            .map((target) => `${repoPathOf(file)} imports ${repoPathOf(target)}`),
+        );
+    });
+
+    expect(offenders).toEqual([]);
+  });
+
+  it("keeps each cli/ node with its own block list to those launcher blocks", () => {
+    const offenders = Object.entries(CLI_NODE_BLOCKS).flatMap(([node, blocks]) => {
+      const dir = join(CLI, node);
+
+      return shippedLauncherFiles()
+        .filter(isInside(dir))
+        .flatMap((file) =>
+          importsOf(file)
+            .filter(isInside(LAUNCHER))
+            .filter((target) => !isInside(dir)(target) && !blocks.includes(launcherFolderOf(target)))
+            .map((target) => `${repoPathOf(file)} imports ${repoPathOf(target)}`),
+        );
+    });
+
+    expect(offenders).toEqual([]);
   });
 
   it("never suppresses the import rules or the lint plugins", () => {

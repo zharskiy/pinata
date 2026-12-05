@@ -11,10 +11,15 @@ import { vmSessions } from "../core/busy.ts";
 import { type CliDeps, pathsOf, writeNotices } from "../core/deps.ts";
 import { type Steps, stepsOf } from "../core/steps.ts";
 import { assertVmFitsHost, forgetVm, prepareVmDirs, vmSharesFor } from "../core/vm.ts";
-import { createPlainPrompts } from "../prompt/plain.ts";
-import { createRichPrompts } from "../prompt/rich.ts";
-import { findTerminal, isSet, realTimers, withTerminal } from "../prompt/terminal.ts";
-import type { Timers, Ui } from "../prompt/types.ts";
+import {
+  findTerminal,
+  isSet,
+  promptsFor,
+  realTimers,
+  type Timers,
+  type Ui,
+  withTerminal,
+} from "../prompt/index.ts";
 import { applyPlan, stepsFrontEnd } from "../setup/apply.ts";
 import { detectHost } from "../setup/detect.ts";
 import { readConfigText, readDocument, writeDocument } from "../setup/document.ts";
@@ -222,7 +227,7 @@ const closingFrontEnd = (steps: Steps, facts: HostFacts, timers: Timers): ApplyF
 };
 
 const ioOf = (ui: Ui): SetupIo => ({
-  prompts: ui.mode === "rich" ? createRichPrompts(ui) : createPlainPrompts(ui),
+  prompts: promptsFor(ui),
   plain: ui.mode === "plain",
   now: ui.timers.now,
 });
@@ -260,6 +265,15 @@ const ask = (deps: CliDeps, ui: Ui) => {
   return withTerminal(ui, guards, () => Promise.race([setup(), signal.exited]));
 };
 
+const terminalOf = (deps: CliDeps) =>
+  findTerminal({
+    stdin: deps.terminal.stdin,
+    stderr: deps.terminal.stderr,
+    env: deps.env,
+    plain: isSet(deps.env.PINATA_PLAIN),
+    openTty: deps.openTty,
+  });
+
 export const initCommand = async (deps: CliDeps, args: string[]) => {
   if (args.includes(YES_FLAG)) {
     const steps = stepsOf(deps);
@@ -271,12 +285,7 @@ export const initCommand = async (deps: CliDeps, args: string[]) => {
     throw new LauncherError("pinata init asks questions, and CI is set", SETUP_HINT);
   }
 
-  const ui = findTerminal({
-    stdin: deps.terminal.stdin,
-    stderr: deps.terminal.stderr,
-    env: deps.env,
-    openTty: deps.openTty,
-  });
+  const ui = terminalOf(deps);
 
   if (ui === undefined) {
     throw new LauncherError("pinata init asks questions and needs a terminal", SETUP_HINT);

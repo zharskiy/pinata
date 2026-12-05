@@ -1,5 +1,5 @@
 import type { HostTerminal } from "../../container/index.ts";
-import { DEFAULT_COLUMNS, DEFAULT_ROWS } from "../prompt/terminal.ts";
+import { DEFAULT_COLUMNS, DEFAULT_ROWS } from "../prompt/index.ts";
 
 export const hostTerminal = (): HostTerminal => ({
   stdin: process.stdin,

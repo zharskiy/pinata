@@ -13,7 +13,7 @@ import { sandboxWriteRootOf, sandboxWriteRoots } from "../../workspace/index.ts"
 import { type CliDeps, hostAgentDirOf } from "../core/deps.ts";
 import { sandboxReachOf } from "../core/host-pi.ts";
 import { type Steps, tilde } from "../core/steps.ts";
-import { withoutControls } from "../prompt/style.ts";
+import { withoutControls } from "../prompt/index.ts";
 import { workingUrls } from "./mcp-probe.ts";
 
 const modeOf = (path: string) =>

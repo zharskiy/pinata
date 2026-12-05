@@ -38,7 +38,7 @@ import {
   vmSharesFor,
   vmTargetOf,
 } from "../core/vm.ts";
-import { colourOf } from "../prompt/terminal.ts";
+import { colourOf } from "../prompt/index.ts";
 import {
   type CheckResult,
   failed,
