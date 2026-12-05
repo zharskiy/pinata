@@ -9,6 +9,8 @@ const HOST_TAR = "/usr/bin/tar";
 
 const LONG_NAME = `${"nested-folder-with-a-long-name/".repeat(4)}entrypoint.sh`;
 
+const LONG_FOLDER = LONG_NAME.split("/").slice(0, -1).join("/");
+
 const context = {
   files: {
     Dockerfile: "FROM scratch\nCOPY entrypoint.sh /\n",
@@ -17,7 +19,7 @@ const context = {
     [LONG_NAME]: "x".repeat(1500),
     "empty.txt": "",
   },
-  folders: ["extra-ca", "proxy-ca"],
+  folders: ["extra-ca", "proxy-ca", LONG_FOLDER],
 };
 
 const extracted = async (archive: Buffer) => {

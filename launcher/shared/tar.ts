@@ -103,12 +103,6 @@ export const entryBlocks = (header: TarHeader) => {
   return Buffer.concat([...longLink, ...longName, headerBlock(header)]);
 };
 
-const parentFolders = (name: string) =>
-  name
-    .split("/")
-    .slice(0, -1)
-    .map((_, index, parts) => parts.slice(0, index + 1).join("/"));
-
 const folderBlocks = (folder: string) =>
   entryBlocks({ name: Buffer.from(`${folder}/`), type: "5", size: 0, mode: FOLDER_MODE, mtime: 0 });
 
@@ -127,11 +121,9 @@ const fileBlocks = (name: string, text: string) => {
 
 export const tarOf = ({ files, folders = [] }: TarContents) => {
   const names = Object.keys(files).sort();
-  const declared = folders.flatMap((folder) => [...parentFolders(folder), folder]);
-  const allFolders = [...new Set([...declared, ...names.flatMap(parentFolders)])].sort();
 
   return Buffer.concat([
-    ...allFolders.map(folderBlocks),
+    ...[...folders].sort().map(folderBlocks),
     ...names.flatMap((name) => fileBlocks(name, files[name] ?? "")),
     Buffer.alloc(TAR_BLOCK * 2),
   ]);
