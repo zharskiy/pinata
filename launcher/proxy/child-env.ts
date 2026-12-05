@@ -10,6 +10,7 @@ const PASSED = [
   "LOGNAME",
   "LANG",
   "LC_ALL",
+  "XDG_CONFIG_HOME",
   "NODE_EXTRA_CA_CERTS",
   "NODE_OPTIONS",
   "SSL_CERT_FILE",

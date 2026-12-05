@@ -80,7 +80,7 @@ RUN arch="$(dpkg --print-architecture)" \
  && dpkg -i /tmp/glab.deb && rm -f /tmp/glab.deb
 ```
 
-Replace `/opt/homebrew/bin/glab` with `command -v glab` on your Mac. The command runs without your shell's variables, so a glab config outside the default place needs `/usr/bin/env GLAB_CONFIG_DIR=… glab` as the command. The token reaches everything it can on its host: the agent can push, add deploy keys and change CI variables.
+Replace `/opt/homebrew/bin/glab` with `command -v glab` on your Mac. The command gets `XDG_CONFIG_HOME` but not `GLAB_CONFIG_DIR`, so a config moved by the latter needs `/usr/bin/env GLAB_CONFIG_DIR=… glab` as the command. The token reaches everything it can on its host: the agent can push, add deploy keys and change CI variables.
 
 ### gitlab.com
 
