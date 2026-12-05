@@ -476,7 +476,11 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
     reconcile: async () => undefined,
     ensureTrust: async () => undefined,
     inspect: async () => ({ state: "absent" }),
-    apply: async () => "created",
+    apply: async (_desired, options) => {
+      await options.beforeCreate?.();
+
+      return "created";
+    },
     size: async () => undefined,
     stop: async () => "stopped",
     ...options.vm,

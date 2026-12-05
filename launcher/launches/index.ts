@@ -1,4 +1,5 @@
 export {
+  dropDeadLaunch,
   endLaunch,
   launchState,
   liveLaunches,

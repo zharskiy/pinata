@@ -1,7 +1,8 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { isWithin, PRIVATE_DIR_MODE, pathsOverlap } from "../../../helpers/index.ts";
 import { defaultVmMemoryProblem, type SandboxConfig, VM_BOUNDS } from "../../config/index.ts";
+import { removeBuildLeftovers } from "../../image/index.ts";
 import { LauncherError, outermostPaths, realOrResolvedSync, stateLayout } from "../../shared/index.ts";
 import { VM_SHARE_RULES, type VmPath, type VmShare, type VmSpec, type VmTarget } from "../../vm/index.ts";
 import { type HostBind, type HostSessions, requiredRoot, sharedRootOf } from "../../workspace/index.ts";
@@ -10,6 +11,15 @@ import { vmSessions } from "./busy.ts";
 import type { LaunchContext } from "./context.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf, writeNotices } from "./deps.ts";
 import { prepareSessionsDir } from "./host-sessions.ts";
+
+export const forgetVm = (stateDir: string) => async () => {
+  const layout = stateLayout(stateDir);
+  const records = [layout.render, layout.sync.directory, layout.imageRecord];
+
+  await Promise.all(records.map((path) => rm(path, { recursive: true, force: true })));
+
+  await removeBuildLeftovers(stateDir);
+};
 
 const writableMounts = (context: LaunchContext, sessions: HostSessions) => [
   context.mountedRoot,

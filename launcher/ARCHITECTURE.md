@@ -63,7 +63,7 @@ shared
 
 | File | Job |
 | --- | --- |
-| `cli/core/ground.ts` | the ground lock and the install-wide teardown of services, relay, network and proxy |
+| `cli/core/ground.ts` | the ground lock and the install-wide teardown |
 | `cli/core/release.ts` | what the uninstall and restart release under the preparation, ground and registry locks |
 | `cli/core/busy.ts` | `busyLaunches` (this state dir) versus `vmSessions` (adds other installs' running agents) |
 | `cli/core/prepare.ts` | the preparation and agent locks, and the `setup` commands |
@@ -85,7 +85,7 @@ shared
 - Host executables and inputs (host pi, glab, git, the `update.check` argv, `mcp.json`, MCP import sources) must lie outside the sandbox-writable roots by path and by real path. A local `pi install` source inside them only gets a warning.
 - Intercepted host jobs that load settings run in an empty `<state>/mcp-login-<random>/` folder, so a project's `.pi/settings.json` (`npmCommand`) never runs on the host. `pi list`, `mcp list`, `config -l` and `install -l` stay in the sandbox for the same reason.
 - Liveness is pid, boot time and process start time, never a timer, so a sleeping Mac or a stopped pinata keeps its sandbox. The start time is `ps -o lstart=` on macOS, to the second, so a pid reused within the same second of the same boot counts as live. A running pid counts as live when the start-time tool itself fails, and as dead when no start time is obtainable.
-- Locks nest in one order: preparation, ground, registry, or preparation, agent, sync or render. The VM lock and the seed locks are leaves; the registry lock holds nothing else except in the uninstall and restart, which take ground, registry, then VM around `colima delete` so no launch registers meanwhile.
+- Locks nest in one order: preparation, ground, registry, or preparation, agent, sync or render. The VM lock and the seed locks are leaves, and the ground teardown only tries the build lock; the registry lock holds nothing else except in the uninstall and restart, which take ground, registry, then VM around `colima delete` so no launch registers meanwhile.
 - The preparation, ground and agent locks have no timeout, since `setup` and the extension install may take as long as they need; the preparation lock keeps two sessions from running `setup` against one repository's volumes at once.
 - Every removal re-checks liveness under its lock; the sweep and other opportunistic removals take a lock only when it is free and never wait on a preparing launch.
 - `ensureRunning` checks the engine only under `vm.lock`, so a launch that registers while another launch or `pinata init` restarts the VM waits for that restart instead of building on a VM that is going down.
@@ -187,17 +187,17 @@ The Dockerfile is ordered for the engine's layer cache, from what changes least 
 
 ## Host sessions
 
-With `sessions.host` on, the container binds the repository's host session folder, the one exception to never mounting under `~/.pi`. The slug is pi's formula, copied because pinata may not import pi. A sandboxed pi's prune markers in `.pi-prune/sandbox/` are removed only by pinata, after the engine confirms that launch's containers gone.
+With `sessions.host` on, the container binds the repository's host session folder, the one exception to never mounting under `~/.pi`. The slug is pi's formula, copied because pinata may not import pi. A sandboxed pi's prune markers in `.pi-prune/sandbox/` are removed only by pinata, after the engine confirms that launch's containers gone; a launch that ends while the engine is down leaves them.
 
 ## Lifecycle and sweep
 
 - A launch registers before it prepares and unregisters at its end; any failure after registration ends it like a normal exit.
 - The last live launch of a repository removes that repository's agent containers and sweeps its host session folder under the preparation lock, re-counting inside it. When another launch holds that lock, the end waits unless another launch of the repository is registered, which then owns the cleanup.
-- The install's network, relay, proxy, token and services stay after a launch; the ground teardown removes them only when no launch of the state dir is live, counted under the ground lock. It runs even when the sweep of the repositories failed, so it is the only proxy stop `pinata stop` needs.
+- The install's network, relay, proxy, token and services stay after a launch; the ground teardown removes them, and collects images, only when no launch of the state dir is live, counted under the ground lock. It runs even when the sweep of the repositories failed, so it is the only proxy stop `pinata stop` needs.
 - The proxy checks the registry every 30 s and exits after two empty checks, so a killed pinata leaves only engine objects for the next sweep.
-- `sweepOrphans` runs at every launch start and end and at `pinata stop`. It removes containers of dead launches and their markers, forgets a repository whose folder is gone, and keeps a missing root while its recorded mount point is unmounted.
-- Once a day (`gc.json`, written only when the engine answered) the sweep removes unused images and runs prune's session sweep (`common/session-prune/`) over every folder of `<agent dir>/sessions/` with the `days` of `pi-prune.json`. It holds the folders of live launches and running agent containers of every install, and counts every sandbox marker as live.
-- Image prune removes, from images that are unused, over an hour old, not current and of this install or of no install, only the `pinata-sandbox:`, `pinata-base:` and `pinata-layer:` tags, and an untagged one by id. An image with another tag (one the user built `FROM` a pinata image inherits its labels) keeps that tag and stays, and another install's images are never touched.
+- `sweepOrphans` runs at every launch start and end and at `pinata stop`. It removes containers of dead launches and their markers, drops a dead launch's record and markers once the engine shows none of its containers, forgets a repository whose folder is gone, and keeps a missing root while its recorded mount point is unmounted.
+- Once a day (`gc.json`, written only when the engine answered) the sweep removes unused images and a killed pinata's leftovers in `<state>`, then runs prune's session sweep (`common/session-prune/`) over every folder of `<agent dir>/sessions/` with the `days` of `pi-prune.json`. It holds the folders of live launches and running agent containers of every install, and counts every sandbox marker as live.
+- Image prune removes, from images that are unused, over an hour old, not current and of this install or of no install, only pinata's tags, and an untagged one by id. An image with another tag (one the user built `FROM` a pinata image inherits its labels) keeps that tag and stays, and another install's images are never touched.
 - `pinata stop`, `restart` and `uninstall` refuse while `vmSessions` counts a session. Restart and uninstall then re-count under the ground and registry locks, so no launch registers during `colima delete`.
 - Known gap: `vmSessions` sees another install only through its running agent containers, so restart, stop, uninstall and `pinata init`'s apply do not count another install's launch that is still preparing, and can delete or stop the VM under it.
 - `pinata restart` validates and plans the new VM before deleting anything, and keeps settings, grants, the CA, the salt and repository records. When creating the VM fails after the delete, the user must run `pinata restart` again, since a launch never creates a missing VM.
@@ -205,28 +205,28 @@ With `sessions.host` on, the container binds the repository's host session folde
 
 ## Files written
 
-`<state>` is `<agent dir>/pinata/state/`, or `PINATA_STATE_DIR` resolved to its real path. Both follow `PI_CODING_AGENT_DIR`. Atomic writes use a sibling `<file>.<pid>.<hex>.tmp` and locks a `<lock>.draft.*` or `<lock>.stale.*`, each renamed or removed at once. `<h>` is a repository hash, `<h12>` its first 12 hex. Nothing is written to `~/.config/pinata/` or `~/.local/state/pinata/`.
+`<state>` is `<agent dir>/pinata/state/`, or `PINATA_STATE_DIR` resolved to its real path. Both follow `PI_CODING_AGENT_DIR`. Atomic writes use a sibling `<file>.<pid>.<hex>.tmp` and locks a `<lock>.draft.*` or `<lock>.stale.*`, each renamed or removed at once; the daily sweep removes stale ones. `<h>` is a repository hash, `<h12>` its first 12 hex. Nothing is written to `~/.config/pinata/` or `~/.local/state/pinata/`.
 
 | Path | When |
 | --- | --- |
 | `<agent dir>/pinata/config.json` | the user; `pinata init` on Apply or `--yes`, owned keys only |
 | `<state>/repos/<h>/repo.json` | every launch |
-| `<state>/launches/<id>.json` | launch start; removed at its end |
+| `<state>/launches/<id>.json` | launch start; removed at its end, a dead one by the sweep, an unparsable one after an hour |
 | `<state>/vm/` | a launch or `pinata init`, when missing |
-| `<state>/vm/agent/` (render dir: agent files, `agents-skills/`, `mcp.json`, `tools/` with `status.json`) | every launch; removed by restart |
+| `<state>/vm/agent/` (render dir) | every launch; removed by restart |
 | `<state>/sync/baseline.json`, `packages.json`, `install-failed.json` | each sync and extension install check; removed by restart |
 | `<state>/seen.json` | a notice shown once |
 | `<state>/update/last-check.json` | an `update.check` that settles valid |
 | `<state>/proxy/proxy.json`, `egress.json`, `token`, `proxy.log*`, `access.log*` | proxy start; `egress.json` each launch; `proxy.json` removed at stop, `token` at ground teardown |
 | `<state>/salt`, `grants.json`, `grants.json.lock`, `image.json`, `gc.json`, `mcp-login.json` | as named; `image.json` removed by restart |
-| `<state>/provider-hosts/<pi version>.json` | first launch under that pi version |
-| `<state>/ca/` (`ca-cert.pem`, `ca-key.pem`, `ca.lock`, `extra.pem`, temporary `new-*`, `work-*`) | first launch; leaves stay in memory |
+| `<state>/provider-hosts/<pi version>.json` | first launch under that pi version, replacing other versions |
+| `<state>/ca/` (`ca-cert.pem`, `ca-key.pem`, `ca.lock`, `extra.pem`, temporary `new-*`, `work-*`, swept after an hour) | first launch; leaves stay in memory |
 | `<state>/locks/*.lock` (launches, ground, vm, build, render, agent, sync, `prepare-<h>`, `seed-<hash>`, `mcp-login-*`) and `<lock>.takeover` | while held |
-| `<state>/mcp-login-<random>/` | empty cwd of a host job; removed after use |
+| `<state>/mcp-login-<random>/` | empty cwd of a host job; removed after use, else by the sweep after a day |
 | `<state>/build/build-<random>/` and its `.tar` | each image build; removed after, leftovers by the sweep and restart |
 | `<state>/replaced-pi-link` | install, when it replaces pi's managed link; read by uninstall |
 | `<agent dir>/sessions/` (0700) | a launch or `pinata init`, when missing |
-| `<agent dir>/sessions/<slug>/` | host sessions: creation, a share probe, the sweep's `.rejected-<random>` renames and its deletion of links and special files, removal of a launch's `.pi-prune/sandbox/` markers |
+| `<agent dir>/sessions/<slug>/` | host sessions: creation, a share probe (swept after an hour), the sweep's `.rejected-<random>` renames and its deletion of links and special files, removal of a launch's `.pi-prune/sandbox/` markers |
 | session files, agent runs, `pi-subagents/`, `pi-prune/live/` and dead `.pi-prune/host/` markers, `<temp>/pi-handoff/` | deleted by the daily session prune |
 | `<agent dir>/settings.json` and `pi-*.json` the table names | allowlisted keys written back at launch start and end; a missing `pi-*.json` created only from the volume copy |
 | `<agent dir>/mcp.json` | `pinata install`, adding servers and repairing local SSE urls, unless `--no-mcp-import` |
@@ -243,7 +243,7 @@ With `sessions.host` on, the container binds the repository's host session folde
 | `/tmp/pi-paste/<uuid>.<ext>` in the container tmpfs | a pasted image path or Ctrl+V image |
 | engine: `pinata-<h12>-<launch id>` agent containers | each launch; removed at its end or by the sweep |
 | engine: `pinata-pod-*`, `pinata-service-*`, `pinata-relay-*`, `pinata-network-*` | per install; removed by the ground teardown, restart and uninstall |
-| engine: `pinata-agent-<install id>`, `pinata-shared-*` volumes; `pinata-sandbox:<12 hex>` images | removed only with the VM (restart, uninstall); images also by prune, which also collects `pinata-base:local` and `pinata-layer:*` images of older versions |
+| engine: `pinata-agent-<install id>`, `pinata-shared-*` volumes; `pinata-sandbox:<12 hex>` images | removed only with the VM (restart, uninstall); images also by prune |
 | `colima delete --profile pinata --force --data` | restart and uninstall, under the ground, registry and VM locks |
 
 Host pi, not pinata, writes `<agent dir>/mcp-auth.json` during the `pi mcp login` pinata starts. `pinata update` with `update.command` writes nothing itself.
