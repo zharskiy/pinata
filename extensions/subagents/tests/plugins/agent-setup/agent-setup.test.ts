@@ -315,6 +315,18 @@ describe("/agents setup form", () => {
     expect(noticesOf("error")[0]).toContain(projectFile);
     expect(noticesOf("error")[0]).toContain(userFile);
   });
+
+  it("gives the same outside-the-terminal answer when arguments are passed", async () => {
+    const { host, projectFile, userFile, noticesOf } = setup();
+
+    host.info.mode = "rpc";
+    await host.runCommand("agents", "setup x");
+
+    expect(host.forms).toEqual([]);
+    expect(noticesOf("error")).toEqual([
+      `pi-subagents: /agents setup needs the interactive terminal; edit "agents" in ${projectFile} or ${userFile}`,
+    ]);
+  });
 });
 
 const autosetup = (options: { trusted?: boolean; seeded?: boolean } = {}) => {

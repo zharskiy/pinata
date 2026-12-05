@@ -294,7 +294,7 @@ export const agentSetupPlugin = (readOnlyUserScope: boolean): Plugin => ({
       usage: { setup: SETUP_USAGE, create: CREATE_USAGE },
       create,
       run: async (args) => {
-        if (args.trim()) {
+        if (args.trim() && host.session().mode === "tui") {
           notify(`${SETUP_USAGE} takes no arguments; run it alone to open the form`, "error");
           return;
         }
