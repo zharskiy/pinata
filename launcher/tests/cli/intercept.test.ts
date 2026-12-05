@@ -64,7 +64,11 @@ describe("pi install and pi remove", () => {
     expect(await Promise.all(sources.map((source) => run(["install", source], harness.deps)))).toEqual(
       sources.map(() => 0),
     );
-    expect(hostPiRuns(harness)).toEqual(sources.map((source) => ["install", source]));
+    expect(
+      hostPiRuns(harness)
+        .map((args) => args.join(" "))
+        .sort(),
+    ).toEqual(sources.map((source) => `install ${source}`).sort());
     expect(harness.stderr()).toBe("");
   });
 
