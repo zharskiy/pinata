@@ -28,6 +28,7 @@ import { promptRecordEntry, readSessionFile } from "../runtime/session-file.ts";
 import { toPiTool } from "../tools/tool-bridge.ts";
 import { MCP_PREFIX } from "../tools/tool-source.ts";
 import type { CustomMessage, RoutedMessage, SkillInfo } from "../types/messages.ts";
+import { modelRefOf } from "../types/model.ts";
 import type {
   AgentRuntime,
   ChildEvent,
@@ -409,6 +410,7 @@ export const createPiRuntime = (
       abort: () => session.abort(),
       dispose,
       ownUsage: (): UsageTotals => sumUsage(session.sessionManager.getEntries()),
+      modelRef: () => modelRefOf(session.model ?? model),
       runTexts: () => finalRunTexts(session.sessionManager.getEntries().slice(runStart)),
     };
   };

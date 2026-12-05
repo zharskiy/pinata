@@ -47,6 +47,7 @@ The offline pins are in `tests/conformance.test.ts` unless another test is named
 - pi moves focus to an inline form even under an overlay, so `showForm` waits until no overlay is visible.
 - Transcript panes and tool rows (`tools/`) rely on pi's rendering: a tool row whose render throws falls back to pi's own component; `OSC133_ZONE_PREFIX` strips the OSC 133 marks pi puts on `UserMessageComponent` lines ("messages and the thinking label"); the `read` and `bash` built-in renderers show their whole output when expanded ("transcript rows"); an MCP tool's `server/tool` label comes from `sourceInfo.path` `builtin:mcp` and `namespace.aliases` ("is seen through the /mcp command …").
 - A click in a transcript pane is routed through `Container.prototype.handleMouse` by the child heights of the last render; no conformance case pins this.
+- `appendUsage` writes through `pi.appendUsage` under the caller's `kind`, which pi keeps in the file so `sessionUsage` can sum per kind: pi's session stats count it, while the context and its size leave it out. It works in idle and `session_shutdown` handlers, and a fork copies it with the path ("appended usage" cases).
 - A session file's name need not carry its id (`--session <path>`), so `Host.sessionId(file)` reads the header.
 - pi locks `auth.json` beside its resolved path, so pinata's container gives the guest a read-only copy, not a link into the read-only render dir (`tests/read-only-auth.test.ts`).
 - A real child wake is checked by `tests/live/wake.live.test.ts` under `npm run test:live`.

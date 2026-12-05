@@ -11,7 +11,6 @@ import {
   type SessionInfo,
   type StopReason,
   splitModelRequest,
-  type UsageTotals,
 } from "../../../../platform/pi-adapter/index.ts";
 import {
   HANDOFF_SEED_TYPE,
@@ -322,14 +321,15 @@ export const createRunner = (deps: RunnerDeps): Runner => {
     });
   };
 
-  const noteUsage = (id: string, usage: UsageTotals) => {
+  const noteUsage = (id: string, child: ChildSession) => {
+    const usage = child.ownUsage();
     const record = deps.registry.get(id);
 
     if (record && record.cost !== usage.cost.total) {
       deps.registry.update(id, { cost: usage.cost.total });
     }
 
-    deps.bus.emit("agent:usage", { id, usage });
+    deps.bus.emit("agent:usage", { id, usage, model: child.modelRef() });
   };
 
   const disposeLive = async (id: string, live: Live) => {
@@ -346,7 +346,7 @@ export const createRunner = (deps: RunnerDeps): Runner => {
 
     if (child) {
       try {
-        noteUsage(id, child.ownUsage());
+        noteUsage(id, child);
       } catch {}
 
       await child.dispose().catch(() => undefined);
@@ -640,7 +640,7 @@ export const createRunner = (deps: RunnerDeps): Runner => {
 
       deps.registry.update(id, { turns, context: event.context, tokens, cost, lastText: live.lastText });
 
-      deps.bus.emit("agent:usage", { id, usage });
+      deps.bus.emit("agent:usage", { id, usage, model: child.modelRef() });
 
       const continuing =
         live.lastToolCalls > 0 && live.lastStopReason !== undefined && !failedStop(live.lastStopReason);
@@ -695,7 +695,7 @@ export const createRunner = (deps: RunnerDeps): Runner => {
   const settle = (record: AgentRecord, live: Live, child: ChildSession, aborted: boolean) => {
     const id = record.id;
 
-    noteUsage(id, child.ownUsage());
+    noteUsage(id, child);
 
     if (record.state === "grace") {
       settleGrace(record, live);

@@ -1963,4 +1963,145 @@ describe("pi adapter conformance", () => {
       }
     });
   });
+
+  describe("appended usage", () => {
+    const KIND = "test:kind";
+
+    const spend = (total: number) => ({
+      input: 10,
+      output: 20,
+      cacheRead: 30,
+      cacheWrite: 40,
+      totalTokens: 100,
+      cost: { input: total / 4, output: total / 4, cacheRead: total / 4, cacheWrite: total / 4, total },
+    });
+
+    const usageInFile = (file: string) =>
+      readFileSync(file, "utf8")
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line))
+        .filter((entry) => entry.type === "usage")
+        .map(({ id: _id, parentId: _parentId, timestamp: _timestamp, ...entry }) => entry);
+
+    it("stores usage appended from an idle and a shutdown handler, counted by pi's stats and kept out of the context", async () => {
+      const dir = temp.make("pi-conformance-");
+      const faux = fauxProvider();
+      const appended: string[] = [];
+      const contextTokens: (number | null | undefined)[] = [];
+
+      faux.setResponses([fauxAssistantMessage(fauxText("done"))]);
+
+      const appender: pi.ExtensionFactory = (api) => {
+        const host = createPiHost(api, { tools: new Map() });
+        let context: pi.ExtensionContext | undefined;
+
+        api.on("session_start", (_event, ctx) => {
+          context = ctx;
+        });
+        host.onIdle(() => {
+          contextTokens.push(context?.getContextUsage()?.tokens);
+          host.appendUsage(KIND, "acme/model-a", spend(1));
+          contextTokens.push(context?.getContextUsage()?.tokens);
+        });
+        host.onSessionShutdown(() => {
+          host.appendUsage(KIND, "acme/model-b", spend(2));
+        });
+      };
+
+      const { runtime } = await startPiRuntime({
+        dir,
+        providers: [faux],
+        settings: {},
+        factories: { appender },
+        model: faux.getModel() as never,
+        persisted: true,
+      });
+      const session = runtime.session;
+
+      session.subscribe((event) => {
+        if (event.type === "entry_appended") {
+          appended.push(event.entry.type);
+        }
+      });
+
+      await session.prompt("hi");
+      await session.agent.waitForIdle();
+
+      const roles = session.agent.state.messages.map((message) => message.role);
+      const stats = session.getSessionStats();
+
+      await runtime.dispose();
+
+      const usageEntries = usageInFile(session.sessionFile ?? "");
+      const context = session.sessionManager.buildSessionContext().messages.map((message) => message.role);
+
+      expect(usageEntries).toEqual([
+        { type: "usage", kind: KIND, provider: "acme", model: "model-a", usage: spend(1) },
+        { type: "usage", kind: KIND, provider: "acme", model: "model-b", usage: spend(2) },
+      ]);
+      expect(appended).toEqual(["usage", "usage"]);
+      expect(stats.cost).toBeCloseTo(1);
+      expect(context).toEqual(roles);
+      expect(roles).not.toContain("usage");
+      expect(contextTokens).toEqual([expect.any(Number), contextTokens[0]]);
+    });
+
+    it("creates a persisted fork before the parent's shutdown handler appends usage, so only the parent file holds it", async () => {
+      const dir = temp.make("pi-conformance-");
+      const faux = fauxProvider();
+      const filesAtShutdown: number[] = [];
+
+      faux.setResponses([fauxAssistantMessage(fauxText("done"))]);
+
+      const appender: pi.ExtensionFactory = (api) => {
+        const host = createPiHost(api, { tools: new Map() });
+
+        host.onSessionShutdown(() => {
+          filesAtShutdown.push(readdirSync(dir).filter((name) => name.endsWith(".jsonl")).length);
+          host.appendUsage(KIND, "acme/model-a", spend(1));
+        });
+      };
+
+      const { runtime } = await startPiRuntime({
+        dir,
+        providers: [faux],
+        settings: {},
+        factories: { appender },
+        model: faux.getModel() as never,
+        persisted: true,
+      });
+      const parent = runtime.session.sessionFile ?? "";
+
+      await runtime.session.prompt("hi");
+      await runtime.session.agent.waitForIdle();
+      await runtime.fork(runtime.session.sessionManager.getLeafId() ?? "", { position: "at" });
+
+      const forked = runtime.session.sessionFile ?? "";
+
+      expect(forked).not.toBe(parent);
+      expect(filesAtShutdown).toEqual([2]);
+      expect(usageInFile(parent).map((entry) => entry.kind)).toEqual([KIND]);
+      expect(usageInFile(forked)).toEqual([]);
+
+      await runtime.dispose();
+    });
+
+    it("copies the usage entries on the forked path into a branched session", () => {
+      const dir = temp.make("pi-conformance-");
+      const manager = pi.SessionManager.create(dir, dir);
+
+      manager.appendMessage({ role: "user", content: "hi", timestamp: 0 });
+      manager.appendMessage(fauxAssistantMessage(fauxText("done")));
+      manager.appendUsage(KIND, "acme", "model-a", spend(1), "agents/a1");
+
+      const forked = manager.createBranchedSession(manager.getLeafId() ?? "") ?? "";
+      const lines = readFileSync(forked, "utf8")
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line));
+
+      expect(lines.filter((entry) => entry.type === "usage").map((entry) => entry.kind)).toEqual([KIND]);
+    });
+  });
 });

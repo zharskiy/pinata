@@ -7,7 +7,7 @@ import type {
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import { errorMessage, inSequence, timerSlot } from "../../../helpers/index.ts";
 import { contextHost } from "../context/context-facts.ts";
-import { contextOf, sumUsage } from "../context/usage-math.ts";
+import { contextOf, usageByKind } from "../context/usage-math.ts";
 import { createEditorHooks } from "../editor/editor.ts";
 import { captureTui } from "../editor/input.ts";
 import { replaceMainPrompt } from "../prompt/main-prompt.ts";
@@ -23,7 +23,7 @@ import { toolRowsHost } from "../tools/tool-rows.ts";
 import type { ContextSnapshot } from "../types/context.ts";
 import type { Host } from "../types/host-capabilities.ts";
 import type { CommandSpec, CustomMessage, UserMessage } from "../types/messages.ts";
-import { isThinkingLevel, modelRefOf } from "../types/model.ts";
+import { isThinkingLevel, modelRefOf, splitModelRef } from "../types/model.ts";
 import type {
   AssistantEnd,
   DialogEvent,
@@ -656,7 +656,16 @@ export const createPiHost = (pi: ExtensionAPI, state: HostState): Host => {
       pi.appendEntry(customType, data);
     },
     readEntries,
-    sessionUsage: (file) => sumUsage(entriesOf(file)),
+    sessionUsage: (file) => usageByKind(entriesOf(file)),
+    appendUsage: (kind, model, usage) => {
+      if (!state.ctx) {
+        return;
+      }
+
+      const { provider, id } = splitModelRef(model);
+
+      pi.appendUsage({ kind, provider, model: id, usage });
+    },
     sessionId: readSessionId,
     session: () => sessionInfo(liveCtx(state), reason),
     onAgentStart: (handler) => {

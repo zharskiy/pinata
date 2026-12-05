@@ -69,6 +69,22 @@ describe("usage report", () => {
     ]);
   });
 
+  it("carries the model the agent runs on with each report, also when it changes", async () => {
+    const { startGeneral, reports } = setup();
+    const child = await startGeneral();
+
+    child.usage = usageTotals(0.1);
+    child.turn({});
+    child.modelRef = () => "acme/model-b";
+    child.usage = usageTotals(0.3);
+    child.finish("done");
+    await flushMicrotasks();
+
+    const models = reports().map((report) => (report as { model?: string }).model);
+
+    expect([models[0], models.at(-1)]).toEqual([child.spec.model, "acme/model-b"]);
+  });
+
   it("keeps each agent's own cost on its record", async () => {
     const { startGeneral, spawnFrom, registry } = setup();
     const child = await startGeneral();
@@ -96,7 +112,7 @@ describe("usage report", () => {
     const child = await startGeneral();
 
     await manager.disableAll();
-    bus.emit("agent:usage", { id: child.id, usage: usageTotals(0.2) });
+    bus.emit("agent:usage", { id: child.id, usage: usageTotals(0.2), model: "acme/model-a" });
 
     expect(reports()).toEqual([]);
   });

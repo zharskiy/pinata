@@ -1,115 +1,91 @@
 import { describe, expect, it } from "vitest";
+import type { UsageTotals } from "../../../platform/pi-adapter/index.ts";
+import type { UsageReport } from "../../../platform/shared/index.ts";
 import { usageTotals } from "../../../test/framework/index.ts";
-import { createLedger, USAGE_ENTRY } from "../core/ledger.ts";
+import { createLedger } from "../core/ledger.ts";
 
-const createStore = () => {
-  const entries: { customType: string; data: unknown }[] = [];
+const report = (source: string, id: string, usage: UsageTotals): UsageReport => ({
+  source,
+  id,
+  usage,
+  model: "acme/model-a",
+});
 
-  const append = (customType: string, data: unknown) => {
-    entries.push({ customType, data: structuredClone(data) });
-  };
+const createWrites = () => {
+  const writes: { id: string; cost: number }[] = [];
+  const ledger = createLedger((written, increase) => {
+    writes.push({ id: written.id, cost: Number(increase.cost.total.toFixed(6)) });
+  });
 
-  return { entries, append, data: () => entries.map((entry) => entry.data) };
+  return { writes, ledger };
 };
 
-const costs = (ledger: ReturnType<typeof createLedger>) =>
-  ledger.totals().map(({ source, usage }) => [source, Number(usage.cost.total.toFixed(6))]);
+const pendingCosts = (ledger: ReturnType<typeof createLedger>) =>
+  ledger.pending().map(({ source, usage }) => [source, Number(usage.cost.total.toFixed(6))]);
 
 describe("ledger", () => {
-  it("keeps the highest figure per id and sums ids per source", () => {
-    const ledger = createLedger(createStore().append);
+  it("keeps a figure per id only when neither cost nor tokens go down and holds it as pending until persisted", () => {
+    const { ledger } = createWrites();
 
-    expect(ledger.record({ source: "agents", id: "a1", usage: usageTotals(0.1) })).toBe(true);
-    expect(ledger.record({ source: "agents", id: "a1", usage: usageTotals(0.05) })).toBe(false);
-    expect(ledger.record({ source: "agents", id: "a1", usage: usageTotals(0.1) })).toBe(false);
-    ledger.record({ source: "agents", id: "a2", usage: usageTotals(0.2) });
-    ledger.record({ source: "jobs", id: "a1", usage: usageTotals(0.4) });
+    expect(ledger.record(report("agents", "a1", usageTotals(0.1)))).toBe(true);
+    expect(ledger.record(report("agents", "a1", usageTotals(0.05, 200)))).toBe(false);
+    expect(ledger.record(report("agents", "a1", usageTotals(0.2, 50)))).toBe(false);
+    expect(ledger.record(report("agents", "a1", usageTotals(0.1)))).toBe(false);
+    expect(ledger.record(report("agents", "a1", usageTotals(0.1, 200)))).toBe(true);
+    ledger.record(report("agents", "a2", usageTotals(0.2)));
+    ledger.record(report("jobs", "a1", usageTotals(0.4)));
 
-    expect(costs(ledger)).toEqual([
-      ["agents", 0.3],
+    expect(pendingCosts(ledger)).toEqual([
+      ["agents", 0.1],
+      ["agents", 0.2],
       ["jobs", 0.4],
     ]);
-  });
-
-  it("persists only figures that changed since the last persist", () => {
-    const store = createStore();
-    const ledger = createLedger(store.append);
-
-    ledger.record({ source: "agents", id: "a1", usage: usageTotals(0.1) });
-    ledger.record({ source: "agents", id: "a2", usage: usageTotals(0.2) });
 
     ledger.persist();
 
-    expect(store.entries).toHaveLength(2);
+    expect(pendingCosts(ledger)).toEqual([]);
+  });
+
+  it("writes only the increase of figures that changed since the last persist", () => {
+    const { writes, ledger } = createWrites();
+
+    ledger.record(report("agents", "a1", usageTotals(0.1)));
+    ledger.record(report("agents", "a2", usageTotals(0.2)));
+    ledger.persist();
+    ledger.persist();
+    ledger.record(report("agents", "a2", usageTotals(0.3)));
+
+    expect(pendingCosts(ledger)).toEqual([["agents", 0.1]]);
 
     ledger.persist();
 
-    expect(store.entries).toHaveLength(2);
-
-    ledger.record({ source: "agents", id: "a2", usage: usageTotals(0.3) });
-
-    ledger.persist();
-
-    expect(store.entries.map((entry) => entry.customType)).toEqual([USAGE_ENTRY, USAGE_ENTRY, USAGE_ENTRY]);
-    expect(store.entries.at(-1)?.data).toEqual({ source: "agents", id: "a2", usage: usageTotals(0.3) });
-  });
-
-  it("restores the highest persisted figure per id without persisting it again", () => {
-    const store = createStore();
-    const first = createLedger(store.append);
-
-    first.record({ source: "agents", id: "a1", usage: usageTotals(0.1) });
-    first.persist();
-    first.record({ source: "agents", id: "a1", usage: usageTotals(0.3) });
-    first.persist();
-    store.append(USAGE_ENTRY, { source: "agents", id: "broken" });
-
-    const second = createLedger(store.append);
-
-    second.restore(store.data());
-
-    expect(costs(second)).toEqual([["agents", 0.3]]);
-    const before = store.entries.length;
-
-    second.persist();
-
-    expect(store.entries).toHaveLength(before);
-  });
-
-  it("persists absorbed figures it has not persisted yet", () => {
-    const store = createStore();
-    const ledger = createLedger(store.append);
-
-    ledger.restore([{ source: "agents", id: "a1", usage: usageTotals(0.1) }]);
-    ledger.absorb([
-      { source: "agents", id: "a1", usage: usageTotals(0.1) },
-      { source: "agents", id: "a2", usage: usageTotals(0.2) },
+    expect(writes).toEqual([
+      { id: "a1", cost: 0.1 },
+      { id: "a2", cost: 0.2 },
+      { id: "a2", cost: 0.1 },
     ]);
+  });
 
+  it("keeps the spend pending when a write throws and writes it on a later persist", () => {
+    const writes: number[] = [];
+    let failing = true;
+    const ledger = createLedger((_report, increase) => {
+      if (failing) {
+        throw new Error("no live session");
+      }
+
+      writes.push(increase.cost.total);
+    });
+
+    ledger.record(report("agents", "a1", usageTotals(0.1)));
+
+    expect(() => ledger.persist()).toThrow("no live session");
+    expect(pendingCosts(ledger)).toEqual([["agents", 0.1]]);
+
+    failing = false;
     ledger.persist();
 
-    expect(store.data()).toEqual([{ source: "agents", id: "a2", usage: usageTotals(0.2) }]);
-  });
-
-  it("keeps a figure only when neither cost nor tokens go down", () => {
-    const ledger = createLedger(createStore().append);
-
-    ledger.record({ source: "agents", id: "a1", usage: usageTotals(0.5, 100) });
-
-    expect(ledger.record({ source: "agents", id: "a1", usage: usageTotals(0.1, 200) })).toBe(false);
-    expect(ledger.record({ source: "agents", id: "a1", usage: usageTotals(0.6, 50) })).toBe(false);
-    expect(costs(ledger)).toEqual([["agents", 0.5]]);
-    expect(ledger.record({ source: "agents", id: "a1", usage: usageTotals(0.5, 200) })).toBe(true);
-  });
-
-  it("treats only the continuation source's marker as a continuation", () => {
-    const ledger = createLedger(createStore().append);
-
-    ledger.absorb([
-      { source: "agents", id: "a1", usage: usageTotals(0.1) },
-      { source: "agents", id: "continuation", usage: usageTotals(0.2) },
-    ]);
-
-    expect(costs(ledger)).toEqual([["agents", 0.3]]);
+    expect(writes).toEqual([0.1]);
+    expect(pendingCosts(ledger)).toEqual([]);
   });
 });
