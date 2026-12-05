@@ -2,6 +2,8 @@ import { seedText } from "../../../../platform/shared/index.ts";
 import type { AgentRecord } from "../model/agent-record.ts";
 import { joinTexts } from "./outbox.ts";
 
+export const REPLY_RULE = "Reply with your result; never call `handoff` unless the harness asks.";
+
 type TaskInput = { task: string; files?: string[] };
 
 export const composeTask = (record: AgentRecord, item: TaskInput, undelivered: string[] = []) => {
@@ -12,7 +14,7 @@ export const composeTask = (record: AgentRecord, item: TaskInput, undelivered: s
     lines.push("Original task:");
   }
 
-  lines.push(item.task, "", "Reply with your result; never call `handoff` unless the harness asks.");
+  lines.push(item.task, "", REPLY_RULE);
 
   if (files.length > 0) {
     lines.push("", "Input files:");

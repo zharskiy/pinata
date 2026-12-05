@@ -3,6 +3,7 @@ import { flushMicrotasks, hiddenMessageTexts } from "../../../../../test/framewo
 import { agentDefinitionsPlugin } from "../../../api/plugins/agent-definitions.ts";
 import { agentRegistryPlugin } from "../../../api/plugins/agent-registry.ts";
 import { runAgentPlugin } from "../../../api/plugins/run-agent.ts";
+import { REPLY_RULE } from "../../../core/run-agent/task.ts";
 import type { MessageAgentParams, RunAgentParams } from "../../../core/run-agent/tools.ts";
 import { createHarness } from "../../support/subagents-harness.ts";
 
@@ -41,7 +42,10 @@ describe("message_agent", () => {
     expect(result.isError).toBeUndefined();
     expect(result.text).toBe(`Message delivered to ${record.id} (steer).`);
     expect(runtime.child(record.id).messages).toEqual([
-      { message: { sender: "main", text: "stop touching the auth module" }, delivery: "steer" },
+      {
+        message: { sender: "main", text: `stop touching the auth module\n\n${REPLY_RULE}` },
+        delivery: "steer",
+      },
     ]);
   });
 
@@ -159,7 +163,7 @@ describe("message_agent", () => {
     await flushMicrotasks();
 
     expect(runtime.child(second.id).messages).toEqual([
-      { message: { sender: "main", text: "also cover the tests" }, delivery: "steer" },
+      { message: { sender: "main", text: `also cover the tests\n\n${REPLY_RULE}` }, delivery: "steer" },
     ]);
   });
 

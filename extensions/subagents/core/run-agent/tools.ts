@@ -10,6 +10,7 @@ import {
 } from "../model/agent-record.ts";
 import { AGENT_SCOPE_ALL, type AgentFrontmatter } from "../model/agent-schema.ts";
 import type { BatchItem, Runner } from "./runner.ts";
+import { REPLY_RULE } from "./task.ts";
 
 export type RunAgentParams = { agents: BatchItem[] };
 
@@ -230,7 +231,10 @@ export const messageAgentTool = (
       return { text: `Error: only the caller that started ${params.id} may message it.`, isError: true };
     }
 
-    const routed = await deps.runner.route(params.id, { sender: callerId, text: params.message });
+    const routed = await deps.runner.route(params.id, {
+      sender: callerId,
+      text: `${params.message}\n\n${REPLY_RULE}`,
+    });
 
     if (!routed.ok) {
       return { text: `Error: ${routed.error}`, isError: true };
