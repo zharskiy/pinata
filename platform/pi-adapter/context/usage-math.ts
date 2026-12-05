@@ -5,6 +5,7 @@ type RawUsage = Partial<Omit<UsageTotals, "cost">> & { cost?: Partial<UsageTotal
 
 type RawEntry = {
   type: string;
+  kind?: string;
   usage?: RawUsage;
   message?: { role: string; usage?: RawUsage };
 };
@@ -47,6 +48,14 @@ export const sumUsage = (entries: readonly unknown[], usageOf = entryUsage): Usa
     .filter((usage) => usage !== undefined)
     .map(totalsOf)
     .reduce(addUsage, emptyUsage());
+
+export const usageByKind = (entries: readonly unknown[]): Map<string | undefined, UsageTotals> =>
+  (entries as RawEntry[]).reduce((sums, entry) => {
+    const usage = entryUsage(entry);
+    const kind = entry.type === "usage" ? entry.kind : undefined;
+
+    return usage ? sums.set(kind, addUsage(sums.get(kind) ?? emptyUsage(), totalsOf(usage))) : sums;
+  }, new Map<string | undefined, UsageTotals>());
 
 export const requestUsageOf = (usage: RawUsage | undefined): PromptTokens => {
   const { input, cacheRead, cacheWrite, output } = totalsOf(usage ?? {});

@@ -1,6 +1,6 @@
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { describe, expect, it } from "vitest";
-import { contextOf, sumAssistantUsage, sumUsage } from "../context/usage-math.ts";
+import { contextOf, sumAssistantUsage, sumUsage, usageByKind } from "../context/usage-math.ts";
 
 const usage = (total: number) => ({
   input: 1,
@@ -43,6 +43,27 @@ describe("usage", () => {
 
     expect(totals.cost.total).toBe(31);
     expect(totals.totalTokens).toBe(10);
+  });
+
+  it("sums the usage entries pi writes per kind and everything else without one", () => {
+    const session = SessionManager.inMemory("/tmp");
+
+    session.appendMessage({ role: "user", content: "hi", timestamp: 0 });
+    session.appendMessage({ ...assistant, usage: usage(1) });
+    session.appendUsage("test:kind", "acme", "model-a", usage(100));
+    session.appendUsage("cache_warm", "acme", "model-a", usage(2));
+    session.appendUsage("test:kind", "acme", "model-b", usage(200));
+
+    const costs = Array.from(usageByKind(session.getEntries()), ([kind, totals]) => [
+      kind,
+      totals.cost.total,
+    ]);
+
+    expect(costs).toEqual([
+      [undefined, 1],
+      ["test:kind", 300],
+      ["cache_warm", 2],
+    ]);
   });
 
   it("counts a usage entry without cost or token fields as zero instead of throwing", () => {

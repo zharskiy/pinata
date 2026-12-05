@@ -143,8 +143,10 @@ describe("parseAwaitingInput", () => {
 });
 
 describe("parseUsageReport", () => {
-  it("accepts a source, an id and complete usage totals", () => {
-    const report = { source: "agents", id: "a1", usage: usageTotals(0.1) };
+  const model = "acme/model-a";
+
+  it("accepts a source, an id, complete usage totals and a model ref", () => {
+    const report = { source: "agents", id: "a1", usage: usageTotals(0.1), model };
 
     expect(parseUsageReport(report)).toEqual(report);
   });
@@ -154,17 +156,26 @@ describe("parseUsageReport", () => {
 
     expect(parseUsageReport(undefined)).toBeUndefined();
     expect(parseUsageReport("agents")).toBeUndefined();
-    expect(parseUsageReport({ source: "", id: "a1", usage: usageTotals(0.1) })).toBeUndefined();
-    expect(parseUsageReport({ source: "agents", id: 7, usage: usageTotals(0.1) })).toBeUndefined();
-    expect(parseUsageReport({ source: "agents", id: "a1", usage: withoutCost })).toBeUndefined();
-    expect(parseUsageReport({ source: "agents", id: "a1", usage: usageTotals(-1) })).toBeUndefined();
+    expect(parseUsageReport({ source: "", id: "a1", usage: usageTotals(0.1), model })).toBeUndefined();
+    expect(parseUsageReport({ source: "agents", id: 7, usage: usageTotals(0.1), model })).toBeUndefined();
+    expect(parseUsageReport({ source: "agents", id: "a1", usage: withoutCost, model })).toBeUndefined();
+    expect(parseUsageReport({ source: "agents", id: "a1", usage: usageTotals(-1), model })).toBeUndefined();
     expect(
       parseUsageReport({
         source: "agents",
         id: "a1",
         usage: { ...usageTotals(0.1), totalTokens: Number.NaN },
+        model,
       }),
     ).toBeUndefined();
+  });
+
+  it("ignores a report without a model ref", () => {
+    const report = { source: "agents", id: "a1", usage: usageTotals(0.1) };
+
+    expect(parseUsageReport(report)).toBeUndefined();
+    expect(parseUsageReport({ ...report, model: "no-slash" })).toBeUndefined();
+    expect(parseUsageReport({ ...report, model: "acme/" })).toBeUndefined();
   });
 });
 

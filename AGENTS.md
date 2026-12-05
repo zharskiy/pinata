@@ -27,6 +27,10 @@ Invariants no test checks:
 - Only prune deletes, apart from a `worktree: true` agent's checkout and branch, which subagents may remove. What prune may and may never delete is in [common/session-prune/ARCHITECTURE.md](common/session-prune/ARCHITECTURE.md#safety); read it before touching deletion code.
 - Pinata's host side writes only what [launcher/ARCHITECTURE.md](launcher/ARCHITECTURE.md#files-written) lists.
 
+Backward compatibility:
+
+- Code kept only for backward compatibility (data an older release wrote, an older pi) lives in its own file behind one call, and its export carries the JSDoc tag `@deprecated Remove after YYYY-MM-DD: <what>`. `test/deprecations.test.ts` fails once that date passes; then delete the file, the call and its tests.
+
 Docs:
 
 - Docs hold only what the code cannot say: why, cross-file invariants, behaviour of pi, Docker or the OS the code relies on, and the user contract.

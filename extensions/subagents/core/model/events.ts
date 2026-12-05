@@ -6,7 +6,7 @@ export type BusEvents = {
   "agent:changed": AgentRecord;
   "agent:turn": { id: string; context: ContextSnapshot; turns: number; continuing: boolean };
   "agent:closed": AgentRecord;
-  "agent:usage": { id: string; usage: UsageTotals };
+  "agent:usage": { id: string; usage: UsageTotals; model: string };
   "batch:started": { batchId: string; callerId: string };
   "batch:settled": { batchId: string };
 };

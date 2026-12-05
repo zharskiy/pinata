@@ -68,7 +68,7 @@ export type {
   ToolRows,
   ToolSpec,
 } from "./types/tools.ts";
-export { addUsage, emptyUsage, type UsageTotals } from "./types/usage.ts";
+export { addUsage, emptyUsage, subtractUsage, type UsageTotals } from "./types/usage.ts";
 export type {
   EditorFrame,
   EditorKeyHandler,

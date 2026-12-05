@@ -112,6 +112,28 @@ describe("pi adapter", () => {
     expect(host.session().mode).toBe("tui");
   });
 
+  it("appends usage under the caller's kind with the model ref split, and only inside a live session", async () => {
+    const { pi, fire } = fakePi();
+    const records: unknown[] = [];
+    const host = createPiHost({ ...pi, appendUsage: (record: unknown) => records.push(record) } as never, {
+      tools: new Map(),
+    });
+    const usage = {
+      input: 1,
+      output: 2,
+      cacheRead: 3,
+      cacheWrite: 4,
+      totalTokens: 10,
+      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0.5 },
+    };
+
+    host.appendUsage("test:kind", "acme/model-a", usage);
+    await fire("session_start", fakeCtx("print"));
+    host.appendUsage("test:kind", "acme/org/model-a", usage);
+
+    expect(records).toEqual([{ kind: "test:kind", provider: "acme", model: "org/model-a", usage }]);
+  });
+
   it("takes the output pad for entries from pi's settings at a tui session start", async () => {
     const { pi, fire } = fakePi();
     const settings: { outputPad?: number } = { outputPad: 0 };

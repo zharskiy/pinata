@@ -96,6 +96,7 @@ const createFakeChild = (spec: SpawnSpec): FakeChildSession => {
       child.disposed = true;
     },
     ownUsage: () => child.usage,
+    modelRef: () => spec.model,
     runTexts: () => child.texts ?? (child.text.trim() ? [child.text.trim()] : []),
     emit: (event) => {
       [...listeners].forEach((listener) => {
