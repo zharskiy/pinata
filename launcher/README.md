@@ -35,7 +35,7 @@ Pinata never installs, updates or removes pi. Install it with `curl -fsSL https:
 
 `pinata install` registers pinata's extensions with host pi, writes the `pi` script to `~/.local/bin`, adds marked blocks to your shell profile and global git config, raises `kern.maxfiles` with `sudo`, and runs `pinata init`. Open a new terminal.
 
-Every install imports the user-scope MCP servers of Claude Code, Cursor and Codex into `~/.pi/agent/mcp.json` and moves a local `/sse` url to the `/mcp` or `/stream` one that answers. On a terminal it first asks which of the apps it found to import from; `--yes`, `CI` or no terminal imports from all. A server you remove from pi's `mcp.json` comes back: set `"enabled": false`, untick its app, or pass `--no-mcp-import`.
+`pinata install` imports the user-scope MCP servers of Claude Code, Cursor and Codex into `~/.pi/agent/mcp.json` and moves a local `/sse` url to the `/mcp` or `/stream` one that answers. On a terminal it first asks which of the apps it found to import from; `--yes`, `CI` or no terminal imports from all. A server you remove from pi's `mcp.json` returns at the next import: set `"enabled": false`, untick its app, or pass `--no-mcp-import`.
 
 `pinata update` installs the latest pinata and runs its `pinata install` without the import.
 

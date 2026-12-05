@@ -6,7 +6,7 @@ The company's internal repo for rolling out pinata: one manifest of versions, on
 |---|---|
 | `versions.json` | The team's exact pinata and pi versions, and whether the update is `required` |
 | `install.sh` | Converges the machine on the manifest; safe to rerun |
-| `update.sh` | `git pull --ff-only`, then `install.sh` |
+| `update.sh` | `git pull --ff-only`, then `install.sh` without the MCP import |
 | `uninstall.sh` | `pinata uninstall`, then removes a dangling `~/.local/bin/pi` link |
 | `config.fragment.json` | The company's pinata config keys, merged into the user's file |
 | `config.removed-keys.json` | Dotted config keys to delete from every user's file, for keys the pinned pinata no longer knows |
@@ -97,7 +97,7 @@ To tell the agents more about what Acme's knowledge base holds, write your own t
 ~/.acme-pinata/update.sh
 ```
 
-With `update.command` set, `pinata update` runs `update.sh` too.
+With `update.command` set, `pinata update` runs `update.sh` too. Unlike `install.sh` alone, it imports no MCP servers.
 
 ## Release a new version to the team
 

@@ -23,6 +23,8 @@ import {
 
 export const NO_MCP_IMPORT_FLAG = "--no-mcp-import";
 
+export const NO_MCP_IMPORT_VARIABLE = "PINATA_NO_MCP_IMPORT";
+
 export interface InstallFlags {
   yes: boolean;
   noMcpImport: boolean;

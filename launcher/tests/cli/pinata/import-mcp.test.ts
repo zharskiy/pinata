@@ -133,6 +133,18 @@ describe("pinata install's MCP import", () => {
     expect(pinata.harness.stdout()).not.toContain("MCP");
   });
 
+  it("skips the import, and asks nothing, when PINATA_NO_MCP_IMPORT is set", async () => {
+    const pinata = await setUp();
+    const { output } = withTty(pinata);
+
+    pinata.harness.deps.env.PINATA_NO_MCP_IMPORT = "1";
+
+    expect(await pinata.run("install")).toBe(0);
+    expect(await exists(pinata.mcpJson)).toBe(false);
+    expect(output.text()).not.toContain(QUESTION);
+    expect(pinata.harness.stdout()).not.toContain("MCP");
+  });
+
   it("warns and writes nothing when mcp.json is invalid", async () => {
     const pinata = await setUp();
 

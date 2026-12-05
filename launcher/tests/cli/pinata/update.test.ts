@@ -103,6 +103,13 @@ describe("pinata update", () => {
     expect(pinata.harness.calls.at(-1)?.options.cwd).toBe(pinata.home);
   });
 
+  it("tells the pinata install that update.command runs to skip the MCP import", async () => {
+    const pinata = await withCommand(["/opt/company/update"]);
+
+    expect(await pinata.run("update")).toBe(0);
+    expect(pinata.harness.calls.at(-1)?.options.env).toEqual({ PINATA_NO_MCP_IMPORT: "1" });
+  });
+
   it("still takes the npm path with a broken config that has no update.command", async () => {
     const pinata = await withConfig(
       { workspaceRoot: 1 },

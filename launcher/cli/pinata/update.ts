@@ -7,7 +7,7 @@ import { type CliDeps, pathsOf } from "../core/deps.ts";
 import { refuseSandboxWritable, requireJobPi } from "../core/host-pi.ts";
 import { runQuietly, stepsOf } from "../core/steps.ts";
 import { isCheckout, PACKAGE, preflight, refuseBusy, refuseRoot } from "./host.ts";
-import { NO_MCP_IMPORT_FLAG } from "./install.ts";
+import { NO_MCP_IMPORT_FLAG, NO_MCP_IMPORT_VARIABLE } from "./install.ts";
 
 export const update = async (deps: CliDeps, packageDir: string) => {
   if (await isCheckout(deps, packageDir)) {
@@ -28,7 +28,10 @@ export const update = async (deps: CliDeps, packageDir: string) => {
 
     await refuseSandboxWritable(deps, config, "update.command", argv);
 
-    return deps.runner.spawnInteractive(argv[0] ?? "", argv.slice(1), { cwd: deps.home });
+    return deps.runner.spawnInteractive(argv[0] ?? "", argv.slice(1), {
+      cwd: deps.home,
+      env: { [NO_MCP_IMPORT_VARIABLE]: "1" },
+    });
   }
 
   await requireJobPi(deps, "update");
