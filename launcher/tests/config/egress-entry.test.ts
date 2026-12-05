@@ -85,6 +85,12 @@ describe("fillTemplate", () => {
     expect(fillTemplate("{secret}:{secret}", "s3")).toBe("s3:s3");
     expect(fillTemplate(undefined, "s3")).toBe("s3");
   });
+
+  it("puts a secret with $ replacement patterns in as written", () => {
+    const secret = "ab$&cd$$ef$`gh$'ij";
+
+    expect(fillTemplate("Bearer {secret}", secret)).toBe(`Bearer ${secret}`);
+  });
 });
 
 describe("isHostName", () => {

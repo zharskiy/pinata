@@ -59,8 +59,8 @@ const without = (value, [head, ...rest]) => {
 const filled = (path, repo, node) =>
   JSON.parse(
     readFileSync(path, "utf8")
-      .replaceAll("{{repo}}", JSON.stringify(repo).slice(1, -1))
-      .replaceAll("{{node}}", JSON.stringify(node).slice(1, -1)),
+      .replaceAll("{{repo}}", () => JSON.stringify(repo).slice(1, -1))
+      .replaceAll("{{node}}", () => JSON.stringify(node).slice(1, -1)),
   );
 
 const rejection = (file, target, pinata) => {
@@ -76,7 +76,7 @@ const rejection = (file, target, pinata) => {
 
   return check.status === 0
     ? undefined
-    : `pinata rejects the merged config, so ${target} is unchanged:\n${(check.stderr ?? String(check.error)).replaceAll(file, target)}`;
+    : `pinata rejects the merged config, so ${target} is unchanged:\n${(check.stderr ?? String(check.error)).replaceAll(file, () => target)}`;
 };
 
 const write = (path, before, after, pinata) => {

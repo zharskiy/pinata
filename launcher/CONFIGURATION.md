@@ -230,7 +230,7 @@ Required; `pinata init` sets it. Pi starts only inside it and refuses a reposito
 
 ## Variables passed into the sandbox
 
-`env.allow` adds shell variables to `TERM`, `COLORTERM`, `TERM_PROGRAM`, `TERM_PROGRAM_VERSION`, `LC_TERMINAL`, `LC_TERMINAL_VERSION` and `COLORFGBG`. Names that look like secrets, proxy variables and names pinata sets are refused, and a value that looks like a credential stays on your Mac. The image's only locale is `C.UTF-8`, so a forwarded `LANG` needs its locale generated in `image.dockerfile`.
+`env.allow` adds shell variables to `TERM`, `COLORTERM`, `TERM_PROGRAM`, `TERM_PROGRAM_VERSION`, `LC_TERMINAL`, `LC_TERMINAL_VERSION`, `COLORFGBG` and `TMUX`. Names that look like secrets, proxy variables and names pinata sets are refused, and a value that looks like a credential stays on your Mac. The image's only locale is `C.UTF-8`, so a forwarded `LANG` needs its locale generated in `image.dockerfile`.
 
 Inside, `PINATA=1` marks the sandbox, `PINATA_STATUS` names a JSON file of what the config gives the agent, without tokens or host paths, the proxy variables point at `http://pinata-proxy:3128` with `localhost` excluded, and `TZ` is your Mac's.
 

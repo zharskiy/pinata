@@ -29,7 +29,7 @@ export const folderMarkerOf = (side: Side, file: string) => {
   return join(dirname(file), MARKERS_DIR, sideName(side), name);
 };
 
-const ownDir = (dir: string) => {
+const makeDir = (dir: string) => {
   try {
     mkdirSync(dir);
   } catch (error) {
@@ -37,6 +37,10 @@ const ownDir = (dir: string) => {
       throw error;
     }
   }
+};
+
+const ownDir = (dir: string) => {
+  makeDir(dir);
 
   if (!lstatSync(dir).isDirectory()) {
     throw new Error(`${dir}: not a folder`);
@@ -63,6 +67,18 @@ export const writeFolderMarker = (path: string) => {
   } catch (error) {
     return hasErrorCode(error, "EEXIST") && isRegularFile(path);
   }
+};
+
+export const writeSessionMarker = (path: string) => {
+  const folder = dirname(dirname(dirname(path)));
+
+  try {
+    [dirname(folder), folder].forEach(makeDir);
+  } catch {
+    return false;
+  }
+
+  return writeFolderMarker(path);
 };
 
 type Kind = "host" | "sandbox";

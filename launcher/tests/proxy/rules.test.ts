@@ -11,6 +11,8 @@ import {
 
 const PLACEHOLDER = "pinata-0123456789abcdef01234567";
 
+const DOLLARS = "ab$&cd$$ef$`gh$'ij";
+
 const rule = (overrides: Partial<CredentialRule> = {}): CredentialRule => ({
   id: "api",
   host: "api.test",
@@ -66,6 +68,12 @@ describe("rewriteRequestHeaders", () => {
       ["Authorization", "Bearer secret"],
       ["x-api-key", "secret"],
       ["accept", "*/*"],
+    ]);
+  });
+
+  it("sends a secret with $ replacement patterns byte-exact", () => {
+    expect(rewriteRequestHeaders([["x-api-key", `k=${PLACEHOLDER}`]], rule(), DOLLARS).headers).toEqual([
+      ["x-api-key", `k=${DOLLARS}`],
     ]);
   });
 
@@ -149,6 +157,12 @@ describe("scrubResponseHeaders", () => {
     ]);
   });
 
+  it("puts a placeholder with $ replacement patterns back as written, never the secret", () => {
+    expect(
+      scrubResponseHeaders([["x-echo", "a-secret-z"]], [{ value: "secret", placeholder: DOLLARS }]),
+    ).toEqual([["x-echo", `a-${DOLLARS}-z`]]);
+  });
+
   it("redacts a secret of a rule without a placeholder", () => {
     expect(scrubResponseHeaders([["x-echo", "abc-token"]], [{ value: "abc-token" }])).toEqual([
       ["x-echo", "pinata-redacted"],
@@ -165,6 +179,13 @@ describe("Basic credentials", () => {
 
     expect(rewritten.headers).toEqual([["Authorization", `Basic ${b64("x-access-token:gho_real")}`]]);
     expect(rewritten.secrets).toEqual([{ value: b64("x-access-token:gho_real"), placeholder: sent }]);
+  });
+
+  it("re-encodes a secret with $ replacement patterns byte-exact", () => {
+    const sent = b64(`me:${PLACEHOLDER}`);
+    const rewritten = rewriteRequestHeaders([["authorization", `Basic ${sent}`]], rule(), DOLLARS);
+
+    expect(rewritten.headers).toEqual([["authorization", `Basic ${b64(`me:${DOLLARS}`)}`]]);
   });
 
   it("decides and strips on the decoded view", () => {

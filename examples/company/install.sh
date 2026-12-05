@@ -21,7 +21,7 @@ manifest() {
 }
 
 workspace_root() {
-  node -e 'const fs = require("fs"); const c = fs.existsSync(process.argv[1]) ? JSON.parse(fs.readFileSync(process.argv[1], "utf8")) : {}; process.stdout.write(String(c.workspaceRoot ?? "").replace(/^~(?=\/|$)/, require("os").homedir()))' "$config"
+  node -e 'const fs = require("fs"); const c = fs.existsSync(process.argv[1]) ? JSON.parse(fs.readFileSync(process.argv[1], "utf8")) : {}; process.stdout.write(String(c.workspaceRoot ?? "").replace(/^~(?=\/|$)/, () => require("os").homedir()))' "$config"
 }
 
 is_inside() {

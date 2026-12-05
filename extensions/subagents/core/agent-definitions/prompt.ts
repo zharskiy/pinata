@@ -1,7 +1,10 @@
+import { replaceLiteral } from "../../../../helpers/index.ts";
 import type { AgentDefinition } from "../model/agent-record.ts";
 
 export const knowledgeText = (template: string, server: string | undefined) =>
-  server === undefined ? undefined : template.replaceAll("{{server}}", `mcp__${server.replaceAll("-", "_")}`);
+  server === undefined
+    ? undefined
+    : replaceLiteral(template, "{{server}}", `mcp__${server.replaceAll("-", "_")}`);
 
 const reachesMcp = (definition: AgentDefinition) =>
   definition.mcp !== false && !(Array.isArray(definition.tools) && definition.tools.length === 0);

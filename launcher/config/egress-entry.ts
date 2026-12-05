@@ -1,4 +1,5 @@
 import { isIP } from "node:net";
+import { replaceLiteral } from "../../helpers/index.ts";
 
 export const TLS_PORT = 443;
 
@@ -113,4 +114,4 @@ export const parseHostEntry = (text: string, shape: EntryShape): HostEntry => {
 };
 
 export const fillTemplate = (template: string | undefined, secret: string) =>
-  (template ?? SECRET_MARKER).replaceAll(SECRET_MARKER, secret);
+  replaceLiteral(template ?? SECRET_MARKER, SECRET_MARKER, secret);

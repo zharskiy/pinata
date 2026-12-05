@@ -34,6 +34,7 @@ describe("isLauncherSetVariable", () => {
     "TERM",
     "LANG",
     "COLORTERM",
+    "TMUX",
     "EDITOR",
     "path",
     "ssl_cert_file",

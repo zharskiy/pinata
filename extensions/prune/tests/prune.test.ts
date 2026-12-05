@@ -336,6 +336,23 @@ describe("prune on the sandbox side", () => {
     expect(existsSync(liveDir(layout))).toBe(false);
   });
 
+  it("creates the session folder pi has not written yet to hold its sandbox marker, then sweeps", async () => {
+    const layout = fabricate();
+    const old = layout.session("old", OLD);
+    const folder = join(layout.agentDir, "sessions", "--fresh--");
+    const file = join(folder, "current.jsonl");
+
+    layout.host.info = { ...layout.host.info, file };
+
+    boot(layout, { sandbox: { sessionDir: folder, launchId: "launch-a" } });
+
+    expect(readdirSync(join(folder, ".pi-prune", "sandbox"))).toEqual([
+      `launch-a.${process.pid}.current.jsonl`,
+    ]);
+
+    await eventually(() => expect(existsSync(old)).toBe(false));
+  });
+
   it("on the host, sweeps with a session outside the sessions root and leaves its folder alone", async () => {
     const layout = fabricate();
     const old = layout.session("old", OLD);

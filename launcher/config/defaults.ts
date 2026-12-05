@@ -8,6 +8,7 @@ const TERMINAL_VARIABLES = [
   "LC_TERMINAL",
   "LC_TERMINAL_VERSION",
   "COLORFGBG",
+  "TMUX",
 ];
 
 export const DEFAULT_PIDS = 4096;
