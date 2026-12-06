@@ -135,7 +135,7 @@ describe("pi install and pi remove", () => {
     expect(hostPiRuns(harness)).toEqual([]);
     refused.forEach((source) => {
       expect(harness.stderr()).toContain(
-        `pinata: ${source} is not an npm package name with a version, tag, alias or remote address, so npm could read it as a local path, which pinata cannot check against the folders a sandbox can rewrite; not installed on the host\n`,
+        `pinata: ${source} is not an npm package name with a version or tag, an npm: alias or a remote such as github:user/repo, so npm could read it as a local path, which pinata cannot check against the folders a sandbox can rewrite; not installed on the host\n`,
       );
     });
     expect(await Promise.all(allowed.map((source) => run(["install", source], harness.deps)))).toEqual(

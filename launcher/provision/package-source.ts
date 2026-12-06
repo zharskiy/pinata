@@ -220,22 +220,23 @@ export const NPM_NAME = /^(?:@[a-z0-9~][\w.~-]*\/)?[a-z0-9~][\w.~-]*(?<!\.tgz|\.
 const NPM_RANGE_OR_TAG = /^(?![.\s])[\w.^~<>=|*+ -]+(?<![\s]|\.tgz|\.tar|\.tar\.gz)$/i;
 
 const NPM_REMOTE =
-  /^(?:(?:https?|git|ssh|git\+(?:ssh|https?)):\/\/|(?:github|gitlab|bitbucket|gist):)[^\s]+$/i;
-
-const NPM_ALIAS = "npm:";
+  /^(?:(?:https?|git|ssh|git\+(?:ssh|https?)):\/\/(?!-)|(?:github|gitlab|bitbucket|gist):)[^\s]+$/i;
 
 const isRegistrySpec = (name: string, version: string | undefined) =>
   NPM_NAME.test(name) && (version === undefined || NPM_RANGE_OR_TAG.test(version));
 
 const isAliasSpec = (version: string) => {
-  const match = NPM_SPEC.exec(version.slice(NPM_ALIAS.length));
+  const match = version.startsWith(NPM_PREFIX) ? NPM_SPEC.exec(version.slice(NPM_PREFIX.length)) : null;
 
-  return version.startsWith(NPM_ALIAS) && match !== null && isRegistrySpec(match[1] ?? "", match[2]);
+  return match !== null && isRegistrySpec(match[1] ?? "", match[2]);
 };
 
 const isPlainNpmSpec = (name: string, version: string | undefined) =>
-  isRegistrySpec(name, version) ||
-  (NPM_NAME.test(name) && version !== undefined && (NPM_REMOTE.test(version) || isAliasSpec(version)));
+  NPM_NAME.test(name) &&
+  (version === undefined ||
+    NPM_RANGE_OR_TAG.test(version) ||
+    NPM_REMOTE.test(version) ||
+    isAliasSpec(version));
 
 /**
  * Why host pi must not install this source, or undefined. An npm spec passes only as a package
@@ -245,7 +246,7 @@ const isPlainNpmSpec = (name: string, version: string | undefined) =>
  */
 export const hostInstallRefusal = (source: PackageSource) => {
   if (source.type === "npm" && !isPlainNpmSpec(source.name, source.version)) {
-    return "is not an npm package name with a version, tag, alias or remote address, so npm could read it as a local path, which pinata cannot check against the folders a sandbox can rewrite";
+    return "is not an npm package name with a version or tag, an npm: alias or a remote such as github:user/repo, so npm could read it as a local path, which pinata cannot check against the folders a sandbox can rewrite";
   }
 
   return source.type === "git" && source.ref?.startsWith("-") === true

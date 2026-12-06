@@ -75,6 +75,9 @@ describe("hostInstallRefusal", () => {
       "npm:x@ext.tgz",
       "npm:x@npm:y@../evil",
       "npm:user/repo",
+      "npm:x@user/repo",
+      "npm:x@git+ssh://-oProxyCommand=x/a",
+      "npm:x@ssh://-oProxyCommand=x@host/a",
       "git:github.com/owner/repo@--upload-pack=touch /tmp/x",
       "git:github.com/owner/repo#-x",
     ];
