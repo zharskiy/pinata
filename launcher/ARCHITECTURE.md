@@ -200,8 +200,8 @@ With `sessions.host` on, the container binds the repository's host session folde
 - `pinata stop`, `restart` and `uninstall` refuse while `vmSessions` counts a session.
 - `pinata restart` validates and plans the new VM before deleting anything, and keeps settings, grants, the CA, the salt and repository records. When creating the VM fails after the delete, the user must run `pinata restart` again, since a launch never creates a missing VM.
 - Pinata neither waits for nor kills a `colima` command a signal interrupts; the next `pinata init` or pi start finishes the step. Colima does not redo its Docker provisioning after a cut-off `colima start`, so until then pinata reports an unreachable engine.
-- Signals are taken before the preparation lock. A first aborts an image build or stops at the next step, and ends waits for the preparation, ground, agent, seed and build locks; in the session's end it only arms the second.
-- The second stops waiting for the step in flight, runs the cleanup without lock waits, then exits with the signal's code once it ends or 15 s after the signal. The next sweep takes the rest, such as a container created after the cleanup listed them. A third is left to the default handler.
+- Signals are taken before the preparation lock. A first aborts an image build or stops at the next step, and ends waits for the preparation, ground, agent, seed and build locks; in the session's end it only ends lock waits, leaving what needed the lock to the next sweep.
+- The second stops waiting for the step in flight, runs the cleanup without lock waits, then returns the signal's code, or exits with it 15 s after the signal if the cleanup still runs. The next sweep takes the rest, such as a container created after the cleanup listed them. A third is left to the default handler.
 
 ## Files written
 

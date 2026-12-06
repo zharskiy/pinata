@@ -19,7 +19,7 @@ export const GROUND_WAITING =
 export const CLEANUP_WAITING = "pinata: waiting for another pinata command to finish before cleaning up";
 
 export const cleanupWaiting = (signal?: AbortSignal) =>
-  signal === undefined ? CLEANUP_WAITING : `${CLEANUP_WAITING}; Ctrl-C skips the cleanup`;
+  signal === undefined ? CLEANUP_WAITING : `${CLEANUP_WAITING}; Ctrl-C leaves this cleanup to the next start`;
 
 interface GroundLock {
   stateDir: string;

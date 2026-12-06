@@ -20,6 +20,9 @@ import { createFakeBackend, createHarness, fakeHarness, piSessions, renderDirOf 
 
 const STOPPING = "pinata: stopping after the current step\n";
 
+const SKIPPING_WAITS =
+  "pinata: the cleanup will not wait for other pinata commands; another Ctrl-C ends it within 15 s\n";
+
 const STOPPING_NOW =
   "pinata: stopping now and cleaning up for at most 15 s; the next start removes anything left\n";
 
@@ -120,9 +123,8 @@ describe("signals from the launch registration to the end of the session", () =>
 
     harness.deps.signals = signals;
 
-    await run([], harness.deps);
-
-    expect(harness.exits).toEqual([143]);
+    expect(await run([], harness.deps)).toBe(143);
+    expect(harness.exits).toEqual([]);
     expect(occurrences(harness.stderr(), STOPPING)).toBe(1);
     expect(occurrences(harness.stderr(), STOPPING_NOW)).toBe(1);
     expect(PREPARATION_SIGNALS.map((name) => signals.listenerCount(name))).toEqual([0, 0, 0]);
@@ -151,7 +153,7 @@ describe("signals from the launch registration to the end of the session", () =>
     expect(counts).toEqual([1]);
   });
 
-  it("takes a first signal while the session ends as a stop, a second as the deadline and exit, and leaves the next to the default handler", async () => {
+  it("takes a first signal while the session ends as the end of lock waits, a second as the stop, and leaves the next to the default handler", async () => {
     const signals = new EventEmitter();
     const fake = createFakeBackend();
     const counts: number[] = [];
@@ -180,10 +182,11 @@ describe("signals from the launch registration to the end of the session", () =>
 
     harness.deps.signals = signals;
 
-    expect(await run([], harness.deps)).toBe(0);
+    expect(await run([], harness.deps)).toBe(130);
     expect(counts).toEqual([1, 1, 1, 1, 1, 1, 0, 0, 0]);
-    expect(harness.exits).toEqual([130]);
-    expect(occurrences(harness.stderr(), STOPPING)).toBe(1);
+    expect(harness.exits).toEqual([]);
+    expect(occurrences(harness.stderr(), STOPPING)).toBe(0);
+    expect(occurrences(harness.stderr(), SKIPPING_WAITS)).toBe(1);
     expect(occurrences(harness.stderr(), STOPPING_NOW)).toBe(1);
     expect(fake.containers.size).toBe(0);
     expect(await liveLaunches(harness.stateDir)).toEqual([]);
@@ -217,7 +220,7 @@ describe("signals from the launch registration to the end of the session", () =>
 
     await waitFor(() => harness.stderr().includes(CLEANUP_WAITING));
 
-    expect(harness.stderr()).toContain(`${CLEANUP_WAITING}; Ctrl-C skips the cleanup\n`);
+    expect(harness.stderr()).toContain(`${CLEANUP_WAITING}; Ctrl-C leaves this cleanup to the next start\n`);
 
     signals.emit("SIGINT");
 
@@ -230,8 +233,59 @@ describe("signals from the launch registration to the end of the session", () =>
     await code;
 
     expect(outcome).toBe(130);
-    expect(harness.exits).toEqual([130]);
+    expect(harness.exits).toEqual([]);
     expect(occurrences(harness.stderr(), STOPPING_NOW)).toBe(1);
+  });
+
+  it("ends a lock wait of the session's end on a first Ctrl-C, skipping that cleanup, and keeps pi's exit code", async () => {
+    const signals = new EventEmitter();
+    const fake = createFakeBackend();
+    const holder = { release: (): void => undefined, holding: Promise.resolve() };
+    const released = new Promise<void>((resolve) => {
+      holder.release = resolve;
+    });
+    const backend: Backend = {
+      ...fake.backend,
+      exec: async (spec, io) => {
+        if (spec.env.PINATA_LAUNCH_ID !== undefined) {
+          const entered = new Promise<void>((resolve) => {
+            holder.holding = withGroundLock({ stateDir: harness.stateDir }, () => {
+              resolve();
+
+              return released;
+            });
+          });
+
+          await entered;
+        }
+
+        return fake.backend.exec(spec, io);
+      },
+    };
+    const harness = await createHarness({ backend: () => backend });
+
+    harness.deps.signals = signals;
+
+    const code = run([], harness.deps);
+
+    await waitFor(() => harness.stderr().includes(CLEANUP_WAITING));
+
+    signals.emit("SIGINT");
+
+    const outcome = await Promise.race([code, sleep(3000).then(() => "still waiting")]);
+
+    holder.release();
+
+    await holder.holding;
+
+    await code;
+
+    expect(outcome).toBe(0);
+    expect(harness.exits).toEqual([]);
+    expect(occurrences(harness.stderr(), SKIPPING_WAITS)).toBe(1);
+    expect(occurrences(harness.stderr(), STOPPING)).toBe(0);
+    expect(occurrences(harness.stderr(), STOPPING_NOW)).toBe(0);
+    expect(PREPARATION_SIGNALS.map((name) => signals.listenerCount(name))).toEqual([0, 0, 0]);
   });
 
   it("exits on a signal while it waits for the prepare lock, with nothing registered and no handler left", async () => {
