@@ -1,12 +1,12 @@
 import { type ChildProcess, type SpawnOptions, spawn } from "node:child_process";
-import { once } from "node:events";
+import { EventEmitter, once } from "node:events";
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { endLaunch, newLaunchId, withLaunchLock } from "../../launches/index.ts";
-import { watchIdle } from "../../proxy/idle.ts";
+import { endDaemonOn, type IdleWatch, watchIdle } from "../../proxy/idle.ts";
 import {
   ensureProxy,
   PROXY_LOG_LIMIT,
@@ -16,8 +16,10 @@ import {
   readProxy,
   stopProxy,
 } from "../../proxy/index.ts";
+import { janitorOf, startJanitor } from "../../proxy/janitor.ts";
 import { createPreambleGate } from "../../proxy/preamble.ts";
 import { bootTime, processMark, processStart, stateLayout } from "../../shared/index.ts";
+import { deferred } from "../support/deferred.ts";
 import { fileTempDir, writeJson } from "../support/temp-dir.ts";
 import { openConnect, plainGet } from "./proxy-client.ts";
 
@@ -409,4 +411,160 @@ describe("watchIdle", () => {
 
     expect(outcome.idle).toBe(true);
   });
+});
+
+const JANITOR = {
+  command: "/usr/local/bin/node",
+  args: ["/opt/pinata/launcher/cli/janitor.ts"],
+  env: { PINATA_STATE_DIR: "/state", PI_CODING_AGENT_DIR: "/agent" },
+};
+
+const daemonEnd = (watch: IdleWatch) => {
+  const signals = new EventEmitter();
+  const calls = { janitor: 0, removed: 0, closed: 0, exits: [] as number[] };
+
+  endDaemonOn({
+    watch,
+    signals,
+    close: async () => {
+      calls.closed += 1;
+    },
+    removeRecord: async () => {
+      calls.removed += 1;
+    },
+    afterIdle: () => {
+      calls.janitor += 1;
+    },
+    exit: (code) => {
+      calls.exits.push(code);
+    },
+  });
+
+  return { signals, calls };
+};
+
+const settled = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+describe("the daemon's end", () => {
+  it("starts the janitor once when the registry stays empty, and not again on a later signal", async () => {
+    const idle = deferred();
+    const watch = { idle: idle.promise, stop: vi.fn() };
+    const { signals, calls } = daemonEnd(watch);
+
+    idle.resolve();
+
+    await settled();
+
+    signals.emit("SIGTERM");
+
+    await settled();
+
+    expect(calls.janitor).toBe(1);
+    expect(calls.exits[0]).toBe(0);
+    expect(watch.stop).toHaveBeenCalled();
+  });
+
+  it.each(["SIGTERM", "SIGINT"])("starts no janitor on %s, which removes the record", async (signal) => {
+    const watch = { idle: new Promise<void>(() => undefined), stop: vi.fn() };
+    const { signals, calls } = daemonEnd(watch);
+
+    signals.emit(signal);
+
+    await settled();
+
+    expect(calls).toEqual({ janitor: 0, removed: 1, closed: 1, exits: [0] });
+    expect(watch.stop).toHaveBeenCalled();
+  });
+
+  it("still exits when the janitor cannot start", async () => {
+    const signals = new EventEmitter();
+    const exits: number[] = [];
+
+    endDaemonOn({
+      watch: { idle: Promise.resolve(), stop: () => undefined },
+      signals,
+      close: async () => undefined,
+      removeRecord: async () => undefined,
+      afterIdle: () => {
+        throw new Error("spawn EMFILE");
+      },
+      exit: (code) => {
+        exits.push(code);
+      },
+    });
+
+    await settled();
+
+    expect(exits).toEqual([0]);
+  });
+
+  it("starts the janitor once after two empty checks of the registry", async () => {
+    const watch = watchIdle({
+      stateDir: fileTempDir("idle-exit"),
+      intervalMs: 10,
+      emptyChecks: 2,
+      onIdle: async () => undefined,
+    });
+    const { calls } = daemonEnd(watch);
+
+    await watch.idle;
+
+    await settled();
+
+    expect(calls.janitor).toBe(1);
+    expect(calls.removed).toBe(0);
+  });
+});
+
+describe("the janitor command", () => {
+  it("reads only a whole command from the daemon input", () => {
+    expect(janitorOf(JANITOR)).toEqual(JANITOR);
+    expect(janitorOf(undefined)).toBeUndefined();
+    expect(janitorOf({ ...JANITOR, args: "janitor.ts" })).toBeUndefined();
+    expect(janitorOf({ ...JANITOR, env: { PINATA_STATE_DIR: 1 } })).toBeUndefined();
+  });
+
+  it("runs detached, writes to the daemon's log and is not waited for", () => {
+    const unref = vi.fn();
+    const spawned: Array<{ command: string; args: string[]; options: SpawnOptions }> = [];
+
+    startJanitor(JANITOR, (command, args, options) => {
+      spawned.push({ command, args, options });
+
+      return Object.assign(new EventEmitter(), { unref }) as unknown as ChildProcess;
+    });
+
+    startJanitor(undefined, () => {
+      throw new Error("no janitor to start");
+    });
+
+    expect(spawned).toHaveLength(1);
+    expect(spawned[0]).toMatchObject({
+      command: JANITOR.command,
+      args: JANITOR.args,
+      options: { detached: true, stdio: ["ignore", 2, 2], env: expect.objectContaining(JANITOR.env) },
+    });
+    expect(unref).toHaveBeenCalled();
+  });
+
+  it("reaches the daemon on stdin with its input", async () => {
+    const received = join(fileTempDir("janitor-input"), "stdin.json");
+    const script = [
+      "const chunks = [];",
+      'process.stdin.on("data", (chunk) => chunks.push(chunk));',
+      `process.stdin.on("end", () => { require("node:fs").writeFileSync(${JSON.stringify(received)}, Buffer.concat(chunks)); process.exit(1); });`,
+    ].join(" ");
+    const started = ensureProxy({
+      stateDir: state.stateDir,
+      input: await inputFor(),
+      env: process.env,
+      othersLive: async () => false,
+      janitor: JANITOR,
+      spawn: (_command, _args, options) =>
+        spawn(process.execPath, ["-e", script], { ...options, stdio: ["pipe", "ignore", "ignore"] }),
+    });
+
+    await expect(started).rejects.toThrow("the pinata egress proxy did not become healthy");
+    expect(JSON.parse(await readFile(received, "utf8")).janitor).toEqual(JANITOR);
+  }, 20_000);
 });

@@ -285,6 +285,12 @@ const sweepAll = async (deps: CliDeps, backend: Backend | undefined, signal?: Ab
   return [...repos, ...(await sweepGround(deps, backend, signal))];
 };
 
+export const sweepAfterDeadLaunchers = async (deps: CliDeps, backend: Backend) => {
+  const engine = await reachableOrUndefined(backend);
+
+  return engine === undefined ? [] : sweepAll(deps, engine);
+};
+
 export const sweepOrphans = async (
   deps: CliDeps,
   backend: Backend | undefined,

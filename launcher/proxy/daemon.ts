@@ -29,7 +29,8 @@ import {
   type ProxyInput,
   type ProxyRecord,
 } from "./files.ts";
-import { watchIdle } from "./idle.ts";
+import { endDaemonOn, watchIdle } from "./idle.ts";
+import { janitorOf, startJanitor } from "./janitor.ts";
 import { parentRouteFor } from "./parent.ts";
 import { createProxyRuntime } from "./runtime.ts";
 import { createSecretResolver } from "./secrets/index.ts";
@@ -65,7 +66,11 @@ const readInput = async (): Promise<DaemonInput> => {
     throw new LauncherError("the proxy input on stdin is missing");
   }
 
-  return { input: input as unknown as ProxyInput, inputHash: parsed.inputHash };
+  return {
+    input: input as unknown as ProxyInput,
+    inputHash: parsed.inputHash,
+    janitor: janitorOf(parsed.janitor),
+  };
 };
 
 const upstreamTrust = async (stateDir: string, extraCa: boolean) => {
@@ -84,7 +89,7 @@ const reportFailure = (error: unknown): never => {
 
 const run = async (args: DaemonArgs) => {
   const files = stateLayout(args.stateDir).proxy;
-  const { input, inputHash } = await readInput();
+  const { input, inputHash, janitor } = await readInput();
   const parentEnv = helperProxyEnv(input.parentEnv, input.parentAuth);
   const childEnv = { ...minimalEnv(process.env), ...parentEnv };
   const runner = createProcessRunner({ baseEnv: childEnv });
@@ -139,27 +144,18 @@ const run = async (args: DaemonArgs) => {
     },
   });
 
-  const finish = async () => {
-    idle.stop();
+  endDaemonOn({
+    watch: idle,
+    signals: process,
+    close: async () => {
+      await server.close();
 
-    await server.close();
-
-    await log.close();
-
-    process.exit(0);
-  };
-
-  const terminate = async () => {
-    await removeRecord();
-
-    await finish();
-  };
-
-  void idle.idle.then(finish);
-
-  process.once("SIGTERM", () => void terminate());
-
-  process.once("SIGINT", () => void terminate());
+      await log.close();
+    },
+    removeRecord,
+    afterIdle: () => startJanitor(janitor),
+    exit: (code) => process.exit(code),
+  });
 };
 
 const startProxyDaemon = async () => {

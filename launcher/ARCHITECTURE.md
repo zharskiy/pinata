@@ -81,7 +81,7 @@ shared
 
 - No real secret enters the container: derivers and renderers take placeholders only (`pinata-` plus a salted hash, JWT-shaped for a JWT so claims still read), the proxy never substitutes in a query or body and scrubs secrets from response headers; `tests/support/expect-no-leak.ts` checks specs, argv, env, stdin and render files.
 - The container's only way out is the install's proxy through the relay, on an internal network with an isolated gateway; the SNI check and the private-range deny are always on.
-- `workspaceRoot` is never the home or above it, holds no protected path, and holds the git dir and common dir of every launch folder. It is mounted read-write whole, since a per-repository file bind is defeated by another letter case on a case-insensitive filesystem.
+- `workspaceRoot` is never the home or above it, holds no protected path, and holds the git dir and common dir of every launch folder. It is mounted read-write whole.
 - Host executables and inputs (host pi, glab, git, the `update.check` argv, `mcp.json`, MCP import sources) must lie outside the sandbox-writable roots by path and by real path. A local `pi install` source inside them only gets a warning.
 - Intercepted host jobs that load settings run in an empty `<state>/mcp-login-<random>/` folder, so a project's `.pi/settings.json` (`npmCommand`) never runs on the host. `pi list`, `mcp list`, `config -l` and `install -l` stay in the sandbox for the same reason.
 - Liveness is pid, boot time and process start time, never a timer, so a sleeping Mac or a stopped pinata keeps its sandbox. The start time is `ps -o lstart=` on macOS, to the second, so a pid reused within the same second of the same boot counts as live.
@@ -94,7 +94,7 @@ shared
 - The engine creates volume roots root:root 0755, so the agent container and the pod hand them to their users with `CHOWN`; without that a service with another user could not write. `PINATA_AWAIT_HANDOVER` makes the entrypoint wait for the hand-over, since it may link a tool file into a folder that holds a volume.
 - The sandbox environment is the table in `common/sandbox-contract`: what every container gets, the launch id (16 hex) on pi's exec and the setup exec, and the update notice on pi's exec, so a pi started another way is still on the sandbox side with a random id. An extension ignores a value it cannot use. Prune also reads `PI_CODING_AGENT_SESSION_DIR`, set when sessions stay on the host.
 - `PINATA_LAUNCH_ID` and `PINATA_SESSION_NOTICE` are set too because extensions of earlier releases read them, and an extension not pinned to the launcher's version can be older.
-- One proxy, network, relay and service set serve the whole install, since the one user config holds every repository's rules.
+- One proxy, network, relay and service set serve the whole install.
 - Pinata never installs, updates or removes pi. The only host pis are pi's managed install, else the pi of `npm install -g`, never a `PATH` or `npm link`ed pi.
 - `pinata init` is the only writer of `config.json`, only on the user's command, only its owned keys, and it re-reads the file before writing.
 - A pod is never restarted while a service may use it, since removing it ends every service's network namespace.
@@ -121,7 +121,7 @@ shared
 
 ### Proxy
 
-- The proxy token travels as a raw-socket preamble written by the relay, never as `Proxy-Authorization`, because JVMs send no proxy credentials on CONNECT. It never enters the agent container, and the relay script deletes its env var at start.
+- The proxy token travels as a raw-socket preamble written by the relay, never as `Proxy-Authorization`. It never enters the agent container, and the relay script deletes its env var at start.
 - The relay serves only clients inside the install network's subnet, so a container on the default bridge cannot use it.
 - The proxy answers `/healthz` and `/denials` as plain requests and refuses every other one, so the agent can read the denial list through the relay and nothing more. `NO_PROXY` includes `pinata-proxy` so clients ask those routes without proxying to the proxy.
 - Nothing bounds a response once the handshake is done, since LLM streams run long.
@@ -144,7 +144,7 @@ The Dockerfile is ordered for the engine's layer cache, from what changes least 
 ### Agent files sync
 
 - Write-back runs only in the host process, inside the allowlist and a ceiling the code owns. It is a three-way merge in which the host wins; a change of the effective table invalidates the baseline. `pi-prune.json` `days` is an enum because it drives host deletions.
-- Write-back runs before the sync, which recovers changes left by a killed session or by another live session sharing the volume; `pinata doctor` writes back before its own sync for the same reason.
+- Write-back goes first to recover changes left by a killed session or by another live session sharing the volume; `pinata doctor` writes back before its own sync for the same reason.
 - A volume file that is missing, unreadable or not a JSON object is skipped, so a lost volume never deletes host keys.
 - `disabledPlugins` and `knowledgeTool` of `pi-subagents.json` stay host-owned, since the extension reads them only from the user file. `theme` is checked as `fileName`, since host pi joins it into a path.
 - Pi's own start-up install handles only missing packages and npm packages whose installed version does not satisfy the source, and never refreshes a git checkout. So the sync pins npm and git sources to the host's installed versions and removes outdated git checkouts.
@@ -191,11 +191,11 @@ With `sessions.host` on, the container binds the repository's host session folde
 
 ## Lifecycle and sweep
 
-- A launch registers before it prepares and unregisters at its end; any failure after registration ends it like a normal exit.
+- A launch unregisters at its end; any failure after registration ends it like a normal exit.
 - The last live launch of a repository removes that repository's agent containers and sweeps its host session folder under the preparation lock, re-counting inside it. When another launch holds that lock, the end waits unless another launch of the repository is registered, which then owns the cleanup.
 - The install's network, relay, proxy, token and services stay after a launch; the ground teardown removes them, and collects images, only when no launch of the state dir is live, counted under the ground lock. It runs even when the sweep of the repositories failed, so it is the only proxy stop `pinata stop` needs.
 - The Colima VM deliberately keeps running after the last session ends: a cold start is slow, so the next launch should not pay for it. Only `pinata stop`, `restart`, `uninstall` or a reboot stop it.
-- The proxy checks the registry every 30 s and exits after two empty checks.
+- The proxy checks the registry every 30 s and exits after two empty checks. Only that exit starts `cli/janitor.ts`, once, detached, for at most 3 minutes: if the engine answers, it runs the sweep's removal of dead launches and the idle ground, skipping the daily collection and starting no VM or proxy, so a killed launcher's leftovers go within a minute.
 - `sweepOrphans` runs at every launch start and end and at `pinata stop`. It removes containers of dead launches and their markers, drops a dead launch's record and markers once the engine shows none of its containers, forgets a repository whose folder is gone, and keeps a missing root while its recorded mount point is unmounted.
 - Once a day (`gc.json`, written only when the engine answered) the sweep removes unused images and a killed pinata's leftovers in `<state>`, then runs prune's session sweep (`common/session-prune/`) over every folder of `<agent dir>/sessions/` with the `days` of `pi-prune.json`. It holds the folders of live launches and running agent containers of every install, and counts every sandbox marker as live.
 - Image prune removes, from images that are unused, over an hour old, not current and of this install or of no install, only pinata's tags, and an untagged one by id. An image with another tag (one the user built `FROM` a pinata image inherits its labels) keeps that tag and stays, and another install's images are never touched.
@@ -219,10 +219,10 @@ With `sessions.host` on, the container binds the repository's host session folde
 | `<state>/sync/baseline.json`, `packages.json`, `install-failed.json` | each sync and extension install check; removed by restart |
 | `<state>/seen.json` | a notice shown once |
 | `<state>/update/last-check.json` | an `update.check` that settles valid |
-| `<state>/proxy/proxy.json`, `egress.json`, `token`, `proxy.log*`, `access.log*` | proxy start; `egress.json` each launch; `proxy.json` removed at stop, `token` at ground teardown |
+| `<state>/proxy/proxy.json`, `egress.json`, `token`, `proxy.log*`, `access.log*` | proxy start, `proxy.log` also the janitor; `egress.json` each launch; `proxy.json` removed at stop, `token` at ground teardown |
 | `<state>/salt`, `grants.json`, `grants.json.lock`, `image.json`, `gc.json`, `mcp-login.json` | as named; `image.json` removed by restart |
 | `<state>/provider-hosts/<pi version>.json` | first launch under that pi version, replacing other versions |
-| `<state>/ca/` (`ca-cert.pem`, `ca-key.pem`, `ca.lock`, `extra.pem`, temporary `new-*`, `work-*`, swept after an hour) | first launch; leaves stay in memory |
+| `<state>/ca/` (`ca-cert.pem`, `ca-key.pem`, `ca.lock`, `extra.pem`, temporary `new-*`, `work-*`, swept after an hour) | first launch |
 | `<state>/locks/*.lock` (launches, ground, vm, build, render, agent, sync, `prepare-<h>`, `seed-<hash>`, `mcp-login-*`) and `<lock>.takeover` | while held |
 | `<state>/mcp-login-<random>/` | empty cwd of a host job; removed after use, else by the sweep after a day |
 | `<state>/build/build-<random>/` and its `.tar` | each image build; removed after, leftovers by the sweep and restart |
@@ -260,7 +260,7 @@ Host pi, not pinata, writes `<agent dir>/mcp-auth.json` during the `pi mcp login
 ## Alternatives rejected
 
 - A published image pulled by digest: every image is built locally, since the sandbox runs the host's pi version.
-- A base image plus a generated layer: replaced by one static Dockerfile ordered for the layer cache.
+- A base image plus a generated layer: replaced by one static Dockerfile.
 - The token in the container as `Proxy-Authorization`: JVMs and other clients send none on CONNECT.
 - One proxy, relay and network per repository: the one config holds every repository's rules, and one network lets one service set serve every session.
 - Guarding git per repository (read-only hooks, file binds for `.git/config`): file binds are bypassed by letter case on a case-insensitive volume.
