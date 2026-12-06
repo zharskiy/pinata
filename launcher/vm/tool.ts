@@ -45,4 +45,5 @@ export const VM_TEXT = {
     hint: `check that ${NAME} can start the profile, then run pi once while no other pi session runs`,
   },
   createDuration: `this takes a minute or two, longer the first time while ${NAME} downloads the VM's system image`,
+  inVm: (command: string[]) => `${NAME} ssh --profile ${ENGINE_PROFILE} -- ${command.join(" ")}`,
 };

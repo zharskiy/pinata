@@ -1,7 +1,7 @@
 import { counted, GIB, MIB, noun } from "../../../helpers/index.ts";
 import { serviceVolumeNames, volumePlan } from "../../container/index.ts";
 import { type Engine, installIdOf, type VolumeUsage } from "../../engine/index.ts";
-import { ENGINE_PROFILE, VM_TOOL } from "../../vm/index.ts";
+import { VM_TEXT } from "../../vm/index.ts";
 import type { LaunchContext } from "../core/context.ts";
 import { VERBOSE_FLAG } from "./doctor-checks.ts";
 
@@ -33,10 +33,10 @@ const summaryLine = (volumes: VolumeUsage[]) =>
   `${counted(volumes.length, "volume")} of this install${totalText(volumes)} are ${UNUSED} (${VERBOSE_FLAG} lists them)`;
 
 const removalLine = (volumes: VolumeUsage[]) => {
-  const names = volumes.map((volume) => volume.name).join(" ");
+  const names = volumes.map((volume) => volume.name);
   const them = noun(volumes.length, "it", "them");
 
-  return `run ${VM_TOOL.name} ssh --profile ${ENGINE_PROFILE} -- docker volume rm ${names} to remove ${them}; pinata keeps ${them} so that a volume the config names again still holds its files`;
+  return `run ${VM_TEXT.inVm(["docker", "volume", "rm", ...names])} to remove ${them}; pinata keeps ${them} so that a volume the config names again still holds its files`;
 };
 
 const namedVolumes = (context: LaunchContext) => {
