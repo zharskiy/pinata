@@ -1,19 +1,13 @@
-import { uptime } from "node:os";
 import { isProcessAlive, pollUntil } from "../../helpers/index.ts";
 import { LauncherError } from "./errors.ts";
 import { processStart, readProcessStart } from "./process-start.ts";
 
 export interface ProcessMark {
   pid: number;
-  boot: number;
   start: string;
 }
 
-const BOOT_SKEW_SECONDS = 30;
-
 const EXIT_POLL_MS = 50;
-
-export const bootTime = () => Math.round(Date.now() / 1000 - uptime());
 
 const ownStart: { pending?: Promise<string | undefined>; known?: string } = {};
 
@@ -47,15 +41,11 @@ export const processMark = async (): Promise<ProcessMark> => {
     );
   }
 
-  return { pid: process.pid, boot: bootTime(), start };
+  return { pid: process.pid, start };
 };
 
 const isMark = (mark: Partial<ProcessMark>): mark is ProcessMark =>
-  Number.isInteger(mark.pid) &&
-  (mark.pid ?? 0) > 0 &&
-  Number.isFinite(mark.boot) &&
-  typeof mark.start === "string" &&
-  mark.start !== "";
+  Number.isInteger(mark.pid) && (mark.pid ?? 0) > 0 && typeof mark.start === "string" && mark.start !== "";
 
 const isOwnMark = (mark: ProcessMark) => mark.pid === process.pid && mark.start === ownStart.known;
 
@@ -66,10 +56,7 @@ const startMatches = async (mark: ProcessMark) => {
 };
 
 export const isLive = async (mark: Partial<ProcessMark>) =>
-  isMark(mark) &&
-  Math.abs(mark.boot - bootTime()) <= BOOT_SKEW_SECONDS &&
-  isProcessAlive(mark.pid) &&
-  (isOwnMark(mark) || (await startMatches(mark)));
+  isMark(mark) && isProcessAlive(mark.pid) && (isOwnMark(mark) || (await startMatches(mark)));
 
 const exited = async (pid: number, deadline: number) => {
   const gone = await pollUntil(

@@ -9,17 +9,22 @@ const PROCESS_ERRORS = ["ENOENT", "ESRCH", "EACCES", "EPERM"];
 
 const psStart = (pid: number) =>
   new Promise<StartReading>((resolve) => {
-    execFile("/bin/ps", ["-o", "lstart=", "-p", String(pid)], { env: { LC_ALL: "C" } }, (error, stdout) => {
-      const text = stdout.trim().split(/\s+/).join("-");
+    execFile(
+      "/bin/ps",
+      ["-o", "lstart=", "-p", String(pid)],
+      { env: { LC_ALL: "C", TZ: "UTC" } },
+      (error, stdout) => {
+        const text = stdout.trim().split(/\s+/).join("-");
 
-      if (error !== null) {
-        resolve({ failed: typeof error.code === "number" && error.signal === null ? "process" : "tool" });
+        if (error !== null) {
+          resolve({ failed: typeof error.code === "number" && error.signal === null ? "process" : "tool" });
 
-        return;
-      }
+          return;
+        }
 
-      resolve(text === "" ? { failed: "process" } : { start: text });
-    });
+        resolve(text === "" ? { failed: "process" } : { start: text });
+      },
+    );
   });
 
 const procText = async (pid: number): Promise<{ text: string } | { failed: "tool" | "process" }> => {

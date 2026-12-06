@@ -157,7 +157,6 @@ describe("the sweep of what is left in the state dir", () => {
     await harness.writeJson(entry, {
       launchId: "0".repeat(16),
       pid: DEAD_PID,
-      boot: 1,
       start: "never",
       repoHash: hash,
       startedAt: 1,

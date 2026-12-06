@@ -209,7 +209,7 @@ const doctorWith = async (options: DoctorOptions = {}) => {
         ? { stdout: `${options.maxFiles}\n` }
         : undefined,
     proxy: {
-      ensure: async () => ({ proxy: { pid: 77, port, boot: 0, start: "", inputHash: "h" }, notices: [] }),
+      ensure: async () => ({ proxy: { pid: 77, port, start: "", inputHash: "h" }, notices: [] }),
     },
   });
 
@@ -528,7 +528,7 @@ describe("pinata doctor", () => {
     const harness = await createHarness({
       backend: () => fake.backend,
       proxy: {
-        ensure: async () => ({ proxy: { pid: 77, port, boot: 0, start: "", inputHash: "h" }, notices: [] }),
+        ensure: async () => ({ proxy: { pid: 77, port, start: "", inputHash: "h" }, notices: [] }),
       },
     });
 
@@ -630,7 +630,7 @@ describe("pinata doctor", () => {
     const harness = await createHarness({
       backend: () => fake.backend,
       proxy: {
-        ensure: async () => ({ proxy: { pid: 77, port, boot: 0, start: "", inputHash: "h" }, notices: [] }),
+        ensure: async () => ({ proxy: { pid: 77, port, start: "", inputHash: "h" }, notices: [] }),
       },
     });
     const startedAt = Date.now();
@@ -757,7 +757,7 @@ describe("pinata doctor", () => {
     const { fake, harness } = await fakeHarness({
       fake: { exec: answering({}) },
       proxy: {
-        ensure: async () => ({ proxy: { pid: 77, port, boot: 0, start: "", inputHash: "h" }, notices: [] }),
+        ensure: async () => ({ proxy: { pid: 77, port, start: "", inputHash: "h" }, notices: [] }),
       },
     });
 
@@ -1021,7 +1021,7 @@ describe("pinata doctor", () => {
         },
       }),
       proxy: {
-        ensure: async () => ({ proxy: { pid: 77, port, boot: 0, start: "", inputHash: "h" }, notices: [] }),
+        ensure: async () => ({ proxy: { pid: 77, port, start: "", inputHash: "h" }, notices: [] }),
       },
     });
 
@@ -1097,7 +1097,7 @@ describe("pinata doctor", () => {
         backend: () => fake.backend,
         machine,
         proxy: {
-          ensure: async () => ({ proxy: { pid: 77, port, boot: 0, start: "", inputHash: "h" }, notices: [] }),
+          ensure: async () => ({ proxy: { pid: 77, port, start: "", inputHash: "h" }, notices: [] }),
         },
       });
 
@@ -1218,7 +1218,7 @@ describe("pinata doctor file cache", () => {
     const harness = await createHarness({
       backend: () => fake.backend,
       proxy: {
-        ensure: async () => ({ proxy: { pid: 77, port, boot: 0, start: "", inputHash: "h" }, notices: [] }),
+        ensure: async () => ({ proxy: { pid: 77, port, start: "", inputHash: "h" }, notices: [] }),
       },
     });
 
@@ -1734,7 +1734,7 @@ describe("pinata doctor by default", () => {
     const harness = await createHarness({
       backend: () => fake.backend,
       proxy: {
-        ensure: async () => ({ proxy: { pid: 77, port, boot: 0, start: "", inputHash: "h" }, notices: [] }),
+        ensure: async () => ({ proxy: { pid: 77, port, start: "", inputHash: "h" }, notices: [] }),
       },
     });
 

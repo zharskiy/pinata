@@ -87,7 +87,6 @@ const isRecord = (value: unknown): value is ProxyRecord => {
 
   return (
     typeof record?.pid === "number" &&
-    typeof record.boot === "number" &&
     typeof record.start === "string" &&
     typeof record.port === "number" &&
     typeof record.inputHash === "string"

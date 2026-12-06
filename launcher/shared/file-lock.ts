@@ -29,7 +29,6 @@ interface LockSettings {
 
 interface LockSnapshot {
   owner: number;
-  boot: number;
   start: string;
   mark: string;
 }
@@ -70,13 +69,12 @@ const snapshotOf = async (path: string): Promise<LockSnapshot | undefined> => {
     return undefined;
   }
 
-  const [owner = "", boot = "", start = ""] = text.split(" ");
+  const [owner = "", start = ""] = text.split(" ");
 
-  return { owner: Number.parseInt(owner, 10), boot: Number(boot), start, mark: `${info.ino}:${text}` };
+  return { owner: Number.parseInt(owner, 10), start, mark: `${info.ino}:${text}` };
 };
 
-const isHeld = (snapshot: LockSnapshot) =>
-  isLive({ pid: snapshot.owner, boot: snapshot.boot, start: snapshot.start });
+const isHeld = (snapshot: LockSnapshot) => isLive({ pid: snapshot.owner, start: snapshot.start });
 
 const stillHeld = async (snapshot: LockSnapshot, settings: LockSettings) =>
   (snapshot.mark === settings.held && isProcessAlive(snapshot.owner)) || isHeld(snapshot);
@@ -209,7 +207,7 @@ const createPidLock = async (path: string): Promise<string | undefined> => {
   const draft = sibling(path, "draft");
 
   const self = await processMark();
-  const text = `${self.pid} ${self.boot} ${self.start} ${randomBytes(8).toString("hex")}`;
+  const text = `${self.pid} ${self.start} ${randomBytes(8).toString("hex")}`;
 
   await writeFile(draft, text, { mode: PRIVATE_FILE_MODE, flag: "wx" });
 

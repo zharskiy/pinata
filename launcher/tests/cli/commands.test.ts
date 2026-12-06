@@ -108,7 +108,7 @@ describe("pinata status", () => {
 
   it("reports the install's proxy without its token", async () => {
     const harness = await createHarness({
-      proxy: { read: async () => ({ pid: 11, port: 4001, boot: 1, start: "", inputHash: "input" }) },
+      proxy: { read: async () => ({ pid: 11, port: 4001, start: "", inputHash: "input" }) },
     });
 
     expect(await runPinata(["status"], harness.deps)).toBe(0);

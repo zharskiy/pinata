@@ -7,13 +7,7 @@ import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { beforeEach, describe, expect, it } from "vitest";
 import { errorMessage } from "../../../helpers/index.ts";
-import {
-  bootTime,
-  type LauncherError,
-  processStart,
-  withFileLock,
-  withFileLockIfFree,
-} from "../../shared/index.ts";
+import { type LauncherError, processStart, withFileLock, withFileLockIfFree } from "../../shared/index.ts";
 import { exists, tempDir } from "../support/temp-dir.ts";
 
 const state = { dir: "" };
@@ -42,11 +36,11 @@ const longAgo = () => new Date(Date.now() - 6 * 60 * 60 * 1000);
 
 const startOf = async (pid: number | undefined) => (pid === undefined ? "" : await processStart(pid)) ?? "";
 
-const ownerText = async (pid: number | undefined, boot = bootTime(), start?: string) =>
-  `${pid} ${boot} ${start ?? (await startOf(pid))} 0123456789abcdef`;
+const ownerText = async (pid: number | undefined, start?: string) =>
+  `${pid} ${start ?? (await startOf(pid))} 0123456789abcdef`;
 
 const writeDeadOwner = async (path: string) => {
-  await writeFile(path, await ownerText(await deadPid(), bootTime(), "Mon-Nov-9-00:00:00-2026"));
+  await writeFile(path, await ownerText(await deadPid(), "Mon-Nov-9-00:00:00-2026"));
 };
 
 const spawned = async () => {
@@ -153,20 +147,7 @@ describe("withFileLock", () => {
     const holder = await spawned();
 
     try {
-      await writeFile(lockPath, await ownerText(holder.pid, bootTime(), "Thu-Jan-1-00:00:00-1970"));
-
-      expect(await withFileLock(lockPath, async () => "taken", { timeoutMs: 100 })).toBe("taken");
-    } finally {
-      holder.kill();
-    }
-  });
-
-  it("takes over the lock of a live pid recorded with another boot time", async () => {
-    const lockPath = join(state.dir, "store.json.lock");
-    const holder = await spawned();
-
-    try {
-      await writeFile(lockPath, await ownerText(holder.pid, bootTime() - 3600));
+      await writeFile(lockPath, await ownerText(holder.pid, "Thu-Jan-1-00:00:00-1970"));
 
       expect(await withFileLock(lockPath, async () => "taken", { timeoutMs: 100 })).toBe("taken");
     } finally {
@@ -177,7 +158,7 @@ describe("withFileLock", () => {
   it("takes over the lock of a dead holder at once and leaves nothing behind", async () => {
     const lockPath = join(state.dir, "store.json.lock");
 
-    await writeFile(lockPath, await ownerText(await deadPid(), bootTime(), "Mon-Nov-9-00:00:00-2026"));
+    await writeFile(lockPath, await ownerText(await deadPid(), "Mon-Nov-9-00:00:00-2026"));
 
     expect(await withFileLock(lockPath, async () => "taken", { timeoutMs: 100 })).toBe("taken");
     expect(await readdir(state.dir)).toEqual([]);
@@ -196,7 +177,7 @@ describe("withFileLock", () => {
     "treats a lock it cannot read as held, even when it names a dead process, and names it to delete",
     async () => {
       const lockPath = join(state.dir, "store.json.lock");
-      const owner = await ownerText(await deadPid(), bootTime(), "Mon-Nov-9-00:00:00-2026");
+      const owner = await ownerText(await deadPid(), "Mon-Nov-9-00:00:00-2026");
 
       await writeFile(lockPath, owner, { mode: 0o000 });
 
@@ -306,7 +287,7 @@ describe("withFileLock", () => {
     const lockPath = join(state.dir, "store.json.lock");
     const log = join(state.dir, "log");
 
-    await writeFile(lockPath, await ownerText(await deadPid(), bootTime(), "Mon-Nov-9-00:00:00-2026"));
+    await writeFile(lockPath, await ownerText(await deadPid(), "Mon-Nov-9-00:00:00-2026"));
 
     await Promise.all(Array.from({ length: 4 }, () => contender("withFileLock", lockPath, log)));
 

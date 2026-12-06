@@ -4,7 +4,7 @@ import { dirname } from "node:path";
 import { PassThrough } from "node:stream";
 import { describe, expect, it } from "vitest";
 import { PREPARE_WAITING, runSetup, withPrepareLock } from "../../cli/core/prepare.ts";
-import { bootTime, stateLayout, withFileLock } from "../../shared/index.ts";
+import { stateLayout, withFileLock } from "../../shared/index.ts";
 import { runningContainer } from "../provision/fixtures.ts";
 import { deferred } from "../support/deferred.ts";
 import { createFakeBackend } from "../support/fake-backend.ts";
@@ -90,10 +90,7 @@ describe("withPrepareLock", () => {
 
     await mkdir(dirname(lockOf(stateDir)), { recursive: true });
 
-    await writeFile(
-      lockOf(stateDir),
-      `${await deadPid()} ${bootTime()} Mon-Nov-9-00:00:00-2026 0123456789abcdef`,
-    );
+    await writeFile(lockOf(stateDir), `${await deadPid()} Mon-Nov-9-00:00:00-2026 0123456789abcdef`);
 
     expect(await withPrepareLock(lock, async () => "taken")).toBe("taken");
     expect(lines).toEqual([]);

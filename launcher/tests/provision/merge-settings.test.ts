@@ -276,7 +276,7 @@ describe("syncVolumeFiles for settings.json", () => {
 
     const self = await processMark();
 
-    await writeFile(lock, `${self.pid} ${self.boot} ${self.start} 0123456789abcdef`);
+    await writeFile(lock, `${self.pid} ${self.start} 0123456789abcdef`);
 
     const pending = env.sync({ theme: "dark" });
 

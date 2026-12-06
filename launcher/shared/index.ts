@@ -22,7 +22,7 @@ export {
   readText,
   writeJsonFile,
 } from "./json-file.ts";
-export { bootTime, isLive, processMark, terminateProcess } from "./liveness.ts";
+export { isLive, processMark, terminateProcess } from "./liveness.ts";
 export type { McpAuthEntry, McpLoginState } from "./mcp-auth-key.ts";
 export {
   isFreshMcpToken,

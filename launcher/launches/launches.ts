@@ -40,7 +40,6 @@ interface StoredEntry {
 const isEntry = (value: unknown): value is Launch =>
   isPlainObject(value) &&
   typeof value.pid === "number" &&
-  typeof value.boot === "number" &&
   typeof value.start === "string" &&
   typeof value.launchId === "string" &&
   typeof value.repoHash === "string";
