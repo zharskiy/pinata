@@ -10,8 +10,10 @@ import type {
   ExecIo,
   ExecSpec,
   ImageInfo,
+  ImageNode,
   ImageSummary,
   TerminalSize,
+  VolumeUsage,
 } from "../../engine/index.ts";
 import { LABELS, networkName, relayName } from "../../engine/index.ts";
 import { GUEST_PATHS, LauncherError } from "../../shared/index.ts";
@@ -211,6 +213,11 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
   const imageLabels = new Map<string, Record<string, string>>();
   const imageCreated = new Map<string, number>();
   const imageRemovals: string[] = [];
+  const imageParents = new Map<string, string>();
+  const imageRefusals = new Set<string>();
+  const imageFailures = new Set<string>();
+  const volumeSizes = new Map<string, number>();
+  const plantedMounts = new Map<string, string[]>();
   let shellHome: string | undefined;
 
   const shellEnv = (env: Record<string, string> = {}) => {
@@ -417,8 +424,10 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
     );
 
   const volumeInUse = (name: string) =>
-    [...containers.values()].some((entry) =>
-      (entry.spec?.mounts ?? []).some((mount) => mount.kind === "volume" && mount.source === name),
+    [...containers.values()].some(
+      (entry) =>
+        (entry.spec?.mounts ?? []).some((mount) => mount.kind === "volume" && mount.source === name) ||
+        (plantedMounts.get(entry.summary.id) ?? []).includes(name),
     );
 
   const tagsOf = (digest: string) =>
@@ -436,8 +445,12 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
     created: imageCreated.get(digest) ?? 0,
   });
 
-  const plantImage = (tags: string[], labels: Record<string, string>) => {
+  const plantImage = (tags: string[], labels: Record<string, string>, parent?: string) => {
     const digest = `sha256:${nextId("planted")}`;
+
+    if (parent !== undefined) {
+      imageParents.set(digest, parent);
+    }
 
     tags.forEach((tag) => {
       localImages.set(tag, digest);
@@ -453,6 +466,51 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
 
     return imageIdOf(digest);
   };
+
+  const imageNode = (digest: string): ImageNode => {
+    const parent = imageParents.get(digest);
+
+    return {
+      id: imageIdOf(digest),
+      ...(parent === undefined ? {} : { parent }),
+      named: tagsOf(digest).length > 0,
+      inUse: imageUsed(imageIdOf(digest)),
+      created: imageCreated.get(digest) ?? 0,
+    };
+  };
+
+  const removeUntaggedImage = async (id: string) => {
+    const digest = presentDigests().find((value) => imageIdOf(value) === id);
+
+    if (imageFailures.has(id)) {
+      throw new LauncherError(`engine: removing ${id} failed`);
+    }
+
+    if (digest === undefined || tagsOf(digest).length > 0 || imageRefusals.has(id) || imageUsed(id)) {
+      return false;
+    }
+
+    imageRemovals.push(id);
+
+    danglingImages.delete(digest);
+
+    return true;
+  };
+
+  const volumeUsage = async (): Promise<VolumeUsage[]> =>
+    [...volumes]
+      .filter((name) => volumeLabels.get(name)?.[LABELS.managed] === "true")
+      .map((name) => {
+        const owner = volumeLabels.get(name)?.[LABELS.install];
+        const size = volumeSizes.get(name);
+
+        return {
+          name,
+          ...(owner === undefined ? {} : { install: owner }),
+          inUse: volumeInUse(name),
+          ...(size === undefined ? {} : { sizeBytes: size }),
+        };
+      });
 
   const ageImages = (seconds: number) => {
     [...imageCreated.entries()].forEach(([digest, created]) => {
@@ -524,6 +582,8 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
       return infoOf(digest);
     },
     listImages: async () => presentDigests().map(imageSummary),
+    listImageTree: async () => presentDigests().map(imageNode),
+    removeUntaggedImage,
     removeImage: async (reference) => {
       const tagged = localImages.get(reference);
       const digest = tagged ?? presentDigests().find((value) => imageIdOf(value) === reference);
@@ -627,6 +687,7 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
 
       volumeLabels.delete(name);
     },
+    volumeUsage,
     prepareRelay: async ({ hostPort, imageId, preamble }) => {
       const name = prepareNetwork(install);
       const relay = relays.get(relayName(install));
@@ -674,11 +735,13 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
 
   const backend = backendFor(FAKE_INSTALL);
 
-  const addContainer = (summary: Omit<ContainerSummary, "id">) => {
+  const addContainer = (summary: Omit<ContainerSummary, "id">, mountedVolumes: string[] = []) => {
     const id = nextId("container");
     const labels = { [LABELS.install]: FAKE_INSTALL, ...summary.labels };
 
     containers.set(id, { summary: { ...summary, labels, id } });
+
+    plantedMounts.set(id, mountedVolumes);
 
     return id;
   };
@@ -725,6 +788,9 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
     pulls,
     builds,
     imageRemovals,
+    imageRefusals,
+    imageFailures,
+    volumeSizes,
     plantImage,
     ageImages,
     execs,

@@ -19,7 +19,7 @@ export const GROUND_WAITING =
 export const CLEANUP_WAITING = "pinata: waiting for another pinata command to finish before cleaning up";
 
 export const cleanupWaiting = (signal?: AbortSignal) =>
-  signal === undefined ? CLEANUP_WAITING : `${CLEANUP_WAITING}; Ctrl-C skips the cleanup`;
+  signal === undefined ? CLEANUP_WAITING : `${CLEANUP_WAITING}; Ctrl-C leaves this cleanup to the next start`;
 
 interface GroundLock {
   stateDir: string;
@@ -68,17 +68,18 @@ const removeNetwork = async (backend: Backend, stateDir: string) => {
   return removed ? [`removed network ${networkName(installIdOf(stateDir))}`] : [];
 };
 
-const removeEngineGround = async (backend: Backend, stateDir: string) => {
-  if ((await reachableOrUndefined(backend)) === undefined) {
-    return [];
+const removeEngineGround = async (backend: Backend | undefined, stateDir: string) => {
+  const engine = await reachableOrUndefined(backend);
+
+  if (engine === undefined) {
+    return undefined;
   }
 
-  const services = removedLines(await stopServices(backend));
-  const relays = await removeRelays(backend);
-  const network = await removeNetwork(backend, stateDir);
-  const images = await collectImages(backend, stateDir).catch(() => []);
+  const services = removedLines(await stopServices(engine));
+  const relays = await removeRelays(engine);
+  const network = await removeNetwork(engine, stateDir);
 
-  return [...services, ...relays, ...network, ...images.map((image) => `removed image ${image}`)];
+  return [...services, ...relays, ...network];
 };
 
 const stopInstallProxy = async (deps: CliDeps, stateDir: string) => {
@@ -89,29 +90,41 @@ const stopInstallProxy = async (deps: CliDeps, stateDir: string) => {
   return stopped ? ["stopped the proxy"] : [];
 };
 
-export const removeGround = async (deps: CliDeps, stateDir: string, backend: Backend | undefined) => {
-  const engine =
-    backend === undefined ? [] : await removeEngineGround(backend, stateDir).catch((error: unknown) => error);
+interface GroundRemoval {
+  lines: string[];
+  engineCleared: boolean;
+}
+
+const NOTHING_REMOVED: GroundRemoval = { lines: [], engineCleared: false };
+
+const clearGround = async (deps: CliDeps, stateDir: string, backend: Backend | undefined) => {
+  const engine = await removeEngineGround(backend, stateDir).then(
+    (lines) => ({ lines }),
+    (error: unknown) => ({ error }),
+  );
   const proxy = await stopInstallProxy(deps, stateDir);
 
-  if (!Array.isArray(engine)) {
-    throw engine;
+  if ("error" in engine) {
+    throw engine.error;
   }
 
-  return [...engine, ...proxy];
+  return { lines: [...(engine.lines ?? []), ...proxy], engineCleared: engine.lines !== undefined };
 };
 
-const removeIdleGround = async (deps: CliDeps, backend: Backend) => {
+export const removeGround = async (deps: CliDeps, stateDir: string, backend: Backend | undefined) =>
+  (await clearGround(deps, stateDir, backend)).lines;
+
+const removeIdleGround = async (deps: CliDeps, backend: Backend): Promise<GroundRemoval> => {
   const stateDir = pathsOf(deps).stateDir;
 
   if ((await busyLaunches(stateDir)) > 0) {
-    return [];
+    return NOTHING_REMOVED;
   }
 
-  return removeGround(deps, stateDir, backend);
+  return clearGround(deps, stateDir, backend);
 };
 
-const whenGroundIdle = async (deps: CliDeps, action: () => Promise<string[]>, signal?: AbortSignal) => {
+const whenGroundIdle = async (deps: CliDeps, action: () => Promise<GroundRemoval>, signal?: AbortSignal) => {
   const stateDir = pathsOf(deps).stateDir;
   const outcome = await withFileLockUnless(stateLayout(stateDir).groundLock, action, {
     skip: async () => (await busyLaunches(stateDir)) > 0,
@@ -119,8 +132,17 @@ const whenGroundIdle = async (deps: CliDeps, action: () => Promise<string[]>, si
     onWait: () => writeLine(deps.stderr, cleanupWaiting(signal)),
   });
 
-  return outcome.busy ? [] : outcome.value;
+  return outcome.busy ? NOTHING_REMOVED : outcome.value;
 };
 
-export const stopIdleGround = (deps: CliDeps, backend: Backend, signal?: AbortSignal) =>
-  whenGroundIdle(deps, () => removeIdleGround(deps, backend), signal);
+export const stopIdleGround = async (deps: CliDeps, backend: Backend, signal?: AbortSignal) => {
+  const ground = await whenGroundIdle(deps, () => removeIdleGround(deps, backend), signal);
+
+  if (!ground.engineCleared) {
+    return ground.lines;
+  }
+
+  const images = await collectImages(backend, pathsOf(deps).stateDir).catch(() => []);
+
+  return [...ground.lines, ...images.map((image) => `removed image ${image}`)];
+};

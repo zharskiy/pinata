@@ -52,7 +52,7 @@ PINATA_ROOT="$HOME/Projects" pinata install
 1. Start pi in a project: `cd ~/code/my-app && pi`. The first launch builds the image, which takes minutes; behind a TLS-inspecting proxy, set [`tls.extraCa`](CONFIGURATION.md#corporate-proxy-and-tls-inspection) first.
 2. Work as usual. A request to a host that is not allowed gets an error page saying what to do.
 3. Exit pi. Pinata names each host it blocked and the command that allows it.
-4. Allow it for every session: `pinata egress allow docs.example.com`.
+4. Allow it: `pinata egress allow docs.example.com`.
 5. If something does not work, run `pinata doctor`.
 
 ## Everyday use
@@ -73,6 +73,8 @@ PINATA_ROOT="$HOME/Projects" pinata install
 | `pinata stop` | stop the services and the sandbox VM when no pi session runs |
 | `pinata restart` | delete the sandbox VM with everything in it and create it again, once no pi session runs; the next pi rebuilds the image and reinstalls your extensions |
 | `pinata doctor [--verbose]` | prepare the sandbox like pi and report what needs attention by area, with the fix for each problem; --verbose lists every check with its detail |
+
+The VM stays up after pi exits until `pinata stop`.
 
 `pinata restart` also deletes your services' data, the sessions kept inside with `sessions.host` off, and the sandbox data of every other pinata install that shares the VM.
 

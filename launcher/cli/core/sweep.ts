@@ -1,10 +1,10 @@
 import { stat } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
-import { hasErrorCode } from "../../../helpers/index.ts";
+import { counted, hasErrorCode } from "../../../helpers/index.ts";
 import { discardContainer, listLauncherContainers } from "../../container/index.ts";
 import { type ContainerSummary, isSession, LABELS } from "../../engine/index.ts";
-import { collectImages, removeBuildLeftovers } from "../../image/index.ts";
-import { type Launch, launchState, pruneLaunches, withLaunchLock } from "../../launches/index.ts";
+import { collectDanglingImages, collectImages, removeBuildLeftovers } from "../../image/index.ts";
+import { type Launch, launchState, liveLaunches, withLaunchLock } from "../../launches/index.ts";
 import {
   forgetRepo,
   isMounted,
@@ -150,7 +150,7 @@ const ofRepo = (launches: Launch[], repoHash: string) =>
   launches.filter((launch) => launch.repoHash === repoHash);
 
 const liveInRepo = async (stateDir: string, repoHash: string) =>
-  ofRepo(await withLaunchLock(stateDir, () => pruneLaunches(stateDir)), repoHash).length > 0;
+  ofRepo(await withLaunchLock(stateDir, () => liveLaunches(stateDir)), repoHash).length > 0;
 
 const sweepRepo = async (deps: CliDeps, sweep: RepoSweep, backend?: Backend) => {
   const stateDir = pathsOf(deps).stateDir;
@@ -222,7 +222,13 @@ const collectGarbage = async (deps: CliDeps, backend: Backend | undefined) => {
     return [];
   }
 
-  const images = await collectImages(engine, stateDir);
+  const notRemoved = (error: unknown) => {
+    warnFailure(deps, "unused images were not all removed", error);
+
+    return [];
+  };
+  const images = await collectImages(engine, stateDir).catch(notRemoved);
+  const dangling = await collectDanglingImages(engine, stateDir).catch(notRemoved);
 
   await writeJsonFile(stateLayout(stateDir).gcRecord, { lastRun: deps.now() });
 
@@ -230,7 +236,10 @@ const collectGarbage = async (deps: CliDeps, backend: Backend | undefined) => {
 
   await pruneSessions(deps, engine);
 
-  return images.map((image) => `removed image ${image}`);
+  return [
+    ...images.map((image) => `removed image ${image}`),
+    ...(dangling.length === 0 ? [] : [`removed ${counted(dangling.length, "untagged build image")}`]),
+  ];
 };
 
 const sweepGround = async (deps: CliDeps, backend: Backend | undefined, signal?: AbortSignal) => {
@@ -269,7 +278,7 @@ const sweepRepos = async (deps: CliDeps, backend: Backend | undefined) => {
   );
 
   if (engine !== undefined) {
-    await settleDeadLaunches(deps, engine);
+    await settleDeadLaunches(deps, engine, launches.dead);
   }
 
   return lines.flat();

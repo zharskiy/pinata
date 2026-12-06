@@ -140,28 +140,6 @@ describe("launches", () => {
     expect(await liveIds()).toHaveLength(2);
   });
 
-  it("deletes an entry that does not parse once it is over an hour old, and keeps a fresh one", async () => {
-    const directory = stateLayout(state.stateDir).launches;
-    const broken = join(directory, `${"b".repeat(16)}.json`);
-    const fresh = join(directory, `${"c".repeat(16)}.json`);
-    const old = new Date(Date.now() - 2 * 60 * 60 * 1000);
-
-    await register(entry());
-
-    await writeFile(broken, "{ half");
-
-    await writeFile(fresh, "{ half");
-
-    await utimes(broken, old, old);
-
-    await endLaunch(state.stateDir, newLaunchId());
-
-    const names = await readdir(directory);
-
-    expect(names).not.toContain(`${"b".repeat(16)}.json`);
-    expect(names).toContain(`${"c".repeat(16)}.json`);
-  });
-
   it("keeps counting a live launch whose entry was last touched hours ago, as after the Mac slept", async () => {
     const slept = entry();
     const directory = stateLayout(state.stateDir).launches;

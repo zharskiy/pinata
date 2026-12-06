@@ -1,8 +1,8 @@
 import type { Dirent, Stats } from "node:fs";
 import { lstat, readdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { isProcessAlive, temporaryWriterOf } from "../../../helpers/index.ts";
-import { lockSiblingOwnerOf, stateLayout } from "../../shared/index.ts";
+import { isTemporaryName } from "../../../helpers/index.ts";
+import { isLockSiblingName, stateLayout } from "../../shared/index.ts";
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -15,11 +15,8 @@ interface LeftoverFolder {
 
 const isOlder = (info: Stats, keptMs: number, now: number) => now - info.mtimeMs > keptMs;
 
-const isAbandonedFile = (name: string, info: Stats, now: number) => {
-  const owner = temporaryWriterOf(name) ?? lockSiblingOwnerOf(name);
-
-  return owner !== undefined && (!isProcessAlive(owner) || isOlder(info, HOUR_MS, now));
-};
+const isAbandonedFile = (name: string, info: Stats, now: number) =>
+  (isTemporaryName(name) || isLockSiblingName(name)) && isOlder(info, HOUR_MS, now);
 
 const isAbandonedFolder = (path: string, info: Stats, folders: LeftoverFolder[], now: number) =>
   folders.some((folder) => path.startsWith(folder.prefix) && isOlder(info, folder.keptMs, now));

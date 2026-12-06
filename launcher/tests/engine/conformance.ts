@@ -62,7 +62,7 @@ export const runBackendConformance = (
   const { describe, it, expect, beforeAll, afterAll } = hooks;
   const runId = randomBytes(4).toString("hex");
   const prefix = `pinata-conformance-${runId}`;
-  const volumes = [`${prefix}-a`, `${prefix}-b`, `${prefix}-mounted`, `${prefix}-owned`];
+  const volumes = [`${prefix}-a`, `${prefix}-b`, `${prefix}-mounted`, `${prefix}-owned`, `${prefix}-in-use`];
   const repos = [randomHash(), randomHash(), randomHash(), randomHash(), randomHash()];
   const state: { target?: ConformanceTarget } = {};
 
@@ -304,6 +304,35 @@ export const runBackendConformance = (
       await backend().removeVolume(owned);
 
       expect((await backend().listVolumes()).map((volume) => volume.name)).not.toContain(owned);
+    });
+
+    it("reports a managed volume a created container mounts as in use, and an unmounted one as unused", async () => {
+      const [, idle = "", , , mounted = ""] = volumes;
+
+      await backend().ensureVolume(idle);
+
+      await backend().ensureVolume(mounted);
+
+      const created = await backend().createContainer({
+        ...specFor("usage", {}),
+        mounts: [{ kind: "volume", source: mounted, target: "/data", readOnly: false }],
+      });
+      const usage = (await backend().volumeUsage()).filter((volume) => [idle, mounted].includes(volume.name));
+
+      expect(
+        usage
+          .map(({ name, install, inUse }) => ({ name, install, inUse }))
+          .sort((a, b) => a.name.localeCompare(b.name)),
+      ).toEqual([
+        { name: idle, install: target().install, inUse: false },
+        { name: mounted, install: target().install, inUse: true },
+      ]);
+
+      await backend().removeContainer(created.id);
+
+      await backend().removeVolume(idle);
+
+      await backend().removeVolume(mounted);
     });
 
     it("passes exec stdin through to the command", async () => {

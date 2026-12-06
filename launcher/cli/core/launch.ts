@@ -9,6 +9,7 @@ import {
 } from "../../config/index.ts";
 import {
   buildContainerSpec,
+  checkContainerMounts,
   configVolumes,
   forwardedEnv,
   forwardedNames,
@@ -142,9 +143,14 @@ const PREPARING = "preparing the sandbox, one time";
 const STOPPING = "pinata: stopping after the current step";
 
 const SKIPPING_WAITS =
-  "pinata: the cleanup will not wait for other pinata commands; another Ctrl-C ends pinata at once, leaving the rest to the next start";
+  "pinata: the cleanup will not wait for other pinata commands; another Ctrl-C ends it within 15 s";
+
+const STOPPING_NOW =
+  "pinata: stopping now and cleaning up for at most 15 s; the next start removes anything left";
 
 const PREPARATION_SIGNALS: NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
+
+const CLEANUP_DEADLINE_MS = 15_000;
 
 const stagedWith =
   (report: StageReport): Staged =>
@@ -191,7 +197,7 @@ const prepareImage = (
   deps: CliDeps,
   context: LaunchContext,
   backend: Backend,
-  parts: { host: HostSide; output: ProgressOutput },
+  parts: { host: HostSide; output: ProgressOutput; cancelled: AbortSignal },
 ): Promise<SandboxImage> =>
   ensureSandboxImage({
     backend,
@@ -204,6 +210,7 @@ const prepareImage = (
     preparing: () => parts.output.line(PREPARING),
     waiting: () => parts.output.line("pinata: waiting for the image build in another session"),
     progress: (step) => parts.output.status(`pinata: build: ${step}`),
+    signal: parts.cancelled,
   }).finally(parts.output.settle);
 
 const sandboxRoute = async (input: PreparedInput, proxy: SandboxProxy, imageId: string) => {
@@ -358,6 +365,9 @@ const prepareServices = (input: PreparedInput, image: SandboxImage) => {
 const servicePortsOf = (input: PreparedInput) =>
   input.probe ? [] : input.context.effective.config.services.flatMap((service) => service.ports ?? []);
 
+const guestBindsOf = (binds: HostBind[]) =>
+  binds.map((entry) => ({ source: entry.source, target: guestPathOf(entry.target) }));
+
 const prepareContainer = async (
   input: PreparedInput,
   parts: {
@@ -385,7 +395,7 @@ const prepareContainer = async (
     servicePorts: servicePortsOf(input),
     renderDir: render.renderDir,
     hostSessions: sessions,
-    binds: input.binds.map((entry) => ({ source: entry.source, target: guestPathOf(entry.target) })),
+    binds: guestBindsOf(input.binds),
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   });
 
@@ -461,7 +471,7 @@ const prepareSandbox = async (input: PreparedInput) => {
   const { host } = input.prepared;
   const pending = [
     openSandboxProxy(deps, context, host, { launch, progress, signal: cancelled }),
-    prepareImage(deps, context, backend, { host, output: input.output }),
+    prepareImage(deps, context, backend, { host, output: input.output, cancelled }),
   ] as const;
   const files = handled(prepareFiles(input));
 
@@ -510,37 +520,85 @@ const prepareSandbox = async (input: PreparedInput) => {
   return { prepared, proxy };
 };
 
-const firstSignal = (deps: CliDeps, say: Progress) => {
-  const state: { stop: () => void } = { stop: () => undefined };
-  const received = new Promise<NodeJS.Signals>((resolve) => {
-    state.stop = onSignals(deps.signals ?? process, PREPARATION_SIGNALS, (name) => {
-      state.stop();
+const signalControl = (deps: CliDeps) => {
+  const first = new AbortController();
+  const second = new AbortController();
+  const state: { stop: () => void; say: Progress; deadline?: NodeJS.Timeout; waits?: AbortController } = {
+    stop: () => undefined,
+    say: () => undefined,
+  };
+  const exit = deps.exit ?? ((code: number) => process.exit(code));
+  const code = () => signalExitCode((second.signal.aborted ? second : first).signal.reason as NodeJS.Signals);
 
-      say(STOPPING);
+  const received = (name: NodeJS.Signals) => {
+    state.waits?.abort(name);
 
-      resolve(name);
-    });
-  });
+    if (!first.signal.aborted) {
+      first.abort(name);
 
-  return { received, stop: () => state.stop() };
+      state.say(state.waits === undefined ? STOPPING : SKIPPING_WAITS);
+
+      return;
+    }
+
+    state.stop();
+
+    second.abort(name);
+
+    state.say(STOPPING_NOW);
+
+    state.deadline = setTimeout(() => exit(code()), CLEANUP_DEADLINE_MS);
+  };
+
+  const listen = () => {
+    state.stop();
+
+    if (!second.signal.aborted) {
+      state.stop = onSignals(deps.signals ?? process, PREPARATION_SIGNALS, received);
+    }
+  };
+
+  const ending = () => {
+    state.waits = new AbortController();
+
+    listen();
+
+    return AbortSignal.any([state.waits.signal, second.signal]);
+  };
+
+  const start = (say: Progress) => {
+    state.say = say;
+
+    listen();
+  };
+
+  const finish = () => {
+    state.stop();
+
+    clearTimeout(state.deadline);
+  };
+
+  return {
+    first: first.signal,
+    second: second.signal,
+    code,
+    start,
+    ending,
+    stop: () => state.stop(),
+    finish,
+  };
 };
 
-const shielded = async <T>(deps: CliDeps, say: Progress, action: (signal: AbortSignal) => Promise<T>) => {
-  const skip = new AbortController();
-  const unlisten = onSignals(deps.signals ?? process, PREPARATION_SIGNALS, () => {
-    skip.abort();
+const untilAborted = (signal: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    if (signal.aborted) {
+      resolve();
 
-    unlisten();
+      return;
+    }
 
-    say(SKIPPING_WAITS);
+    signal.addEventListener("abort", () => resolve(), { once: true });
   });
-
-  try {
-    return await action(skip.signal);
-  } finally {
-    unlisten();
-  }
-};
 
 const prepareVm = async (input: SandboxInput) => {
   const { deps, context, backend, sessions, launch, staged, progress } = input;
@@ -602,12 +660,13 @@ const prepareAll = async (input: SandboxInput, deriving: Promise<PreparedHost>) 
   };
 };
 
-export const withSandbox = async (
+const sandboxSession = async (
   deps: CliDeps,
   context: LaunchContext,
   backend: Backend,
   pi: HostPi,
   use: (sandbox: Sandbox) => Promise<number>,
+  signals: ReturnType<typeof signalControl>,
   {
     report = () => undefined,
     progress: given,
@@ -623,14 +682,46 @@ export const withSandbox = async (
   const binds = probe ? [] : hostBinds(context.effective.config.mounts.binds, guard);
   const volumeSources = probe ? [] : hostVolumeSources(context.effective.config.mounts.volumes, guard);
   const forwarded = forwardedOf(deps, context);
+
+  try {
+    checkContainerMounts({
+      config: context.effective.config,
+      stateDir: context.stateDir,
+      workspaceRoot: context.mountedRoot,
+      renderDir: stateLayout(context.stateDir).render,
+      hostSessions: sessions,
+      binds: guestBindsOf(binds),
+    });
+  } catch (error) {
+    report("container", { ok: false, error });
+
+    throw error;
+  }
+
   const staged = stagedWith(report);
   const output =
     given === undefined ? progressOutputOf(deps) : { line: given, status: given, settle: () => undefined };
   const progress = output.line;
   const say = given === undefined ? progress : (line: string) => writeLine(deps.stderr, line);
-  const launch = await beginLaunch(deps, context, progress);
+
+  signals.start(say);
+
+  const cancelled = signals.first;
+  const launch = await beginLaunch(deps, context, progress, cancelled).catch((error: unknown) => {
+    signals.finish();
+
+    if (cancelled.aborted) {
+      return undefined;
+    }
+
+    throw error;
+  });
+
+  if (launch === undefined) {
+    return signals.code();
+  }
+
   const ended: {
-    signal?: ReturnType<typeof firstSignal>;
     unwinding?: Promise<unknown>;
     proxy?: SandboxProxy;
     sync?: VolumeSync;
@@ -638,11 +729,10 @@ export const withSandbox = async (
   } = {};
 
   try {
-    const signal = firstSignal(deps, say);
+    if (cancelled.aborted) {
+      return signals.code();
+    }
 
-    ended.signal = signal;
-
-    const cancel = new AbortController();
     const deriving = handled(prepareHostSide(deps, context, files, pi));
     const allowlist = writeBackTableOf(context.effective.config.writeBack);
     const preparation = prepareAll(
@@ -652,7 +742,7 @@ export const withSandbox = async (
         backend,
         launch,
         sessions,
-        cancelled: cancel.signal,
+        cancelled,
         staged,
         progress,
         output,
@@ -666,19 +756,20 @@ export const withSandbox = async (
       deriving,
     );
     const outcome = await Promise.race([
-      preparation.then((ready) => ({ ready })),
-      signal.received.then((name) => ({ name })),
+      preparation.then(
+        (ready) => ({ ready }),
+        (error: unknown) => (cancelled.aborted ? { stopped: true } : Promise.reject(error)),
+      ),
+      untilAborted(cancelled).then(() => ({ stopped: true })),
     ]);
 
-    if ("name" in outcome) {
-      cancel.abort();
-
+    if ("stopped" in outcome) {
       ended.unwinding = preparation.catch(() => undefined);
 
-      return signalExitCode(outcome.name);
+      return signals.code();
     }
 
-    signal.stop();
+    signals.stop();
 
     const { prepared, proxy, host } = outcome.ready;
 
@@ -695,12 +786,12 @@ export const withSandbox = async (
 
     return await use({ ...prepared, backend, host, proxy, launch, forwarded });
   } finally {
-    ended.signal?.stop();
+    const waits = signals.ending();
 
-    await shielded(deps, say, async (skipWaits) => {
+    try {
       await ended.watch?.stop();
 
-      await ended.unwinding;
+      await Promise.race([ended.unwinding, untilAborted(signals.second)]);
 
       if (ended.proxy !== undefined) {
         denials(await sandboxDenials(deps, context, launch.startedAt));
@@ -709,16 +800,34 @@ export const withSandbox = async (
       const sync = ended.sync;
 
       if (sync?.writeBack === true) {
-        const lock = { stateDir: context.stateDir, signal: skipWaits, progress };
+        const lock = { stateDir: context.stateDir, signal: waits, progress };
 
         await withAgentLock(lock, () => syncVolume(deps, context, backend, sync)).catch((error: unknown) => {
           warnFailure(deps, "settings were not written back", error);
         });
       }
 
-      await finishLaunch(deps, context, backend, { launch, sessions, signal: skipWaits });
-    });
+      await finishLaunch(deps, context, backend, { launch, sessions, signal: waits });
+    } finally {
+      signals.finish();
+    }
   }
+};
+
+export const withSandbox = (
+  deps: CliDeps,
+  context: LaunchContext,
+  backend: Backend,
+  pi: HostPi,
+  use: (sandbox: Sandbox) => Promise<number>,
+  options: SandboxOptions,
+) => {
+  const signals = signalControl(deps);
+
+  return sandboxSession(deps, context, backend, pi, use, signals, options).then(
+    (code) => (signals.second.aborted ? signals.code() : code),
+    (error: unknown) => (signals.second.aborted ? signals.code() : Promise.reject(error)),
+  );
 };
 
 const startPi = (

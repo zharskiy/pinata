@@ -78,6 +78,13 @@ export interface VolumeSummary {
   name: string;
 }
 
+export interface VolumeUsage {
+  name: string;
+  install?: string;
+  inUse: boolean;
+  sizeBytes?: number;
+}
+
 export interface ExecIo {
   stdin?: NodeJS.ReadableStream;
   stdout: NodeJS.WritableStream;
@@ -106,6 +113,14 @@ export interface ImageSummary {
   created: number;
 }
 
+export interface ImageNode {
+  id: string;
+  parent?: string;
+  named: boolean;
+  inUse: boolean;
+  created: number;
+}
+
 export interface RelayRequest {
   hostPort: number;
   imageId: string;
@@ -116,6 +131,7 @@ export interface BuildOptions {
   args?: Record<string, string>;
   progress?: (step: string) => void;
   labels?: Record<string, string>;
+  signal?: AbortSignal;
 }
 
 export interface Engine {
@@ -126,6 +142,8 @@ export interface Engine {
   buildImage(context: TarContents, tag: string, options?: BuildOptions): Promise<ImageInfo>;
   listImages(): Promise<ImageSummary[]>;
   removeImage(reference: string): Promise<boolean>;
+  listImageTree(): Promise<ImageNode[]>;
+  removeUntaggedImage(id: string): Promise<boolean>;
   findContainers(labels: Record<string, string>): Promise<ContainerSummary[]>;
   listOtherInstallSessions(): Promise<ContainerSummary[]>;
   createContainer(spec: ContainerSpec): Promise<{ id: string }>;
@@ -138,6 +156,7 @@ export interface Engine {
   ensureVolume(name: string): Promise<void>;
   listVolumes(): Promise<VolumeSummary[]>;
   removeVolume(name: string): Promise<void>;
+  volumeUsage(): Promise<VolumeUsage[]>;
   prepareRelay(request: RelayRequest): Promise<string>;
   prepareNetwork(): Promise<string>;
   removeNetwork(): Promise<boolean>;

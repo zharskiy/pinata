@@ -456,6 +456,7 @@ export const createHarness = async (options: HarnessOptions = {}) => {
   const proxyStops = { count: 0 };
   const proxyInputs: ProxyInput[] = [];
   const proxyState = { stopped: false };
+  const exits: number[] = [];
   const deps: CliDeps = {
     runner: fake.runner,
     env: {
@@ -506,6 +507,9 @@ export const createHarness = async (options: HarnessOptions = {}) => {
       ...options.proxy,
     },
     now: () => 1_700_000_000_000,
+    exit: (code) => {
+      exits.push(code);
+    },
   };
 
   const withRoot = (file: string, value: unknown) => {
@@ -547,6 +551,7 @@ export const createHarness = async (options: HarnessOptions = {}) => {
     calls: fake.calls,
     proxyStops: () => proxyStops.count,
     proxyInputs,
+    exits,
     stdout: stdout.text,
     stderr: stderr.text,
     writeJson,

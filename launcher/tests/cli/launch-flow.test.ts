@@ -4,13 +4,15 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { setTimeout as sleep } from "node:timers/promises";
 import { describe, expect, it, vi } from "vitest";
+import { openContext } from "../../cli/core/context.ts";
 import { onClosedOutput } from "../../cli/core/deps.ts";
 import { CLEANUP_WAITING, GROUND_WAITING, withGroundLock } from "../../cli/core/ground.ts";
 import { hostPathNotices, projectSkillLinkNotices } from "../../cli/core/launch-notices.ts";
+import { PREPARE_WAITING, withPrepareLock } from "../../cli/core/prepare.ts";
 import { type Backend, run, runPinata } from "../../cli/index.ts";
 import type { MountSpec } from "../../engine/index.ts";
 import { liveLaunches } from "../../launches/index.ts";
-import { LauncherError } from "../../shared/index.ts";
+import { LauncherError, stateLayout, withFileLockIfFree } from "../../shared/index.ts";
 import type { VmPath, VmTarget } from "../../vm/index.ts";
 import { hostSessionsDir } from "../../workspace/index.ts";
 import { exists, tempDir } from "../support/temp-dir.ts";
@@ -19,7 +21,10 @@ import { createFakeBackend, createHarness, fakeHarness, piSessions, renderDirOf 
 const STOPPING = "pinata: stopping after the current step\n";
 
 const SKIPPING_WAITS =
-  "pinata: the cleanup will not wait for other pinata commands; another Ctrl-C ends pinata at once, leaving the rest to the next start\n";
+  "pinata: the cleanup will not wait for other pinata commands; another Ctrl-C ends it within 15 s\n";
+
+const STOPPING_NOW =
+  "pinata: stopping now and cleaning up for at most 15 s; the next start removes anything left\n";
 
 const PREPARATION_SIGNALS: NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
 
@@ -37,45 +42,147 @@ const waitFor = (ready: () => boolean) =>
 
 const occurrences = (text: string, part: string) => text.split(part).length - 1;
 
+const never = () => new Promise<never>(() => undefined);
+
 describe("signals from the launch registration to the end of the session", () => {
-  it("says once that it stops after the current step, catches a second signal while the step unwinds, then leaves the next to the default handler", async () => {
+  it("says once that it stops, aborts the image build at once and leaves nothing", async () => {
     const signals = new EventEmitter();
     const fake = createFakeBackend();
     const counts: number[] = [];
     const listening = () => PREPARATION_SIGNALS.map((name) => signals.listenerCount(name));
     const backend: Backend = {
       ...fake.backend,
-      buildImage: async (...args: Parameters<Backend["buildImage"]>) => {
-        if (counts.length > 0) {
-          return fake.backend.buildImage(...args);
-        }
+      buildImage: (_context, _tag, options) =>
+        new Promise((_resolve, reject) => {
+          counts.push(...listening());
 
-        counts.push(...listening());
+          options?.signal?.addEventListener("abort", () => reject(new LauncherError("engine: aborted")), {
+            once: true,
+          });
 
-        signals.emit("SIGINT");
-
-        await sleep(20);
-
-        counts.push(...listening());
-
-        signals.emit("SIGTERM");
-
-        counts.push(...listening());
-
-        return fake.backend.buildImage(...args);
-      },
+          signals.emit("SIGINT");
+        }),
     };
     const harness = await createHarness({ backend: () => backend });
 
     harness.deps.signals = signals;
 
     expect(await run([], harness.deps)).toBe(130);
-    expect(counts).toEqual([1, 1, 1, 1, 1, 1, 0, 0, 0]);
+    expect(counts).toEqual([1, 1, 1]);
+    expect(listening()).toEqual([0, 0, 0]);
     expect(occurrences(harness.stderr(), STOPPING)).toBe(1);
-    expect(occurrences(harness.stderr(), SKIPPING_WAITS)).toBe(1);
-    expect(piSessions(fake)).toEqual([]);
+    expect(occurrences(harness.stderr(), STOPPING_NOW)).toBe(0);
+    expect(harness.exits).toEqual([]);
+    expect(fake.builds).toEqual([]);
     expect(fake.containers.size).toBe(0);
     expect(await liveLaunches(harness.stateDir)).toEqual([]);
+    expect(await exists(stateLayout(harness.stateDir).imageRecord)).toBe(false);
+    expect(
+      (await withFileLockIfFree(stateLayout(harness.stateDir).buildLock, async () => undefined)).busy,
+    ).toBe(false);
+  });
+
+  it("finishes any other step on a first signal and stops before the next", async () => {
+    const signals = new EventEmitter();
+    const fake = createFakeBackend();
+    const backend: Backend = {
+      ...fake.backend,
+      createContainer: async (spec) => {
+        signals.emit("SIGTERM");
+
+        await sleep(20);
+
+        return fake.backend.createContainer(spec);
+      },
+    };
+    const harness = await createHarness({ backend: () => backend });
+
+    harness.deps.signals = signals;
+
+    expect(await run([], harness.deps)).toBe(143);
+    expect(fake.created).toHaveLength(1);
+    expect(piSessions(fake)).toEqual([]);
+    expect(occurrences(harness.stderr(), STOPPING)).toBe(1);
+    expect(harness.exits).toEqual([]);
+    expect(fake.containers.size).toBe(0);
+    expect(await liveLaunches(harness.stateDir)).toEqual([]);
+  });
+
+  it("stops waiting for a hung step on a second signal, cleans up and exits with the signal's code", async () => {
+    const signals = new EventEmitter();
+    const fake = createFakeBackend();
+    const backend: Backend = {
+      ...fake.backend,
+      createContainer: () => {
+        signals.emit("SIGINT");
+
+        signals.emit("SIGTERM");
+
+        signals.emit("SIGINT");
+
+        return never();
+      },
+    };
+    const harness = await createHarness({ backend: () => backend });
+
+    harness.deps.signals = signals;
+
+    expect(await run([], harness.deps)).toBe(143);
+    expect(harness.exits).toEqual([]);
+    expect(occurrences(harness.stderr(), STOPPING)).toBe(1);
+    expect(occurrences(harness.stderr(), STOPPING_NOW)).toBe(1);
+    expect(PREPARATION_SIGNALS.map((name) => signals.listenerCount(name))).toEqual([0, 0, 0]);
+    expect(await liveLaunches(harness.stateDir)).toEqual([]);
+  });
+
+  it("exits with the signal's code 15 s after a second signal when the cleanup hangs", async () => {
+    const signals = new EventEmitter();
+    const fake = createFakeBackend();
+    let signalled: () => void = () => undefined;
+    let stoppedNow = false;
+    const stopped = new Promise<void>((resolve) => {
+      signalled = resolve;
+    });
+    const backend: Backend = {
+      ...fake.backend,
+      createContainer: () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+        signals.emit("SIGINT");
+
+        signals.emit("SIGINT");
+
+        stoppedNow = true;
+
+        signalled();
+
+        return never();
+      },
+      removeContainer: never,
+      stopContainer: never,
+      findContainers: async (labels) => (stoppedNow ? never() : fake.backend.findContainers(labels)),
+      listOtherInstallSessions: async () => (stoppedNow ? never() : fake.backend.listOtherInstallSessions()),
+    };
+    const harness = await createHarness({ backend: () => backend });
+
+    harness.deps.signals = signals;
+
+    void run([], harness.deps);
+
+    await stopped;
+
+    try {
+      vi.advanceTimersByTime(14_999);
+
+      expect(harness.exits).toEqual([]);
+
+      vi.advanceTimersByTime(1);
+
+      expect(harness.exits).toEqual([130]);
+      expect(occurrences(harness.stderr(), STOPPING_NOW)).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("leaves signals to the default handler while pi runs", async () => {
@@ -100,7 +207,7 @@ describe("signals from the launch registration to the end of the session", () =>
     expect(counts).toEqual([1]);
   });
 
-  it("catches a signal while the session ends, so the cleanup finishes, and leaves the next to the default handler", async () => {
+  it("takes a first signal while the session ends as the end of lock waits, a second as the stop, and leaves the next to the default handler", async () => {
     const signals = new EventEmitter();
     const fake = createFakeBackend();
     const counts: number[] = [];
@@ -108,9 +215,17 @@ describe("signals from the launch registration to the end of the session", () =>
     const backend: Backend = {
       ...fake.backend,
       stopContainer: async (id: string, timeoutSeconds?: number) => {
+        if (counts.length > 0) {
+          return fake.backend.stopContainer(id, timeoutSeconds);
+        }
+
         counts.push(...listening());
 
         signals.emit("SIGHUP");
+
+        counts.push(...listening());
+
+        signals.emit("SIGINT");
 
         counts.push(...listening());
 
@@ -121,12 +236,16 @@ describe("signals from the launch registration to the end of the session", () =>
 
     harness.deps.signals = signals;
 
-    expect(await run([], harness.deps)).toBe(0);
-    expect(counts).toEqual([1, 1, 1, 0, 0, 0]);
+    expect(await run([], harness.deps)).toBe(130);
+    expect(counts).toEqual([1, 1, 1, 1, 1, 1, 0, 0, 0]);
+    expect(harness.exits).toEqual([]);
+    expect(occurrences(harness.stderr(), STOPPING)).toBe(0);
     expect(occurrences(harness.stderr(), SKIPPING_WAITS)).toBe(1);
+    expect(occurrences(harness.stderr(), STOPPING_NOW)).toBe(1);
     expect(fake.containers.size).toBe(0);
     expect(await liveLaunches(harness.stateDir)).toEqual([]);
   });
+
   it("ends the waits for the ground lock on Ctrl-C, and the cleanup wait at the end of the session on a second Ctrl-C", async () => {
     const signals = new EventEmitter();
     const harness = await createHarness({ backend: () => createFakeBackend().backend });
@@ -155,7 +274,7 @@ describe("signals from the launch registration to the end of the session", () =>
 
     await waitFor(() => harness.stderr().includes(CLEANUP_WAITING));
 
-    expect(harness.stderr()).toContain(`${CLEANUP_WAITING}; Ctrl-C skips the cleanup\n`);
+    expect(harness.stderr()).toContain(`${CLEANUP_WAITING}; Ctrl-C leaves this cleanup to the next start\n`);
 
     signals.emit("SIGINT");
 
@@ -168,7 +287,129 @@ describe("signals from the launch registration to the end of the session", () =>
     await code;
 
     expect(outcome).toBe(130);
+    expect(harness.exits).toEqual([]);
+    expect(occurrences(harness.stderr(), STOPPING_NOW)).toBe(1);
+  });
+
+  it("ends a lock wait of the session's end on a first Ctrl-C, skipping that cleanup, and keeps pi's exit code", async () => {
+    const signals = new EventEmitter();
+    const fake = createFakeBackend();
+    const holder = { release: (): void => undefined, holding: Promise.resolve() };
+    const released = new Promise<void>((resolve) => {
+      holder.release = resolve;
+    });
+    const backend: Backend = {
+      ...fake.backend,
+      exec: async (spec, io) => {
+        if (spec.env.PINATA_LAUNCH_ID !== undefined) {
+          const entered = new Promise<void>((resolve) => {
+            holder.holding = withGroundLock({ stateDir: harness.stateDir }, () => {
+              resolve();
+
+              return released;
+            });
+          });
+
+          await entered;
+        }
+
+        return fake.backend.exec(spec, io);
+      },
+    };
+    const harness = await createHarness({ backend: () => backend });
+
+    harness.deps.signals = signals;
+
+    const code = run([], harness.deps);
+
+    await waitFor(() => harness.stderr().includes(CLEANUP_WAITING));
+
+    signals.emit("SIGINT");
+
+    const outcome = await Promise.race([code, sleep(3000).then(() => "still waiting")]);
+
+    holder.release();
+
+    await holder.holding;
+
+    await code;
+
+    expect(outcome).toBe(0);
+    expect(harness.exits).toEqual([]);
     expect(occurrences(harness.stderr(), SKIPPING_WAITS)).toBe(1);
+    expect(occurrences(harness.stderr(), STOPPING)).toBe(0);
+    expect(occurrences(harness.stderr(), STOPPING_NOW)).toBe(0);
+    expect(PREPARATION_SIGNALS.map((name) => signals.listenerCount(name))).toEqual([0, 0, 0]);
+  });
+
+  it("exits on a signal while it waits for the prepare lock, with nothing registered and no handler left", async () => {
+    const signals = new EventEmitter();
+    const fake = createFakeBackend();
+    const harness = await createHarness({ backend: () => fake.backend });
+    const { context } = await openContext(harness.deps, "host");
+    const lock = { stateDir: harness.stateDir, repoHash: context.repoHash, progress: () => undefined };
+    const holder = { release: (): void => undefined };
+    const released = new Promise<void>((resolve) => {
+      holder.release = resolve;
+    });
+    const holding = withPrepareLock(lock, () => released);
+
+    harness.deps.signals = signals;
+
+    const code = run([], harness.deps);
+
+    await waitFor(() => harness.stderr().includes(PREPARE_WAITING));
+
+    signals.emit("SIGTERM");
+
+    const outcome = await Promise.race([code, sleep(3000).then(() => "still waiting")]);
+
+    holder.release();
+
+    await holding;
+
+    expect(outcome).toBe(143);
+    expect(occurrences(harness.stderr(), STOPPING)).toBe(1);
+    expect(await liveLaunches(harness.stateDir)).toEqual([]);
+    expect(PREPARATION_SIGNALS.map((name) => signals.listenerCount(name))).toEqual([0, 0, 0]);
+    expect(fake.builds).toEqual([]);
+  });
+
+  it("refuses a mount table that cannot work before it touches the VM, the image or the relay", async () => {
+    const fake = createFakeBackend();
+    const touched: string[] = [];
+    const backend: Backend = {
+      ...fake.backend,
+      vm: {
+        ...fake.backend.vm,
+        ensureRunning: async () => {
+          touched.push("vm");
+        },
+      },
+      resolveImage: async (reference) => {
+        touched.push("image");
+
+        return fake.backend.resolveImage(reference);
+      },
+      prepareRelay: async (request) => {
+        touched.push("relay");
+
+        return fake.backend.prepareRelay(request);
+      },
+    };
+    const harness = await createHarness({ backend: () => backend });
+    const source = join(harness.root, "reference");
+
+    await mkdir(source);
+
+    await harness.writeJson(harness.userConfigFile, {
+      mounts: { binds: [{ source, target: join(harness.repoRoot, "reference") }] },
+    });
+
+    expect(await run([], harness.deps)).toBe(1);
+    expect(harness.stderr()).toContain("inside one another, refusing");
+    expect(touched).toEqual([]);
+    expect(await liveLaunches(harness.stateDir)).toEqual([]);
   });
 });
 

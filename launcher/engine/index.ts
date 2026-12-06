@@ -14,9 +14,11 @@ export type {
   ExecIo,
   ExecSpec,
   ImageInfo,
+  ImageNode,
   ImageSummary,
   MountSpec,
   NetworkRef,
   RelayRequest,
   TerminalSize,
+  VolumeUsage,
 } from "./types.ts";

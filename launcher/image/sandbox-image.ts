@@ -17,6 +17,7 @@ export interface SandboxImageInput {
   preparing?: () => void;
   waiting?: () => void;
   progress?: (step: string) => void;
+  signal?: AbortSignal;
 }
 
 export interface SandboxImage {
@@ -53,4 +54,5 @@ export const ensureSandboxImage = (input: SandboxImageInput): Promise<SandboxIma
   withFileLock(stateLayout(input.stateDir).buildLock, () => preparedImage(input), {
     timeoutMs: BUILD_LOCK_TIMEOUT_MS,
     onWait: input.waiting,
+    signal: input.signal,
   });

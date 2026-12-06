@@ -527,6 +527,46 @@ describe("engine images", () => {
     expect(engine.images.get("pinata:dev")?.Id).toBe(built.id);
   });
 
+  it("stops a build that hangs as soon as its signal aborts, and closes the connection", async () => {
+    const socketPath = join(tempDir("engine"), "build.sock");
+    const closed = { connection: false };
+    const server = createServer((connection) => {
+      connection.on("close", () => {
+        closed.connection = true;
+      });
+
+      connection.once("data", () => {
+        connection.write(
+          'HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n27\r\n{"stream":"Step 1/2 : FROM scratch\\n"}\n\r\n',
+        );
+      });
+    }).listen(socketPath);
+
+    cleanups.push(async () => {
+      server.close();
+    });
+
+    const stop = new AbortController();
+    const backend = createBackend({
+      home: "/nonexistent",
+      stateDir: "/nonexistent",
+      socketPath,
+      runner: createFakeRunner(() => undefined).runner,
+    });
+    const failure = await backend
+      .buildImage({ files: { Dockerfile: "FROM scratch\n" } }, "pinata:hung", {
+        progress: () => stop.abort(),
+        signal: stop.signal,
+      })
+      .then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+
+    expect(failure).toBeInstanceOf(LauncherError);
+    await vi.waitFor(() => expect(closed.connection).toBe(true));
+  });
+
   const failingBuild = async (output: string[], error: string) => {
     const engine = await startEngine({ failBuild: { output, error } });
 

@@ -106,7 +106,7 @@ const proxyEnv = (input: ContainerSpecInput): Record<string, string> => {
   };
 };
 
-const hostSessionsDirOf = (input: ContainerSpecInput) =>
+const hostSessionsDirOf = (input: Pick<ContainerSpecInput, "hostSessions">) =>
   "dir" in input.hostSessions ? input.hostSessions.dir : undefined;
 
 const sessionsEnv = (input: ContainerSpecInput): Record<string, string> => {
@@ -115,7 +115,7 @@ const sessionsEnv = (input: ContainerSpecInput): Record<string, string> => {
   return dir === undefined ? {} : { [PI_SESSION_DIR_VARIABLE]: dir };
 };
 
-const sessionsMounts = (input: ContainerSpecInput) => {
+const sessionsMounts = (input: MountTableInput) => {
   const dir = hostSessionsDirOf(input);
 
   return dir === undefined ? [] : [bind(realOrResolvedSync(dir), dir, false)];
@@ -237,14 +237,16 @@ const checkConfigMounts = (configured: MountSpec[], mounts: MountSpec[]) => {
   }
 };
 
-export const buildContainerSpec = (input: ContainerSpecInput): LauncherContainerSpec => {
-  const { workspace, config } = input;
-  const volumes = volumePlan(config, input.stateDir);
+type MountTableInput = Pick<
+  ContainerSpecInput,
+  "config" | "stateDir" | "workspaceRoot" | "renderDir" | "hostSessions" | "binds"
+>;
+
+const mountTableOf = (input: MountTableInput) => {
+  const volumes = volumePlan(input.config, input.stateDir);
   const binds = [bind(input.workspaceRoot, input.workspaceRoot, false), ...sessionsMounts(input)];
   const render = renderMounts(input.renderDir);
   const configBinds = input.binds.map((entry) => bind(entry.source, entry.target, true));
-  const serviceVolumes = serviceVolumeNames(input.stateDir, config.services);
-  const owned = volumes.filter((entry) => entry.key !== "agent" && !serviceVolumes.has(entry.name));
   const toMount = (entry: PlannedVolume) => volume(entry.name, entry.target);
   const configured = [
     ...configBinds,
@@ -260,6 +262,19 @@ export const buildContainerSpec = (input: ContainerSpecInput): LauncherContainer
   checkMountTable(mounts, render);
 
   checkConfigMounts(configured, mounts);
+
+  return { volumes, configured, mounts };
+};
+
+export const checkContainerMounts = (input: MountTableInput) => {
+  mountTableOf(input);
+};
+
+export const buildContainerSpec = (input: ContainerSpecInput): LauncherContainerSpec => {
+  const { workspace, config } = input;
+  const { volumes, configured, mounts } = mountTableOf(input);
+  const serviceVolumes = serviceVolumeNames(input.stateDir, config.services);
+  const owned = volumes.filter((entry) => entry.key !== "agent" && !serviceVolumes.has(entry.name));
 
   const ownedPaths = [
     ...new Set([

@@ -8,13 +8,9 @@ export type AtomicWriteOptions = { mode?: number };
 
 const temporaryPathOf = (path: string) => `${path}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
 
-const TEMPORARY_NAME = /\.(?<pid>\d+)\.[0-9a-f]{8}\.tmp$/;
+const TEMPORARY_NAME = /\.\d+\.[0-9a-f]{8}\.tmp$/;
 
-export const temporaryWriterOf = (name: string) => {
-  const pid = TEMPORARY_NAME.exec(name)?.groups?.pid;
-
-  return pid === undefined ? undefined : Number(pid);
-};
+export const isTemporaryName = (name: string) => TEMPORARY_NAME.test(name);
 
 const modeOrKept = async (path: string, mode: number | undefined) =>
   mode ??

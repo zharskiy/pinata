@@ -139,6 +139,8 @@ Your home inside lives in memory. `mounts.volumes` keeps chosen folders in volum
 
 `~/` is the sandbox home. Name `~/.m2/repository`, not `~/.m2`, so `settings.xml` and its credentials stay on your Mac. A `name` equal to a [service volume](#services) mounts that volume. Every sandbox can write every volume, so use them for caches.
 
+A volume stays when you drop its entry, so it keeps its files if you add the entry back. `pinata doctor` lists the volumes that no container uses and the config no longer names, with their size and the command that removes them.
+
 #### Copy a folder into a volume
 
 With a `source`, a folder of your Mac, the volume gets a copy once, at the first launch that finds none, before `setup`. Links are copied as links, files already there stay, and a failed copy warns and retries next launch. Delete `.pinata-seeded` at the top of the volume inside the sandbox to copy again. Nothing flows back.

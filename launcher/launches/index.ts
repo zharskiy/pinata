@@ -5,7 +5,6 @@ export {
   liveLaunches,
   newLaunchId,
   othersLive,
-  pruneLaunches,
   registerLaunch,
   withLaunchLock,
 } from "./launches.ts";

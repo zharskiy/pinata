@@ -13,6 +13,7 @@ interface EngineRequest {
   stream?: Readable;
   contentType?: string;
   timeoutMs?: number;
+  signal?: AbortSignal;
 }
 
 interface EngineResponse {
@@ -207,6 +208,7 @@ export const createEngineClient = (
       method: request.method,
       path: urlOf(request),
       headers: headersOf(request, extra),
+      signal: request.signal,
     });
 
   const send = (request: EngineRequest, timeoutMs = request.timeoutMs) =>

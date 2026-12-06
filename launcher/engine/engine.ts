@@ -220,6 +220,8 @@ export const createEngine = (options: EngineOptions): Engine => {
     buildImage: images.buildImage,
     listImages: images.listImages,
     removeImage: images.removeImage,
+    listImageTree: images.listImageTree,
+    removeUntaggedImage: images.removeUntaggedImage,
     findContainers: (labels) => listContainers({ ...labels, ...owned }),
     listOtherInstallSessions: async () => {
       const sessions = await listContainers({ [LABELS.managed]: "true", [LABELS.role]: "agent" });
@@ -238,6 +240,7 @@ export const createEngine = (options: EngineOptions): Engine => {
     ensureVolume: volumes.ensureVolume,
     listVolumes: volumes.listVolumes,
     removeVolume: volumes.removeVolume,
+    volumeUsage: volumes.volumeUsage,
     prepareRelay: relay.prepareRelay,
     prepareNetwork: networks.prepareNetwork,
     removeNetwork: networks.removeNetwork,

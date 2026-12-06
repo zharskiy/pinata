@@ -50,13 +50,9 @@ const settingsOf = (options: FileLockOptions): LockSettings => ({
 const sibling = (path: string, kind: string) =>
   `${path}.${kind}.${process.pid}.${randomBytes(4).toString("hex")}`;
 
-const SIBLING_NAME = /\.(?:draft|stale)\.(?<pid>\d+)\.[0-9a-f]{8}$/;
+const SIBLING_NAME = /\.(?:draft|stale)\.\d+\.[0-9a-f]{8}$/;
 
-export const lockSiblingOwnerOf = (name: string) => {
-  const pid = SIBLING_NAME.exec(name)?.groups?.pid;
-
-  return pid === undefined ? undefined : Number(pid);
-};
+export const isLockSiblingName = (name: string) => SIBLING_NAME.test(name);
 
 const snapshotOf = async (path: string): Promise<LockSnapshot | undefined> => {
   const info = await stat(path).catch(() => undefined);
@@ -304,13 +300,13 @@ export const withFileLockUnless = async <T>(
   action: () => Promise<T>,
   unless: Unless,
 ): Promise<LockOutcome<T>> => {
-  if (unless.signal?.aborted === true || (await unless.skip())) {
+  if (await unless.skip()) {
     return { busy: true };
   }
 
   const outcome = await withFileLockIfFree(path, action);
 
-  if (!outcome.busy) {
+  if (!outcome.busy || unless.signal?.aborted === true) {
     return outcome;
   }
 

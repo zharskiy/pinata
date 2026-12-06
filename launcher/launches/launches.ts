@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { readdir, rm, stat } from "node:fs/promises";
+import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { isPlainObject, PRIVATE_FILE_MODE, readTextIfExists } from "../../helpers/index.ts";
 import {
@@ -18,8 +18,6 @@ const ENTRY_SUFFIX = ".json";
 
 const LOCK_TIMEOUT_MS = 120_000;
 
-const UNPARSED_KEPT_MS = 60 * 60 * 1000;
-
 export const newLaunchId = (): string => randomBytes(8).toString("hex");
 
 const checkedLaunchId = (launchId: string) => {
@@ -37,7 +35,6 @@ interface StoredEntry {
   path: string;
   entry?: Launch;
   live: boolean;
-  unparsed?: boolean;
 }
 
 const isEntry = (value: unknown): value is Launch =>
@@ -48,14 +45,12 @@ const isEntry = (value: unknown): value is Launch =>
   typeof value.launchId === "string" &&
   typeof value.repoHash === "string";
 
-const UNREADABLE = Symbol("unreadable");
-
 const readEntry = async (path: string): Promise<StoredEntry> => {
-  const text = await readTextIfExists(path).catch(() => UNREADABLE);
-  const value = typeof text === "string" ? parseJsonObject(text) : undefined;
+  const text = await readTextIfExists(path).catch(() => undefined);
+  const value = text === undefined ? undefined : parseJsonObject(text);
 
   if (!isEntry(value)) {
-    return { path, live: false, unparsed: typeof text === "string" && value === undefined };
+    return { path, live: false };
   }
 
   return { path, entry: value, live: await isLive(value) };
@@ -75,31 +70,6 @@ const liveEntries = (stored: StoredEntry[]) =>
 
 const deadEntries = (stored: StoredEntry[]) =>
   stored.flatMap((item) => (!item.live && item.entry !== undefined ? [item] : []));
-
-const isAbandoned = async (path: string) => {
-  const info = await stat(path).catch(() => undefined);
-
-  return info !== undefined && Date.now() - info.mtimeMs > UNPARSED_KEPT_MS;
-};
-
-const removeAbandoned = (stored: StoredEntry[]) =>
-  Promise.all(
-    stored
-      .filter((item) => item.unparsed === true)
-      .map(async (item) => {
-        if (await isAbandoned(item.path)) {
-          await rm(item.path, { force: true }).catch(() => undefined);
-        }
-      }),
-  );
-
-export const pruneLaunches = async (stateDir: string): Promise<Launch[]> => {
-  const stored = await storedEntries(stateDir);
-
-  await removeAbandoned(stored);
-
-  return liveEntries(stored);
-};
 
 export const liveLaunches = async (stateDir: string): Promise<Launch[]> =>
   liveEntries(await storedEntries(stateDir));
@@ -129,15 +99,13 @@ export const dropDeadLaunch = (stateDir: string, launchId: string) =>
   });
 
 export const registerLaunch = (stateDir: string, entry: Launch) =>
-  withLaunchLock(stateDir, async () => {
-    await writeJsonFile(entryFile(stateDir, entry.launchId), entry, { mode: PRIVATE_FILE_MODE });
-
-    await pruneLaunches(stateDir);
-  });
+  withLaunchLock(stateDir, () =>
+    writeJsonFile(entryFile(stateDir, entry.launchId), entry, { mode: PRIVATE_FILE_MODE }),
+  );
 
 export const endLaunch = (stateDir: string, launchId: string): Promise<Launch[]> =>
   withLaunchLock(stateDir, async () => {
     await rm(entryFile(stateDir, launchId), { force: true });
 
-    return pruneLaunches(stateDir);
+    return liveLaunches(stateDir);
   });
