@@ -104,15 +104,16 @@ describe("the sandbox Dockerfile", () => {
     expect(steps.slice(0, order[1]).some((step) => step.includes("PINATA_"))).toBe(false);
   });
 
-  it("trusts the extra CAs after apt installs the CA store and before glab and pi are downloaded", async () => {
+  it("trusts the extra CAs after apt installs the CA store and before pi is downloaded", async () => {
     const steps = stepsOf(await staticDockerfile());
     const apt = stepIndex(steps, "RUN apt-get update");
     const extra = stepIndex(steps, "COPY extra-ca/ /usr/local/share/ca-certificates/pinata/");
-    const glab = stepIndex(steps, 'RUN arch="$(dpkg --print-architecture)"');
+    const pi = stepIndex(steps, "ARG PI_VERSION");
 
     expect(extra).toBeGreaterThan(apt);
     expect(steps[extra + 1]).toMatch(/update-ca-certificates$/);
-    expect(glab).toBeGreaterThan(extra);
+    expect(pi).toBeGreaterThan(extra);
+    expect(steps.join("\n")).not.toContain("glab");
     expect(steps.join("\n")).not.toContain("--fresh");
   });
 

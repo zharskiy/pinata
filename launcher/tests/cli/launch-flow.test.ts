@@ -524,16 +524,19 @@ describe("the VM size", () => {
     expect(asked).toEqual({ targets: [], busy: [], started: [] });
   });
 
-  it("counts the agent's and the services' memory against the automatic VM size when vm.memoryGiB is unset", async () => {
+  it("counts the services' memory against the automatic VM size when vm.memoryGiB is unset", async () => {
     const { harness, asked } = await sizedHarness();
-    const services = [{ name: "db", command: ["db"], memoryGiB: 4 }];
+    const services = [
+      { name: "db", command: ["db"], memoryGiB: 7 },
+      { name: "cache", command: ["cache"], memoryGiB: 4 },
+    ];
 
-    await harness.writeJson(harness.userConfigFile, { resources: { memoryGiB: 7 }, services });
+    await harness.writeJson(harness.userConfigFile, { services });
 
     expect(await run([], harness.deps)).toBe(1);
     expect(harness.stderr()).toContain(
       [
-        "pinata: config: resources.memoryGiB 7 plus the services' memoryGiB 4 is larger than the 10 GiB the VM gets by default on this Mac (vm.memoryGiB is not set); the agent and every service share the VM",
+        "pinata: config: the services' memoryGiB 11 is larger than the 10 GiB the VM gets by default on this Mac (vm.memoryGiB is not set); the agent and every service share the VM",
         `  hint: set vm.memoryGiB in ${harness.userConfigFile}, or run pinata init to choose a size`,
       ].join("\n"),
     );

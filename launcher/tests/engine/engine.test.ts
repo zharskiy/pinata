@@ -1,5 +1,4 @@
 import { getEventListeners } from "node:events";
-import { writeFile } from "node:fs/promises";
 import { createServer as createHttpServer } from "node:http";
 import { createServer } from "node:net";
 import { join } from "node:path";
@@ -102,7 +101,7 @@ const baseSpec: ContainerSpec = {
     { path: "/home/pi", mode: "1777" },
   ],
   init: true,
-  resources: { cpus: 2, memoryGiB: 4, pids: 4096 },
+  resources: { memoryGiB: 4, pids: 4096 },
   capabilities: ["CHOWN"],
   autoRemove: true,
 };
@@ -663,11 +662,10 @@ describe("engine images", () => {
     expect(engine.requests.filter((request) => request.path === "/images/create")).toHaveLength(1);
   });
 
-  it("builds an image from a context directory, streams its steps and returns its id", async () => {
+  it("builds an image from in-memory files, streams its steps and returns its id", async () => {
     const engine = await startEngine();
-    const context = tempDir("engine");
 
-    await writeFile(join(context, "Dockerfile"), "FROM scratch\n");
+    const context = { files: { Dockerfile: "FROM scratch\n" } };
 
     const backend = createBackend({
       home: "/nonexistent",
@@ -686,41 +684,10 @@ describe("engine images", () => {
     expect(engine.images.get("pinata:dev")?.Id).toBe(built.id);
   });
 
-  it("archives the build context without extended attributes", async () => {
-    const engine = await startEngine();
-    const context = tempDir("engine");
-    const processRunner = createProcessRunner();
-    const tarCalls: string[][] = [];
-
-    await writeFile(join(context, "Dockerfile"), "FROM scratch\n");
-
-    const backend = createBackend({
-      home: "/nonexistent",
-      stateDir: "/nonexistent",
-      socketPath: engine.socketPath,
-      runner: {
-        ...processRunner,
-        run: (file, args, options) => {
-          if (file === "tar") {
-            tarCalls.push(args);
-          }
-
-          return processRunner.run(file, args, options);
-        },
-      },
-    });
-
-    await backend.buildImage(context, "pinata:plain");
-
-    expect(tarCalls).toHaveLength(1);
-    expect(tarCalls[0]).toContain("--no-xattrs");
-  });
-
   const failingBuild = async (output: string[], error: string) => {
     const engine = await startEngine({ failBuild: { output, error } });
-    const context = tempDir("engine");
 
-    await writeFile(join(context, "Dockerfile"), "FROM scratch\n");
+    const context = { files: { Dockerfile: "FROM scratch\n" } };
 
     return createBackend({
       home: "/nonexistent",
@@ -803,9 +770,8 @@ describe("engine images", () => {
 
   it("sends build args to the build and none when there are none", async () => {
     const engine = await startEngine();
-    const context = tempDir("engine");
 
-    await writeFile(join(context, "Dockerfile"), "FROM scratch\n");
+    const context = { files: { Dockerfile: "FROM scratch\n" } };
 
     const backend = createBackend({
       home: "/nonexistent",
@@ -829,9 +795,8 @@ describe("engine images", () => {
 
   it("gives every build the network, labels it managed and adds the labels it is given", async () => {
     const engine = await startEngine();
-    const context = tempDir("engine");
 
-    await writeFile(join(context, "Dockerfile"), "FROM scratch\n");
+    const context = { files: { Dockerfile: "FROM scratch\n" } };
 
     const backend = createBackend({
       home: "/nonexistent",
@@ -854,7 +819,6 @@ describe("engine images", () => {
 
   it("labels builds as managed, lists images with their tags and use, and removes only unused ones", async () => {
     const engine = await startEngine();
-    const context = tempDir("engine");
     const backend = createBackend({
       home: "/nonexistent",
       stateDir: "/nonexistent",
@@ -862,13 +826,13 @@ describe("engine images", () => {
       runner: createProcessRunner(),
     });
 
-    await writeFile(join(context, "Dockerfile"), "FROM scratch\n");
+    const context = { files: { Dockerfile: "FROM scratch\n" } };
 
     const used = await backend.buildImage(context, "pinata-sandbox:used");
 
-    await writeFile(join(context, "Dockerfile"), "FROM scratch\nUSER pi\n");
+    const userContext = { files: { Dockerfile: "FROM scratch\nUSER pi\n" } };
 
-    const idle = await backend.buildImage(context, "pinata-sandbox:idle");
+    const idle = await backend.buildImage(userContext, "pinata-sandbox:idle");
 
     await backend.createContainer({ ...baseSpec, image: used.id });
 
@@ -898,7 +862,6 @@ describe("engine images", () => {
 
   it("refuses to remove an image with two tags by id and removes it tag by tag", async () => {
     const engine = await startEngine();
-    const context = tempDir("engine");
     const backend = createBackend({
       home: "/nonexistent",
       stateDir: "/nonexistent",
@@ -906,7 +869,7 @@ describe("engine images", () => {
       runner: createProcessRunner(),
     });
 
-    await writeFile(join(context, "Dockerfile"), "FROM scratch\n");
+    const context = { files: { Dockerfile: "FROM scratch\n" } };
 
     const first = await backend.buildImage(context, "pinata-sandbox:first");
     const second = await backend.buildImage(context, "pinata-sandbox:second");

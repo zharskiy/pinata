@@ -1,16 +1,5 @@
 import type { SandboxConfig } from "./types.ts";
 
-const TERMINAL_VARIABLES = [
-  "TERM",
-  "COLORTERM",
-  "TERM_PROGRAM",
-  "TERM_PROGRAM_VERSION",
-  "LC_TERMINAL",
-  "LC_TERMINAL_VERSION",
-  "COLORFGBG",
-  "TMUX",
-];
-
 export const DEFAULT_PIDS = 4096;
 
 export const DEFAULT_SERVICE_USER = "1000:1000";
@@ -19,11 +8,11 @@ export const DEFAULT_READY_SECONDS = 60;
 
 export const defaultConfig = (): SandboxConfig => ({
   image: {},
-  credentials: { rules: [], derive: { enabled: true } },
+  credentials: { rules: [], derive: {} },
   egress: { allow: [], deny: [], privateHosts: [], hostMcp: [] },
   tls: { extraCa: [] },
   mounts: { volumes: [], binds: [] },
-  env: { allow: TERMINAL_VARIABLES, set: {} },
+  env: { allow: [], set: {} },
   resources: { pids: DEFAULT_PIDS },
   vm: { releaseFileCache: true },
   sessions: { host: true },

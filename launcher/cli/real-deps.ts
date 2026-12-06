@@ -14,7 +14,7 @@ import { createProcessRunner, hostAgentDir, launcherEntry, PI_AGENT_DIR_VARIABLE
 import { createBackend } from "./core/backend.ts";
 import { type CliDeps, pathsOf } from "./core/deps.ts";
 import { hostTerminal } from "./core/terminal.ts";
-import { openDevTty } from "./prompt/terminal.ts";
+import { openDevTty } from "./prompt/index.ts";
 
 const STATE_DIR_VARIABLE = "PINATA_STATE_DIR";
 

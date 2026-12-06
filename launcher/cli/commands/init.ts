@@ -11,10 +11,15 @@ import { vmSessions } from "../core/busy.ts";
 import { type CliDeps, pathsOf, writeNotices } from "../core/deps.ts";
 import { type Steps, stepsOf } from "../core/steps.ts";
 import { assertVmFitsHost, forgetVm, prepareVmDirs, vmSharesFor } from "../core/vm.ts";
-import { createPlainPrompts } from "../prompt/plain.ts";
-import { createRichPrompts } from "../prompt/rich.ts";
-import { findTerminal, isSet, realTimers, withTerminal } from "../prompt/terminal.ts";
-import type { Timers, Ui } from "../prompt/types.ts";
+import {
+  findTerminal,
+  isSet,
+  promptsFor,
+  realTimers,
+  type Timers,
+  type Ui,
+  withTerminal,
+} from "../prompt/index.ts";
 import { applyPlan, stepsFrontEnd } from "../setup/apply.ts";
 import { detectHost } from "../setup/detect.ts";
 import { readConfigText, readDocument, writeDocument } from "../setup/document.ts";
@@ -222,7 +227,7 @@ const closingFrontEnd = (steps: Steps, facts: HostFacts, timers: Timers): ApplyF
 };
 
 const ioOf = (ui: Ui): SetupIo => ({
-  prompts: ui.mode === "rich" ? createRichPrompts(ui) : createPlainPrompts(ui),
+  prompts: promptsFor(ui),
   plain: ui.mode === "plain",
   now: ui.timers.now,
 });
@@ -236,9 +241,15 @@ const signalExit = () => {
   return { exited, onSignal: (signal: NodeJS.Signals) => state.resolve?.(signalExitCode(signal)) };
 };
 
+export const inTerminal = <T>(deps: CliDeps, ui: Ui, run: () => Promise<T>) => {
+  const signal = signalExit();
+  const guards = { signals: deps.signals ?? process, exits: process, onSignal: signal.onSignal };
+
+  return withTerminal(ui, guards, () => Promise.race([run(), signal.exited]));
+};
+
 const ask = (deps: CliDeps, ui: Ui) => {
   const context = contextOf(deps);
-  const signal = signalExit();
 
   const setup = async () => {
     const read = await readConfig(context.configFile);
@@ -255,10 +266,17 @@ const ask = (deps: CliDeps, ui: Ui) => {
     return runSetup(ioOf(ui), input, effectsFor(deps, context));
   };
 
-  const guards = { signals: deps.signals ?? process, exits: process, onSignal: signal.onSignal };
-
-  return withTerminal(ui, guards, () => Promise.race([setup(), signal.exited]));
+  return inTerminal(deps, ui, setup);
 };
+
+export const terminalOf = (deps: CliDeps) =>
+  findTerminal({
+    stdin: deps.terminal.stdin,
+    stderr: deps.terminal.stderr,
+    env: deps.env,
+    plain: isSet(deps.env.PINATA_PLAIN),
+    openTty: deps.openTty,
+  });
 
 export const initCommand = async (deps: CliDeps, args: string[]) => {
   if (args.includes(YES_FLAG)) {
@@ -271,12 +289,7 @@ export const initCommand = async (deps: CliDeps, args: string[]) => {
     throw new LauncherError("pinata init asks questions, and CI is set", SETUP_HINT);
   }
 
-  const ui = findTerminal({
-    stdin: deps.terminal.stdin,
-    stderr: deps.terminal.stderr,
-    env: deps.env,
-    openTty: deps.openTty,
-  });
+  const ui = terminalOf(deps);
 
   if (ui === undefined) {
     throw new LauncherError("pinata init asks questions and needs a terminal", SETUP_HINT);

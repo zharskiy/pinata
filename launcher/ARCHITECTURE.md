@@ -10,7 +10,7 @@ Users read [README.md](README.md); keys are in [CONFIGURATION.md](CONFIGURATION.
 2. `cli/core/context.ts` finds the folder, loads the one user config and checks `workspaceRoot` and the git dirs before any VM work.
 3. The launch registers under the folder's preparation lock, so stop, restart and uninstall count it while it prepares.
 4. `cli/core/vm.ts` builds the share list and reconciles the VM's shares and size in at most one restart.
-5. `cli/core/derive.ts` turns the host pi files and tool configs into placeholder copies and credential rules, and collects the CAs.
+5. `cli/core/derive.ts` turns the host pi files into placeholder copies and credential rules, reads the git identity, and collects the CAs.
 6. The proxy and the image are ensured in parallel with the render dir; the install's network, relay and services follow under the ground lock.
 7. The container is created under the agent lock, volumes are handed to `pi`, seeded, and `setup` runs.
 8. The agent files sync: write-back to the host first, then host settings into the volume, then missing extensions install.
@@ -41,18 +41,18 @@ shared
 | `vm/` | anything Colima or Lima | the VM's start, shares, size, trust store and file cache, the profile, every Colima command and sentence | the engine API; it may name the engine's socket and services inside the VM |
 | `engine/` | a Docker Engine API call over a socket it is handed | the engine client, its calls for containers, exec, images, networks and volumes, the relay, labels, the install id and the network, relay and services-alias names | Colima |
 | `workspace/` | which host paths enter the sandbox | launch folder discovery, `workspaceRoot`, the sandbox-writable roots, the mount guard of host paths | the engine API, though it guards the user's `DOCKER_HOST` socket as a host path; of `vm/` it uses only the share rules |
-| `hostpi/` | how host pi files and host tools become placeholders and rules | finding the managed or npm host pi, the derivers | `vm/`, the engine |
+| `hostpi/` | how host pi files become placeholders and rules | finding the managed or npm host pi, the derivers, the git identity | `vm/`, the engine |
 | `image/` | the sandbox image | the Dockerfile and its context, build, image trust and prune | `vm/` |
 | `container/` | one agent container and the pi run in it | spec, creating and seeding the volumes, services, clipboard bridges, the pi exec | `vm/` |
 | `provision/` | that the render dir and the agent volume match the host | render, the files inside the agent volume, write-back, package pinning and install | `vm/` |
 | `proxy/` | the egress proxy daemon | policy, TLS interception, secret sources, host MCP routes and sign-in, idle stop | `vm/`, the engine |
-| `cli/prompt/` | a terminal widget or text form | prompts, line editing, terminal style | the rest of `cli/` |
+| `cli/prompt/` | a terminal widget or text form; reached only through `index.ts` | prompts, line editing, terminal style | the rest of `cli/`, blocks but `shared/`, `PINATA_*` variables |
 | `cli/core/` | a launch step, or an operation two commands share | the launch pipeline, locks with their waiting lines, the sweep, the ground teardown, the composer `backend.ts` | any command, `setup/`, `pinata/` |
 | `cli/` surface | a command a user types: entry files and host jobs, `commands/` (sandbox commands), `setup/` (`pinata init`), `pinata/` (install, update, uninstall) | parsing and output of each command | - |
 
 | Rule | Checked by |
 | --- | --- |
-| Each block and each `cli/` node imports exactly the edges `LAUNCHER_GRAPH` and `CLI_GRAPH` list, and each block edge points to a lower row of `LAUNCHER_ROWS` | `test/architecture.test.ts`; lint, by `biome.json` overrides the test holds equal to both graphs (`bin/` aside) |
+| Each block and each `cli/` node imports exactly the edges `LAUNCHER_GRAPH` and `CLI_GRAPH` list, and each block edge points to a lower row of `LAUNCHER_ROWS` | `test/architecture.test.ts` |
 | Shipped code imports only by a plain string literal, outside `hostpi/*.mjs` | `test/architecture.test.ts` |
 | Only `vm/` holds Colima knowledge, apart from `.colima` among the protected home folders; the rest prints what `vm/` exports | `test/architecture.test.ts`; lint in TS and JS, by `test/lint/launcher-vm.grit` |
 | Only `engine/` holds Docker Engine API names | `test/architecture.test.ts`; lint in TS and JS, by `test/lint/launcher-engine.grit` |
@@ -71,7 +71,6 @@ shared
 | `cli/pinata/shim.ts` | `~/.local/bin/pi`, the script, and the pi link it may replace and restore |
 | `cli/core/open-files.ts` | `kern.maxfiles`, which the VM's virtiofs share uses up, and its boot job |
 | `vm/vm-decision.ts` | the one VM decision shared by a launch and `pinata init` |
-| `engine/install.ts` | the install id and the install's network, relay and services names |
 | `workspace/sandbox-reach.ts` | `sandboxWriteRoots` and `hostLinkGuard` |
 | `hostpi/provider-hosts.mjs` | runs against the host pi's own packages; nothing imports it |
 | `proxy/sign-in.ts` | the proxy's host MCP sign-in, and `signalGroup`, which the update check uses too |
@@ -82,7 +81,7 @@ shared
 - No real secret enters the container: derivers and renderers take placeholders only (`pinata-` plus a salted hash, JWT-shaped for a JWT so claims still read), the proxy never substitutes in a query or body and scrubs secrets from response headers; `tests/support/expect-no-leak.ts` checks specs, argv, env, stdin and render files.
 - The container's only way out is the install's proxy through the relay, on an internal network with an isolated gateway; the SNI check and the private-range deny are always on.
 - `workspaceRoot` is never the home or above it, holds no protected path, and holds the git dir and common dir of every launch folder. It is mounted read-write whole, since a file bind is bypassed by letter case.
-- Host executables and inputs (host pi, glab, git, the `update.check` argv, `mcp.json`, MCP import sources) must lie outside the sandbox-writable roots by path and by real path. A local `pi install` source inside them only gets a warning.
+- Host executables and inputs (host pi, git, the `update.check` argv, `mcp.json`, MCP import sources) must lie outside the sandbox-writable roots by path and by real path. A local `pi install` source inside them only gets a warning.
 - Intercepted host jobs that load settings run in an empty `<state>/mcp-login-<random>/` folder, so a project's `.pi/settings.json` (`npmCommand`) never runs on the host. `pi list`, `mcp list`, `config -l` and `install -l` stay in the sandbox for the same reason.
 - Liveness is pid, boot time and process start time, never a timer, so a sleeping Mac or a stopped pinata keeps its sandbox. The start time is `ps -o lstart=` on macOS, to the second, so a pid reused within the same second of the same boot counts as live.
 - Locks nest in one order: preparation, ground, registry, or preparation, agent, sync or render. The VM lock and the seed locks are leaves, and the ground teardown only tries the build lock; the registry lock holds nothing else except in the uninstall and restart, which take ground, registry, then VM around `colima delete` so no launch registers meanwhile.
@@ -137,7 +136,6 @@ The Dockerfile is ordered for the engine's layer cache, from what changes least 
 - Pinata's CA comes after the pi install, because a new install draws a new CA and pi need not be downloaded again for it.
 - `trust-jdk.sh` is copied before the user's `image.dockerfile` lines, so they can call it.
 - A parent proxy with credentials is never passed to the build, since build arguments would bake them into the image; a build still succeeds while the steps it reaches are cached, since those need no network. A loopback parent proxy host is rewritten to `host.lima.internal`.
-- The build context is archived with `--no-xattrs`: macOS can tag new files with `com.apple.provenance`, bsdtar archives attributes by default, and the engine rejects them when unpacking.
 - `image.json` is written only after a build or reuse succeeds, so a failed build keeps the last image current.
 
 ### Agent files sync
@@ -191,14 +189,14 @@ With `sessions.host` on, the container binds the repository's host session folde
 ## Lifecycle and sweep
 
 - Any failure after registration ends a launch like a normal exit.
-- The last live launch of a repository removes that repository's agent containers and sweeps its host session folder under the preparation lock. When another launch holds that lock, the end waits unless another launch of the repository is registered, which then owns the cleanup.
+- The last live launch of a repository removes that repository's agent containers and sweeps its host session folder under the preparation lock, re-counting inside it. When another launch holds that lock, the end waits unless another launch of the repository is registered, which then owns the cleanup.
 - The install's network, relay, proxy, token and services stay after a launch; the ground teardown removes them only when no launch of the state dir is live, counted under the ground lock, then collects images. It runs even when the sweep of the repositories failed, so it is the only proxy stop `pinata stop` needs.
 - The Colima VM deliberately keeps running after the last session ends: a cold start is slow, so the next launch should not pay for it. Only `pinata stop`, `restart`, `uninstall` or a reboot stop it.
 - The proxy checks the registry every 30 s and exits after two empty checks; only that exit starts `cli/janitor.ts`, once, detached, for at most 3 minutes. If the engine answers, it removes dead launches and the idle ground as the sweep does, without the daily collection, a VM or a proxy start. So a killed launcher's leftovers go within a minute only when the proxy ran and no other launch is live.
 - The janitor does nothing while the state dir is gone, a launch record is unreadable or a pid in a record or lock still runs, whatever its marks say, since a time-zone change or clock step makes a live mark read dead; the next pinata command cleans up.
 - `sweepOrphans` runs at every launch start and end and at `pinata stop`. It removes containers of dead launches and their markers, drops a dead launch's record and markers once the engine shows none of its containers, forgets a repository whose folder is gone, and keeps a missing root while its recorded mount point is unmounted.
 - Once a day (`gc.json`, written only when the engine answered) the sweep removes unused images and a killed pinata's leftovers in `<state>`, then runs prune's session sweep (`common/session-prune/`) over every folder of `<agent dir>/sessions/` with the `days` of `pi-prune.json`. It holds the folders of live launches and running agent containers of every install, and counts every sandbox marker as live.
-- Image prune removes, from images that are unused, over an hour old, not current and of this install or of no install, only pinata's tags, and an untagged one by id. An image with another tag (one the user built `FROM` a pinata image inherits its labels) keeps that tag and stays, and another install's images are never touched.
+- Image prune removes, from images that are unused, over an hour old, not current and of this install or of no install, only pinata's tags (`pinata-sandbox:`, and older versions' `pinata-base:local` and `pinata-layer:*`), and an untagged one by id. An image with another tag (one the user built `FROM` a pinata image inherits its labels) keeps that tag and stays, and another install's images are never touched.
 - `pinata stop`, `restart` and `uninstall` refuse while `vmSessions` counts a session.
 - `pinata restart` validates and plans the new VM before deleting anything, and keeps settings, grants, the CA, the salt and repository records. When creating the VM fails after the delete, the user must run `pinata restart` again, since a launch never creates a missing VM.
 - On a launch `colima` runs in its own process group, so a first Ctrl-C lets the VM step finish; the second sends that group SIGTERM. Other commands keep colima in pinata's group.
@@ -222,9 +220,8 @@ With `sessions.host` on, the container binds the repository's host session folde
 | `<state>/salt`, `grants.json`, `grants.json.lock`, `image.json`, `gc.json`, `mcp-login.json` | as named; `image.json` removed by restart |
 | `<state>/provider-hosts/<pi version>.json` | first launch under that pi version; others go after 4 weeks |
 | `<state>/ca/` (`ca-cert.pem`, `ca-key.pem`, `ca.lock`, `extra.pem`, temporary `new-*`, `work-*`, swept after an hour) | first launch |
-| `<state>/locks/*.lock` (launches, ground, vm, build, render, agent, sync, `prepare-<h>`, `seed-<hash>`, `mcp-login-*`) and `<lock>.takeover` | while held |
+| `<state>/locks/*.lock` (launches, ground, vm, build, render, agent, sync, `prepare-<h>`, `seed-<hash>`, `mcp-login-*`) and `<lock>.takeover`, one more `.takeover` per dead guard | while held |
 | `<state>/mcp-login-<random>/` | empty cwd of a host job; removed after use, else by the sweep after a day |
-| `<state>/build/build-<random>/` and its `.tar` | each image build; removed after, leftovers by the sweep and restart |
 | `<state>/replaced-pi-link` | install, when it replaces pi's managed link; read by uninstall |
 | `<agent dir>/sessions/` (0700) | a launch or `pinata init`, when missing |
 | `<agent dir>/sessions/<slug>/` | host sessions: creation, a share probe (swept after an hour), the sweep's `.rejected-<random>` renames and its deletion of links and special files, removal of a launch's `.pi-prune/sandbox/` markers |

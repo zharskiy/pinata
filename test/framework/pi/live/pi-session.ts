@@ -13,8 +13,9 @@ import {
   SessionManager,
   SettingsManager,
 } from "@earendil-works/pi-coding-agent";
-import type { AnyToolSpec } from "../../../../platform/pi-adapter/index.ts";
+import type { AnyToolSpec, CustomMessage } from "../../../../platform/pi-adapter/index.ts";
 import { replaceMainPrompt } from "../../../../platform/pi-adapter/prompt/main-prompt.ts";
+import { piCustom } from "../../../../platform/pi-adapter/runtime/message-text.ts";
 import { toPiTool } from "../../../../platform/pi-adapter/tools/tool-bridge.ts";
 import { waitUntil } from "../../waiting.ts";
 import { LIVE_TIMEOUT_MS, liveModel } from "./live-model.ts";
@@ -125,5 +126,12 @@ export const openPiSession = async (options: PiSessionOptions) => {
     await waitUntil(() => counter.settled >= target, LIVE_TIMEOUT_MS, "the main-like turn to settle");
   };
 
-  return { cwd, session, ask, settledRuns: () => counter.settled, close: () => session.dispose() };
+  const wake = async (message: CustomMessage) => {
+    const target = counter.settled + 1;
+
+    await session.sendCustomMessage(piCustom(message, false), { triggerTurn: true });
+    await waitUntil(() => counter.settled >= target, LIVE_TIMEOUT_MS, "the hidden wake turn to settle");
+  };
+
+  return { cwd, session, ask, wake, settledRuns: () => counter.settled, close: () => session.dispose() };
 };

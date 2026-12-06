@@ -1,5 +1,3 @@
-import { readdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { Writable } from "node:stream";
 import { createBackend } from "../../../cli/index.ts";
 import { createProcessRunner } from "../../../shared/index.ts";
@@ -8,7 +6,7 @@ import type { LiveSandbox } from "./sandbox.ts";
 
 export type Secrets = Record<string, string>;
 
-export interface Finding {
+interface Finding {
   where: string;
   secret: string;
 }
@@ -16,8 +14,6 @@ export interface Finding {
 const FILESYSTEM = "tar -cf - --exclude=./proc --exclude=./sys --exclude=./dev -C / . 2>/dev/null; true";
 
 const ENVIRONMENT = "env; printf '\\n'; cat /proc/[0-9]*/environ 2>/dev/null | tr '\\000' '\\n'; true";
-
-const BUILD_CONTEXT = /^build-/;
 
 const scanner = (secrets: Secrets) => {
   const longest = Math.max(...Object.values(secrets).map((value) => value.length));
@@ -64,32 +60,6 @@ const scanContainer = async (containerId: string, script: string, secrets: Secre
   return { found: [...out.found(), ...err.found()], bytes: out.bytes() };
 };
 
-const filesUnder = async (dir: string): Promise<string[]> => {
-  const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
-  const nested = await Promise.all(
-    entries.map((entry) =>
-      entry.isDirectory() ? filesUnder(join(dir, entry.name)) : Promise.resolve([join(dir, entry.name)]),
-    ),
-  );
-
-  return nested.flat();
-};
-
-const buildContextFindings = async (stateDir: string, secrets: Secrets): Promise<Finding[]> => {
-  const entries = await readdir(stateDir).catch(() => [] as string[]);
-  const contexts = entries.filter((entry) => BUILD_CONTEXT.test(entry)).map((entry) => join(stateDir, entry));
-  const files = (await Promise.all(contexts.map(filesUnder))).flat();
-  const texts = await Promise.all(
-    files.map(async (file) => ({ file, text: await readFile(file, "latin1") })),
-  );
-
-  return texts.flatMap(({ file, text }) =>
-    Object.entries(secrets)
-      .filter(([, value]) => text.includes(value))
-      .map(([secret]) => ({ where: file, secret })),
-  );
-};
-
 export const sweepSandbox = async (
   sandbox: LiveSandbox,
   secrets: Secrets,
@@ -105,7 +75,6 @@ export const sweepSandbox = async (
   const findings: Finding[] = [
     ...filesystem.found.map((secret) => ({ where: "container filesystem", secret })),
     ...environment.found.map((secret) => ({ where: "container env", secret })),
-    ...(await buildContextFindings(sandbox.stateDir, secrets)),
   ];
 
   console.log(`secret sweep: ${filesystem.bytes} bytes of filesystem scanned, ${findings.length} findings`);

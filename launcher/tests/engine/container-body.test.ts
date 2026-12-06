@@ -19,7 +19,7 @@ const AGENT: ContainerSpec = {
     { path: "/run", mode: "755" },
   ],
   init: true,
-  resources: { cpus: 1.5, memoryGiB: 2, pids: 4096, openFiles: 1024, shmMiB: 64 },
+  resources: { memoryGiB: 2, pids: 4096, openFiles: 1024, shmMiB: 64 },
   capabilities: ["CHOWN"],
   autoRemove: true,
 };
@@ -32,7 +32,7 @@ const AGENT_BODY =
   '"NetworkMode":"pinata-net-abc","ReadonlyRootfs":true,"Tmpfs":{"/tmp":"mode=1777,exec","/run":"mode=755"},' +
   '"Init":true,"AutoRemove":true,"CapDrop":["ALL"],"CapAdd":["CHOWN"],"SecurityOpt":["no-new-privileges"],' +
   '"PidsLimit":4096,"Ulimits":[{"Name":"nofile","Soft":1024,"Hard":1024}],' +
-  '"NanoCpus":1500000000,"Memory":2147483648,"ShmSize":67108864}}';
+  '"Memory":2147483648,"ShmSize":67108864}}';
 
 describe("container body", () => {
   it("sends the agent's body byte for byte as before the optional fields existed", () => {

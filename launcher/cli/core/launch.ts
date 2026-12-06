@@ -109,11 +109,8 @@ type Progress = (line: string) => void;
 interface SandboxOptions {
   report?: StageReport;
   progress?: Progress;
-  signIn?: boolean;
-  share?: boolean;
+  mode: "launch" | "probe";
   denials?: (records: DenialRecord[]) => void;
-  writeBack?: boolean;
-  probe?: boolean;
   piArgs?: string[];
 }
 
@@ -129,7 +126,6 @@ interface SandboxInput {
   staged: Staged;
   progress: Progress;
   output: ProgressOutput;
-  writeBack: boolean;
   allowlist: WriteBackTable;
   binds: HostBind[];
   volumeSources: VolumeSource[];
@@ -262,7 +258,7 @@ const syncAgentFiles = (input: PreparedInput, containerId: string) =>
   syncVolume(input.deps, input.context, input.backend, {
     containerId,
     hostAgentDir: input.prepared.host.hostAgentDir,
-    writeBack: input.writeBack,
+    writeBack: !input.probe,
     allowlist: input.allowlist,
     seenChangelog: seenChangelogOf(input.context, input.prepared.host.pi),
     refreshPackages: true,
@@ -306,10 +302,10 @@ const prepareAgentFolder = (input: PreparedInput, container: PreparedContainer) 
   });
 
 const statusInput = (config: SandboxConfig): SandboxStatusInput => {
-  const { cpus, memoryGiB, pids, openFiles, shmMiB } = config.resources;
+  const { pids, openFiles, shmMiB } = config.resources;
 
   return {
-    resources: { cpus, memoryGiB, pids, openFiles, shmMiB },
+    resources: { pids, openFiles, shmMiB },
     volumes: configVolumes(config).map((volume) => volume.target),
     binds: config.mounts.binds.map((entry) => guestPathOf(entry.target)),
     setup: config.setup,
@@ -379,7 +375,6 @@ const prepareContainer = async (
   },
 ): Promise<PreparedContainer> => {
   const { deps, context, backend, launch, sessions, cancelled } = input;
-  const { host } = input.prepared;
   const { image, route } = parts;
   const { render } = parts.files;
 
@@ -398,7 +393,6 @@ const prepareContainer = async (
     servicePorts: servicePortsOf(input),
     renderDir: render.renderDir,
     hostSessions: sessions,
-    toolEnv: host.derived.tools.env,
     binds: guestBindsOf(input.binds),
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   });
@@ -584,7 +578,7 @@ const graceAfter = async (signal: AbortSignal) => {
 
 const exitCodeOf = (signal: AbortSignal) => signalExitCode(signal.reason as NodeJS.Signals);
 
-const prepareVm = async (input: SandboxInput, share: boolean) => {
+const prepareVm = async (input: SandboxInput) => {
   const { deps, context, backend, sessions, launch, staged, progress } = input;
 
   const size = vmTargetOf(context.effective.config.vm);
@@ -595,7 +589,7 @@ const prepareVm = async (input: SandboxInput, share: boolean) => {
 
   const planShares = () => prepareVmShares(deps, context.effective.config.workspaceRoot, input.binds);
 
-  if (!share) {
+  if (input.probe) {
     await staged("vm", async () => startVm(backend, sessions, progress, { plan: await planShares(), size }));
 
     return;
@@ -610,15 +604,11 @@ const prepareVm = async (input: SandboxInput, share: boolean) => {
   );
 };
 
-const prepareAll = async (
-  input: SandboxInput,
-  parts: { deriving: Promise<PreparedHost>; signIn: boolean; share: boolean },
-) => {
+const prepareAll = async (input: SandboxInput, deriving: Promise<PreparedHost>) => {
   const { deps, context, backend, sessions, cancelled, staged } = input;
-  const { deriving, signIn } = parts;
 
   try {
-    await prepareVm(input, parts.share);
+    await prepareVm(input);
   } catch (error) {
     await deriving.catch(() => undefined);
 
@@ -628,7 +618,7 @@ const prepareAll = async (
   cancelled.throwIfAborted();
 
   const prepared = await staged("host", () =>
-    prepareHost(deps, context, backend, { deriving, sessions, signIn }),
+    prepareHost(deps, context, backend, { deriving, sessions, signIn: !input.probe }),
   );
 
   await trustVm(deps, context, backend, {
@@ -657,14 +647,12 @@ export const withSandbox = async (
   {
     report = () => undefined,
     progress: given,
-    signIn = true,
-    share = true,
+    mode,
     denials = reportDenials(deps),
-    writeBack = false,
-    probe = false,
     piArgs = [],
-  }: SandboxOptions = {},
+  }: SandboxOptions,
 ) => {
+  const probe = mode === "probe";
   const files = await readHostPiFiles(hostAgentDirOf(deps));
   const sessions = hostSessionsOf(deps, context, files.settings);
   const guard = bindGuardOf(deps, context, sessions);
@@ -737,7 +725,6 @@ export const withSandbox = async (
         staged,
         progress,
         output,
-        writeBack,
         allowlist,
         binds,
         volumeSources,
@@ -745,7 +732,7 @@ export const withSandbox = async (
         forwarded,
         piArgs,
       },
-      { deriving, signIn, share },
+      deriving,
     );
     const outcome = await Promise.race([
       preparation.then(
@@ -769,7 +756,7 @@ export const withSandbox = async (
     ended.sync = {
       containerId: prepared.containerId,
       hostAgentDir: host.hostAgentDir,
-      writeBack,
+      writeBack: !probe,
       allowlist,
       seenChangelog: seenChangelogOf(context, host.pi),
     };
@@ -889,7 +876,7 @@ export const launch = async (args: string[], deps: CliDeps) => {
 
         return startPi(deps, context, sandbox, piArgs, check, shown);
       },
-      { writeBack: true, piArgs },
+      { mode: "launch", piArgs },
     );
   } finally {
     await endCheck(deps, check, shown);

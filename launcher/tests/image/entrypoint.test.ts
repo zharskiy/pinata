@@ -574,32 +574,25 @@ describe("image entrypoint", () => {
     await expect(lstat(join(paths.home, ".pi"))).rejects.toThrow();
   });
 
-  it("puts the npm and pip files in place and writable copies of the gitconfig and the glab config", async () => {
+  it("puts a writable copy of the gitconfig in place and no other tool file", async () => {
     const paths = await sandboxRoot();
     const tools = join(paths.render, "tools");
-    const names = ["npmrc", "pip.conf", "glab-config.yml", "gitconfig"];
+    const gitconfig = join(paths.home, ".gitconfig");
 
     await mkdir(tools);
 
-    await Promise.all(names.map((name) => writeFile(join(tools, name), `${name}\n`)));
+    await writeFile(join(tools, "gitconfig"), "gitconfig\n");
 
-    await mkdir(join(paths.home, ".config", "glab-cli"), { recursive: true });
+    await mkdir(paths.home, { recursive: true });
 
-    await writeFile(join(paths.home, ".gitconfig"), "planted\n");
+    await writeFile(gitconfig, "planted\n");
 
     await runEntrypoint(paths);
 
-    expect(await readlink(join(paths.home, ".npmrc"))).toBe(join(tools, "npmrc"));
-    expect(await readlink(join(paths.home, ".config", "pip", "pip.conf"))).toBe(join(tools, "pip.conf"));
-
-    const glab = join(paths.home, ".config", "glab-cli", "config.yml");
-    const gitconfig = join(paths.home, ".gitconfig");
-
-    expect((await lstat(glab)).isSymbolicLink()).toBe(false);
-    expect((await lstat(glab)).mode & 0o777).toBe(0o600);
-    expect(await readFile(glab, "utf8")).toBe("glab-config.yml\n");
     expect((await lstat(gitconfig)).isFile()).toBe(true);
     expect(await readFile(gitconfig, "utf8")).toBe("gitconfig\n");
+    await expect(lstat(join(paths.home, ".npmrc"))).rejects.toThrow();
+    await expect(lstat(join(paths.home, ".config", "glab-cli"))).rejects.toThrow();
   });
 
   it("leaves the JDK, its cacerts and the proxy flags of JAVA_TOOL_OPTIONS alone, since the image trusts the CAs", async () => {

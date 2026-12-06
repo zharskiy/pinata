@@ -1,8 +1,8 @@
-import { readdir, stat } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { SandboxConfig } from "../../config/index.ts";
-import { type BuildOptions, installIdOf } from "../../engine/index.ts";
+import { installIdOf } from "../../engine/index.ts";
 import { buildSandboxImage, sandboxInputs } from "../../image/build.ts";
 import { LauncherError } from "../../shared/index.ts";
 import { createFakeBackend } from "../support/fake-backend.ts";
@@ -132,7 +132,7 @@ describe("sandboxInputs", () => {
           rules: [
             { id: "llm", host: "llm.example.com", placeholder: "pinata-llm", secret: { env: "LLM_KEY" } },
           ],
-          derive: { enabled: true },
+          derive: {},
         },
       }),
       piVersion: "1.5.0",
@@ -164,36 +164,12 @@ describe("buildSandboxImage", () => {
 
   it("gives the context the CA folders the Dockerfile copies, empty when there is no CA", async () => {
     const fake = createFakeBackend();
-    const caFolders: Array<Array<{ name: string; folder: boolean; entries: string[] }>> = [];
-    const backend = {
-      ...fake.backend,
-      buildImage: async (contextDir: string, tag: string, options?: BuildOptions) => {
-        const listed = await Promise.all(
-          ["extra-ca", "proxy-ca"].map(async (name) => {
-            const path = join(contextDir, name);
-            const folder = await stat(path).then(
-              (found) => found.isDirectory(),
-              () => false,
-            );
+    const inputs = await inputsWith();
 
-            return { name, folder, entries: folder ? await readdir(path) : [] };
-          }),
-        );
+    await buildSandboxImage({ backend: fake.backend, stateDir: tempDir("build-state") }, inputs);
 
-        caFolders.push(listed);
-
-        return fake.backend.buildImage(contextDir, tag, options);
-      },
-    };
-
-    await buildSandboxImage({ backend, stateDir: tempDir("build-state") }, await inputsWith());
-
-    expect(caFolders).toEqual([
-      [
-        { name: "extra-ca", folder: true, entries: [] },
-        { name: "proxy-ca", folder: true, entries: [] },
-      ],
-    ]);
+    expect(fake.builds[0]?.folders).toEqual(["extra-ca", "proxy-ca"]);
+    expect(Object.keys(inputs.files).filter((name) => name.includes("-ca/"))).toEqual([]);
   });
 
   it("hints that the host pi is not published when npm has no such pi version", async () => {
@@ -234,7 +210,7 @@ describe("buildSandboxImage", () => {
     expect(failure?.hint).toBe("own");
   });
 
-  it("removes the build context afterwards", async () => {
+  it("writes no build context under the state dir", async () => {
     const fake = createFakeBackend();
     const stateDir = tempDir("build-state");
 

@@ -1,7 +1,6 @@
-import { createReadStream } from "node:fs";
-import { rm } from "node:fs/promises";
+import { Readable } from "node:stream";
 import { errorMessage } from "../../helpers/index.ts";
-import { type CommandRunner, LauncherError } from "../shared/index.ts";
+import { LauncherError, type TarContents, tarOf } from "../shared/index.ts";
 import { type EngineClient, segment } from "./engine-client.ts";
 import { repositoryOf, tagOf } from "./image-reference.ts";
 import { LABELS } from "./labels.ts";
@@ -87,7 +86,7 @@ const pullFailure = (error: unknown) =>
 const missingImage = (reference: string, after: "pull" | "build") =>
   new LauncherError(`image ${reference} is missing after ${after}`);
 
-export const createImageOperations = (client: EngineClient, runner: CommandRunner) => {
+export const createImageOperations = (client: EngineClient) => {
   const inspect = (reference: string) => client.inspect<EngineImage>(`/images/${segment(reference)}/json`);
 
   const pull = (reference: string) =>
@@ -121,16 +120,6 @@ export const createImageOperations = (client: EngineClient, runner: CommandRunne
     return infoOf(pulled);
   };
 
-  const archiveContext = async (contextDir: string, tarPath: string) => {
-    const result = await runner.run("tar", ["-c", "--no-xattrs", "-f", tarPath, "-C", contextDir, "."], {
-      env: { COPYFILE_DISABLE: "1" },
-    });
-
-    if (result.code !== 0) {
-      throw new LauncherError(`tar: cannot archive ${contextDir}: ${result.stderr.trim()}`);
-    }
-  };
-
   const buildQuery = (tag: string, { args = {}, labels = {} }: BuildOptions) => ({
     t: tag,
     rm: true,
@@ -139,28 +128,21 @@ export const createImageOperations = (client: EngineClient, runner: CommandRunne
     ...(Object.keys(args).length === 0 ? {} : { buildargs: JSON.stringify(args) }),
   });
 
-  const buildImage = async (contextDir: string, tag: string, options: BuildOptions = {}) => {
-    const tarPath = `${contextDir}.tar`;
+  const buildImage = async (context: TarContents, tag: string, options: BuildOptions = {}) => {
     const output = buildOutput(options.progress ?? (() => undefined));
 
-    try {
-      await archiveContext(contextDir, tarPath);
-
-      await client
-        .progress(
-          {
-            method: "POST",
-            path: "/build",
-            query: buildQuery(tag, options),
-            stream: createReadStream(tarPath),
-            contentType: "application/x-tar",
-          },
-          output.take,
-        )
-        .catch((error: unknown) => Promise.reject(buildFailure(error, output.kept)));
-    } finally {
-      await rm(tarPath, { force: true });
-    }
+    await client
+      .progress(
+        {
+          method: "POST",
+          path: "/build",
+          query: buildQuery(tag, options),
+          stream: Readable.from([tarOf(context)]),
+          contentType: "application/x-tar",
+        },
+        output.take,
+      )
+      .catch((error: unknown) => Promise.reject(buildFailure(error, output.kept)));
 
     const built = await inspect(tag);
 

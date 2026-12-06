@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/zharskiy/pinata/launcher/schema/sandbox-config.schema.json",
   "title": "pinata config",
-  "description": "The pinata config file, owned by the user who runs pinata. A key it sets replaces the built-in default; env.allow adds to the default terminal variables.",
+  "description": "The pinata config file, owned by the user who runs pinata. A key it sets replaces the built-in default.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -103,17 +103,10 @@
                         "type": "string",
                         "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
                       },
-                      "urlPassword": {
-                        "const": true,
-                        "description": "The value is a URL; use the password in it."
-                      },
-                      "urlUsername": {
-                        "const": true,
-                        "description": "The value is a URL; use the user name in it, for a token sent as the user name."
+                      "url": {
+                        "enum": ["password", "username"],
+                        "description": "The value is a URL; use its password, or its user name for a token sent as the user name."
                       }
-                    },
-                    "not": {
-                      "required": ["urlPassword", "urlUsername"]
                     },
                     "required": ["env"],
                     "description": "An environment variable of pinata, read at launch and handed to the proxy in memory."
@@ -126,24 +119,9 @@
                         "type": "string",
                         "pattern": "^(/|~$|~/)"
                       },
-                      "pointer": {
-                        "type": "string",
-                        "pattern": "^(/([^~/]|~[01])*)+$"
-                      }
-                    },
-                    "required": ["file", "pointer"],
-                    "description": "A JSON pointer into a host file."
-                  },
-                  {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "properties": {
-                      "file": {
-                        "type": "string",
-                        "pattern": "^(/|~$|~/)"
-                      },
                       "format": {
-                        "enum": ["json", "npmrc", "ini", "maven-servers"]
+                        "enum": ["json", "npmrc", "ini", "maven-servers"],
+                        "default": "json"
                       },
                       "key": {
                         "type": "string",
@@ -151,19 +129,12 @@
                         "description": "json: a JSON pointer whose segments may be [field=value] to pick an array element; npmrc: the key, as //host/path/:_authToken; ini: section.name, with [n] for the nth word of the value; maven-servers: a server id, giving its password.",
                         "pattern": "\\S"
                       },
-                      "urlPassword": {
-                        "const": true,
-                        "description": "The value is a URL; use the password in it."
-                      },
-                      "urlUsername": {
-                        "const": true,
-                        "description": "The value is a URL; use the user name in it, for a token sent as the user name."
+                      "url": {
+                        "enum": ["password", "username"],
+                        "description": "The value is a URL; use its password, or its user name for a token sent as the user name."
                       }
                     },
-                    "not": {
-                      "required": ["urlPassword", "urlUsername"]
-                    },
-                    "required": ["file", "format", "key"],
+                    "required": ["file", "key"],
                     "description": "A value in a host tool config file: JSON, .npmrc (_auth and _password decoded), ini (pip.conf) or the servers of a Maven settings.xml.",
                     "allOf": [
                       {
@@ -184,6 +155,7 @@
                       },
                       {
                         "if": {
+                          "required": ["format"],
                           "properties": {
                             "format": {
                               "enum": ["npmrc", "maven-servers"]
@@ -200,6 +172,7 @@
                       },
                       {
                         "if": {
+                          "required": ["format"],
                           "properties": {
                             "format": {
                               "const": "ini"
@@ -297,9 +270,6 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "enabled": {
-              "type": "boolean"
-            },
             "hosts": {
               "type": "array",
               "items": {
@@ -325,7 +295,7 @@
               }
             }
           },
-          "description": "Rules and hosts derived from the host pi files."
+          "description": "Rules and hosts derived from the host pi files. hosts limits them to the matching hosts; [] derives none."
         }
       }
     },
@@ -628,7 +598,7 @@
           "memoryGiB": {
             "type": "number",
             "exclusiveMinimum": 0,
-            "description": "Memory limit of the service; it counts with resources.memoryGiB against vm.memoryGiB. Unset: no limit and not counted."
+            "description": "Memory limit of the service; the services together must fit in vm.memoryGiB. Unset: no limit and not counted."
           },
           "shmMiB": {
             "type": "integer",
@@ -698,8 +668,6 @@
                     "PI_TELEMETRY",
                     "PI_CLIPBOARD_OSC52",
                     "PI_SELF_UPDATE_COMMAND",
-                    "GITLAB_TOKEN",
-                    "GITLAB_HOST",
                     "GIT_TERMINAL_PROMPT",
                     "HOME",
                     "PATH",
@@ -714,7 +682,8 @@
               }
             ],
             "description": "Environment variable forwarded from the host; names that look like secrets (token, secret, key, password, passwd, passphrase, credential or jwt in any case), the proxy variables in any case and every variable listed here that pinata sets inside the container are refused."
-          }
+          },
+          "description": "Host variables forwarded into the sandbox besides TERM, COLORTERM, TERM_PROGRAM, TERM_PROGRAM_VERSION, LC_TERMINAL, LC_TERMINAL_VERSION, COLORFGBG and TMUX, which are always forwarded."
         },
         "set": {
           "type": "object",
@@ -753,8 +722,6 @@
                     "PI_TELEMETRY",
                     "PI_CLIPBOARD_OSC52",
                     "PI_SELF_UPDATE_COMMAND",
-                    "GITLAB_TOKEN",
-                    "GITLAB_HOST",
                     "GIT_TERMINAL_PROMPT",
                     "HOME",
                     "PATH",
@@ -779,17 +746,9 @@
     },
     "resources": {
       "type": "object",
-      "description": "Limits of each sandbox container inside the VM; vm sets the size of the VM itself. A limit above the matching vm value is a config error.",
+      "description": "Limits of each sandbox container inside the VM; vm sets the size of the VM itself, which bounds its CPU and memory.",
       "additionalProperties": false,
       "properties": {
-        "cpus": {
-          "type": "number",
-          "exclusiveMinimum": 0
-        },
-        "memoryGiB": {
-          "type": "number",
-          "exclusiveMinimum": 0
-        },
         "pids": {
           "type": "integer",
           "minimum": 256,

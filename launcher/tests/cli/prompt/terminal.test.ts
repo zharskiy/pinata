@@ -70,15 +70,15 @@ describe("finding the terminal", () => {
 });
 
 describe("modes, glyphs and colour", () => {
-  const uiWith = (env: NodeJS.ProcessEnv, columns = 80, tty = true) =>
-    uiOf({ input: fakeInput(tty), output: fakeOutput(columns, 24, tty) }, { env });
+  const uiWith = (env: NodeJS.ProcessEnv, columns = 80, tty = true, plain?: boolean) =>
+    uiOf({ input: fakeInput(tty), output: fakeOutput(columns, 24, tty) }, { env, plain });
 
   it("is rich on a capable terminal and plain on request, on a dumb or unset TERM, or below 40 columns", () => {
     expect(uiWith(ENV).mode).toBe("rich");
 
-    expect(uiWith({ ...ENV, PINATA_PLAIN: "1" }).mode).toBe("plain");
+    expect(uiWith(ENV, 80, true, true).mode).toBe("plain");
 
-    expect(uiWith({ ...ENV, PINATA_PLAIN: "" }).mode).toBe("rich");
+    expect(uiWith({ ...ENV, PINATA_PLAIN: "1" }).mode).toBe("rich");
 
     expect(uiWith({ ...ENV, TERM: "dumb" }).mode).toBe("plain");
 

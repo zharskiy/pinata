@@ -5,7 +5,7 @@ import { type Steps, stepsOf } from "../core/steps.ts";
 import { forgetVm } from "../core/vm.ts";
 import { refuseBusy } from "../pinata/host.ts";
 import { removeSandbox } from "../pinata/uninstall.ts";
-import type { Timers } from "../prompt/types.ts";
+import type { Timers } from "../prompt/index.ts";
 import { stepsFrontEnd } from "../setup/apply.ts";
 import type { ApplyEvent, HostFacts } from "../setup/types.ts";
 import { applyAll, type Planned, planAll } from "./init.ts";

@@ -12,17 +12,21 @@ import {
 } from "../../container/index.ts";
 import { execCapture, installIdOf, LABELS } from "../../engine/index.ts";
 import { ensureSandboxImage } from "../../image/index.ts";
-import { createProcessRunner, launcherRoot } from "../../shared/index.ts";
+import { createProcessRunner, GUEST_PATHS, launcherRoot, type TarContents } from "../../shared/index.ts";
 import { runBackendConformance } from "../engine/conformance.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
 import { listNetworks, removeNetwork } from "./harness/engine.ts";
-import { liveRoot } from "./harness/sandbox.ts";
+import { liveRoot, shareLiveRoot } from "./harness/sandbox.ts";
 
 const PULLABLE = "busybox:1.36";
 
 const RUNNABLE = "pinata-conformance:busybox";
 
 const RELAY = "pinata-relay-test:node";
+
+const READY = "pinata-live-ready:busybox";
+
+const READY_DOCKERFILE = `FROM ${PULLABLE}\nCMD ["sh", "-c", ": > ${GUEST_PATHS.ready} && exec sleep 3600"]\n`;
 
 const socketPath = [join(homedir(), ".colima", "pinata", "docker.sock")].find((path) => existsSync(path));
 
@@ -62,17 +66,11 @@ const removeIfMade = async (dir: string) => {
 const newLaunch = () => randomBytes(8).toString("hex");
 
 const buildFrom = async (
-  build: (contextDir: string, tag: string) => Promise<unknown>,
+  build: (context: TarContents, tag: string) => Promise<unknown>,
   tag: string,
   dockerfile: string,
 ) => {
-  const context = await mkdtemp(join(tmpdir(), "pinata-live-"));
-
-  await writeFile(join(context, "Dockerfile"), dockerfile);
-
-  await build(context, tag);
-
-  await rm(context, { recursive: true, force: true });
+  await build({ files: { Dockerfile: dockerfile } }, tag);
 };
 
 runBackendConformance(
@@ -130,7 +128,7 @@ hooks.describe("colima volume ownership", () => {
 
   const spec = (): LauncherContainerSpec => ({
     name: OWNERSHIP_VOLUME,
-    image: RUNNABLE,
+    image: READY,
     labels: launchLabels(state.launchId),
     mounts: [{ kind: "volume", source: OWNERSHIP_VOLUME, target: OWNERSHIP_TARGET, readOnly: false }],
     network: { kind: "none" },
@@ -142,7 +140,7 @@ hooks.describe("colima volume ownership", () => {
       { path: "/home/pi", mode: "1777" },
     ],
     init: true,
-    resources: { cpus: 1, memoryGiB: 0.25, pids: 4096 },
+    resources: { memoryGiB: 0.25, pids: 4096 },
     capabilities: ["CHOWN"],
     autoRemove: true,
     ownedPaths: ["/home/pi/.cache", OWNERSHIP_TARGET],
@@ -155,7 +153,7 @@ hooks.describe("colima volume ownership", () => {
 
       await backend.pullImage(PULLABLE);
 
-      await buildFrom(backend.buildImage, RUNNABLE, `FROM ${PULLABLE}\nCMD ["sleep", "3600"]\n`);
+      await buildFrom(backend.buildImage, READY, READY_DOCKERFILE);
 
       const ensured = await startLaunchContainer({
         backend,
@@ -188,7 +186,7 @@ hooks.describe("colima read-only binds on the share", () => {
 
   const spec = (work: string, git: string): LauncherContainerSpec => ({
     name: BINDS_CONTAINER,
-    image: RUNNABLE,
+    image: READY,
     labels: launchLabels(state.launchId),
     mounts: [
       { kind: "bind", source: work, target: work, readOnly: false },
@@ -200,7 +198,7 @@ hooks.describe("colima read-only binds on the share", () => {
     readOnlyRoot: true,
     tmpfs: [{ path: "/tmp", mode: "1777" }],
     init: true,
-    resources: { cpus: 1, memoryGiB: 0.25, pids: 4096 },
+    resources: { memoryGiB: 0.25, pids: 4096 },
     capabilities: ["CHOWN"],
     autoRemove: true,
     ownedPaths: [],
@@ -212,7 +210,7 @@ hooks.describe("colima read-only binds on the share", () => {
   hooks.beforeAll(async () => {
     const root = liveRoot();
 
-    await mkdir(root, { recursive: true });
+    await shareLiveRoot();
 
     state.dir = await mkdtemp(join(root, "binds-"));
 
@@ -225,7 +223,7 @@ hooks.describe("colima read-only binds on the share", () => {
 
     await backend.pullImage(PULLABLE);
 
-    await buildFrom(backend.buildImage, RUNNABLE, `FROM ${PULLABLE}\nCMD ["sleep", "3600"]\n`);
+    await buildFrom(backend.buildImage, READY, READY_DOCKERFILE);
 
     state.id = (
       await startLaunchContainer({
@@ -308,7 +306,7 @@ hooks.describe("colima sandbox image missing-command hint", () => {
       { path: "/home/pi", mode: "1777" },
     ],
     init: true,
-    resources: { cpus: 1, memoryGiB: 0.5, pids: 4096 },
+    resources: { memoryGiB: 0.5, pids: 4096 },
     capabilities: ["CHOWN"],
     autoRemove: true,
     ownedPaths: [],

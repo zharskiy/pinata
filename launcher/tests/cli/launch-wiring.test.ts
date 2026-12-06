@@ -124,109 +124,30 @@ describe("pi launch wiring", () => {
     await expectNoLeak(fake, renderDirOf(harness), [REAL_KEY]);
   });
 
-  it("gives glab placeholders for gitlab.com and a self-managed host and no GITLAB_TOKEN for two hosts", async () => {
-    const fake = createFakeBackend();
-    const glabToken = "glpat-REAL-HOST-GLAB-TOKEN-4242";
-    const harness = await createHarness({
-      backend: () => fake.backend,
-      respond: (call) =>
-        call.file.endsWith("/glab") && call.args[0] === "config" ? { stdout: `${glabToken}\n` } : undefined,
-    });
-    const glab = join(harness.root, "bin", "glab");
-
-    await writeExecutable(glab);
-
-    await writeText(
-      join(harness.deps.home, ".config", "glab-cli", "config.yml"),
-      [
-        "hosts:",
-        "    gitlab.com:",
-        `        token: ${glabToken}`,
-        "        user: me",
-        "    gitlab.corp.test:",
-        `        token: ${glabToken}`,
-        "        api_host: api.gitlab.corp.test",
-        "        user: me",
-        "",
-      ].join("\n"),
-    );
-
-    harness.deps.env.PATH = join(harness.root, "bin");
-
-    expect(await run([], harness.deps)).toBe(0);
-
-    const env = fake.created[0]?.spec?.env ?? {};
-    const [input] = harness.proxyInputs;
-    const renderDir = renderDirOf(harness);
-    const config = await readFile(join(renderDir, "tools", "glab-config.yml"), "utf8");
-    const corpRules = input?.rules.filter((rule) => rule.id === "derived:glab:gitlab.corp.test:token") ?? [];
-
-    expect(env.GITLAB_TOKEN).toBeUndefined();
-    expect(env.GITLAB_HOST).toBeUndefined();
-    expect(corpRules.map((rule) => rule.host)).toEqual(["gitlab.corp.test", "api.gitlab.corp.test"]);
-    expect(corpRules[0]?.secret).toEqual({
-      command: [glab, "config", "get", "token", "--host", "gitlab.corp.test"],
-    });
-    const comRules = input?.rules.filter((rule) => rule.id === "derived:glab:gitlab.com:token") ?? [];
-
-    expect(comRules.map((rule) => rule.host)).toEqual(["gitlab.com"]);
-    expect(config).toContain(`    gitlab.com:\n        token: "${comRules[0]?.placeholder}"`);
-    expect(config).toContain(`    gitlab.corp.test:\n        token: "${corpRules[0]?.placeholder}"`);
-    expect(await readFile(join(renderDir, "tools", "gitconfig"), "utf8")).toContain(
-      '[credential "https://gitlab.corp.test"]',
-    );
-
-    await expectNoLeak(fake, renderDir, [glabToken]);
-  });
-
-  it("derives nothing from a glab that lies in a folder a sandbox has run in", async () => {
-    const { harness } = await fakeHarness({
-      respond: (call) =>
-        call.file.endsWith("/glab") ? { stdout: "glpat-REAL-HOST-GLAB-TOKEN-4242\n" } : undefined,
-    });
+  it("runs no git that lies in a folder a sandbox has run in", async () => {
+    const { harness } = await fakeHarness();
     const sandboxed = join(harness.root, "sandboxed");
 
-    await writeExecutable(join(sandboxed, "bin", "glab"));
-
-    await writeText(
-      join(harness.deps.home, ".config", "glab-cli", "config.yml"),
-      ["hosts:", "    gitlab.com:", "        token: glpat-REAL-HOST-GLAB-TOKEN-4242", ""].join("\n"),
-    );
+    await writeExecutable(join(sandboxed, "bin", "git"));
 
     await writeRepoRecord(harness.stateDir, repoHash(sandboxed), sandboxed);
 
     harness.deps.env.PATH = join(sandboxed, "bin");
 
     expect(await run([], harness.deps)).toBe(0);
-
-    const [input] = harness.proxyInputs;
-
-    expect(input?.rules.filter((rule) => rule.id.startsWith("derived:glab:"))).toEqual([]);
-    expect(harness.calls.filter((call) => call.file.endsWith("/glab"))).toEqual([]);
+    expect(harness.calls.filter((call) => call.file.endsWith("/git"))).toEqual([]);
   });
 
-  it("derives nothing from a glab that lies in the host sessions folder", async () => {
-    const { harness } = await fakeHarness({
-      respond: (call) =>
-        call.file.endsWith("/glab") ? { stdout: "glpat-REAL-HOST-GLAB-TOKEN-4242\n" } : undefined,
-    });
+  it("runs no git that lies in the host sessions folder", async () => {
+    const { harness } = await fakeHarness();
     const planted = join(harness.hostAgentDir, "sessions", "--planted--", "bin");
 
-    await writeExecutable(join(planted, "glab"));
-
-    await writeText(
-      join(harness.deps.home, ".config", "glab-cli", "config.yml"),
-      ["hosts:", "    gitlab.com:", "        token: glpat-REAL-HOST-GLAB-TOKEN-4242", ""].join("\n"),
-    );
+    await writeExecutable(join(planted, "git"));
 
     harness.deps.env.PATH = planted;
 
     expect(await run([], harness.deps)).toBe(0);
-
-    const [input] = harness.proxyInputs;
-
-    expect(input?.rules.filter((rule) => rule.id.startsWith("derived:glab:"))).toEqual([]);
-    expect(harness.calls.filter((call) => call.file.endsWith("/glab"))).toEqual([]);
+    expect(harness.calls.filter((call) => call.file.endsWith("/git"))).toEqual([]);
   });
 
   it("renders host auth.json with placeholders into a read-only render mount", async () => {

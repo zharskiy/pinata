@@ -4,6 +4,7 @@ import { type FileHandle, lstat, open, readdir, readlink } from "node:fs/promise
 import { join } from "node:path";
 import { PassThrough, type Readable } from "node:stream";
 import { errorMessage, inSequence, OWNER_ACCESS_BITS, PERMISSION_BITS } from "../../helpers/index.ts";
+import { entryBlocks, paddingOf, TAR_BLOCK } from "../shared/index.ts";
 
 const O_NOFOLLOW_ANY = 0x20000000;
 
@@ -11,30 +12,7 @@ const FOLDER_FLAGS = constants.O_RDONLY | constants.O_DIRECTORY | O_NOFOLLOW_ANY
 
 export const FILE_FLAGS = constants.O_RDONLY | constants.O_NONBLOCK | O_NOFOLLOW_ANY;
 
-const BLOCK = 512;
-
 const CHUNK = 256 * 1024;
-
-const NAME_FIELD = 100;
-
-const OWNER_ID = 1000;
-
-const OWNER_NAME = "pi";
-
-const LONG_NAME = Buffer.from("././@LongLink");
-
-const GNU_MAGIC = "ustar  \0";
-
-type EntryType = "0" | "2" | "5" | "K" | "L";
-
-interface Header {
-  name: Buffer;
-  type: EntryType;
-  size: number;
-  mode: number;
-  mtime: number;
-  link?: Buffer;
-}
 
 export interface ArchiveTally {
   leftOut: number;
@@ -68,79 +46,6 @@ interface Listing {
 }
 
 class ArchiveStopped extends Error {}
-
-export const numericField = (value: number, length: number) => {
-  const field = Buffer.alloc(length);
-  const whole = Math.max(0, Math.trunc(value));
-  const octal = whole.toString(8);
-
-  if (octal.length < length) {
-    field.write(octal.padStart(length - 1, "0"), "ascii");
-
-    return field;
-  }
-
-  const big = BigInt(whole);
-
-  field[0] = 0x80;
-
-  Array.from({ length: length - 1 }).forEach((_, index) => {
-    field[length - 1 - index] = Number((big >> BigInt(8 * index)) & 0xffn);
-  });
-
-  return field;
-};
-
-const headerBlock = (header: Header) => {
-  const block = Buffer.alloc(BLOCK);
-
-  header.name.copy(block, 0, 0, NAME_FIELD);
-
-  numericField(header.mode, 8).copy(block, 100);
-
-  numericField(OWNER_ID, 8).copy(block, 108);
-
-  numericField(OWNER_ID, 8).copy(block, 116);
-
-  numericField(header.size, 12).copy(block, 124);
-
-  numericField(header.mtime, 12).copy(block, 136);
-
-  block.fill(0x20, 148, 156);
-
-  block.write(header.type, 156, "ascii");
-
-  header.link?.copy(block, 157, 0, NAME_FIELD);
-
-  block.write(GNU_MAGIC, 257, "binary");
-
-  block.write(OWNER_NAME, 265, "ascii");
-
-  block.write(OWNER_NAME, 297, "ascii");
-
-  const sum = block.reduce((total, byte) => total + byte, 0);
-
-  block.write(`${sum.toString(8).padStart(6, "0")}\0 `, 148, "ascii");
-
-  return block;
-};
-
-const paddingOf = (size: number) => Buffer.alloc((BLOCK - (size % BLOCK)) % BLOCK);
-
-const longEntry = (type: "K" | "L", value: Buffer) => {
-  const data = Buffer.concat([value, Buffer.alloc(1)]);
-  const header = headerBlock({ name: LONG_NAME, type, size: data.length, mode: 0, mtime: 0 });
-
-  return [header, data, paddingOf(data.length)];
-};
-
-const entryBlocks = (header: Header) => {
-  const longName = header.name.length > NAME_FIELD ? longEntry("L", header.name) : [];
-  const longLink =
-    header.link !== undefined && header.link.length > NAME_FIELD ? longEntry("K", header.link) : [];
-
-  return Buffer.concat([...longLink, ...longName, headerBlock(header)]);
-};
 
 const secondsOf = (stats: Stats) => Math.floor(stats.mtimeMs / 1000);
 
@@ -362,7 +267,7 @@ export const sourceArchive = (root: string): SourceArchive => {
 
     await folderEntries(walk, root, "", listing);
 
-    await walk.write(Buffer.alloc(BLOCK * 2));
+    await walk.write(Buffer.alloc(TAR_BLOCK * 2));
 
     state.written = true;
   };

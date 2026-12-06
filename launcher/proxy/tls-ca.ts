@@ -7,6 +7,7 @@ import {
 } from "node:crypto";
 import { chmod, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { createSecureContext, type SecureContext } from "node:tls";
 import { PRIVATE_DIR_MODE, PRIVATE_FILE_MODE, readTextOrUndefined } from "../../helpers/index.ts";
 import { isHostName } from "../config/index.ts";
 import {
@@ -26,7 +27,7 @@ export interface LeafCertificate {
 export interface LauncherCa {
   certPath: string;
   certPem: string;
-  leaf(host: string): Promise<LeafCertificate>;
+  context(host: string): Promise<SecureContext>;
   ephemeralLeaf(host: string): Promise<LeafCertificate>;
 }
 
@@ -261,6 +262,49 @@ const signLeaf = async (
   }
 };
 
+export const cachedContexts = (mintLeaf: (host: string) => Promise<LeafCertificate>) => {
+  const contexts = new Map<string, Promise<{ context: SecureContext; renewAt: number }>>();
+
+  const mint = (host: string) => {
+    const minted = mintLeaf(host).then((leaf) => ({
+      context: createSecureContext(leaf),
+      renewAt: Date.parse(new X509Certificate(leaf.cert).validTo) - RENEW_MARGIN_MS,
+    }));
+
+    contexts.set(host, minted);
+
+    minted.catch(() => {
+      if (contexts.get(host) === minted) {
+        contexts.delete(host);
+      }
+    });
+
+    const [oldest] = contexts.keys();
+
+    if (contexts.size > MAX_LEAVES && oldest !== undefined) {
+      contexts.delete(oldest);
+    }
+
+    return minted;
+  };
+
+  return async (host: string): Promise<SecureContext> => {
+    const cached = contexts.get(host);
+
+    if (cached === undefined) {
+      return (await mint(host)).context;
+    }
+
+    contexts.delete(host);
+
+    contexts.set(host, cached);
+
+    const current = await cached;
+
+    return Date.now() < current.renewAt ? current.context : (await mint(host)).context;
+  };
+};
+
 export const openLauncherCa = async ({ stateDir, runner }: CaOptions): Promise<LauncherCa> => {
   const layout = stateLayout(stateDir);
   const certPath = layout.caCert;
@@ -268,7 +312,6 @@ export const openLauncherCa = async ({ stateDir, runner }: CaOptions): Promise<L
   await mkdir(layout.ca, { recursive: true, mode: PRIVATE_DIR_MODE });
 
   const { certPem } = await ensureCa(layout, runner);
-  const leaves = new Map<string, Promise<{ leaf: LeafCertificate; renewAt: number }>>();
 
   const checkHost = (host: string) => {
     if (!isHostName(host)) {
@@ -276,45 +319,12 @@ export const openLauncherCa = async ({ stateDir, runner }: CaOptions): Promise<L
     }
   };
 
-  const mint = (host: string) => {
-    const minted = signLeaf(layout, host, runner).then((leaf) => ({
-      leaf,
-      renewAt: Date.parse(new X509Certificate(leaf.cert).validTo) - RENEW_MARGIN_MS,
-    }));
+  const cachedContext = cachedContexts((host) => signLeaf(layout, host, runner));
 
-    leaves.set(host, minted);
-
-    minted.catch(() => {
-      if (leaves.get(host) === minted) {
-        leaves.delete(host);
-      }
-    });
-
-    const [oldest] = leaves.keys();
-
-    if (leaves.size > MAX_LEAVES && oldest !== undefined) {
-      leaves.delete(oldest);
-    }
-
-    return minted;
-  };
-
-  const leaf = async (host: string): Promise<LeafCertificate> => {
+  const context = async (host: string) => {
     checkHost(host);
 
-    const cached = leaves.get(host);
-
-    if (cached === undefined) {
-      return (await mint(host)).leaf;
-    }
-
-    leaves.delete(host);
-
-    leaves.set(host, cached);
-
-    const current = await cached;
-
-    return Date.now() < current.renewAt ? current.leaf : (await mint(host)).leaf;
+    return cachedContext(host);
   };
 
   const ephemeralLeaf = async (host: string): Promise<LeafCertificate> => {
@@ -323,5 +333,5 @@ export const openLauncherCa = async ({ stateDir, runner }: CaOptions): Promise<L
     return signLeaf(layout, host, runner);
   };
 
-  return { certPath, certPem, leaf, ephemeralLeaf };
+  return { certPath, certPem, context, ephemeralLeaf };
 };

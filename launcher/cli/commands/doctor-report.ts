@@ -1,7 +1,7 @@
 import { counted } from "../../../helpers/index.ts";
-import { asciiOf, painterOf, type Tone } from "../prompt/style.ts";
-import { type CheckStatus, inLayout, type NamedCheck, SECTIONS } from "./doctor-checks.ts";
-import { defaultRows, verboseRows } from "./doctor-view.ts";
+import { asciiOf, painterOf, type Tone } from "../prompt/index.ts";
+import { type CheckStatus, inLayout, type NamedCheck, nameOf, SECTIONS } from "./doctor-checks.ts";
+import { defaultRows, type Row, verboseRows } from "./doctor-view.ts";
 
 export interface ReportOptions {
   verbose: boolean;
@@ -33,14 +33,14 @@ const capitalised = (text: string) => `${text.charAt(0).toUpperCase()}${text.sli
 const markWidth = (options: ReportOptions) =>
   Math.max(...Object.values(MARKS).map(([mark]) => (options.unicode ? mark : asciiOf(mark)).length));
 
-const checkLines = (check: NamedCheck, options: ReportOptions, width: number) => {
+const checkLines = (check: Row, options: ReportOptions, width: number) => {
   const paint = painterOf(options.color);
   const shown = tilde(options.home);
   const { status, detail, reasons = [], hint } = check.result;
   const [mark, tone] = MARKS[status];
   const text = options.unicode ? mark : asciiOf(mark);
   const indent = " ".repeat(2 + markWidth(options) + 1);
-  const head = `${check.name.padEnd(width)}  ${shown(detail)}`.trimEnd();
+  const head = `${nameOf(check).padEnd(width)}  ${shown(detail)}`.trimEnd();
   const fix =
     hint === undefined || hint === CIRCULAR_HINT ? [] : hint.split("\n").map((line) => `→ ${shown(line)}`);
 
@@ -50,8 +50,8 @@ const checkLines = (check: NamedCheck, options: ReportOptions, width: number) =>
   ];
 };
 
-const nameWidth = (rows: NamedCheck[]) =>
-  rows.reduce((width, row) => Math.max(width, row.name.length), MIN_NAME_WIDTH);
+const nameWidth = (rows: Row[]) =>
+  rows.reduce((width, row) => Math.max(width, nameOf(row).length), MIN_NAME_WIDTH);
 
 const sectionBlocks = (checks: NamedCheck[], options: ReportOptions) => {
   const rows = options.verbose ? verboseRows(checks) : defaultRows(checks);
@@ -76,7 +76,7 @@ const noticesBlock = (notices: string[], options: ReportOptions) =>
       ];
 
 const namesWith = (checks: NamedCheck[], status: CheckStatus) =>
-  checks.filter((check) => check.result.status === status).map((check) => check.name);
+  checks.filter((check) => check.result.status === status).map(nameOf);
 
 const outcomeOf = (checks: NamedCheck[]) => {
   const failures = namesWith(checks, "fail");

@@ -5,7 +5,7 @@ import type { HostTerminal } from "../../container/index.ts";
 import type { DenialRecord, ProxyInput, ProxyRecord, ProxyStart, TrustBundle } from "../../proxy/index.ts";
 import { type CommandRunner, hostAgentDir, launcherPaths } from "../../shared/index.ts";
 import { engineUnreachable } from "../../vm/index.ts";
-import type { TtyStreams } from "../prompt/terminal.ts";
+import type { TtyStreams } from "../prompt/index.ts";
 import type { Backend } from "./backend.ts";
 
 interface ProxyRequest {

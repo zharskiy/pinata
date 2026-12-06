@@ -1,6 +1,13 @@
 import { stripVTControlCharacters } from "node:util";
 import { describe, expect, it } from "vitest";
-import { failed, type NamedCheck, passed, skipped, warned } from "../../cli/commands/doctor-checks.ts";
+import {
+  type CheckId,
+  failed,
+  type NamedCheck,
+  passed,
+  skipped,
+  warned,
+} from "../../cli/commands/doctor-checks.ts";
 import { type ReportOptions, renderReport } from "../../cli/commands/doctor-report.ts";
 
 const HOME = "/Users/you";
@@ -9,16 +16,11 @@ const PLAIN: ReportOptions = { verbose: false, color: false, unicode: false, hom
 
 const VERBOSE: ReportOptions = { ...PLAIN, verbose: true };
 
-const named = (section: NamedCheck["section"], name: string, result: NamedCheck["result"]): NamedCheck => ({
-  name,
-  section,
-  result,
-});
+const named = (id: CheckId, result: NamedCheck["result"]): NamedCheck => ({ id, result });
 
 const rule = (label: string, id: string, result: NamedCheck["result"], login = true): NamedCheck => ({
+  id: "rule",
   name: label,
-  section: "credentials",
-  group: "rules",
   note: `rule ${id}`,
   login,
   result,
@@ -37,54 +39,44 @@ const RULES = [
 ];
 
 const HEALTHY: NamedCheck[] = [
-  named("host", "pi", passed("1.6.0 at /Users/you/.pi/agent/bin/pi; the sandbox runs the same version")),
-  named("host", "provider hosts", passed("43 built-in providers with known hosts")),
+  named("pi", passed("1.6.0 at /Users/you/.pi/agent/bin/pi; the sandbox runs the same version")),
+  named("provider hosts", passed("43 built-in providers with known hosts")),
   named(
-    "host",
     "sessions",
     passed("/Users/you/.pi/agent/sessions/--repo-- (host pi lists them)", {
       brief: "saved on the host in /Users/you/.pi/agent/sessions/--repo--",
     }),
   ),
-  named("host", "host side", passed("")),
+  named("host side", passed("")),
   named(
-    "sandbox",
     "vm shares",
     passed("the sandbox VM shares exactly the workspaceRoot, the session dir and pinata's vm dir", {
       brief: "shares the workspace root",
     }),
   ),
-  named("sandbox", "vm", passed("")),
-  named("sandbox", "vm size", passed("profile pinata has 8 CPUs and 8 GiB", { brief: "8 CPUs, 8 GiB" })),
-  named("sandbox", "file cache", passed("1109 open files, released at 30720")),
-  named(
-    "sandbox",
-    "image",
-    passed("pinata-sandbox:0123456789ab sha256:abc", { brief: "pinata-sandbox:0123456789ab" }),
-  ),
-  named("sandbox", "container", passed("")),
-  named("sandbox", "sync", passed("")),
-  named(
-    "sandbox",
-    "sessions share",
-    passed("writable at the host path", { brief: "writable from the sandbox" }),
-  ),
-  named("network", "proxy", passed("pid 1 port 2")),
-  named("network", "proxy health", passed("the proxy answers its health check")),
-  named("network", "parent proxy", skipped("no parent proxy configured", { neutral: true })),
-  named("network", "isolation", passed("no direct route to the internet (tried 1.1.1.1:443)")),
-  named("network", "tls inspection", passed("not inspected", { brief: "not inspected" })),
-  named("network", "tls in sandbox", passed("the container trusts TLS to pi.dev through the sandbox proxy")),
-  named("network", "mcp", passed("pi mcp list connects to every enabled server")),
-  named("credentials", "trust", passed("the container trusts the proxy's certificate for a.test")),
+  named("vm", passed("")),
+  named("vm size", passed("profile pinata has 8 CPUs and 8 GiB", { brief: "8 CPUs, 8 GiB" })),
+  named("file cache", passed("1109 open files, released at 30720")),
+  named("image", passed("pinata-sandbox:0123456789ab sha256:abc", { brief: "pinata-sandbox:0123456789ab" })),
+  named("container", passed("")),
+  named("sync", passed("")),
+  named("sessions share", passed("writable at the host path", { brief: "writable from the sandbox" })),
+  named("proxy", passed("pid 1 port 2")),
+  named("proxy health", passed("the proxy answers its health check")),
+  named("parent proxy", skipped("no parent proxy configured", { neutral: true })),
+  named("isolation", passed("no direct route to the internet (tried 1.1.1.1:443)")),
+  named("tls inspection", passed("not inspected", { brief: "not inspected" })),
+  named("tls in sandbox", passed("the container trusts TLS to pi.dev through the sandbox proxy")),
+  named("mcp", passed("pi mcp list connects to every enabled server")),
+  named("trust", passed("the container trusts the proxy's certificate for a.test")),
   rule("a login", "derived:auth:a:key", answered("a.test")),
-  named("leak sweep", "credential sweep", passed("no credential in the environment, auth.json or mcp.json")),
-  named("leak sweep", "mcp-auth sweep", passed("no mcp-auth.json in the sandbox yet")),
-  named("leak sweep", "settings sweep", passed("no settings.json package carries a credential in its URL")),
+  named("credential sweep", passed("no credential in the environment, auth.json or mcp.json")),
+  named("mcp-auth sweep", passed("no mcp-auth.json in the sandbox yet")),
+  named("settings sweep", passed("no settings.json package carries a credential in its URL")),
 ];
 
-const replaced = (checks: NamedCheck[], name: string, result: NamedCheck["result"]) =>
-  checks.map((check) => (check.name === name ? { ...check, result } : check));
+const replaced = (checks: NamedCheck[], id: CheckId, result: NamedCheck["result"]) =>
+  checks.map((check) => (check.id === id ? { ...check, result } : check));
 
 describe("the doctor report", () => {
   it("merges each healthy group into one line and hides the checks that are quiet when ok", () => {
@@ -238,19 +230,19 @@ describe("the doctor report", () => {
 
   it("names the failed and warned checks on the result line, and drops the counts of the rest", () => {
     const checks = [
-      named("network", "isolation", failed("the sandbox reaches 1.1.1.1:443 directly, outside the proxy")),
-      named("network", "tls in sandbox", failed("not trusted")),
-      named("sandbox", "vm size", warned("below the recommended size")),
-      named("sandbox", "file cache", warned("close to the limit")),
-      named("sandbox", "vm", passed("")),
+      named("isolation", failed("the sandbox reaches 1.1.1.1:443 directly, outside the proxy")),
+      named("tls in sandbox", failed("not trusted")),
+      named("vm size", warned("below the recommended size")),
+      named("file cache", warned("close to the limit")),
+      named("vm", passed("")),
     ];
 
     expect(renderReport(checks, [], PLAIN).at(-1)).toBe(
       "2 checks failed (isolation, tls in sandbox) and 2 warned (vm size, file cache).",
     );
-    expect(
-      renderReport([named("sandbox", "vm", passed("")), named("host", "x", warned("y"))], [], PLAIN).at(-1),
-    ).toBe("No check failed, 1 warned (x).");
+    expect(renderReport([named("vm", passed("")), named("open files", warned("y"))], [], PLAIN).at(-1)).toBe(
+      "No check failed, 1 warned (open files).",
+    );
   });
 
   it("pads the name column to the longest printed name, with at least 16", () => {
@@ -260,7 +252,7 @@ describe("the doctor report", () => {
       warned("missing or expired"),
     );
 
-    expect(renderReport([long, named("sandbox", "vm size", warned("small"))], [], PLAIN)).toEqual([
+    expect(renderReport([long, named("vm size", warned("small"))], [], PLAIN)).toEqual([
       "Sandbox",
       "  !  vm size                          small",
       "",
@@ -269,7 +261,7 @@ describe("the doctor report", () => {
       "",
       "No check failed, 2 warned (vm size, a-very-long-provider-name login).",
     ]);
-    expect(renderReport([named("sandbox", "vm size", warned("small"))], [], PLAIN)).toContain(
+    expect(renderReport([named("vm size", warned("small"))], [], PLAIN)).toContain(
       "  !  vm size           small",
     );
   });
@@ -335,21 +327,19 @@ describe("the doctor report", () => {
   });
 
   it("leaves out empty sections and the notices without notices, and the result line of a partial report", () => {
-    expect(renderReport([named("sandbox", "vm", passed(""))], [], { ...VERBOSE, partial: true })).toEqual([
+    expect(renderReport([named("vm", passed(""))], [], { ...VERBOSE, partial: true })).toEqual([
       "Sandbox",
       "  ok vm",
     ]);
-    expect(renderReport([named("host", "host side", passed(""))], [], { ...PLAIN, partial: true })).toEqual(
-      [],
-    );
+    expect(renderReport([named("host side", passed(""))], [], { ...PLAIN, partial: true })).toEqual([]);
     expect(renderReport([], ["a notice"], { ...PLAIN, partial: true })).toEqual(["Notices", "  a notice"]);
   });
 
   it("shows the home as ~ only where a path starts and drops the hint to run the doctor", () => {
     const lines = renderReport(
       [
-        named("host", "pi", passed(`${HOME}/a and ${HOME}2/b and /x${HOME}/c (${HOME}/d, at:${HOME}/e`)),
-        named("network", "proxy", failed("the egress proxy could not start", { hint: "run pinata doctor" })),
+        named("pi", passed(`${HOME}/a and ${HOME}2/b and /x${HOME}/c (${HOME}/d, at:${HOME}/e`)),
+        named("proxy", failed("the egress proxy could not start", { hint: "run pinata doctor" })),
       ],
       [`see ${HOME}/notes`],
       PLAIN,
@@ -372,13 +362,12 @@ describe("the doctor report", () => {
   it("prints each line of a hint as its own hint line, with the home shortened, and ranks the tls checks after the parent proxy", () => {
     const lines = renderReport(
       [
-        named("network", "tls in sandbox", passed("the container trusts it")),
+        named("tls in sandbox", passed("the container trusts it")),
         named(
-          "network",
           "tls inspection",
           failed("not trusted", { hint: `add it in ${HOME}/config.json\nor use a PEM file` }),
         ),
-        named("network", "parent proxy", skipped("no parent proxy configured", { neutral: true })),
+        named("parent proxy", skipped("no parent proxy configured", { neutral: true })),
       ],
       [],
       VERBOSE,
@@ -398,10 +387,10 @@ describe("the doctor report", () => {
 
   it("prints the glyph marks where the terminal shows them, aligned like the ASCII ones", () => {
     const checks = [
-      named("sandbox", "vm size", warned("below the recommended size", { hint: "resize it" })),
-      named("network", "parent proxy", skipped("no parent proxy configured", { neutral: true })),
-      named("credentials", "trust", failed("github.com: CERT_NOT_YET_VALID")),
-      named("credentials", "secrets", passed("no real credential inside the sandbox")),
+      named("vm size", warned("below the recommended size", { hint: "resize it" })),
+      named("parent proxy", skipped("no parent proxy configured", { neutral: true })),
+      named("trust", failed("github.com: CERT_NOT_YET_VALID")),
+      named("secrets", passed("no real credential inside the sandbox")),
     ];
 
     expect(renderReport(checks, [], { ...VERBOSE, unicode: true })).toEqual([
@@ -422,9 +411,9 @@ describe("the doctor report", () => {
 
   it("colours the marks and the notices only, keeping the plain text and its alignment", () => {
     const checks = [
-      named("sandbox", "vm size", warned("below the recommended size", { hint: "resize it" })),
-      named("network", "parent proxy", skipped("no parent proxy configured", { neutral: true })),
-      named("credentials", "trust", failed("github.com: CERT_NOT_YET_VALID")),
+      named("vm size", warned("below the recommended size", { hint: "resize it" })),
+      named("parent proxy", skipped("no parent proxy configured", { neutral: true })),
+      named("trust", failed("github.com: CERT_NOT_YET_VALID")),
     ];
     const options = { ...VERBOSE, color: true };
     const coloured = renderReport(checks, ["a notice"], options);

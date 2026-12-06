@@ -166,6 +166,7 @@ interface FakeUiOptions {
   env?: NodeJS.ProcessEnv;
   timers?: Timers;
   tty?: boolean;
+  plain?: boolean;
 }
 
 const RICH_ENV = { TERM: "xterm-256color", LANG: "en_US.UTF-8" };
@@ -174,7 +175,10 @@ export const fakeUi = (options: FakeUiOptions = {}) => {
   const input = fakeInput(options.tty ?? true);
   const output = fakeOutput(options.columns, options.rows, options.tty ?? true);
   const env = { ...RICH_ENV, ...options.env };
-  const ui = uiOf({ input, output }, { env, escapeCodeTimeout: 5, timers: options.timers });
+  const ui = uiOf(
+    { input, output },
+    { env, plain: options.plain, escapeCodeTimeout: 5, timers: options.timers },
+  );
 
   return { input, output, ui, screen: output.screen };
 };
@@ -186,7 +190,7 @@ export const richPrompts = (options: FakeUiOptions = {}) => {
 };
 
 export const plainPrompts = (options: FakeUiOptions = {}) => {
-  const fake = fakeUi({ ...options, env: { PINATA_PLAIN: "1", ...options.env } });
+  const fake = fakeUi({ ...options, plain: true });
 
   return { ...fake, prompts: createPlainPrompts(fake.ui) };
 };

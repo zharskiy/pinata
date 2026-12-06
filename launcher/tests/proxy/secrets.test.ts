@@ -261,10 +261,8 @@ describe("env and file secrets", () => {
 
     const { resolver } = setup();
 
-    expect(await secretOf(resolver, "rule", { file: "~/keys.json", pointer: "/a~1b/key" })).toBe(
-      "file-secret",
-    );
-    expect(await resolver.resolve("rule", { file: "~/keys.json", pointer: "/missing" })).toMatchObject({
+    expect(await secretOf(resolver, "rule", { file: "~/keys.json", key: "/a~1b/key" })).toBe("file-secret");
+    expect(await resolver.resolve("rule", { file: "~/keys.json", key: "/missing" })).toMatchObject({
       ok: false,
     });
   });
@@ -294,7 +292,7 @@ describe("env and file secrets", () => {
         file: "~/pip.conf",
         format: "ini",
         key: "global.index-url",
-        urlPassword: true,
+        url: "password",
       }),
     ).toBe("pip:secret");
     expect(
@@ -305,11 +303,11 @@ describe("env and file secrets", () => {
     ).toContain("has no maven-servers value at other");
   });
 
-  it("hands the launcher only the password of an env URL with urlPassword", () => {
+  it("hands the launcher only the password of an env URL with url password", () => {
     const rule = { id: "pip", host: "pypi.corp.test", placeholder: "pip", secret: { env: "PIP_INDEX_URL" } };
 
     expect(
-      envSecretsFor([{ ...rule, secret: { env: "PIP_INDEX_URL", urlPassword: true } }], {
+      envSecretsFor([{ ...rule, secret: { env: "PIP_INDEX_URL", url: "password" } }], {
         PIP_INDEX_URL: "https://me:p%40ss@pypi.corp.test/simple",
       }),
     ).toEqual({ pip: "p@ss" });
@@ -354,7 +352,7 @@ describe("line breaks in secrets", () => {
 
     await writeFile(file, JSON.stringify({ key: "value\r\n" }));
 
-    expect(await secretOf(resolver, "rule", { file, pointer: "/key" })).toBe("value");
+    expect(await secretOf(resolver, "rule", { file, key: "/key" })).toBe("value");
   });
 
   it("refuses an env secret holding a line break", async () => {

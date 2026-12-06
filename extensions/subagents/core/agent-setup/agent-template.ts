@@ -33,10 +33,12 @@ const LEAD_DELEGATION = [
     "`Status: partial` with what is left under Open.",
 ];
 
-const needsQuotes = (text: string) =>
-  /^["'[]/.test(text) || /^(true|false|-?\d+(\.\d+)?)$/.test(text) || /^[|>]$/.test(text);
+const quoted = (text: string) => JSON.stringify(text);
 
-const scalar = (text: string) => (needsQuotes(text) ? `"${text}"` : text);
+const isPlainScalar = (text: string) =>
+  /^[A-Za-z_][\w/.@+-]*(:\w+)?$/.test(text) && !/^(true|false|null|yes|no|on|off)$/i.test(text);
+
+const scalar = (text: string) => (isPlainScalar(text) ? text : quoted(text));
 
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 
@@ -49,9 +51,9 @@ const frontmatter = ({ name, description, kind, model }: AgentTemplate) => {
     "# name: plain name of letters, digits, '_' and '-'; the name callers start the agent by.",
     `name: ${name}`,
     "# description: when the main session should use this agent, what it is not for, what it returns.",
-    `description: ${scalar(oneLine(description) || DESCRIPTION_PLACEHOLDER)}`,
+    `description: ${quoted(oneLine(description) || DESCRIPTION_PLACEHOLDER)}`,
     `# model: provider/id or provider/id:thinking; ${INHERIT_MODEL} uses the main session's model.`,
-    `model: ${oneLine(model) || INHERIT_MODEL}`,
+    `model: ${scalar(oneLine(model) || INHERIT_MODEL)}`,
     "# limit: context limit in tokens, at least 5000.",
     `limit: ${defaults.limit}`,
     "# tools: tool names, all for the tools active in the main session, or [] for none.",

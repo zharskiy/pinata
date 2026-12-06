@@ -18,5 +18,6 @@
     "*.ts"
   ],
   "includeEntryExports": true,
+  "ignoreDependencies": ["@swc/core"],
   "vitest": { "config": ["vitest.config.ts"] }
 }

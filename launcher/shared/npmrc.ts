@@ -1,4 +1,4 @@
-export interface NpmrcEntry {
+interface NpmrcEntry {
   key: string;
   value: string;
 }
@@ -10,7 +10,7 @@ const unquote = (value: string) =>
 
 const decodeBase64 = (value: string) => Buffer.from(value, "base64").toString("utf8");
 
-export const parseNpmrc = (text: string): NpmrcEntry[] =>
+const parseNpmrc = (text: string): NpmrcEntry[] =>
   text.split(/\r?\n/).flatMap((line) => {
     const match = NPMRC_LINE.exec(line);
 

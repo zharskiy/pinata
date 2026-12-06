@@ -1,11 +1,12 @@
 import { type Completer, createInterface } from "node:readline/promises";
 import { completePath } from "./complete.ts";
-import { DIGITS, initialIndex, numberProblem, warningFor } from "./rules.ts";
+import { DIGITS, initialIndex, inOrder, numberProblem, warningFor } from "./rules.ts";
 import { asciiOf, printable, wrap } from "./style.ts";
 import { heartbeat, runTask, type TaskView, warningOf } from "./task.ts";
 import {
   BACK,
   Cancelled,
+  type ChecklistSpec,
   type Choice,
   type Collapse,
   type Detail,
@@ -36,6 +37,33 @@ const pickOf = (answer: string, count: number, fallback: number): Parsed<number>
   return DIGITS.test(answer) && pick >= 1 && pick <= count
     ? { value: pick }
     : { error: `Type a number from 1 to ${count}.` };
+};
+
+const SEPARATORS = /[\s,]+/;
+
+const ticksOf = <T>(spec: ChecklistSpec<T>, answer: string, fallback: T[]): Parsed<T[]> => {
+  if (answer === "") {
+    return { value: fallback };
+  }
+
+  const count = spec.choices.length;
+  const picks = answer.split(SEPARATORS).filter((word) => word !== "");
+
+  if (picks.length === 0 || picks.some((word) => "error" in pickOf(word, count, 0))) {
+    return { error: `Type numbers from 1 to ${count}, separated by spaces.` };
+  }
+
+  const values = spec.choices
+    .filter((_choice, index) => picks.some((word) => Number(word) === index + 1))
+    .map((choice) => choice.value);
+
+  if (spec.alone !== undefined && values.length > 1 && values.includes(spec.alone)) {
+    const label = spec.choices.find((choice) => choice.value === spec.alone)?.label ?? "";
+
+    return { error: `Choose ${printable(label)} on its own.` };
+  }
+
+  return { value: values };
 };
 
 const yesNoOf = (answer: string, fallback: boolean): Parsed<boolean> => {
@@ -231,6 +259,24 @@ export const createPlainPrompts = (ui: Ui): Prompts => {
       printCollapse(spec.collapsed(choice.value));
 
       return choice.value;
+    },
+    checklist: async (spec) => {
+      const fallback = inOrder(spec.choices, spec.initial);
+      const ticked = spec.choices.map((choice) => fallback.includes(choice.value));
+      const numbers = ticked.flatMap((on, index) => (on ? [String(index + 1)] : []));
+      const list = spec.choices.map(
+        (choice, index) =>
+          `  ${index + 1}) ${ticked[index] ? "[x]" : "[ ]"} ${printable(choice.label)}${tagOf(choice)}`,
+      );
+
+      print([spec.title, ...detailOf(spec.detail), ...list]);
+
+      const query = `Choose numbers [${numbers.length === 0 ? "none" : numbers.join(" ")}]: `;
+      const values = await askUntil(query, (answer) => ticksOf(spec, answer, fallback));
+
+      printCollapse(spec.collapsed(values));
+
+      return values;
     },
     confirm: async (spec) => {
       print(detailOf(spec.detail));

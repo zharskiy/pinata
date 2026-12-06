@@ -1,18 +1,17 @@
-import { createSecureContext, type SecureContext, TLSSocket } from "node:tls";
+import { type SecureContext, TLSSocket } from "node:tls";
 import { normalizeHost } from "../config/index.ts";
 import type { Denials, RecordAccess } from "./denials.ts";
 import { sniDenial } from "./policy.ts";
 import { ESTABLISHED } from "./replies.ts";
 import type { TerminatedTarget } from "./terminate.ts";
-import type { LeafCertificate } from "./tls-ca.ts";
 import type { Connection } from "./tunnel.ts";
 
-interface LeafSource {
-  leaf(host: string): Promise<LeafCertificate>;
+interface ContextSource {
+  context(host: string): Promise<SecureContext>;
 }
 
 interface InterceptOptions {
-  ca: LeafSource;
+  ca: ContextSource;
   helloTimeoutMs: number;
   serve: (socket: TLSSocket, target: TerminatedTarget) => void;
   record: RecordAccess;
@@ -67,23 +66,7 @@ export const handshakeDenial = (connection: Pick<Connection, "host" | "sni">, en
 };
 
 export const createInterceptor = (options: InterceptOptions) => {
-  const contexts = new WeakMap<LeafCertificate, SecureContext>();
   const { denials } = options;
-
-  const secureContextFor = async (host: string) => {
-    const leaf = await options.ca.leaf(host);
-    const known = contexts.get(leaf);
-
-    if (known !== undefined) {
-      return known;
-    }
-
-    const context = createSecureContext(leaf);
-
-    contexts.set(leaf, context);
-
-    return context;
-  };
 
   const startTls = (connection: Connection, secureContext: SecureContext, helloStart: number) => {
     const { client, host, port } = connection;
@@ -186,7 +169,7 @@ export const createInterceptor = (options: InterceptOptions) => {
       return;
     }
 
-    const secureContext = await secureContextFor(host).catch(() => undefined);
+    const secureContext = await options.ca.context(host).catch(() => undefined);
 
     if (secureContext === undefined) {
       denials.refuse(

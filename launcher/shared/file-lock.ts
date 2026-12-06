@@ -96,11 +96,15 @@ const snapshotOf = async (path: string): Promise<LockSnapshot | undefined> => {
   }
 
   const handle = await open(path, "r").catch(() => undefined);
-  const text = (await handle?.readFile("utf8").catch(() => "")) ?? "";
-
-  const [owner = "", boot = "", start = ""] = text.split(" ");
+  const text = await handle?.readFile("utf8").catch(() => undefined);
 
   await handle?.close();
+
+  if (text === undefined) {
+    return undefined;
+  }
+
+  const [owner = "", boot = "", start = ""] = text.split(" ");
 
   return { owner: Number.parseInt(owner, 10), boot: Number(boot), start, mark: `${info.ino}:${text}` };
 };
@@ -135,7 +139,7 @@ const moveAside = async (path: string, stale: LockSnapshot) => {
   );
 
   if (!renamed) {
-    return;
+    return false;
   }
 
   const found = await snapshotOf(moved);
@@ -145,48 +149,56 @@ const moveAside = async (path: string, stale: LockSnapshot) => {
   }
 
   await rm(moved, { force: true }).catch(() => rmdir(moved).catch(() => undefined));
+
+  return true;
 };
 
-const clearDeadGuard = async (guard: string) => {
-  const snapshot = await snapshotOf(guard);
+class LockBusy extends LauncherError {}
 
-  if (snapshot !== undefined && !(await isHeld(snapshot))) {
-    await moveAside(guard, snapshot);
+const heldError = (
+  path: string,
+  snapshot: LockSnapshot | undefined,
+  failedTakeover?: string,
+  Kind: typeof LauncherError = LockBusy,
+) => {
+  const owner = snapshot !== undefined && Number.isInteger(snapshot.owner) ? ` (pid ${snapshot.owner})` : "";
+  const held = `${path}: lock is held by another process${owner}`;
+
+  if (snapshot !== undefined && failedTakeover === undefined) {
+    return new Kind(held, "wait for it to finish and run the command again");
   }
+
+  const message = failedTakeover === undefined ? held : `${held}, which has exited, and ${failedTakeover}`;
+
+  return new Kind(message, `delete ${path} if no other pinata command is running, and run the command again`);
 };
 
-const takeOver = async (path: string, stale: LockSnapshot, retried = false): Promise<boolean> => {
+const takeOver = async (path: string, stale: LockSnapshot): Promise<boolean> => {
   const guard = `${path}.takeover`;
-  const mark = await createPidLock(guard);
+
+  const mark = await createPidLock(guard).catch((error: unknown) => {
+    throw heldError(path, stale, `cannot be taken over: ${errorMessage(error)}`, LauncherError);
+  });
 
   if (mark === undefined) {
-    await clearDeadGuard(guard);
+    const holder = await snapshotOf(guard);
 
-    return retried ? false : takeOver(path, stale, true);
+    const dead = holder !== undefined && !(await isHeld(holder));
+
+    return dead && (await takeOver(guard, holder)) && takeOver(path, stale);
   }
 
   try {
     const current = await snapshotOf(path);
 
-    if (current !== undefined && sameLock(current, stale) && !(await isHeld(current))) {
-      await moveAside(path, stale);
+    if (current === undefined || !sameLock(current, stale)) {
+      return true;
     }
 
-    return true;
+    return !(await isHeld(current)) && (await moveAside(path, stale));
   } finally {
     await release(guard, mark);
   }
-};
-
-class LockBusy extends LauncherError {}
-
-const busy = (path: string, snapshot: LockSnapshot | undefined) => {
-  const owner = snapshot !== undefined && Number.isInteger(snapshot.owner) ? ` (pid ${snapshot.owner})` : "";
-
-  return new LockBusy(
-    `${path}: lock is held by another process${owner}`,
-    "wait for it to finish and run the command again",
-  );
 };
 
 const removedEmptyDirectory = (path: string) =>
@@ -215,7 +227,7 @@ const acquire = async (path: string, settings: LockSettings): Promise<string> =>
   }
 
   if (Date.now() >= settings.deadline) {
-    throw busy(path, snapshot);
+    throw heldError(path, snapshot, dead ? "could not be taken over" : undefined);
   }
 
   settings.onWait?.();
@@ -231,16 +243,16 @@ const createPidLock = async (path: string): Promise<string | undefined> => {
   const draft = sibling(path, "draft");
 
   const self = await processMark();
+  const text = `${self.pid} ${self.boot} ${self.start} ${randomBytes(8).toString("hex")}`;
 
-  await writeFile(draft, `${self.pid} ${self.boot} ${self.start} ${randomBytes(8).toString("hex")}`, {
-    mode: PRIVATE_FILE_MODE,
-    flag: "wx",
-  });
+  await writeFile(draft, text, { mode: PRIVATE_FILE_MODE, flag: "wx" });
 
   try {
+    const { ino } = await stat(draft);
+
     await link(draft, path);
 
-    return (await snapshotOf(draft))?.mark;
+    return `${ino}:${text}`;
   } catch (error) {
     if (hasErrorCode(error, "EEXIST")) {
       return undefined;

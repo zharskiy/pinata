@@ -1,5 +1,5 @@
 import { itemsOf, NAMESPACE, type Removed, SETTINGS_FILE } from "../../../common/session-prune/index.ts";
-import { errorMessage, noun } from "../../../helpers/index.ts";
+import { counted, errorMessage, noun } from "../../../helpers/index.ts";
 import { PAD, type RowLines } from "../../../platform/pi-adapter/index.ts";
 import { ELLIPSIS } from "../../../platform/shared/index.ts";
 import { MARKS } from "../../../platform/ui-kit/index.ts";
@@ -22,14 +22,10 @@ export const progressLine =
   (text: string): RowLines =>
   (_width, theme) => [`${PAD}${theme.fg("muted", `${MARKS.pending} ${text}${ELLIPSIS}`)}`];
 
-const GROUPED = new Intl.NumberFormat("en-US");
-
-const groupedCount = (count: number, word: string) => `${GROUPED.format(count)} ${noun(count, word)}`;
-
 const listed = (pairs: readonly (readonly [number, string])[]) =>
-  pairs.map(([count, word]) => groupedCount(count, word)).join(", ");
+  pairs.map(([count, word]) => counted(count, word)).join(", ");
 
-export const daysText = (days: number) => groupedCount(days, "day");
+export const daysText = (days: number) => counted(days, "day");
 
 const parts = (removed: Removed) =>
   (
@@ -67,12 +63,11 @@ export const bytesText = (bytes: number) => {
 export const rowText = (removed: Removed) =>
   removed.bytes > 0 ? `${countsText(removed)}, ${bytesText(removed.bytes)}` : countsText(removed);
 
-export const foreignRowText = (count: number) =>
-  `${groupedCount(count, "session")} kept, maybe open elsewhere`;
+export const foreignRowText = (count: number) => `${counted(count, "session")} kept, maybe open elsewhere`;
 
 export const foreignText = (count: number, days: number) =>
   [
-    `${groupedCount(count, "session")} not touched for ${daysText(days)} ${noun(count, "is", "are")} kept only because a pi this one cannot check marks ${noun(count, "it", "them")} open: one that runs apart from this one, with its own process ids.`,
+    `${counted(count, "session")} not touched for ${daysText(days)} ${noun(count, "is", "are")} kept only because a pi this one cannot check marks ${noun(count, "it", "them")} open: one that runs apart from this one, with its own process ids.`,
     "If that pi still runs, its session is lost.",
     `Remove anyway, with ${noun(count, "its", "their")} agent runs and handoff dirs? This cannot be undone.`,
   ].join(" ");

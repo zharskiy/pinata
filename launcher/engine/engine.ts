@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { errorMessage } from "../../helpers/index.ts";
-import { type CommandRunner, LauncherError } from "../shared/index.ts";
+import { LauncherError } from "../shared/index.ts";
 import {
   containerBody,
   type EngineContainer,
@@ -31,7 +31,6 @@ import { createVolumeOperations } from "./volumes.ts";
 export interface EngineOptions {
   socket: () => string;
   stateDir: string;
-  runner: CommandRunner;
   timeouts?: EngineTimeouts;
   hostAlias: string;
   hints: EngineHints;
@@ -61,7 +60,7 @@ export const createEngine = (options: EngineOptions): Engine => {
   const { socket, hints } = options;
   const timeouts = options.timeouts ?? ENGINE_TIMEOUTS;
   const client = createEngineClient(socket, timeouts, hints);
-  const images = createImageOperations(client, options.runner);
+  const images = createImageOperations(client);
   const install = installIdOf(options.stateDir);
   const owned = ownedLabels(install);
   const volumes = createVolumeOperations(client, install);

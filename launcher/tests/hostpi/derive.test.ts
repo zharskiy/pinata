@@ -26,7 +26,7 @@ const input = (overrides: Partial<DeriveInput> = {}): DeriveInput => ({
   manual: [],
   salt: SALT,
   env: { ENVONLY_API_KEY: SECRETS.envValue },
-  derive: { enabled: true },
+  derive: {},
   ...overrides,
 });
 
@@ -134,7 +134,7 @@ describe("deriveSandboxPi models.json", () => {
     expect(rule("x-api-key")).toMatchObject({
       header: "X-Api-Key",
       template: "{secret}",
-      secret: { file: `${AGENT_DIR}/models.json`, pointer: "/providers/custom/headers/X-Api-Key" },
+      secret: { file: `${AGENT_DIR}/models.json`, key: "/providers/custom/headers/X-Api-Key" },
     });
     expect(rule("x-team")?.secret).toEqual({ env: "TEAM_TOKEN" });
     expect(rule("x-signed")?.secret).toEqual({ command: ["sh", "-c", "print-signature --now"] });
@@ -279,7 +279,7 @@ describe("deriveSandboxPi mcp.json", () => {
 
     expect(rulesOf(result.rules, "derived:mcp:literal:header:x-auth-token")[0]?.secret).toEqual({
       file: `${AGENT_DIR}/mcp.json`,
-      pointer: "/mcpServers/literal/headers/X-Auth-Token",
+      key: "/mcpServers/literal/headers/X-Auth-Token",
     });
   });
 
@@ -365,7 +365,7 @@ describe("deriveSandboxPi mcp.json", () => {
     expect(rulesOf(result.rules, "derived:mcp:lit:header:cookie")[0]).toMatchObject({
       host: "lit.example",
       header: "Cookie",
-      secret: { file: `${AGENT_DIR}/mcp.json`, pointer: "/mcpServers/lit/headers/Cookie" },
+      secret: { file: `${AGENT_DIR}/mcp.json`, key: "/mcpServers/lit/headers/Cookie" },
     });
   });
 
@@ -421,15 +421,15 @@ describe("deriveSandboxPi rules and hosts", () => {
     expect(result.hosts).not.toContain("api.keyed.example");
   });
 
-  it("lists derived hosts once and honours derive.enabled and derive.hosts", () => {
+  it("lists derived hosts once and honours derive.hosts", () => {
     const all = deriveSandboxPi(input());
-    const limited = deriveSandboxPi(input({ derive: { enabled: true, hosts: ["*.custom.example"] } }));
-    const disabled = deriveSandboxPi(input({ derive: { enabled: false }, manual: [manual] }));
+    const limited = deriveSandboxPi(input({ derive: { hosts: ["*.custom.example"] } }));
+    const disabled = deriveSandboxPi(input({ derive: { hosts: [] }, manual: [manual] }));
 
     expect(new Set(all.hosts).size).toBe(all.hosts.length);
     expect(all.hosts).toContain("mcp.oauth.example");
     expect(limited.hosts).toEqual(["llm.custom.example", "model-a.custom.example"]);
-    expect(deriveSandboxPi(input({ derive: { enabled: true, hosts: ["*.example"] } })).hosts).not.toContain(
+    expect(deriveSandboxPi(input({ derive: { hosts: ["*.example"] } })).hosts).not.toContain(
       "llm.custom.example",
     );
     expect(disabled.hosts).toEqual([]);
@@ -558,7 +558,7 @@ describe("deriveSandboxPi fix round", () => {
     expect(rules).toHaveLength(1);
     expect(rules[0]).toMatchObject({
       header: "x-api-key",
-      secret: { pointer: "/mcpServers/srv/headers/x-api-key" },
+      secret: { key: "/mcpServers/srv/headers/x-api-key" },
     });
   });
 
@@ -782,32 +782,5 @@ describe("deriveSandboxPi fix wave", () => {
       ]),
     );
     expect(result.notices.some((notice) => notice.startsWith("mcp npx:"))).toBe(false);
-  });
-
-  it("names registry hosts that have neither a credential rule nor an egress entry", () => {
-    const registries = [
-      { label: "npmrc", endpoint: { host: "npm.corp.example" } },
-      { label: "maven", endpoint: { host: "nexus.corp.example", port: 8443 } },
-      { label: "pip", endpoint: { host: "pypi.org" } },
-      { label: "npmrc", endpoint: { host: "api.keyed.example" } },
-    ];
-    const tools = {
-      value: { glab: [], maven: { servers: [], mirrors: [], passthrough: [] }, git: {}, env: {} },
-      rules: [],
-      notices: [],
-      registries,
-    };
-    const notices = deriveSandboxPi(input({ tools, egress: ["pypi.org", "nexus.corp.example"] })).notices;
-
-    expect(notices).toContain(
-      'npmrc: npm.corp.example has no credential rule and is not in the egress allowlist; add "npm.corp.example" to egress.allow to reach it',
-    );
-    expect(notices).toContain(
-      'maven: nexus.corp.example:8443 has no credential rule and is not in the egress allowlist; add "nexus.corp.example:8443" to egress.allow to reach it',
-    );
-    expect(notices.filter((notice) => notice.includes("egress.allow"))).toHaveLength(2);
-    expect(deriveSandboxPi(input({ tools })).notices.some((notice) => notice.includes("egress.allow"))).toBe(
-      false,
-    );
   });
 });

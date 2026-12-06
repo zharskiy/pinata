@@ -8,7 +8,7 @@ Pinata is one pi package: pi extensions and skills on a small set of shared laye
 pi-adapter ← shared ← ui-kit ← extension-manager ← extensions (core ← ui ← api ← index.ts) ← test/framework ← test/evals
 ```
 
-An arrow points at what a layer may import, and always through the target's `index.ts`. Biome's `noRestrictedImports` overrides (`biome.json`) and `test/architecture.test.ts` enforce every rule below; read the test for the exact rules.
+An arrow points at what a layer may import, and always through the target's `index.ts`. Biome's `noRestrictedImports` overrides (`biome.json`) and `test/architecture.test.ts` with its dependency-cruiser rules in `test/import-rules.ts` enforce every rule below; read those for the exact rules.
 
 - `platform/pi-adapter/` imports nothing from the repo. It is the only shipped code that imports pi, so a pi upgrade touches one folder.
 - `platform/shared/` imports only the adapter. It holds pi-free, theme-free, host-free helpers and the formats extensions share.

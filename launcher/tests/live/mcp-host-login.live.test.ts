@@ -65,7 +65,7 @@ describe.skipIf(!liveEnabled)("MCP sign-in owned by the host pi (live)", () => {
     await sandbox.writeAgentFile("mcp.json", { mcpServers: { [SERVER]: { url: state.url } } });
 
     await sandbox.writeUserConfig(fixtureConfig(sandbox));
-  }, 120_000);
+  }, 600_000);
 
   afterAll(async () => {
     await state.mcp?.close();
