@@ -64,7 +64,7 @@ export const createColimaTrust = (colima: Colima, shell: VmShell) => {
   };
 
   const restartEngine = async () => {
-    await step(["systemctl", "reset-failed", ...ENGINE_SERVICES]).catch(() => undefined);
+    await step(["systemctl", "reset-failed", ...ENGINE_SERVICES]);
 
     await step(["systemctl", "restart", ...ENGINE_SERVICES], { timeoutMs: RESTART_TIMEOUT_MS });
   };
