@@ -86,19 +86,49 @@ const SOURCES = [
   "",
 ];
 
+const FORMS = [
+  ["git:", "/"],
+  ["https://", "/"],
+  ["ssh://git@", "/"],
+  ["git://", "/"],
+  ["git:git@", ":"],
+  ["", "/"],
+];
+
+const HOSTS = [
+  "github.com",
+  "www.github.com",
+  "gitlab.com",
+  "localhost",
+  "localhost:8080",
+  "example.org",
+  "host",
+];
+
+const PATHS = [
+  "owner/repo",
+  "owner/repo.git",
+  "group/sub/repo",
+  "repo",
+  "owner/repo/",
+  "~owner/repo",
+  "../x/y",
+];
+
+const REFS = ["", "@v1", "#v1", "@v1+build", "#v1~1", "@refs/tags/v1:x", "@-x", "/tree/main", "?x=1"];
+
 describe("parsePackageSource", () => {
   it("reads every source as pi's own parser does", () => {
     expect(SOURCES.map(parsePackageSource)).toEqual(SOURCES.map(piPackageSource));
   });
 
-  it("reads localhost and refs holding +, ~ and : as git", () => {
-    const sources = [
-      "git:localhost/owner/repo",
-      "git:github.com/owner/repo@v1+build",
-      "git:github.com/owner/repo#v1~1",
-      "https://github.com/owner/repo#v1:x",
-    ];
+  it("reads every combination of git prefix, host, path and ref as pi does", () => {
+    const sources = FORMS.flatMap(([prefix, separator]) =>
+      HOSTS.flatMap((host) =>
+        PATHS.flatMap((path) => REFS.map((ref) => `${prefix}${host}${separator}${path}${ref}`)),
+      ),
+    );
 
-    expect(sources.map((source) => parsePackageSource(source).type)).toEqual(sources.map(() => "git"));
+    expect(sources.map(parsePackageSource)).toEqual(sources.map(piPackageSource));
   });
 });

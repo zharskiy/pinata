@@ -174,6 +174,18 @@ describe("installPackages", () => {
     expect(notices.join("\n")).not.toContain("secret");
   });
 
+  it("escapes control characters the sandbox's pi list prints in a source", async () => {
+    const listed = [BOLD("User packages:"), "  git:github.com/owner/repo@v1\u0007\u202ex", ""].join("\n");
+    const env = await setup([{ stdout: listed }, { code: 0 }, { stdout: listed }]);
+    const notices = await env.install({
+      packages: { sources: ["git:github.com/owner/repo@v1"], changed: [] },
+    });
+
+    expect(notices).toEqual([
+      "warning: git:github.com/owner/repo@v1\\u0007\\u202Ex could not be installed in the shared pi folder; pi tries again when it starts",
+    ]);
+  });
+
   it("ignores local paths and project packages", async () => {
     const listed = [
       BOLD("User packages:"),

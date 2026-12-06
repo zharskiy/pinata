@@ -9,7 +9,15 @@ type ParseSource = (this: DefaultPackageManager, source: string) => PiPackageSou
 
 const manager = DefaultPackageManager.prototype;
 
-const parseSource = Reflect.get(manager, "parseSource") as ParseSource;
+const found: unknown = Reflect.get(manager, "parseSource");
+
+if (typeof found !== "function") {
+  throw new Error(
+    "pi's DefaultPackageManager has no parseSource any more: find the function pi now reads package sources with and call it here, so the comparison still runs against pi",
+  );
+}
+
+const parseSource = found as ParseSource;
 
 /**
  * Pi's own reading of a package source: `DefaultPackageManager.parseSource`, which pi keeps private.
