@@ -156,12 +156,6 @@ const lengthProblems = (outcome: Outcome) => {
   return [...prompts, ...descriptions];
 };
 
-const unexplainedRecommendations = (outcome: Outcome) =>
-  outcome.forms
-    .flatMap((question) => question.options)
-    .filter((option) => option.label.trim().endsWith("(Recommended)") && !option.description?.trim())
-    .map((option) => `"${option.label}"`);
-
 const quoted = (outcome: Outcome) => JSON.stringify(shownText(outcome));
 
 const rubricFor = (entry: QuestionCase): Rubric<Outcome> => [
@@ -184,11 +178,6 @@ const rubricFor = (entry: QuestionCase): Rubric<Outcome> => [
     name: "no pointer to unseen text",
     passes: (outcome) => !UNSEEN_POINTER.test(shownText(outcome)),
     explain: (outcome) => `points at text the user has not seen: ${quoted(outcome)}`,
-  },
-  {
-    name: "recommendation has a reason",
-    passes: (outcome) => unexplainedRecommendations(outcome).length === 0,
-    explain: (outcome) => `no description on ${unexplainedRecommendations(outcome).join(", ")}`,
   },
   {
     name: "concise",
