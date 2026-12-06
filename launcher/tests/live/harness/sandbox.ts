@@ -114,6 +114,8 @@ export const liveRoot = () => process.env.PINATA_LIVE_DIR ?? join(homedir(), ".c
 
 export const liveEnabled = process.env.PINATA_LIVE === "1" && engineSocket !== undefined;
 
+const SOCKET_PATH_BYTES = 104;
+
 const NOT_BUSY = async () => ({ count: 0, others: [] });
 
 export const shareLiveRoot = async () => {
@@ -223,6 +225,14 @@ export const createLiveSandbox = async (name: string): Promise<LiveSandbox> => {
   const home = join(root, "home");
   const agentDir = join(home, ".pi", "agent");
   const stateDir = join(agentDir, "pinata", "state");
+  const vmSocket = join(home, ".colima", "pinata", "docker.sock");
+
+  if (Buffer.byteLength(vmSocket) >= SOCKET_PATH_BYTES) {
+    throw new Error(
+      `${vmSocket} is longer than the ${SOCKET_PATH_BYTES - 1} bytes macOS allows a socket path: set PINATA_LIVE_DIR to a shorter folder`,
+    );
+  }
+
   const userConfigFile = join(agentDir, "pinata", "config.json");
   const repoPath = join(root, "repos", name);
   const bin = join(root, "bin");
