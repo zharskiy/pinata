@@ -183,20 +183,17 @@ describe("readProcessStart", () => {
     expect(await readStart(holder.pid ?? 0)).toEqual({ failed: "process" });
   });
 
-  it.runIf(process.platform === "darwin")(
-    "reads the start of a process in UTC",
-    async () => {
-      const spawnedAt = Date.now() / 1000;
-      const holder = await sleeper();
+  it.runIf(process.platform === "darwin")("reads the start of a process in UTC", async () => {
+    const spawnedAt = Date.now() / 1000;
+    const holder = await sleeper();
 
-      try {
-        const reading = await readStart(holder.pid ?? 0);
-        const start = "start" in reading ? utcSeconds(reading.start) : Number.NaN;
+    try {
+      const reading = await readStart(holder.pid ?? 0);
+      const start = "start" in reading ? utcSeconds(reading.start) : Number.NaN;
 
-        expect(Math.abs(start - spawnedAt)).toBeLessThanOrEqual(5);
-      } finally {
-        holder.kill();
-      }
-    },
-  );
+      expect(Math.abs(start - spawnedAt)).toBeLessThanOrEqual(5);
+    } finally {
+      holder.kill();
+    }
+  });
 });
