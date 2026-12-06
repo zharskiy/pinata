@@ -285,7 +285,7 @@ Empty values, `true`, `false`, `yes`, `no`, `on`, `off` and numbers stay. Nothin
 
 ### MCP sign-in
 
-MCP servers sign in on your Mac: a launch runs `pi mcp login <name>` when a token is missing, and the proxy opens a browser sign-in when one expires. A server only in a project's `.pi/mcp.json` gets no token; add it with `pi mcp add`.
+MCP servers sign in on your Mac: a launch runs `pi mcp login <name>` when a token is missing, and the proxy opens a browser sign-in when one expires. Ctrl-C skips the sign-in at launch; the launch goes on without that server's token. A server only in a project's `.pi/mcp.json` gets no token; add it with `pi mcp add`.
 
 ## Corporate proxy and TLS inspection
 
