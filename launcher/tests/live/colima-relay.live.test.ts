@@ -27,7 +27,7 @@ const buildImage = async (backend: Backend, tag: string, dockerfile: string) => 
 const listen = () =>
   new Promise<Server>((resolve) => {
     const server = createServer((socket) => {
-      socket.on("data", () => socket.end("pong from host\n"));
+      socket.once("data", () => socket.end("pong from host\n"));
     });
 
     server.listen(0, "127.0.0.1", () => resolve(server));
