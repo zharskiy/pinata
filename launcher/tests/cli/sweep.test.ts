@@ -483,3 +483,89 @@ describe("the session markers of a launch whose launcher died", () => {
     expect(await exists(record)).toBe(true);
   });
 });
+
+describe("the sweep while a launch registers", () => {
+  const setup = async () => {
+    const { fake, harness } = await fakeHarness();
+    const layout = stateLayout(harness.stateDir);
+    const hash = sha256Hex(harness.repoRoot);
+    const dead = {
+      launchId: newLaunchId(),
+      repoHash: hash,
+      startedAt: 1,
+      ...(await processMark()),
+      pid: DEAD_PID,
+    };
+    const agent = (launchId: string, repoHash = hash) =>
+      fake.addContainer({
+        name: `pinata-repo-${launchId}`,
+        labels: {
+          [LABELS.managed]: "true",
+          [LABELS.role]: "agent",
+          [LABELS.repoHash]: repoHash,
+          [LABELS.launchId]: launchId,
+        },
+        state: "running",
+        image: "x",
+      });
+
+    await harness.writeJson(layout.repo(hash).record, { root: harness.repoRoot });
+
+    await harness.writeJson(join(layout.launches, `${dead.launchId}.json`), dead);
+
+    await mkdir(layout.proxy.directory, { recursive: true });
+
+    await writeFile(layout.proxy.token, "a".repeat(64));
+
+    await fake.backend.prepareRelay({ hostPort: 3128, imageId: "relay", preamble: "PINATA test" });
+
+    const ended = agent(dead.launchId);
+    const live = async (repoHash = hash) => {
+      const launch = { launchId: newLaunchId(), repoHash, startedAt: 2, ...(await processMark()) };
+
+      await registerLaunch(harness.stateDir, launch);
+
+      return { launch, container: agent(launch.launchId, repoHash) };
+    };
+    const registered: Array<Awaited<ReturnType<typeof live>>> = [];
+    const racing = (repoHash = hash): Backend => ({
+      ...fake.backend,
+      findContainers: async (labels) => {
+        const found = await fake.backend.findContainers(labels);
+
+        if (registered.length === 0) {
+          registered.push(await live(repoHash));
+        }
+
+        return found;
+      },
+    });
+
+    return { fake, harness, layout, ended, registered, racing };
+  };
+
+  it("keeps the ground and the proxy for a launch that registers while it runs", async () => {
+    const { fake, harness, layout, ended, registered, racing } = await setup();
+
+    await sweepOrphans(harness.deps, racing());
+
+    expect(fake.containers.has(ended)).toBe(false);
+    expect(fake.containers.has(registered[0]?.container ?? "")).toBe(true);
+    expect(fake.relays.size).toBe(1);
+    expect(harness.proxyStops()).toBe(0);
+    expect(await exists(layout.proxy.token)).toBe(true);
+  });
+
+  it("removes the dead repository's container but keeps the ground for a launch in another repository that registers while it runs", async () => {
+    const { fake, harness, layout, ended, registered, racing } = await setup();
+
+    await sweepOrphans(harness.deps, racing(sha256Hex(join(harness.repoRoot, "other"))));
+
+    expect(fake.containers.has(ended)).toBe(false);
+    expect(fake.containers.has(registered[0]?.container ?? "")).toBe(true);
+    expect(fake.relays.size).toBe(1);
+    expect(harness.proxyStops()).toBe(0);
+    expect(await exists(layout.proxy.token)).toBe(true);
+    expect(await liveLaunches(harness.stateDir)).toEqual([registered[0]?.launch]);
+  });
+});
