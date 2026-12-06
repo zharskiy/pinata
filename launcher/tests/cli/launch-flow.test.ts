@@ -42,6 +42,39 @@ const occurrences = (text: string, part: string) => text.split(part).length - 1;
 const never = () => new Promise<never>(() => undefined);
 
 describe("signals from the launch registration to the end of the session", () => {
+  it("says once that it stops, aborts the image build at once and leaves nothing", async () => {
+    const signals = new EventEmitter();
+    const fake = createFakeBackend();
+    const counts: number[] = [];
+    const listening = () => PREPARATION_SIGNALS.map((name) => signals.listenerCount(name));
+    const backend: Backend = {
+      ...fake.backend,
+      buildImage: (_context, _tag, options) =>
+        new Promise((_resolve, reject) => {
+          counts.push(...listening());
+
+          options?.signal?.addEventListener("abort", () => reject(new LauncherError("engine: aborted")), {
+            once: true,
+          });
+
+          signals.emit("SIGINT");
+        }),
+    };
+    const harness = await createHarness({ backend: () => backend });
+
+    harness.deps.signals = signals;
+
+    expect(await run([], harness.deps)).toBe(130);
+    expect(counts).toEqual([1, 1, 1]);
+    expect(listening()).toEqual([0, 0, 0]);
+    expect(occurrences(harness.stderr(), STOPPING)).toBe(1);
+    expect(occurrences(harness.stderr(), STOPPING_NOW)).toBe(0);
+    expect(harness.exits).toEqual([]);
+    expect(fake.builds).toEqual([]);
+    expect(fake.containers.size).toBe(0);
+    expect(await liveLaunches(harness.stateDir)).toEqual([]);
+  });
+
   it("finishes any other step on a first signal and stops before the next", async () => {
     const signals = new EventEmitter();
     const fake = createFakeBackend();

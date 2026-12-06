@@ -139,6 +139,7 @@ export const createImageOperations = (client: EngineClient) => {
           query: buildQuery(tag, options),
           stream: Readable.from([tarOf(context)]),
           contentType: "application/x-tar",
+          signal: options.signal,
         },
         output.take,
       )

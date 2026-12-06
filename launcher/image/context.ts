@@ -9,6 +9,7 @@ export interface BuildContextInput {
   stateDir: string;
   env?: Record<string, string | undefined>;
   progress?: (step: string) => void;
+  signal?: AbortSignal;
 }
 
 export interface ContextBuild {
@@ -30,7 +31,7 @@ export const buildInContext = async (
   const context = { files: build.files, folders: CA_DIRS };
 
   return input.backend
-    .buildImage(context, build.tag, { args, labels, progress: input.progress })
+    .buildImage(context, build.tag, { args, labels, progress: input.progress, signal: input.signal })
     .catch(explain)
     .catch(proxy.failure);
 };
