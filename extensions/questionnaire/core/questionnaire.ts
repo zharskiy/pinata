@@ -11,8 +11,11 @@ import {
 
 export const NAMESPACE = "pi-questionnaire";
 
-const DESCRIPTION =
-  "Ask the user a batch of mutually independent multiple-choice questions in one interactive form. Each question also accepts a typed answer unless allowOther is false, and the user may cancel. Interactive sessions only: it errors in non-interactive runs.";
+const DESCRIPTION = [
+  "Ask the user a batch of mutually independent multiple-choice questions in one interactive form. Each question also accepts a typed answer unless allowOther is false, and the user may cancel. Interactive sessions only: it errors in non-interactive runs.",
+  "Use it only when you are blocked on a decision that is genuinely the user's to make: one you cannot resolve from the request, the code, or sensible defaults. When a choice has a conventional default or the code can settle it, pick it, say so in your reply, and proceed.",
+  "The user sees only the form: not your reasoning, not what tools or agents returned, and possibly not the text you wrote earlier in this turn. Make each question stand on its own: say in a clause what you found that raises it, and name the files, settings or behaviour you are asking about in the question itself. Keep it to one or two sentences; what each choice leads to goes in the option descriptions.",
+].join("\n\n");
 
 const PROMPT_SNIPPET = "Ask a batch of independent multiple-choice questions in one form";
 
@@ -20,6 +23,7 @@ const PROMPT_GUIDELINES = [
   "Use questionnaire for user decisions (concrete options; prefer over prose).",
   "Batch independent questions in one call; defer dependent questions to a later call.",
   "On cancel or non-interactive results, pick a sensible default or stop.",
+  "The user sees neither your reasoning nor what tools and agents returned: any question to the user, in questionnaire or in prose, names what it is about and what raised it, in one or two sentences.",
 ];
 
 const NOT_INTERACTIVE =
@@ -40,16 +44,29 @@ const PARAMETERS = {
             type: "string",
             description: "Short contextual label for tab bar, e.g. 'Scope', 'Priority' (defaults to Q1, Q2)",
           },
-          prompt: { type: "string", description: "The full question text to display" },
+          prompt: {
+            type: "string",
+            description:
+              'The complete question, readable on its own: what raised it and the exact items it is about, ending with a question mark. One or two sentences. Example: "`auth/session.ts` and `auth/token.ts` both refresh the token; which one should keep doing it?"',
+          },
           options: {
             type: "array",
-            description: "Available options to choose from",
+            description:
+              "Available options to choose from: distinct choices. Add no 'other' option; the form already takes a typed answer unless allowOther is false.",
             items: {
               type: "object",
               properties: {
                 value: { type: "string", description: "The value returned when selected" },
-                label: { type: "string", description: "Display label for the option" },
-                description: { type: "string", description: "Optional description shown below label" },
+                label: {
+                  type: "string",
+                  description:
+                    'Display label for the option: the choice itself in 1-5 words. Only when you have a reason to recommend one, put it first, end its label with "(Recommended)" and give the reason in its description.',
+                },
+                description: {
+                  type: "string",
+                  description:
+                    "One short line on what choosing this leads to: the consequence or trade-off the label does not show. Omit only when the label says it all.",
+                },
               },
               required: ["value", "label"],
               additionalProperties: false,
