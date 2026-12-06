@@ -92,6 +92,8 @@ describe("pi install and pi remove", () => {
       "git:x",
       `git:file://${harness.repoRoot}`,
       "git@github.com:acme/ext",
+      "git://example.com/acme/ext",
+      "https://example.com/ext",
     ];
 
     expect(await Promise.all(sources.map((source) => run(["install", source], harness.deps)))).toEqual(
@@ -105,7 +107,7 @@ describe("pi install and pi remove", () => {
     });
   });
 
-  it("refuses npm specs that name a path or another protocol", async () => {
+  it("refuses npm specs that name a local path", async () => {
     const harness = await createHarness({ backend: noBackend });
     const sources = [
       "npm:/opt/ext",
@@ -121,7 +123,7 @@ describe("pi install and pi remove", () => {
     expect(hostPiRuns(harness)).toEqual([]);
     sources.forEach((source) => {
       expect(harness.stderr()).toContain(
-        `pinata: ${source} is not a plain npm package name and version; not installed on the host\n`,
+        `pinata: ${source} is an npm spec that names a local path, which pinata cannot check against the folders a sandbox can rewrite; not installed on the host\n`,
       );
     });
   });
@@ -216,15 +218,26 @@ describe("pi install and pi remove", () => {
     expect(hostPiRuns(harness)).toEqual([["install", ext]]);
   });
 
-  it("runs pi uninstall on the host like remove and takes git:// URLs as git sources", async () => {
+  it("runs pi uninstall on the host like remove and takes the git sources pi takes as git", async () => {
     const harness = await createHarness({ backend: noBackend });
+    const sources = [
+      "git://github.com/acme/ext",
+      "git:localhost/acme/ext@v1+x",
+      "https://github.com/acme/ext#v1:x",
+    ];
 
     expect(await run(["uninstall", "npm:foo"], harness.deps)).toBe(0);
-    expect(await run(["install", "git://example.com/acme/ext"], harness.deps)).toBe(0);
-    expect(hostPiRuns(harness)).toEqual([
-      ["uninstall", "npm:foo"],
-      ["install", "git://example.com/acme/ext"],
-    ]);
+    expect(await Promise.all(sources.map((source) => run(["install", source], harness.deps)))).toEqual(
+      sources.map(() => 0),
+    );
+    expect(hostPiRuns(harness)[0]).toEqual(["uninstall", "npm:foo"]);
+    expect(
+      hostPiRuns(harness)
+        .slice(1)
+        .map((args) => args.join(" "))
+        .sort(),
+    ).toEqual(sources.map((source) => `install ${source}`).sort());
+    expect(harness.stderr()).toBe("");
   });
 
   it("passes a project install with -l straight through", async () => {

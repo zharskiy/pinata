@@ -1,5 +1,7 @@
+import { posix } from "node:path";
 import { hrefWithoutUserinfo, isPlainObject, parsedUrl } from "../../helpers/index.ts";
 import type { JsonObject } from "../shared/index.ts";
+import { hostedRepo } from "./hosted-git.ts";
 
 export const sourceOfEntry = (entry: unknown) => {
   if (typeof entry === "string") {
@@ -12,103 +14,238 @@ export const sourceOfEntry = (entry: unknown) => {
 export const withSource = (entry: unknown, source: string) =>
   typeof entry === "string" ? source : { ...(entry as JsonObject), source };
 
+export interface GitSource {
+  type: "git";
+  repo: string;
+  host: string;
+  path: string;
+  ref?: string;
+}
+
+export type PackageSource =
+  | { type: "npm"; name: string; version?: string }
+  | GitSource
+  | { type: "local"; path: string };
+
 const NPM_PREFIX = "npm:";
 
-const NPM_SPEC = /^(@[A-Za-z0-9][A-Za-z0-9._~-]*\/)?[A-Za-z0-9][A-Za-z0-9._~-]*(@[A-Za-z0-9._^~<>=|*+ -]+)?$/;
+const NPM_SPEC = /^(@?[^@]+(?:\/[^@]+)?)(?:@(.+))?$/;
 
-const GIT_PREFIX = /^git:(?!\/\/)/;
+const NON_LOCAL_PREFIXES = ["npm:", "git:", "github:", "http:", "https:", "ssh:", "builtin:"];
 
-const GIT_PART = /^[A-Za-z0-9._-]+$/;
+const GIT_PREFIX = "git:";
 
-const GIT_HOST = /^[A-Za-z0-9.-]+$/;
+const GIT_URL = /^(https?|ssh|git):\/\//i;
 
-const GIT_REF = /^[A-Za-z0-9._/-]+$/;
+const GIT_URL_PREFIXES = ["https://", "http://", "ssh://", "git://"];
 
 const SCP_SOURCE = /^git@([^:]+):(.+)$/;
 
-const SHORT_SOURCE = /^([^/]+)\/(.+)$/;
+const URL_PREFIXES = ["http://", "https://", "ssh://", "git://", "git@"];
 
-const isRepoPath = (path: string) => {
-  const parts = path.replace(/\.git$/, "").split("/");
+const splitAt = (repo: string, path: string, join: (repoPath: string) => string) => {
+  const at = path.indexOf("@");
+  const repoPath = path.slice(0, at);
+  const ref = path.slice(at + 1);
 
-  return parts.length >= 2 && parts.every((part) => GIT_PART.test(part) && part !== "." && part !== "..");
+  return at < 0 || repoPath === "" || ref === "" ? { repo } : { repo: join(repoPath), ref };
 };
 
-const withoutRef = (path: string) => {
-  const [repo = "", ref] = path.split(/[@#]/, 2);
-
-  return ref === undefined || GIT_REF.test(ref) ? repo : undefined;
-};
-
-const isGitPath = (host: string, path: string) => {
-  const repo = withoutRef(path);
-
-  return GIT_HOST.test(host) && repo !== undefined && isRepoPath(repo);
-};
-
-const GIT_URL = /^(https?|ssh|git):\/\//;
-
-const isGitUrl = (text: string) => {
+const splitUrlRef = (url: string) => {
   try {
-    const url = new URL(text);
-    const ref = url.hash.slice(1);
+    const parsed = new URL(url);
 
-    return (
-      url.search === "" &&
-      (ref === "" || GIT_REF.test(ref)) &&
-      isGitPath(url.hostname, url.pathname.replace(/^\/+|\/+$/g, ""))
-    );
+    return splitAt(url, parsed.pathname.replace(/^\/+/, ""), (repoPath) => {
+      parsed.pathname = `/${repoPath}`;
+
+      return parsed.toString().replace(/\/$/, "");
+    });
   } catch {
-    return false;
+    return { repo: url };
   }
 };
 
-const isPrefixedGitShorthand = (text: string) => {
-  const scp = SCP_SOURCE.exec(text);
+const splitRef = (url: string): { repo: string; ref?: string } => {
+  const scp = SCP_SOURCE.exec(url);
 
   if (scp !== null) {
-    return isGitPath(scp[1] ?? "", scp[2] ?? "");
+    return splitAt(url, scp[2] ?? "", (repoPath) => `git@${scp[1] ?? ""}:${repoPath}`);
   }
 
-  const short = SHORT_SOURCE.exec(text);
+  if (url.includes("://")) {
+    return splitUrlRef(url);
+  }
 
-  return short !== null && (short[1] ?? "").includes(".") && isGitPath(short[1] ?? "", short[2] ?? "");
+  const slash = url.indexOf("/");
+
+  return slash < 0
+    ? { repo: url }
+    : splitAt(url, url.slice(slash + 1), (repoPath) => `${url.slice(0, slash)}/${repoPath}`);
 };
 
-const isGitSource = (source: string) => {
+const decodedOrUndefined = (value: string) => {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return undefined;
+  }
+};
+
+const isUnsafePart = (value: string, allowSlash: boolean) => {
+  const decoded = decodedOrUndefined(value);
+
+  return (
+    decoded === undefined ||
+    [value, decoded].some(
+      (text) =>
+        text.includes("\0") ||
+        text.includes("\\") ||
+        text.startsWith("/") ||
+        (!allowSlash && text.includes("/")) ||
+        text.split("/").includes(".."),
+    )
+  );
+};
+
+const gitSource = (repo: string, host: string, path: string, ref: string | undefined) => {
+  const repoPath = path.replace(/\.git$/, "").replace(/^\/+/, "");
+
+  if (path.startsWith("/") || host === "" || repoPath === "" || repoPath.split("/").length < 2) {
+    return undefined;
+  }
+
+  return isUnsafePart(host, false) || isUnsafePart(repoPath, true)
+    ? undefined
+    : ({ type: "git", repo, host, path: repoPath, ...(ref === undefined ? {} : { ref }) } as const);
+};
+
+const genericLocation = (repo: string) => {
+  const scp = SCP_SOURCE.exec(repo);
+
+  if (scp !== null) {
+    return { repo, host: scp[1] ?? "", path: scp[2] ?? "" };
+  }
+
+  if (GIT_URL_PREFIXES.some((prefix) => repo.startsWith(prefix))) {
+    const url = parsedUrl(repo);
+
+    return url === undefined
+      ? undefined
+      : { repo, host: url.hostname, path: url.pathname.replace(/^\/+/, "") };
+  }
+
+  const slash = repo.indexOf("/");
+  const host = repo.slice(0, slash);
+
+  return slash < 0 || (!host.includes(".") && host !== "localhost")
+    ? undefined
+    : { repo: `https://${repo}`, host, path: repo.slice(slash + 1) };
+};
+
+const genericGitSource = (url: string) => {
+  const split = splitRef(url);
+  const location = genericLocation(split.repo);
+
+  return location === undefined
+    ? undefined
+    : gitSource(location.repo, location.host, location.path, split.ref);
+};
+
+const hostedCandidates = (url: string, split: { repo: string; ref?: string }, prefix: string) =>
+  [split.ref === undefined ? undefined : `${prefix}${split.repo}#${split.ref}`, `${prefix}${url}`].flatMap(
+    (candidate) => {
+      const hosted = candidate === undefined ? undefined : hostedRepo(candidate);
+
+      return hosted === undefined || (split.ref !== undefined && hosted.project.includes("@"))
+        ? []
+        : [hosted];
+    },
+  );
+
+const hostedGitSource = (url: string) => {
+  const split = splitRef(url);
+  const direct = hostedCandidates(url, split, "")[0];
+  const viaHttps = direct === undefined ? hostedCandidates(url, split, "https://")[0] : undefined;
+  const hosted = direct ?? viaHttps;
+
+  if (hosted === undefined) {
+    return undefined;
+  }
+
+  const written = direct !== undefined && URL_PREFIXES.some((prefix) => split.repo.startsWith(prefix));
+  const repo = written ? split.repo : `https://${split.repo}`;
+  const ref = hosted.committish || split.ref || undefined;
+
+  return { source: gitSource(repo, hosted.domain, `${hosted.user}/${hosted.project}`, ref) };
+};
+
+const parsedGit = (source: string) => {
   const text = source.trim();
+  const prefixed = text.startsWith(GIT_PREFIX);
+  const url = prefixed ? text.slice(GIT_PREFIX.length).trim() : text;
 
-  const prefixed = GIT_PREFIX.test(text);
-  const rest = prefixed ? text.slice("git:".length).trim() : text;
-
-  if (GIT_URL.test(rest)) {
-    return isGitUrl(rest);
+  if (!prefixed && !GIT_URL.test(url)) {
+    return undefined;
   }
 
-  return prefixed && isPrefixedGitShorthand(rest);
+  const hosted = hostedGitSource(url);
+
+  return hosted === undefined ? genericGitSource(url) : hosted.source;
 };
 
-type PackageSource =
-  | { kind: "remote" }
-  | { kind: "refused"; reason: string }
-  | { kind: "local"; text: string };
-
-export const classifySource = (source: string): PackageSource => {
+/**
+ * Reads a package source the way pi's `DefaultPackageManager.parseSource` does, with its git
+ * branch as pi's `parseGitUrl`: `npm:` is npm, a source pi takes for a git repo is git, and any
+ * other source is a local path.
+ */
+export const parsePackageSource = (source: string): PackageSource => {
   if (source.startsWith(NPM_PREFIX)) {
-    return NPM_SPEC.test(source.slice(NPM_PREFIX.length).trim())
-      ? { kind: "remote" }
-      : { kind: "refused", reason: "is not a plain npm package name and version" };
+    const spec = source.slice(NPM_PREFIX.length).trim();
+    const match = NPM_SPEC.exec(spec);
+    const version = match?.[2];
+
+    return { type: "npm", name: match?.[1] ?? spec, ...(version === undefined ? {} : { version }) };
   }
 
-  return isGitSource(source) ? { kind: "remote" } : { kind: "local", text: source.trim() };
+  const text = source.trim();
+  const git = NON_LOCAL_PREFIXES.some((prefix) => text.startsWith(prefix)) ? parsedGit(source) : undefined;
+
+  return git ?? { type: "local", path: source };
 };
 
-export const isRemoteSource = (source: string) => classifySource(source).kind === "remote";
+export const isRemoteSource = (source: string) => parsePackageSource(source).type !== "local";
 
-const REMOTE_FORM = /^(?:npm:|git:|https?:\/\/|ssh:\/\/)/;
+const NPM_PATH = /^(?:[./\\]|~\/|[A-Za-z]:|(?:git\+)?file:|link:)/i;
 
-export const isUnreadableRemote = (source: string) =>
-  REMOTE_FORM.test(source.trim()) && !isRemoteSource(source);
+const NPM_TARBALL = /^(?![a-z][a-z0-9+.-]*:\/\/).*\.(?:tgz|tar\.gz|tar)$/i;
+
+/** An npm spec that npm installs from a folder, a file or a local repo instead of a registry. */
+export const isNpmPathSpec = (source: PackageSource) =>
+  source.type === "npm" &&
+  [source.name, source.version ?? ""].some((part) => NPM_PATH.test(part) || NPM_TARBALL.test(part));
+
+/** The folder under pi's git dir that pi clones a git source into, as `path.join` resolves it. */
+export const checkoutOf = (git: GitSource) => posix.join(git.host, git.path).replace(/\/+$/, "");
+
+/**
+ * The git source pinned to `ref`, written as the source was, or undefined when pi would not read
+ * the pinned text as the same repo at that ref.
+ */
+export const withGitRef = (source: string, ref: string) => {
+  const parsed = parsePackageSource(source);
+  const text = source.trim();
+  const prefix = text.startsWith(GIT_PREFIX) ? GIT_PREFIX : "";
+  const repo = splitRef(text.slice(prefix.length).trim()).repo.replace(/#.*$/, "").replace(/\/+$/, "");
+  const pinned = `${prefix}${repo}@${ref}`;
+  const reread = parsePackageSource(pinned);
+
+  return parsed.type === "git" &&
+    reread.type === "git" &&
+    checkoutOf(reread) === checkoutOf(parsed) &&
+    reread.ref === ref
+    ? pinned
+    : undefined;
+};
 
 const URL_IN_SOURCE = /^((?:git:)?)([a-z][a-z0-9+.-]*:\/\/.*)$/i;
 

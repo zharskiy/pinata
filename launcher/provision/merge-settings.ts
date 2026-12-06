@@ -5,7 +5,7 @@ import { isWithin } from "../../helpers/index.ts";
 import { HOST_ONLY_SETTINGS } from "../config/index.ts";
 import type { JsonObject } from "../hostpi/index.ts";
 import { expandHome, GUEST_PATHS } from "../shared/index.ts";
-import { isUnreadableRemote, sourceOfEntry, withoutSourceCredential, withSource } from "./package-source.ts";
+import { sourceOfEntry, withoutSourceCredential, withSource } from "./package-source.ts";
 import { hostAgentsSkillsDir } from "./render.ts";
 
 export interface HostSettingsContext {
@@ -64,12 +64,6 @@ const placedPackage = (
   context: HostSettingsContext,
 ): { entry?: unknown; notice?: string } => {
   const source = sourceOfEntry(entry);
-
-  if (source !== undefined && isUnreadableRemote(source)) {
-    return {
-      notice: `settings.json: package ${source} is not a package source pinata can read; skipped in the sandbox`,
-    };
-  }
 
   if (source === undefined || !isLocalSource(source)) {
     return { entry };

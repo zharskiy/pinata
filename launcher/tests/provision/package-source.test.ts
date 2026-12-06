@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { isRemoteSource, withoutSourceCredential } from "../../provision/package-source.ts";
+import {
+  isNpmPathSpec,
+  parsePackageSource,
+  withGitRef,
+  withoutSourceCredential,
+} from "../../provision/package-source.ts";
 
 describe("withoutSourceCredential", () => {
   it("strips a password, or a web user, from a URL source and keeps a bare ssh user and the git: prefix", () => {
@@ -51,35 +56,49 @@ describe("withoutSourceCredential", () => {
   });
 });
 
-describe("isRemoteSource", () => {
-  it("reads npm and git sources by the grammar pinata's host install uses", () => {
-    const remote = [
-      "npm:tool",
-      "npm:@scope/tool@^1.2",
-      "git:github.com/owner/repo@v1",
-      "git:git@github.com:owner/repo",
-      "https://github.com/owner/repo",
-      "ssh://git@example.org/team/ext.git",
-      "https://github.com/owner/repo/",
-      "git:github.com/owner/repo#v1",
-      "git:git@github.com:owner/repo#v1",
-      "npm:tool@beta_1",
+describe("isNpmPathSpec", () => {
+  it("marks an npm spec that npm installs from a folder, a file or a local repo", () => {
+    const paths = [
+      "npm:./ext",
+      "npm:../ext",
+      "npm:/opt/ext",
+      "npm:~/ext",
+      "npm:file:../ext",
+      "npm:link:../ext",
+      "npm:git+file:///repo",
+      "npm:foo@file:../ext",
+      "npm:foo@../ext",
+      "npm:ext.tgz",
     ];
-    const other = [
-      "npm:foo bar",
+    const registry = [
+      "npm:tool",
+      "npm:@scope/tool@~1.2",
       "npm:x@npm:other@2.0.0",
-      "https://github.com/owner/repo?x=1",
-      "https://example.org/repo",
-      "HTTPS://github.com/owner/repo",
-      "git:example.org/own er/repo",
-      "./local/ext",
-      "git:localhost/owner/repo",
-      "git:github.com/owner/repo@v1+x",
-      "git:github.com/owner/repo#v1~1",
-      "https://github.com/owner/repo#v1:x",
+      "npm:x@https://example.com/x.tgz",
+      "./ext",
+      "git:github.com/owner/repo",
     ];
 
-    expect(remote.filter(isRemoteSource)).toEqual(remote);
-    expect(other.filter(isRemoteSource)).toEqual([]);
+    expect(paths.filter((source) => isNpmPathSpec(parsePackageSource(source)))).toEqual(paths);
+    expect(registry.filter((source) => isNpmPathSpec(parsePackageSource(source)))).toEqual([]);
+  });
+});
+
+describe("withGitRef", () => {
+  it("pins a git source as written, or gives nothing when pi would read the pin as another repo", () => {
+    const ref = "a".repeat(40);
+    const cases: Array<[string, string | undefined]> = [
+      ["git:github.com/owner/repo", `git:github.com/owner/repo@${ref}`],
+      ["git:github.com/owner/repo@v1+x", `git:github.com/owner/repo@${ref}`],
+      ["git:github.com/owner/repo#v1~1", `git:github.com/owner/repo@${ref}`],
+      ["https://github.com/owner/repo/", `https://github.com/owner/repo@${ref}`],
+      ["git:git@example.org:team/ext@v1:x", `git:git@example.org:team/ext@${ref}`],
+      ["git:localhost/owner/repo", `git:localhost/owner/repo@${ref}`],
+      ["git://github.com/owner/repo", `git://github.com/owner/repo@${ref}`],
+      ["https://github.com/owner/repo?x=1", undefined],
+      ["npm:tool", undefined],
+    ];
+
+    expect(cases.map(([source]) => withGitRef(source, ref))).toEqual(cases.map(([, pinned]) => pinned));
   });
 });

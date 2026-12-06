@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { classifySource } from "../provision/index.ts";
+import { isNpmPathSpec, parsePackageSource } from "../provision/index.ts";
 import { expandHome, PI_AGENT_DIR_VARIABLE, withMcpLoginDir } from "../shared/index.ts";
 import { sandboxWriteRootOf, sandboxWriteRoots } from "../workspace/index.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf, writeLine } from "./core/deps.ts";
@@ -39,8 +39,11 @@ const resolvedLocal = async (deps: CliDeps, text: string) => {
   return { path, sandboxWritable: sandboxWriteRootOf(path, roots) !== undefined };
 };
 
-const refuse = (deps: CliDeps, source: string, reason: string) => {
-  writeLine(deps.stderr, `pinata: ${source} ${reason}; not installed on the host`);
+const NPM_PATH_REFUSAL =
+  "is an npm spec that names a local path, which pinata cannot check against the folders a sandbox can rewrite";
+
+const refuse = (deps: CliDeps, source: string) => {
+  writeLine(deps.stderr, `pinata: ${source} ${NPM_PATH_REFUSAL}; not installed on the host`);
 
   return 1;
 };
@@ -49,14 +52,14 @@ const sandboxWritableNotice = (source: string) =>
   `pinata: ${source} lies in the workspace root or a folder a sandbox has run in, which a sandbox can rewrite; pi on the host runs it as it is`;
 
 const packageCommand = async (deps: CliDeps, argv: string[], source: string) => {
-  const classified = classifySource(source);
+  const parsed = parsePackageSource(source);
   const [command = ""] = argv;
 
-  if (classified.kind === "refused" && command === "install") {
-    return refuse(deps, source, classified.reason);
+  if (isNpmPathSpec(parsed) && command === "install") {
+    return refuse(deps, source);
   }
 
-  const local = classified.kind === "local" ? await resolvedLocal(deps, classified.text) : undefined;
+  const local = parsed.type === "local" ? await resolvedLocal(deps, parsed.path.trim()) : undefined;
 
   if (local?.sandboxWritable === true && command === "install") {
     writeLine(deps.stderr, sandboxWritableNotice(source));
@@ -153,13 +156,13 @@ const updateSource = (args: string[]) =>
 
 const updateArgv = async (deps: CliDeps, argv: string[], args: string[]) => {
   const source = updateSource(args);
-  const classified = source === undefined ? undefined : classifySource(source);
+  const parsed = source === undefined ? undefined : parsePackageSource(source);
 
-  if (source === undefined || classified?.kind !== "local") {
+  if (source === undefined || parsed?.type !== "local") {
     return argv;
   }
 
-  const { path } = await resolvedLocal(deps, classified.text);
+  const { path } = await resolvedLocal(deps, parsed.path.trim());
 
   return argv.map((arg) => (arg === source ? path : arg));
 };

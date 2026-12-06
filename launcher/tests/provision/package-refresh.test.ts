@@ -17,9 +17,6 @@ const TAG_OBJECT = "c".repeat(40);
 
 const isRemoval = (spec: ExecSpec) => spec.command[2]?.includes("rm -rf --") === true;
 
-const skipped = (source: string) =>
-  `settings.json: package ${source} is not a package source pinata can read; skipped in the sandbox`;
-
 const DEFERRED_NOTICE =
   "sandbox packages follow the host: git packages refresh at the next launch (another session is running)";
 
@@ -329,7 +326,7 @@ describe("sandbox packages follow the host", () => {
     expect(await exists(checkout)).toBe(false);
   });
 
-  it("skips a traversal or odd source and never removes a path outside the volume git dir", async () => {
+  it("passes a traversal or odd source on as written and never removes a path outside the volume git dir", async () => {
     const env = await setup();
     const sources = [
       "git:github.com/../../sessions",
@@ -352,13 +349,13 @@ describe("sandbox packages follow the host", () => {
 
     const result = await env.sync(sources);
 
-    expect(result.notices).toEqual(sources.map(skipped));
-    expect((await env.volumeSettings()).packages).toEqual([]);
+    expect(result.notices).toEqual([]);
+    expect((await env.volumeSettings()).packages).toEqual(sources);
     expect(env.removals()).toHaveLength(0);
     expect(await exists(sessions)).toBe(true);
     expect(await env.stamp()).toEqual({});
   });
-  it("skips npm alias, hosted and URL specs and leaves a renamed spec as written", async () => {
+  it("leaves npm alias, hosted and URL specs and a renamed spec as written", async () => {
     const env = await setup();
     const refused = ["npm:x@npm:other@2.0.0", "npm:x@github:user/repo", "npm:x@https://example.com/x.tgz"];
 
@@ -368,8 +365,8 @@ describe("sandbox packages follow the host", () => {
 
     const result = await env.sync([...refused, "npm:renamed"]);
 
-    expect(result.notices).toEqual(refused.map(skipped));
-    expect((await env.volumeSettings()).packages).toEqual(["npm:renamed"]);
+    expect(result.notices).toEqual([]);
+    expect((await env.volumeSettings()).packages).toEqual([...refused, "npm:renamed"]);
     expect(await env.stamp()).toEqual({});
   });
 
@@ -468,17 +465,17 @@ describe("sandbox packages follow the host", () => {
     expect(await env.stamp()).toEqual({ "git:github.com/owner/repo": COMMIT_A });
   });
 
-  it("skips a git URL with a query or a one-part path, which pinata refuses on the host too", async () => {
+  it("leaves a git URL with a query unpinned and a one-part URL, which pi reads as a path, as written", async () => {
     const env = await setup();
-    const refused = ["https://github.com/owner/repo?x=1", "https://example.org/repo"];
+    const sources = ["https://github.com/owner/repo?x=1", "https://example.org/repo"];
 
     await env.hostGit("github.com/owner/repo", COMMIT_A);
 
-    const result = await env.sync(refused);
+    const result = await env.sync(sources);
 
-    expect(result.notices).toEqual(refused.map(skipped));
-    expect((await env.volumeSettings()).packages).toEqual([]);
-    expect(await env.stamp()).toEqual({});
+    expect(result.notices).toEqual([]);
+    expect((await env.volumeSettings()).packages).toEqual(sources);
+    expect(await env.stamp()).toEqual({ "git:github.com/owner/repo": `unpinned:${COMMIT_A}` });
   });
 
   it("pins a git URL with a trailing slash and a shorthand #ref to the checkout of the plain repo", async () => {
