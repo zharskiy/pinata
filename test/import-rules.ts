@@ -257,7 +257,6 @@ export const CRUISE_OPTIONS: ICruiseOptions = {
   parser: "swc",
   tsPreCompilationDeps: true,
   exoticRequireStrings: ["vi.mock", "vi.importActual"],
-  exclude: { path: "/node_modules/" },
   doNotFollow: { path: "^(?:node_modules|launcher/dist)/" },
   enhancedResolveOptions: {
     exportsFields: ["exports"],
