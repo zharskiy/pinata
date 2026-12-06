@@ -107,25 +107,56 @@ describe("pi install and pi remove", () => {
     });
   });
 
-  it("refuses npm specs that name a local path", async () => {
+  it("refuses an npm spec npm could read as a local path, and installs a registry, alias or remote one", async () => {
     const harness = await createHarness({ backend: noBackend });
-    const sources = [
+    const refused = [
       "npm:/opt/ext",
       "npm:file:../ext",
-      "npm:link:../ext",
       "npm:foo@file:../ext",
       "npm:./ext",
+      "npm:x@a/../../../../../../Users/me/ws/evil",
+      "npm:a/../../../../Users/me/ws/evil",
+      "npm:x@ ./evil",
+      "npm:x@git@h:../../../../Users/me/ws/evil",
+    ];
+    const allowed = [
+      "npm:pkg",
+      "npm:@scope/pkg@1.2.3",
+      "npm:pkg@^1",
+      "npm:pkg@latest",
+      "npm:pkg@beta_1",
+      "npm:x@npm:other@2.0.0",
+      "npm:x@https://example.com/x.tgz",
     ];
 
-    expect(await Promise.all(sources.map((source) => run(["install", source], harness.deps)))).toEqual(
-      sources.map(() => 1),
+    expect(await Promise.all(refused.map((source) => run(["install", source], harness.deps)))).toEqual(
+      refused.map(() => 1),
     );
     expect(hostPiRuns(harness)).toEqual([]);
-    sources.forEach((source) => {
+    refused.forEach((source) => {
       expect(harness.stderr()).toContain(
-        `pinata: ${source} is an npm spec that names a local path, which pinata cannot check against the folders a sandbox can rewrite; not installed on the host\n`,
+        `pinata: ${source} is not an npm package name with a version, tag, alias or remote address, so npm could read it as a local path, which pinata cannot check against the folders a sandbox can rewrite; not installed on the host\n`,
       );
     });
+    expect(await Promise.all(allowed.map((source) => run(["install", source], harness.deps)))).toEqual(
+      allowed.map(() => 0),
+    );
+    expect(
+      hostPiRuns(harness)
+        .map((args) => args.join(" "))
+        .sort(),
+    ).toEqual(allowed.map((source) => `install ${source}`).sort());
+  });
+
+  it("refuses a git ref starting with -, which host git would read as an option", async () => {
+    const harness = await createHarness({ backend: noBackend });
+    const source = "git:github.com/acme/ext@--upload-pack=touch /tmp/owned";
+
+    expect(await run(["install", source], harness.deps)).toBe(1);
+    expect(hostPiRuns(harness)).toEqual([]);
+    expect(harness.stderr()).toBe(
+      `pinata: ${source} names a git ref starting with -, which git would read as an option; not installed on the host\n`,
+    );
   });
 
   it("installs a local source outside the repository on the host", async () => {

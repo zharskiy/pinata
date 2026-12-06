@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  isNpmPathSpec,
+  hostInstallRefusal,
   parsePackageSource,
   withGitRef,
   withoutSourceCredential,
@@ -56,31 +56,49 @@ describe("withoutSourceCredential", () => {
   });
 });
 
-describe("isNpmPathSpec", () => {
-  it("marks an npm spec that npm installs from a folder, a file or a local repo", () => {
-    const paths = [
+describe("hostInstallRefusal", () => {
+  it("lets through only npm specs npm reads as a registry package, an alias or a remote address", () => {
+    const refused = [
+      "npm:x@a/../../../../../../Users/me/ws/evil",
+      "npm:a/../../../../Users/me/ws/evil",
+      "npm:x@ ./evil",
+      "npm:x@git@h:../../../../Users/me/ws/evil",
       "npm:./ext",
-      "npm:../ext",
       "npm:/opt/ext",
       "npm:~/ext",
       "npm:file:../ext",
       "npm:link:../ext",
       "npm:git+file:///repo",
-      "npm:foo@file:../ext",
       "npm:foo@../ext",
+      "npm:foo@..",
       "npm:ext.tgz",
+      "npm:x@ext.tgz",
+      "npm:x@npm:y@../evil",
+      "npm:user/repo",
+      "git:github.com/owner/repo@--upload-pack=touch /tmp/x",
+      "git:github.com/owner/repo#-x",
     ];
-    const registry = [
-      "npm:tool",
-      "npm:@scope/tool@~1.2",
+    const allowed = [
+      "npm:pkg",
+      "npm:@scope/pkg@1.2.3",
+      "npm:pkg@^1",
+      "npm:pkg@latest",
+      "npm:pkg@beta_1",
+      "npm:pkg@>=2 <3",
       "npm:x@npm:other@2.0.0",
+      "npm:x@github:user/repo",
       "npm:x@https://example.com/x.tgz",
+      "npm:x@git+ssh://git@example.com/team/x.git",
+      "git:github.com/owner/repo@v1+x",
       "./ext",
-      "git:github.com/owner/repo",
     ];
 
-    expect(paths.filter((source) => isNpmPathSpec(parsePackageSource(source)))).toEqual(paths);
-    expect(registry.filter((source) => isNpmPathSpec(parsePackageSource(source)))).toEqual([]);
+    expect(refused.filter((source) => hostInstallRefusal(parsePackageSource(source)) === undefined)).toEqual(
+      [],
+    );
+    expect(allowed.filter((source) => hostInstallRefusal(parsePackageSource(source)) !== undefined)).toEqual(
+      [],
+    );
   });
 });
 

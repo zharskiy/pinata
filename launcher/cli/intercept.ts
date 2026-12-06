@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isNpmPathSpec, parsePackageSource } from "../provision/index.ts";
+import { hostInstallRefusal, parsePackageSource } from "../provision/index.ts";
 import { expandHome, PI_AGENT_DIR_VARIABLE, withMcpLoginDir } from "../shared/index.ts";
 import { sandboxWriteRootOf, sandboxWriteRoots } from "../workspace/index.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf, writeLine } from "./core/deps.ts";
@@ -39,11 +39,8 @@ const resolvedLocal = async (deps: CliDeps, text: string) => {
   return { path, sandboxWritable: sandboxWriteRootOf(path, roots) !== undefined };
 };
 
-const NPM_PATH_REFUSAL =
-  "is an npm spec that names a local path, which pinata cannot check against the folders a sandbox can rewrite";
-
-const refuse = (deps: CliDeps, source: string) => {
-  writeLine(deps.stderr, `pinata: ${source} ${NPM_PATH_REFUSAL}; not installed on the host`);
+const refuse = (deps: CliDeps, source: string, reason: string) => {
+  writeLine(deps.stderr, `pinata: ${source} ${reason}; not installed on the host`);
 
   return 1;
 };
@@ -54,9 +51,10 @@ const sandboxWritableNotice = (source: string) =>
 const packageCommand = async (deps: CliDeps, argv: string[], source: string) => {
   const parsed = parsePackageSource(source);
   const [command = ""] = argv;
+  const refusal = command === "install" ? hostInstallRefusal(parsed) : undefined;
 
-  if (isNpmPathSpec(parsed) && command === "install") {
-    return refuse(deps, source);
+  if (refusal !== undefined) {
+    return refuse(deps, source, refusal);
   }
 
   const local = parsed.type === "local" ? await resolvedLocal(deps, parsed.path.trim()) : undefined;

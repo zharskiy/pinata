@@ -215,14 +215,43 @@ export const parsePackageSource = (source: string): PackageSource => {
 
 export const isRemoteSource = (source: string) => parsePackageSource(source).type !== "local";
 
-const NPM_PATH = /^(?:[./\\]|~\/|[A-Za-z]:|(?:git\+)?file:|link:)/i;
+export const NPM_NAME = /^(?:@[a-z0-9~][\w.~-]*\/)?[a-z0-9~][\w.~-]*(?<!\.tgz|\.tar|\.tar\.gz)$/i;
 
-const NPM_TARBALL = /^(?![a-z][a-z0-9+.-]*:\/\/).*\.(?:tgz|tar\.gz|tar)$/i;
+const NPM_RANGE_OR_TAG = /^(?![.\s])[\w.^~<>=|*+ -]+(?<![\s]|\.tgz|\.tar|\.tar\.gz)$/i;
 
-/** An npm spec that npm installs from a folder, a file or a local repo instead of a registry. */
-export const isNpmPathSpec = (source: PackageSource) =>
-  source.type === "npm" &&
-  [source.name, source.version ?? ""].some((part) => NPM_PATH.test(part) || NPM_TARBALL.test(part));
+const NPM_REMOTE =
+  /^(?:(?:https?|git|ssh|git\+(?:ssh|https?)):\/\/|(?:github|gitlab|bitbucket|gist):)[^\s]+$/i;
+
+const NPM_ALIAS = "npm:";
+
+const isRegistrySpec = (name: string, version: string | undefined) =>
+  NPM_NAME.test(name) && (version === undefined || NPM_RANGE_OR_TAG.test(version));
+
+const isAliasSpec = (version: string) => {
+  const match = NPM_SPEC.exec(version.slice(NPM_ALIAS.length));
+
+  return version.startsWith(NPM_ALIAS) && match !== null && isRegistrySpec(match[1] ?? "", match[2]);
+};
+
+const isPlainNpmSpec = (name: string, version: string | undefined) =>
+  isRegistrySpec(name, version) ||
+  (NPM_NAME.test(name) && version !== undefined && (NPM_REMOTE.test(version) || isAliasSpec(version)));
+
+/**
+ * Why host pi must not install this source, or undefined. An npm spec passes only as a package
+ * name with no version, a range or tag, a remote address or an `npm:` alias, since npm reads any
+ * other spec as a folder or file that may lie where a sandbox can write. A git ref starting with
+ * `-` would reach host git as an option.
+ */
+export const hostInstallRefusal = (source: PackageSource) => {
+  if (source.type === "npm" && !isPlainNpmSpec(source.name, source.version)) {
+    return "is not an npm package name with a version, tag, alias or remote address, so npm could read it as a local path, which pinata cannot check against the folders a sandbox can rewrite";
+  }
+
+  return source.type === "git" && source.ref?.startsWith("-") === true
+    ? "names a git ref starting with -, which git would read as an option"
+    : undefined;
+};
 
 /** The folder under pi's git dir that pi clones a git source into, as `path.join` resolves it. */
 export const checkoutOf = (git: GitSource) => posix.join(git.host, git.path).replace(/\/+$/, "");

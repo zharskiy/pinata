@@ -5,6 +5,7 @@ import { readJsonObject } from "../shared/index.ts";
 import {
   checkoutOf,
   type GitSource,
+  NPM_NAME,
   parsePackageSource,
   sourceOfEntry,
   withGitRef,
@@ -21,8 +22,6 @@ export interface PinnedPackages {
   packages: unknown[];
   pins: PackagePin[];
 }
-
-const NPM_NAME = /^(?:@[a-z0-9~][\w.~-]*\/)?[a-z0-9~][\w.~-]*$/i;
 
 const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 
