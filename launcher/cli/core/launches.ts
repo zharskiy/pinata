@@ -14,6 +14,7 @@ export const beginLaunch = async (
   deps: CliDeps,
   context: LaunchContext,
   progress: (line: string) => void,
+  signal?: AbortSignal,
 ): Promise<Launch> => {
   const launch = {
     launchId: newLaunchId(),
@@ -21,7 +22,7 @@ export const beginLaunch = async (
     repoHash: context.repoHash,
     startedAt: deps.now(),
   };
-  const lock = { stateDir: context.stateDir, repoHash: context.repoHash, progress };
+  const lock = { stateDir: context.stateDir, repoHash: context.repoHash, progress, signal };
 
   await withPrepareLock(lock, async () => {
     await writeRepoRecord(

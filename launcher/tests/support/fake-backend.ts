@@ -507,6 +507,8 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
     return name;
   };
 
+  const cutoffs: AbortSignal[] = [];
+
   const backendFor = (install: string): Backend => ({
     vm,
     hostAlias: "host.lima.internal",
@@ -680,6 +682,9 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
       return true;
     },
     status: async () => ({ socket: "/fake/docker.sock" }),
+    cutOffBy: (signal) => {
+      cutoffs.push(signal);
+    },
   });
 
   const backend = backendFor(FAKE_INSTALL);
@@ -744,5 +749,6 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
     created,
     relays,
     addContainer,
+    cutoffs,
   };
 };

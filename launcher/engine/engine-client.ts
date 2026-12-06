@@ -33,6 +33,7 @@ export interface EngineClient {
   inspect<T>(path: string): Promise<T | undefined>;
   progress(request: EngineRequest, onLine?: (line: ProgressLine) => void): Promise<void>;
   upgrade(request: EngineRequest): Promise<Hijacked>;
+  cutOffBy(signal: AbortSignal): void;
 }
 
 export const segment = (value: string) => encodeURIComponent(value);
@@ -46,6 +47,8 @@ const PING_PATH = "/_ping";
 const CONTAINERS_PATH = "/containers/";
 
 const TIMED_OUT = "ETIMEDOUT_ENGINE";
+
+const CUT_OFF = "ECUTOFF_ENGINE";
 
 const urlOf = (request: EngineRequest) => {
   const entries = Object.entries(request.query ?? {}).map(([key, value]): [string, string] => [
@@ -178,7 +181,13 @@ export const createEngineClient = (
 ): EngineClient => {
   const retry = retryHint(hints.logs);
 
+  const cutoff: { signal?: AbortSignal; stalled?: boolean } = {};
+
   const failure = (error: NodeJS.ErrnoException, request: EngineRequest, answered = false) => {
+    if (error.code === CUT_OFF) {
+      return new LauncherError(`engine: stopped waiting for ${request.method} ${request.path}`, retry);
+    }
+
     if (error.code === TIMED_OUT) {
       return new EngineTimeout(
         `engine socket ${socket()} did not answer ${request.method} ${request.path}: ${error.message}`,
@@ -201,6 +210,33 @@ export const createEngineClient = (
   const timedOut = (ms: number) =>
     Object.assign(new Error(`no answer within ${ms / 1000} s`), { code: TIMED_OUT });
 
+  const cutOff = () => Object.assign(new Error("stopped waiting"), { code: CUT_OFF });
+
+  const isCutOff = () => cutoff.signal?.aborted === true;
+
+  const onCutoff = (stop: (error: Error) => void) => {
+    const signal = cutoff.signal;
+
+    if (signal === undefined || signal.aborted) {
+      return () => undefined;
+    }
+
+    const abort = () => stop(cutOff());
+
+    signal.addEventListener("abort", abort, { once: true });
+
+    return () => signal.removeEventListener("abort", abort);
+  };
+
+  const boundedAfterCutoff = (timeoutMs: number | undefined) =>
+    isCutOff() ? Math.min(timeoutMs ?? timeouts.callMs, timeouts.callMs) : timeoutMs;
+
+  const timeOut = (ms: number) => {
+    cutoff.stalled = isCutOff();
+
+    return timedOut(ms);
+  };
+
   const open = (request: EngineRequest, extra: Record<string, string> = {}) =>
     httpRequest({
       socketPath: socket(),
@@ -209,10 +245,23 @@ export const createEngineClient = (
       headers: headersOf(request, extra),
     });
 
-  const send = (request: EngineRequest, timeoutMs = request.timeoutMs) =>
+  const send = (request: EngineRequest, given = request.timeoutMs) =>
     new Promise<IncomingMessage>((resolve, reject) => {
+      if (cutoff.stalled === true) {
+        reject(failure(cutOff(), request));
+
+        return;
+      }
+
       const outgoing = open(request);
       const answer: { response?: IncomingMessage } = {};
+      const timeoutMs = boundedAfterCutoff(given);
+
+      const stop = (error: Error) => {
+        answer.response?.destroy(error);
+
+        outgoing.destroy(error);
+      };
 
       outgoing.once("response", (response) => {
         answer.response = response;
@@ -223,14 +272,10 @@ export const createEngineClient = (
       outgoing.once("error", (error) => reject(failure(error, request)));
 
       if (timeoutMs !== undefined) {
-        outgoing.setTimeout(timeoutMs, () => {
-          const error = timedOut(timeoutMs);
-
-          answer.response?.destroy(error);
-
-          outgoing.destroy(error);
-        });
+        outgoing.setTimeout(timeoutMs, () => stop(timeOut(timeoutMs)));
       }
+
+      outgoing.once("close", onCutoff(stop));
 
       writeBody(outgoing, request);
     });
@@ -290,8 +335,20 @@ export const createEngineClient = (
   const upgrade = (request: EngineRequest) =>
     new Promise<Hijacked>((resolve, reject) => {
       const outgoing = open(request, { Connection: "Upgrade", Upgrade: "tcp" });
+      const detach = onCutoff((error) => outgoing.destroy(error));
 
-      outgoing.once("upgrade", (_response, socket, head) => resolve({ socket, head }));
+      outgoing.once("close", detach);
+
+      outgoing.once("upgrade", (_response, socket, head) => {
+        detach();
+
+        socket.once(
+          "close",
+          onCutoff((error) => socket.destroy(error)),
+        );
+
+        resolve({ socket, head });
+      });
 
       outgoing.once("response", (response) => {
         collect(response).then((collected) => reject(engineError(request, collected)), reject);
@@ -302,5 +359,9 @@ export const createEngineClient = (
       writeBody(outgoing, request);
     });
 
-  return { call, json, inspect, progress, upgrade };
+  const cutOffBy = (signal: AbortSignal) => {
+    cutoff.signal = signal;
+  };
+
+  return { call, json, inspect, progress, upgrade, cutOffBy };
 };

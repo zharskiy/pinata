@@ -11,6 +11,7 @@ interface InteractiveOptions {
 export interface RunOptions extends InteractiveOptions {
   input?: string;
   timeoutMs?: number;
+  detached?: boolean;
 }
 
 export interface RunResult {
@@ -48,13 +49,14 @@ const start = (
   file: string,
   args: string[],
   stdio: StdioOptions,
-  options: InteractiveOptions,
+  options: RunOptions,
   baseEnv: NodeJS.ProcessEnv,
 ) =>
   spawn(file, args, {
     cwd: options.cwd,
     env: options.env === undefined ? baseEnv : { ...baseEnv, ...options.env },
     stdio,
+    detached: options.detached === true,
   });
 
 const settle = (file: string, child: ChildProcess) =>

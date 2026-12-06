@@ -254,8 +254,9 @@ const stoppedVm = async (detections: boolean[] = []) => {
   const outsideVm = () => fake.calls.filter((call) => call.args[0] !== "ssh");
   const colimaCalls = () => outsideVm().map((call) => argvOf(call).join(" "));
   const colimaEnvs = () => fake.calls.map((call) => call.options.env);
+  const colimaGroups = () => fake.calls.map((call) => call.options.detached);
 
-  return { home, outside, vm, colimaCalls, colimaEnvs };
+  return { home, outside, vm, colimaCalls, colimaEnvs, colimaGroups };
 };
 
 const PLANNED = [{ location: "/Volumes/work", writable: true }];
@@ -287,6 +288,16 @@ describe("the stopped sandbox VM", () => {
       { COLIMA_HOME: join(context.home, ".colima") },
       { COLIMA_HOME: join(context.home, ".colima") },
     ]);
+  });
+
+  it("runs every colima command in its own process group, so a Ctrl-C in the terminal does not reach it", async () => {
+    const context = await stoppedVm();
+
+    await context.vm.ensureRunning(() => undefined, PLANNED);
+
+    await context.vm.size();
+
+    expect(context.colimaGroups()).toEqual([true, true, true, true]);
   });
 
   it("starts nothing when another launch brought the engine up while this one waited for the VM lock", async () => {

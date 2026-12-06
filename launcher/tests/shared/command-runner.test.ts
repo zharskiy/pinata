@@ -1,4 +1,5 @@
-import { realpath } from "node:fs/promises";
+import { readFile, realpath } from "node:fs/promises";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createProcessRunner, LauncherError, withResolvedCommand } from "../../shared/index.ts";
 import { tempDir } from "../support/temp-dir.ts";
@@ -43,6 +44,30 @@ describe("createProcessRunner run", () => {
 
     expect(result).toEqual({ code: 124, timedOut: true, stdout: "started", stderr: "" });
     expect(Date.now() - begun).toBeLessThan(5000);
+  });
+
+  it("starts a detached command in its own process group and others in pinata's, interactive ones too", async () => {
+    const dir = tempDir("runner");
+    const groupOf = (target: string) => `echo "$$ $(ps -o pgid= -p $$)" > ${target}`;
+    const own = (await runner.run("/bin/ps", ["-o", "pgid=", "-p", String(process.pid)])).stdout.trim();
+
+    await runner.run("/bin/sh", ["-c", groupOf(join(dir, "detached"))], { detached: true });
+
+    await runner.run("/bin/sh", ["-c", groupOf(join(dir, "attached"))]);
+
+    await runner.spawnInteractive("/bin/sh", ["-c", groupOf(join(dir, "interactive"))]);
+
+    const groups = await Promise.all(
+      ["detached", "attached", "interactive"].map(async (name) =>
+        (await readFile(join(dir, name), "utf8")).trim().split(/\s+/),
+      ),
+    );
+
+    expect(groups.map(([pid, group]) => (group === pid ? "own" : group === own ? "pinata" : group))).toEqual([
+      "own",
+      "pinata",
+      "pinata",
+    ]);
   });
 
   it("returns the normal result when the child ends within the timeout", async () => {

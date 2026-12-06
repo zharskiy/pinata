@@ -292,13 +292,13 @@ export const withFileLockUnless = async <T>(
   action: () => Promise<T>,
   unless: Unless,
 ): Promise<LockOutcome<T>> => {
-  if (unless.signal?.aborted === true || (await unless.skip())) {
+  if (await unless.skip()) {
     return { busy: true };
   }
 
   const outcome = await withFileLockIfFree(path, action);
 
-  if (!outcome.busy) {
+  if (!outcome.busy || unless.signal?.aborted === true) {
     return outcome;
   }
 

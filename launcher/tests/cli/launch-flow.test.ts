@@ -4,9 +4,11 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { setTimeout as sleep } from "node:timers/promises";
 import { describe, expect, it, vi } from "vitest";
+import { openContext } from "../../cli/core/context.ts";
 import { onClosedOutput } from "../../cli/core/deps.ts";
 import { CLEANUP_WAITING, GROUND_WAITING, withGroundLock } from "../../cli/core/ground.ts";
 import { hostPathNotices, projectSkillLinkNotices } from "../../cli/core/launch-notices.ts";
+import { PREPARE_WAITING, withPrepareLock } from "../../cli/core/prepare.ts";
 import { type Backend, run, runPinata } from "../../cli/index.ts";
 import type { MountSpec } from "../../engine/index.ts";
 import { liveLaunches } from "../../launches/index.ts";
@@ -19,7 +21,7 @@ import { createFakeBackend, createHarness, fakeHarness, piSessions, renderDirOf 
 const STOPPING = "pinata: stopping after the current step\n";
 
 const SKIPPING_WAITS =
-  "pinata: the cleanup will not wait for other pinata commands; another Ctrl-C ends pinata at once, leaving the rest to the next start\n";
+  "pinata: the cleanup will not wait for the current step or other pinata commands; another Ctrl-C ends pinata at once, leaving the rest to the next start\n";
 
 const PREPARATION_SIGNALS: NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
 
@@ -37,19 +39,28 @@ const waitFor = (ready: () => boolean) =>
 
 const occurrences = (text: string, part: string) => text.split(part).length - 1;
 
+const abortedOf = (cutoffs: AbortSignal[]) =>
+  new Promise<void>((resolve) => {
+    const cutoff = cutoffs.at(-1);
+
+    if (cutoff?.aborted === true) {
+      resolve();
+
+      return;
+    }
+
+    cutoff?.addEventListener("abort", () => resolve(), { once: true });
+  });
+
 describe("signals from the launch registration to the end of the session", () => {
-  it("says once that it stops after the current step, catches a second signal while the step unwinds, then leaves the next to the default handler", async () => {
+  it("says once that it stops after the current step, abandons the step on a second signal, then leaves the next to the default handler", async () => {
     const signals = new EventEmitter();
     const fake = createFakeBackend();
     const counts: number[] = [];
     const listening = () => PREPARATION_SIGNALS.map((name) => signals.listenerCount(name));
     const backend: Backend = {
       ...fake.backend,
-      buildImage: async (...args: Parameters<Backend["buildImage"]>) => {
-        if (counts.length > 0) {
-          return fake.backend.buildImage(...args);
-        }
-
+      buildImage: async () => {
         counts.push(...listening());
 
         signals.emit("SIGINT");
@@ -62,7 +73,9 @@ describe("signals from the launch registration to the end of the session", () =>
 
         counts.push(...listening());
 
-        return fake.backend.buildImage(...args);
+        await abortedOf(fake.cutoffs);
+
+        throw new LauncherError("engine: stopped waiting for POST /build");
       },
     };
     const harness = await createHarness({ backend: () => backend });
@@ -71,6 +84,7 @@ describe("signals from the launch registration to the end of the session", () =>
 
     expect(await run([], harness.deps)).toBe(130);
     expect(counts).toEqual([1, 1, 1, 1, 1, 1, 0, 0, 0]);
+    expect(fake.cutoffs.map((signal) => signal.aborted)).toEqual([true]);
     expect(occurrences(harness.stderr(), STOPPING)).toBe(1);
     expect(occurrences(harness.stderr(), SKIPPING_WAITS)).toBe(1);
     expect(piSessions(fake)).toEqual([]);
@@ -108,6 +122,10 @@ describe("signals from the launch registration to the end of the session", () =>
     const backend: Backend = {
       ...fake.backend,
       stopContainer: async (id: string, timeoutSeconds?: number) => {
+        if (counts.length > 0) {
+          return fake.backend.stopContainer(id, timeoutSeconds);
+        }
+
         counts.push(...listening());
 
         signals.emit("SIGHUP");
@@ -169,6 +187,102 @@ describe("signals from the launch registration to the end of the session", () =>
 
     expect(outcome).toBe(130);
     expect(occurrences(harness.stderr(), SKIPPING_WAITS)).toBe(1);
+  });
+
+  it("stops waiting for an engine removal that hangs once a signal arrives while the session ends, and still ends the launch", async () => {
+    const signals = new EventEmitter();
+    const fake = createFakeBackend();
+    const backend: Backend = {
+      ...fake.backend,
+      removeContainer: async (id) => {
+        if (piSessions(fake).length === 0 || fake.cutoffs.at(-1)?.aborted === true) {
+          return fake.backend.removeContainer(id);
+        }
+
+        signals.emit("SIGINT");
+
+        await abortedOf(fake.cutoffs);
+
+        throw new LauncherError(`engine: stopped waiting for DELETE /containers/${id}`);
+      },
+    };
+    const harness = await createHarness({ backend: () => backend });
+
+    harness.deps.signals = signals;
+
+    expect(await run([], harness.deps)).toBe(0);
+    expect(occurrences(harness.stderr(), SKIPPING_WAITS)).toBe(1);
+    expect(await liveLaunches(harness.stateDir)).toEqual([]);
+  });
+
+  it("exits on a signal while it waits for the prepare lock, with nothing registered and no handler left", async () => {
+    const signals = new EventEmitter();
+    const fake = createFakeBackend();
+    const harness = await createHarness({ backend: () => fake.backend });
+    const { context } = await openContext(harness.deps, "host");
+    const lock = { stateDir: harness.stateDir, repoHash: context.repoHash, progress: () => undefined };
+    const holder = { release: (): void => undefined };
+    const released = new Promise<void>((resolve) => {
+      holder.release = resolve;
+    });
+    const holding = withPrepareLock(lock, () => released);
+
+    harness.deps.signals = signals;
+
+    const code = run([], harness.deps);
+
+    await waitFor(() => harness.stderr().includes(PREPARE_WAITING));
+
+    signals.emit("SIGTERM");
+
+    const outcome = await Promise.race([code, sleep(3000).then(() => "still waiting")]);
+
+    holder.release();
+
+    await holding;
+
+    expect(outcome).toBe(143);
+    expect(occurrences(harness.stderr(), STOPPING)).toBe(1);
+    expect(await liveLaunches(harness.stateDir)).toEqual([]);
+    expect(PREPARATION_SIGNALS.map((name) => signals.listenerCount(name))).toEqual([0, 0, 0]);
+    expect(fake.builds).toEqual([]);
+  });
+
+  it("refuses a mount table that cannot work before it touches the VM, the image or the relay", async () => {
+    const fake = createFakeBackend();
+    const touched: string[] = [];
+    const backend: Backend = {
+      ...fake.backend,
+      vm: {
+        ...fake.backend.vm,
+        ensureRunning: async () => {
+          touched.push("vm");
+        },
+      },
+      resolveImage: async (reference) => {
+        touched.push("image");
+
+        return fake.backend.resolveImage(reference);
+      },
+      prepareRelay: async (request) => {
+        touched.push("relay");
+
+        return fake.backend.prepareRelay(request);
+      },
+    };
+    const harness = await createHarness({ backend: () => backend });
+    const source = join(harness.root, "reference");
+
+    await mkdir(source);
+
+    await harness.writeJson(harness.userConfigFile, {
+      mounts: { binds: [{ source, target: join(harness.repoRoot, "reference") }] },
+    });
+
+    expect(await run([], harness.deps)).toBe(1);
+    expect(harness.stderr()).toContain("inside one another, refusing");
+    expect(touched).toEqual([]);
+    expect(await liveLaunches(harness.stateDir)).toEqual([]);
   });
 });
 

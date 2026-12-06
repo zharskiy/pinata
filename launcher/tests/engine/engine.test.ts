@@ -316,6 +316,36 @@ describe("engine status", () => {
       `engine socket ${socketPath} did not answer DELETE /containers/abc: no answer within 0.1 s`,
     ]);
   });
+
+  it("stops waiting for the calls in flight once cut off, bounds later calls by the call timeout, and fails at once after one of those times out", async () => {
+    const socketPath = await hungSocket();
+    const backend = createBackend({
+      home: "/nonexistent",
+      stateDir: "/nonexistent",
+      socketPath,
+      runner: createFakeRunner(() => undefined).runner,
+      timeouts: { callMs: 100, pingMs: 50, removalMs: 600_000 },
+    });
+    const cutoff = new AbortController();
+
+    backend.cutOffBy(cutoff.signal);
+
+    const removal = backend.removeVolume("pinata-cache-big").catch((error: unknown) => error);
+
+    cutoff.abort();
+
+    const failures = [
+      await removal,
+      await backend.removeVolume("pinata-cache-big").catch((error: unknown) => error),
+      await backend.removeContainer("abc").catch((error: unknown) => error),
+    ] as LauncherError[];
+
+    expect(failures.map((failure) => failure.message)).toEqual([
+      "engine: stopped waiting for DELETE /volumes/pinata-cache-big",
+      `engine socket ${socketPath} did not answer DELETE /volumes/pinata-cache-big: no answer within 0.1 s`,
+      "engine: stopped waiting for DELETE /containers/abc",
+    ]);
+  });
 });
 
 describe("engine container translation", () => {
