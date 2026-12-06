@@ -5,6 +5,7 @@ import { messageText } from "../runtime/message-text.ts";
 import type { EntryHost } from "../types/host-capabilities.ts";
 import type { ThemeLike } from "../types/theme.ts";
 import type { EntryOptions, EntryRender, MessageRender } from "../types/view.ts";
+import { sameLines } from "../ui/row-layout.ts";
 import { fitLines, themeLike } from "../ui/theme-bridge.ts";
 import { sharedPad } from "./row-component.ts";
 
@@ -33,10 +34,24 @@ const paddedComponent = (
   flush: boolean,
   draw: (width: number, pad: number) => string[],
   invalidate: () => void = () => {},
-): Component => ({
-  render: (width) => padEntry(draw, width, pad(), flush),
-  invalidate,
-});
+): Component => {
+  let shown: { width: number; shift: number; drawn: string[]; lines: string[] } | undefined;
+
+  return {
+    render: (width) => {
+      const padding = pad();
+      const shift = flush ? 0 : padding;
+      const drawn = draw(Math.max(1, width - shift), padding);
+
+      if (shown?.width !== width || shown.shift !== shift || !sameLines(shown.drawn, drawn)) {
+        shown = { width, shift, drawn, lines: indentLines(drawn, shift, width) };
+      }
+
+      return shown.lines;
+    },
+    invalidate,
+  };
+};
 
 type RailOptions = EntryOptions & { invalidate?: () => void };
 

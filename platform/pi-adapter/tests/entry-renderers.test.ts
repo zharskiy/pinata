@@ -2,7 +2,7 @@ import type * as pi from "@earendil-works/pi-coding-agent";
 import { describe, expect, it } from "vitest";
 import { plainText } from "../../../test/framework/index.ts";
 import { piKeyHints } from "../../../test/framework/pi/index.ts";
-import { entryHost } from "../tools/entry-renderers.ts";
+import { entryHost, padEntry } from "../tools/entry-renderers.ts";
 
 const fakeApi = () => {
   const renderers = new Map<string, pi.EntryRenderer>();
@@ -94,5 +94,44 @@ describe("entryHost", () => {
     expect(render(1)).toEqual([" ✓ Handoff", ` ${"x".repeat(8)}...`]);
     expect(render(0)).toEqual(["✓ Handoff", `${"x".repeat(9)}...`]);
     expect(seen[0]).toEqual({ message: { text: "seed", details: { a: 1 } }, width: 11, expanded: false });
+  });
+
+  it("returns the same lines while the drawn lines, width and pad stay, and draws them anew when one changes", () => {
+    const { api, renderers } = fakeApi();
+    const theme = { fg: (_token: string, text: string) => text, bold: (text: string) => text };
+    let pad = 1;
+    let text = "first line of the entry";
+    const draw = (width: number) => [text.slice(0, width + 4), "ok"];
+
+    entryHost(api, () => pad).registerEntryRenderer("x:cached", (_data, width) => draw(width));
+
+    const component = renderers.get("x:cached")?.(
+      { type: "custom", customType: "x:cached", data: {}, id: "e", parentId: null, timestamp: "" },
+      { expanded: false, ...piKeyHints },
+      theme as unknown as pi.Theme,
+    );
+    const first = component?.render(12);
+
+    expect(component?.render(12)).toBe(first);
+    expect(first).toEqual(padEntry(draw, 12, 1, false));
+
+    const wider = component?.render(16);
+
+    expect(wider).not.toBe(first);
+    expect(wider).toEqual(padEntry(draw, 16, 1, false));
+
+    pad = 2;
+
+    const shifted = component?.render(16);
+
+    expect(shifted).not.toBe(wider);
+    expect(shifted).toEqual(padEntry(draw, 16, 2, false));
+
+    text = "second line";
+
+    const changed = component?.render(16);
+
+    expect(changed).toEqual(padEntry(draw, 16, 2, false));
+    expect(component?.render(16)).toBe(changed);
   });
 });

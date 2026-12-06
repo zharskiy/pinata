@@ -41,6 +41,32 @@ const toolResult = (name: string, text: string, details?: unknown, id = "call-1"
 });
 
 describe("transcript pane spacing", () => {
+  it("returns the same lines until the pane's content or width changes", () => {
+    const pane = createTranscriptPane(tui, "/repo");
+
+    pane.sync([{ kind: "user", text: "find the files" }]);
+
+    const first = pane.render(60);
+
+    expect(pane.render(60)).toBe(first);
+
+    const narrow = pane.render(40);
+
+    expect(narrow).not.toBe(first);
+    expect(visibleText(narrow)).toContain("find the files");
+    expect(narrow.every((line) => plainText(line).length <= 40)).toBe(true);
+
+    pane.sync([
+      { kind: "user", text: "find the files" },
+      { kind: "user", text: "and the tests" },
+    ]);
+
+    const grown = pane.render(40);
+
+    expect(visibleText(grown)).toContain("and the tests");
+    expect(pane.render(40)).toBe(grown);
+  });
+
   it("puts pi's spacer between items and none before the first", () => {
     const pane = createTranscriptPane(tui, "/repo");
 

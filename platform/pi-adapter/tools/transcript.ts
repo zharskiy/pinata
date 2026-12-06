@@ -25,6 +25,7 @@ import { type Component, Container, Spacer, type TUI } from "@earendil-works/pi-
 import type { ThemeLike } from "../types/theme.ts";
 import type { AnyToolSpec } from "../types/tools.ts";
 import type { TranscriptItem, TranscriptPane } from "../types/view.ts";
+import { sameLines } from "../ui/row-layout.ts";
 import { paddedRule } from "../ui/rules.ts";
 import { hiddenThinkingLabel, OSC133_ZONE_PREFIX } from "../ui/thinking-label.ts";
 import { messageRendererFor, previousEntryComponent } from "./entry-renderers.ts";
@@ -107,6 +108,7 @@ export const createTranscriptPane = (
   let toolsExpanded = false;
   let synced = 0;
   let rendered = 0;
+  let shown: { raw: readonly string[]; lines: string[] } = { raw: [], lines: [] };
 
   const baseDefinition = (name: string): ToolRenderers | undefined => {
     if (isBuiltinTool(name)) {
@@ -301,11 +303,15 @@ export const createTranscriptPane = (
       });
     },
     render: (width) => {
-      const lines = container.render(width).map((line) => line.replace(OSC133_ZONE_PREFIX, ""));
+      const raw = container.render(width);
 
-      rendered = lines.length;
+      if (!sameLines(shown.raw, raw)) {
+        shown = { raw, lines: raw.map((line) => line.replace(OSC133_ZONE_PREFIX, "")) };
+      }
 
-      return lines;
+      rendered = shown.lines.length;
+
+      return shown.lines;
     },
     invalidate: () => {
       container.invalidate();
