@@ -230,7 +230,7 @@ With `sessions.host` on, the container binds the repository's host session folde
 | session files, agent runs, `pi-subagents/`, `pi-prune/live/` and dead `.pi-prune/host/` markers, `<temp>/pi-handoff/` | deleted by the daily session prune |
 | `<agent dir>/settings.json` and `pi-*.json` the table names | allowlisted keys written back at launch start and end; a missing `pi-*.json` created only from the volume copy |
 | `<agent dir>/mcp.json` | `pinata install`, adding servers and repairing local SSE urls, unless `--no-mcp-import` |
-| `~/.colima/pinata/` and colima's `_lima` files | `pinata init` creates the profile; restarts for shares or size only when no other launch is live |
+| `~/.colima/pinata/`, `_lima` files, cache `~/Library/Caches/colima/` (kept), context `colima-pinata` while up | `pinata init` creates the profile; restarts for shares or size only when no other launch is live |
 | Homebrew's colima | `pinata install` runs `brew install colima` when `colima` is missing |
 | `~/.local/bin/` (created when missing), `~/.local/bin/pi` (0755 script), `~/.local/bin/pinata` (checkout only) | `pinata install`; removed by uninstall, which restores pi's link |
 | marked block in `~/.zshrc` (created when missing), `~/.bashrc` and `~/.bash_profile` (only when they exist) | `pinata install`; removed by uninstall |
