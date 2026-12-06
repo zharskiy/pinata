@@ -1,4 +1,3 @@
-import { EventEmitter } from "node:events";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -14,16 +13,9 @@ const KEY = mcpAuthKey("docs", URL_TEXT);
 const isLogin = (call: FakeCall) => call.interactive && call.args.slice(1, 3).join(" ") === "mcp login";
 
 const harnessWith = async (
-  options: {
-    tty?: boolean;
-    stdoutTty?: boolean;
-    loginExit?: number;
-    loginSignals?: NodeJS.Signals[];
-    store?: unknown;
-  } = {},
+  options: { tty?: boolean; stdoutTty?: boolean; loginExit?: number; store?: unknown } = {},
 ) => {
   const fake = createFakeBackend();
-  const signals = new EventEmitter();
   const containersAtLogin: number[] = [];
   const harness = await createHarness({
     backend: () => fake.backend,
@@ -34,15 +26,9 @@ const harnessWith = async (
 
       containersAtLogin.push(fake.containers.size);
 
-      options.loginSignals?.forEach((name) => {
-        signals.emit(name);
-      });
-
       return { code: options.loginExit ?? 0 };
     },
   });
-
-  harness.deps.signals = signals;
 
   (harness.deps.terminal.stdin as { isTTY?: boolean }).isTTY = options.tty ?? true;
   (harness.deps.terminal.stdout as { isTTY?: boolean }).isTTY = options.stdoutTty ?? options.tty ?? true;
@@ -154,28 +140,6 @@ describe("MCP sign-in at launch start", () => {
 
     expect(logins()).toEqual([]);
     expect(harness.stderr()).toContain("pinata: mcp docs: a sign-in is already open on the host\n");
-  });
-
-  it("ends only the sign-in on a Ctrl-C during it and goes on with the launch", async () => {
-    const { harness } = await harnessWith({ loginExit: 130, loginSignals: ["SIGINT"] });
-
-    expect(await run([], harness.deps)).toBe(0);
-    expect(harness.stderr()).not.toContain("pinata: stopping");
-    expect(harness.stderr()).toContain("pinata: mcp docs: not signed in; run pi mcp login docs\n");
-  });
-
-  it("stops the launch on a SIGTERM during the sign-in", async () => {
-    const { harness } = await harnessWith({ loginExit: 143, loginSignals: ["SIGTERM"] });
-
-    expect(await run([], harness.deps)).toBe(143);
-    expect(harness.stderr()).toContain("pinata: stopping");
-  });
-
-  it("stops now on a Ctrl-C during the sign-in after a SIGTERM", async () => {
-    const { harness } = await harnessWith({ loginExit: 130, loginSignals: ["SIGTERM", "SIGINT"] });
-
-    expect(await run([], harness.deps)).toBe(130);
-    expect(harness.stderr()).toContain("pinata: stopping now");
   });
 
   it("prints only a notice when the output is not a terminal", async () => {

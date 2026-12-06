@@ -131,7 +131,6 @@ interface SandboxInput {
   probe: boolean;
   forwarded: ForwardedEnv;
   piArgs: string[];
-  holdInterrupt: <T>(run: () => Promise<T>) => Promise<T>;
 }
 
 interface PreparedInput extends SandboxInput {
@@ -179,12 +178,7 @@ const prepareHost = async (
   deps: CliDeps,
   context: LaunchContext,
   backend: Backend,
-  parts: {
-    deriving: Promise<PreparedHost>;
-    sessions: HostSessions;
-    signIn: boolean;
-    holdInterrupt: SandboxInput["holdInterrupt"];
-  },
+  parts: { deriving: Promise<PreparedHost>; sessions: HostSessions; signIn: boolean },
 ) => {
   const [prepared] = await settleAll([parts.deriving, sweepOrphans(deps, backend)]);
 
@@ -193,7 +187,7 @@ const prepareHost = async (
   noticeHostSessions(deps, parts.sessions);
 
   if (parts.signIn) {
-    await parts.holdInterrupt(() => signInMcpServers(deps, context, prepared.host));
+    await signInMcpServers(deps, context, prepared.host);
   }
 
   return prepared;
@@ -529,13 +523,7 @@ const prepareSandbox = async (input: PreparedInput) => {
 const signalControl = (deps: CliDeps) => {
   const first = new AbortController();
   const second = new AbortController();
-  const state: {
-    stop: () => void;
-    say: Progress;
-    deadline?: NodeJS.Timeout;
-    waits?: AbortController;
-    interruptHeld?: boolean;
-  } = {
+  const state: { stop: () => void; say: Progress; deadline?: NodeJS.Timeout; waits?: AbortController } = {
     stop: () => undefined,
     say: () => undefined,
   };
@@ -543,10 +531,6 @@ const signalControl = (deps: CliDeps) => {
   const code = () => signalExitCode((second.signal.aborted ? second : first).signal.reason as NodeJS.Signals);
 
   const received = (name: NodeJS.Signals) => {
-    if (name === "SIGINT" && state.interruptHeld && !first.signal.aborted) {
-      return;
-    }
-
     state.waits?.abort(name);
 
     if (!first.signal.aborted) {
@@ -594,16 +578,6 @@ const signalControl = (deps: CliDeps) => {
     clearTimeout(state.deadline);
   };
 
-  const holdInterrupt = async <T>(run: () => Promise<T>) => {
-    state.interruptHeld = true;
-
-    try {
-      return await run();
-    } finally {
-      state.interruptHeld = false;
-    }
-  };
-
   return {
     first: first.signal,
     second: second.signal,
@@ -612,7 +586,6 @@ const signalControl = (deps: CliDeps) => {
     ending,
     stop: () => state.stop(),
     finish,
-    holdInterrupt,
   };
 };
 
@@ -667,12 +640,7 @@ const prepareAll = async (input: SandboxInput, deriving: Promise<PreparedHost>) 
   cancelled.throwIfAborted();
 
   const prepared = await staged("host", () =>
-    prepareHost(deps, context, backend, {
-      deriving,
-      sessions,
-      signIn: !input.probe,
-      holdInterrupt: input.holdInterrupt,
-    }),
+    prepareHost(deps, context, backend, { deriving, sessions, signIn: !input.probe }),
   );
 
   await trustVm(deps, context, backend, {
@@ -784,7 +752,6 @@ const sandboxSession = async (
         probe,
         forwarded,
         piArgs,
-        holdInterrupt: signals.holdInterrupt,
       },
       deriving,
     );
