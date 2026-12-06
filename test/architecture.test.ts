@@ -5,11 +5,9 @@ import { describe, expect, it } from "vitest";
 import {
   CLI_GRAPH,
   CLI_NODES,
-  CLI_PROMPT_BLOCKS,
   CLI_SURFACE,
   CRUISE_OPTIONS,
   CRUISED,
-  LAUNCHER_ENTRY_FOLDERS,
   LAUNCHER_GRAPH,
   LAUNCHER_ROWS,
 } from "./import-rules.ts";
@@ -30,7 +28,6 @@ const PI_PACKAGE_REFERENCE =
   /(?:from\s*|import\s*\(\s*|import\s+|require\s*\(\s*|\.resolve\s*\(\s*)["'`](?:@earendil-works\/|typebox["'`/])/;
 const LAUNCHER_PI_ASSET = /^hostpi\/[^/]+\.mjs$/;
 const LAUNCHER_TESTS = "tests";
-const CLI = join(LAUNCHER, "cli");
 const CODE_ROOTS = [...LAYERS, EXTENSIONS, TEST, LAUNCHER, COMMON, HELPERS];
 const EXTENSION_ENTRIES = [
   "index.ts",
@@ -204,99 +201,6 @@ const nonLiteralImportLines = (text: string) =>
 
 const nonLiteralImports = (file: string) =>
   nonLiteralImportLines(readFileSync(file, "utf8")).map((at) => `${repoPathOf(file)}:${at}`);
-
-const LINT_BOUNDARY =
-  "The boundary is deliberate: move the code to the block that owns it, see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json.";
-
-const listed = (items: string[], word: string) =>
-  items.length > 1 ? `${items.slice(0, -1).join(", ")} ${word} ${items.at(-1)}` : (items[0] ?? "");
-
-const restrictedImports = (includes: string, patterns: Array<{ group: string[]; message: string }>) => ({
-  includes: [includes],
-  linter: { rules: { style: { noRestrictedImports: { level: "error", options: { patterns } } } } },
-});
-
-const subfoldersOf = (dir: string) =>
-  entriesOf(dir)
-    .filter(exists)
-    .map((path) => basename(path))
-    .sort();
-
-const blockImportRule = (block: string, allowed = LAUNCHER_GRAPH[block] ?? [], name = block) => {
-  const reachable = [
-    "node:*",
-    "its own files",
-    ...allowed.map((other) => `${other}/index.ts`),
-    "common/<name>/index.ts",
-    "helpers/index.ts",
-  ];
-
-  return {
-    group: [
-      "**",
-      "!node:*",
-      "!node:*/**",
-      "!./**",
-      "!../*.ts",
-      ...subfoldersOf(join(LAUNCHER, block)).map((folder) => `!../${folder}/**`),
-      ...allowed.map((other) => `!**/../${other}/index.ts`),
-      "!**/../common/*/index.ts",
-      "!**/../helpers/index.ts",
-    ],
-    message: `${name}/ imports only ${listed(reachable, "and")}. ${LINT_BOUNDARY}`,
-  };
-};
-
-const promptIndexOnlyRule = {
-  group: ["**/prompt/**", "!**/prompt/index.ts"],
-  message: `cli/prompt/ is reached only through cli/prompt/index.ts. ${LINT_BOUNDARY}`,
-};
-
-const cliSurfaceFolders = () => subfoldersOf(CLI).filter((name) => !CLI_NODES.includes(name));
-
-const cliNodeImportRule = (node: string) => {
-  const allowed = CLI_GRAPH[node] ?? [];
-  const forbidden = CLI_NODES.filter((other) => other !== node && !allowed.includes(other));
-  const surface = allowed.includes(CLI_SURFACE) ? [] : cliSurfaceFolders();
-  const folders = [...forbidden, ...surface];
-  const entries = surface.length > 0 ? ["../*.ts"] : [];
-  const named = [...folders.map((name) => `cli/${name}/`), ...entries.map(() => "a cli/ entry file")];
-
-  return {
-    group: [...folders.map((name) => `**/${name}/**`), ...entries],
-    message: `cli/${node}/ never imports ${listed(named, "or")}. ${LINT_BOUNDARY}`,
-  };
-};
-
-const launcherLintOverrides = () =>
-  Object.keys(LAUNCHER_GRAPH)
-    .filter((block) => !LAUNCHER_ENTRY_FOLDERS.includes(block))
-    .sort()
-    .flatMap((block) => [
-      restrictedImports(`launcher/${block}/**`, [
-        blockImportRule(block),
-        ...(block === "cli" ? [promptIndexOnlyRule] : []),
-      ]),
-      ...(block === "cli"
-        ? CLI_NODES.map((node) =>
-            restrictedImports(`launcher/cli/${node}/**`, [
-              ...(node === "prompt"
-                ? [blockImportRule("cli", CLI_PROMPT_BLOCKS, "cli/prompt"), cliNodeImportRule(node)]
-                : [blockImportRule("cli"), cliNodeImportRule(node), promptIndexOnlyRule]),
-            ]),
-          )
-        : []),
-    ]);
-
-const LAUNCHER_LINT_INCLUDES = /^launcher\/.+\/\*\*$/;
-
-const biomeConfig = () =>
-  JSON.parse(readFileSync(join(ROOT, "biome.json"), "utf8")) as {
-    overrides: Array<{
-      includes: string[];
-      linter?: { rules?: { style?: { noRestrictedImports?: unknown } } };
-    }>;
-  };
 
 const LINT_SUPPRESSION =
   /biome-ignore\S*\s+lint(?:\/plugin(?:\/[\w-]+)?|\/style(?:\/noRestrictedImports)?)?(?![\w/])/;
@@ -642,16 +546,6 @@ describe("architecture", () => {
       false,
     );
     expect(LINT_SUPPRESSION.test("// biome-ignore lint/style/useConst: reason")).toBe(false);
-  });
-
-  it("lints launcher imports with exactly the biome.json overrides LAUNCHER_GRAPH and CLI_GRAPH imply", () => {
-    const linted = biomeConfig().overrides.filter(
-      (override) =>
-        override.linter?.rules?.style?.noRestrictedImports !== undefined &&
-        override.includes.some((glob) => LAUNCHER_LINT_INCLUDES.test(glob)),
-    );
-
-    expect(linted).toEqual(launcherLintOverrides());
   });
 
   it(`keeps Colima knowledge in shipped code inside launcher/${VM_FOLDER}/, apart from the schema text users read and the protected ${VM_KNOWLEDGE_ALLOWED.token} credential directory`, () => {

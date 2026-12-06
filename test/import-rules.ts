@@ -41,7 +41,6 @@ export const LAUNCHER_ROWS = [
   ["shared"],
 ];
 
-export const LAUNCHER_ENTRY_FOLDERS = ["bin"];
 export const CLI_NODES = ["prompt", "core"];
 export const CLI_SURFACE = "surface";
 
@@ -51,7 +50,7 @@ export const CLI_GRAPH: Record<string, string[]> = {
   [CLI_SURFACE]: ["core", "prompt"],
 };
 
-export const CLI_PROMPT_BLOCKS = ["shared"];
+const CLI_PROMPT_BLOCKS = ["shared"];
 
 const ROOT = join(import.meta.dirname, "..");
 const BUILT_ENTRY =
