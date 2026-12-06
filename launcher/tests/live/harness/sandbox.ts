@@ -1,8 +1,8 @@
 import { execFile, spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
-import { chmod, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
@@ -113,6 +113,30 @@ const SESSION_POLL_MS = 250;
 export const liveRoot = () => process.env.PINATA_LIVE_DIR ?? join(homedir(), ".cache", "pinata-live");
 
 export const liveEnabled = process.env.PINATA_LIVE === "1" && engineSocket !== undefined;
+
+const NOT_BUSY = async () => ({ count: 0, others: [] });
+
+export const shareLiveRoot = async () => {
+  const root = liveRoot();
+  const lockDir = await mkdtemp(join(tmpdir(), "pinata-live-vm-"));
+  const backend = createBackend({
+    home: homedir(),
+    stateDir: lockDir,
+    socketPath: engineSocket ?? "",
+    runner: createProcessRunner(),
+  });
+
+  await mkdir(root, { recursive: true });
+
+  try {
+    await backend.vm.reconcile(
+      { size: {}, shares: [{ location: root, writable: true }], needs: [{ path: root, writable: true }] },
+      { busy: NOT_BUSY, report: (notice) => console.log(`pinata: ${notice}`) },
+    );
+  } finally {
+    await rm(lockDir, { recursive: true, force: true });
+  }
+};
 
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 
@@ -242,14 +266,7 @@ export const createLiveSandbox = async (name: string): Promise<LiveSandbox> => {
     GIT_CONFIG_NOSYSTEM: "1",
   };
   const launchId = newLaunchId();
-  await registerLaunch(stateDir, {
-    launchId,
-    ...(await processMark()),
-    repoHash,
-    startedAt: Date.now(),
-  });
-
-  const holder = { released: false };
+  const holder: { state: "idle" | "held" | "released" } = { state: "idle" };
   const backend = createBackend({
     home: "",
     stateDir: "",
@@ -359,14 +376,30 @@ export const createLiveSandbox = async (name: string): Promise<LiveSandbox> => {
 
   const exec = (script: string, options: PiOptions = {}) => session((id) => runIn(id, script), options);
 
-  const release = async () => {
-    if (holder.released) {
+  const hold = async () => {
+    if (holder.state !== "idle") {
       return;
     }
 
-    holder.released = true;
+    const prepared = await pi(["list"]).done;
 
-    await endLaunch(stateDir, launchId);
+    if (prepared.code !== 0) {
+      throw new Error(`the sandbox could not be prepared (exit ${prepared.code}):\n${prepared.stderr}`);
+    }
+
+    await registerLaunch(stateDir, { launchId, ...(await processMark()), repoHash, startedAt: Date.now() });
+
+    holder.state = "held";
+  };
+
+  const release = async () => {
+    const held = holder.state === "held";
+
+    holder.state = "released";
+
+    if (held) {
+      await endLaunch(stateDir, launchId);
+    }
   };
 
   const lastExit = async () => {
@@ -468,7 +501,11 @@ export const createLiveSandbox = async (name: string): Promise<LiveSandbox> => {
     ca,
     certificate,
     env,
-    writeUserConfig: (config) => writeFile(userConfigFile, `${JSON.stringify(config, null, 2)}\n`),
+    writeUserConfig: async (config) => {
+      await writeFile(userConfigFile, `${JSON.stringify(config, null, 2)}\n`);
+
+      await hold();
+    },
     writeAgentFile: (file, value) => writeFile(join(agentDir, file), `${JSON.stringify(value, null, 2)}\n`),
     writeFile: async (file, text) => {
       await writeFile(join(root, file), text);

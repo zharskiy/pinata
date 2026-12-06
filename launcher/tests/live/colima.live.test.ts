@@ -16,7 +16,7 @@ import { createProcessRunner, launcherRoot, type TarContents } from "../../share
 import { runBackendConformance } from "../engine/conformance.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
 import { listNetworks, removeNetwork } from "./harness/engine.ts";
-import { liveRoot } from "./harness/sandbox.ts";
+import { liveRoot, shareLiveRoot } from "./harness/sandbox.ts";
 
 const PULLABLE = "busybox:1.36";
 
@@ -206,7 +206,7 @@ hooks.describe("colima read-only binds on the share", () => {
   hooks.beforeAll(async () => {
     const root = liveRoot();
 
-    await mkdir(root, { recursive: true });
+    await shareLiveRoot();
 
     state.dir = await mkdtemp(join(root, "binds-"));
 

@@ -84,7 +84,7 @@ describe.skipIf(!liveEnabled)(
           },
         }),
       );
-    }, 120_000);
+    }, 600_000);
 
     afterAll(async () => {
       await state.llm?.close();

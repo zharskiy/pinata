@@ -13,7 +13,7 @@ describe.skipIf(!liveEnabled)("the last session leaves nothing behind (live)", (
     state.sandbox = sandbox;
 
     await sandbox.writeUserConfig(fixtureConfig(sandbox, { allow: ["example.test"] }));
-  }, 120_000);
+  }, 600_000);
 
   afterAll(async () => {
     await state.sandbox?.cleanup();
