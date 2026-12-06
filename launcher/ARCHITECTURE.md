@@ -135,7 +135,7 @@ The Dockerfile is ordered for the engine's layer cache, from what changes least 
 - `ARG PI_VERSION` is declared right before the pi install, so a pi update re-runs the build from there.
 - Pinata's CA comes after the pi install, because a new install draws a new CA and pi need not be downloaded again for it.
 - `trust-jdk.sh` is copied before the user's `image.dockerfile` lines, so they can call it.
-- A parent proxy with credentials is never passed to the build, since build arguments would bake them into the image; a build still succeeds while the steps it reaches are cached, since those need no network. A loopback parent proxy host is rewritten to `host.lima.internal`.
+- A parent proxy with credentials is never passed to the build, since build arguments would bake them into the image; a build re-pulls its base images, falling back to the local ones, so it succeeds while the steps it reaches are cached, since those need no network. A loopback parent proxy host is rewritten to `host.lima.internal`.
 - `image.json` is written only after a build or reuse succeeds, so a failed build keeps the last image current.
 
 ### Agent files sync
@@ -196,7 +196,7 @@ With `sessions.host` on, the container binds the repository's host session folde
 - A hard-killed launcher runs no cleanup: its containers, and the relay and network when no other launch is live, stay until the next `pi` launch, `pinata stop` or a doctor that starts a sandbox sweeps them.
 - `sweepOrphans` runs at every launch start and end and at `pinata stop`. It removes containers of dead launches and their markers, drops a dead launch's record and markers once the engine shows none of its containers, forgets a repository whose folder is gone, and keeps a missing root while its recorded mount point is unmounted.
 - Once a day (`gc.json`, written only when the engine answered) the sweep removes unused images and a killed pinata's leftovers in `<state>`, then runs prune's session sweep (`common/session-prune/`) over every folder of `<agent dir>/sessions/` with the `days` of `pi-prune.json`. It holds the folders of live launches and running agent containers of every install, and counts every sandbox marker as live.
-- Image prune removes, from images that are unused, over an hour old, not current and of this install or of no install, only pinata's tags (`pinata-sandbox:`, and older versions' `pinata-base:local` and `pinata-layer:*`), and an untagged one by id. An image with another tag (one the user built `FROM` a pinata image inherits its labels) keeps that tag and stays, and another install's images are never touched.
+- Image prune removes, from images that are unused, over an hour old, not current and of this install or of no install, only pinata's tags (`pinata-sandbox:`, and older versions' `pinata-base:local` and `pinata-layer:*`), and an untagged one by id. An image with another tag (one the user built `FROM` a pinata image inherits its labels) keeps that tag and stays.
 - The daily collection also takes untagged images over three days old that no container uses and no kept image builds on, one by one without force or parents, as containerd deletes parents with children. It is the one collection not scoped to the install.
 - `pinata stop`, `restart` and `uninstall` refuse while `vmSessions` counts a session.
 - `pinata restart` validates and plans the new VM before deleting anything, and keeps settings, grants, the CA, the salt and repository records. When creating the VM fails after the delete, the user must run `pinata restart` again, since a launch never creates a missing VM.
@@ -206,7 +206,7 @@ With `sessions.host` on, the container binds the repository's host session folde
 
 ## Files written
 
-`<state>` is `<agent dir>/pinata/state/`, or `PINATA_STATE_DIR` resolved to its real path. Both follow `PI_CODING_AGENT_DIR`. Atomic writes use a sibling `<file>.<pid>.<hex>.tmp` and locks a `<lock>.draft.*` or `<lock>.stale.*`, each renamed or removed at once; the daily sweep removes ones over an hour old. `<h>` is a repository hash, `<h12>` its first 12 hex. Nothing is written to `~/.config/pinata/` or `~/.local/state/pinata/`.
+`<state>` is `<agent dir>/pinata/state/`, or `PINATA_STATE_DIR` resolved to its real path. Both follow `PI_CODING_AGENT_DIR`. Atomic writes use a sibling `<file>.<pid>.<hex>.tmp` and locks a `<lock>.draft.*` or `<lock>.stale.*`, each renamed or removed at once; the daily sweep removes ones over an hour old. `<h>` is a repository hash, `<h12>` its first 12 hex.
 
 | Path | When |
 | --- | --- |

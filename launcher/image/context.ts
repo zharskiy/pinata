@@ -30,8 +30,17 @@ export const buildInContext = async (
   const labels = { [LABELS.install]: installIdOf(input.stateDir) };
   const context = { files: build.files, folders: CA_DIRS };
 
-  return input.backend
-    .buildImage(context, build.tag, { args, labels, progress: input.progress, signal: input.signal })
+  const buildImage = (pull: boolean) =>
+    input.backend.buildImage(context, build.tag, {
+      args,
+      labels,
+      progress: input.progress,
+      signal: input.signal,
+      pull,
+    });
+
+  return buildImage(true)
+    .catch((error: unknown) => (input.signal?.aborted ? Promise.reject(error) : buildImage(false)))
     .catch(explain)
     .catch(proxy.failure);
 };

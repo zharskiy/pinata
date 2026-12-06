@@ -132,6 +132,7 @@ export interface BuildOptions {
   progress?: (step: string) => void;
   labels?: Record<string, string>;
   signal?: AbortSignal;
+  pull?: boolean;
 }
 
 export interface Engine {
