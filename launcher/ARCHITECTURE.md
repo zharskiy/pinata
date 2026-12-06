@@ -1,6 +1,6 @@
 # pinata architecture
 
-Pinata is the host side that runs pi in one container per launch on a Colima VM and keeps credentials and network access on the host. It ships two commands: `pi` (a launch, or a host job for the commands it intercepts) and `pinata` (install, update, uninstall and the sandbox commands). Both start in `cli/main.ts`, which picks `cli/pinata/run.ts` or `cli/run.ts` by the name it was started under.
+Pinata is the host side that runs pi in one container per launch on a Colima VM and keeps credentials and network access on the host. It ships two commands: `pi` (a launch, or a host job for the commands it intercepts) and `pinata` (install, update, uninstall and the sandbox commands).
 
 Users read [README.md](README.md); keys are in [CONFIGURATION.md](CONFIGURATION.md), threats and accepted risks in [THREAT-MODEL.md](THREAT-MODEL.md).
 
@@ -194,12 +194,13 @@ With `sessions.host` on, the container binds the repository's host session folde
 - A launch registers before it prepares and unregisters at its end; any failure after registration ends it like a normal exit.
 - The last live launch of a repository removes that repository's agent containers and sweeps its host session folder under the preparation lock, re-counting inside it. When another launch holds that lock, the end waits unless another launch of the repository is registered, which then owns the cleanup.
 - The install's network, relay, proxy, token and services stay after a launch; the ground teardown removes them, and collects images, only when no launch of the state dir is live, counted under the ground lock. It runs even when the sweep of the repositories failed, so it is the only proxy stop `pinata stop` needs.
-- The proxy checks the registry every 30 s and exits after two empty checks, so a killed pinata leaves only engine objects for the next sweep.
+- The Colima VM deliberately keeps running after the last session ends: a cold start is slow, so the next launch should not pay for it. Only `pinata stop`, `restart`, `uninstall` or a reboot stop it.
+- The proxy checks the registry every 30 s and exits after two empty checks.
 - `sweepOrphans` runs at every launch start and end and at `pinata stop`. It removes containers of dead launches and their markers, drops a dead launch's record and markers once the engine shows none of its containers, forgets a repository whose folder is gone, and keeps a missing root while its recorded mount point is unmounted.
 - Once a day (`gc.json`, written only when the engine answered) the sweep removes unused images and a killed pinata's leftovers in `<state>`, then runs prune's session sweep (`common/session-prune/`) over every folder of `<agent dir>/sessions/` with the `days` of `pi-prune.json`. It holds the folders of live launches and running agent containers of every install, and counts every sandbox marker as live.
 - Image prune removes, from images that are unused, over an hour old, not current and of this install or of no install, only pinata's tags, and an untagged one by id. An image with another tag (one the user built `FROM` a pinata image inherits its labels) keeps that tag and stays, and another install's images are never touched.
-- `pinata stop`, `restart` and `uninstall` refuse while `vmSessions` counts a session. Restart and uninstall then re-count under the ground and registry locks, so no launch registers during `colima delete`.
-- Known gap: `vmSessions` sees another install only through its running agent containers, so restart, stop, uninstall and `pinata init`'s apply do not count another install's launch that is still preparing, and can delete or stop the VM under it.
+- `pinata stop`, `restart` and `uninstall` refuse while `vmSessions` counts a session. Restart and uninstall then re-count under the ground and registry locks.
+- Known gap: `vmSessions` sees another install only through its running agent containers, so restart, stop, uninstall and `pinata init`'s apply can delete or stop the VM under another install's launch that is still preparing.
 - `pinata restart` validates and plans the new VM before deleting anything, and keeps settings, grants, the CA, the salt and repository records. When creating the VM fails after the delete, the user must run `pinata restart` again, since a launch never creates a missing VM.
 - A Ctrl-C during `pinata init`'s VM step neither waits for nor kills the `colima` command in flight, so the next `pinata init` or pi start finishes the step.
 
