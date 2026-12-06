@@ -11,8 +11,10 @@ import {
 
 export const NAMESPACE = "pi-questionnaire";
 
-const DESCRIPTION =
-  "Ask the user a batch of mutually independent multiple-choice questions in one interactive form. Each question also accepts a typed answer unless allowOther is false, and the user may cancel. Interactive sessions only: it errors in non-interactive runs.";
+const DESCRIPTION = [
+  "Ask the user a batch of mutually independent multiple-choice questions in one interactive form. Each question also accepts a typed answer unless allowOther is false, and the user may cancel. Interactive sessions only: it errors in non-interactive runs.",
+  "The user sees only the form: not your reasoning, not what tools or agents returned, and possibly not the text you wrote earlier in this turn. Make each question stand on its own: say in a clause what you found that raises it, and name the files, settings or behaviour you are asking about in the question itself. Keep it to one or two sentences; what each choice leads to goes in the option descriptions.",
+].join("\n\n");
 
 const PROMPT_SNIPPET = "Ask a batch of independent multiple-choice questions in one form";
 
@@ -20,6 +22,7 @@ const PROMPT_GUIDELINES = [
   "Use questionnaire for user decisions (concrete options; prefer over prose).",
   "Batch independent questions in one call; defer dependent questions to a later call.",
   "On cancel or non-interactive results, pick a sensible default or stop.",
+  "The user sees neither your reasoning nor what tools and agents returned: any question to the user, in questionnaire or in prose, names what it is about and what raised it, in one or two sentences.",
 ];
 
 const NOT_INTERACTIVE =
