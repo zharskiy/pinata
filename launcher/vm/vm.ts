@@ -165,8 +165,16 @@ const changeText = (restart: Restart) => {
 export const createVm = (options: ColimaVmOptions): Vm => {
   const { home, runner, detect, pause = sleep } = options;
   const profile = ENGINE_PROFILE;
+  const shield: { until?: AbortSignal } = {};
+
+  const shielded = () => {
+    const until = shield.until;
+
+    return until === undefined || until.aborted ? {} : { detached: true, stopWith: until };
+  };
+
   const colimaRun = (args: string[], extra: { input?: string; timeoutMs?: number } = {}) =>
-    runner.run("colima", args, { env: { COLIMA_HOME: join(home, ".colima") }, detached: true, ...extra });
+    runner.run("colima", args, { env: { COLIMA_HOME: join(home, ".colima") }, ...shielded(), ...extra });
 
   const run = async (failure: string, args: string[], hint: string) => {
     const result = await colimaRun(args).catch((error: unknown) => {
@@ -501,5 +509,8 @@ export const createVm = (options: ColimaVmOptions): Vm => {
     ensureTrust: trust.ensureTrust,
     size,
     stop,
+    shieldUntil: (signal) => {
+      shield.until = signal;
+    },
   };
 };

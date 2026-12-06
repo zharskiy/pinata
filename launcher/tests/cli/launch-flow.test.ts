@@ -92,6 +92,65 @@ describe("signals from the launch registration to the end of the session", () =>
     expect(await liveLaunches(harness.stateDir)).toEqual([]);
   });
 
+  it("lets a create the engine finishes after the cut-off unwind, so the cleanup removes its container", async () => {
+    const signals = new EventEmitter();
+    const fake = createFakeBackend();
+    const unwound: { resolve: () => void; promise?: Promise<void> } = { resolve: () => undefined };
+
+    unwound.promise = new Promise((resolve) => {
+      unwound.resolve = resolve;
+    });
+    const backend: Backend = {
+      ...fake.backend,
+      createContainer: async (spec) => {
+        signals.emit("SIGINT");
+
+        signals.emit("SIGINT");
+
+        await abortedOf(fake.cutoffs);
+
+        await sleep(100);
+
+        await fake.backend.createContainer(spec);
+
+        await sleep(100);
+
+        unwound.resolve();
+
+        throw new LauncherError("engine: stopped waiting for POST /containers/create");
+      },
+    };
+    const harness = await createHarness({ backend: () => backend });
+
+    harness.deps.signals = signals;
+
+    expect(await run([], harness.deps)).toBe(130);
+
+    await unwound.promise;
+
+    expect(fake.containers.size).toBe(0);
+    expect(await liveLaunches(harness.stateDir)).toEqual([]);
+  });
+
+  it("shields colima from the terminal until the second signal, the one that cuts off the engine", async () => {
+    const fake = createFakeBackend();
+    const shields: AbortSignal[] = [];
+    const backend: Backend = {
+      ...fake.backend,
+      vm: {
+        ...fake.backend.vm,
+        shieldUntil: (signal) => {
+          shields.push(signal);
+        },
+      },
+    };
+    const harness = await createHarness({ backend: () => backend });
+
+    expect(await run([], harness.deps)).toBe(0);
+    expect(shields).toEqual(fake.cutoffs);
+    expect(shields).toHaveLength(1);
+  });
+
   it("leaves signals to the default handler while pi runs", async () => {
     const signals = new EventEmitter();
     const fake = createFakeBackend();
@@ -114,10 +173,11 @@ describe("signals from the launch registration to the end of the session", () =>
     expect(counts).toEqual([1]);
   });
 
-  it("catches a signal while the session ends, so the cleanup finishes, and leaves the next to the default handler", async () => {
+  it("takes a first signal while the session ends as a stop, a second as the skip, and leaves the next to the default handler", async () => {
     const signals = new EventEmitter();
     const fake = createFakeBackend();
     const counts: number[] = [];
+    const cutoffs: boolean[] = [];
     const listening = () => PREPARATION_SIGNALS.map((name) => signals.listenerCount(name));
     const backend: Backend = {
       ...fake.backend,
@@ -130,6 +190,14 @@ describe("signals from the launch registration to the end of the session", () =>
 
         signals.emit("SIGHUP");
 
+        cutoffs.push(fake.cutoffs.every((signal) => signal.aborted));
+
+        counts.push(...listening());
+
+        signals.emit("SIGHUP");
+
+        cutoffs.push(fake.cutoffs.every((signal) => signal.aborted));
+
         counts.push(...listening());
 
         return fake.backend.stopContainer(id, timeoutSeconds);
@@ -140,11 +208,14 @@ describe("signals from the launch registration to the end of the session", () =>
     harness.deps.signals = signals;
 
     expect(await run([], harness.deps)).toBe(0);
-    expect(counts).toEqual([1, 1, 1, 0, 0, 0]);
+    expect(counts).toEqual([1, 1, 1, 1, 1, 1, 0, 0, 0]);
+    expect(cutoffs).toEqual([false, true]);
+    expect(occurrences(harness.stderr(), STOPPING)).toBe(1);
     expect(occurrences(harness.stderr(), SKIPPING_WAITS)).toBe(1);
     expect(fake.containers.size).toBe(0);
     expect(await liveLaunches(harness.stateDir)).toEqual([]);
   });
+
   it("ends the waits for the ground lock on Ctrl-C, and the cleanup wait at the end of the session on a second Ctrl-C", async () => {
     const signals = new EventEmitter();
     const harness = await createHarness({ backend: () => createFakeBackend().backend });
@@ -189,7 +260,7 @@ describe("signals from the launch registration to the end of the session", () =>
     expect(occurrences(harness.stderr(), SKIPPING_WAITS)).toBe(1);
   });
 
-  it("stops waiting for an engine removal that hangs once a signal arrives while the session ends, and still ends the launch", async () => {
+  it("stops waiting for an engine removal that hangs once a second signal arrives while the session ends, and still ends the launch", async () => {
     const signals = new EventEmitter();
     const fake = createFakeBackend();
     const backend: Backend = {
@@ -198,6 +269,8 @@ describe("signals from the launch registration to the end of the session", () =>
         if (piSessions(fake).length === 0 || fake.cutoffs.at(-1)?.aborted === true) {
           return fake.backend.removeContainer(id);
         }
+
+        signals.emit("SIGINT");
 
         signals.emit("SIGINT");
 
@@ -211,6 +284,7 @@ describe("signals from the launch registration to the end of the session", () =>
     harness.deps.signals = signals;
 
     expect(await run([], harness.deps)).toBe(0);
+    expect(occurrences(harness.stderr(), STOPPING)).toBe(1);
     expect(occurrences(harness.stderr(), SKIPPING_WAITS)).toBe(1);
     expect(await liveLaunches(harness.stateDir)).toEqual([]);
   });

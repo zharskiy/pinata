@@ -1,6 +1,6 @@
 # pinata architecture
 
-Pinata is the host side that runs pi in one container per launch on a Colima VM and keeps credentials and network access on the host. It ships two commands: `pi` (a launch, or a host job for the commands it intercepts) and `pinata` (install, update, uninstall and the sandbox commands).
+Pinata is the host side that runs pi in one container per launch on a Colima VM and keeps credentials and network access on the host. It ships two commands: `pi` and `pinata` (install, update, uninstall and the sandbox commands).
 
 Users read [README.md](README.md); keys are in [CONFIGURATION.md](CONFIGURATION.md), threats and accepted risks in [THREAT-MODEL.md](THREAT-MODEL.md).
 
@@ -91,9 +91,9 @@ shared
 - `ensureRunning` checks the engine only under `vm.lock`, so a launch that registers while another launch or `pinata init` restarts the VM waits for that restart instead of building on a VM that is going down.
 - The entrypoint makes `auth.json` a 0444 copy because pi locks it through its resolved path, which would land in the read-only render dir. It places links by atomic rename with retries because containers of one install start concurrently.
 - Root execs send `ROOT_EXEC_ENV`, which empties the loader variables, because the engine merges the container's env (an `LD_PRELOAD` from `env.set`) into every exec.
-- The engine creates volume roots root:root 0755, so the agent container and the pod hand them to their users with `CHOWN`; without that a service with another user could not write. `PINATA_AWAIT_HANDOVER` makes the entrypoint wait for the hand-over, since it may link a tool file into a folder that holds a volume.
+- The engine creates volume roots root:root 0755, so the agent container and the pod hand them to their users with `CHOWN`; without that a service with another user could not write. `PINATA_AWAIT_HANDOVER` makes the entrypoint wait for the hand-over, since it may link a tool file into a folder that holds a volume (`~/.m2/settings.xml` beside `~/.m2/repository`).
 - The sandbox environment is the table in `common/sandbox-contract`: what every container gets, the launch id (16 hex) on pi's exec and the setup exec, and the update notice on pi's exec, so a pi started another way is still on the sandbox side with a random id. An extension ignores a value it cannot use. Prune also reads `PI_CODING_AGENT_SESSION_DIR`, set when sessions stay on the host.
-- `PINATA_LAUNCH_ID` and `PINATA_SESSION_NOTICE` are set too because extensions of earlier releases read them, and an extension not pinned to the launcher's version can be older.
+- `PINATA_LAUNCH_ID` and `PINATA_SESSION_NOTICE` are set too because extensions of earlier releases read them, and an extension not pinned to the launcher's version can be older; they may go once those releases are no longer supported.
 - One proxy, network, relay and service set serve the whole install.
 - Pinata never installs, updates or removes pi. The only host pis are pi's managed install, else the pi of `npm install -g`, never a `PATH` or `npm link`ed pi.
 - `pinata init` is the only writer of `config.json`, only on the user's command, only its owned keys, and it re-reads the file before writing.
@@ -102,13 +102,13 @@ shared
 - The update check runs in its own process group, which is not signalled once the check has closed, since the group id may be reused. Its timer and kill end with the launcher, so a launcher killed by a signal leaves the check running until it exits.
 - The file cache watch finds the VM process again when it is gone and every 5 minutes, so another holder of the disk file (a backup tool) or a reused pid cannot switch it off for a session. A count that times out while the pid exists counts as past the limit.
 - `~/.local/bin/pi` is a `sh` script, not a link: when a Node version manager removed the Node that held the launcher, the shell skipped a dangling link and ran another `pi` on `PATH`.
-- The git block keeps a host `git status` from rewriting `.git/index` while git in the sandbox works on it. It goes at the start of the global config so the user's later values win.
+- The git block keeps a host `git status` from rewriting `.git/index` while git in the sandbox works on it (`core.checkStat=minimal`, `core.trustctime=false`). It goes at the start of the global config so the user's later values win.
 - Shell rc files are read and written as latin1 so their bytes stay as they are.
 - `install-failed.json` holds the SHA-256 of each source, not the source, so no credential in a source URL lands there.
 
 ### VM and Colima
 
-- Colima never starts without the share list, since colima with no mounts shares the home; no hint ever says a bare `colima start`, which would create the profile with colima's defaults that `pinata init` never revisits. Every `colima` command that touches the profile runs with `COLIMA_HOME` set to `~/.colima`; only the install's `colima version` and `brew install colima` run in the user's environment.
+- Colima never starts without the share list, since colima with no mounts shares the home; no hint ever says a bare `colima start`, which would create the profile with colima's defaults (size, VM type, no mounts) that `pinata init` never revisits. Every `colima` command that touches the profile runs with `COLIMA_HOME` set to `~/.colima`; only the install's `colima version` and `brew install colima` run in the user's environment.
 - A share that colima mounts at another path in the VM counts as different from the list, so that VM is restarted to the list. A bind source whose VM share would hold an existing share is refused, since colima refuses nested shares.
 - A size-only restart passes no `--mount`, so the shares in `colima.yaml` stay. `vm.memoryGiB` is bounded by the host's memory less 2 GiB at launch, init and doctor, while the static validator keeps fixed bounds, since the same file may be valid on another Mac.
 - `tls.extraCa` certificates also go into the VM trust store so the engine can pull through an inspecting proxy. That restarts `containerd` and `docker`, which ends every container in the VM, so it runs only when no other launch is live. Certificates and the marker reach the VM on stdin, never in a command line.
@@ -191,7 +191,7 @@ With `sessions.host` on, the container binds the repository's host session folde
 
 ## Lifecycle and sweep
 
-- A launch unregisters at its end; any failure after registration ends it like a normal exit.
+- Any failure after registration ends a launch like a normal exit.
 - The last live launch of a repository removes that repository's agent containers and sweeps its host session folder under the preparation lock, re-counting inside it. When another launch holds that lock, the end waits unless another launch of the repository is registered, which then owns the cleanup.
 - The install's network, relay, proxy, token and services stay after a launch; the ground teardown removes them, and collects images, only when no launch of the state dir is live, counted under the ground lock. It runs even when the sweep of the repositories failed, so it is the only proxy stop `pinata stop` needs.
 - The Colima VM deliberately keeps running after the last session ends: a cold start is slow, so the next launch should not pay for it. Only `pinata stop`, `restart`, `uninstall` or a reboot stop it.
@@ -199,11 +199,11 @@ With `sessions.host` on, the container binds the repository's host session folde
 - `sweepOrphans` runs at every launch start and end and at `pinata stop`. It removes containers of dead launches and their markers, drops a dead launch's record and markers once the engine shows none of its containers, forgets a repository whose folder is gone, and keeps a missing root while its recorded mount point is unmounted.
 - Once a day (`gc.json`, written only when the engine answered) the sweep removes unused images and a killed pinata's leftovers in `<state>`, then runs prune's session sweep (`common/session-prune/`) over every folder of `<agent dir>/sessions/` with the `days` of `pi-prune.json`. It holds the folders of live launches and running agent containers of every install, and counts every sandbox marker as live.
 - Image prune removes, from images that are unused, over an hour old, not current and of this install or of no install, only pinata's tags, and an untagged one by id. An image with another tag (one the user built `FROM` a pinata image inherits its labels) keeps that tag and stays, and another install's images are never touched.
-- `pinata stop`, `restart` and `uninstall` refuse while `vmSessions` counts a session. Restart and uninstall then re-count under the ground and registry locks.
+- `pinata stop`, `restart` and `uninstall` refuse while `vmSessions` counts a session.
 - Known gap: `vmSessions` sees another install only through its running agent containers, so restart, stop, uninstall and `pinata init`'s apply can delete or stop the VM under another install's launch that is still preparing.
 - `pinata restart` validates and plans the new VM before deleting anything, and keeps settings, grants, the CA, the salt and repository records. When creating the VM fails after the delete, the user must run `pinata restart` again, since a launch never creates a missing VM.
-- `colima` runs in its own process group, so a terminal Ctrl-C misses it and a launch finishes the VM step first. Once pinata exits, colima dies of SIGPIPE at its next output; the next `pinata init` or pi start finishes the step.
-- Signals are taken before the preparation lock. A first Ctrl-C ends lock waits; a second stops waiting for the step and cuts off engine calls in flight, stopping a build. Later calls get the call timeout, none after one times out, so the launch record, agent container and idle ground still go.
+- On a launch `colima` runs in its own process group, so a first Ctrl-C lets the VM step finish; the second sends that group SIGTERM. Other commands keep colima in pinata's group.
+- Signals are taken before the preparation lock. A first stops at the next step and ends waits for the preparation, ground, agent, seed and build locks; in the session's end it only arms the second. The second cuts off engine calls, stopping a build, gives the step 2 s to unwind and waits for no lock; a container the engine still creates goes at the next sweep.
 
 ## Files written
 
@@ -213,7 +213,7 @@ With `sessions.host` on, the container binds the repository's host session folde
 | --- | --- |
 | `<agent dir>/pinata/config.json` | the user; `pinata init` on Apply or `--yes`, owned keys only |
 | `<state>/repos/<h>/repo.json` | every launch |
-| `<state>/launches/<id>.json` | launch start; removed at its end, a dead one by the sweep, an unparsable one after an hour |
+| `<state>/launches/<id>.json` | launch start; removed at its end, an unparsable one after an hour |
 | `<state>/vm/` | a launch or `pinata init`, when missing |
 | `<state>/vm/agent/` (render dir) | every launch; removed by restart |
 | `<state>/sync/baseline.json`, `packages.json`, `install-failed.json` | each sync and extension install check; removed by restart |
@@ -246,7 +246,7 @@ With `sessions.host` on, the container binds the repository's host session folde
 | engine: `pinata-<h12>-<launch id>` agent containers | each launch; removed at its end or by the sweep |
 | engine: `pinata-pod-*`, `pinata-service-*`, `pinata-relay-*`, `pinata-network-*` | per install; removed by the ground teardown, restart and uninstall |
 | engine: `pinata-agent-<install id>`, `pinata-shared-*` volumes; `pinata-sandbox:<12 hex>` images | removed only with the VM (restart, uninstall); images also by prune |
-| `colima delete --profile pinata --force --data` | restart and uninstall, under the ground, registry and VM locks |
+| `colima delete --profile pinata --force --data` | restart and uninstall |
 
 Host pi, not pinata, writes `<agent dir>/mcp-auth.json` during the `pi mcp login` pinata starts. `pinata update` with `update.command` writes nothing itself.
 

@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { launchSettings, noticeSettings } from "../../../common/sandbox-contract/index.ts";
 import { onSignals, signalExitCode } from "../../../helpers/index.ts";
 import {
@@ -150,6 +151,8 @@ const SKIPPING_WAITS =
   "pinata: the cleanup will not wait for the current step or other pinata commands; another Ctrl-C ends pinata at once, leaving the rest to the next start";
 
 const PREPARATION_SIGNALS: NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
+
+const UNWIND_GRACE_MS = 2000;
 
 const stagedWith =
   (report: StageReport): Staged =>
@@ -556,7 +559,7 @@ const signalControl = (deps: CliDeps, say: Progress) => {
     stop: () => listening.stop(),
     ending: () => {
       if (!skip.signal.aborted) {
-        listen(skipWaits);
+        listen(cancel.signal.aborted ? skipWaits : stopping);
       }
     },
   };
@@ -572,6 +575,12 @@ const untilAborted = (signal: AbortSignal) =>
 
     signal.addEventListener("abort", () => resolve(), { once: true });
   });
+
+const graceAfter = async (signal: AbortSignal) => {
+  await untilAborted(signal);
+
+  await sleep(UNWIND_GRACE_MS, undefined, { ref: false });
+};
 
 const exitCodeOf = (signal: AbortSignal) => signalExitCode(signal.reason as NodeJS.Signals);
 
@@ -663,14 +672,20 @@ export const withSandbox = async (
   const volumeSources = probe ? [] : hostVolumeSources(context.effective.config.mounts.volumes, guard);
   const forwarded = forwardedOf(deps, context);
 
-  checkContainerMounts({
-    config: context.effective.config,
-    stateDir: context.stateDir,
-    workspaceRoot: context.mountedRoot,
-    renderDir: stateLayout(context.stateDir).render,
-    hostSessions: sessions,
-    binds: guestBindsOf(binds),
-  });
+  try {
+    checkContainerMounts({
+      config: context.effective.config,
+      stateDir: context.stateDir,
+      workspaceRoot: context.mountedRoot,
+      renderDir: stateLayout(context.stateDir).render,
+      hostSessions: sessions,
+      binds: guestBindsOf(binds),
+    });
+  } catch (error) {
+    report("container", { ok: false, error });
+
+    throw error;
+  }
 
   const staged = stagedWith(report);
   const output =
@@ -694,6 +709,8 @@ export const withSandbox = async (
   }
 
   backend.cutOffBy(skipped);
+
+  backend.vm.shieldUntil(skipped);
 
   const ended: {
     unwinding?: Promise<unknown>;
@@ -766,7 +783,7 @@ export const withSandbox = async (
     try {
       await ended.watch?.stop();
 
-      await Promise.race([ended.unwinding, untilAborted(skipped)]);
+      await Promise.race([ended.unwinding, graceAfter(skipped)]);
 
       if (ended.proxy !== undefined) {
         denials(await sandboxDenials(deps, context, launch.startedAt));

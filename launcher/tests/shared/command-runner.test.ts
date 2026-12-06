@@ -1,6 +1,7 @@
 import { readFile, realpath } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { isProcessAlive } from "../../../helpers/index.ts";
 import { createProcessRunner, LauncherError, withResolvedCommand } from "../../shared/index.ts";
 import { tempDir } from "../support/temp-dir.ts";
 
@@ -68,6 +69,26 @@ describe("createProcessRunner run", () => {
       "pinata",
       "pinata",
     ]);
+  });
+
+  it("stops a detached command's whole process group when its stop signal aborts", async () => {
+    const dir = tempDir("runner");
+    const child = join(dir, "child");
+    const stop = new AbortController();
+    const running = runner.run("/bin/sh", ["-c", `sleep 30 & echo $! > ${child}; wait`], {
+      detached: true,
+      stopWith: stop.signal,
+    });
+
+    await vi.waitFor(async () => expect((await readFile(child, "utf8")).trim()).not.toBe(""));
+
+    const pid = Number((await readFile(child, "utf8")).trim());
+
+    stop.abort();
+
+    expect((await running).code).toBe(143);
+
+    await vi.waitFor(() => expect(isProcessAlive(pid)).toBe(false));
   });
 
   it("returns the normal result when the child ends within the timeout", async () => {

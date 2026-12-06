@@ -182,6 +182,7 @@ export const createEngineClient = (
   const retry = retryHint(hints.logs);
 
   const cutoff: { signal?: AbortSignal; stalled?: boolean } = {};
+  const inFlight = new Set<(error: Error) => void>();
 
   const failure = (error: NodeJS.ErrnoException, request: EngineRequest, answered = false) => {
     if (error.code === CUT_OFF) {
@@ -215,17 +216,15 @@ export const createEngineClient = (
   const isCutOff = () => cutoff.signal?.aborted === true;
 
   const onCutoff = (stop: (error: Error) => void) => {
-    const signal = cutoff.signal;
-
-    if (signal === undefined || signal.aborted) {
+    if (cutoff.signal === undefined || isCutOff()) {
       return () => undefined;
     }
 
-    const abort = () => stop(cutOff());
+    inFlight.add(stop);
 
-    signal.addEventListener("abort", abort, { once: true });
-
-    return () => signal.removeEventListener("abort", abort);
+    return () => {
+      inFlight.delete(stop);
+    };
   };
 
   const boundedAfterCutoff = (timeoutMs: number | undefined) =>
@@ -334,13 +333,25 @@ export const createEngineClient = (
 
   const upgrade = (request: EngineRequest) =>
     new Promise<Hijacked>((resolve, reject) => {
+      if (cutoff.stalled === true) {
+        reject(failure(cutOff(), request));
+
+        return;
+      }
+
       const outgoing = open(request, { Connection: "Upgrade", Upgrade: "tcp" });
       const detach = onCutoff((error) => outgoing.destroy(error));
 
       outgoing.once("close", detach);
 
+      if (isCutOff()) {
+        outgoing.setTimeout(timeouts.callMs, () => outgoing.destroy(timeOut(timeouts.callMs)));
+      }
+
       outgoing.once("upgrade", (_response, socket, head) => {
         detach();
+
+        socket.setTimeout(0);
 
         socket.once(
           "close",
@@ -361,6 +372,20 @@ export const createEngineClient = (
 
   const cutOffBy = (signal: AbortSignal) => {
     cutoff.signal = signal;
+
+    signal.addEventListener(
+      "abort",
+      () => {
+        const stops = [...inFlight];
+
+        inFlight.clear();
+
+        stops.forEach((stop) => {
+          stop(cutOff());
+        });
+      },
+      { once: true },
+    );
   };
 
   return { call, json, inspect, progress, upgrade, cutOffBy };

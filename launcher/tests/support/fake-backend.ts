@@ -471,6 +471,7 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
   };
 
   const vm: Vm = {
+    shieldUntil: () => undefined,
     ensureRunning: async () => undefined,
     coverage: async () => undefined,
     reconcile: async () => undefined,
