@@ -1,9 +1,9 @@
 import { stat } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
-import { hasErrorCode } from "../../../helpers/index.ts";
+import { counted, hasErrorCode } from "../../../helpers/index.ts";
 import { discardContainer, listLauncherContainers } from "../../container/index.ts";
 import { type ContainerSummary, isSession, LABELS } from "../../engine/index.ts";
-import { collectImages, removeBuildLeftovers } from "../../image/index.ts";
+import { collectDanglingImages, collectImages, removeBuildLeftovers } from "../../image/index.ts";
 import { type Launch, launchState, liveLaunches, withLaunchLock } from "../../launches/index.ts";
 import {
   forgetRepo,
@@ -223,6 +223,7 @@ const collectGarbage = async (deps: CliDeps, backend: Backend | undefined) => {
   }
 
   const images = await collectImages(engine, stateDir);
+  const dangling = await collectDanglingImages(engine, stateDir);
 
   await writeJsonFile(stateLayout(stateDir).gcRecord, { lastRun: deps.now() });
 
@@ -230,7 +231,10 @@ const collectGarbage = async (deps: CliDeps, backend: Backend | undefined) => {
 
   await pruneSessions(deps, engine);
 
-  return images.map((image) => `removed image ${image}`);
+  return [
+    ...images.map((image) => `removed image ${image}`),
+    ...(dangling.length === 0 ? [] : [`removed ${counted(dangling.length, "untagged build image")}`]),
+  ];
 };
 
 const sweepGround = async (deps: CliDeps, backend: Backend | undefined, signal?: AbortSignal) => {

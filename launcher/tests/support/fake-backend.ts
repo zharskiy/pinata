@@ -10,6 +10,7 @@ import type {
   ExecIo,
   ExecSpec,
   ImageInfo,
+  ImageNode,
   ImageSummary,
   TerminalSize,
   VolumeUsage,
@@ -212,6 +213,8 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
   const imageLabels = new Map<string, Record<string, string>>();
   const imageCreated = new Map<string, number>();
   const imageRemovals: string[] = [];
+  const imageParents = new Map<string, string>();
+  const imageRefusals = new Set<string>();
   const volumeSizes = new Map<string, number>();
   const plantedMounts = new Map<string, string[]>();
   let shellHome: string | undefined;
@@ -441,8 +444,12 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
     created: imageCreated.get(digest) ?? 0,
   });
 
-  const plantImage = (tags: string[], labels: Record<string, string>) => {
+  const plantImage = (tags: string[], labels: Record<string, string>, parent?: string) => {
     const digest = `sha256:${nextId("planted")}`;
+
+    if (parent !== undefined) {
+      imageParents.set(digest, parent);
+    }
 
     tags.forEach((tag) => {
       localImages.set(tag, digest);
@@ -457,6 +464,36 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
     imageCreated.set(digest, Math.floor(Date.now() / 1000));
 
     return imageIdOf(digest);
+  };
+
+  const imageNode = (digest: string): ImageNode => {
+    const parent = imageParents.get(digest);
+
+    return {
+      id: imageIdOf(digest),
+      ...(parent === undefined ? {} : { parent }),
+      named: tagsOf(digest).length > 0,
+      inUse: imageUsed(imageIdOf(digest)),
+      created: imageCreated.get(digest) ?? 0,
+    };
+  };
+
+  const removeImageAlone = async (id: string) => {
+    const digest = presentDigests().find((value) => imageIdOf(value) === id);
+
+    if (digest === undefined || imageRefusals.has(id) || imageUsed(id)) {
+      return false;
+    }
+
+    imageRemovals.push(id);
+
+    tagsOf(digest).forEach((tag) => {
+      localImages.delete(tag);
+    });
+
+    danglingImages.delete(digest);
+
+    return true;
   };
 
   const volumeUsage = async (): Promise<VolumeUsage[]> =>
@@ -544,6 +581,8 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
       return infoOf(digest);
     },
     listImages: async () => presentDigests().map(imageSummary),
+    listImageTree: async () => presentDigests().map(imageNode),
+    removeImageAlone,
     removeImage: async (reference) => {
       const tagged = localImages.get(reference);
       const digest = tagged ?? presentDigests().find((value) => imageIdOf(value) === reference);
@@ -748,6 +787,7 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
     pulls,
     builds,
     imageRemovals,
+    imageRefusals,
     volumeSizes,
     plantImage,
     ageImages,

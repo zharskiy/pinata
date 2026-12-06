@@ -14,6 +14,7 @@ export type {
   ExecIo,
   ExecSpec,
   ImageInfo,
+  ImageNode,
   ImageSummary,
   MountSpec,
   NetworkRef,

@@ -61,4 +61,18 @@ describe("engine leftovers", () => {
     ]);
     expect((await unknown.backend.volumeUsage())[0]).not.toHaveProperty("sizeBytes");
   });
+
+  it("removes one image without its parents and lists every image, not only the heads", async () => {
+    const { engine, backend } = await backendOn();
+
+    await backend.removeImageAlone(DIGEST);
+
+    await backend.listImageTree();
+
+    const removal = engine.requests.find((request) => request.method === "DELETE");
+    const listing = engine.requests.find((request) => request.path === "/images/json");
+
+    expect(removal?.query.get("noprune")).toMatch(/^(1|true)$/);
+    expect(listing?.query.get("all")).toMatch(/^(1|true)$/);
+  });
 });

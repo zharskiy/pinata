@@ -113,6 +113,14 @@ export interface ImageSummary {
   created: number;
 }
 
+export interface ImageNode {
+  id: string;
+  parent?: string;
+  named: boolean;
+  inUse: boolean;
+  created: number;
+}
+
 export interface RelayRequest {
   hostPort: number;
   imageId: string;
@@ -134,6 +142,8 @@ export interface Engine {
   buildImage(context: TarContents, tag: string, options?: BuildOptions): Promise<ImageInfo>;
   listImages(): Promise<ImageSummary[]>;
   removeImage(reference: string): Promise<boolean>;
+  listImageTree(): Promise<ImageNode[]>;
+  removeImageAlone(id: string): Promise<boolean>;
   findContainers(labels: Record<string, string>): Promise<ContainerSummary[]>;
   listOtherInstallSessions(): Promise<ContainerSummary[]>;
   createContainer(spec: ContainerSpec): Promise<{ id: string }>;

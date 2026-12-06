@@ -4,7 +4,7 @@ import { LauncherError, type TarContents, tarOf } from "../shared/index.ts";
 import { type EngineClient, segment } from "./engine-client.ts";
 import { repositoryOf, tagOf } from "./image-reference.ts";
 import { LABELS } from "./labels.ts";
-import type { BuildOptions, ImageInfo, ImageSummary } from "./types.ts";
+import type { BuildOptions, ImageInfo, ImageNode, ImageSummary } from "./types.ts";
 
 interface EngineImage {
   Id: string;
@@ -18,7 +18,17 @@ interface ListedImage {
   Created?: number;
 }
 
+interface TreeImage {
+  Id: string;
+  ParentId?: string;
+  RepoTags?: string[] | null;
+  RepoDigests?: string[] | null;
+  Created?: number;
+}
+
 const NO_TAG = "<none>:<none>";
+
+const NO_DIGEST = "<none>@<none>";
 
 const BUILD_STEP = /^Step \d+\/\d+/;
 
@@ -181,6 +191,36 @@ export const createImageOperations = (client: EngineClient) => {
     }));
   };
 
+  const isNamed = (image: TreeImage) =>
+    (image.RepoTags ?? []).some((tag) => tag !== NO_TAG) ||
+    (image.RepoDigests ?? []).some((digest) => digest !== NO_DIGEST);
+
+  const listImageTree = async (): Promise<ImageNode[]> => {
+    const [images, used] = await Promise.all([
+      client.json<TreeImage[]>({ method: "GET", path: "/images/json", query: { all: true } }),
+      usedImages(),
+    ]);
+
+    const listedAt = Math.floor(Date.now() / 1000);
+
+    return images.map((image) => ({
+      id: image.Id,
+      ...(image.ParentId === undefined || image.ParentId === "" ? {} : { parent: image.ParentId }),
+      named: isNamed(image),
+      inUse: used.has(image.Id),
+      created: image.Created ?? listedAt,
+    }));
+  };
+
+  const removeImageAlone = async (id: string) => {
+    const response = await client.call(
+      { method: "DELETE", path: `/images/${segment(id)}`, query: { noprune: true } },
+      [404, 409],
+    );
+
+    return response.status < 300;
+  };
+
   const removeImage = async (reference: string) => {
     const response = await client.call(
       { method: "DELETE", path: `/images/${segment(reference)}` },
@@ -190,5 +230,5 @@ export const createImageOperations = (client: EngineClient) => {
     return response.status < 300;
   };
 
-  return { pullImage, resolveImage, buildImage, listImages, removeImage };
+  return { pullImage, resolveImage, buildImage, listImages, removeImage, listImageTree, removeImageAlone };
 };

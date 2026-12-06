@@ -342,6 +342,21 @@ describe("the sweep", () => {
     );
   });
 
+  it("removes untagged images of any install over three days old in the daily collection", async () => {
+    const { fake, harness } = await fakeHarness();
+    const parent = fake.plantImage([], { [LABELS.install]: "otherinstall" });
+    const child = fake.plantImage([], {}, parent);
+
+    fake.ageImages(3 * 24 * 60 * 60);
+
+    const young = fake.plantImage([], {});
+
+    expect(await sweepNow(harness.deps)).toBe(0);
+    expect(fake.imageRemovals).toEqual([child, parent]);
+    expect(harness.stdout()).toContain("removed 2 untagged build images\n");
+    expect((await fake.backend.listImages()).map((image) => image.id)).toEqual([young]);
+  });
+
   it("leaves the daily collection due when it ran without an engine, as under pinata stop of a stopped VM", async () => {
     const harness = await createHarness();
 
