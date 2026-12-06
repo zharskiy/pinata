@@ -15,6 +15,8 @@ The steps to move a Mac that runs pinata 1.6.0 to the next release. Nothing here
 pinata update
 ```
 
+If it stops with `config: <key> was removed`, pinata is already updated: do step 3, then run `pinata install`. This happens when the VM is missing or `workspaceRoot` is not set.
+
 ## 3. Fix the config
 
 Run `pinata config`. A removed key stops it, and every launch, with a message naming the key and its replacement. It names one key at a time: fix it and run again until the config shows.
@@ -43,7 +45,7 @@ Then add the recipe for each host from step 1.1. `GITLAB_TOKEN` and `GITLAB_HOST
 
 ## 4. Check agent files
 
-Agent files in `~/.pi/agent/agents/` and in each project's `.pi/agents/` are read as YAML now. A file that is not valid YAML does not load, and pi warns `invalid agent file <path>` with the parser's message; the other files load.
+Agent files in `~/.pi/agent/agents/` and in each project's `.pi/agents/` are read as YAML now. A file that is not valid YAML does not load, and pi warns `pi-subagents: invalid agent file <path>: <message>`; the other files load.
 
 - Quote a value that holds `: `. Files `/agents create` wrote in 1.6.0 left the description unquoted, so check those first.
 - A ` # text` after a value is a comment, no longer part of the value: quote such a value too.
@@ -56,9 +58,9 @@ description: "Use when: reviewing a diff"
 
 ## 5. After the update
 
-- `/agents setup <agent> model=…` saves nothing now and says to run `/agents setup` alone. Use its form, or edit `agents` in `~/.pi/agent/pi-subagents.json`.
+- `/agents setup <agent> model=…` saves nothing now. Run `/agents setup` alone for its form, or edit `agents` in `~/.pi/agent/pi-subagents.json`.
 - Start pi in a project that installs from a private registry. A 401 means its recipe is missing or the secret is not found on your Mac; when pi exits, pinata names the rule among the blocked hosts.
-- A `pinata install` you run by hand asks which apps to import MCP servers from: Claude Code, Cursor, Codex or Nothing. `--yes` or no terminal imports from every app found; `--no-mcp-import` imports nothing.
+- A `pinata install` you run by hand asks which apps to import MCP servers from: those it found among Claude Code, Cursor and Codex, or Nothing. `--yes`, `CI` set or no terminal imports from every app found; `--no-mcp-import` imports nothing.
 
 ## Changed, nothing to do
 
