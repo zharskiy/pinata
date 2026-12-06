@@ -16,6 +16,7 @@ Boundaries:
 
 - **Container**, one per launch: sees the workspace root read-write, the install's one agent volume, `mounts.volumes` read-write, binds read-only, this folder's host session dir read-write and the render dir read-only. Its only way out is the relay; it holds no proxy token.
 - **Proxy**, one host process per state dir shared by all sessions: holds secrets in memory, decides every connection, terminates TLS only for credential-rule hosts. It trusts pinata, never the container.
+- **Janitor:** a short-lived host process the idle proxy starts with the daemon's minimal env plus the agent dir and, when set, the state dir. It holds no secret and removes only what the sweep would.
 - **Host pi helper:** pi's managed install, else the `npm install -g` pi, run with the developer's rights. Nothing the sandbox can write may supply it; a git checkout elsewhere is fine, since Homebrew and nvm install npm inside one.
 - **Colima VM:** shares the root and `<agent dir>/sessions` writable, `<state>/vm` and bind folders read-only. Root in the VM reaches exactly those, so the VM is no boundary for shared files, nor between two installs on it.
 
@@ -127,6 +128,7 @@ MCP secret names (`isMcpSecretName`): split at camelCase and non-alphanumerics; 
 - **Presence-only loader variables** reach root execs; none loads code. `env.set` stays open because tools need `LD_LIBRARY_PATH`.
 - **Mount targets** are checked as text; an image symlink redirects a mount; only the user's config and image add those.
 - **Pid-based liveness:** a mark is a pid, boot time and start time, which macOS `ps` reports to the second, so a pid reused by a process started in the same second counts as live, as does a running pid when `ps` cannot run or `/proc` fails unexpectedly. A running pid whose start time they do not give (`ps` exits non-zero or prints nothing, `/proc` is missing or denied) counts as dead. A hung pinata holds its locks.
+- **False-dead marks:** a wall-clock step or time-zone change makes a live mark read dead (boot time drifts, `ps` prints local time). The proxy then exits under live launches and a pinata command sweeps their containers and takes their locks; the janitor acts only when no recorded pid runs.
 - **Preparing launches of another install:** `pinata restart`, `stop`, `uninstall` and the `init` apply count another install's sessions by its running containers, so a launch of it still preparing is not counted and can lose the VM under it.
 
 ## Out of scope

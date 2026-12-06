@@ -547,24 +547,24 @@ describe("the janitor command", () => {
     expect(unref).toHaveBeenCalled();
   });
 
-  it("reaches the daemon on stdin with its input", async () => {
-    const received = join(fileTempDir("janitor-input"), "stdin.json");
-    const script = [
-      "const chunks = [];",
-      'process.stdin.on("data", (chunk) => chunks.push(chunk));',
-      `process.stdin.on("end", () => { require("node:fs").writeFileSync(${JSON.stringify(received)}, Buffer.concat(chunks)); process.exit(1); });`,
-    ].join(" ");
-    const started = ensureProxy({
+  it("is started by the real daemon from its stdin when the registry stays empty", async () => {
+    const ran = join(fileTempDir("janitor-ran"), "ran");
+    const write = `require("node:fs").writeFileSync(${JSON.stringify(ran)}, process.env.JANITOR_MARK ?? "")`;
+
+    await ensureProxy({
       stateDir: state.stateDir,
       input: await inputFor(),
       env: process.env,
       othersLive: async () => false,
-      janitor: JANITOR,
-      spawn: (_command, _args, options) =>
-        spawn(process.execPath, ["-e", script], { ...options, stdio: ["pipe", "ignore", "ignore"] }),
+      janitor: { command: process.execPath, args: ["-e", write], env: { JANITOR_MARK: "from stdin" } },
+      idleMs: 20,
     });
 
-    await expect(started).rejects.toThrow("the pinata egress proxy did not become healthy");
-    expect(JSON.parse(await readFile(received, "utf8")).janitor).toEqual(JANITOR);
+    await vi.waitFor(async () => expect(await readFile(ran, "utf8")).toBe("from stdin"), {
+      timeout: 10_000,
+      interval: 50,
+    });
+
+    expect(await readProxy(state.stateDir)).toBeUndefined();
   }, 20_000);
 });

@@ -70,6 +70,7 @@ const readInput = async (): Promise<DaemonInput> => {
     input: input as unknown as ProxyInput,
     inputHash: parsed.inputHash,
     janitor: janitorOf(parsed.janitor),
+    idleMs: typeof parsed.idleMs === "number" && parsed.idleMs > 0 ? parsed.idleMs : undefined,
   };
 };
 
@@ -89,7 +90,7 @@ const reportFailure = (error: unknown): never => {
 
 const run = async (args: DaemonArgs) => {
   const files = stateLayout(args.stateDir).proxy;
-  const { input, inputHash, janitor } = await readInput();
+  const { input, inputHash, janitor, idleMs } = await readInput();
   const parentEnv = helperProxyEnv(input.parentEnv, input.parentAuth);
   const childEnv = { ...minimalEnv(process.env), ...parentEnv };
   const runner = createProcessRunner({ baseEnv: childEnv });
@@ -135,7 +136,7 @@ const run = async (args: DaemonArgs) => {
 
   const idle = watchIdle({
     stateDir: args.stateDir,
-    intervalMs: IDLE_INTERVAL_MS,
+    intervalMs: idleMs ?? IDLE_INTERVAL_MS,
     emptyChecks: IDLE_CHECKS,
     onIdle: async () => {
       await resolver.close();

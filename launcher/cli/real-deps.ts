@@ -1,5 +1,6 @@
 import { statfs } from "node:fs/promises";
 import { availableParallelism, homedir, totalmem } from "node:os";
+import { isAbsolute } from "node:path";
 import { GIB } from "../../helpers/index.ts";
 import {
   ensureProxy,
@@ -15,11 +16,25 @@ import { type CliDeps, pathsOf } from "./core/deps.ts";
 import { hostTerminal } from "./core/terminal.ts";
 import { openDevTty } from "./prompt/terminal.ts";
 
-const janitorCommand = (stateDir: string, home: string, env: NodeJS.ProcessEnv): JanitorCommand => ({
-  command: process.execPath,
-  args: [launcherEntry("cli/janitor.ts")],
-  env: { PINATA_STATE_DIR: stateDir, [PI_AGENT_DIR_VARIABLE]: hostAgentDir(home, env) },
-});
+const STATE_DIR_VARIABLE = "PINATA_STATE_DIR";
+
+export const janitorCommand = (home: string, env: NodeJS.ProcessEnv): JanitorCommand | undefined => {
+  const agentDir = hostAgentDir(home, env);
+
+  if (!isAbsolute(agentDir)) {
+    return undefined;
+  }
+
+  const { stateDir } = pathsOf({ env, home });
+
+  const passed: Record<string, string> = { [PI_AGENT_DIR_VARIABLE]: agentDir };
+
+  return {
+    command: process.execPath,
+    args: [launcherEntry("cli/janitor.ts")],
+    env: (env[STATE_DIR_VARIABLE] ?? "") === "" ? passed : { ...passed, [STATE_DIR_VARIABLE]: stateDir },
+  };
+};
 
 export const realDeps = (): CliDeps => {
   const env = process.env;
@@ -43,8 +58,7 @@ export const realDeps = (): CliDeps => {
     statfs: (path) => statfs(path),
     backend: () => createBackend({ home, stateDir, runner }),
     proxy: {
-      ensure: (request) =>
-        ensureProxy({ ...request, runner, janitor: janitorCommand(request.stateDir, home, env) }),
+      ensure: (request) => ensureProxy({ ...request, runner, janitor: janitorCommand(home, env) }),
       read: readProxy,
       stop: stopProxy,
       denials: readDenials,

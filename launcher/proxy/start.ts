@@ -46,6 +46,7 @@ export interface EnsureProxyOptions {
   env: NodeJS.ProcessEnv;
   othersLive: () => Promise<boolean>;
   janitor?: JanitorCommand;
+  idleMs?: number;
   runner?: CommandRunner;
   spawn?: SpawnProcess;
   timeoutMs?: number;
@@ -195,7 +196,7 @@ const spawnDaemon = (options: EnsureProxyOptions, inputHash: string) => {
 
   child.stdin?.on("error", () => undefined);
 
-  child.stdin?.end(JSON.stringify({ input, inputHash, janitor: options.janitor }));
+  child.stdin?.end(JSON.stringify({ input, inputHash, janitor: options.janitor, idleMs: options.idleMs }));
 
   child.unref();
 

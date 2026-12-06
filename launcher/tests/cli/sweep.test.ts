@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { chmod, mkdir, readdir, readFile, realpath, utimes, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, realpath, rm, utimes, writeFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { sweepAfterDeadLaunchers, sweepOrphans } from "../../cli/core/sweep.ts";
@@ -499,13 +499,13 @@ describe("the janitor's sweep after a launcher died", () => {
       pid: DEAD_PID,
     };
     const record = join(layout.launches, `${dead.launchId}.json`);
-    const agent = (launchId: string) =>
+    const agent = (launchId: string, repoHash = hash) =>
       fake.addContainer({
         name: `pinata-repo-${launchId}`,
         labels: {
           [LABELS.managed]: "true",
           [LABELS.role]: "agent",
-          [LABELS.repoHash]: hash,
+          [LABELS.repoHash]: repoHash,
           [LABELS.launchId]: launchId,
         },
         state: "running",
@@ -523,12 +523,12 @@ describe("the janitor's sweep after a launcher died", () => {
     await fake.backend.prepareRelay({ hostPort: 3128, imageId: "relay", preamble: "PINATA test" });
 
     const ended = agent(dead.launchId);
-    const live = async () => {
-      const launch = { launchId: newLaunchId(), repoHash: hash, startedAt: 2, ...(await processMark()) };
+    const live = async (repoHash = hash) => {
+      const launch = { launchId: newLaunchId(), repoHash, startedAt: 2, ...(await processMark()) };
 
       await registerLaunch(harness.stateDir, launch);
 
-      return { launch, container: agent(launch.launchId) };
+      return { launch, container: agent(launch.launchId, repoHash) };
     };
 
     return { fake, backend, harness, layout, dead, record, ended, live, vmCalls };
@@ -562,18 +562,76 @@ describe("the janitor's sweep after a launcher died", () => {
     expect(vmCalls).toEqual([]);
   });
 
-  it("keeps the ground and the proxy for a launch that registered after the proxy chose to exit", async () => {
-    const { fake, backend, harness, layout, ended, live } = await setup();
-    const started = await live();
+  const untouched = async (state: Awaited<ReturnType<typeof setup>>) => {
+    const { fake, harness, layout, record, ended, vmCalls } = state;
 
-    await sweepAfterDeadLaunchers(harness.deps, backend);
-
-    expect(fake.containers.has(ended)).toBe(false);
-    expect(fake.containers.has(started.container)).toBe(true);
+    expect(fake.containers.has(ended)).toBe(true);
     expect(fake.relays.size).toBe(1);
+    expect(await exists(record)).toBe(true);
     expect(harness.proxyStops()).toBe(0);
     expect(await exists(layout.proxy.token)).toBe(true);
-    expect(await liveLaunches(harness.stateDir)).toEqual([started.launch]);
+    expect(harness.stdout() + harness.stderr()).toBe("");
+    expect(vmCalls).toEqual([]);
+  };
+
+  it("touches nothing while another launch is registered", async () => {
+    const state = await setup();
+    const started = await state.live();
+
+    expect(await sweepAfterDeadLaunchers(state.harness.deps, state.backend)).toEqual([]);
+
+    await untouched(state);
+
+    expect(state.fake.containers.has(started.container)).toBe(true);
+  });
+
+  it("touches nothing while a recorded pid still runs, even when its marks read as dead", async () => {
+    const state = await setup();
+    const running = { ...state.dead, launchId: newLaunchId(), pid: process.pid, boot: 1, start: "never" };
+    const entry = join(state.layout.launches, `${running.launchId}.json`);
+
+    await state.harness.writeJson(entry, running);
+
+    expect(await sweepAfterDeadLaunchers(state.harness.deps, state.backend)).toEqual([]);
+
+    await untouched(state);
+
+    expect(await exists(entry)).toBe(true);
+  });
+
+  it("touches nothing while a lock is held by a running pid, even when its marks read as dead", async () => {
+    const state = await setup();
+    const lock = state.layout.groundLock;
+
+    await mkdir(state.layout.locks, { recursive: true });
+
+    await writeFile(lock, `${process.pid} 1 never abcd`);
+
+    expect(await sweepAfterDeadLaunchers(state.harness.deps, state.backend)).toEqual([]);
+
+    await untouched(state);
+
+    expect(await exists(lock)).toBe(true);
+  });
+
+  it("touches nothing while a launch record cannot be read", async () => {
+    const state = await setup();
+
+    await writeFile(join(state.layout.launches, `${newLaunchId()}.json`), "{");
+
+    expect(await sweepAfterDeadLaunchers(state.harness.deps, state.backend)).toEqual([]);
+
+    await untouched(state);
+  });
+
+  it("touches nothing and creates nothing when the state dir is gone", async () => {
+    const state = await setup();
+
+    await rm(state.harness.stateDir, { recursive: true, force: true });
+
+    expect(await sweepAfterDeadLaunchers(state.harness.deps, state.backend)).toEqual([]);
+    expect(state.fake.containers.has(state.ended)).toBe(true);
+    expect(await exists(state.harness.stateDir)).toBe(false);
   });
 
   it("keeps the ground and the proxy for a launch that registers while it runs", async () => {
@@ -599,6 +657,33 @@ describe("the janitor's sweep after a launcher died", () => {
     expect(fake.relays.size).toBe(1);
     expect(harness.proxyStops()).toBe(0);
     expect(await exists(layout.proxy.token)).toBe(true);
+  });
+
+  it("removes the dead repository's container but keeps the ground for a launch in another repository that registers while it runs", async () => {
+    const { fake, backend, harness, layout, ended, live } = await setup();
+    const other = sha256Hex(join(harness.repoRoot, "other"));
+    const registered: Array<Awaited<ReturnType<typeof live>>> = [];
+    const racing: Backend = {
+      ...backend,
+      findContainers: async (labels) => {
+        const found = await backend.findContainers(labels);
+
+        if (registered.length === 0) {
+          registered.push(await live(other));
+        }
+
+        return found;
+      },
+    };
+
+    await sweepAfterDeadLaunchers(harness.deps, racing);
+
+    expect(fake.containers.has(ended)).toBe(false);
+    expect(fake.containers.has(registered[0]?.container ?? "")).toBe(true);
+    expect(fake.relays.size).toBe(1);
+    expect(harness.proxyStops()).toBe(0);
+    expect(await exists(layout.proxy.token)).toBe(true);
+    expect(await liveLaunches(harness.stateDir)).toEqual([registered[0]?.launch]);
   });
 
   it("exits quietly as a process when no engine answers", async () => {

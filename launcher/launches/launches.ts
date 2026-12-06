@@ -1,7 +1,13 @@
 import { randomBytes } from "node:crypto";
 import { readdir, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { isPlainObject, PRIVATE_FILE_MODE, readTextIfExists } from "../../helpers/index.ts";
+import {
+  hasErrorCode,
+  isPlainObject,
+  isProcessAlive,
+  PRIVATE_FILE_MODE,
+  readTextIfExists,
+} from "../../helpers/index.ts";
 import {
   isLive,
   LauncherError,
@@ -111,6 +117,35 @@ export const launchState = async (stateDir: string) => {
     live: liveEntries(stored),
     dead: deadEntries(stored).flatMap((item) => (item.entry === undefined ? [] : [item.entry])),
   };
+};
+
+const mayRun = async (path: string) => {
+  const text = await readTextIfExists(path).catch(() => UNREADABLE);
+
+  if (text === undefined) {
+    return false;
+  }
+
+  const value = typeof text === "string" ? parseJsonObject(text) : undefined;
+
+  return !isEntry(value) || isProcessAlive(value.pid);
+};
+
+export const anyLaunchMayRun = async (stateDir: string) => {
+  const directory = stateLayout(stateDir).launches;
+  const names = await readdir(directory).catch((error: unknown) =>
+    hasErrorCode(error, "ENOENT") ? [] : undefined,
+  );
+
+  if (names === undefined) {
+    return true;
+  }
+
+  const found = await Promise.all(
+    names.filter((name) => name.endsWith(ENTRY_SUFFIX)).map((name) => mayRun(join(directory, name))),
+  );
+
+  return found.some(Boolean);
 };
 
 export const othersLive = async (stateDir: string, repoHash: string, launchId?: string) =>

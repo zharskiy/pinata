@@ -98,4 +98,5 @@ export interface DaemonInput {
   input: ProxyInput;
   inputHash: string;
   janitor?: JanitorCommand;
+  idleMs?: number;
 }
