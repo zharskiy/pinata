@@ -4,15 +4,8 @@ import { hasErrorCode } from "../../../helpers/index.ts";
 import { discardContainer, listLauncherContainers } from "../../container/index.ts";
 import { type ContainerSummary, isSession, LABELS } from "../../engine/index.ts";
 import { collectImages, removeBuildLeftovers } from "../../image/index.ts";
+import { type Launch, launchState, pruneLaunches, withLaunchLock } from "../../launches/index.ts";
 import {
-  anyLaunchMayRun,
-  type Launch,
-  launchState,
-  pruneLaunches,
-  withLaunchLock,
-} from "../../launches/index.ts";
-import {
-  anyLockOwnerRuns,
   forgetRepo,
   isMounted,
   knownRepos,
@@ -290,24 +283,6 @@ const sweepAll = async (deps: CliDeps, backend: Backend | undefined, signal?: Ab
   });
 
   return [...repos, ...(await sweepGround(deps, backend, signal))];
-};
-
-const inDoubt = async (stateDir: string) =>
-  (await stat(stateDir).then(
-    () => false,
-    () => true,
-  )) ||
-  (await anyLaunchMayRun(stateDir)) ||
-  anyLockOwnerRuns(stateLayout(stateDir).locks);
-
-export const sweepAfterDeadLaunchers = async (deps: CliDeps, backend: Backend) => {
-  if (await inDoubt(pathsOf(deps).stateDir)) {
-    return [];
-  }
-
-  const engine = await reachableOrUndefined(backend);
-
-  return engine === undefined ? [] : sweepAll(deps, engine);
 };
 
 export const sweepOrphans = async (

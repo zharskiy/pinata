@@ -1,5 +1,4 @@
 export {
-  anyLaunchMayRun,
   dropDeadLaunch,
   endLaunch,
   launchState,
