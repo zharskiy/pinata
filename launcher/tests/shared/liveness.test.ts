@@ -184,7 +184,7 @@ describe("readProcessStart", () => {
   });
 
   it.runIf(process.platform === "darwin")(
-    "reads the start of a process in UTC whatever the local zone",
+    "reads the start of a process in UTC",
     async () => {
       const spawnedAt = Date.now() / 1000;
       const holder = await sleeper();
