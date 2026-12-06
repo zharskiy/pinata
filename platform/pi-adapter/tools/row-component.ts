@@ -114,8 +114,8 @@ class RowComponent implements Component {
     const margin = " ".repeat(pad);
     const indent = `${margin}${" ".repeat(CHILD_COLUMN)}`;
     const first = drawn.length === 0 && lead !== undefined ? `${margin}${lead}` : indent;
-    const shown = bodyLines(raw, this.parts.filter ?? keepAll);
-    const hung = shown.map((line, index) =>
+    const kept = bodyLines(raw, this.parts.filter ?? keepAll);
+    const hung = kept.map((line, index) =>
       isBlankLine(line) ? "" : `${index === 0 ? first : indent}${line}`,
     );
     const own = drawn.map((line) => (isBlankLine(line) ? "" : `${margin}${line}`));

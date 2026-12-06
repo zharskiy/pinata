@@ -49,6 +49,7 @@ describe("transcript pane spacing", () => {
     const first = pane.render(60);
 
     expect(pane.render(60)).toBe(first);
+
     const narrow = pane.render(40);
 
     expect(narrow).not.toBe(first);
