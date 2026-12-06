@@ -140,7 +140,7 @@ interface PreparedInput extends SandboxInput {
 
 const PREPARING = "preparing the sandbox, one time";
 
-const STOPPING = "pinata: stopping after the current step";
+const STOPPING = "pinata: stopping; a step that cannot be interrupted finishes first";
 
 const SKIPPING_WAITS =
   "pinata: the cleanup will not wait for other pinata commands; another Ctrl-C ends it within 15 s";

@@ -126,9 +126,11 @@ describe("pi [args]", () => {
 
       expect(code).toBe(130);
       expect(stderr).toContain(
-        `${ERASE}pinata: build: Step 1/3${ERASE}pinata: stopping after the current step\n${ERASE}pinata: build: Step 1/3${ERASE}pinata: build: Step 2/3`,
+        `${ERASE}pinata: build: Step 1/3${ERASE}pinata: stopping; a step that cannot be interrupted finishes first\n${ERASE}pinata: build: Step 1/3${ERASE}pinata: build: Step 2/3`,
       );
-      expect(screenOf(stderr)).toContain("pinata: stopping after the current step");
+      expect(screenOf(stderr)).toContain(
+        "pinata: stopping; a step that cannot be interrupted finishes first",
+      );
       expect(screenOf(stderr).filter((line) => line.includes("pinata: build:"))).toEqual([]);
     });
   });
