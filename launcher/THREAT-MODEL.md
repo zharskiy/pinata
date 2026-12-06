@@ -75,7 +75,7 @@ MCP secret names (`isMcpSecretName`): split at camelCase and non-alphanumerics; 
 | Threat | Mitigation | Enforced in | Test |
 | --- | --- | --- | --- |
 | Sandbox plants the host pi | Managed or npm global pi only; npm, package and entry outside sandbox-writable folders; links refused. | `hostpi/locate.ts`, `cli/core/host-pi.ts` | `cli/host-pi.test.ts` |
-| Host-routed `pi` commands load sandbox code | Only exact command lines, run from an empty folder; `npm:` path specs refused. | `cli/host-routes.ts`, `cli/intercept.ts` | `cli/intercept.test.ts` |
+| Host-routed `pi` commands load sandbox code | Only exact command lines, run from an empty folder; on install, an `npm:` spec that is not a registry name, alias or remote address, and a git ref starting with `-`, refused. | `cli/host-routes.ts`, `cli/intercept.ts` | `cli/intercept.test.ts` |
 | `!command` runs a planted value | Only host agent-dir files are read, never a project `.pi/`; `git` is never taken from a sandbox-writable folder. | `hostpi/files.ts`, `hostpi/path-search.ts` | `hostpi/git-identity.test.ts` |
 | Host MCP route reaches more | Named host servers with loopback http URLs only; fixed target and path; no upgrade, redirect or inner CONNECT. | `proxy/host-mcp.ts`, `hostpi/host-mcp.ts` | `proxy/host-mcp.test.ts` |
 | MCP import reads a planted source | Sandbox-writable sources are skipped; only loopback `/sse` URLs are probed. | `cli/pinata/import-mcp.ts` | `cli/pinata/import-mcp.test.ts` |
