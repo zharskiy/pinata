@@ -199,8 +199,9 @@ With `sessions.host` on, the container binds the repository's host session folde
 - Image prune removes, from images that are unused, over an hour old, not current and of this install or of no install, only pinata's tags (`pinata-sandbox:`, and older versions' `pinata-base:local` and `pinata-layer:*`), and an untagged one by id. An image with another tag (one the user built `FROM` a pinata image inherits its labels) keeps that tag and stays, and another install's images are never touched.
 - `pinata stop`, `restart` and `uninstall` refuse while `vmSessions` counts a session.
 - `pinata restart` validates and plans the new VM before deleting anything, and keeps settings, grants, the CA, the salt and repository records. When creating the VM fails after the delete, the user must run `pinata restart` again, since a launch never creates a missing VM.
-- On a launch `colima` runs in its own process group, so a first Ctrl-C lets the VM step finish; the second sends that group SIGTERM. Other commands keep colima in pinata's group.
-- Signals are taken before the preparation lock. A first stops at the next step and ends waits for the preparation, ground, agent, seed and build locks; in the session's end it only arms the second. The second cuts off engine calls, stopping a build, gives the step 2 s to unwind and waits for no lock; a container the engine still creates goes at the next sweep.
+- Pinata neither waits for nor kills a `colima` command a signal interrupts; the next `pinata init` or pi start finishes the step. Colima does not redo its Docker provisioning after a cut-off `colima start`, so until then pinata reports an unreachable engine.
+- Signals are taken before the preparation lock. A first aborts an image build or stops at the next step, and ends waits for the preparation, ground, agent, seed and build locks; in the session's end it only arms the second.
+- The second stops waiting for the step in flight, runs the cleanup without lock waits, then exits with the signal's code once it ends or 15 s after the signal. The next sweep takes the rest, such as a container created after the cleanup listed them. A third is left to the default handler.
 
 ## Files written
 

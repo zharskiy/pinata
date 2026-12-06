@@ -20,8 +20,8 @@ import { createFakeBackend, createHarness, fakeHarness, piSessions, renderDirOf 
 
 const STOPPING = "pinata: stopping after the current step\n";
 
-const SKIPPING_WAITS =
-  "pinata: the cleanup will not wait for the current step or other pinata commands; another Ctrl-C ends pinata at once, leaving the rest to the next start\n";
+const STOPPING_NOW =
+  "pinata: stopping now and cleaning up for at most 15 s; the next start removes anything left\n";
 
 const PREPARATION_SIGNALS: NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
 
@@ -39,116 +39,61 @@ const waitFor = (ready: () => boolean) =>
 
 const occurrences = (text: string, part: string) => text.split(part).length - 1;
 
-const abortedOf = (cutoffs: AbortSignal[]) =>
-  new Promise<void>((resolve) => {
-    const cutoff = cutoffs.at(-1);
-
-    if (cutoff?.aborted === true) {
-      resolve();
-
-      return;
-    }
-
-    cutoff?.addEventListener("abort", () => resolve(), { once: true });
-  });
+const never = () => new Promise<never>(() => undefined);
 
 describe("signals from the launch registration to the end of the session", () => {
-  it("says once that it stops after the current step, abandons the step on a second signal, then leaves the next to the default handler", async () => {
+  it("finishes any other step on a first signal and stops before the next", async () => {
     const signals = new EventEmitter();
     const fake = createFakeBackend();
-    const counts: number[] = [];
-    const listening = () => PREPARATION_SIGNALS.map((name) => signals.listenerCount(name));
-    const backend: Backend = {
-      ...fake.backend,
-      buildImage: async () => {
-        counts.push(...listening());
-
-        signals.emit("SIGINT");
-
-        await sleep(20);
-
-        counts.push(...listening());
-
-        signals.emit("SIGTERM");
-
-        counts.push(...listening());
-
-        await abortedOf(fake.cutoffs);
-
-        throw new LauncherError("engine: stopped waiting for POST /build");
-      },
-    };
-    const harness = await createHarness({ backend: () => backend });
-
-    harness.deps.signals = signals;
-
-    expect(await run([], harness.deps)).toBe(130);
-    expect(counts).toEqual([1, 1, 1, 1, 1, 1, 0, 0, 0]);
-    expect(fake.cutoffs.map((signal) => signal.aborted)).toEqual([true]);
-    expect(occurrences(harness.stderr(), STOPPING)).toBe(1);
-    expect(occurrences(harness.stderr(), SKIPPING_WAITS)).toBe(1);
-    expect(piSessions(fake)).toEqual([]);
-    expect(fake.containers.size).toBe(0);
-    expect(await liveLaunches(harness.stateDir)).toEqual([]);
-  });
-
-  it("lets a create the engine finishes after the cut-off unwind, so the cleanup removes its container", async () => {
-    const signals = new EventEmitter();
-    const fake = createFakeBackend();
-    const unwound: { resolve: () => void; promise?: Promise<void> } = { resolve: () => undefined };
-
-    unwound.promise = new Promise((resolve) => {
-      unwound.resolve = resolve;
-    });
     const backend: Backend = {
       ...fake.backend,
       createContainer: async (spec) => {
-        signals.emit("SIGINT");
+        signals.emit("SIGTERM");
 
-        signals.emit("SIGINT");
+        await sleep(20);
 
-        await abortedOf(fake.cutoffs);
-
-        await sleep(100);
-
-        await fake.backend.createContainer(spec);
-
-        await sleep(100);
-
-        unwound.resolve();
-
-        throw new LauncherError("engine: stopped waiting for POST /containers/create");
+        return fake.backend.createContainer(spec);
       },
     };
     const harness = await createHarness({ backend: () => backend });
 
     harness.deps.signals = signals;
 
-    expect(await run([], harness.deps)).toBe(130);
-
-    await unwound.promise;
-
+    expect(await run([], harness.deps)).toBe(143);
+    expect(fake.created).toHaveLength(1);
+    expect(piSessions(fake)).toEqual([]);
+    expect(occurrences(harness.stderr(), STOPPING)).toBe(1);
+    expect(harness.exits).toEqual([]);
     expect(fake.containers.size).toBe(0);
     expect(await liveLaunches(harness.stateDir)).toEqual([]);
   });
 
-  it("shields colima from the terminal until the second signal, the one that cuts off the engine", async () => {
+  it("stops waiting for a hung step on a second signal, cleans up and exits with the signal's code", async () => {
+    const signals = new EventEmitter();
     const fake = createFakeBackend();
-    const shields: AbortSignal[] = [];
     const backend: Backend = {
       ...fake.backend,
-      vm: {
-        ...fake.backend.vm,
-        shieldUntil: (signal) => {
-          shields.push(signal);
-        },
+      createContainer: () => {
+        signals.emit("SIGINT");
+
+        signals.emit("SIGTERM");
+
+        signals.emit("SIGINT");
+
+        return never();
       },
     };
     const harness = await createHarness({ backend: () => backend });
 
-    expect(await run([], harness.deps)).toBe(0);
-    expect(shields).toEqual(fake.cutoffs);
-    expect(shields).toHaveLength(1);
+    harness.deps.signals = signals;
+
+    await run([], harness.deps);
+
+    expect(harness.exits).toEqual([143]);
+    expect(occurrences(harness.stderr(), STOPPING)).toBe(1);
+    expect(occurrences(harness.stderr(), STOPPING_NOW)).toBe(1);
+    expect(PREPARATION_SIGNALS.map((name) => signals.listenerCount(name))).toEqual([0, 0, 0]);
+    expect(await liveLaunches(harness.stateDir)).toEqual([]);
   });
 
   it("leaves signals to the default handler while pi runs", async () => {
@@ -173,11 +118,10 @@ describe("signals from the launch registration to the end of the session", () =>
     expect(counts).toEqual([1]);
   });
 
-  it("takes a first signal while the session ends as a stop, a second as the skip, and leaves the next to the default handler", async () => {
+  it("takes a first signal while the session ends as a stop, a second as the deadline and exit, and leaves the next to the default handler", async () => {
     const signals = new EventEmitter();
     const fake = createFakeBackend();
     const counts: number[] = [];
-    const cutoffs: boolean[] = [];
     const listening = () => PREPARATION_SIGNALS.map((name) => signals.listenerCount(name));
     const backend: Backend = {
       ...fake.backend,
@@ -190,13 +134,9 @@ describe("signals from the launch registration to the end of the session", () =>
 
         signals.emit("SIGHUP");
 
-        cutoffs.push(fake.cutoffs.every((signal) => signal.aborted));
-
         counts.push(...listening());
 
-        signals.emit("SIGHUP");
-
-        cutoffs.push(fake.cutoffs.every((signal) => signal.aborted));
+        signals.emit("SIGINT");
 
         counts.push(...listening());
 
@@ -209,9 +149,9 @@ describe("signals from the launch registration to the end of the session", () =>
 
     expect(await run([], harness.deps)).toBe(0);
     expect(counts).toEqual([1, 1, 1, 1, 1, 1, 0, 0, 0]);
-    expect(cutoffs).toEqual([false, true]);
+    expect(harness.exits).toEqual([130]);
     expect(occurrences(harness.stderr(), STOPPING)).toBe(1);
-    expect(occurrences(harness.stderr(), SKIPPING_WAITS)).toBe(1);
+    expect(occurrences(harness.stderr(), STOPPING_NOW)).toBe(1);
     expect(fake.containers.size).toBe(0);
     expect(await liveLaunches(harness.stateDir)).toEqual([]);
   });
@@ -257,36 +197,8 @@ describe("signals from the launch registration to the end of the session", () =>
     await code;
 
     expect(outcome).toBe(130);
-    expect(occurrences(harness.stderr(), SKIPPING_WAITS)).toBe(1);
-  });
-
-  it("stops waiting for an engine removal that hangs once a second signal arrives while the session ends, and still ends the launch", async () => {
-    const signals = new EventEmitter();
-    const fake = createFakeBackend();
-    const backend: Backend = {
-      ...fake.backend,
-      removeContainer: async (id) => {
-        if (piSessions(fake).length === 0 || fake.cutoffs.at(-1)?.aborted === true) {
-          return fake.backend.removeContainer(id);
-        }
-
-        signals.emit("SIGINT");
-
-        signals.emit("SIGINT");
-
-        await abortedOf(fake.cutoffs);
-
-        throw new LauncherError(`engine: stopped waiting for DELETE /containers/${id}`);
-      },
-    };
-    const harness = await createHarness({ backend: () => backend });
-
-    harness.deps.signals = signals;
-
-    expect(await run([], harness.deps)).toBe(0);
-    expect(occurrences(harness.stderr(), STOPPING)).toBe(1);
-    expect(occurrences(harness.stderr(), SKIPPING_WAITS)).toBe(1);
-    expect(await liveLaunches(harness.stateDir)).toEqual([]);
+    expect(harness.exits).toEqual([130]);
+    expect(occurrences(harness.stderr(), STOPPING_NOW)).toBe(1);
   });
 
   it("exits on a signal while it waits for the prepare lock, with nothing registered and no handler left", async () => {

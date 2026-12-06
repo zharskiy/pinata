@@ -32,6 +32,7 @@ export interface CliDeps {
   stderr: NodeJS.WritableStream;
   terminal: HostTerminal;
   signals?: SignalSource;
+  exit?: (code: number) => void;
   openTty?: () => TtyStreams | undefined;
   platform: NodeJS.Platform;
   machine: { cpus: number; memoryGiB: number };

@@ -86,5 +86,4 @@ export interface Vm {
   apply(desired: VmDesired, options: VmApplyOptions): Promise<VmApplied>;
   size(): Promise<VmSize | undefined>;
   stop(options: Pick<VmShareOptions, "busy">): Promise<VmStop>;
-  shieldUntil(signal: AbortSignal): void;
 }

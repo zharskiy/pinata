@@ -11,8 +11,6 @@ interface InteractiveOptions {
 export interface RunOptions extends InteractiveOptions {
   input?: string;
   timeoutMs?: number;
-  detached?: boolean;
-  stopWith?: AbortSignal;
 }
 
 export interface RunResult {
@@ -50,14 +48,13 @@ const start = (
   file: string,
   args: string[],
   stdio: StdioOptions,
-  options: RunOptions,
+  options: InteractiveOptions,
   baseEnv: NodeJS.ProcessEnv,
 ) =>
   spawn(file, args, {
     cwd: options.cwd,
     env: options.env === undefined ? baseEnv : { ...baseEnv, ...options.env },
     stdio,
-    detached: options.detached === true,
   });
 
 const settle = (file: string, child: ChildProcess) =>
@@ -84,35 +81,6 @@ const expiry = (child: ChildProcess, timeoutMs: number | undefined) => {
   return { expired, clear: () => clearTimeout(timer.handle) };
 };
 
-const stopGroup = (pid: number) => {
-  try {
-    process.kill(-pid, "SIGTERM");
-  } catch {
-    return;
-  }
-};
-
-const stopping = (child: ChildProcess, options: RunOptions) => {
-  const signal = options.stopWith;
-  const pid = child.pid;
-
-  if (signal === undefined || options.detached !== true || pid === undefined) {
-    return () => undefined;
-  }
-
-  const stop = () => stopGroup(pid);
-
-  if (signal.aborted) {
-    stop();
-
-    return () => undefined;
-  }
-
-  signal.addEventListener("abort", stop, { once: true });
-
-  return () => signal.removeEventListener("abort", stop);
-};
-
 const runWith =
   (baseEnv: NodeJS.ProcessEnv) =>
   async (file: string, args: string[], options: RunOptions = {}): Promise<RunResult> => {
@@ -127,12 +95,7 @@ const runWith =
     child.stdin?.end(options.input);
 
     const timeout = expiry(child, options.timeoutMs);
-    const unstop = stopping(child, options);
-    const outcome = await Promise.race([settle(file, child), timeout.expired]).finally(() => {
-      timeout.clear();
-
-      unstop();
-    });
+    const outcome = await Promise.race([settle(file, child), timeout.expired]).finally(timeout.clear);
     const output = {
       stdout: Buffer.concat(stdout).toString("utf8"),
       stderr: Buffer.concat(stderr).toString("utf8"),

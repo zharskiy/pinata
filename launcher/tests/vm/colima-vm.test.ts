@@ -254,12 +254,8 @@ const stoppedVm = async (detections: boolean[] = []) => {
   const outsideVm = () => fake.calls.filter((call) => call.args[0] !== "ssh");
   const colimaCalls = () => outsideVm().map((call) => argvOf(call).join(" "));
   const colimaEnvs = () => fake.calls.map((call) => call.options.env);
-  const colimaGroups = () =>
-    fake.calls.map(({ options }) =>
-      options.detached === undefined ? {} : { detached: options.detached, stopWith: options.stopWith },
-    );
 
-  return { home, outside, vm, colimaCalls, colimaEnvs, colimaGroups };
+  return { home, outside, vm, colimaCalls, colimaEnvs };
 };
 
 const PLANNED = [{ location: "/Volumes/work", writable: true }];
@@ -290,27 +286,6 @@ describe("the stopped sandbox VM", () => {
       { COLIMA_HOME: join(context.home, ".colima") },
       { COLIMA_HOME: join(context.home, ".colima") },
       { COLIMA_HOME: join(context.home, ".colima") },
-    ]);
-  });
-
-  it("runs colima in its own process group, stopped by the given signal, only until that signal aborts", async () => {
-    const context = await stoppedVm();
-    const skip = new AbortController();
-
-    await context.vm.size();
-
-    context.vm.shieldUntil(skip.signal);
-
-    await context.vm.ensureRunning(() => undefined, PLANNED);
-
-    skip.abort();
-
-    await context.vm.size();
-
-    expect(context.colimaGroups()).toEqual([
-      {},
-      ...Array.from({ length: 3 }, () => ({ detached: true, stopWith: skip.signal })),
-      {},
     ]);
   });
 

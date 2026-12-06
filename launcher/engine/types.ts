@@ -142,5 +142,4 @@ export interface Engine {
   prepareNetwork(): Promise<string>;
   removeNetwork(): Promise<boolean>;
   status(): Promise<Record<string, string>>;
-  cutOffBy(signal: AbortSignal): void;
 }
