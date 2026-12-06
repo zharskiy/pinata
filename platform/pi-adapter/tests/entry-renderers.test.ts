@@ -122,7 +122,10 @@ describe("entryHost", () => {
 
     pad = 2;
 
-    expect(component?.render(16)).toEqual(padEntry(draw, 16, 2, false));
+    const shifted = component?.render(16);
+
+    expect(shifted).not.toBe(wider);
+    expect(shifted).toEqual(padEntry(draw, 16, 2, false));
 
     text = "second line";
 

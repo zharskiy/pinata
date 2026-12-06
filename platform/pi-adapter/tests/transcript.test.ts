@@ -49,7 +49,11 @@ describe("transcript pane spacing", () => {
     const first = pane.render(60);
 
     expect(pane.render(60)).toBe(first);
-    expect(pane.render(40)).not.toBe(first);
+    const narrow = pane.render(40);
+
+    expect(narrow).not.toBe(first);
+    expect(visibleText(narrow)).toContain("find the files");
+    expect(narrow.every((line) => plainText(line).length <= 40)).toBe(true);
 
     pane.sync([
       { kind: "user", text: "find the files" },
