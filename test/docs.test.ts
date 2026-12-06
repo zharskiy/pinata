@@ -20,6 +20,7 @@ const BUDGETS: Record<string, number> = {
   "AGENTS.md": 5_000,
   "ARCHITECTURE.md": 10_000,
   "README.md": 11_000,
+  "MIGRATION.md": 5_000,
   "extensions/subagents/ARCHITECTURE.md": 11_000,
   "platform/pi-adapter/ARCHITECTURE.md": 12_000,
   "extensions/transcript/ARCHITECTURE.md": 7_000,
