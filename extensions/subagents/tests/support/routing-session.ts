@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { AnyToolSpec } from "../../../../platform/pi-adapter/index.ts";
+import type { AnyToolSpec, ToolResult } from "../../../../platform/pi-adapter/index.ts";
 import { loadDefinitions } from "../../core/agent-definitions/loader.ts";
 import { knowledgeText } from "../../core/agent-definitions/prompt.ts";
 import { defaultSettings } from "../../core/model/settings.ts";
@@ -48,13 +48,15 @@ const startedText = (params: RunAgentParams, batch: number) => {
   return `Started batch b${batch}:\n${list}\nYou will be woken once when all agents are done. End your turn now.`;
 };
 
-export const recordingTools = (calls: RunAgentParams[]): AnyToolSpec[] => {
+export type RunAgentReply = (params: RunAgentParams, call: number) => ToolResult | undefined;
+
+export const recordingTools = (calls: RunAgentParams[], reply?: RunAgentReply): AnyToolSpec[] => {
   const runAgent = {
     ...runAgentTool({} as never, runAgentDescription()),
     execute: async (params: RunAgentParams) => {
       calls.push(params);
 
-      return { text: startedText(params, calls.length) };
+      return reply?.(params, calls.length) ?? { text: startedText(params, calls.length) };
     },
   };
 

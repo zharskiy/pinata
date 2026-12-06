@@ -17,8 +17,6 @@ export interface EngineContainer {
   Image?: string;
 }
 
-const NANO_CPUS = 1_000_000_000;
-
 const STATES: Record<string, ContainerState> = {
   running: "running",
   exited: "stopped",
@@ -84,7 +82,6 @@ export const containerBody = (spec: ContainerSpec) => ({
     AutoRemove: spec.autoRemove,
     ...confined(spec.resources.pids, spec.capabilities),
     ...openFilesLimit(spec.resources.openFiles),
-    NanoCpus: scaled(spec.resources.cpus, NANO_CPUS),
     Memory: scaled(spec.resources.memoryGiB, GIB),
     ShmSize: scaled(spec.resources.shmMiB, MIB),
   },

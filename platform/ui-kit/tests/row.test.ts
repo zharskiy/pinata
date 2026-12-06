@@ -329,6 +329,12 @@ describe("appendHint", () => {
 });
 
 describe("countLine", () => {
+  it("groups the thousands of a long output", () => {
+    expect(countLine({ hidden: 12000, end: "more", noun: "line", key: "ctrl+o" }, 79, plainTheme)).toBe(
+      "... (12,000 more lines, ctrl+o to expand)",
+    );
+  });
+
   it("uses pi's tool-renderer wording with the key", () => {
     expect(countLine({ hidden: 37, end: "more", noun: "line", key: "ctrl+o" }, 79, plainTheme)).toBe(
       "... (37 more lines, ctrl+o to expand)",

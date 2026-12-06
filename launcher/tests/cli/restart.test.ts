@@ -56,8 +56,6 @@ const writeRecords = async (layout: ReturnType<typeof stateLayout>) => {
 
   await writeFile(layout.sync.baseline, "{}");
 
-  await mkdir(layout.buildContext("build-x"), { recursive: true });
-
   await writeFile(layout.imageRecord, "{}");
 
   await writeFile(layout.grants, "{}");
@@ -118,7 +116,6 @@ describe("pinata restart", () => {
     expect(await pinata.run("restart")).toBe(0);
     expect(await exists(layout.render)).toBe(false);
     expect(await exists(layout.sync.directory)).toBe(false);
-    expect(await exists(layout.buildContext("build-x"))).toBe(false);
     expect(await exists(layout.imageRecord)).toBe(false);
     expect(await exists(layout.grants)).toBe(true);
     expect(await exists(layout.salt)).toBe(true);

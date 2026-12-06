@@ -1,4 +1,4 @@
-import { noun } from "../../helpers/index.ts";
+import { groupedNumber, noun } from "../../helpers/index.ts";
 import { fullRule, PAD, type ThemeLike } from "../pi-adapter/index.ts";
 import { DOT, ELLIPSIS, padded } from "../shared/index.ts";
 import type { Styled } from "./row.ts";
@@ -50,7 +50,7 @@ export type CountSpec = {
 };
 
 export const countLine = (spec: CountSpec, width: number, theme: ThemeLike) => {
-  const count = `${spec.hidden} ${spec.end} ${noun(spec.hidden, spec.noun)}`;
+  const count = `${groupedNumber(spec.hidden)} ${spec.end} ${noun(spec.hidden, spec.noun)}`;
   const keyed = spec.key ? `${ELLIPSIS} (${count}, ${spec.key} to expand)` : undefined;
 
   if (spec.key && keyed !== undefined && theme.width(keyed) <= width) {

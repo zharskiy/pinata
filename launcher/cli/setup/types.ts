@@ -1,6 +1,6 @@
 import type { JsonObject } from "../../shared/index.ts";
 import type { VmApplied, VmInspect, VmPhase, VmShare, VmSpec } from "../../vm/index.ts";
-import type { Prompts } from "../prompt/types.ts";
+import type { Prompts } from "../prompt/index.ts";
 
 export type Section = "folders" | "vm" | "writeBack";
 

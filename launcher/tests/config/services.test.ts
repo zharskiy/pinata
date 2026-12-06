@@ -154,19 +154,15 @@ describe("services config", () => {
     );
   });
 
-  it("counts the services' memory with the agent's against the VM", () => {
-    const config = (agent: number | undefined) => ({
-      vm: { memoryGiB: 8 },
-      ...(agent === undefined ? {} : { resources: { memoryGiB: agent } }),
+  it("counts the services' memory against the VM", () => {
+    const config = (memoryGiB: number) => ({
+      vm: { memoryGiB },
       services: [service({ memoryGiB: 2 }), service({ name: "cache", memoryGiB: 1.5 })],
     });
 
     expect(problemOf(config(4))).toBe(undefined);
-    expect(problemOf(config(5))).toBe(
-      "config: resources.memoryGiB 5 plus the services' memoryGiB 3.5 is larger than vm.memoryGiB 8; the agent and every service share the VM",
-    );
-    expect(problemOf({ ...config(undefined), vm: { memoryGiB: 3 } })).toBe(
-      "config: resources.memoryGiB 0 plus the services' memoryGiB 3.5 is larger than vm.memoryGiB 3; the agent and every service share the VM",
+    expect(problemOf(config(3))).toBe(
+      "config: the services' memoryGiB 3.5 is larger than vm.memoryGiB 3; the agent and every service share the VM",
     );
   });
 });

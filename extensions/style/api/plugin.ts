@@ -18,6 +18,7 @@ export const createStyle = (host: Host, styles: ReadonlyMap<string, Style>) => {
 
     projectStyle = stored.project;
     report(stored.errors);
+
     apply(projectStyle ?? stored.user ?? fallback);
   });
 

@@ -1,4 +1,5 @@
-import { join } from "node:path";
+import { readdir, rm, stat } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
 import { errorMessage, isPlainObject } from "../../helpers/index.ts";
 import {
   type CommandRunner,
@@ -25,6 +26,10 @@ export interface ProviderHostsResult {
 const SCRIPT = "provider-hosts.mjs";
 
 const SCRIPT_TIMEOUT_MS = 30_000;
+
+const TABLE_SUFFIX = ".json";
+
+const OTHER_TABLE_KEPT_MS = 4 * 7 * 24 * 60 * 60 * 1000;
 
 const isStringList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === "string");
@@ -55,6 +60,26 @@ const cachedTable = async (path: string | undefined) => {
   return isTable(value) ? value : undefined;
 };
 
+const isUnusedTable = async (path: string) => {
+  const info = await stat(path).catch(() => undefined);
+
+  return info !== undefined && Date.now() - info.mtimeMs > OTHER_TABLE_KEPT_MS;
+};
+
+const removeOldTable = async (path: string) => {
+  if (await isUnusedTable(path)) {
+    await rm(path, { force: true }).catch(() => undefined);
+  }
+};
+
+const removeOldTables = async (cache: string) => {
+  const dir = dirname(cache);
+  const names = await readdir(dir).catch(() => []);
+  const others = names.filter((name) => name.endsWith(TABLE_SUFFIX) && name !== basename(cache));
+
+  await Promise.all(others.map((name) => removeOldTable(join(dir, name))));
+};
+
 const runScript = async (
   input: ProviderHostsInput,
   cache: string | undefined,
@@ -78,6 +103,8 @@ const runScript = async (
 
   if (cache !== undefined) {
     await writeJsonFile(cache, table);
+
+    await removeOldTables(cache);
   }
 
   return { hosts: table, notices: [] };

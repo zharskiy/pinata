@@ -45,6 +45,7 @@ export interface VmBusy {
 export interface VmApplyOptions {
   busy: () => Promise<VmBusy>;
   progress: (phase: VmPhase) => void;
+  beforeCreate?: () => Promise<void>;
 }
 
 type VmStop = "absent" | "already stopped" | "stopped";

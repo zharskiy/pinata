@@ -315,6 +315,18 @@ describe("/agents setup form", () => {
     expect(noticesOf("error")[0]).toContain(projectFile);
     expect(noticesOf("error")[0]).toContain(userFile);
   });
+
+  it("gives the same outside-the-terminal answer when arguments are passed", async () => {
+    const { host, projectFile, userFile, noticesOf } = setup();
+
+    host.info.mode = "rpc";
+    await host.runCommand("agents", "setup x");
+
+    expect(host.forms).toEqual([]);
+    expect(noticesOf("error")).toEqual([
+      `pi-subagents: /agents setup needs the interactive terminal; edit "agents" in ${projectFile} or ${userFile}`,
+    ]);
+  });
 });
 
 const autosetup = (options: { trusted?: boolean; seeded?: boolean } = {}) => {
@@ -583,80 +595,24 @@ describe("agent_skills_proposal", () => {
   });
 });
 
-describe("/agents setup one-line form", () => {
-  it("sets fields of one agent in the user file and applies them", async () => {
-    const { host, userFile, definition } = setup();
+describe("/agents setup arguments", () => {
+  it("refuses arguments, points to the form and writes nothing", async () => {
+    const { host, projectFile, userFile, noticesOf } = setup({ trusted: true });
 
-    await host.runCommand("agents", "setup reviewer thinking=high skills=none scope=user");
+    await host.runCommand("agents", "setup reviewer thinking=high");
 
-    expect(readJson(userFile)).toEqual({ agents: { reviewer: { thinking: "high", skills: [] } } });
-    expect(definition("reviewer")?.thinking).toBe("high");
-  });
-
-  it("saves de-duplicated skills and warns about the duplicates", async () => {
-    const { host, userFile, noticesOf } = setup();
-
-    await host.runCommand("agents", "setup reviewer skills=docs,docs scope=user");
-
-    expect(readJson(userFile)).toEqual({ agents: { reviewer: { skills: ["docs"] } } });
-    expect(noticesOf("warning")).toEqual(["pi-subagents: skills lists entries more than once: docs"]);
-    expect(noticesOf("error")).toEqual([]);
-  });
-
-  it("writes the user file by default in an untrusted project", async () => {
-    const { host, userFile, definition } = setup();
-
-    await host.runCommand("agents", "setup scout thinking=low");
-
-    expect(readJson(userFile)).toEqual({ agents: { scout: { thinking: "low" } } });
-    expect(definition("scout")?.thinking).toBe("low");
-  });
-
-  it("writes the trusted project's file by default with the model and its thinking suffix", async () => {
-    const { host, projectFile, definition } = setup({ trusted: true });
-
-    await host.runCommand("agents", "setup reviewer model=fake/model:low skills=docs,search");
-
-    expect(readJson(projectFile)).toEqual({
-      agents: { reviewer: { model: "fake/model", thinking: "low", skills: ["docs", "search"] } },
-    });
-    expect(definition("reviewer")).toMatchObject({ model: "fake/model", thinking: "low" });
-    expect(readFileSync(join(dirname(projectFile), ".gitignore"), "utf8")).toBe("*\n");
-  });
-
-  it("reports bad requests and writes nothing", async () => {
-    const { host, projectFile, userFile, noticesOf } = setup();
-    const requests = [
-      "setup nobody thinking=high",
-      "setup scout thinking=extreme scope=user",
-      "setup scout skills=ghost scope=user",
-      "setup scout model=locked/lyra-9-0 scope=user",
-      "setup scout color=blue scope=user",
-      "setup scout",
-      "setup scout thinking=high scope=project",
-      "setup scout skills=docs scope=user",
-    ];
-
-    await requests.reduce<Promise<void>>(
-      (chain, request) => chain.then(() => host.runCommand("agents", request)),
-      Promise.resolve(),
-    );
-
-    expect(noticesOf("error")).toHaveLength(requests.length);
-    expect(noticesOf("error").at(-2)).toContain("not trusted");
-    expect(noticesOf("error").at(-1)).toBe(
-      "pi-subagents: scout is a chore; /agents setup changes only its model and thinking",
-    );
+    expect(host.forms).toEqual([]);
+    expect(noticesOf("error")).toEqual([
+      "pi-subagents: /agents setup takes no arguments; run it alone to open the form",
+    ]);
     expect(existsSync(projectFile) || existsSync(userFile)).toBe(false);
   });
-});
 
-describe("/agents setup completion", () => {
-  it("offers setup as a subcommand and agent names after it", () => {
+  it("offers setup as a subcommand and no agent names after it", () => {
     const { host } = setup();
     const complete = host.commands.get("agents")?.complete;
 
     expect(complete?.("se")?.map((entry) => entry.value)).toEqual(["setup"]);
-    expect(complete?.("setup sc")?.map((entry) => entry.value)).toEqual(["setup scout"]);
+    expect(complete?.("setup sc")).toEqual([]);
   });
 });

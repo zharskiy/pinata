@@ -326,7 +326,7 @@ describe("sandbox packages follow the host", () => {
     expect(await exists(checkout)).toBe(false);
   });
 
-  it("never removes a path outside the volume git dir for a traversal or odd source", async () => {
+  it("passes a traversal or odd source on as written and never removes a path outside the volume git dir", async () => {
     const env = await setup();
     const sources = [
       "git:github.com/../../sessions",
@@ -355,23 +355,18 @@ describe("sandbox packages follow the host", () => {
     expect(await exists(sessions)).toBe(true);
     expect(await env.stamp()).toEqual({});
   });
-  it("leaves npm alias, hosted, URL and renamed specs as written", async () => {
+  it("leaves npm alias, hosted and URL specs and a renamed spec as written", async () => {
     const env = await setup();
-    const sources = [
-      "npm:x@npm:other@2.0.0",
-      "npm:x@github:user/repo",
-      "npm:x@https://example.com/x.tgz",
-      "npm:renamed",
-    ];
+    const refused = ["npm:x@npm:other@2.0.0", "npm:x@github:user/repo", "npm:x@https://example.com/x.tgz"];
 
     await env.hostNpm("x", "1.4.2");
 
     await env.hostNpm("renamed", "1.0.0", "other");
 
-    const result = await env.sync(sources);
+    const result = await env.sync([...refused, "npm:renamed"]);
 
     expect(result.notices).toEqual([]);
-    expect((await env.volumeSettings()).packages).toEqual(sources);
+    expect((await env.volumeSettings()).packages).toEqual([...refused, "npm:renamed"]);
     expect(await env.stamp()).toEqual({});
   });
 
@@ -457,6 +452,76 @@ describe("sandbox packages follow the host", () => {
     expect(env.removals().map((exec) => exec.spec.command.at(-1))).toEqual(["git/github.com/owner/repo"]);
     expect(await exists(checkout)).toBe(false);
     expect(await env.stamp()).toEqual({ "git:github.com/owner/repo": COMMIT_A });
+  });
+
+  it("folds www. of a hosted host into the volume checkout name", async () => {
+    const env = await setup();
+
+    await env.hostGit("github.com/owner/repo", COMMIT_A);
+
+    await env.sync(["https://www.github.com/owner/repo"]);
+
+    expect((await env.volumeSettings()).packages).toEqual([`https://www.github.com/owner/repo@${COMMIT_A}`]);
+    expect(await env.stamp()).toEqual({ "git:github.com/owner/repo": COMMIT_A });
+  });
+
+  it("leaves a git URL with a query unpinned and a one-part URL, which pi reads as a path, as written", async () => {
+    const env = await setup();
+    const sources = ["https://github.com/owner/repo?x=1", "https://example.org/repo"];
+
+    await env.hostGit("github.com/owner/repo", COMMIT_A);
+
+    const result = await env.sync(sources);
+
+    expect(result.notices).toEqual([]);
+    expect((await env.volumeSettings()).packages).toEqual(sources);
+    expect(await env.stamp()).toEqual({ "git:github.com/owner/repo": `unpinned:${COMMIT_A}` });
+  });
+
+  it("pins a git URL with a trailing slash and a shorthand #ref to the checkout of the plain repo", async () => {
+    const env = await setup();
+
+    await env.hostGit("github.com/owner/repo", COMMIT_A);
+
+    await env.hostGit("example.org/team/ext", COMMIT_B);
+
+    await env.sync([
+      "https://github.com/owner/repo/",
+      "git:github.com/owner/repo#v1",
+      "https://example.org/team/ext/",
+    ]);
+
+    expect((await env.volumeSettings()).packages).toEqual([
+      `https://github.com/owner/repo@${COMMIT_A}`,
+      `git:github.com/owner/repo@${COMMIT_A}`,
+      `https://example.org/team/ext@${COMMIT_B}`,
+    ]);
+    expect(await env.stamp()).toEqual({
+      "git:github.com/owner/repo": COMMIT_A,
+      "git:example.org/team/ext": COMMIT_B,
+    });
+  });
+
+  it("leaves a shorthand #ref on another host unpinned, since pi reads it as part of the path", async () => {
+    const env = await setup();
+
+    await env.hostGit("example.org/team/ext", COMMIT_A);
+
+    const result = await env.sync(["git:example.org/team/ext#v1"]);
+
+    expect(result.notices).toEqual([]);
+    expect((await env.volumeSettings()).packages).toEqual(["git:example.org/team/ext#v1"]);
+    expect(await env.stamp()).toEqual({});
+  });
+
+  it("pins an npm tag holding _", async () => {
+    const env = await setup();
+
+    await env.hostNpm("x", "1.4.2");
+
+    await env.sync(["npm:x@beta_1"]);
+
+    expect((await env.volumeSettings()).packages).toEqual(["npm:x@1.4.2"]);
   });
 
   it("reads a git:// source as a protocol URL", async () => {

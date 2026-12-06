@@ -70,7 +70,7 @@ describe.skipIf(!liveEnabled)(
                   host: FIXTURE_HOSTS.git,
                   header: "authorization",
                   template: "Basic {secret}",
-                  secret: { file: gitCredentials, pointer: "/basic" },
+                  secret: { file: gitCredentials, key: "/basic" },
                 },
                 {
                   id: "fixture-env",
@@ -84,7 +84,7 @@ describe.skipIf(!liveEnabled)(
           },
         }),
       );
-    }, 120_000);
+    }, 600_000);
 
     afterAll(async () => {
       await state.llm?.close();

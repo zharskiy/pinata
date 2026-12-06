@@ -8,10 +8,17 @@ import {
   type RunResult,
   tildeForm,
 } from "../../shared/index.ts";
-import { asciiOf, painterOf, withoutControls } from "../prompt/style.ts";
-import { HEARTBEAT_MS } from "../prompt/task.ts";
-import { colourOf, DEFAULT_COLUMNS, realTimers, unicodeOf } from "../prompt/terminal.ts";
-import type { Timers } from "../prompt/types.ts";
+import {
+  asciiOf,
+  colourOf,
+  DEFAULT_COLUMNS,
+  HEARTBEAT_MS,
+  painterOf,
+  realTimers,
+  type Timers,
+  unicodeOf,
+  withoutControls,
+} from "../prompt/index.ts";
 import { type CliDeps, isTerminal, writeLine } from "./deps.ts";
 import { transientLineOf } from "./progress-line.ts";
 

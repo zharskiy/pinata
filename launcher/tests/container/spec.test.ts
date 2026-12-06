@@ -37,7 +37,6 @@ const specInput = (overrides: Partial<ContainerSpecInput> = {}): ContainerSpecIn
   servicePorts: [],
   renderDir: "/state/render",
   hostSessions: { off: "sessions.host is off", notice: false },
-  toolEnv: {},
   binds: [],
   timeZone: "Europe/Berlin",
   ...overrides,
@@ -327,7 +326,6 @@ describe("buildContainerSpec", () => {
     const spec = buildContainerSpec(
       specInput({
         hostSessions: { dir: "/Users/dev/.pi/agent/sessions/--work-repo--" },
-        toolEnv: { GITLAB_TOKEN: "pinata-gl", GITLAB_HOST: "gitlab.com" },
       }),
     );
     const names = Object.keys(spec.env).filter((name) => !["GIT_OPTIONAL_LOCKS", "TZ"].includes(name));
@@ -391,10 +389,20 @@ describe("buildContainerSpec", () => {
     },
   );
 
-  it("forwards no host value for a name env.set sets, so the env.set value stays", () => {
-    const env = { allow: ["TERM", "EDITOR", "LANG"], set: { EDITOR: "vi" } };
+  it("forwards the terminal variables and env.allow, but no host value for a name env.set sets", () => {
+    const env = { allow: ["TERM", "EDITOR", "LANG"], set: { EDITOR: "vi", TMUX: "" } };
 
-    expect(forwardedNames(env)).toEqual(["TERM", "LANG"]);
+    expect(forwardedNames(env)).toEqual([
+      "TERM",
+      "COLORTERM",
+      "TERM_PROGRAM",
+      "TERM_PROGRAM_VERSION",
+      "LC_TERMINAL",
+      "LC_TERMINAL_VERSION",
+      "COLORFGBG",
+      "LANG",
+    ]);
+    expect(forwardedNames({ allow: [], set: {} })).toContain("TERM");
     expect(forwardedEnv(forwardedNames(env), { TERM: "xterm", EDITOR: "nano", LANG: "C" })).toEqual({
       TERM: "xterm",
       LANG: "C",
@@ -418,18 +426,16 @@ describe("buildContainerSpec", () => {
 
   it("works in the repo root and carries the configured resources", () => {
     const config = sandboxConfig({
-      resources: { cpus: 4, memoryGiB: 8, pids: 8192, openFiles: 65536, shmMiB: 1024 },
+      resources: { pids: 8192, openFiles: 65536, shmMiB: 1024 },
     });
     const spec = buildContainerSpec(specInput({ config }));
 
     expect(spec.workdir).toBe(repoRoot);
-    expect(spec.resources).toEqual({ cpus: 4, memoryGiB: 8, pids: 8192, openFiles: 65536, shmMiB: 1024 });
+    expect(spec.resources).toEqual({ pids: 8192, openFiles: 65536, shmMiB: 1024 });
   });
 
   it("leaves the open files and shm limits unset when the config sets none", () => {
     expect(buildContainerSpec(specInput()).resources).toEqual({
-      cpus: undefined,
-      memoryGiB: undefined,
       pids: 4096,
       openFiles: undefined,
       shmMiB: undefined,

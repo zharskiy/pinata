@@ -25,21 +25,21 @@ const FULL_CONFIG = {
         template: "Basic {secret}",
       }),
       rule({ id: "npm", header: "authorization", template: "Bearer {secret}", secret: { piAuth: "corp" } }),
-      rule({ id: "file", secret: { file: "~/.corp/token.json", pointer: "/token" } }),
+      rule({ id: "file", secret: { file: "~/.corp/token.json", key: "/token" } }),
       rule({
         id: "npmrc",
         secret: { file: "~/.npmrc", format: "npmrc", key: "//npm.corp.test/:_authToken" },
       }),
       rule({
         id: "pip",
-        secret: { file: "~/.config/pip/pip.conf", format: "ini", key: "global.index-url", urlPassword: true },
+        secret: { file: "~/.config/pip/pip.conf", format: "ini", key: "global.index-url", url: "password" },
       }),
-      rule({ id: "pipenv", secret: { env: "PIP_INDEX_URL", urlPassword: true } }),
+      rule({ id: "pipenv", secret: { env: "PIP_INDEX_URL", url: "password" } }),
       rule({ id: "cmd", secret: { command: ["security", "find-generic-password", "-w"] } }),
       rule({ id: "mcp", secret: { mcpOAuth: { server: "docs", url: "https://mcp.corp.test/mcp" } } }),
       rule({ id: "bearer", secret: { piAuth: "corp", bearer: true } }),
     ].map((entry) => JSON.parse(JSON.stringify(entry))),
-    derive: { enabled: false, hosts: ["*.corp.test", "api.example.test"] },
+    derive: { hosts: ["*.corp.test", "api.example.test"] },
   },
   egress: {
     deny: ["paste.example.test", "*.tracker.test:8443"],
@@ -60,7 +60,7 @@ describe("validateConfig with the credential, egress, tls and image keys", () =>
 
   it("accepts credentials as rules and derive only", () => {
     expect(configProblem({ credentials: { rules: [rule()] } })).toBeUndefined();
-    expect(configProblem({ credentials: { derive: { enabled: false } } })).toBeUndefined();
+    expect(configProblem({ credentials: { derive: { hosts: [] } } })).toBeUndefined();
     expect(configProblem({ credentials: { kind: "static" } })).toBe(
       "config: credentials.kind is not a known key",
     );
@@ -71,7 +71,7 @@ describe("validateConfig with the credential, egress, tls and image keys", () =>
       [{ id: "a" }, "credentials.rules[0].host is required"],
       [rule({ id: "has space" }), "credentials.rules[0].id must be letters, digits, dot, dash or underscore"],
       [
-        rule({ id: "derived:glab" }),
+        rule({ id: "derived:auth" }),
         "credentials.rules[0].id must be letters, digits, dot, dash or underscore",
       ],
       [
@@ -96,20 +96,17 @@ describe("validateConfig with the credential, egress, tls and image keys", () =>
       [rule({ secret: { env: "A", piAuth: "b" } }), "credentials.rules[0].secret.piAuth is not a known key"],
       [rule({ secret: { command: [] } }), "credentials.rules[0].secret.command must not be empty"],
       [
-        rule({ secret: { file: "rel.json", pointer: "/a" } }),
+        rule({ secret: { file: "rel.json", key: "/a" } }),
         "credentials.rules[0].secret.file must be an absolute path or start with ~/",
       ],
       [
-        rule({ secret: { file: "/a.json", pointer: "a" } }),
-        "credentials.rules[0].secret.pointer must be a JSON pointer",
+        rule({ secret: { file: "/a.json", key: "a" } }),
+        "credentials.rules[0].secret key does not fit the json format",
       ],
+      [rule({ secret: { file: "/a.json" } }), "credentials.rules[0].secret.key is required"],
       [
-        rule({ secret: { file: "/a.json" } }),
-        "credentials.rules[0].secret needs a pointer, or a format and a key",
-      ],
-      [
-        rule({ secret: { file: "/a.json", pointer: "/a", format: "json", key: "/a" } }),
-        "credentials.rules[0].secret sets pointer together with format, key, urlPassword or urlUsername",
+        rule({ secret: { env: "URL", url: "host" } }),
+        "credentials.rules[0].secret.url must be one of password, username",
       ],
       [
         rule({ secret: { file: "/pip.conf", format: "ini", key: "index-url" } }),

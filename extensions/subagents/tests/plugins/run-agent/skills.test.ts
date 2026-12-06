@@ -11,7 +11,7 @@ import type { Runner } from "../../../core/run-agent/runner.ts";
 import type { RunAgentDetails, RunAgentParams } from "../../../core/run-agent/tools.ts";
 import { createHarness, writeUserAgent } from "../../support/subagents-harness.ts";
 
-const HEADER = "description: d\nlimit: 50000\nsubagents: []\n";
+const HEADER = "description: d\nlimit: 50000\n";
 
 const setup = (definitions: Record<string, string> = {}, overrides = {}) => {
   const harness = createHarness([agentRegistryPlugin, agentDefinitionsPlugin, runAgentPlugin, limitsPlugin], {
@@ -19,7 +19,9 @@ const setup = (definitions: Record<string, string> = {}, overrides = {}) => {
   });
 
   Object.entries(definitions).forEach(([name, grants]) => {
-    writeUserAgent(harness.host, name, `---\nname: ${name}\n${HEADER}${grants}\n---\n`);
+    const subagents = grants.includes("subagents:") ? "" : "\nsubagents: []";
+
+    writeUserAgent(harness.host, name, `---\nname: ${name}\n${HEADER}${grants}${subagents}\n---\n`);
   });
 
   harness.host.start();

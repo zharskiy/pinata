@@ -6,8 +6,9 @@ import { type Backend, reachableOrUndefined } from "./backend.ts";
 import type { LaunchContext } from "./context.ts";
 import { type CliDeps, warnFailure, writeLine, writeNotices } from "./deps.ts";
 import { sweepRepoSessions } from "./host-sessions.ts";
+import { clearMarkers } from "./markers.ts";
 import { whenLastOfRepo, withPrepareLock } from "./prepare.ts";
-import { clearMarkers, removeRepoSandbox, sweepOrphans } from "./sweep.ts";
+import { removeRepoSandbox, sweepOrphans } from "./sweep.ts";
 
 export const beginLaunch = async (
   deps: CliDeps,

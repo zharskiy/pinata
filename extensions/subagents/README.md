@@ -41,7 +41,7 @@ pi -e ./pinata/extensions/subagents/index.ts   # this extension alone, from a ch
 |---|---|
 | Ask for work that splits well, like "find every place we parse dates and review them" | The main session calls `run_agent`, ends its turn and is woken with every result once the batch is done. |
 | `/agents` | A menu: view running and finished agents, earlier runs of this session included, set up models and skills, or create an agent. In an agent's view, `r` expands the request sent to the model and `c` copies it. |
-| `/agents setup` | The main session proposes up to five skills per lead from what it sees of the project, then a form lets you change model, thinking level and, for leads, skills. One-line form: `/agents setup <agent> model=… thinking=… skills=…`. |
+| `/agents setup` | The main session proposes up to five skills per lead from what it sees of the project, then a form lets you change model, thinking level and, for leads, skills. |
 | `/agents create` | The main session asks what the new agent should do and writes its file; run `/reload` afterwards. In pinata's sandbox the user agents dir is the host's and read-only, so it writes only project agents and refuses an untrusted project or a name without `project`. |
 | "stop the reviewer, I changed my mind" | The main session calls `stop_agent`; the agent stops at once and its partial output still arrives with its batch. |
 | Esc in an empty prompt while agents run | Asks whether to stop them. Stopped agents get `stopGraceSeconds` to answer a last message. While agents run, use `/tree` instead of double Esc. |
@@ -50,7 +50,7 @@ Letter keys (`x`, `shift+x`, `r`, `c`) also work in Russian, Ukrainian and Belar
 
 ### Define your own agents
 
-Agent files are Markdown with frontmatter, loaded from the shipped agents, then `~/.pi/agent/agents/`, then `.pi/agents/` of a trusted project. A later file replaces an earlier one of the same `name`. An agent whose `subagents` names an agent that is not loaded does not load.
+Agent files are Markdown with YAML frontmatter; quote a value that contains `: ` or ` #`. They load from the shipped agents, then `~/.pi/agent/agents/`, then `.pi/agents/` of a trusted project. A later file replaces an earlier one of the same `name`. An agent whose `subagents` names an agent that is not loaded does not load.
 
 | Field | Default | Meaning |
 |---|---|---|

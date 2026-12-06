@@ -43,7 +43,6 @@
     }
   },
   "resources": {
-    "memoryGiB": 6,
     "pids": 8192,
     "shmMiB": 512
   },

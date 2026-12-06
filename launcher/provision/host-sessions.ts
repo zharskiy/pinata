@@ -63,6 +63,12 @@ const SESSION_SUFFIX = ".jsonl";
 
 const REJECTED_SUFFIX = ".rejected";
 
+const PROBE_PREFIX = ".pinata-probe-";
+
+const PROBE_NAME = /^\.pinata-probe-[0-9a-f]{12}(?:\.guest)?$/;
+
+const PROBE_KEPT_MS = 60 * 60 * 1000;
+
 const READ_FLAGS = constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW;
 
 const PROBE_SCRIPT = [
@@ -271,12 +277,27 @@ const sweepTree = async (dir: string, info: Stats): Promise<Removal> => {
   return combined(removals);
 };
 
+const isAbandonedProbe = (name: string, info: Stats) =>
+  info.isFile() && PROBE_NAME.test(name) && Date.now() - info.mtimeMs > PROBE_KEPT_MS;
+
+const removeProbe = async (path: string, info: Stats) => {
+  if (await unchanged(path, info)) {
+    await unlink(path).catch(() => undefined);
+  }
+
+  return NOTHING;
+};
+
 const sweepEntry = async (input: SweepInput, name: string): Promise<EntryOutcome> => {
   const path = join(input.dir, name);
   const info = await lstatOrUndefined(path);
 
   if (info === undefined) {
     return NOTHING;
+  }
+
+  if (isAbandonedProbe(name, info)) {
+    return removeProbe(path, info);
   }
 
   if (isSpecial(info)) {
@@ -318,7 +339,7 @@ export const sweepHostSessions = async (input: SweepInput) => {
 };
 
 export const probeHostSessions = async (backend: Engine, containerId: string, dir: string) => {
-  const marker = `.pinata-probe-${randomBytes(6).toString("hex")}`;
+  const marker = `${PROBE_PREFIX}${randomBytes(6).toString("hex")}`;
   const path = join(dir, marker);
 
   await writeFile(path, "", { flag: "wx", mode: PRIVATE_FILE_MODE });

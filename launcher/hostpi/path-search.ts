@@ -23,7 +23,7 @@ const withRealRoots = async (roots: string[]) => [
   ...(await Promise.all(roots.map((root) => realOrResolved(root)))),
 ];
 
-export const isInsideRoots = async (path: string, roots: string[]) => {
+const isInsideRoots = async (path: string, roots: string[]) => {
   if (roots.length === 0) {
     return false;
   }

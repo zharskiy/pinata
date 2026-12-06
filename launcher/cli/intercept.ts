@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { hostInstallRefusal, parsePackageSource } from "../provision/index.ts";
 import { expandHome, PI_AGENT_DIR_VARIABLE, withMcpLoginDir } from "../shared/index.ts";
 import { sandboxWriteRootOf, sandboxWriteRoots } from "../workspace/index.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf, writeLine } from "./core/deps.ts";
@@ -21,99 +22,7 @@ const inEmptyDir = (deps: CliDeps, args: string[], options: { env?: Record<strin
 
 const hostEnv = (deps: CliDeps) => ({ [PI_AGENT_DIR_VARIABLE]: hostAgentDirOf(deps) });
 
-const NPM_PREFIX = "npm:";
-
-const NPM_SPEC = /^(@[A-Za-z0-9][A-Za-z0-9._~-]*\/)?[A-Za-z0-9][A-Za-z0-9._~-]*(@[A-Za-z0-9.^~<>=|*+ -]+)?$/;
-
-const GIT_PREFIX = /^git:(?!\/\/)/;
-
-const GIT_PART = /^[A-Za-z0-9._-]+$/;
-
-const GIT_HOST = /^[A-Za-z0-9.-]+$/;
-
-const GIT_REF = /^[A-Za-z0-9._/-]+$/;
-
-const SCP_SOURCE = /^git@([^:]+):(.+)$/;
-
-const SHORT_SOURCE = /^([^/]+)\/(.+)$/;
-
 const FILE_URL = /^file:\/\//;
-
-const isRepoPath = (path: string) => {
-  const parts = path.replace(/\.git$/, "").split("/");
-
-  return parts.length >= 2 && parts.every((part) => GIT_PART.test(part) && part !== "." && part !== "..");
-};
-
-const withoutRef = (path: string) => {
-  const [repo = "", ref] = path.split("@", 2);
-
-  return ref === undefined || GIT_REF.test(ref) ? repo : undefined;
-};
-
-const isGitPath = (host: string, path: string) => {
-  const repo = withoutRef(path);
-
-  return GIT_HOST.test(host) && repo !== undefined && isRepoPath(repo);
-};
-
-const GIT_PROTOCOLS = ["https:", "http:", "ssh:", "git:"];
-
-const GIT_URL = /^(https?|ssh|git):\/\//i;
-
-const isGitUrl = (text: string) => {
-  try {
-    const url = new URL(text);
-    const ref = url.hash.slice(1);
-
-    return (
-      GIT_PROTOCOLS.includes(url.protocol) &&
-      url.search === "" &&
-      (ref === "" || GIT_REF.test(ref)) &&
-      isGitPath(url.hostname, url.pathname.replace(/^\/+/, ""))
-    );
-  } catch {
-    return false;
-  }
-};
-
-const isPrefixedGitShorthand = (text: string) => {
-  const scp = SCP_SOURCE.exec(text);
-  const short = scp === null ? SHORT_SOURCE.exec(text) : null;
-
-  if (scp !== null) {
-    return isGitPath(scp[1] ?? "", scp[2] ?? "");
-  }
-
-  return short !== null && (short[1] ?? "").includes(".") && isGitPath(short[1] ?? "", short[2] ?? "");
-};
-
-const isGitSource = (source: string) => {
-  const text = source.trim();
-
-  if (!GIT_PREFIX.test(text)) {
-    return GIT_URL.test(text) && isGitUrl(text);
-  }
-
-  const rest = text.slice("git:".length).trim();
-
-  return GIT_URL.test(rest) ? isGitUrl(rest) : isPrefixedGitShorthand(rest);
-};
-
-type PackageSource =
-  | { kind: "remote" }
-  | { kind: "refused"; reason: string }
-  | { kind: "local"; text: string };
-
-const classifySource = (source: string): PackageSource => {
-  if (source.startsWith(NPM_PREFIX)) {
-    return NPM_SPEC.test(source.slice(NPM_PREFIX.length).trim())
-      ? { kind: "remote" }
-      : { kind: "refused", reason: "is not a plain npm package name and version" };
-  }
-
-  return isGitSource(source) ? { kind: "remote" } : { kind: "local", text: source.trim() };
-};
 
 const localPathOf = (text: string) => {
   try {
@@ -140,14 +49,15 @@ const sandboxWritableNotice = (source: string) =>
   `pinata: ${source} lies in the workspace root or a folder a sandbox has run in, which a sandbox can rewrite; pi on the host runs it as it is`;
 
 const packageCommand = async (deps: CliDeps, argv: string[], source: string) => {
-  const classified = classifySource(source);
+  const parsed = parsePackageSource(source);
   const [command = ""] = argv;
+  const refusal = command === "install" ? hostInstallRefusal(parsed) : undefined;
 
-  if (classified.kind === "refused" && command === "install") {
-    return refuse(deps, source, classified.reason);
+  if (refusal !== undefined) {
+    return refuse(deps, source, refusal);
   }
 
-  const local = classified.kind === "local" ? await resolvedLocal(deps, classified.text) : undefined;
+  const local = parsed.type === "local" ? await resolvedLocal(deps, parsed.path.trim()) : undefined;
 
   if (local?.sandboxWritable === true && command === "install") {
     writeLine(deps.stderr, sandboxWritableNotice(source));
@@ -244,13 +154,13 @@ const updateSource = (args: string[]) =>
 
 const updateArgv = async (deps: CliDeps, argv: string[], args: string[]) => {
   const source = updateSource(args);
-  const classified = source === undefined ? undefined : classifySource(source);
+  const parsed = source === undefined ? undefined : parsePackageSource(source);
 
-  if (source === undefined || classified?.kind !== "local") {
+  if (source === undefined || parsed?.type !== "local") {
     return argv;
   }
 
-  const { path } = await resolvedLocal(deps, classified.text);
+  const { path } = await resolvedLocal(deps, parsed.path.trim());
 
   return argv.map((arg) => (arg === source ? path : arg));
 };

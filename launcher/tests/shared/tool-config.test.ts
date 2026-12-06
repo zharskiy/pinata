@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  isToolConfigKey,
-  parseIni,
-  parseMavenSettings,
-  parseNpmrc,
-  toolConfigValue,
-} from "../../shared/index.ts";
+import { isToolConfigKey, toolConfigValue } from "../../shared/index.ts";
 
 const b64 = (text: string) => Buffer.from(text).toString("base64");
 
@@ -41,6 +35,10 @@ const SETTINGS = `<?xml version="1.0"?>
     </server>
     <server><id>enc</id><username>me</username><password>{COQLCE6DU6GtcS5P=}</password></server>
     <server><id>cdata</id><password><![CDATA[x<y]]></password></server>
+    <server>
+      <id>headed</id>
+      <configuration><httpHeaders><property><name>Private-Token</name><value>head-secret</value></property></httpHeaders></configuration>
+    </server>
   </servers>
   <mirrors>
     <mirror><id>corp</id><mirrorOf>*</mirrorOf><url>https://maven.corp.test/repo</url></mirror>
@@ -55,17 +53,6 @@ const SETTINGS = `<?xml version="1.0"?>
 `;
 
 describe("npmrc", () => {
-  it("lists keys and values without comments or quotes", () => {
-    expect(parseNpmrc(NPMRC).map((entry) => entry.key)).toEqual([
-      "registry",
-      "//npm.corp.test/repo/:_authToken",
-      "//basic.corp.test/:_auth",
-      "//pw.corp.test/:username",
-      "//pw.corp.test/:_password",
-      "@corp:registry",
-    ]);
-  });
-
   it("gives a token as written and the password of _auth and _password decoded", () => {
     const value = (key: string) => toolConfigValue(NPMRC, { format: "npmrc", key });
 
@@ -73,58 +60,48 @@ describe("npmrc", () => {
     expect(value("//basic.corp.test/:_auth")).toBe("basic-secret");
     expect(value("//pw.corp.test/:_password")).toBe("pw-secret");
     expect(value("//missing.test/:_authToken")).toBeUndefined();
+    expect(value("@corp:registry")).toBe("https://npm.corp.test/repo/");
   });
 });
 
 describe("ini", () => {
-  it("reads sections, continuation lines and both separators", () => {
-    expect(parseIni(PIP)).toEqual([
-      {
-        name: "global",
-        entries: [
-          ["index-url", "https://me:pip%40secret@pypi.corp.test/simple"],
-          ["extra-index-url", "https://pypi.org/simple\nhttps://bot:second@extra.corp.test/simple"],
-        ],
-      },
-      { name: "install", entries: [["timeout", "30"]] },
-    ]);
-  });
-
   it("gives a value, a word of it, or the decoded password of a URL", () => {
     expect(toolConfigValue(PIP, { format: "ini", key: "install.timeout" })).toBe("30");
-    expect(toolConfigValue(PIP, { format: "ini", key: "global.index-url", urlPassword: true })).toBe(
+    expect(toolConfigValue(PIP, { format: "ini", key: "global.extra-index-url[0]" })).toBe(
+      "https://pypi.org/simple",
+    );
+    expect(toolConfigValue(PIP, { format: "ini", key: "global.index-url", url: "password" })).toBe(
       "pip@secret",
     );
-    expect(toolConfigValue(PIP, { format: "ini", key: "global.extra-index-url[1]", urlPassword: true })).toBe(
+    expect(toolConfigValue(PIP, { format: "ini", key: "global.extra-index-url[1]", url: "password" })).toBe(
       "second",
     );
     expect(
-      toolConfigValue(PIP, { format: "ini", key: "global.extra-index-url[0]", urlPassword: true }),
+      toolConfigValue(PIP, { format: "ini", key: "global.extra-index-url[0]", url: "password" }),
     ).toBeUndefined();
   });
 });
 
 describe("Maven settings", () => {
-  it("reads servers, mirrors and profile repositories with entities and CDATA", () => {
-    expect(parseMavenSettings(SETTINGS)).toEqual({
-      servers: [
-        { id: "corp", username: "me", password: "a&b<c" },
-        { id: "enc", username: "me", password: "{COQLCE6DU6GtcS5P=}" },
-        { id: "cdata", password: "x<y" },
-      ],
-      mirrors: [{ id: "corp", url: "https://maven.corp.test/repo", mirrorOf: "*" }],
-      repositories: [
-        { id: "extra", url: "https://extra.corp.test/m2" },
-        { id: "plugins", url: "https://plugins.corp.test/" },
-      ],
-      passthrough: [expect.objectContaining({ name: "profiles" })],
-    });
-    expect(toolConfigValue(SETTINGS, { format: "maven-servers", key: "corp" })).toBe("a&b<c");
+  it("gives a server password or header value with entities and CDATA decoded", () => {
+    const value = (key: string) => toolConfigValue(SETTINGS, { format: "maven-servers", key });
+
+    expect(value("corp")).toBe("a&b<c");
+    expect(value("cdata")).toBe("x<y");
+    expect(value("headed/httpHeaders/Private-Token")).toBe("head-secret");
+    expect(value("headed/httpHeaders/Other")).toBeUndefined();
+    expect(value("missing")).toBeUndefined();
   });
 
   it("gives nothing for a document that is not well formed", () => {
-    expect(parseMavenSettings("<settings><servers></settings>")).toBeUndefined();
-    expect(parseMavenSettings("<other/>")).toBeUndefined();
+    const value = (text: string) => toolConfigValue(text, { format: "maven-servers", key: "corp" });
+
+    expect(
+      value("<settings><servers><server><id>corp</id><password>x</password></server></settings>"),
+    ).toBeUndefined();
+    expect(
+      value("<other><servers><server><id>corp</id><password>x</password></server></servers></other>"),
+    ).toBeUndefined();
   });
 });
 

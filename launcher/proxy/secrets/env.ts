@@ -50,7 +50,7 @@ const envValueOf = (entry: EnvSecretEntry, env: NodeJS.ProcessEnv) => {
   const name = envNameOf(entry);
   const value = name === undefined ? undefined : env[name];
 
-  return "env" in entry.ref ? urlPartOf(value, entry.ref) : value;
+  return "env" in entry.ref ? urlPartOf(value, entry.ref.url) : value;
 };
 
 const envValues = (entries: EnvSecretEntry[], env: NodeJS.ProcessEnv) =>

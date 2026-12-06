@@ -102,6 +102,15 @@ export interface SelectSpec<T> extends KeyWords {
   collapsed: (value: T) => Collapse;
 }
 
+export interface ChecklistSpec<T> extends KeyWords {
+  title: string;
+  detail?: Detail;
+  choices: Choice<T>[];
+  initial: T[];
+  alone?: T;
+  collapsed: (values: T[]) => Collapse;
+}
+
 export interface ConfirmSpec extends KeyWords {
   title: string;
   detail?: Detail;
@@ -144,6 +153,7 @@ export type NotePlace = "rail" | "start" | "step" | "end";
 
 export interface Prompts {
   select<T>(spec: SelectSpec<T>): Promise<Reply<T>>;
+  checklist<T>(spec: ChecklistSpec<T>): Promise<Reply<T[]>>;
   confirm(spec: ConfirmSpec): Promise<Reply<boolean>>;
   path(spec: PathSpec): Promise<Reply<string>>;
   number(spec: NumberSpec): Promise<Reply<number>>;

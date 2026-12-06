@@ -1,6 +1,5 @@
 import { stat } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
-import { clearLaunchMarkers } from "../../../common/session-prune/index.ts";
 import { hasErrorCode } from "../../../helpers/index.ts";
 import { discardContainer, listLauncherContainers } from "../../container/index.ts";
 import { type ContainerSummary, isSession, LABELS } from "../../engine/index.ts";
@@ -21,8 +20,10 @@ import { type Backend, reachableOrUndefined, repoSessions } from "./backend.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf, warnFailure, writeNotices } from "./deps.ts";
 import { stopIdleGround } from "./ground.ts";
 import { sweepRepoSessions } from "./host-sessions.ts";
+import { clearMarkers, settleDeadLaunches } from "./markers.ts";
 import { whenNotPreparing } from "./prepare.ts";
 import { pruneSessions } from "./prune-sessions.ts";
+import { removeStateLeftovers } from "./state-leftovers.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -62,11 +63,6 @@ const markersOf = (deps: CliDeps, container: ContainerSummary) => {
     ? [{ dir, launchId: launchIdOf(container) }]
     : [];
 };
-
-export const clearMarkers = async (dir: string, launchId: string) =>
-  (await clearLaunchMarkers(dir, launchId))
-    ? []
-    : [`sessions: the markers of launch ${launchId} in ${dir} were not removed`];
 
 const clearMarkersOf = async (deps: CliDeps, containers: ContainerSummary[]) => {
   const targets = containers.flatMap((container) => markersOf(deps, container));
@@ -230,6 +226,8 @@ const collectGarbage = async (deps: CliDeps, backend: Backend | undefined) => {
 
   await writeJsonFile(stateLayout(stateDir).gcRecord, { lastRun: deps.now() });
 
+  await removeStateLeftovers(stateDir, deps.now());
+
   await pruneSessions(deps, engine);
 
   return images.map((image) => `removed image ${image}`);
@@ -269,6 +267,10 @@ const sweepRepos = async (deps: CliDeps, backend: Backend | undefined) => {
       }),
     ),
   );
+
+  if (engine !== undefined) {
+    await settleDeadLaunches(deps, engine);
+  }
 
   return lines.flat();
 };

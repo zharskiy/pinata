@@ -28,7 +28,7 @@ describe.skipIf(!liveEnabled)("custom baseUrl provider with an injected key (liv
     await sandbox.writeAgentFile("settings.json", providerSettings());
 
     await sandbox.writeUserConfig(fixtureConfig(sandbox));
-  }, 120_000);
+  }, 600_000);
 
   afterAll(async () => {
     await state.llm?.close();

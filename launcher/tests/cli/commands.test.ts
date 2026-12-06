@@ -349,18 +349,6 @@ describe("the sweep", () => {
     expect(await readTextOrUndefined(stateLayout(harness.stateDir).gcRecord)).toBeUndefined();
   });
 
-  it("removes what an interrupted image build left in the state dir, unless a build is running", async () => {
-    const harness = await createHarness({ backend: () => createFakeBackend().backend });
-    const leftover = stateLayout(harness.stateDir).buildContext("build-0123abcd");
-
-    await mkdir(leftover, { recursive: true });
-
-    await writeFile(`${leftover}.tar`, "partial");
-
-    expect(await sweepNow(harness.deps)).toBe(0);
-    expect(await readTextOrUndefined(`${leftover}.tar`)).toBeUndefined();
-  });
-
   const tokenOf = async (stateDir: string) => {
     const token = stateLayout(stateDir).proxy.token;
 

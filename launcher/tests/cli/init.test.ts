@@ -33,8 +33,10 @@ const initSetup = async (options: SetupOptions = {}) => {
     fake: {
       vm: {
         inspect: async () => options.inspect ?? { state: "absent" },
-        apply: async (desired) => {
+        apply: async (desired, applyOptions) => {
           applied.push(desired);
+
+          await applyOptions.beforeCreate?.();
 
           return "created";
         },
@@ -206,6 +208,25 @@ describe("pinata init --yes", () => {
       ].join("\n"),
     );
     expect(harness.stderr()).toBe("");
+  });
+
+  it("clears what the host recorded of an earlier VM before it creates one", async () => {
+    const harness = await initSetup();
+    const layout = stateLayout(harness.stateDir);
+
+    await mkdir(layout.render, { recursive: true });
+
+    await mkdir(layout.sync.directory, { recursive: true });
+
+    await writeFile(layout.imageRecord, "{}");
+
+    await writeFile(layout.grants, "{}");
+
+    expect(await runPinata(["init", "--yes"], harness.deps)).toBe(0);
+    expect(await Promise.all([layout.render, layout.sync.directory, layout.imageRecord].map(exists))).toEqual(
+      [false, false, false],
+    );
+    expect(await exists(layout.grants)).toBe(true);
   });
 
   it("accepts a root that does not exist, saying it is not shared", async () => {

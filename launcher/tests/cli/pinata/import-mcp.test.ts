@@ -2,9 +2,10 @@ import { chmod, lstat, mkdir, readFile, stat, symlink } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VmInspect } from "../../../vm/index.ts";
 import { exists, tempDir, writeJson, writeText } from "../../support/temp-dir.ts";
+import { fakeInput, fakeOutput, KEY, press } from "../prompt/fake-tty.ts";
 import { createPinata, writePackages } from "./support.ts";
 
 const RUNNING: VmInspect = { state: "running", size: { cpus: 4, memoryGiB: 8, diskGiB: 60 }, shares: [] };
@@ -129,6 +130,18 @@ describe("pinata install's MCP import", () => {
 
     expect(await pinata.run("install", "--yes", "--no-mcp-import")).toBe(0);
     expect(await exists(pinata.mcpJson)).toBe(false);
+    expect(pinata.harness.stdout()).not.toContain("MCP");
+  });
+
+  it("skips the import, and asks nothing, when PINATA_NO_MCP_IMPORT is set", async () => {
+    const pinata = await setUp();
+    const { output } = withTty(pinata);
+
+    pinata.harness.deps.env.PINATA_NO_MCP_IMPORT = "1";
+
+    expect(await pinata.run("install")).toBe(0);
+    expect(await exists(pinata.mcpJson)).toBe(false);
+    expect(output.text()).not.toContain(QUESTION);
     expect(pinata.harness.stdout()).not.toContain("MCP");
   });
 
@@ -397,5 +410,193 @@ describe("pinata install's import of a local legacy SSE server", () => {
     expect(upstream.requests).toBe(before);
     expect((await serversOf(pinata.mcpJson)).jetbrains).toBeUndefined();
     expect(pinata.harness.stdout()).toContain("often https://x.invalid/mcp\n");
+  });
+});
+
+const QUESTION = "Import MCP servers into pi from";
+
+const withTty = (pinata: Awaited<ReturnType<typeof setUp>>) => {
+  const input = fakeInput();
+  const output = fakeOutput(100, 40);
+
+  pinata.harness.deps.terminal = { ...pinata.harness.deps.terminal, stdin: input, stderr: output };
+  pinata.harness.deps.env.LANG = "en_US.UTF-8";
+
+  return { input, output };
+};
+
+const asked = (output: ReturnType<typeof fakeOutput>) =>
+  vi.waitFor(() => expect(output.screen.lines().join("\n")).toContain(QUESTION), {
+    interval: 5,
+    timeout: 5000,
+  });
+
+const installAnswering = async (pinata: Awaited<ReturnType<typeof setUp>>, ...keys: string[]) => {
+  const { input, output } = withTty(pinata);
+  const code = pinata.run("install");
+
+  await asked(output);
+
+  await press(input, ...keys);
+
+  return { code: await code, output };
+};
+
+describe("pinata install's MCP source question", () => {
+  it("lists the found sources in order, all ticked, then Nothing, and imports them all on Enter", async () => {
+    const pinata = await setUp();
+    const { input, output } = withTty(pinata);
+    const code = pinata.run("install");
+
+    await asked(output);
+
+    expect(output.screen.lines().slice(-9, -2)).toEqual([
+      `◆  ${QUESTION}`,
+      "│  Their user-scope servers are copied into ~/.pi/agent/mcp.json.",
+      "│",
+      "│  › ◼ Claude Code",
+      "│    ◼ Cursor",
+      "│    ◼ Codex",
+      "│    ◻ Nothing",
+    ]);
+
+    await press(input, KEY.enter);
+
+    expect(await code).toBe(0);
+    expect(await serversOf(pinata.mcpJson)).toEqual({ github: GITHUB, linear: LINEAR, docs: DOCS });
+  });
+
+  it("imports only the ticked sources", async () => {
+    const pinata = await setUp();
+    const { code } = await installAnswering(pinata, KEY.down, KEY.space, KEY.enter);
+
+    expect(code).toBe(0);
+    expect(await serversOf(pinata.mcpJson)).toEqual({ github: GITHUB, docs: DOCS });
+    expect(pinata.harness.stdout()).toContain(
+      "ok Imported MCP servers github, docs from ~/.claude.json (user scope), ~/.codex/config.toml into ~/.pi/agent/mcp.json\n",
+    );
+  });
+
+  it("imports nothing when Nothing is ticked", async () => {
+    const pinata = await setUp();
+    const { code } = await installAnswering(pinata, KEY.end, KEY.space, KEY.enter);
+
+    expect(code).toBe(0);
+    expect(await exists(pinata.mcpJson)).toBe(false);
+  });
+
+  it("imports nothing when every box is cleared", async () => {
+    const pinata = await setUp();
+    const { code } = await installAnswering(
+      pinata,
+      KEY.space,
+      KEY.down,
+      KEY.space,
+      KEY.down,
+      KEY.space,
+      KEY.enter,
+    );
+
+    expect(code).toBe(0);
+    expect(await exists(pinata.mcpJson)).toBe(false);
+  });
+
+  it("offers only the sources that have servers", async () => {
+    const pinata = await setUp();
+
+    await writeJson(join(pinata.home, ".cursor", "mcp.json"), { mcpServers: {} });
+
+    const { input, output } = withTty(pinata);
+    const code = pinata.run("install");
+
+    await asked(output);
+
+    expect(output.screen.lines().slice(-5, -2)).toEqual([
+      "│  › ◼ Claude Code",
+      "│    ◼ Codex",
+      "│    ◻ Nothing",
+    ]);
+
+    await press(input, KEY.enter);
+
+    expect(await code).toBe(0);
+  });
+
+  it("asks in plain mode with PINATA_PLAIN", async () => {
+    const pinata = await setUp();
+
+    pinata.harness.deps.env.PINATA_PLAIN = "1";
+
+    const { input, output } = withTty(pinata);
+    const code = pinata.run("install");
+
+    await vi.waitFor(() => expect(output.screen.lines().at(-1)).toBe("Choose numbers [1 2 3]:"), {
+      interval: 5,
+      timeout: 5000,
+    });
+
+    expect(output.screen.lines().slice(-7, -1)).toEqual([
+      QUESTION,
+      "Their user-scope servers are copied into ~/.pi/agent/mcp.json.",
+      "  1) [x] Claude Code",
+      "  2) [x] Cursor",
+      "  3) [x] Codex",
+      "  4) [ ] Nothing",
+    ]);
+
+    input.write("3\r");
+
+    expect(await code).toBe(0);
+    expect(await serversOf(pinata.mcpJson)).toEqual({ docs: DOCS });
+  });
+
+  it("stops install with 130 when cancelled, importing nothing", async () => {
+    const pinata = await setUp();
+    const { code, output } = await installAnswering(pinata, KEY.escape);
+
+    expect(code).toBe(130);
+    expect(await exists(pinata.mcpJson)).toBe(false);
+    expect(output.screen.lines().join("\n")).toContain("Cancelled. No MCP servers were imported");
+    expect(pinata.harness.stdout()).not.toContain("Pinata is installed");
+  });
+
+  it("stops install with 130 on ctrl-c", async () => {
+    const pinata = await setUp();
+    const { code } = await installAnswering(pinata, KEY.ctrlC);
+
+    expect(code).toBe(130);
+    expect(await exists(pinata.mcpJson)).toBe(false);
+  });
+
+  it("asks nothing and imports every found source with --yes, in CI or without a terminal", async () => {
+    const yes = await setUp();
+    const ci = await setUp();
+    const piped = await setUp();
+
+    withTty(yes);
+
+    withTty(ci);
+
+    ci.harness.deps.env.CI = "true";
+
+    expect(await yes.run("install", "--yes")).toBe(0);
+    expect(await ci.run("install")).toBe(0);
+    expect(await piped.run("install")).toBe(0);
+    expect(await serversOf(yes.mcpJson)).toEqual({ github: GITHUB, linear: LINEAR, docs: DOCS });
+    expect(await serversOf(ci.mcpJson)).toEqual({ github: GITHUB, linear: LINEAR, docs: DOCS });
+    expect(await serversOf(piped.mcpJson)).toEqual({ github: GITHUB, linear: LINEAR, docs: DOCS });
+  });
+
+  it("asks nothing with --no-mcp-import or when no source has servers", async () => {
+    const skipped = await setUp();
+    const empty = await createPinata({ vm: { inspect: async () => RUNNING } });
+    const first = withTty(skipped);
+    const second = withTty({ ...empty, mcpJson: "" });
+
+    expect(await skipped.run("install", "--no-mcp-import")).toBe(0);
+    expect(await empty.run("install")).toBe(0);
+    expect(await exists(skipped.mcpJson)).toBe(false);
+    expect(first.output.text()).not.toContain(QUESTION);
+    expect(second.output.text()).not.toContain(QUESTION);
   });
 });

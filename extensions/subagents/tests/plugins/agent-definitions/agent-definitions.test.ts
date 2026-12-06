@@ -1,7 +1,7 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseFrontmatter } from "../../../../../platform/shared/index.ts";
+import { parseFrontmatter } from "../../../../../platform/pi-adapter/index.ts";
 import { agentDefinitionsPlugin } from "../../../api/plugins/agent-definitions.ts";
 import { FRONTMATTER_FIELDS } from "../../../core/agent-definitions/fields.ts";
 import {
@@ -512,6 +512,49 @@ describe("definition loading", () => {
     expect(result.errors).toEqual([{ path: join(dir, "broken.md"), message: "description is required" }]);
   });
 
+  it("reports a file with invalid YAML by name with the parser's message and keeps loading the rest", () => {
+    const dir = tempDir();
+
+    writeAgent(dir, "ok.md", agentFile("ok", '"Use when: quoted"'));
+    writeAgent(dir, "colon.md", agentFile("colon", "Use when: unquoted"));
+
+    const result = loadDefinitions([{ path: dir, source: "user" }]);
+
+    expect([...result.definitions.keys()]).toEqual(["ok"]);
+    expect(result.definitions.get("ok")?.description).toBe("Use when: quoted");
+    expect(result.errors).toEqual([
+      { path: join(dir, "colon.md"), message: expect.stringMatching(/^frontmatter is not valid YAML: .+/) },
+    ]);
+  });
+
+  it("refuses typed YAML values where a field wants another type, and reads an empty value as missing", () => {
+    const parsed = parseDefinition(
+      "---\nname: a\ndescription: 42\nmodel:\n  provider: x\nlimit: '60000'\ntools: true\nskills: null\nsubagents: []\nworktree: 'yes'\n---\n",
+      "/x/a.md",
+      { path: "/x", source: "user" },
+    );
+
+    expect(parsed.definition).toBeUndefined();
+    expect(parsed.errors).toEqual([
+      "description must be a non-empty string",
+      "model must be [provider/]id[:thinking] or inherit[:thinking], without spaces",
+      "limit must be an integer of at least 5000",
+      "tools must be all or a list of names, as a list or a comma-separated string",
+      "skills is required (skill names, all for every skill of the agent's caller, or [] for none)",
+      "worktree must be true or false",
+    ]);
+  });
+
+  it("drops a trailing comment from a value and loads a file with an empty model line", () => {
+    const parsed = parseDefinition(agentFile("a", "d", "subagents: [] # none\nmodel:"), "/x/a.md", {
+      path: "/x",
+      source: "user",
+    });
+
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.definition).toMatchObject({ subagents: [], model: undefined });
+  });
+
   it("ships the nine agents with the design's field order and models", () => {
     const result = loadDefinitions([{ path: join(PACKAGE_ROOT, "agents"), source: "builtin" }]);
     const names = [
@@ -635,7 +678,7 @@ describe("definition loading", () => {
         readFileSync(join(root, "skills", "pinata", name.replace(/^pinata-/, ""), "SKILL.md"), "utf8"),
       );
 
-      expect(skill.data.name).toBe(name);
+      expect(skill).toMatchObject({ data: { name } });
     });
 
     const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
@@ -651,7 +694,9 @@ describe("definition loading", () => {
     readdirSync(dir, { recursive: true, encoding: "utf8" })
       .filter((file) => file.endsWith(".md"))
       .forEach((file) => {
-        expect(Object.keys(parseFrontmatter(readFileSync(join(dir, file), "utf8")).data)).toEqual(keys);
+        const parsed = parseFrontmatter(readFileSync(join(dir, file), "utf8"));
+
+        expect("data" in parsed ? Object.keys(parsed.data) : parsed).toEqual(keys);
       });
   });
 
@@ -714,7 +759,7 @@ describe("list fields", () => {
   it.each([
     ["tools", "[-bash]", "-bash"],
     ["tools", "+read, grep", "+read"],
-    ["tools", "~", "~"],
+    ["tools", "'~'", "~"],
     ["tools", "[read, web_*]", "web_*"],
     ["subagents", "[scout, -reviewer]", "-reviewer"],
   ])("rejects %s entries that are not plain names", (key, value, shown) => {

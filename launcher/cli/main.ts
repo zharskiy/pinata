@@ -8,7 +8,7 @@ import { createBackend } from "./core/backend.ts";
 import { type CliDeps, onClosedOutput, pathsOf } from "./core/deps.ts";
 import { hostTerminal } from "./core/terminal.ts";
 import { runPinata } from "./pinata/run.ts";
-import { openDevTty } from "./prompt/terminal.ts";
+import { openDevTty } from "./prompt/index.ts";
 import { exitCodeOf, run } from "./run.ts";
 
 const realDeps = (): CliDeps => {

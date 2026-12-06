@@ -1,12 +1,15 @@
-import type { ToolConfigFormat } from "../shared/index.ts";
+import type { ToolConfigFormat, UrlPart } from "../shared/index.ts";
 import type { ValueSpec } from "./write-back-table.ts";
 
-export type FileSecret =
-  | { file: string; pointer: string }
-  | { file: string; format: ToolConfigFormat; key: string; urlPassword?: true; urlUsername?: true };
+export interface FileSecret {
+  file: string;
+  format?: ToolConfigFormat;
+  key: string;
+  url?: UrlPart;
+}
 
 export type SecretRef =
-  | { env: string; urlPassword?: true; urlUsername?: true }
+  | { env: string; url?: UrlPart }
   | FileSecret
   | { command: string[] }
   | { piAuth: string; bearer?: boolean }
@@ -24,7 +27,6 @@ export interface CredentialRule {
 }
 
 export interface DeriveConfig {
-  enabled: boolean;
   hosts?: string[];
 }
 
@@ -72,8 +74,6 @@ interface MountsConfig {
 }
 
 interface ResourcesConfig {
-  cpus?: number;
-  memoryGiB?: number;
   pids: number;
   openFiles?: number;
   shmMiB?: number;
@@ -163,4 +163,4 @@ export interface EffectiveConfig {
   sources: Record<string, ConfigSource>;
 }
 
-export type ConfigSource = "default" | "config" | "default+config";
+export type ConfigSource = "default" | "config";

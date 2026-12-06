@@ -117,8 +117,6 @@ export const stateLayout = (stateDir: string) => ({
   launches: join(stateDir, "launches"),
   launchesLock: join(stateDir, "locks", "launches.lock"),
   proxy: proxyFiles(join(stateDir, "proxy")),
-  build: join(stateDir, "build"),
-  buildContext: (name: string) => join(stateDir, "build", name),
   buildLock: join(stateDir, "locks", "build.lock"),
   seedLock: (volume: string) =>
     join(stateDir, "locks", `seed-${shortHash(sha256Hex(volume), KEPT_NAME_HASH)}.lock`),
@@ -133,6 +131,8 @@ export const stateLayout = (stateDir: string) => ({
   caKey: join(stateDir, "ca", "ca-key.pem"),
   caCert: join(stateDir, "ca", "ca-cert.pem"),
   caLock: join(stateDir, "ca", "ca.lock"),
+  caNewPrefix: join(stateDir, "ca", "new-"),
+  caWorkPrefix: join(stateDir, "ca", "work-"),
   extraPem: join(stateDir, "ca", "extra.pem"),
   imageRecord: join(stateDir, "image.json"),
   gcRecord: join(stateDir, "gc.json"),

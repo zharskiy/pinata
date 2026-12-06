@@ -1,3 +1,5 @@
+import type { TarContents } from "../shared/index.ts";
+
 export interface MountSpec {
   source: string;
   target: string;
@@ -17,7 +19,6 @@ export interface TmpfsMount {
 }
 
 interface ContainerResources {
-  cpus?: number;
   memoryGiB?: number;
   pids: number;
   openFiles?: number;
@@ -122,7 +123,7 @@ export interface Engine {
   detect(): Promise<Detection>;
   pullImage(reference: string): Promise<ImageInfo>;
   resolveImage(reference: string): Promise<ImageInfo | undefined>;
-  buildImage(contextDir: string, tag: string, options?: BuildOptions): Promise<ImageInfo>;
+  buildImage(context: TarContents, tag: string, options?: BuildOptions): Promise<ImageInfo>;
   listImages(): Promise<ImageSummary[]>;
   removeImage(reference: string): Promise<boolean>;
   findContainers(labels: Record<string, string>): Promise<ContainerSummary[]>;

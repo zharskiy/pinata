@@ -10,12 +10,11 @@ const PASSED = [
   "LOGNAME",
   "LANG",
   "LC_ALL",
+  "XDG_CONFIG_HOME",
   "NODE_EXTRA_CA_CERTS",
   "NODE_OPTIONS",
   "SSL_CERT_FILE",
   "SSL_CERT_DIR",
-  "GLAB_CONFIG_DIR",
-  "XDG_CONFIG_HOME",
 ];
 
 const PROXY_URLS = ["HTTPS_PROXY", "https_proxy"];

@@ -1,4 +1,3 @@
-import type { FrontmatterValue } from "../../../../platform/shared/index.ts";
 import {
   type AgentFrontmatter,
   ALL_SKILLS_TEXT,
@@ -69,7 +68,7 @@ const missingFieldMessage = (spec: FieldSpec) => {
   return hint ? `${spec.key} is required (${hint})` : `${spec.key} is required`;
 };
 
-type FieldParser = (spec: FieldSpec, value: FrontmatterValue) => FieldResult;
+type FieldParser = (spec: FieldSpec, value: unknown) => FieldResult;
 
 const textField: FieldParser = (spec, value) => {
   if (typeof value !== "string" || value.trim().length === 0) {
@@ -127,8 +126,8 @@ const PARSERS: Record<FieldKind, FieldParser> = {
   switch: switchField,
 };
 
-export const readField = (spec: FieldSpec, value: FrontmatterValue | undefined): FieldResult => {
-  if (value === undefined) {
+export const readField = (spec: FieldSpec, value: unknown): FieldResult => {
+  if (value === undefined || value === null) {
     return spec.required ? { error: missingFieldMessage(spec) } : {};
   }
 

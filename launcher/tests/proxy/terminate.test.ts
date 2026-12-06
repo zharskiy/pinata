@@ -223,7 +223,7 @@ const respond = (
 };
 
 const startUpstream = async () => {
-  const leafFor = async (host: string) => state.ca.leaf(host);
+  const leafFor = async (host: string) => state.ca.ephemeralLeaf(host);
   const contexts = {
     "llm.test": await leafFor("llm.test"),
     "api.test": await leafFor("api.test"),

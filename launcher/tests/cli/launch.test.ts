@@ -73,10 +73,10 @@ describe("pi [args]", () => {
       const fake = createFakeBackend({ exec: (spec) => (isPiSession(spec) ? 3 : 0) });
       const backend: Backend = {
         ...fake.backend,
-        buildImage: async (contextDir, tag, options = {}) => {
+        buildImage: async (context, tag, options = {}) => {
           await build((step) => options.progress?.(step), signals);
 
-          return fake.backend.buildImage(contextDir, tag, { ...options, progress: undefined });
+          return fake.backend.buildImage(context, tag, { ...options, progress: undefined });
         },
       };
       const harness = await createHarness({ backend: () => backend });

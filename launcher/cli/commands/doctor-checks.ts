@@ -11,11 +11,55 @@ export interface CheckResult {
 
 export type Section = "host" | "sandbox" | "network" | "credentials" | "leak sweep";
 
-export interface NamedCheck {
-  name: string;
+export type Group = "sessions" | "vm" | "sandbox" | "tls" | "secrets";
+
+interface Placement {
   section: Section;
+  group?: Group;
+  quiet?: true;
+}
+
+const CHECKS = {
+  pi: { section: "host" },
+  "pi command": { section: "host", quiet: true },
+  "provider hosts": { section: "host", quiet: true },
+  sessions: { section: "host", group: "sessions" },
+  "open files": { section: "host", quiet: true },
+  "host side": { section: "host", quiet: true },
+  "vm shares": { section: "sandbox", group: "vm" },
+  vm: { section: "sandbox", group: "vm" },
+  sandbox: { section: "sandbox" },
+  "vm size": { section: "sandbox", group: "vm" },
+  "file cache": { section: "sandbox", quiet: true },
+  image: { section: "sandbox", group: "sandbox" },
+  container: { section: "sandbox", group: "sandbox" },
+  sync: { section: "sandbox", group: "sandbox" },
+  "sessions share": { section: "sandbox", group: "sessions" },
+  "sandbox checks": { section: "sandbox" },
+  proxy: { section: "network", quiet: true },
+  "proxy health": { section: "network", quiet: true },
+  "parent proxy": { section: "network" },
+  isolation: { section: "network" },
+  tls: { section: "network" },
+  "tls inspection": { section: "network", group: "tls" },
+  "tls in sandbox": { section: "network", group: "tls" },
+  mcp: { section: "network", quiet: true },
+  blocked: { section: "network" },
+  trust: { section: "credentials", group: "tls" },
+  rule: { section: "credentials" },
+  "mcp sign-in": { section: "credentials" },
+  secrets: { section: "credentials" },
+  "credential sweep": { section: "leak sweep", group: "secrets" },
+  "mcp-auth sweep": { section: "leak sweep", group: "secrets" },
+  "settings sweep": { section: "leak sweep", group: "secrets" },
+} as const satisfies Record<string, Placement>;
+
+export type CheckId = keyof typeof CHECKS;
+
+export interface NamedCheck {
+  id: CheckId;
+  name?: string;
   result: CheckResult;
-  group?: "rules";
   note?: string;
   login?: boolean;
   configured?: boolean;
@@ -27,42 +71,13 @@ type SkipExplained = Explained & Pick<CheckResult, "neutral">;
 
 export const VERBOSE_FLAG = "--verbose";
 
-const LAYOUT: Array<[Section, string[]]> = [
-  ["host", ["user config", "pi", "pi command", "provider hosts", "sessions", "open files", "host side"]],
-  [
-    "sandbox",
-    [
-      "vm shares",
-      "vm",
-      "sandbox",
-      "vm size",
-      "file cache",
-      "image",
-      "container",
-      "sync",
-      "sessions share",
-      "sandbox checks",
-    ],
-  ],
-  [
-    "network",
-    [
-      "proxy",
-      "proxy health",
-      "parent proxy",
-      "isolation",
-      "tls",
-      "tls inspection",
-      "tls in sandbox",
-      "mcp",
-      "blocked",
-    ],
-  ],
-  ["credentials", ["trust", "rule", "mcp", "secrets"]],
-  ["leak sweep", ["credential sweep", "mcp-auth sweep", "settings sweep"]],
-];
+const ORDER = Object.keys(CHECKS) as CheckId[];
 
-export const SECTIONS = LAYOUT.map(([section]) => section);
+export const placementOf = (id: CheckId): Placement => CHECKS[id];
+
+export const SECTIONS = [...new Set(ORDER.map((id) => placementOf(id).section))];
+
+export const nameOf = (check: NamedCheck) => check.name ?? check.id;
 
 const resultOf =
   (status: Exclude<CheckStatus, "skip">) =>
@@ -82,21 +97,8 @@ export const skipped = (detail: string, more: SkipExplained = {}): CheckResult =
 
 export const isNeutral = (result: CheckResult) => result.status === "skip" && result.neutral === true;
 
-const sectionIndex = (section: Section) => LAYOUT.findIndex(([name]) => name === section);
-
-const rankOf = (check: NamedCheck) => {
-  const order = LAYOUT[sectionIndex(check.section)]?.[1] ?? [];
-  const key = check.group === "rules" ? "rule" : check.name;
-  const exact = order.indexOf(key);
-  const family = order.indexOf(key.split(" ")[0] ?? "");
-
-  return exact >= 0 ? exact : family >= 0 ? family : order.length;
-};
-
-export const inLayout = (checks: NamedCheck[]) =>
-  [...checks].sort(
-    (left, right) => sectionIndex(left.section) - sectionIndex(right.section) || rankOf(left) - rankOf(right),
-  );
+export const inLayout = <T extends NamedCheck>(checks: T[]) =>
+  [...checks].sort((left, right) => ORDER.indexOf(left.id) - ORDER.indexOf(right.id));
 
 const tallyOf = (checks: NamedCheck[]) => {
   const tally: Record<CheckStatus, number> = { ok: 0, warn: 0, fail: 0, skip: 0 };

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { withoutSourceCredential } from "../../provision/package-source.ts";
+import {
+  hostInstallRefusal,
+  parsePackageSource,
+  withGitRef,
+  withoutSourceCredential,
+} from "../../provision/package-source.ts";
 
 describe("withoutSourceCredential", () => {
   it("strips a password, or a web user, from a URL source and keeps a bare ssh user and the git: prefix", () => {
@@ -48,5 +53,73 @@ describe("withoutSourceCredential", () => {
     expect(cases.map(([source]) => withoutSourceCredential(source))).toEqual(
       cases.map(([, stripped]) => stripped),
     );
+  });
+});
+
+describe("hostInstallRefusal", () => {
+  it("lets through only npm specs npm reads as a registry package, an alias or a remote address", () => {
+    const refused = [
+      "npm:x@a/../../../../../../Users/me/ws/evil",
+      "npm:a/../../../../Users/me/ws/evil",
+      "npm:x@ ./evil",
+      "npm:x@git@h:../../../../Users/me/ws/evil",
+      "npm:./ext",
+      "npm:/opt/ext",
+      "npm:~/ext",
+      "npm:file:../ext",
+      "npm:link:../ext",
+      "npm:git+file:///repo",
+      "npm:foo@../ext",
+      "npm:foo@..",
+      "npm:ext.tgz",
+      "npm:x@ext.tgz",
+      "npm:x@npm:y@../evil",
+      "npm:user/repo",
+      "npm:x@user/repo",
+      "npm:x@git+ssh://-oProxyCommand=x/a",
+      "npm:x@ssh://-oProxyCommand=x@host/a",
+      "git:github.com/owner/repo@--upload-pack=touch /tmp/x",
+      "git:github.com/owner/repo#-x",
+    ];
+    const allowed = [
+      "npm:pkg",
+      "npm:@scope/pkg@1.2.3",
+      "npm:pkg@^1",
+      "npm:pkg@latest",
+      "npm:pkg@beta_1",
+      "npm:pkg@>=2 <3",
+      "npm:x@npm:other@2.0.0",
+      "npm:x@github:user/repo",
+      "npm:x@https://example.com/x.tgz",
+      "npm:x@git+ssh://git@example.com/team/x.git",
+      "git:github.com/owner/repo@v1+x",
+      "./ext",
+    ];
+
+    expect(refused.filter((source) => hostInstallRefusal(parsePackageSource(source)) === undefined)).toEqual(
+      [],
+    );
+    expect(allowed.filter((source) => hostInstallRefusal(parsePackageSource(source)) !== undefined)).toEqual(
+      [],
+    );
+  });
+});
+
+describe("withGitRef", () => {
+  it("pins a git source as written, or gives nothing when pi would read the pin as another repo", () => {
+    const ref = "a".repeat(40);
+    const cases: Array<[string, string | undefined]> = [
+      ["git:github.com/owner/repo", `git:github.com/owner/repo@${ref}`],
+      ["git:github.com/owner/repo@v1+x", `git:github.com/owner/repo@${ref}`],
+      ["git:github.com/owner/repo#v1~1", `git:github.com/owner/repo@${ref}`],
+      ["https://github.com/owner/repo/", `https://github.com/owner/repo@${ref}`],
+      ["git:git@example.org:team/ext@v1:x", `git:git@example.org:team/ext@${ref}`],
+      ["git:localhost/owner/repo", `git:localhost/owner/repo@${ref}`],
+      ["git://github.com/owner/repo", `git://github.com/owner/repo@${ref}`],
+      ["https://github.com/owner/repo?x=1", undefined],
+      ["npm:tool", undefined],
+    ];
+
+    expect(cases.map(([source]) => withGitRef(source, ref))).toEqual(cases.map(([, pinned]) => pinned));
   });
 });

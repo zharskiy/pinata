@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createFakeHost, useTempDirs } from "../../../test/framework/index.ts";
@@ -77,6 +77,35 @@ describe("style files", () => {
       ["plain", { prompt: "Be plain.", description: undefined }],
       ["terse", { prompt: "Be terse.", description: "few words" }],
     ]);
+  });
+
+  it("skips a style with invalid YAML and loads the rest", () => {
+    const dir = temp();
+
+    writeFileSync(join(dir, "broken.md"), "---\ndescription: Use when: x\n---\n\nBroken.\n");
+    writeFileSync(join(dir, "terse.md"), '---\ndescription: "Use when: short"\n---\n\nBe terse.\n');
+
+    expect(Array.from(loadStyles(dir))).toEqual([
+      ["terse", { prompt: "Be terse.", description: "Use when: short" }],
+    ]);
+  });
+
+  it("loads every file of the shipped prompts folder", () => {
+    const dir = join(import.meta.dirname, "..", "prompts");
+    const shipped = readdirSync(dir)
+      .filter((file) => file.endsWith(".md") && file !== "normal.md")
+      .map((file) => file.slice(0, -".md".length));
+
+    expect(shipped.length).toBeGreaterThan(0);
+    expect(Array.from(loadStyles(dir).keys())).toEqual(shipped.sort());
+  });
+
+  it("ignores a description that is not text", () => {
+    expect(parseStyle("---\ndescription: 12\n---\nBody")).toEqual({ prompt: "Body", description: undefined });
+    expect(parseStyle("---\ndescription:\n  a: b\n---\nBody")).toEqual({
+      prompt: "Body",
+      description: undefined,
+    });
   });
 
   it("strips the front matter from the prompt and trims the description", () => {

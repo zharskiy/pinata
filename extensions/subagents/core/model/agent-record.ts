@@ -224,7 +224,6 @@ type AgentSetupService = {
   usage: { setup: string; create: string };
   run(args: string): Promise<void>;
   create(args: string): Promise<void>;
-  complete(prefix: string): { value: string; label: string }[];
 };
 
 export type ServiceMap = {
