@@ -59,6 +59,7 @@ export interface FakeEngineOptions {
   failContainerRemoval?: string;
   engineVersion?: string;
   diskUsage?: unknown;
+  imageListing?: unknown[];
 }
 
 interface FakeImage {
@@ -800,12 +801,14 @@ export const createFakeEngine = async (options: FakeEngineOptions = {}) => {
       pattern: /^\/images\/json$/,
       handle: () => ({
         status: 200,
-        json: [...images.values()].map(({ Id, RepoTags, Labels, Created }) => ({
-          Id,
-          RepoTags,
-          Labels,
-          Created,
-        })),
+        json:
+          options.imageListing ??
+          [...images.values()].map(({ Id, RepoTags, Labels, Created }) => ({
+            Id,
+            RepoTags,
+            Labels,
+            Created,
+          })),
       }),
     },
     { method: "DELETE", pattern: /^\/images\/(.+)$/, handle: removeImage },

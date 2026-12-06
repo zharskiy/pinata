@@ -357,6 +357,30 @@ describe("the sweep", () => {
     expect((await fake.backend.listImages()).map((image) => image.id)).toEqual([young]);
   });
 
+  it("records the daily collection and goes on with untagged images when removing pinata's images fails", async () => {
+    const fake = createFakeBackend();
+    const harness = await createHarness({
+      backend: () => ({
+        ...fake.backend,
+        listImages: async () => {
+          throw new Error("engine: timed out");
+        },
+      }),
+    });
+    const leftover = fake.plantImage([], {});
+
+    fake.ageImages(3 * 24 * 60 * 60);
+
+    expect(await sweepNow(harness.deps)).toBe(0);
+    expect(harness.stderr()).toContain(
+      "pinata: warning: unused images were not all removed: engine: timed out\n",
+    );
+    expect(fake.imageRemovals).toEqual([leftover]);
+    expect(JSON.parse(await readFile(stateLayout(harness.stateDir).gcRecord, "utf8"))).toHaveProperty(
+      "lastRun",
+    );
+  });
+
   it("leaves the daily collection due when it ran without an engine, as under pinata stop of a stopped VM", async () => {
     const harness = await createHarness();
 

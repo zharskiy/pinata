@@ -13,6 +13,20 @@ const nowSeconds = () => Math.floor(Date.now() / 1000);
 const isLeftover = (image: ImageNode, now: number) =>
   !image.named && !image.inUse && now - image.created >= LEFTOVER_SECONDS;
 
+const mergedById = (images: ImageNode[]) =>
+  images.reduce((byId, image) => {
+    const seen = byId.get(image.id);
+
+    byId.set(
+      image.id,
+      seen === undefined
+        ? image
+        : { ...seen, named: seen.named || image.named, inUse: seen.inUse || image.inUse },
+    );
+
+    return byId;
+  }, new Map<string, ImageNode>());
+
 const childrenOf = (images: ImageNode[]) =>
   images.reduce((children, image) => {
     if (image.parent !== undefined) {
@@ -22,9 +36,10 @@ const childrenOf = (images: ImageNode[]) =>
     return children;
   }, new Map<string, ImageNode[]>());
 
-const leftoverTree = (images: ImageNode[], now: number) => {
+const leftoverTree = (listed: ImageNode[], now: number) => {
+  const byId = mergedById(listed);
+  const images = [...byId.values()];
   const children = childrenOf(images);
-  const byId = new Map(images.map((image) => [image.id, image]));
   const decided = new Map<string, boolean>();
   const childrenOfImage = (image: ImageNode) => children.get(image.id) ?? [];
 
@@ -34,6 +49,8 @@ const leftoverTree = (images: ImageNode[], now: number) => {
     if (known !== undefined) {
       return known;
     }
+
+    decided.set(image.id, false);
 
     const verdict = isLeftover(image, now) && childrenOfImage(image).every(removable);
 
@@ -58,7 +75,8 @@ const inTurn = <T, R>(items: T[], step: (item: T) => Promise<R>) =>
   items.reduce<Promise<R[]>>(async (done, item) => [...(await done), await step(item)], Promise.resolve([]));
 
 const removeDanglingImages = async (backend: Engine) => {
-  const tree = leftoverTree(await backend.listImageTree(), nowSeconds());
+  const listed = await backend.listImageTree().catch(() => []);
+  const tree = leftoverTree(listed, nowSeconds());
 
   const removeBranch = async (image: ImageNode): Promise<Branch> => {
     const branches = await inTurn(tree.childrenOf(image), removeBranch);
@@ -68,7 +86,7 @@ const removeDanglingImages = async (backend: Engine) => {
       return { removed, gone: false };
     }
 
-    const gone = await backend.removeImageAlone(image.id);
+    const gone = await backend.removeUntaggedImage(image.id).catch(() => false);
 
     return { removed: gone ? [...removed, image.id] : removed, gone };
   };

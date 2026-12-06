@@ -215,6 +215,7 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
   const imageRemovals: string[] = [];
   const imageParents = new Map<string, string>();
   const imageRefusals = new Set<string>();
+  const imageFailures = new Set<string>();
   const volumeSizes = new Map<string, number>();
   const plantedMounts = new Map<string, string[]>();
   let shellHome: string | undefined;
@@ -478,18 +479,18 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
     };
   };
 
-  const removeImageAlone = async (id: string) => {
+  const removeUntaggedImage = async (id: string) => {
     const digest = presentDigests().find((value) => imageIdOf(value) === id);
 
-    if (digest === undefined || imageRefusals.has(id) || imageUsed(id)) {
+    if (imageFailures.has(id)) {
+      throw new LauncherError(`engine: removing ${id} failed`);
+    }
+
+    if (digest === undefined || tagsOf(digest).length > 0 || imageRefusals.has(id) || imageUsed(id)) {
       return false;
     }
 
     imageRemovals.push(id);
-
-    tagsOf(digest).forEach((tag) => {
-      localImages.delete(tag);
-    });
 
     danglingImages.delete(digest);
 
@@ -582,7 +583,7 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
     },
     listImages: async () => presentDigests().map(imageSummary),
     listImageTree: async () => presentDigests().map(imageNode),
-    removeImageAlone,
+    removeUntaggedImage,
     removeImage: async (reference) => {
       const tagged = localImages.get(reference);
       const digest = tagged ?? presentDigests().find((value) => imageIdOf(value) === reference);
@@ -788,6 +789,7 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
     builds,
     imageRemovals,
     imageRefusals,
+    imageFailures,
     volumeSizes,
     plantImage,
     ageImages,

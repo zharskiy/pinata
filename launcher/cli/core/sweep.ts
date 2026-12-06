@@ -222,8 +222,13 @@ const collectGarbage = async (deps: CliDeps, backend: Backend | undefined) => {
     return [];
   }
 
-  const images = await collectImages(engine, stateDir);
-  const dangling = await collectDanglingImages(engine, stateDir);
+  const notRemoved = (error: unknown) => {
+    warnFailure(deps, "unused images were not all removed", error);
+
+    return [];
+  };
+  const images = await collectImages(engine, stateDir).catch(notRemoved);
+  const dangling = await collectDanglingImages(engine, stateDir).catch(notRemoved);
 
   await writeJsonFile(stateLayout(stateDir).gcRecord, { lastRun: deps.now() });
 

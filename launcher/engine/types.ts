@@ -143,7 +143,7 @@ export interface Engine {
   listImages(): Promise<ImageSummary[]>;
   removeImage(reference: string): Promise<boolean>;
   listImageTree(): Promise<ImageNode[]>;
-  removeImageAlone(id: string): Promise<boolean>;
+  removeUntaggedImage(id: string): Promise<boolean>;
   findContainers(labels: Record<string, string>): Promise<ContainerSummary[]>;
   listOtherInstallSessions(): Promise<ContainerSummary[]>;
   createContainer(spec: ContainerSpec): Promise<{ id: string }>;

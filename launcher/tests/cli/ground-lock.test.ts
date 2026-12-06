@@ -373,7 +373,7 @@ describe("the ground lock and the install-wide services", () => {
     expect(harness.proxyStops()).toBe(1);
   });
 
-  it("warns once that the sweep failed when the daily clean-up after it fails", async () => {
+  it("warns once that unused images were not removed when the daily clean-up cannot list them, and finishes the sweep", async () => {
     const fake = createFakeBackend();
     const harness = await createHarness({
       backend: () => ({
@@ -383,7 +383,8 @@ describe("the ground lock and the install-wide services", () => {
     });
 
     expect(await runPinata(["stop"], harness.deps)).toBe(0);
-    expect(harness.stderr().split("the sweep of leftover sandboxes failed").length - 1).toBe(1);
+    expect(harness.stderr().split("unused images were not all removed").length - 1).toBe(1);
+    expect(harness.stderr()).not.toContain("the sweep of leftover sandboxes failed");
     expect(harness.proxyStops()).toBe(1);
   });
 });

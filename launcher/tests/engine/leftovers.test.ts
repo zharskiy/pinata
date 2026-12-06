@@ -10,8 +10,10 @@ const DIGEST = `sha256:${"d".repeat(64)}`;
 
 const engines: FakeEngine[] = [];
 
-const backendOn = async (diskUsage?: unknown) => {
-  const engine = await createFakeEngine({ registry: { [IMAGE]: DIGEST }, diskUsage });
+const UNTAGGED = `sha256:${"e".repeat(64)}`;
+
+const backendOn = async (diskUsage?: unknown, imageListing?: unknown[]) => {
+  const engine = await createFakeEngine({ registry: { [IMAGE]: DIGEST }, diskUsage, imageListing });
 
   engines.push(engine);
 
@@ -62,17 +64,71 @@ describe("engine leftovers", () => {
     expect((await unknown.backend.volumeUsage())[0]).not.toHaveProperty("sizeBytes");
   });
 
-  it("removes one image without its parents and lists every image, not only the heads", async () => {
+  it("removes an image that is still untagged by itself, without its parents", async () => {
     const { engine, backend } = await backendOn();
 
-    await backend.removeImageAlone(DIGEST);
+    engine.images.set(UNTAGGED, { Id: UNTAGGED, RepoTags: [], RepoDigests: [] });
 
-    await backend.listImageTree();
+    expect(await backend.removeUntaggedImage(UNTAGGED)).toBe(true);
 
     const removal = engine.requests.find((request) => request.method === "DELETE");
-    const listing = engine.requests.find((request) => request.path === "/images/json");
 
     expect(removal?.query.get("noprune")).toMatch(/^(1|true)$/);
-    expect(listing?.query.get("all")).toMatch(/^(1|true)$/);
+    expect(engine.images.has(UNTAGGED)).toBe(false);
+  });
+
+  it("keeps an image that got a tag or a digest since the listing, and one that is gone", async () => {
+    const { engine, backend } = await backendOn();
+    const digested = `sha256:${"f".repeat(64)}`;
+
+    engine.images.set(UNTAGGED, { Id: UNTAGGED, RepoTags: ["late:1"], RepoDigests: [] });
+
+    engine.images.set(digested, { Id: digested, RepoTags: [], RepoDigests: ["example.test/late@sha256:1"] });
+
+    expect(await backend.removeUntaggedImage(UNTAGGED)).toBe(false);
+    expect(await backend.removeUntaggedImage(digested)).toBe(false);
+    expect(await backend.removeUntaggedImage(`sha256:${"0".repeat(64)}`)).toBe(false);
+    expect(engine.requests.filter((request) => request.method === "DELETE")).toEqual([]);
+  });
+
+  it("lists every image with its parent, a name only for a real tag or digest, and a missing or zero creation time as now", async () => {
+    const listing = [
+      { Id: "sha256:null-tags", RepoTags: null, Created: 100 },
+      { Id: "sha256:no-tags", RepoTags: [], RepoDigests: [], ParentId: "", Created: 100 },
+      {
+        Id: "sha256:none-tag",
+        RepoTags: ["<none>:<none>"],
+        RepoDigests: ["<none>@<none>"],
+        ParentId: "sha256:no-tags",
+        Created: 0,
+      },
+      { Id: "sha256:tagged", RepoTags: ["example:1"], ParentId: "sha256:none-tag" },
+      {
+        Id: "sha256:digest-only",
+        RepoTags: ["<none>:<none>"],
+        RepoDigests: ["example@sha256:1"],
+        Created: -5,
+      },
+    ];
+    const { engine, backend } = await backendOn(undefined, listing);
+    const before = Math.floor(Date.now() / 1000);
+    const nodes = await backend.listImageTree();
+    const after = Math.floor(Date.now() / 1000);
+    const request = engine.requests.find((entry) => entry.path === "/images/json");
+    const createdNow = nodes
+      .filter((node) => node.created >= before && node.created <= after)
+      .map((node) => node.id);
+
+    expect(request?.query.get("all")).toMatch(/^(1|true)$/);
+    expect(nodes.map(({ id, parent, named, inUse }) => ({ id, parent, named, inUse }))).toEqual([
+      { id: "sha256:null-tags", parent: undefined, named: false, inUse: false },
+      { id: "sha256:no-tags", parent: undefined, named: false, inUse: false },
+      { id: "sha256:none-tag", parent: "sha256:no-tags", named: false, inUse: false },
+      { id: "sha256:tagged", parent: "sha256:none-tag", named: true, inUse: false },
+      { id: "sha256:digest-only", parent: undefined, named: true, inUse: false },
+    ]);
+    expect(nodes.map((node) => node.created).slice(0, 2)).toEqual([100, 100]);
+    expect(createdNow).toEqual(["sha256:none-tag", "sha256:tagged", "sha256:digest-only"]);
+    expect(nodes.every((node) => !("parent" in node) || node.parent !== "")).toBe(true);
   });
 });

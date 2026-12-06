@@ -208,11 +208,17 @@ export const createImageOperations = (client: EngineClient) => {
       ...(image.ParentId === undefined || image.ParentId === "" ? {} : { parent: image.ParentId }),
       named: isNamed(image),
       inUse: used.has(image.Id),
-      created: image.Created ?? listedAt,
+      created: image.Created !== undefined && image.Created > 0 ? image.Created : listedAt,
     }));
   };
 
-  const removeImageAlone = async (id: string) => {
+  const removeUntaggedImage = async (id: string) => {
+    const current = await client.inspect<TreeImage>(`/images/${segment(id)}/json`);
+
+    if (current === undefined || isNamed(current)) {
+      return false;
+    }
+
     const response = await client.call(
       { method: "DELETE", path: `/images/${segment(id)}`, query: { noprune: true } },
       [404, 409],
@@ -230,5 +236,5 @@ export const createImageOperations = (client: EngineClient) => {
     return response.status < 300;
   };
 
-  return { pullImage, resolveImage, buildImage, listImages, removeImage, listImageTree, removeImageAlone };
+  return { pullImage, resolveImage, buildImage, listImages, removeImage, listImageTree, removeUntaggedImage };
 };
