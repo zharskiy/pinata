@@ -135,6 +135,7 @@ describe("the sandbox VM trusts the tls.extraCa certificates", () => {
       `sudo mkdir -p -- ${CERT_DIR} /etc/pinata`,
       `sudo tee -- ${CERT_DIR}/pinata-extra-1.crt`,
       "sudo update-ca-certificates --fresh",
+      "sudo systemctl reset-failed containerd.service docker.service",
       "sudo systemctl restart containerd.service docker.service",
       `sudo tee -- ${MARKER}`,
     ]);
@@ -196,6 +197,7 @@ describe("the sandbox VM trusts the tls.extraCa certificates", () => {
       `cat ${MARKER}`,
       `sudo rm -rf -- ${CERT_DIR}`,
       "sudo update-ca-certificates --fresh",
+      "sudo systemctl reset-failed containerd.service docker.service",
       "sudo systemctl restart containerd.service docker.service",
       `sudo rm -f -- ${MARKER}`,
     ]);
@@ -231,6 +233,7 @@ describe("the sandbox VM trusts the tls.extraCa certificates", () => {
       `cat ${MARKER}`,
       `sudo rm -rf -- ${CERT_DIR}`,
       "sudo update-ca-certificates --fresh",
+      "sudo systemctl reset-failed containerd.service docker.service",
       "sudo systemctl restart containerd.service docker.service",
       `sudo rm -f -- ${MARKER}`,
     ]);

@@ -63,8 +63,11 @@ export const createColimaTrust = (colima: Colima, shell: VmShell) => {
     return result?.stderr.includes(MISSING_FILE) === true ? "" : undefined;
   };
 
-  const restartEngine = () =>
-    step(["systemctl", "restart", ...ENGINE_SERVICES], { timeoutMs: RESTART_TIMEOUT_MS });
+  const restartEngine = async () => {
+    await step(["systemctl", "reset-failed", ...ENGINE_SERVICES]).catch(() => undefined);
+
+    await step(["systemctl", "restart", ...ENGINE_SERVICES], { timeoutMs: RESTART_TIMEOUT_MS });
+  };
 
   const awaitEngine = () =>
     colima.awaitEngine(
