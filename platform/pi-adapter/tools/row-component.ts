@@ -1,7 +1,7 @@
 import { type Component, truncateToWidth } from "@earendil-works/pi-tui";
 import { globalRecord } from "../runtime/global-record.ts";
 import type { ToolRows } from "../types/tools.ts";
-import { CHILD_COLUMN, isBlankLine } from "../ui/row-layout.ts";
+import { CHILD_COLUMN, isBlankLine, sameLines } from "../ui/row-layout.ts";
 import { SHELLS } from "./tool-source.ts";
 
 type RowsRecord = { rows?: ToolRows; owners?: Map<object, ToolRows>; pad: number };
@@ -64,11 +64,11 @@ export type RowParts = {
   fallback?: () => Component | undefined;
 };
 
-const bodyLines = (body: Component, width: number, filter: (line: string) => boolean) => {
-  const lines = body.render(Math.max(1, width)).filter(filter);
-  const start = lines.findIndex((line) => !isBlankLine(line));
+const bodyLines = (lines: readonly string[], filter: (line: string) => boolean) => {
+  const kept = lines.filter(filter);
+  const start = kept.findIndex((line) => !isBlankLine(line));
 
-  return start < 0 ? [] : lines.slice(start);
+  return start < 0 ? [] : kept.slice(start);
 };
 
 const keepAll = () => true;
@@ -78,6 +78,8 @@ class RowComponent implements Component {
 
   private drawn?: { width: number; lines: string[] };
 
+  private shown?: { width: number; body: readonly string[]; lines: string[] };
+
   constructor(parts: RowParts) {
     this.parts = parts;
   }
@@ -85,22 +87,34 @@ class RowComponent implements Component {
   set(parts: RowParts) {
     this.parts = parts;
     this.drawn = undefined;
+    this.shown = undefined;
 
     return this;
   }
 
   render(width: number): readonly string[] {
-    const { lines, pad, body, lead } = this.parts;
-    const margin = " ".repeat(pad);
+    const { lines, pad, body } = this.parts;
     const drawn = this.own(lines, Math.max(1, width - pad));
 
     if (!drawn) {
       return this.parts.fallback?.()?.render(width) ?? [];
     }
 
+    const raw = body?.render(Math.max(1, width - pad - CHILD_COLUMN)) ?? [];
+
+    if (this.shown?.width !== width || !sameLines(this.shown.body, raw)) {
+      this.shown = { width, body: raw, lines: this.compose(drawn, raw, width) };
+    }
+
+    return this.shown.lines;
+  }
+
+  private compose(drawn: string[], raw: readonly string[], width: number) {
+    const { pad, lead } = this.parts;
+    const margin = " ".repeat(pad);
     const indent = `${margin}${" ".repeat(CHILD_COLUMN)}`;
     const first = drawn.length === 0 && lead !== undefined ? `${margin}${lead}` : indent;
-    const shown = body ? bodyLines(body, width - pad - CHILD_COLUMN, this.parts.filter ?? keepAll) : [];
+    const shown = bodyLines(raw, this.parts.filter ?? keepAll);
     const hung = shown.map((line, index) =>
       isBlankLine(line) ? "" : `${index === 0 ? first : indent}${line}`,
     );
@@ -125,6 +139,7 @@ class RowComponent implements Component {
 
   invalidate() {
     this.drawn = undefined;
+    this.shown = undefined;
     this.parts.body?.invalidate();
   }
 }

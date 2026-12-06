@@ -17,7 +17,7 @@ import {
   renderToolRows,
 } from "../../../test/framework/pi/index.ts";
 import type { ToolCallView, ToolRows } from "../index.ts";
-import { abortedText } from "../tools/row-component.ts";
+import { abortedText, type RowParts, rowComponent } from "../tools/row-component.ts";
 import type { PiToolRenderContext } from "../tools/tool-bridge.ts";
 import { applyToolRows, mcpLabel, rowRenderers, toolLabel, toolRowsHost } from "../tools/tool-rows.ts";
 
@@ -267,6 +267,50 @@ describe("row frames", () => {
     expect(lookups).toEqual(["all"]);
 
     host.release();
+  });
+});
+
+describe("row output", () => {
+  const parts = (body: Text, header = "✓ read a.ts"): RowParts => ({
+    lines: () => [header],
+    pad: 1,
+    body,
+    lead: "  ↳ ",
+  });
+
+  it("returns the same lines until the width, the body or the parts change, matching a fresh row", () => {
+    const body = new Text("one\ntwo", 0, 0);
+    const row = rowComponent(undefined, parts(body));
+    const first = row.render(40);
+
+    expect(row.render(40)).toBe(first);
+    expect(first).toEqual(rowComponent(undefined, parts(body)).render(40));
+
+    const narrow = row.render(8);
+
+    expect(narrow).not.toBe(first);
+    expect(narrow).toEqual(rowComponent(undefined, parts(body)).render(8));
+
+    body.setText("one\ntwo\nthree");
+
+    const grown = row.render(8);
+
+    expect(grown).toEqual(rowComponent(undefined, parts(body)).render(8));
+    expect(grown.length).toBeGreaterThan(narrow.length);
+    expect(row.render(8)).toBe(grown);
+
+    row.invalidate();
+
+    const redrawn = row.render(8);
+
+    expect(redrawn).not.toBe(grown);
+    expect(redrawn).toEqual(grown);
+
+    const before = row.render(40);
+    const updated = rowComponent(row, parts(body, "✓ read b.ts")).render(40);
+
+    expect(updated).toEqual(rowComponent(undefined, parts(body, "✓ read b.ts")).render(40));
+    expect(updated).not.toEqual(before);
   });
 });
 
