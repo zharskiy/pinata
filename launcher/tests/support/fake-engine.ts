@@ -58,6 +58,7 @@ export interface FakeEngineOptions {
   lingeringRemovals?: number;
   failContainerRemoval?: string;
   engineVersion?: string;
+  diskUsage?: unknown;
 }
 
 interface FakeImage {
@@ -771,6 +772,14 @@ export const createFakeEngine = async (options: FakeEngineOptions = {}) => {
     { method: "POST", pattern: /^\/networks\/([^/]+)\/disconnect$/, handle: disconnectNetwork },
     { method: "DELETE", pattern: /^\/networks\/([^/]+)$/, handle: removeNetwork },
     { method: "GET", pattern: /^\/_ping$/, handle: () => ({ status: 200, raw: "OK" }) },
+    {
+      method: "GET",
+      pattern: /^\/system\/df$/,
+      handle: () =>
+        options.diskUsage === undefined
+          ? notFound("page not found")
+          : { status: 200, json: options.diskUsage },
+    },
     {
       method: "GET",
       pattern: /^\/version$/,

@@ -19,4 +19,5 @@ export type {
   NetworkRef,
   RelayRequest,
   TerminalSize,
+  VolumeUsage,
 } from "./types.ts";

@@ -19,4 +19,4 @@ export {
 } from "./services.ts";
 export type { LauncherContainerSpec } from "./spec.ts";
 export { buildContainerSpec, checkContainerMounts, forwardedEnv, forwardedNames } from "./spec.ts";
-export { configVolumes, mountedVolumes, volumePlan } from "./volumes.ts";
+export { configVolumes, mountedVolumes, serviceVolumeNames, volumePlan } from "./volumes.ts";

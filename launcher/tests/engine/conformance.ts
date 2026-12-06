@@ -306,6 +306,30 @@ export const runBackendConformance = (
       expect((await backend().listVolumes()).map((volume) => volume.name)).not.toContain(owned);
     });
 
+    it("reports a managed volume a created container mounts as in use, and an unmounted one as unused", async () => {
+      const [, idle = "", mounted = ""] = volumes;
+
+      await backend().ensureVolume(idle);
+
+      await backend().ensureVolume(mounted);
+
+      const created = await backend().createContainer(specFor("usage", {}));
+      const usage = (await backend().volumeUsage()).filter((volume) => [idle, mounted].includes(volume.name));
+
+      expect(
+        usage
+          .map(({ name, install, inUse }) => ({ name, install, inUse }))
+          .sort((a, b) => a.name.localeCompare(b.name)),
+      ).toEqual([
+        { name: idle, install: target().install, inUse: false },
+        { name: mounted, install: target().install, inUse: true },
+      ]);
+
+      await backend().removeContainer(created.id);
+
+      await backend().removeVolume(idle);
+    });
+
     it("passes exec stdin through to the command", async () => {
       const created = await backend().createContainer(specFor("stdin", {}));
 

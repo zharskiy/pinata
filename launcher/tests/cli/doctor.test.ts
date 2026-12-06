@@ -6,7 +6,8 @@ import { stripVTControlCharacters } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
 import { testedPiVersion } from "../../cli/core/versions.ts";
 import { runPinata } from "../../cli/index.ts";
-import { type ExecIo, type ExecSpec, LABELS } from "../../engine/index.ts";
+import { configVolumeName } from "../../container/index.ts";
+import { type ExecIo, type ExecSpec, installIdOf, LABELS } from "../../engine/index.ts";
 import { registerLaunch } from "../../launches/index.ts";
 import type { DenialRecord } from "../../proxy/index.ts";
 import { GUEST_PATHS, processMark, sha256Hex } from "../../shared/index.ts";
@@ -194,6 +195,7 @@ interface DoctorOptions {
   args?: string[];
   maxFiles?: number;
   prepare?: (harness: Awaited<ReturnType<typeof createHarness>>) => Promise<void>;
+  plant?: (fake: Awaited<ReturnType<typeof guestBackend>>, stateDir: string) => void;
 }
 
 const doctorWith = async (options: DoctorOptions = {}) => {
@@ -224,6 +226,8 @@ const doctorWith = async (options: DoctorOptions = {}) => {
   }
 
   await options.prepare?.(harness);
+
+  options.plant?.(fake, harness.stateDir);
 
   const code = await runPinata(["doctor", ...(options.args ?? ["--verbose"])], harness.deps);
   const stdout = harness.stdout();
@@ -1819,5 +1823,123 @@ describe("pinata doctor pi command", () => {
       status: "fail",
       detail: "no pi is on PATH, not ~/.local/bin/pi, so pi can start outside the sandbox",
     });
+  });
+});
+
+describe("pinata doctor on unused volumes", () => {
+  const GIB = 1024 * 1024 * 1024;
+
+  const plantVolume = (
+    fake: Awaited<ReturnType<typeof guestBackend>>,
+    name: string,
+    install: string,
+    size?: number,
+  ) => {
+    fake.volumes.add(name);
+
+    fake.volumeLabels.set(name, { [LABELS.managed]: "true", [LABELS.install]: install });
+
+    if (size !== undefined) {
+      fake.volumeSizes.set(name, size);
+    }
+  };
+
+  const removal = (names: string[], them: string) =>
+    `run colima ssh --profile pinata -- docker volume rm ${names.join(" ")} to remove ${them}; pinata keeps ${them} so that a volume the config names again still holds its files`;
+
+  const UNUSED = "used by no container and not named by mounts.volumes or services in the config";
+
+  const lastLine = (stdout: string) => stdout.trimEnd().split("\n").at(-1);
+
+  it("lists a volume of this install that no container uses and the config does not name, with its size and a removal command, and keeps the exit code", async () => {
+    const baseline = await doctorWith();
+    const { code, stdout, report, harness } = await doctorWith({
+      plant: (fake, stateDir) => {
+        plantVolume(fake, "pinata-shared-old", installIdOf(stateDir), 3 * GIB);
+      },
+    });
+
+    expect(report.notices).toEqual([
+      `volume pinata-shared-old (3.0 GiB) is ${UNUSED}`,
+      removal(["pinata-shared-old"], "it"),
+    ]);
+    expect(code).toBe(baseline.code);
+    expect(lastLine(stdout)).toBe(lastLine(baseline.stdout));
+    expect(harness.stderr()).toBe("");
+  });
+
+  it("leaves out a volume the config names, one a stopped container mounts, and one of another install", async () => {
+    const { report } = await doctorWith({
+      userConfig: { mounts: { volumes: ["/opt/data"] } },
+      plant: (fake, stateDir) => {
+        const install = installIdOf(stateDir);
+
+        plantVolume(fake, configVolumeName(stateDir, "/opt/data"), install, GIB);
+
+        plantVolume(fake, "pinata-shared-kept", install, GIB);
+
+        plantVolume(fake, "pinata-shared-foreign", "otherinstall", GIB);
+
+        fake.addContainer(
+          {
+            name: "pinata-other-stopped",
+            labels: { [LABELS.install]: "otherinstall" },
+            state: "stopped",
+            image: "x",
+          },
+          ["pinata-shared-kept"],
+        );
+      },
+    });
+
+    expect(report.notices).toEqual([]);
+  });
+
+  it("lists volumes without sizes when the engine gives none", async () => {
+    const { code, report } = await doctorWith({
+      plant: (fake, stateDir) => {
+        plantVolume(fake, "pinata-shared-a", installIdOf(stateDir));
+
+        plantVolume(fake, "pinata-shared-b", installIdOf(stateDir));
+      },
+    });
+
+    expect(report.notices).toEqual([
+      `volume pinata-shared-a is ${UNUSED}`,
+      `volume pinata-shared-b is ${UNUSED}`,
+      removal(["pinata-shared-a", "pinata-shared-b"], "them"),
+    ]);
+    expect(code).toBe(0);
+  });
+
+  it("sums several volumes into one line without --verbose", async () => {
+    const { report } = await doctorWith({
+      args: [],
+      plant: (fake, stateDir) => {
+        plantVolume(fake, "pinata-shared-a", installIdOf(stateDir), GIB);
+
+        plantVolume(fake, "pinata-shared-b", installIdOf(stateDir));
+      },
+    });
+
+    expect(report.notices).toEqual([
+      `2 volumes of this install (at least 1.0 GiB) are ${UNUSED} (--verbose lists them)`,
+      removal(["pinata-shared-a", "pinata-shared-b"], "them"),
+    ]);
+  });
+
+  it("shows no volume notice when the engine cannot list volumes, and keeps the exit code", async () => {
+    const { code, report } = await doctorWith({
+      plant: (fake, stateDir) => {
+        plantVolume(fake, "pinata-shared-old", installIdOf(stateDir), GIB);
+
+        fake.backend.volumeUsage = async () => {
+          throw new Error("engine busy");
+        };
+      },
+    });
+
+    expect(report.notices).toEqual([]);
+    expect(code).toBe(0);
   });
 });

@@ -12,6 +12,7 @@ import type {
   ImageInfo,
   ImageSummary,
   TerminalSize,
+  VolumeUsage,
 } from "../../engine/index.ts";
 import { LABELS, networkName, relayName } from "../../engine/index.ts";
 import { GUEST_PATHS, LauncherError } from "../../shared/index.ts";
@@ -211,6 +212,8 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
   const imageLabels = new Map<string, Record<string, string>>();
   const imageCreated = new Map<string, number>();
   const imageRemovals: string[] = [];
+  const volumeSizes = new Map<string, number>();
+  const plantedMounts = new Map<string, string[]>();
   let shellHome: string | undefined;
 
   const shellEnv = (env: Record<string, string> = {}) => {
@@ -417,8 +420,10 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
     );
 
   const volumeInUse = (name: string) =>
-    [...containers.values()].some((entry) =>
-      (entry.spec?.mounts ?? []).some((mount) => mount.kind === "volume" && mount.source === name),
+    [...containers.values()].some(
+      (entry) =>
+        (entry.spec?.mounts ?? []).some((mount) => mount.kind === "volume" && mount.source === name) ||
+        (plantedMounts.get(entry.summary.id) ?? []).includes(name),
     );
 
   const tagsOf = (digest: string) =>
@@ -453,6 +458,21 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
 
     return imageIdOf(digest);
   };
+
+  const volumeUsage = async (): Promise<VolumeUsage[]> =>
+    [...volumes]
+      .filter((name) => volumeLabels.get(name)?.[LABELS.managed] === "true")
+      .map((name) => {
+        const owner = volumeLabels.get(name)?.[LABELS.install];
+        const size = volumeSizes.get(name);
+
+        return {
+          name,
+          ...(owner === undefined ? {} : { install: owner }),
+          inUse: volumeInUse(name),
+          ...(size === undefined ? {} : { sizeBytes: size }),
+        };
+      });
 
   const ageImages = (seconds: number) => {
     [...imageCreated.entries()].forEach(([digest, created]) => {
@@ -627,6 +647,7 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
 
       volumeLabels.delete(name);
     },
+    volumeUsage,
     prepareRelay: async ({ hostPort, imageId, preamble }) => {
       const name = prepareNetwork(install);
       const relay = relays.get(relayName(install));
@@ -674,11 +695,13 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
 
   const backend = backendFor(FAKE_INSTALL);
 
-  const addContainer = (summary: Omit<ContainerSummary, "id">) => {
+  const addContainer = (summary: Omit<ContainerSummary, "id">, mountedVolumes: string[] = []) => {
     const id = nextId("container");
     const labels = { [LABELS.install]: FAKE_INSTALL, ...summary.labels };
 
     containers.set(id, { summary: { ...summary, labels, id } });
+
+    plantedMounts.set(id, mountedVolumes);
 
     return id;
   };
@@ -725,6 +748,7 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
     pulls,
     builds,
     imageRemovals,
+    volumeSizes,
     plantImage,
     ageImages,
     execs,

@@ -78,6 +78,13 @@ export interface VolumeSummary {
   name: string;
 }
 
+export interface VolumeUsage {
+  name: string;
+  install?: string;
+  inUse: boolean;
+  sizeBytes?: number;
+}
+
 export interface ExecIo {
   stdin?: NodeJS.ReadableStream;
   stdout: NodeJS.WritableStream;
@@ -139,6 +146,7 @@ export interface Engine {
   ensureVolume(name: string): Promise<void>;
   listVolumes(): Promise<VolumeSummary[]>;
   removeVolume(name: string): Promise<void>;
+  volumeUsage(): Promise<VolumeUsage[]>;
   prepareRelay(request: RelayRequest): Promise<string>;
   prepareNetwork(): Promise<string>;
   removeNetwork(): Promise<boolean>;

@@ -21,7 +21,7 @@ import {
 import { hostBinds } from "../../workspace/index.ts";
 import type { Backend } from "../core/backend.ts";
 import { type LaunchContext, openContext } from "../core/context.ts";
-import { type CliDeps, hostAgentDirOf, lineSink, writeLines } from "../core/deps.ts";
+import { type CliDeps, hostAgentDirOf, lineSink, writeLines, writeNotices } from "../core/deps.ts";
 import { resolveJobPi } from "../core/host-pi.ts";
 import { hostSessionsOf } from "../core/host-sessions.ts";
 import { type Sandbox, type Stage, type StageOutcome, withSandbox } from "../core/launch.ts";
@@ -70,6 +70,7 @@ import {
   sandboxTlsResult,
   tlsInspectionResult,
 } from "./doctor-tls.ts";
+import { unusedVolumeNotices } from "./doctor-volumes.ts";
 
 interface ProbeInput {
   deps: CliDeps;
@@ -632,7 +633,13 @@ const once = <T>(read: () => Promise<T>) => {
   };
 };
 
-const runChecks = async (deps: CliDeps, progress: Progress, checks: NamedCheck[], packageDir: string) => {
+const runChecks = async (
+  deps: CliDeps,
+  progress: Progress,
+  checks: NamedCheck[],
+  packageDir: string,
+  verbose: boolean,
+) => {
   progress.line("preparing the sandbox");
 
   const { context, backend } = await openContext(deps, "sandbox", { rootOptional: true });
@@ -649,6 +656,7 @@ const runChecks = async (deps: CliDeps, progress: Progress, checks: NamedCheck[]
         ? skipSandbox(run, shares.missing)
         : await sandboxChecks(deps, context, backend, run)
     : undefined;
+  const volumeNotices = unusedVolumeNotices(backend, context, verbose).catch(() => []);
 
   run.checks.push({
     id: "file cache",
@@ -662,6 +670,8 @@ const runChecks = async (deps: CliDeps, progress: Progress, checks: NamedCheck[]
     result: tlsInspectionResult(await run.hostTls()),
   });
 
+  writeNotices(deps, await volumeNotices);
+
   return signal;
 };
 
@@ -672,13 +682,14 @@ export const doctorCommand = async (deps: CliDeps, args: string[], packageDir: s
   const progress = progressLine(deps);
   const notices: string[] = [];
   const quiet: CliDeps = { ...deps, stderr: lineSink((line) => notices.push(line)) };
+  const verbose = args.includes(VERBOSE_FLAG);
   const report = (partial: boolean) => {
     progress.clear();
 
     writeLines(
       deps.stdout,
       renderReport(checks, noticesOf(notices), {
-        verbose: args.includes(VERBOSE_FLAG),
+        verbose,
         color: colourOf(deps.env, deps.stdout),
         unicode: glyphsShown(deps),
         home: deps.home,
@@ -688,7 +699,7 @@ export const doctorCommand = async (deps: CliDeps, args: string[], packageDir: s
   };
 
   try {
-    const signal = await runChecks(quiet, progress, checks, packageDir);
+    const signal = await runChecks(quiet, progress, checks, packageDir, verbose);
 
     report(false);
 

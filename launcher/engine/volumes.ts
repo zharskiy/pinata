@@ -1,12 +1,35 @@
 import { LauncherError } from "../shared/index.ts";
 import { labelFilters } from "./container-body.ts";
 import { type EngineClient, segment } from "./engine-client.ts";
-import { ownedLabels } from "./labels.ts";
-import type { VolumeSummary } from "./types.ts";
+import { LABELS, ownedLabels } from "./labels.ts";
+import type { VolumeSummary, VolumeUsage } from "./types.ts";
 
 interface EngineVolume {
   Name: string;
+  Labels?: Record<string, string> | null;
 }
+
+interface VolumeDiskUsage {
+  Name: string;
+  UsageData?: { Size?: number } | null;
+}
+
+interface DiskUsage {
+  Volumes?: VolumeDiskUsage[] | null;
+  VolumeUsage?: { Items?: VolumeDiskUsage[] | null } | null;
+}
+
+interface MountingContainer {
+  Mounts?: Array<{ Type?: string; Name?: string }> | null;
+}
+
+const DISK_USAGE_TIMEOUT_MS = 10_000;
+
+const sizeEntry = (entry: VolumeDiskUsage): Array<[string, number]> => {
+  const size = entry.UsageData?.Size;
+
+  return size === undefined || size < 0 ? [] : [[entry.Name, size]];
+};
 
 export const createVolumeOperations = (client: EngineClient, install: string) => {
   const owned = ownedLabels(install);
@@ -40,5 +63,61 @@ export const createVolumeOperations = (client: EngineClient, install: string) =>
     }
   };
 
-  return { ensureVolume, listVolumes, removeVolume };
+  const mountedVolumes = async () => {
+    const containers = await client.json<MountingContainer[]>({
+      method: "GET",
+      path: "/containers/json",
+      query: { all: true },
+    });
+
+    return new Set(
+      containers.flatMap((container) =>
+        (container.Mounts ?? []).flatMap((mount) =>
+          mount.Type === "volume" && mount.Name !== undefined ? [mount.Name] : [],
+        ),
+      ),
+    );
+  };
+
+  const volumeSizes = async () => {
+    try {
+      const usage = await client.json<DiskUsage>({
+        method: "GET",
+        path: "/system/df",
+        query: { type: "volume" },
+        timeoutMs: DISK_USAGE_TIMEOUT_MS,
+      });
+      const entries = usage?.VolumeUsage?.Items ?? usage?.Volumes ?? [];
+
+      return new Map(entries.flatMap(sizeEntry));
+    } catch {
+      return new Map<string, number>();
+    }
+  };
+
+  const volumeUsage = async (): Promise<VolumeUsage[]> => {
+    const [listed, mounted, sizes] = await Promise.all([
+      client.json<{ Volumes?: EngineVolume[] | null }>({
+        method: "GET",
+        path: "/volumes",
+        query: { filters: labelFilters({ [LABELS.managed]: "true" }) },
+      }),
+      mountedVolumes(),
+      volumeSizes(),
+    ]);
+
+    return (listed.Volumes ?? []).map((volume) => {
+      const owner = volume.Labels?.[LABELS.install];
+      const size = sizes.get(volume.Name);
+
+      return {
+        name: volume.Name,
+        ...(owner === undefined ? {} : { install: owner }),
+        inUse: mounted.has(volume.Name),
+        ...(size === undefined ? {} : { sizeBytes: size }),
+      };
+    });
+  };
+
+  return { ensureVolume, listVolumes, removeVolume, volumeUsage };
 };

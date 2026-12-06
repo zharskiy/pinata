@@ -238,6 +238,7 @@ export const createEngine = (options: EngineOptions): Engine => {
     ensureVolume: volumes.ensureVolume,
     listVolumes: volumes.listVolumes,
     removeVolume: volumes.removeVolume,
+    volumeUsage: volumes.volumeUsage,
     prepareRelay: relay.prepareRelay,
     prepareNetwork: networks.prepareNetwork,
     removeNetwork: networks.removeNetwork,
