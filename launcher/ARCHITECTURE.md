@@ -204,13 +204,13 @@ With `sessions.host` on, the container binds the repository's host session folde
 
 ## Files written
 
-`<state>` is `<agent dir>/pinata/state/`, or `PINATA_STATE_DIR` resolved to its real path. Both follow `PI_CODING_AGENT_DIR`. Atomic writes use a sibling `<file>.<pid>.<hex>.tmp` and locks a `<lock>.draft.*` or `<lock>.stale.*`, each renamed or removed at once; the daily sweep removes stale ones. `<h>` is a repository hash, `<h12>` its first 12 hex. Nothing is written to `~/.config/pinata/` or `~/.local/state/pinata/`.
+`<state>` is `<agent dir>/pinata/state/`, or `PINATA_STATE_DIR` resolved to its real path. Both follow `PI_CODING_AGENT_DIR`. Atomic writes use a sibling `<file>.<pid>.<hex>.tmp` and locks a `<lock>.draft.*` or `<lock>.stale.*`, each renamed or removed at once; the daily sweep removes ones over an hour old. `<h>` is a repository hash, `<h12>` its first 12 hex. Nothing is written to `~/.config/pinata/` or `~/.local/state/pinata/`.
 
 | Path | When |
 | --- | --- |
 | `<agent dir>/pinata/config.json` | the user; `pinata init` on Apply or `--yes`, owned keys only |
 | `<state>/repos/<h>/repo.json` | every launch |
-| `<state>/launches/<id>.json` | launch start; removed at its end, an unparsable one after an hour |
+| `<state>/launches/<id>.json` | launch start; removed at its end |
 | `<state>/vm/` | a launch or `pinata init`, when missing |
 | `<state>/vm/agent/` (render dir) | every launch; removed by restart |
 | `<state>/sync/baseline.json`, `packages.json`, `install-failed.json` | each sync and extension install check; removed by restart |
@@ -224,7 +224,7 @@ With `sessions.host` on, the container binds the repository's host session folde
 | `<state>/mcp-login-<random>/` | empty cwd of a host job; removed after use, else by the sweep after a day |
 | `<state>/replaced-pi-link` | install, when it replaces pi's managed link; read by uninstall |
 | `<agent dir>/sessions/` (0700) | a launch or `pinata init`, when missing |
-| `<agent dir>/sessions/<slug>/` | host sessions: creation, a share probe (swept after an hour), the sweep's `.rejected-<random>` renames and its deletion of links and special files, removal of a launch's `.pi-prune/sandbox/` markers |
+| `<agent dir>/sessions/<slug>/` | host sessions: creation, a share probe, the sweep's `.rejected-<random>` renames and its deletion of links and special files, removal of a launch's `.pi-prune/sandbox/` markers |
 | session files, agent runs, `pi-subagents/`, `pi-prune/live/` and dead `.pi-prune/host/` markers, `<temp>/pi-handoff/` | deleted by the daily session prune |
 | `<agent dir>/settings.json` and `pi-*.json` the table names | allowlisted keys written back at launch start and end; a missing `pi-*.json` created only from the volume copy |
 | `<agent dir>/mcp.json` | `pinata install`, adding servers and repairing local SSE urls, unless `--no-mcp-import` |

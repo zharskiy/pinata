@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmod, mkdir, readdir, readFile, realpath, stat, symlink, truncate, utimes } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, realpath, stat, symlink, truncate } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { PERMISSION_BITS } from "../../../helpers/index.ts";
@@ -90,25 +90,6 @@ describe("sweepHostSessions", () => {
     expect((await readdir(dir)).sort()).toEqual(["2026_a.jsonl", "notes.txt"]);
     expect(await readFile(outside, "utf8")).toBe("secret elsewhere\n");
     expect(notices).toEqual([`sessions: removed 3 links or special files from ${dir}`]);
-  });
-
-  it("removes a probe marker a killed launch left over an hour ago, and keeps a fresh one", async () => {
-    const { repoRoot, dir } = await sessionsFixture();
-    const old = new Date(Date.now() - 2 * 60 * 60 * 1000);
-
-    await writeText(join(dir, ".pinata-probe-0123456789ab"), "");
-
-    await writeText(join(dir, ".pinata-probe-0123456789ab.guest"), "");
-
-    await writeText(join(dir, ".pinata-probe-ba9876543210"), "");
-
-    await utimes(join(dir, ".pinata-probe-0123456789ab"), old, old);
-
-    await utimes(join(dir, ".pinata-probe-0123456789ab.guest"), old, old);
-
-    await sweepHostSessions({ dir, repoRoot, full: false });
-
-    expect(await readdir(dir)).toEqual([".pinata-probe-ba9876543210"]);
   });
 
   it("leaves the agents subtree alone in the top-level sweep and cleans it in the full sweep", async () => {

@@ -44,29 +44,30 @@ const folder = async (path: string, ageMs: number) => {
 const present = (paths: string[]) => Promise.all(paths.map(exists));
 
 describe("the removal of what a killed pinata left in the state dir", () => {
-  it("removes temporary files and lock siblings of a dead process, and of a live one only once they are old", async () => {
+  it("removes temporary files and lock siblings once they are over an hour old, whoever wrote them", async () => {
     const layout = stateLayout(state.dir);
     const paths = await Promise.all([
-      file(`${layout.gcRecord}.${DEAD_PID}.0123abcd.tmp`, 0),
-      file(join(layout.repo("a".repeat(64)).directory, `repo.json.${DEAD_PID}.0123abcd.tmp`), 0),
-      file(`${layout.groundLock}.draft.${DEAD_PID}.0123abcd`, 0),
+      file(`${layout.gcRecord}.${process.pid}.0123abcd.tmp`, 2 * HOUR_MS),
+      file(join(layout.repo("a".repeat(64)).directory, `repo.json.${DEAD_PID}.0123abcd.tmp`), 2 * HOUR_MS),
+      file(`${layout.groundLock}.draft.${DEAD_PID}.0123abcd`, 2 * HOUR_MS),
       file(`${layout.caLock}.stale.${process.pid}.0123abcd`, 2 * HOUR_MS),
-      file(`${layout.gcRecord}.${process.pid}.0123abcd.tmp`, 0),
-      file(`${layout.vmLock}.draft.${process.pid}.0123abcd`, 0),
-      file(join(layout.render, `auth.json.${DEAD_PID}.0123abcd.tmp`), 0),
+      file(`${layout.gcRecord}.${DEAD_PID}.0123abcd.tmp`, 0),
+      file(`${layout.vmLock}.draft.${DEAD_PID}.0123abcd`, 0),
+      file(join(layout.render, `auth.json.${DEAD_PID}.0123abcd.tmp`), 2 * HOUR_MS),
       file(`${layout.groundLock}.takeover`, 2 * HOUR_MS),
+      file(layout.gcRecord, 2 * HOUR_MS),
     ]);
 
     await removeStateLeftovers(state.dir, NOW);
 
-    expect(await present(paths)).toEqual([false, false, false, false, true, true, true, true]);
+    expect(await present(paths)).toEqual([false, false, false, false, true, true, true, true, true]);
   });
 
   it("looks only in the folders pinata writes, never deeper", async () => {
     const layout = stateLayout(state.dir);
     const paths = await Promise.all([
-      file(join(state.dir, "notes", `draft.md.${DEAD_PID}.0123abcd.tmp`), 0),
-      file(join(layout.repo("a".repeat(64)).directory, "nested", `x.${DEAD_PID}.0123abcd.tmp`), 0),
+      file(join(state.dir, "notes", `draft.md.${DEAD_PID}.0123abcd.tmp`), 2 * HOUR_MS),
+      file(join(layout.repo("a".repeat(64)).directory, "nested", `x.${DEAD_PID}.0123abcd.tmp`), 2 * HOUR_MS),
       folder(join(state.dir, "notes", "mcp-login-old"), 25 * HOUR_MS),
     ]);
 

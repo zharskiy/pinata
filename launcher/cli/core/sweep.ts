@@ -4,7 +4,7 @@ import { hasErrorCode } from "../../../helpers/index.ts";
 import { discardContainer, listLauncherContainers } from "../../container/index.ts";
 import { type ContainerSummary, isSession, LABELS } from "../../engine/index.ts";
 import { collectImages, removeBuildLeftovers } from "../../image/index.ts";
-import { type Launch, launchState, pruneLaunches, withLaunchLock } from "../../launches/index.ts";
+import { type Launch, launchState, liveLaunches, withLaunchLock } from "../../launches/index.ts";
 import {
   forgetRepo,
   isMounted,
@@ -150,7 +150,7 @@ const ofRepo = (launches: Launch[], repoHash: string) =>
   launches.filter((launch) => launch.repoHash === repoHash);
 
 const liveInRepo = async (stateDir: string, repoHash: string) =>
-  ofRepo(await withLaunchLock(stateDir, () => pruneLaunches(stateDir)), repoHash).length > 0;
+  ofRepo(await withLaunchLock(stateDir, () => liveLaunches(stateDir)), repoHash).length > 0;
 
 const sweepRepo = async (deps: CliDeps, sweep: RepoSweep, backend?: Backend) => {
   const stateDir = pathsOf(deps).stateDir;

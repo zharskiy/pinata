@@ -19,14 +19,6 @@ const removeAllSync = () => {
 
 process.once("exit", removeAllSync);
 
-(["SIGINT", "SIGTERM"] as const).forEach((signal) => {
-  process.once(signal, () => {
-    removeAllSync();
-
-    process.kill(process.pid, signal);
-  });
-});
-
 afterEach(() => removeAll(removedAfterTest));
 
 afterAll(() => removeAll(removedAfterFile));
