@@ -3,7 +3,7 @@ import { completePath } from "./complete.ts";
 import { createFrame, type FrameView } from "./frame.ts";
 import { isCtrl, listenKeys } from "./keys.ts";
 import { editLine, type LineState, lineOf } from "./line-editor.ts";
-import { DIGITS, initialIndex, numberProblem, warningFor } from "./rules.ts";
+import { DIGITS, initialIndex, inOrder, numberProblem, toggled, warningFor } from "./rules.ts";
 import {
   asciiOf,
   type Glyphs,
@@ -23,6 +23,7 @@ import {
   BACK,
   type CancelCause,
   Cancelled,
+  type ChecklistSpec,
   type Choice,
   type Collapse,
   type ConfirmSpec,
@@ -451,6 +452,53 @@ const selectView = <T>(context: Context, spec: SelectSpec<T>): View<T> => {
   };
 };
 
+const checklistView = <T>(context: Context, spec: ChecklistSpec<T>): View<T[]> => {
+  const { glyphs } = context;
+  const state = { cursor: 0, top: 0, pointer: 0, ticked: inOrder(spec.choices, spec.initial) };
+
+  const mark = (choice: Choice<T>) =>
+    `${state.ticked.includes(choice.value) ? glyphs.checkOn : glyphs.checkOff} `;
+
+  return {
+    typing: false,
+    frame: (width) => {
+      const detail = detailOf(context, spec.detail, width);
+      const rows = choiceRows(context, spec.choices, mark, state.cursor);
+      const body = windowed(context, rows, state.cursor, state, limitOf(context, detail));
+      const words = wordsOf(spec, "confirm");
+      const hints = hintsOf(context, [`${glyphs.upDown} move`, "space ticks", ...words], width);
+
+      const parts = composed(context, { title: spec.title, detail, body, after: [], hints });
+
+      return { lines: parts.lines, focus: parts.bodyRow + state.pointer };
+    },
+    key: (key) => {
+      const next = moved(state.cursor, key, spec.choices.length);
+
+      if (next !== undefined) {
+        state.cursor = next;
+
+        return STAY;
+      }
+
+      const choice = spec.choices[state.cursor];
+
+      if (key.kind === "space" && choice !== undefined) {
+        state.ticked = toggled(spec, state.ticked, choice.value);
+
+        return STAY;
+      }
+
+      if (key.kind === "enter") {
+        return settle(state.ticked);
+      }
+
+      return isCtrl(key, "d") ? END : STAY;
+    },
+    collapse: spec.collapsed,
+  };
+};
+
 const TOGGLES = new Set(["left", "right", "tab"]);
 
 const confirmView = (context: Context, spec: ConfirmSpec): View<boolean> => {
@@ -825,6 +873,7 @@ export const createRichPrompts = (ui: Ui): Prompts => {
 
   return {
     select: (spec) => runView(context, selectView(context, spec)),
+    checklist: (spec) => runView(context, checklistView(context, spec)),
     confirm: (spec) => runView(context, confirmView(context, spec)),
     path: (spec) => runView(context, pathView(context, spec)),
     number: (spec) => runView(context, numberView(context, spec)),

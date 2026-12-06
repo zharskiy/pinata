@@ -7,11 +7,14 @@ export const TOOL_CONFIG_FORMATS = ["json", "npmrc", "ini", "maven-servers"] as 
 
 export type ToolConfigFormat = (typeof TOOL_CONFIG_FORMATS)[number];
 
-export interface ToolConfigSelect {
-  format: ToolConfigFormat;
+export const URL_PARTS = ["password", "username"] as const;
+
+export type UrlPart = (typeof URL_PARTS)[number];
+
+interface ToolConfigSelect {
+  format?: ToolConfigFormat;
   key: string;
-  urlPassword?: true;
-  urlUsername?: true;
+  url?: UrlPart;
 }
 
 const JSON_KEY = /^(\/([^~/]|~[01])*)+$/;
@@ -20,32 +23,14 @@ const PLAIN_KEY = /^[^\s=]+$/;
 
 const SELECTOR = /^\[([^=\]]+)=(.*)\]$/;
 
-const urlPasswordOf = (value: string | undefined) => {
-  const password = parsedUrl(value)?.password;
-
-  if (password === undefined) {
-    return undefined;
+export const urlPartOf = (value: string | undefined, part: UrlPart | undefined) => {
+  if (part === undefined) {
+    return value;
   }
 
-  return password === "" ? undefined : decodeURIComponent(password);
-};
+  const found = parsedUrl(value)?.[part];
 
-const urlUsernameOf = (value: string | undefined) => {
-  const username = parsedUrl(value)?.username;
-
-  if (username === undefined) {
-    return undefined;
-  }
-
-  return username === "" ? undefined : decodeURIComponent(username);
-};
-
-export const urlPartOf = (value: string | undefined, select: { urlPassword?: true; urlUsername?: true }) => {
-  if (select.urlPassword === true) {
-    return urlPasswordOf(value);
-  }
-
-  return select.urlUsername === true ? urlUsernameOf(value) : value;
+  return found === undefined || found === "" ? undefined : decodeURIComponent(found);
 };
 
 const unescapeToken = (token: string) => token.replaceAll("~1", "/").replaceAll("~0", "~");
@@ -93,6 +78,5 @@ const KEY_PATTERNS: Record<ToolConfigFormat, RegExp> = {
 export const isToolConfigKey = (format: ToolConfigFormat, key: string) =>
   KEY_PATTERNS[format]?.test(key) ?? false;
 
-export const toolConfigValue = (text: string, select: ToolConfigSelect) => {
-  return urlPartOf(READERS[select.format](text, select.key), select);
-};
+export const toolConfigValue = (text: string, select: ToolConfigSelect) =>
+  urlPartOf(READERS[select.format ?? "json"](text, select.key), select.url);

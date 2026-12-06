@@ -17,14 +17,14 @@ describe("child environments", () => {
     ).toEqual({ PATH: "/usr/bin", HOME: "/home/dev", TMPDIR: "/tmp", NODE_OPTIONS: "--import=/x.mjs" });
   });
 
-  it("keeps the config dirs glab reads its token from", () => {
+  it("keeps the config home gh reads its login from, but no tool's own config dir", () => {
     expect(
       minimalEnv({
         GLAB_CONFIG_DIR: "/c/glab",
         XDG_CONFIG_HOME: "/c",
         GITLAB_TOKEN: "secret",
       }),
-    ).toEqual({ GLAB_CONFIG_DIR: "/c/glab", XDG_CONFIG_HOME: "/c" });
+    ).toEqual({ XDG_CONFIG_HOME: "/c" });
   });
 
   it("keeps the parent proxy address without its userinfo", () => {

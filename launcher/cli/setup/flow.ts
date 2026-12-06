@@ -1,6 +1,6 @@
 import { tildeForm } from "../../shared/index.ts";
 import type { VmSpec } from "../../vm/index.ts";
-import { BACK, Cancelled, type Choice, type Reply } from "../prompt/types.ts";
+import { BACK, Cancelled, type Choice, type Reply } from "../prompt/index.ts";
 import { applyPlan, noteOf, wizardFrontEnd } from "./apply.ts";
 import { VM_KEYS } from "./document.ts";
 import { typedRootProblem } from "./folders.ts";

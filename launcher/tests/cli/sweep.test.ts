@@ -1,4 +1,4 @@
-import { chmod, mkdir, readdir, readFile, realpath, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, realpath, utimes, writeFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { sweepOrphans } from "../../cli/core/sweep.ts";
@@ -7,6 +7,7 @@ import { LABELS } from "../../engine/index.ts";
 import { readGrants } from "../../grants/index.ts";
 import { endLaunch, liveLaunches, newLaunchId, registerLaunch } from "../../launches/index.ts";
 import { processMark, repoRecordOf, sha256Hex, stateLayout, writeRepoRecord } from "../../shared/index.ts";
+import { hostSessionsDir } from "../../workspace/index.ts";
 import { exists, tempDir } from "../support/temp-dir.ts";
 import { createFakeBackend, createHarness, fakeHarness, sweepNow } from "./harness.ts";
 
@@ -111,6 +112,26 @@ describe("the sweep of what is left in the state dir", () => {
     } finally {
       await chmod(join(locked, "inner"), 0o700);
     }
+  });
+
+  it("removes a host-job folder a killed pinata left once a day, and keeps it between the daily runs", async () => {
+    const { fake, harness } = await fakeHarness();
+    const layout = stateLayout(harness.stateDir);
+    const left = `${layout.mcpLoginDirPrefix}killed`;
+    const old = new Date(harness.deps.now() - 2 * 24 * 60 * 60 * 1000);
+
+    await mkdir(left, { recursive: true });
+
+    await utimes(left, old, old);
+
+    await harness.writeJson(layout.gcRecord, { lastRun: harness.deps.now() });
+
+    await sweepOrphans(harness.deps, fake.backend);
+
+    expect(await exists(left)).toBe(true);
+
+    expect(await sweepNow(harness.deps)).toBe(0);
+    expect(await exists(left)).toBe(false);
   });
 
   it("records the mount point a repository root lies on", async () => {
@@ -390,5 +411,56 @@ describe("the session markers of an ended launch", () => {
 
     expect(await sweepNow(harness.deps)).toBe(0);
     expect(await readdir(markers)).toEqual([`${live.launchId}.7.a.jsonl`]);
+  });
+});
+
+describe("the session markers of a launch whose launcher died", () => {
+  const setup = async (engineUp = true) => {
+    const fake = createFakeBackend();
+    const backend: Backend = engineUp
+      ? fake.backend
+      : { ...fake.backend, detect: async () => ({ available: false, reason: "gone" }) };
+    const harness = await createHarness({ backend: () => backend });
+    const hash = sha256Hex(harness.repoRoot);
+    const dead = {
+      launchId: newLaunchId(),
+      repoHash: hash,
+      startedAt: 1,
+      ...(await processMark()),
+      pid: DEAD_PID,
+    };
+    const markers = join(hostSessionsDir(harness.hostAgentDir, harness.repoRoot), ".pi-prune", "sandbox");
+    const record = join(stateLayout(harness.stateDir).launches, `${dead.launchId}.json`);
+    const foreign = `${"f".repeat(16)}.9.c.jsonl`;
+
+    await mkdir(markers, { recursive: true });
+
+    await Promise.all(
+      [`${dead.launchId}.7.a.jsonl`, foreign].map((name) => writeFile(join(markers, name), "")),
+    );
+
+    await harness.writeJson(stateLayout(harness.stateDir).repo(hash).record, { root: harness.repoRoot });
+
+    await harness.writeJson(record, dead);
+
+    return { harness, backend, markers, record, foreign };
+  };
+
+  it("are removed with its record once the engine shows no container of it, and a foreign id's stay", async () => {
+    const { harness, backend, markers, record, foreign } = await setup();
+
+    await sweepOrphans(harness.deps, backend);
+
+    expect(await readdir(markers)).toEqual([foreign]);
+    expect(await exists(record)).toBe(false);
+  });
+
+  it("stay with its record while the engine does not answer", async () => {
+    const { harness, backend, markers, record } = await setup(false);
+
+    await sweepOrphans(harness.deps, backend);
+
+    expect(await readdir(markers)).toHaveLength(2);
+    expect(await exists(record)).toBe(true);
   });
 });

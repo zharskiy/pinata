@@ -6,6 +6,7 @@ import {
   stopServices,
 } from "../../container/index.ts";
 import { installIdOf, networkName, roleOf } from "../../engine/index.ts";
+import { collectImages } from "../../image/index.ts";
 import { removeProxyToken } from "../../proxy/index.ts";
 import { stateLayout, withFileLockUnless, withWaitingLock } from "../../shared/index.ts";
 import { type Backend, reachableOrUndefined } from "./backend.ts";
@@ -75,8 +76,9 @@ const removeEngineGround = async (backend: Backend, stateDir: string) => {
   const services = removedLines(await stopServices(backend));
   const relays = await removeRelays(backend);
   const network = await removeNetwork(backend, stateDir);
+  const images = await collectImages(backend, stateDir).catch(() => []);
 
-  return [...services, ...relays, ...network];
+  return [...services, ...relays, ...network, ...images.map((image) => `removed image ${image}`)];
 };
 
 const stopInstallProxy = async (deps: CliDeps, stateDir: string) => {

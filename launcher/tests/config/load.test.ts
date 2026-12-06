@@ -32,9 +32,10 @@ describe("loadEffectiveConfig", () => {
 
     expect(config).toEqual(defaultConfig());
     expect(config.image).toEqual({});
-    expect(config.credentials).toEqual({ rules: [], derive: { enabled: true } });
+    expect(config.credentials).toEqual({ rules: [], derive: {} });
+    expect(config.env.allow).toEqual([]);
     expect(sources["egress.allow"]).toBe("default");
-    expect(sources["resources.cpus"]).toBeUndefined();
+    expect(sources["resources.shmMiB"]).toBeUndefined();
   });
 
   it("allows only pi.dev by default", async () => {
@@ -57,33 +58,35 @@ describe("loadEffectiveConfig", () => {
   });
 
   it("records the source per key", async () => {
-    const { config, sources } = await loadWith({ resources: { cpus: 6 }, egress: { allow: ["crates.io"] } });
+    const { config, sources } = await loadWith({
+      resources: { shmMiB: 512 },
+      egress: { allow: ["crates.io"] },
+    });
 
-    expect(config.resources).toEqual({ cpus: 6, pids: 4096 });
+    expect(config.resources).toEqual({ shmMiB: 512, pids: 4096 });
     expect(config.egress.allow).toEqual(["crates.io"]);
     expect(sources).toMatchObject({
-      "resources.cpus": "config",
+      "resources.shmMiB": "config",
       "egress.allow": "config",
       "egress.deny": "default",
     });
-    expect(sources["resources.memoryGiB"]).toBeUndefined();
+    expect(sources["resources.openFiles"]).toBeUndefined();
   });
 
-  it("adds env.allow to the default terminal variables", async () => {
+  it("keeps env.allow as written", async () => {
     const { config } = await loadWith({ env: { allow: ["EDITOR"] }, egress: { deny: ["bin.example.test"] } });
 
-    expect(config.env.allow).toEqual(expect.arrayContaining(["TERM", "COLORFGBG", "TMUX", "EDITOR"]));
-    expect(config.env.allow).not.toContain("LANG");
+    expect(config.env.allow).toEqual(["EDITOR"]);
     expect(config.egress.deny).toEqual(["bin.example.test"]);
   });
 
   it("names the key of an invalid config file and points at the file", async () => {
     const file = await createConfigFile();
 
-    await file.write({ resources: { cpus: "2" } });
+    await file.write({ resources: { pids: "2" } });
 
     await expect(loadEffectiveConfig({ env: file.env })).rejects.toMatchObject({
-      message: "config: resources.cpus must be a number",
+      message: "config: resources.pids must be a number",
       hint: `fix ${file.userFile}`,
     });
     await expect(loadWith({ ports: [3000] })).rejects.toThrow("config: ports is not a known key");
@@ -104,7 +107,7 @@ describe("loadEffectiveConfig with the example config", () => {
 
     expect(config.egress).toEqual({ ...example.egress, hostMcp: [] });
     expect(config.credentials.rules).toEqual(example.credentials.rules);
-    expect(config.credentials.derive.enabled).toBe(true);
+    expect(config.credentials.derive).toEqual({});
     expect(config.tls.extraCa).toEqual([
       { sha256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" },
     ]);

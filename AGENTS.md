@@ -10,15 +10,15 @@ Checks:
 - `npm run test:live`: real agents, local only, needs pi credentials and `PI_LIVE_MODEL`. Never run in CI.
 - `npm run evals`: prompt-quality evals in `test/evals/`, real agents, local only, needs pi credentials and `PI_LIVE_MODEL`; `PI_EVAL_RUNS` repeats each case. Never run in CI.
 
-Layers (enforced by biome and `test/architecture.test.ts`):
+Layers (enforced by biome and by the dependency-cruiser rules in `test/import-rules.ts`, which `test/architecture.test.ts` runs):
 
 - Only `platform/pi-adapter/`, `test/framework/pi/` and `launcher/hostpi/*.mjs` reference pi packages; everything else reaches pi through `platform/pi-adapter/index.ts`. Shipped code never imports `test/` or a `tests/` folder.
 - `helpers/` is the bottom layer: it imports only `node:*` and its own files, holds no product words or locations, and everyone reaches it through `helpers/index.ts`. Use a helper instead of its raw shape, and never shadow a helper name.
 - `common/<name>/` is pi-free: it imports only `node:*`, package dependencies, `helpers/index.ts` and its own files, and others reach it only through its `index.ts`.
 - Extensions import each other only through `index.ts`.
-- `launcher/` (pinata's host side) imports only `node:*`, its own files, `common/<name>/index.ts` and `helpers/index.ts`, never `platform/`; its folder graph is fixed by the architecture test.
+- `launcher/` (pinata's host side) imports only `node:*`, its own files, `common/<name>/index.ts` and `helpers/index.ts`, never `platform/`; its folder graph is fixed by `LAUNCHER_GRAPH` in `test/import-rules.ts`.
 - Where launcher code goes is the Blocks table in [launcher/ARCHITECTURE.md](launcher/ARCHITECTURE.md#blocks): Colima stays in `launcher/vm/`, the Docker Engine API in `launcher/engine/`, extension file names in `launcher/config/write-back-table.ts`, the sandbox variables in `common/sandbox-contract/`.
-- A lint or test error at one of these boundaries means the code is in the wrong place: move it. Never suppress the rule or loosen `biome.json`, `test/lint/` or the test to get past it.
+- A lint or test error at one of these boundaries means the code is in the wrong place: move it. Never suppress the rule or loosen `biome.json`, `test/lint/`, `test/import-rules.ts` or the test to get past it.
 
 Invariants no test checks:
 

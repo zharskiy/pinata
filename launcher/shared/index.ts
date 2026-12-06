@@ -4,6 +4,7 @@ export { createProcessRunner, withResolvedCommand } from "./command-runner.ts";
 export { LauncherError } from "./errors.ts";
 export type { LockOutcome } from "./file-lock.ts";
 export {
+  lockSiblingOwnerOf,
   withFileLock,
   withFileLockIfFree,
   withFileLockUnless,
@@ -12,8 +13,6 @@ export {
 export { KEPT_NAME_HASH, repoHash, sha256Hex, shortHash, stableHash } from "./hash.ts";
 export type { HostMcpRoute } from "./host-mcp.ts";
 export { dialHost, HOST_MCP_NAME, HOST_MCP_TARGETS, hostMcpName, isHostMcpPath } from "./host-mcp.ts";
-export type { IniSection } from "./ini.ts";
-export { iniWords, parseIni } from "./ini.ts";
 export type { JsonObject } from "./json-file.ts";
 export {
   jsonText,
@@ -24,8 +23,6 @@ export {
   writeJsonFile,
 } from "./json-file.ts";
 export { bootTime, isLive, processMark, terminateProcess } from "./liveness.ts";
-export type { MavenHeader, MavenRepository, MavenServer, MavenSettings, XmlElement } from "./maven-xml.ts";
-export { parseMavenSettings, xmlLines } from "./maven-xml.ts";
 export type { McpAuthEntry, McpLoginState } from "./mcp-auth-key.ts";
 export {
   isFreshMcpToken,
@@ -38,8 +35,6 @@ export {
   updateMcpLogin,
   withMcpLoginDir,
 } from "./mcp-auth-key.ts";
-export type { NpmrcEntry } from "./npmrc.ts";
-export { parseNpmrc } from "./npmrc.ts";
 export {
   expandHome,
   hostAgentDir,
@@ -92,7 +87,15 @@ export {
   rotatedLogOf,
   stateLayout,
 } from "./state-layout.ts";
+export type { TarContents } from "./tar.ts";
+export { entryBlocks, numericField, paddingOf, TAR_BLOCK, tarOf } from "./tar.ts";
 export { isControlChar, lastLine, printable } from "./terminal-text.ts";
-export type { ToolConfigFormat, ToolConfigSelect } from "./tool-config.ts";
-export { isToolConfigKey, TOOL_CONFIG_FORMATS, toolConfigValue, urlPartOf } from "./tool-config.ts";
+export type { ToolConfigFormat, UrlPart } from "./tool-config.ts";
+export {
+  isToolConfigKey,
+  TOOL_CONFIG_FORMATS,
+  toolConfigValue,
+  URL_PARTS,
+  urlPartOf,
+} from "./tool-config.ts";
 export { isSafeVersion } from "./version.ts";

@@ -129,12 +129,16 @@ const desiredOf = (home: string): VmDesired => ({
 
 const applied = async (env: Awaited<ReturnType<typeof setupWith>>, desired: VmDesired, busy = 0) => {
   const phases: VmPhase[] = [];
+  const forgotten = { count: 0 };
   const result = await env.vm.apply(desired, {
     busy: async () => ({ count: busy, others: [] }),
     progress: (phase) => phases.push(phase),
+    beforeCreate: async () => {
+      forgotten.count += 1;
+    },
   });
 
-  return { result, phases };
+  return { result, phases, forgotten: forgotten.count };
 };
 
 describe("inspecting the sandbox VM", () => {
@@ -185,13 +189,25 @@ describe("inspecting the sandbox VM", () => {
 describe("applying a size and shares to the sandbox VM", () => {
   it("creates an absent VM with vz, virtiofs, the size and the mounts", async () => {
     const env = await setupWith({});
-    const { result, phases } = await applied(env, desiredOf(env.home));
+    const { result, phases, forgotten } = await applied(env, desiredOf(env.home));
 
     expect(result).toBe("created");
     expect(phases).toEqual(["creating", "waiting"]);
+    expect(forgotten).toBe(1);
     expect(env.commands()).toEqual([
       `start --profile pinata --activate=false --mount ${join(env.home, "work")}:w --vm-type vz --mount-type virtiofs --cpu 6 --memory 12 --disk 80`,
     ]);
+  });
+
+  it("forgets nothing of the VM when its profile is there but cannot be read", async () => {
+    const env = await setupWith({});
+
+    await mkdir(join(env.home, ".colima", "pinata", "colima.yaml"), { recursive: true });
+
+    const { result, forgotten } = await applied(env, desiredOf(env.home));
+
+    expect(result).toBe("created");
+    expect(forgotten).toBe(0);
   });
 
   it("points a failed create at colima's log and pinata init, not at a bare colima start", async () => {
@@ -223,7 +239,10 @@ describe("applying a size and shares to the sandbox VM", () => {
     });
     const desired = { ...desiredOf(env.home), shares: [] };
 
-    expect((await applied(env, desired)).result).toBe("unchanged");
+    const { result, forgotten } = await applied(env, desired);
+
+    expect(result).toBe("unchanged");
+    expect(forgotten).toBe(0);
     expect(env.commands()).toEqual([]);
   });
 

@@ -1,8 +1,16 @@
 import { readdir } from "node:fs/promises";
 import { join, posix } from "node:path";
-import { parsedUrl, readTextOrUndefined } from "../../helpers/index.ts";
+import { readTextOrUndefined } from "../../helpers/index.ts";
 import { readJsonObject } from "../shared/index.ts";
-import { sourceOfEntry, withSource } from "./package-source.ts";
+import {
+  checkoutOf,
+  type GitSource,
+  NPM_NAME,
+  parsePackageSource,
+  sourceOfEntry,
+  withGitRef,
+  withSource,
+} from "./package-source.ts";
 
 export interface PackagePin {
   identity: string;
@@ -15,15 +23,11 @@ export interface PinnedPackages {
   pins: PackagePin[];
 }
 
-const NPM_SPEC = /^(@?[^@]+(?:\/[^@]+)?)(?:@(.+))?$/;
-
-const NPM_NAME = /^(?:@[a-z0-9~][\w.~-]*\/)?[a-z0-9~][\w.~-]*$/i;
-
 const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 
 const EXACT_PIN = /^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 
-const RANGE_OR_TAG = /^[0-9A-Za-z.^~<>=|* -]+$/;
+const RANGE_OR_TAG = /^[0-9A-Za-z._^~<>=|* -]+$/;
 
 const COMMIT = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
 
@@ -38,13 +42,7 @@ const REMOTE_REF_DIRS = [
   ["refs", "tags"],
 ];
 
-const HOSTED_DOMAINS = new Set(["github.com", "gitlab.com", "bitbucket.org", "gist.github.com", "git.sr.ht"]);
-
 const UNPINNED_PREFIX = "unpinned:";
-
-const GIT_PROTOCOL = /^(?:https?|ssh|git):\/\//i;
-
-const SCP_LIKE = /^git@[^:/]+:/;
 
 const GIT_LOCATION_PART = /^[A-Za-z0-9._-]+$/;
 
@@ -82,11 +80,8 @@ const hostVersion = async (hostAgentDir: string, name: string) => {
 const followsHost = (version: string | undefined) =>
   version === undefined || (!EXACT_PIN.test(version.trim()) && RANGE_OR_TAG.test(version));
 
-const npmPin = async (source: string, hostAgentDir: string) => {
-  const spec = NPM_SPEC.exec(source.slice("npm:".length).trim());
-  const name = spec?.[1];
-
-  if (name === undefined || !NPM_NAME.test(name) || !followsHost(spec?.[2])) {
+const npmPin = async (name: string, written: string | undefined, hostAgentDir: string) => {
+  if (!NPM_NAME.test(name) || !followsHost(written)) {
     return undefined;
   }
 
@@ -95,64 +90,6 @@ const npmPin = async (source: string, hostAgentDir: string) => {
   return version === undefined
     ? undefined
     : { source: `npm:${name}@${version}`, pin: { identity: `npm:${name}`, value: version } };
-};
-
-const pathStart = (url: string) => {
-  if (SCP_LIKE.test(url)) {
-    return url.indexOf(":") + 1;
-  }
-
-  const authority = GIT_PROTOCOL.test(url) ? url.indexOf("://") + 3 : 0;
-  const slash = url.indexOf("/", authority);
-
-  return slash < 0 ? -1 : slash + 1;
-};
-
-const withoutRef = (url: string, start: number) => {
-  const at = url.indexOf("@", start);
-
-  return at < 0 ? url : url.slice(0, at);
-};
-
-const writtenHost = (repo: string, start: number) => {
-  if (SCP_LIKE.test(repo)) {
-    return repo.slice("git@".length, start - 1);
-  }
-
-  if (GIT_PROTOCOL.test(repo)) {
-    return parsedUrl(repo)?.hostname ?? "";
-  }
-
-  return repo.slice(0, start - 1);
-};
-
-const hostOf = (repo: string, start: number) => {
-  const host = writtenHost(repo, start);
-  const hosted = host.toLowerCase().replace(/^www\./, "");
-
-  return HOSTED_DOMAINS.has(hosted) ? hosted : host;
-};
-
-const gitLocation = (url: string) => {
-  const start = pathStart(url);
-
-  if (start <= 0) {
-    return undefined;
-  }
-
-  const repo = withoutRef(url, start);
-  const host = hostOf(repo, start);
-  const path = repo
-    .slice(start)
-    .replace(/^\/+/, "")
-    .replace(/\.git$/, "");
-  const parts = path.split("/");
-
-  if (!isLocationPart(host) || parts.length < 2 || !parts.every(isLocationPart)) {
-    return undefined;
-  }
-
-  return { repo, host, path };
 };
 
 const packedRef = (packed: string | undefined, ref: string) =>
@@ -206,44 +143,40 @@ const isOnRemote = async (checkout: string, head: string) => {
   return [...loose.flat(), ...packed].includes(head);
 };
 
-const gitSource = async (url: string, hostAgentDir: string) => {
-  const location = gitLocation(url);
+const gitPin = async (source: string, git: GitSource, hostAgentDir: string) => {
+  const location = checkoutOf(git);
+  const guestDir = posix.join("git", location);
 
-  if (location === undefined) {
+  if (!isVolumeGitDir(guestDir)) {
     return undefined;
   }
 
-  const checkout = join(hostAgentDir, "git", location.host, ...location.path.split("/"));
+  const checkout = join(hostAgentDir, guestDir);
   const head = await checkoutHead(checkout);
 
-  return head === undefined ? undefined : { ...location, head, onRemote: await isOnRemote(checkout, head) };
-};
-
-const gitPin = async (source: string, hostAgentDir: string) => {
-  const shorthand = source.startsWith("git:") && !source.startsWith("git://");
-  const prefix = shorthand ? "git:" : "";
-  const url = source.slice(prefix.length).trim();
-
-  if (!shorthand && !GIT_PROTOCOL.test(url)) {
+  if (head === undefined) {
     return undefined;
   }
 
-  const git = await gitSource(url, hostAgentDir);
+  const identity = `git:${location}`;
+  const pinned = (await isOnRemote(checkout, head)) ? withGitRef(source, head) : undefined;
 
-  if (git === undefined) {
+  return pinned === undefined
+    ? { pin: { identity, value: `${UNPINNED_PREFIX}${head}`, guestDir } }
+    : { source: pinned, pin: { identity, value: head, guestDir } };
+};
+
+const pinOf = (source: string, hostAgentDir: string) => {
+  const parsed = parsePackageSource(source);
+
+  if (parsed.type === "local") {
     return undefined;
   }
 
-  const identity = `git:${git.host}/${git.path}`;
-  const guestDir = posix.join("git", git.host, git.path);
-
-  return git.onRemote
-    ? { source: `${prefix}${git.repo}@${git.head}`, pin: { identity, value: git.head, guestDir } }
-    : { pin: { identity, value: `${UNPINNED_PREFIX}${git.head}`, guestDir } };
+  return parsed.type === "npm"
+    ? npmPin(parsed.name, parsed.version, hostAgentDir)
+    : gitPin(source, parsed, hostAgentDir);
 };
-
-const pinOf = (source: string, hostAgentDir: string) =>
-  source.startsWith("npm:") ? npmPin(source, hostAgentDir) : gitPin(source, hostAgentDir);
 
 export const pinHostPackages = async (packages: unknown[], hostAgentDir: string): Promise<PinnedPackages> => {
   const outcomes = await Promise.all(

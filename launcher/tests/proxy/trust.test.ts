@@ -53,7 +53,7 @@ beforeAll(async () => {
   const other = await openCa(join(state.stateDir, "other"));
 
   state.otherPem = other.certPem;
-  state.leafPem = (await other.leaf("llm.example.com")).cert;
+  state.leafPem = (await other.ephemeralLeaf("llm.example.com")).cert;
   state.plainRootPem = await plainSelfSigned(state.stateDir);
 }, 30_000);
 

@@ -21,22 +21,6 @@ RUN chmod 0755 /usr/local/share/ca-certificates/pinata \
  && find /usr/local/share/ca-certificates/pinata -type f -exec chmod 0644 {} + \
  && update-ca-certificates
 
-ARG GLAB_VERSION=1.128.0
-ARG GLAB_SHA256_AMD64=b42db1c339cb66df2dbdaf190b8c4e359cb2ea3f7ac53e46302b04777f2cf405
-ARG GLAB_SHA256_ARM64=88e68a179fc25c3751e7950aa4b1b47b184cade590b70d9ca4aafff6648c655e
-
-RUN arch="$(dpkg --print-architecture)" \
- && case "$arch" in \
-      amd64) sum="${GLAB_SHA256_AMD64}" ;; \
-      arm64) sum="${GLAB_SHA256_ARM64}" ;; \
-      *) echo "no glab package for $arch" >&2; exit 1 ;; \
-    esac \
- && deb="/tmp/glab_${GLAB_VERSION}_linux_${arch}.deb" \
- && curl -fsSL -o "$deb" "https://gitlab.com/gitlab-org/cli/-/releases/v${GLAB_VERSION}/downloads/glab_${GLAB_VERSION}_linux_${arch}.deb" \
- && echo "$sum  $deb" | sha256sum -c - \
- && dpkg -i "$deb" \
- && rm -f "$deb"
-
 ARG NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt
 
 ARG PI_VERSION

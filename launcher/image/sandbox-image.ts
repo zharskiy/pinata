@@ -1,7 +1,6 @@
-import { rm } from "node:fs/promises";
 import type { SandboxConfig } from "../config/index.ts";
 import type { Engine } from "../engine/index.ts";
-import { stateLayout, withFileLock, withFileLockIfFree } from "../shared/index.ts";
+import { stateLayout, withFileLock } from "../shared/index.ts";
 import { buildSandboxImage, sandboxInputs } from "./build.ts";
 import type { ContextBuild } from "./context.ts";
 import { removeStaleImages } from "./prune.ts";
@@ -55,8 +54,3 @@ export const ensureSandboxImage = (input: SandboxImageInput): Promise<SandboxIma
     timeoutMs: BUILD_LOCK_TIMEOUT_MS,
     onWait: input.waiting,
   });
-
-export const removeBuildLeftovers = (stateDir: string) =>
-  withFileLockIfFree(stateLayout(stateDir).buildLock, () =>
-    rm(stateLayout(stateDir).build, { recursive: true, force: true }),
-  );

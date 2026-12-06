@@ -25,8 +25,6 @@ import {
 } from "../../ui/agent-view/picker.ts";
 import { createAgentView } from "../../ui/agent-view/view.ts";
 
-const SETUP_PREFIX = "setup ";
-
 type SetupWord = Exclude<Subcommand, "view">;
 
 const NO_TERMINAL = `${NAMESPACE}: the agents list needs the interactive terminal; /agents create works in any mode`;
@@ -195,23 +193,14 @@ export const agentViewPlugin: Plugin = {
     const usage = setup()?.usage;
     const usageText = usage ? ` | ${usage.create} | ${usage.setup}` : "";
 
-    const setupCompletions = (prefix: string) =>
-      (setup()?.complete(prefix.slice(SETUP_PREFIX.length)) ?? []).map((entry) => ({
-        value: `${SETUP_PREFIX}${entry.value}`,
-        label: entry.label,
-      }));
-
     host.registerCommand("agents", {
       description: `Agents: list, setup or create. Usage: /agents [view | <id>]${usageText}`,
-      complete: (prefix) =>
-        prefix.startsWith(SETUP_PREFIX)
-          ? setupCompletions(prefix)
-          : [
-              ...subcommands(prefix),
-              ...listed()
-                .filter((record) => record.id.startsWith(prefix))
-                .map((record) => ({ value: record.id, label: label(record) })),
-            ],
+      complete: (prefix) => [
+        ...subcommands(prefix),
+        ...listed()
+          .filter((record) => record.id.startsWith(prefix))
+          .map((record) => ({ value: record.id, label: label(record) })),
+      ],
       run: async (args) => {
         const id = args.trim();
         const [word, ...rest] = id.split(/\s+/);

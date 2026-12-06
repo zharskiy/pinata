@@ -59,8 +59,8 @@ const rootProblems = (document: ConfigDocument, context: RootGuardContext): Owne
 const vmProblems = (document: ConfigDocument): OwnedProblem[] =>
   VM_KEYS.flatMap((key) => {
     const value = getPath(document.value, `vm.${key}`);
-    const resources = document.value.resources === undefined ? {} : { resources: document.value.resources };
-    const problem = value === undefined ? undefined : configProblem({ vm: { [key]: value }, ...resources });
+    const services = document.value.services === undefined ? {} : { services: document.value.services };
+    const problem = value === undefined ? undefined : configProblem({ vm: { [key]: value }, ...services });
 
     return problem === undefined ? [] : [{ key: `vm.${key}`, message: problem }];
   });

@@ -1,4 +1,4 @@
-export interface IniSection {
+interface IniSection {
   name: string;
   entries: Array<[string, string]>;
 }
@@ -51,10 +51,10 @@ const iniLine = (state: IniState, line: string): IniState => {
   return { sections: state.sections, last: pair };
 };
 
-export const parseIni = (text: string): IniSection[] =>
+const parseIni = (text: string): IniSection[] =>
   text.split(/\r?\n/).reduce<IniState>(iniLine, { sections: [] }).sections;
 
-export const iniWords = (value: string) => value.split(/\s+/).filter((word) => word !== "");
+const iniWords = (value: string) => value.split(/\s+/).filter((word) => word !== "");
 
 export const iniValue = (text: string, key: string) => {
   const match = INI_KEY.exec(key);

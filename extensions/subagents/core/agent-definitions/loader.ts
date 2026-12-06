@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseFrontmatter } from "../../../../platform/shared/index.ts";
+import { parseFrontmatter } from "../../../../platform/pi-adapter/index.ts";
 import { unknownSkillsProblem } from "../model/agent-override.ts";
 import {
   type AgentDefinition,
@@ -45,7 +45,13 @@ export const parseDefinition = (
   path: string,
   dir: DefinitionDir,
 ): { definition?: AgentDefinition; errors: string[]; warnings: string[] } => {
-  const { data, body } = parseFrontmatter(source);
+  const parsed = parseFrontmatter(source);
+
+  if ("error" in parsed) {
+    return { errors: [parsed.error], warnings: [] };
+  }
+
+  const { data, body } = parsed;
   const results = FRONTMATTER_FIELDS.map((spec) => ({ spec, result: readField(spec, data[spec.key]) }));
   const unknownFields = Object.keys(data).filter((key) => !FIELD_KEYS.has(key));
 
@@ -191,7 +197,11 @@ const markdownFiles = (dir: string): string[] => {
 const agentNamesIn = (dir: string) =>
   new Set(
     markdownFiles(dir)
-      .map((path) => parseFrontmatter(readFileSync(path, "utf8")).data.name)
+      .map((path) => {
+        const parsed = parseFrontmatter(readFileSync(path, "utf8"));
+
+        return "data" in parsed ? parsed.data.name : undefined;
+      })
       .filter((name): name is string => typeof name === "string"),
   );
 

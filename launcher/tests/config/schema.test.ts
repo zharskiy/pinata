@@ -43,6 +43,7 @@ interface SchemaNode {
   description?: string;
   uniqueItems?: boolean;
   dependentRequired?: Record<string, string[]>;
+  required?: string[];
 }
 
 const TARGET_SAMPLES = [
@@ -448,12 +449,16 @@ describe("sandbox-config.schema.json", () => {
 
   it("accepts and refuses the same file secret keys per format as the validator", async () => {
     const fileSecret = (await readSchema()).properties?.credentials?.properties?.rules?.items?.properties
-      ?.secret?.oneOf?.[2];
-    const keyNode = (format: string) => ({
+      ?.secret?.oneOf?.[1];
+    const keyNode = (format: string | undefined) => ({
       allOf: [
         fileSecret?.properties?.key ?? {},
         ...(fileSecret?.allOf ?? [])
           .filter(({ if: condition }) => {
+            if (format === undefined) {
+              return !(condition?.required ?? []).includes("format");
+            }
+
             const wanted = condition?.properties?.format;
 
             return wanted?.const === format || (wanted?.enum ?? []).includes(format);
@@ -461,7 +466,9 @@ describe("sandbox-config.schema.json", () => {
           .map((part) => part.then?.properties?.key ?? {}),
       ],
     });
-    const samples: Array<[string, string]> = [
+    const samples: Array<[string | undefined, string]> = [
+      [undefined, "/a/b"],
+      [undefined, "token"],
       ["json", "/token"],
       ["json", "/hosts/[name=a]/token"],
       ["json", "token"],
@@ -480,7 +487,7 @@ describe("sandbox-config.schema.json", () => {
       samples.map(([format, key]) => [
         format,
         key,
-        validatorAccepts(rule({ secret: { file: "/x", format, key } })),
+        validatorAccepts(rule({ secret: { file: "/x", key, ...(format === undefined ? {} : { format }) } })),
       ]),
     );
   });

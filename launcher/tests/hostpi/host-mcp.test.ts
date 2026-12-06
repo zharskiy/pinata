@@ -13,7 +13,7 @@ const derive = (servers: Record<string, unknown>, hostMcp?: string[]) =>
     manual: [],
     salt: SALT,
     env: {},
-    derive: { enabled: true },
+    derive: {},
     ...(hostMcp === undefined ? {} : { hostMcp }),
   } satisfies DeriveInput);
 

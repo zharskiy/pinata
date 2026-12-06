@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
-import { readdir, readFile, writeFile } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { readTextOrUndefined } from "../../../helpers/index.ts";
 import { type Backend, NO_ROUTE_PROBE } from "../../cli/index.ts";
 import type {
@@ -27,7 +27,7 @@ interface FakeContainer {
 }
 
 interface FakeBuild {
-  contextDir: string;
+  folders: string[];
   tag: string;
   args?: Record<string, string>;
   labels?: Record<string, string>;
@@ -191,16 +191,6 @@ const shellIn = (agentDir: string, spec: ExecSpec, env: Record<string, string>, 
 
     child.once("close", (code) => resolve(code ?? 1));
   });
-
-const contextFiles = async (dir: string) => {
-  const entries = await readdir(dir, { recursive: true, withFileTypes: true });
-  const files = entries
-    .filter((entry) => entry.isFile())
-    .map((entry) => relative(dir, join(entry.parentPath, entry.name)));
-  const contents = await Promise.all(files.map((name) => readFile(join(dir, name), "utf8")));
-
-  return Object.fromEntries(files.map((name, index) => [name, contents[index] ?? ""]));
-};
 
 export const createFakeBackend = (options: FakeBackendOptions = {}) => {
   const containers = new Map<string, FakeContainer>();
@@ -476,7 +466,11 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
     reconcile: async () => undefined,
     ensureTrust: async () => undefined,
     inspect: async () => ({ state: "absent" }),
-    apply: async () => "created",
+    apply: async (_desired, options) => {
+      await options.beforeCreate?.();
+
+      return "created";
+    },
     size: async () => undefined,
     stop: async () => "stopped",
     ...options.vm,
@@ -509,13 +503,13 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
     detect: async () => ({ available: true }),
     pullImage,
     resolveImage,
-    buildImage: async (contextDir, tag, { args, progress, labels } = {}) => {
+    buildImage: async (context, tag, { args, progress, labels } = {}) => {
       const digest = `sha256:${nextId("built")}`;
 
       progress?.("Step 1/1");
       const previous = localImages.get(tag);
 
-      builds.push({ contextDir, tag, args, labels, files: await contextFiles(contextDir) });
+      builds.push({ folders: context.folders ?? [], tag, args, labels, files: context.files });
 
       localImages.set(tag, digest);
 

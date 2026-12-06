@@ -20,15 +20,14 @@ import { providerHostsOf } from "../core/derive.ts";
 import { missingPi, resolveJobPi } from "../core/host-pi.ts";
 import { hostSessionsOf } from "../core/host-sessions.ts";
 import { MAX_FILES_TARGET, readMaxFiles } from "../core/open-files.ts";
-import { tilde } from "../core/steps.ts";
 import { isOlderVersion, testedPiVersion } from "../core/versions.ts";
 import { isCurrentShim, piLauncherOf, shimPath } from "../pinata/shim.ts";
 import {
+  type CheckId,
   type CheckResult,
   failed,
   type NamedCheck,
   passed,
-  type Section,
   skipped,
   warned,
 } from "./doctor-checks.ts";
@@ -68,12 +67,11 @@ const checkHostPi = async (deps: CliDeps, job: HostPi | undefined) => {
 
 const checkPiCommand = async (deps: CliDeps, packageDir: string) => {
   const path = await shimPath(deps);
-  const shown = tilde(deps, path);
   const target = await piLauncherOf(packageDir);
 
   if (!(await isCurrentShim(path, target))) {
     return failed(
-      `${shown} is not the executable pi script of this pinata, so pi can start outside the sandbox`,
+      `${path} is not the executable pi script of this pinata, so pi can start outside the sandbox`,
       {
         hint: "run pinata install",
       },
@@ -85,12 +83,12 @@ const checkPiCommand = async (deps: CliDeps, packageDir: string) => {
   if (first === undefined || (await realOrResolved(first)) !== path) {
     const found = first === undefined ? "no pi is on PATH" : `the first pi on PATH is ${first}`;
 
-    return failed(`${found}, not ${shown}, so pi can start outside the sandbox`, {
-      hint: `open a new terminal, or put ${tilde(deps, dirname(path))} first on PATH`,
+    return failed(`${found}, not ${path}, so pi can start outside the sandbox`, {
+      hint: `open a new terminal, or put ${dirname(path)} first on PATH`,
     });
   }
 
-  return passed(`${shown} starts ${target}`);
+  return passed(`${path} starts ${target}`);
 };
 
 const checkProviderHosts = async (deps: CliDeps, context: LaunchContext, pi: HostPi | undefined) => {
@@ -175,8 +173,8 @@ const signInResult = (deps: CliDeps, server: McpSignIn) => {
 };
 
 const signInCheck = (deps: CliDeps, server: McpSignIn): NamedCheck => ({
+  id: "mcp sign-in",
   name: `mcp ${server.name}`,
-  section: "credentials",
   result: signInResult(deps, server),
 });
 
@@ -250,9 +248,8 @@ const checkMaxFiles = async (deps: CliDeps) => {
     : passed(`kern.maxfiles is ${current}`);
 };
 
-const named = async (name: string, section: Section, result: Promise<CheckResult>): Promise<NamedCheck> => ({
-  name,
-  section,
+const named = async (id: CheckId, result: Promise<CheckResult>): Promise<NamedCheck> => ({
+  id,
   result: await result,
 });
 
@@ -264,12 +261,12 @@ export const hostChecks = async (
   const [files, pi] = await Promise.all([readHostPiFiles(hostAgentDirOf(deps)), resolveJobPi(deps)]);
   const [checks, signIns] = await Promise.all([
     Promise.all([
-      named("pi", "host", checkHostPi(deps, pi)),
-      named("pi command", "host", checkPiCommand(deps, packageDir)),
-      named("provider hosts", "host", checkProviderHosts(deps, context, pi)),
-      named("parent proxy", "network", checkParentProxy(deps)),
-      named("sessions", "host", checkSessions(deps, context, files)),
-      named("open files", "host", checkMaxFiles(deps)),
+      named("pi", checkHostPi(deps, pi)),
+      named("pi command", checkPiCommand(deps, packageDir)),
+      named("provider hosts", checkProviderHosts(deps, context, pi)),
+      named("parent proxy", checkParentProxy(deps)),
+      named("sessions", checkSessions(deps, context, files)),
+      named("open files", checkMaxFiles(deps)),
     ]),
     signInChecks(deps, files),
   ]);

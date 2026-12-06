@@ -161,7 +161,7 @@ const headerSection = (
   const placeholder = placeholderOf(context, identity);
   const literal = target.literalSecret?.(name) ?? {
     file: target.file,
-    pointer: jsonPointer([...target.pointer, name]),
+    key: jsonPointer([...target.pointer, name]),
   };
   const binding = bindingOf(name, value, literal);
 

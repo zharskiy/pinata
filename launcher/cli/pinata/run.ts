@@ -13,8 +13,9 @@ import { statusCommand } from "../commands/status.ts";
 import { stopCommand } from "../commands/stop.ts";
 import { type CliDeps, writeLine } from "../core/deps.ts";
 import { launcherVersion } from "../core/versions.ts";
+import { isSet } from "../prompt/index.ts";
 import { exitCodeOf } from "../run.ts";
-import { install, NO_MCP_IMPORT_FLAG } from "./install.ts";
+import { install, NO_MCP_IMPORT_FLAG, NO_MCP_IMPORT_VARIABLE } from "./install.ts";
 import { uninstall } from "./uninstall.ts";
 import { update } from "./update.ts";
 
@@ -26,7 +27,10 @@ interface Command {
 const SANDBOX_FLAG = "--sandbox";
 
 const installCommand = (deps: CliDeps, args: string[], packageDir: string) =>
-  install(deps, packageDir, { yes: args.includes(YES_FLAG), noMcpImport: args.includes(NO_MCP_IMPORT_FLAG) });
+  install(deps, packageDir, {
+    yes: args.includes(YES_FLAG),
+    noMcpImport: args.includes(NO_MCP_IMPORT_FLAG) || isSet(deps.env[NO_MCP_IMPORT_VARIABLE]),
+  });
 
 const printVersion = async (deps: CliDeps) => {
   writeLine(deps.stdout, await launcherVersion());

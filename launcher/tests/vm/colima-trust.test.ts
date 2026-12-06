@@ -172,6 +172,17 @@ describe("the sandbox VM trusts the tls.extraCa certificates", () => {
     expect(context.inputs()).toEqual([FIRST, SECOND, `${sha256Hex(FIRST + SECOND)}\n`]);
   });
 
+  it("installs a block with a character outside base64, as the proxy and the image read it", async () => {
+    const context = await setup({});
+    const odd = certificate("QUFé\0QQ==");
+
+    await writeText(context.pemPath, `${FIRST}\n${odd}`);
+
+    await context.ensure();
+
+    expect(context.inputs()).toEqual([FIRST, odd, `${sha256Hex(FIRST + odd)}\n`]);
+  });
+
   it("removes the certificates and the marker when the bundle is emptied", async () => {
     const state: VmState = { marker: "old\n" };
     const context = await setup(state);

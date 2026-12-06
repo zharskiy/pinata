@@ -5,7 +5,6 @@ import { agentDefinitionsPlugin } from "../../../api/plugins/agent-definitions.t
 import { agentRegistryPlugin } from "../../../api/plugins/agent-registry.ts";
 import { agentSetupPlugin } from "../../../api/plugins/agent-setup.ts";
 import { agentViewPlugin } from "../../../api/plugins/agent-view.ts";
-import { SETUP_USAGE } from "../../../core/agent-setup/line.ts";
 import { createHarness, PACKAGE_ROOT } from "../../support/subagents-harness.ts";
 
 const setup = (readOnlyUserScope = false) => {
@@ -178,7 +177,7 @@ describe("/agents create", () => {
     expect(command?.complete?.("cr")?.map((item) => item.value)).toEqual(["create"]);
     expect(command?.complete?.("cr")?.[0]?.label).toBe(`create · new agent: ${usage}`);
     expect(command?.description).toBe(
-      `Agents: list, setup or create. Usage: /agents [view | <id>] | ${usage} | ${SETUP_USAGE}`,
+      `Agents: list, setup or create. Usage: /agents [view | <id>] | ${usage} | /agents setup`,
     );
   });
 

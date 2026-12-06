@@ -20,8 +20,9 @@ import { createServer } from "node:net";
 import { join } from "node:path";
 import type { Readable } from "node:stream";
 import { describe, expect, it } from "vitest";
-import { FILE_FLAGS, numericField, sourceArchive } from "../../container/archive.ts";
+import { FILE_FLAGS, sourceArchive } from "../../container/archive.ts";
 import { extractCommand } from "../../container/seed.ts";
+import { numericField } from "../../shared/index.ts";
 import { tempDir } from "../support/temp-dir.ts";
 
 const HOST_TAR = "/usr/bin/tar";

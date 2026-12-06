@@ -1,3 +1,4 @@
+import { groupedNumber } from "../../helpers/index.ts";
 import { type FormFactory, type KeyPress, PAD, type ThemeLike } from "../pi-adapter/index.ts";
 import { padded, padRows, prefixed } from "../shared/index.ts";
 import { MARKS, pointerMark } from "./glyphs.ts";
@@ -35,7 +36,7 @@ const NONE_AVAILABLE = "(none available)";
 
 export const moreRow = (theme: ThemeLike, arrow: "↑" | "↓", hidden: number, width: number) =>
   hidden > 0
-    ? `${PAD}${theme.fg("dim", theme.truncate(`${arrow} ${hidden} more`, Math.max(1, width - theme.width(PAD))))}`
+    ? `${PAD}${theme.fg("dim", theme.truncate(`${arrow} ${groupedNumber(hidden)} more`, Math.max(1, width - theme.width(PAD))))}`
     : "";
 
 const emptyRow = (theme: ThemeLike, text: string, width: number) =>

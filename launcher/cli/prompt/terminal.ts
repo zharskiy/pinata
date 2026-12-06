@@ -1,7 +1,9 @@
 import { closeSync, openSync, writeSync } from "node:fs";
 import { ReadStream, WriteStream } from "node:tty";
 import { onSignals, type SignalSource } from "../../../helpers/index.ts";
-import type { TerminalSession, Timers, Ui, UiInput, UiOutput } from "./types.ts";
+import { createPlainPrompts } from "./plain.ts";
+import { createRichPrompts } from "./rich.ts";
+import type { Prompts, TerminalSession, Timers, Ui, UiInput, UiOutput } from "./types.ts";
 
 export interface TtyStreams {
   input: UiInput;
@@ -18,11 +20,13 @@ export interface TerminalDeps {
   stdin: UiInput;
   stderr: UiOutput;
   env: NodeJS.ProcessEnv;
+  plain?: boolean;
   openTty?: () => TtyStreams | undefined;
 }
 
 export interface UiOptions {
   env: NodeJS.ProcessEnv;
+  plain?: boolean;
   close?: () => void;
   escapeCodeTimeout?: number;
   timers?: Timers;
@@ -57,8 +61,8 @@ export const isSet = (value: string | undefined) => value !== undefined && value
 
 const cursorControlOf = (env: NodeJS.ProcessEnv) => isSet(env.TERM) && env.TERM !== "dumb";
 
-const modeOf = (env: NodeJS.ProcessEnv, columns: number): Ui["mode"] =>
-  !isSet(env.PINATA_PLAIN) && cursorControlOf(env) && columns >= RICH_COLUMNS ? "rich" : "plain";
+const modeOf = (options: UiOptions, columns: number): Ui["mode"] =>
+  options.plain !== true && cursorControlOf(options.env) && columns >= RICH_COLUMNS ? "rich" : "plain";
 
 const UTF8 = /utf-?8/i;
 
@@ -171,7 +175,7 @@ export const uiOf = (streams: { input: UiInput; output: UiOutput }, options: UiO
   return {
     input,
     output,
-    mode: modeOf(options.env, columns()),
+    mode: modeOf(options, columns()),
     cursorControl: cursorControlOf(options.env),
     unicode: unicodeOf(options.env),
     colour: colourOf(options.env, output),
@@ -189,6 +193,9 @@ export const uiOf = (streams: { input: UiInput; output: UiOutput }, options: UiO
     timers: options.timers ?? realTimers,
   };
 };
+
+export const promptsFor = (ui: Ui): Prompts =>
+  ui.mode === "rich" ? createRichPrompts(ui) : createPlainPrompts(ui);
 
 export const openDevTty = (): TtyStreams => {
   const readFd = openSync("/dev/tty", "r");
@@ -223,7 +230,7 @@ const openedTty = (openTty: TerminalDeps["openTty"]) => {
 };
 
 export const findTerminal = (deps: TerminalDeps): Ui | undefined => {
-  const options = { env: deps.env };
+  const options = { env: deps.env, plain: deps.plain };
 
   if (deps.stdin.isTTY === true && deps.stderr.isTTY === true) {
     return uiOf({ input: deps.stdin, output: deps.stderr }, options);

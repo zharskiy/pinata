@@ -1,7 +1,7 @@
-import { access } from "node:fs/promises";
+import { access, lstat } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { errorMessage, isProcessAlive, readTextOrUndefined } from "../../helpers/index.ts";
+import { errorMessage, hasErrorCode, isProcessAlive, readTextOrUndefined } from "../../helpers/index.ts";
 import {
   type CommandRunner,
   LauncherError,
@@ -236,6 +236,12 @@ export const createVm = (options: ColimaVmOptions): Vm => {
       () => false,
     );
 
+  const profileMissing = () =>
+    lstat(profileYaml).then(
+      () => false,
+      (error: unknown) => hasErrorCode(error, "ENOENT"),
+    );
+
   const readProfileYaml = () => readTextOrUndefined(profileYaml);
 
   const running = async (failure: string) => {
@@ -409,6 +415,10 @@ export const createVm = (options: ColimaVmOptions): Vm => {
     const { decision } = await decide(found, desired, options.busy);
 
     if (decision.kind === "create") {
+      if (await profileMissing()) {
+        await options.beforeCreate?.();
+      }
+
       await create(desired, options.progress);
 
       return "created";

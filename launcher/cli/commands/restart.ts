@@ -1,24 +1,14 @@
-import { rm } from "node:fs/promises";
 import { errorMessage } from "../../../helpers/index.ts";
-import { removeBuildLeftovers } from "../../image/index.ts";
-import { LauncherError, stateLayout } from "../../shared/index.ts";
+import { LauncherError } from "../../shared/index.ts";
 import { type CliDeps, pathsOf } from "../core/deps.ts";
 import { type Steps, stepsOf } from "../core/steps.ts";
+import { forgetVm } from "../core/vm.ts";
 import { refuseBusy } from "../pinata/host.ts";
 import { removeSandbox } from "../pinata/uninstall.ts";
-import type { Timers } from "../prompt/types.ts";
+import type { Timers } from "../prompt/index.ts";
 import { stepsFrontEnd } from "../setup/apply.ts";
 import type { ApplyEvent, HostFacts } from "../setup/types.ts";
 import { applyAll, type Planned, planAll } from "./init.ts";
-
-const forgetVm = (stateDir: string) => async () => {
-  const layout = stateLayout(stateDir);
-  const records = [layout.render, layout.sync.directory, layout.imageRecord];
-
-  await Promise.all(records.map((path) => rm(path, { recursive: true, force: true })));
-
-  await removeBuildLeftovers(stateDir);
-};
 
 const vmGone = (reason?: string) =>
   new LauncherError(

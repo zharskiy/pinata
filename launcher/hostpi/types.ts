@@ -1,14 +1,5 @@
 import type { CredentialRule, DeriveConfig } from "../config/index.ts";
-import type {
-  CommandRunner,
-  HostMcpRoute,
-  IniSection,
-  JsonObject,
-  MavenRepository,
-  MavenServer,
-  NpmrcEntry,
-  XmlElement,
-} from "../shared/index.ts";
+import type { CommandRunner, HostMcpRoute, JsonObject } from "../shared/index.ts";
 
 export type { JsonObject } from "../shared/index.ts";
 
@@ -28,22 +19,10 @@ interface ProviderHostEntry {
 
 export type ProviderHosts = Record<string, ProviderHostEntry>;
 
-export interface ToolsInput {
-  home: string;
+export interface GitIdentityInput {
   env: Record<string, string | undefined>;
-  platform: NodeJS.Platform;
   runner: CommandRunner;
-  salt: string;
-  enabled: boolean;
   excludedRoots: string[];
-}
-
-export interface GlabHost {
-  host: string;
-  token: string;
-  user?: string;
-  apiHost?: string;
-  apiProtocol?: string;
 }
 
 export interface GitIdentity {
@@ -51,42 +30,11 @@ export interface GitIdentity {
   email?: string;
 }
 
-export interface DerivedTools {
-  glab: GlabHost[];
-  npmrc?: NpmrcEntry[];
-  pip?: IniSection[];
-  maven: { servers: MavenServer[]; mirrors: MavenRepository[]; passthrough: XmlElement[] };
-  git: GitIdentity;
-  env: Record<string, string>;
-}
-
-export const EMPTY_MAVEN: DerivedTools["maven"] = { servers: [], mirrors: [], passthrough: [] };
-
-export const emptyTools = (git: GitIdentity = {}): DerivedTools => ({
-  glab: [],
-  maven: EMPTY_MAVEN,
-  git,
-  env: {},
-});
-
-export interface ToolRegistry {
-  label: string;
-  endpoint: { host: string; port?: number };
-}
-
-export interface ToolsSection {
-  value: DerivedTools;
-  rules: CredentialRule[];
-  notices: string[];
-  registries: ToolRegistry[];
-}
-
 export interface DeriveInput {
   files: HostPiFiles;
-  tools?: ToolsSection;
+  gitIdentity?: { value: GitIdentity; notices: string[] };
   providerHosts: ProviderHosts;
   manual: CredentialRule[];
-  egress?: string[];
   hostMcp?: string[];
   salt: string;
   env: Record<string, string | undefined>;
@@ -103,7 +51,7 @@ export interface DerivedSandboxPi {
   rules: CredentialRule[];
   hosts: string[];
   files: DerivedFiles;
-  tools: DerivedTools;
+  gitIdentity: GitIdentity;
   oauthServers: McpOAuthServer[];
   notices: string[];
   hostMcp: HostMcpRoute[];

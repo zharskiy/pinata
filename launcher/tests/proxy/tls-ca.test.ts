@@ -1,9 +1,8 @@
 import { createPrivateKey, generateKeyPairSync, X509Certificate } from "node:crypto";
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { createSecureContext } from "node:tls";
 import { beforeAll, describe, expect, it } from "vitest";
-import { certificateTime, openLauncherCa } from "../../proxy/tls-ca.ts";
+import { cachedContexts, certificateTime, openLauncherCa } from "../../proxy/tls-ca.ts";
 import { createProcessRunner, LauncherError } from "../../shared/index.ts";
 import { fileTempDir, tempDir } from "../support/temp-dir.ts";
 
@@ -51,7 +50,7 @@ describe("launcher CA", () => {
   it("signs leaf certificates with the CA", async () => {
     const ca = await openLauncherCa({ stateDir: state.stateDir, runner: createProcessRunner() });
     const authority = new X509Certificate(ca.certPem);
-    const leaf = new X509Certificate((await ca.leaf("llm.example.com")).cert);
+    const leaf = new X509Certificate((await ca.ephemeralLeaf("llm.example.com")).cert);
 
     expect(ca.certPath).toBe(join(state.stateDir, "ca", "ca-cert.pem"));
 
@@ -66,19 +65,21 @@ describe("launcher CA", () => {
 
   it("reuses the stored CA and keeps leaves in memory only", async () => {
     const first = await openLauncherCa({ stateDir: state.stateDir, runner: createProcessRunner() });
-    const firstLeaf = await first.leaf("llm.example.com");
+    const firstContext = await first.context("llm.example.com");
     const second = await openLauncherCa({ stateDir: state.stateDir, runner: createProcessRunner() });
 
     expect(second.certPem).toBe(first.certPem);
-    expect(await first.leaf("llm.example.com")).toBe(firstLeaf);
-    expect((await second.leaf("llm.example.com")).cert).not.toBe(firstLeaf.cert);
+    expect(await first.context("llm.example.com")).toBe(firstContext);
+    expect(await second.context("llm.example.com")).not.toBe(firstContext);
     expect((await readdir(join(state.stateDir, "ca"))).sort()).toEqual(["ca-cert.pem", "ca-key.pem"]);
   });
 
   it("refuses a leaf for a name that is not a hostname", async () => {
     const ca = await openLauncherCa({ stateDir: state.stateDir, runner: createProcessRunner() });
 
-    await expect(ca.leaf("../escape")).rejects.toBeInstanceOf(LauncherError);
+    await expect(ca.context("../escape")).rejects.toBeInstanceOf(LauncherError);
+
+    await expect(ca.ephemeralLeaf("../escape")).rejects.toBeInstanceOf(LauncherError);
   });
 
   it("creates one consistent CA when several launchers open a new state dir at once", async () => {
@@ -89,7 +90,7 @@ describe("launcher CA", () => {
     );
     const certificate = new X509Certificate(await readFile(join(stateDir, "ca", "ca-cert.pem"), "utf8"));
     const key = createPrivateKey(await readFile(join(stateDir, "ca", "ca-key.pem"), "utf8"));
-    const leaf = new X509Certificate((await opened[0]?.leaf("first.test"))?.cert ?? "");
+    const leaf = new X509Certificate((await opened[0]?.ephemeralLeaf("first.test"))?.cert ?? "");
 
     expect(new Set(opened.map((ca) => ca.certPem)).size).toBe(1);
     expect(opened[0]?.certPem).toBe(certificate.toString());
@@ -123,13 +124,34 @@ describe("launcher CA", () => {
     expect(new X509Certificate(replaced.certPem).checkPrivateKey(key)).toBe(true);
   });
 
-  it("mints one matching key and certificate when several connections ask for the same host at once", async () => {
+  it("mints one context when several connections ask for the same host at once", async () => {
     const ca = await openLauncherCa({ stateDir: state.stateDir, runner: createProcessRunner() });
-    const leaves = await Promise.all(Array.from({ length: 4 }, () => ca.leaf("race.test")));
-    const [leaf] = leaves;
+    const contexts = await Promise.all(Array.from({ length: 4 }, () => ca.context("race.test")));
 
-    expect(new Set(leaves.map((entry) => entry.cert)).size).toBe(1);
-    expect(leaf === undefined ? undefined : createSecureContext(leaf)).toBeDefined();
+    expect(new Set(contexts).size).toBe(1);
+  });
+
+  it("forgets a failed mint so the next ask for the host mints again", async () => {
+    const ca = await openLauncherCa({ stateDir: state.stateDir, runner: createProcessRunner() });
+    const leaf = await ca.ephemeralLeaf("retry.test");
+    const attempts = { count: 0 };
+
+    const context = cachedContexts(async () => {
+      attempts.count += 1;
+
+      if (attempts.count === 1) {
+        throw new Error("mint failed");
+      }
+
+      return leaf;
+    });
+
+    await expect(context("retry.test")).rejects.toThrow("mint failed");
+
+    const retried = await context("retry.test");
+
+    expect(await context("retry.test")).toBe(retried);
+    expect(attempts.count).toBe(2);
   });
 
   it("issues an in-memory leaf without writing it under the state dir", async () => {
@@ -145,7 +167,10 @@ describe("launcher CA", () => {
   it("dates leaves an hour back and keeps their end date 397 days ahead", async () => {
     const ca = await openLauncherCa({ stateDir: state.stateDir, runner: createProcessRunner() });
     const before = Date.now();
-    const leaves = [await ca.leaf("backdated.test"), await ca.ephemeralLeaf("backdated-denial.test")];
+    const leaves = [
+      await ca.ephemeralLeaf("backdated.test"),
+      await ca.ephemeralLeaf("backdated-denial.test"),
+    ];
     const after = Date.now();
 
     leaves.forEach((leaf) => {
@@ -155,7 +180,7 @@ describe("launcher CA", () => {
 
   it("keeps the leaf extensions", async () => {
     const ca = await openLauncherCa({ stateDir: state.stateDir, runner: createProcessRunner() });
-    const leaf = await ca.leaf("extensions.test");
+    const leaf = await ca.ephemeralLeaf("extensions.test");
     const certificate = new X509Certificate(leaf.cert);
 
     expect(certificate.ca).toBe(false);
@@ -212,7 +237,7 @@ describe("launcher CA", () => {
       "Subject Key Identifier",
     ]);
 
-    const leaf = new X509Certificate((await ca.leaf("dated-ca.test")).cert);
+    const leaf = new X509Certificate((await ca.ephemeralLeaf("dated-ca.test")).cert);
     const verified = await createProcessRunner().run("openssl", ["verify", "-CAfile", ca.certPath], {
       input: leaf.toString(),
     });

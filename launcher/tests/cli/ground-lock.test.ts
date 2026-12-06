@@ -9,7 +9,7 @@ import {
   withGroundLock,
 } from "../../cli/core/ground.ts";
 import { run, runPinata } from "../../cli/index.ts";
-import { roleOf } from "../../engine/index.ts";
+import { installIdOf, LABELS, roleOf } from "../../engine/index.ts";
 import { newLaunchId, registerLaunch } from "../../launches/index.ts";
 import { processMark, stateLayout } from "../../shared/index.ts";
 import { createFakeBackend, FAKE_NETWORK, FAKE_RELAY } from "../support/fake-backend.ts";
@@ -298,6 +298,23 @@ describe("the ground lock and the install-wide services", () => {
     expect(fake.relays.size).toBe(0);
     expect(fake.networks.has(FAKE_NETWORK)).toBe(false);
     expect(harness.proxyStops()).toBe(1);
+  });
+
+  it("removes this install's idle images over an hour old with the ground, and keeps a young one", async () => {
+    const { fake, harness } = await fakeHarness();
+    const own = { [LABELS.managed]: "true", [LABELS.install]: installIdOf(harness.stateDir) };
+
+    fake.plantImage(["pinata-sandbox:old"], own);
+
+    fake.ageImages(2 * 60 * 60);
+
+    fake.plantImage(["pinata-sandbox:young"], own);
+
+    const lines = await stopIdleGround(harness.deps, fake.backend);
+    const tags = (await fake.backend.listImages()).flatMap((image) => image.tags);
+
+    expect(lines).toContain("removed image pinata-sandbox:old");
+    expect(tags).toEqual(["pinata-sandbox:young"]);
   });
 
   it("stops the proxy once in stop when listing the engine's containers fails", async () => {

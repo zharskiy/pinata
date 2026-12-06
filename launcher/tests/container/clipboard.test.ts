@@ -315,6 +315,15 @@ describe("pasteBridge", () => {
     expect(runs.map((run) => [run.text, run.notices])).toEqual(runs.map(() => ["\x16", []]));
   });
 
+  it("forwards a bare Ctrl+V for a visible image whose name holds a right-to-left mark", async () => {
+    const mounts: MountSpec[] = [{ kind: "bind", source: root.dir, target: root.dir, readOnly: true }];
+    const run = await bridged(["\x16"], { content: { file: join(root.dir, "shot‏.png") }, mounts });
+
+    expect(run.text).toBe("\x16");
+    expect(run.imports).toEqual([]);
+    expect(run.notices).toEqual([]);
+  });
+
   it("forwards Ctrl+V silently for a non-image file reference", async () => {
     const run = await bridged(["\x16"], { content: { file: join(root.dir, "notes.txt") } });
 

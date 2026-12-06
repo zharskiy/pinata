@@ -23,7 +23,7 @@ const COMPLETE_CONFIG: UserConfig = {
         secret: { env: "LLM_KEY" },
       },
     ],
-    derive: { enabled: false, hosts: ["*.corp.test"] },
+    derive: { hosts: ["*.corp.test"] },
   },
   egress: {
     allow: ["llm.corp.test"],
@@ -40,7 +40,7 @@ const COMPLETE_CONFIG: UserConfig = {
   setup: [["npm", "ci"]],
   services: [{ name: "db", command: ["db"], memoryGiB: 1 }],
   env: { allow: ["EDITOR"], set: { CI: "1", EDITOR: "vi" } },
-  resources: { cpus: 2, memoryGiB: 4, pids: 8192, openFiles: 65536, shmMiB: 1024 },
+  resources: { pids: 8192, openFiles: 65536, shmMiB: 1024 },
   vm: { cpus: 4, memoryGiB: 8, diskGiB: 80, releaseFileCache: false },
   sessions: { host: false },
   terminal: { clipboard: false },
@@ -77,8 +77,8 @@ describe("mergeConfig with a config that sets every key", () => {
 
       expect({ key, merged: getPath(config, key), source: sources[key] }).toEqual({
         key,
-        merged: key === "env.allow" ? expect.arrayContaining(expected as unknown[]) : expected,
-        source: key === "env.allow" ? "default+config" : "config",
+        merged: expected,
+        source: "config",
       });
     });
   });
@@ -94,24 +94,18 @@ describe("mergeConfig with part of the keys", () => {
   });
 
   it("lets the config set one key of an object and keeps the default of its sibling", () => {
-    const { config, sources } = merge({ credentials: { derive: { hosts: ["*.corp.test"] } } });
+    const { config, sources } = merge({ vm: { cpus: 4 } });
 
-    expect(config.credentials.derive).toEqual({ enabled: true, hosts: ["*.corp.test"] });
-    expect(sources).toMatchObject({
-      "credentials.derive.enabled": "default",
-      "credentials.derive.hosts": "config",
-    });
+    expect(config.vm).toEqual({ cpus: 4, releaseFileCache: true });
+    expect(sources).toMatchObject({ "vm.cpus": "config", "vm.releaseFileCache": "default" });
   });
 
-  it("labels env.allow as default+config because it extends the default", () => {
-    expect(merge({ env: { allow: ["EDITOR"] } }).sources["env.allow"]).toBe("default+config");
+  it("takes env.allow from the config as written", () => {
+    const { config, sources } = merge({ env: { allow: ["EDITOR", "TERM"] } });
+
+    expect(config.env.allow).toEqual(["EDITOR", "TERM"]);
+    expect(sources["env.allow"]).toBe("config");
     expect(merge({}).sources["env.allow"]).toBe("default");
-  });
-
-  it("adds the config's env.allow to the default terminal variables without repeating one", () => {
-    const { config } = merge({ env: { allow: ["EDITOR", "TERM"] } });
-
-    expect(config.env.allow).toEqual([...defaultConfig().env.allow, "EDITOR"]);
   });
 
   it("takes env.set from the config key by key, over defaults that set none", () => {
