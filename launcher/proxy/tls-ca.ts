@@ -180,7 +180,7 @@ const signRequest = async (
 type StateLayout = ReturnType<typeof stateLayout>;
 
 const generateCa = async (layout: StateLayout, runner: CommandRunner) => {
-  const work = await mkdtemp(join(layout.ca, "new-"));
+  const work = await mkdtemp(layout.caNewPrefix);
 
   try {
     await writePrivateKey(join(work, "key.pem"));
@@ -242,7 +242,7 @@ const signLeaf = async (
   host: string,
   runner: CommandRunner,
 ): Promise<LeafCertificate> => {
-  const work = await mkdtemp(join(layout.ca, "work-"));
+  const work = await mkdtemp(layout.caWorkPrefix);
   const signer = ["-cert", resolve(layout.caCert), "-keyfile", resolve(layout.caKey)];
 
   try {

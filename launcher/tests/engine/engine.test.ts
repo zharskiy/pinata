@@ -1,4 +1,6 @@
+import { getEventListeners } from "node:events";
 import { writeFile } from "node:fs/promises";
+import { createServer as createHttpServer } from "node:http";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { PassThrough, Writable } from "node:stream";
@@ -315,6 +317,161 @@ describe("engine status", () => {
       `engine socket ${socketPath} did not answer DELETE /images/pinata-sandbox%3Aold: no answer within 0.4 s`,
       `engine socket ${socketPath} did not answer DELETE /containers/abc: no answer within 0.1 s`,
     ]);
+  });
+
+  it("stops waiting for the calls in flight once cut off, bounds later calls by the call timeout, and fails at once after one of those times out", async () => {
+    const socketPath = await hungSocket();
+    const backend = createBackend({
+      home: "/nonexistent",
+      stateDir: "/nonexistent",
+      socketPath,
+      runner: createFakeRunner(() => undefined).runner,
+      timeouts: { callMs: 100, pingMs: 50, removalMs: 600_000 },
+    });
+    const cutoff = new AbortController();
+
+    backend.cutOffBy(cutoff.signal);
+
+    const removal = backend.removeVolume("pinata-cache-big").catch((error: unknown) => error);
+
+    cutoff.abort();
+
+    const failures = [
+      await removal,
+      await backend.removeVolume("pinata-cache-big").catch((error: unknown) => error),
+      await backend.removeContainer("abc").catch((error: unknown) => error),
+    ] as LauncherError[];
+
+    expect(failures.map((failure) => failure.message)).toEqual([
+      "engine: stopped waiting for DELETE /volumes/pinata-cache-big",
+      `engine socket ${socketPath} did not answer DELETE /volumes/pinata-cache-big: no answer within 0.1 s`,
+      "engine: stopped waiting for DELETE /containers/abc",
+    ]);
+  });
+});
+
+describe("engine cut-off", () => {
+  const cleanups: (() => Promise<void>)[] = [];
+
+  afterEach(async () => {
+    await Promise.all(cleanups.splice(0).map((cleanup) => cleanup()));
+  });
+
+  const stallingEngine = async () => {
+    const socketPath = join(tempDir("engine"), "stalling.sock");
+    const server = createHttpServer((request, response) => {
+      const url = request.url ?? "";
+
+      if (url.includes("/images/") && url.includes("/json")) {
+        response.writeHead(404).end("{}");
+
+        return;
+      }
+
+      if (url.includes("/images/create")) {
+        response.writeHead(200, { "Content-Type": "application/json" });
+
+        response.write('{"status":"Pulling"}\n');
+
+        return;
+      }
+
+      if (url.includes("/containers/c1/exec")) {
+        response.writeHead(201, { "Content-Type": "application/json" }).end('{"Id":"e1"}');
+      }
+    });
+
+    await new Promise<void>((resolve) => {
+      server.listen(socketPath, resolve);
+    });
+
+    cleanups.push(async () => {
+      server.closeAllConnections();
+
+      server.close();
+    });
+
+    const backend = createBackend({
+      home: "/nonexistent",
+      stateDir: "/nonexistent",
+      socketPath,
+      runner: createFakeRunner(() => undefined).runner,
+      timeouts: { callMs: 100, pingMs: 50, removalMs: 600_000 },
+    });
+    const cutoff = new AbortController();
+
+    backend.cutOffBy(cutoff.signal);
+
+    return { backend, cutoff };
+  };
+
+  const execIo = () => ({ stdout: new PassThrough(), stderr: new PassThrough(), tty: false });
+
+  const exec = { containerId: "c1", command: ["true"], env: {}, workdir: "/" };
+
+  const messageOf = (error: unknown) => (error as Error).message;
+
+  it("stops reading a pull stream once cut off", async () => {
+    const { backend, cutoff } = await stallingEngine();
+    const pulling = backend.pullImage(IMAGE).catch(messageOf);
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    cutoff.abort();
+
+    expect(await pulling).toContain("stopped waiting for POST /images/create");
+  });
+
+  it("stops an exec whose start the engine has not answered once cut off", async () => {
+    const { backend, cutoff } = await stallingEngine();
+    const running = backend.exec(exec, execIo()).catch(messageOf);
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    cutoff.abort();
+
+    expect(await running).toBe("engine: stopped waiting for POST /exec/e1/start");
+  });
+
+  it("bounds an exec started after the cut-off by the call timeout, then fails the next at once", async () => {
+    const { backend, cutoff } = await stallingEngine();
+
+    cutoff.abort();
+
+    const begun = Date.now();
+
+    expect(await backend.exec(exec, execIo()).catch(messageOf)).toContain(
+      "did not answer POST /exec/e1/start: no answer within 0.1 s",
+    );
+    expect(await backend.exec(exec, execIo()).catch(messageOf)).toBe(
+      "engine: stopped waiting for POST /containers/c1/exec",
+    );
+    expect(Date.now() - begun).toBeLessThan(2000);
+  });
+
+  it("listens once on the cut-off signal however many calls are in flight", async () => {
+    const { backend, cutoff } = await stallingEngine();
+    const warnings: Error[] = [];
+    const warned = (warning: Error) => warnings.push(warning);
+
+    process.on("warning", warned);
+
+    const runs = Array.from({ length: 15 }, () => backend.exec(exec, execIo()).catch(messageOf));
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(getEventListeners(cutoff.signal, "abort")).toHaveLength(1);
+
+    cutoff.abort();
+
+    const messages = await Promise.all(runs);
+
+    await new Promise((resolve) => setImmediate(resolve));
+
+    process.off("warning", warned);
+
+    expect(new Set(messages)).toEqual(new Set(["engine: stopped waiting for POST /exec/e1/start"]));
+    expect(warnings).toEqual([]);
   });
 });
 

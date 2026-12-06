@@ -133,6 +133,8 @@ export const stateLayout = (stateDir: string) => ({
   caKey: join(stateDir, "ca", "ca-key.pem"),
   caCert: join(stateDir, "ca", "ca-cert.pem"),
   caLock: join(stateDir, "ca", "ca.lock"),
+  caNewPrefix: join(stateDir, "ca", "new-"),
+  caWorkPrefix: join(stateDir, "ca", "work-"),
   extraPem: join(stateDir, "ca", "extra.pem"),
   imageRecord: join(stateDir, "image.json"),
   gcRecord: join(stateDir, "gc.json"),

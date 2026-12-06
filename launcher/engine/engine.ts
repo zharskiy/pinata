@@ -243,5 +243,6 @@ export const createEngine = (options: EngineOptions): Engine => {
     prepareNetwork: networks.prepareNetwork,
     removeNetwork: networks.removeNetwork,
     status,
+    cutOffBy: client.cutOffBy,
   };
 };

@@ -1,6 +1,7 @@
 export { parentProxyEnv } from "./child-env.ts";
 export { type DenialRecord, readHealth } from "./client.ts";
 export type { ProxyInput, ProxyRecord } from "./files.ts";
+export type { JanitorCommand } from "./janitor.ts";
 export { bypassesParent, parentRouteFor } from "./parent.ts";
 export { preambleText } from "./preamble.ts";
 export { envSecretsFor, parentProxyAuth } from "./secrets/index.ts";

@@ -35,6 +35,7 @@ import {
   type ProxyRecord,
   parseEgressSettings,
 } from "./files.ts";
+import type { JanitorCommand } from "./janitor.ts";
 import { openLauncherCa } from "./tls-ca.ts";
 
 type SpawnProcess = (command: string, args: string[], options: SpawnOptions) => ChildProcess;
@@ -44,6 +45,8 @@ export interface EnsureProxyOptions {
   input: ProxyInput;
   env: NodeJS.ProcessEnv;
   othersLive: () => Promise<boolean>;
+  janitor?: JanitorCommand;
+  idleMs?: number;
   runner?: CommandRunner;
   spawn?: SpawnProcess;
   timeoutMs?: number;
@@ -193,7 +196,7 @@ const spawnDaemon = (options: EnsureProxyOptions, inputHash: string) => {
 
   child.stdin?.on("error", () => undefined);
 
-  child.stdin?.end(JSON.stringify({ input, inputHash }));
+  child.stdin?.end(JSON.stringify({ input, inputHash, janitor: options.janitor, idleMs: options.idleMs }));
 
   child.unref();
 

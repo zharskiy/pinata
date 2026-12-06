@@ -74,6 +74,8 @@ PINATA_ROOT="$HOME/Projects" pinata install
 | `pinata restart` | delete the sandbox VM with everything in it and create it again, once no pi session runs; the next pi rebuilds the image and reinstalls your extensions |
 | `pinata doctor [--verbose]` | prepare the sandbox like pi and report what needs attention by area, with the fix for each problem; --verbose lists every check with its detail |
 
+The VM keeps running after your last session ends, so the next `pi` starts fast; `pinata stop` frees its memory.
+
 `pinata restart` also deletes your services' data, the sessions kept inside with `sessions.host` off, and the sandbox data of every other pinata install that shares the VM.
 
 ## What is different inside the sandbox

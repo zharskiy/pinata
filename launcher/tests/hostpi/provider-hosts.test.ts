@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readdir, readFile, utimes } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { type HostPi, readProviderHosts } from "../../hostpi/index.ts";
@@ -41,6 +41,23 @@ describe("readProviderHosts", () => {
     expect(second.hosts).toEqual(first.hosts);
     expect(cached).toEqual(first.hosts);
     expect(fake.calls).toHaveLength(1);
+  });
+
+  it("drops the table of another pi version over four weeks old when it caches a new one, and keeps a recent one", async () => {
+    const stateDir = tempDir("provider-hosts");
+    const fake = await sampleRunner();
+    const layout = stateLayout(stateDir);
+    const old = new Date(Date.now() - 5 * 7 * 24 * 60 * 60 * 1000);
+
+    await writeText(layout.providerHosts("1.3.0"), "{}");
+
+    await writeText(layout.providerHosts("1.4.0"), "{}");
+
+    await utimes(layout.providerHosts("1.3.0"), old, old);
+
+    await readProviderHosts({ stateDir, runner: fake.runner, pi: PI });
+
+    expect((await readdir(layout.providerHostsDir)).sort()).toEqual(["1.4.0.json", "1.5.0.json"]);
   });
 
   it("returns an empty table with a notice when the script fails or prints something else", async () => {

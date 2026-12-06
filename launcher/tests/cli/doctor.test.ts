@@ -726,6 +726,28 @@ describe("pinata doctor", () => {
     expect(code).toBe(0);
   });
 
+  it("fails the container check on a refused mount table, starts nothing, and finishes the report", async () => {
+    const { code, stdout, fake } = await doctorWith({
+      prepare: async (harness) => {
+        await harness.writeJson(harness.userConfigFile, {
+          mounts: { volumes: [join(harness.repoRoot, "node_modules")] },
+        });
+      },
+    });
+
+    expect(check(stdout, "container")).toMatchObject({
+      status: "fail",
+      detail: expect.stringContaining("inside one another, refusing"),
+    });
+    expect(check(stdout, "sandbox checks")).toMatchObject({
+      detail: "not run, because starting the container failed",
+    });
+    expect(check(stdout, "tls inspection")).toMatchObject({ status: "ok" });
+    expect(stdout).toContain("1 check failed (container).");
+    expect(fake.created).toEqual([]);
+    expect(code).toBe(1);
+  });
+
   it("removes only its own container when another launch of the repository is live", async () => {
     const port = await healthServer(200);
     const { fake, harness } = await fakeHarness({

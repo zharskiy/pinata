@@ -6,13 +6,15 @@ import { type Backend, reachableOrUndefined } from "./backend.ts";
 import type { LaunchContext } from "./context.ts";
 import { type CliDeps, warnFailure, writeLine, writeNotices } from "./deps.ts";
 import { sweepRepoSessions } from "./host-sessions.ts";
+import { clearMarkers } from "./markers.ts";
 import { whenLastOfRepo, withPrepareLock } from "./prepare.ts";
-import { clearMarkers, removeRepoSandbox, sweepOrphans } from "./sweep.ts";
+import { removeRepoSandbox, sweepOrphans } from "./sweep.ts";
 
 export const beginLaunch = async (
   deps: CliDeps,
   context: LaunchContext,
   progress: (line: string) => void,
+  signal?: AbortSignal,
 ): Promise<Launch> => {
   const launch = {
     launchId: newLaunchId(),
@@ -20,7 +22,7 @@ export const beginLaunch = async (
     repoHash: context.repoHash,
     startedAt: deps.now(),
   };
-  const lock = { stateDir: context.stateDir, repoHash: context.repoHash, progress };
+  const lock = { stateDir: context.stateDir, repoHash: context.repoHash, progress, signal };
 
   await withPrepareLock(lock, async () => {
     await writeRepoRecord(

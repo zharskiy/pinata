@@ -1,7 +1,8 @@
-import { readdir, utimes, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  dropDeadLaunch,
   endLaunch,
   launchState,
   liveLaunches,
@@ -91,22 +92,74 @@ describe("launches", () => {
     expect(found.dead.map((launch) => launch.repoHash)).toEqual([OTHER]);
   });
 
-  it("deletes the entry of a dead launcher when another launch registers or ends", async () => {
+  it("keeps the entry of a dead launcher through other launches until it is dropped, and drops no live one", async () => {
     const directory = stateLayout(state.stateDir).launches;
     const live = entry();
+    const dead = entry(DEAD_PID);
     const files = async () => (await readdir(directory)).filter((name) => name.endsWith(".json")).sort();
-
-    await register(entry(DEAD_PID));
-
-    expect(await files()).toEqual([]);
 
     await register(live);
 
-    await writeFile(join(directory, `${"a".repeat(16)}.json`), JSON.stringify(entry(DEAD_PID)));
+    await writeFile(join(directory, `${"a".repeat(16)}.json`), JSON.stringify(dead));
 
     await endLaunch(state.stateDir, newLaunchId());
 
+    expect(await files()).toEqual([`${"a".repeat(16)}.json`, `${live.launchId}.json`].sort());
+
+    await dropDeadLaunch(state.stateDir, live.launchId);
+
+    await dropDeadLaunch(state.stateDir, dead.launchId);
+
     expect(await files()).toEqual([`${live.launchId}.json`]);
+  });
+
+  it("keeps an entry it cannot read, and survives a folder named like an entry", async () => {
+    const directory = stateLayout(state.stateDir).launches;
+    const old = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    const unreadable = join(directory, `${"d".repeat(16)}.json`);
+    const folder = join(directory, `${"e".repeat(16)}.json`);
+
+    await register(entry());
+
+    await writeFile(unreadable, "{ half");
+
+    await chmod(unreadable, 0);
+
+    await mkdir(folder);
+
+    await utimes(unreadable, old, old);
+
+    await utimes(folder, old, old);
+
+    await register(entry());
+
+    const names = await readdir(directory);
+
+    expect(names).toContain(`${"d".repeat(16)}.json`);
+    expect(names).toContain(`${"e".repeat(16)}.json`);
+    expect(await liveIds()).toHaveLength(2);
+  });
+
+  it("deletes an entry that does not parse once it is over an hour old, and keeps a fresh one", async () => {
+    const directory = stateLayout(state.stateDir).launches;
+    const broken = join(directory, `${"b".repeat(16)}.json`);
+    const fresh = join(directory, `${"c".repeat(16)}.json`);
+    const old = new Date(Date.now() - 2 * 60 * 60 * 1000);
+
+    await register(entry());
+
+    await writeFile(broken, "{ half");
+
+    await writeFile(fresh, "{ half");
+
+    await utimes(broken, old, old);
+
+    await endLaunch(state.stateDir, newLaunchId());
+
+    const names = await readdir(directory);
+
+    expect(names).not.toContain(`${"b".repeat(16)}.json`);
+    expect(names).toContain(`${"c".repeat(16)}.json`);
   });
 
   it("keeps counting a live launch whose entry was last touched hours ago, as after the Mac slept", async () => {

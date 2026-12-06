@@ -10,7 +10,7 @@ import type { Backend } from "../core/backend.ts";
 import { vmSessions } from "../core/busy.ts";
 import { type CliDeps, pathsOf, writeNotices } from "../core/deps.ts";
 import { type Steps, stepsOf } from "../core/steps.ts";
-import { assertVmFitsHost, prepareVmDirs, vmSharesFor } from "../core/vm.ts";
+import { assertVmFitsHost, forgetVm, prepareVmDirs, vmSharesFor } from "../core/vm.ts";
 import { createPlainPrompts } from "../prompt/plain.ts";
 import { createRichPrompts } from "../prompt/rich.ts";
 import { findTerminal, isSet, realTimers, withTerminal } from "../prompt/terminal.ts";
@@ -122,7 +122,11 @@ const effectsFor = (deps: CliDeps, context: SetupContext): ApplyEffects => ({
 
     return context.backend.vm.apply(
       { size: action.size, shares: action.shares },
-      { busy: () => vmSessions(context.backend, context.stateDir), progress },
+      {
+        busy: () => vmSessions(context.backend, context.stateDir),
+        progress,
+        beforeCreate: forgetVm(context.stateDir),
+      },
     );
   },
 });

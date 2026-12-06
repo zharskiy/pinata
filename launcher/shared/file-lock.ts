@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { link, mkdir, open, rename, rm, rmdir, stat, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { link, mkdir, open, readdir, readFile, rename, rm, rmdir, stat, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
   errorMessage,
@@ -49,6 +49,44 @@ const settingsOf = (options: FileLockOptions): LockSettings => ({
 
 const sibling = (path: string, kind: string) =>
   `${path}.${kind}.${process.pid}.${randomBytes(4).toString("hex")}`;
+
+const SIBLING_NAME = /\.(?:draft|stale)\.(?<pid>\d+)\.[0-9a-f]{8}$/;
+
+export const lockSiblingOwnerOf = (name: string) => {
+  const pid = SIBLING_NAME.exec(name)?.groups?.pid;
+
+  return pid === undefined ? undefined : Number(pid);
+};
+
+const ownerRuns = async (directory: string, name: string) => {
+  const text = await readFile(join(directory, name), "utf8").catch((error: unknown) =>
+    hasErrorCode(error, "ENOENT") || hasErrorCode(error, "EISDIR") ? "" : undefined,
+  );
+
+  if (text === undefined) {
+    return true;
+  }
+
+  const owner = Number.parseInt(text.split(" ")[0] ?? "", 10);
+
+  return [owner, lockSiblingOwnerOf(name)].some(
+    (pid) => pid !== undefined && Number.isInteger(pid) && pid > 0 && isProcessAlive(pid),
+  );
+};
+
+export const anyLockOwnerRuns = async (directory: string) => {
+  const names = await readdir(directory).catch((error: unknown) =>
+    hasErrorCode(error, "ENOENT") ? [] : undefined,
+  );
+
+  if (names === undefined) {
+    return true;
+  }
+
+  const found = await Promise.all(names.map((name) => ownerRuns(directory, name)));
+
+  return found.some(Boolean);
+};
 
 const snapshotOf = async (path: string): Promise<LockSnapshot | undefined> => {
   const info = await stat(path).catch(() => undefined);
@@ -284,13 +322,13 @@ export const withFileLockUnless = async <T>(
   action: () => Promise<T>,
   unless: Unless,
 ): Promise<LockOutcome<T>> => {
-  if (unless.signal?.aborted === true || (await unless.skip())) {
+  if (await unless.skip()) {
     return { busy: true };
   }
 
   const outcome = await withFileLockIfFree(path, action);
 
-  if (!outcome.busy) {
+  if (!outcome.busy || unless.signal?.aborted === true) {
     return outcome;
   }
 

@@ -1,4 +1,4 @@
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { chmod, lstat, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -7,8 +7,25 @@ import { afterAll, afterEach } from "vitest";
 const removedAfterTest: string[] = [];
 const removedAfterFile: string[] = [];
 
-const removeAll = (dirs: string[]) =>
-  Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
+const REMOVE_OPTIONS = { recursive: true, force: true, maxRetries: 3, retryDelay: 50 };
+
+const removeAll = (dirs: string[]) => Promise.all(dirs.splice(0).map((dir) => rm(dir, REMOVE_OPTIONS)));
+
+const removeAllSync = () => {
+  [...removedAfterTest, ...removedAfterFile].forEach((dir) => {
+    rmSync(dir, REMOVE_OPTIONS);
+  });
+};
+
+process.once("exit", removeAllSync);
+
+(["SIGINT", "SIGTERM"] as const).forEach((signal) => {
+  process.once(signal, () => {
+    removeAllSync();
+
+    process.kill(process.pid, signal);
+  });
+});
 
 afterEach(() => removeAll(removedAfterTest));
 

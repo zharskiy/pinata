@@ -3,6 +3,7 @@
   "entry": [
     "launcher/cli/main.ts",
     "launcher/proxy/daemon.ts",
+    "launcher/cli/janitor.ts",
     "extensions/*/index.ts",
     "test/evals/**/*.eval.ts",
     "test/framework/live/fixture-mcp-server.ts"

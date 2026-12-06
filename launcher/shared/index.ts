@@ -4,6 +4,8 @@ export { createProcessRunner, withResolvedCommand } from "./command-runner.ts";
 export { LauncherError } from "./errors.ts";
 export type { LockOutcome } from "./file-lock.ts";
 export {
+  anyLockOwnerRuns,
+  lockSiblingOwnerOf,
   withFileLock,
   withFileLockIfFree,
   withFileLockUnless,

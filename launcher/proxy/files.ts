@@ -7,6 +7,7 @@ import {
   hostMcpName,
   isHostMcpPath,
 } from "../shared/index.ts";
+import type { JanitorCommand } from "./janitor.ts";
 
 export const DAEMON_FAILURE_TAG = "pinata-proxy failed:";
 
@@ -96,4 +97,6 @@ export const parseEgressSettings = (
 export interface DaemonInput {
   input: ProxyInput;
   inputHash: string;
+  janitor?: JanitorCommand;
+  idleMs?: number;
 }

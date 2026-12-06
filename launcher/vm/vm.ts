@@ -1,7 +1,7 @@
-import { access } from "node:fs/promises";
+import { access, lstat } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { errorMessage, isProcessAlive, readTextOrUndefined } from "../../helpers/index.ts";
+import { errorMessage, hasErrorCode, isProcessAlive, readTextOrUndefined } from "../../helpers/index.ts";
 import {
   type CommandRunner,
   LauncherError,
@@ -165,8 +165,16 @@ const changeText = (restart: Restart) => {
 export const createVm = (options: ColimaVmOptions): Vm => {
   const { home, runner, detect, pause = sleep } = options;
   const profile = ENGINE_PROFILE;
+  const shield: { until?: AbortSignal } = {};
+
+  const shielded = () => {
+    const until = shield.until;
+
+    return until === undefined || until.aborted ? {} : { detached: true, stopWith: until };
+  };
+
   const colimaRun = (args: string[], extra: { input?: string; timeoutMs?: number } = {}) =>
-    runner.run("colima", args, { env: { COLIMA_HOME: join(home, ".colima") }, ...extra });
+    runner.run("colima", args, { env: { COLIMA_HOME: join(home, ".colima") }, ...shielded(), ...extra });
 
   const run = async (failure: string, args: string[], hint: string) => {
     const result = await colimaRun(args).catch((error: unknown) => {
@@ -234,6 +242,12 @@ export const createVm = (options: ColimaVmOptions): Vm => {
     access(profileYaml).then(
       () => true,
       () => false,
+    );
+
+  const profileMissing = () =>
+    lstat(profileYaml).then(
+      () => false,
+      (error: unknown) => hasErrorCode(error, "ENOENT"),
     );
 
   const readProfileYaml = () => readTextOrUndefined(profileYaml);
@@ -409,6 +423,10 @@ export const createVm = (options: ColimaVmOptions): Vm => {
     const { decision } = await decide(found, desired, options.busy);
 
     if (decision.kind === "create") {
+      if (await profileMissing()) {
+        await options.beforeCreate?.();
+      }
+
       await create(desired, options.progress);
 
       return "created";
@@ -491,5 +509,8 @@ export const createVm = (options: ColimaVmOptions): Vm => {
     ensureTrust: trust.ensureTrust,
     size,
     stop,
+    shieldUntil: (signal) => {
+      shield.until = signal;
+    },
   };
 };

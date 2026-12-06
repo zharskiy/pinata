@@ -1,4 +1,6 @@
 export {
+  anyLaunchMayRun,
+  dropDeadLaunch,
   endLaunch,
   launchState,
   liveLaunches,

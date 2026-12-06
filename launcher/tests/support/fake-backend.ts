@@ -471,12 +471,17 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
   };
 
   const vm: Vm = {
+    shieldUntil: () => undefined,
     ensureRunning: async () => undefined,
     coverage: async () => undefined,
     reconcile: async () => undefined,
     ensureTrust: async () => undefined,
     inspect: async () => ({ state: "absent" }),
-    apply: async () => "created",
+    apply: async (_desired, options) => {
+      await options.beforeCreate?.();
+
+      return "created";
+    },
     size: async () => undefined,
     stop: async () => "stopped",
     ...options.vm,
@@ -502,6 +507,8 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
 
     return name;
   };
+
+  const cutoffs: AbortSignal[] = [];
 
   const backendFor = (install: string): Backend => ({
     vm,
@@ -676,6 +683,9 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
       return true;
     },
     status: async () => ({ socket: "/fake/docker.sock" }),
+    cutOffBy: (signal) => {
+      cutoffs.push(signal);
+    },
   });
 
   const backend = backendFor(FAKE_INSTALL);
@@ -740,5 +750,6 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
     created,
     relays,
     addContainer,
+    cutoffs,
   };
 };
