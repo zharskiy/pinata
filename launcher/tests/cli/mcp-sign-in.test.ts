@@ -34,7 +34,9 @@ const harnessWith = async (
 
       containersAtLogin.push(fake.containers.size);
 
-      options.loginSignals?.forEach((name) => signals.emit(name));
+      options.loginSignals?.forEach((name) => {
+        signals.emit(name);
+      });
 
       return { code: options.loginExit ?? 0 };
     },
