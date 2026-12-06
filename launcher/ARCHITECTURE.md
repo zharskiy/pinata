@@ -135,7 +135,7 @@ The Dockerfile is ordered for the engine's layer cache, from what changes least 
 - `ARG PI_VERSION` is declared right before the pi install, so a pi update re-runs the build from there.
 - Pinata's CA comes after the pi install, because a new install draws a new CA and pi need not be downloaded again for it.
 - `trust-jdk.sh` is copied before the user's `image.dockerfile` lines, so they can call it.
-- A parent proxy with credentials is never passed to the build, since build arguments would bake them into the image; a build re-pulls its base images, falling back to the local ones, so it succeeds while the steps it reaches are cached, since those need no network. A loopback parent proxy host is rewritten to `host.lima.internal`.
+- A parent proxy with credentials is never passed to the build, since build arguments would bake them into the image; a build re-pulls its base images and falls back to the local ones, so it still succeeds while the steps it reaches are cached. A loopback parent proxy host is rewritten to `host.lima.internal`.
 - `image.json` is written only after a build or reuse succeeds, so a failed build keeps the last image current.
 
 ### Agent files sync
