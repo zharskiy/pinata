@@ -12,7 +12,7 @@ import { PREPARE_WAITING, withPrepareLock } from "../../cli/core/prepare.ts";
 import { type Backend, run, runPinata } from "../../cli/index.ts";
 import type { MountSpec } from "../../engine/index.ts";
 import { liveLaunches } from "../../launches/index.ts";
-import { LauncherError } from "../../shared/index.ts";
+import { LauncherError, stateLayout, withFileLockIfFree } from "../../shared/index.ts";
 import type { VmPath, VmTarget } from "../../vm/index.ts";
 import { hostSessionsDir } from "../../workspace/index.ts";
 import { exists, tempDir } from "../support/temp-dir.ts";
@@ -76,6 +76,10 @@ describe("signals from the launch registration to the end of the session", () =>
     expect(fake.builds).toEqual([]);
     expect(fake.containers.size).toBe(0);
     expect(await liveLaunches(harness.stateDir)).toEqual([]);
+    expect(await exists(stateLayout(harness.stateDir).imageRecord)).toBe(false);
+    expect(
+      (await withFileLockIfFree(stateLayout(harness.stateDir).buildLock, async () => undefined)).busy,
+    ).toBe(false);
   });
 
   it("finishes any other step on a first signal and stops before the next", async () => {
@@ -129,6 +133,56 @@ describe("signals from the launch registration to the end of the session", () =>
     expect(occurrences(harness.stderr(), STOPPING_NOW)).toBe(1);
     expect(PREPARATION_SIGNALS.map((name) => signals.listenerCount(name))).toEqual([0, 0, 0]);
     expect(await liveLaunches(harness.stateDir)).toEqual([]);
+  });
+
+  it("exits with the signal's code 15 s after a second signal when the cleanup hangs", async () => {
+    const signals = new EventEmitter();
+    const fake = createFakeBackend();
+    let signalled: () => void = () => undefined;
+    let stoppedNow = false;
+    const stopped = new Promise<void>((resolve) => {
+      signalled = resolve;
+    });
+    const backend: Backend = {
+      ...fake.backend,
+      createContainer: () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+        signals.emit("SIGINT");
+
+        signals.emit("SIGINT");
+
+        stoppedNow = true;
+
+        signalled();
+
+        return never();
+      },
+      removeContainer: never,
+      stopContainer: never,
+      findContainers: async (labels) => (stoppedNow ? never() : fake.backend.findContainers(labels)),
+      listOtherInstallSessions: async () => (stoppedNow ? never() : fake.backend.listOtherInstallSessions()),
+    };
+    const harness = await createHarness({ backend: () => backend });
+
+    harness.deps.signals = signals;
+
+    void run([], harness.deps);
+
+    await stopped;
+
+    try {
+      vi.advanceTimersByTime(14_999);
+
+      expect(harness.exits).toEqual([]);
+
+      vi.advanceTimersByTime(1);
+
+      expect(harness.exits).toEqual([130]);
+      expect(occurrences(harness.stderr(), STOPPING_NOW)).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("leaves signals to the default handler while pi runs", async () => {
