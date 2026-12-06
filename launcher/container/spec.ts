@@ -30,7 +30,7 @@ export const HANDOVER_CAPABILITIES = ["CHOWN"];
 export interface LauncherContainerSpec extends ContainerSpec {
   workdir: string;
   ownedPaths: string[];
-  volumeIdentities: Record<string, string>;
+  volumeIdentities?: Record<string, string>;
 }
 
 interface SpecProxy {

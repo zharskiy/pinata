@@ -144,7 +144,6 @@ hooks.describe("colima volume ownership", () => {
     capabilities: ["CHOWN"],
     autoRemove: true,
     ownedPaths: ["/home/pi/.cache", OWNERSHIP_TARGET],
-    volumeIdentities: {},
   });
 
   hooks.it(
@@ -203,7 +202,6 @@ hooks.describe("colima read-only binds on the share", () => {
     capabilities: ["CHOWN"],
     autoRemove: true,
     ownedPaths: [],
-    volumeIdentities: {},
   });
 
   const probe = (script: string) =>
@@ -312,7 +310,6 @@ hooks.describe("colima sandbox image missing-command hint", () => {
     capabilities: ["CHOWN"],
     autoRemove: true,
     ownedPaths: [],
-    volumeIdentities: {},
   });
 
   hooks.it(

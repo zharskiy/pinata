@@ -186,7 +186,7 @@ export const startLaunchContainer = async (input: LaunchContainerInput): Promise
   await Promise.all(
     mounts
       .filter((mount) => mount.kind === "volume")
-      .map((mount) => backend.ensureVolume(mount.source, spec.volumeIdentities[mount.source])),
+      .map((mount) => backend.ensureVolume(mount.source, spec.volumeIdentities?.[mount.source])),
   );
 
   const { id } = await backend.createContainer(runtimeSpec(spec));

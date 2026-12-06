@@ -27,15 +27,11 @@ const totalText = (volumes: VolumeUsage[]) => {
   return sizes.length === volumes.length ? ` (${total})` : ` (at least ${total})`;
 };
 
-const volumeLine = (volume: VolumeUsage) => {
-  if (volume.identity === undefined) {
-    return `volume ${volume.name}${totalText([volume])} is ${UNUSED}`;
-  }
+const identityText = (volume: VolumeUsage) =>
+  volume.identity === undefined ? "" : ` for "${volume.identity}"`;
 
-  const size = volume.sizeBytes === undefined ? "" : `, ${sizeText(volume.sizeBytes)}`;
-
-  return `volume ${volume.name} (created for "${volume.identity}"${size}) is ${UNUSED}`;
-};
+const volumeLine = (volume: VolumeUsage) =>
+  `volume ${volume.name}${identityText(volume)}${totalText([volume])} is ${UNUSED}`;
 
 const summaryLine = (volumes: VolumeUsage[]) =>
   `${counted(volumes.length, "volume")} of this install${totalText(volumes)} are ${UNUSED} (${VERBOSE_FLAG} lists them)`;
@@ -52,7 +48,7 @@ const namedVolumes = (context: LaunchContext) => {
 
   return new Set([
     ...volumePlan(config, context.stateDir).map((volume) => volume.name),
-    ...serviceVolumeNames(context.stateDir, config.services).keys(),
+    ...serviceVolumeNames(context.stateDir, config.services),
   ]);
 };
 
