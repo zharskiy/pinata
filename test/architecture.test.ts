@@ -1,6 +1,18 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, posix, relative, resolve, sep } from "node:path";
+import { cruise, type ICruiseResult } from "dependency-cruiser";
 import { describe, expect, it } from "vitest";
+import {
+  CLI_GRAPH,
+  CLI_NODES,
+  CLI_PROMPT_BLOCKS,
+  CLI_SURFACE,
+  CRUISE_OPTIONS,
+  CRUISED,
+  LAUNCHER_ENTRY_FOLDERS,
+  LAUNCHER_GRAPH,
+  LAUNCHER_ROWS,
+} from "./import-rules.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const TEST = join(ROOT, "test");
@@ -13,65 +25,12 @@ const LAUNCHER = join(ROOT, "launcher");
 const COMMON = join(ROOT, "common");
 const HELPERS = join(ROOT, "helpers");
 const HELPERS_INDEX = join(HELPERS, "index.ts");
-const LAUNCHER_ENTRY_FOLDERS = ["bin"];
 const LAUNCHER_BUILD = "dist";
-const LAUNCHER_ENTRY_TARGETS = [
-  join(LAUNCHER, "cli", "main.ts"),
-  join(LAUNCHER, LAUNCHER_BUILD, "launcher", "cli", "main.js"),
-];
-const LAUNCHER_TEST_PACKAGES = ["vitest"];
 const PI_PACKAGE_REFERENCE =
   /(?:from\s*|import\s*\(\s*|import\s+|require\s*\(\s*|\.resolve\s*\(\s*)["'`](?:@earendil-works\/|typebox["'`/])/;
 const LAUNCHER_PI_ASSET = /^hostpi\/[^/]+\.mjs$/;
 const LAUNCHER_TESTS = "tests";
-const LAUNCHER_TEST_SUPPORT = "support";
-const LAUNCHER_GRAPH: Record<string, string[]> = {
-  shared: [],
-  config: ["shared"],
-  workspace: ["shared", "vm"],
-  vm: ["shared"],
-  engine: ["shared"],
-  proxy: ["config", "grants", "launches", "shared"],
-  container: ["config", "engine", "shared", "workspace"],
-  image: ["config", "engine", "shared"],
-  hostpi: ["config", "shared"],
-  grants: ["shared"],
-  launches: ["shared"],
-  provision: ["config", "engine", "hostpi", "shared"],
-  cli: [
-    "config",
-    "container",
-    "engine",
-    "grants",
-    "hostpi",
-    "image",
-    "launches",
-    "provision",
-    "proxy",
-    "shared",
-    "vm",
-    "workspace",
-  ],
-  bin: ["cli"],
-};
-const LAUNCHER_ROWS = [
-  ["bin"],
-  ["cli"],
-  ["image", "container", "provision", "proxy"],
-  ["workspace", "hostpi"],
-  ["config", "grants", "launches", "vm", "engine"],
-  ["shared"],
-];
 const CLI = join(LAUNCHER, "cli");
-const CLI_NODES = ["prompt", "core"];
-const CLI_SURFACE = "surface";
-const CLI_GRAPH: Record<string, string[]> = {
-  prompt: [],
-  core: ["prompt"],
-  [CLI_SURFACE]: ["core", "prompt"],
-};
-const CLI_PROMPT = join(CLI, "prompt");
-const CLI_PROMPT_BLOCKS = ["shared"];
 const CODE_ROOTS = [...LAYERS, EXTENSIONS, TEST, LAUNCHER, COMMON, HELPERS];
 const EXTENSION_ENTRIES = [
   "index.ts",
@@ -133,6 +92,16 @@ const allFiles = () => CODE_ROOTS.flatMap(sourceFiles);
 
 const isInside = (dir: string) => (path: string) => path.startsWith(`${dir}${sep}`);
 
+const { output } = (await cruise(CRUISED, CRUISE_OPTIONS)) as { output: ICruiseResult };
+
+const RULE_COMMENTS = new Map(
+  (CRUISE_OPTIONS.ruleSet?.forbidden ?? []).map((rule) => [rule.name ?? "", rule.comment ?? ""]),
+);
+
+const imports = output.modules.flatMap((module) =>
+  module.dependencies.map((dependency) => ({ ...dependency, from: module.source, to: dependency.resolved })),
+);
+
 const specifiersIn = (text: string) =>
   [
     ...text.matchAll(
@@ -140,11 +109,22 @@ const specifiersIn = (text: string) =>
     ),
   ].map((match) => match[1] ?? match[2] ?? match[3] ?? "");
 
-const allSpecifiersOf = (file: string) => specifiersIn(readFileSync(file, "utf8"));
+const specifiersOf = (file: string) =>
+  specifiersIn(readFileSync(file, "utf8")).filter((specifier) => specifier.startsWith("."));
 
-const specifiersOf = (file: string) => allSpecifiersOf(file).filter((specifier) => specifier.startsWith("."));
+const IMPORT_CALL = /import\(\s*["'`]([^"'`$]+)["'`]\s*\)/g;
 
-const importsOf = (file: string) => specifiersOf(file).map((specifier) => resolve(dirname(file), specifier));
+const uncruisedImportCalls = (files: string[]) => {
+  const cruised = new Set(imports.map((edge) => `${edge.from} imports ${edge.protocol ?? ""}${edge.module}`));
+
+  return files
+    .flatMap((file) =>
+      [...readFileSync(file, "utf8").matchAll(IMPORT_CALL)].map(
+        (match) => `${repoPathOf(file)} imports ${match[1]}`,
+      ),
+    )
+    .filter((line) => !cruised.has(line));
+};
 
 const isNormalised = (specifier: string) => {
   const dotted = specifier.startsWith("./");
@@ -153,47 +133,12 @@ const isNormalised = (specifier: string) => {
   return posix.normalize(body) === body && !(dotted && body.startsWith(".."));
 };
 
-const pluginOwner = (extension: string, plugins: string[]) => (path: string) => {
-  const [area, folder, ...rest] = relative(extension, path).split(sep);
-
-  if (area === "api" && folder === "plugins" && rest.length === 1) {
-    return basename(rest[0] ?? "", ".ts");
-  }
-
-  const owned = (area === "core" || area === "ui") && plugins.includes(folder ?? "") && rest.length > 0;
-
-  return owned ? folder : undefined;
-};
-
-const crossPluginImports = (extension: string) => {
-  const pluginDir = join(extension, "api", "plugins");
-  const plugins = sourceFiles(pluginDir).map((file) => basename(file, ".ts"));
-  const ownerOf = pluginOwner(extension, plugins);
-
-  return ["api", "core", "ui"]
-    .flatMap((area) => sourceFiles(join(extension, area)))
-    .flatMap((file) => {
-      const own = ownerOf(file);
-
-      if (own === undefined) {
-        return [];
-      }
-
-      return importsOf(file)
-        .filter((target) => {
-          const other = ownerOf(target);
-
-          return other !== undefined && other !== own;
-        })
-        .map((target) => `${relative(ROOT, file)} imports ${relative(ROOT, target)}`);
-    });
-};
+const PACKAGE_ROOT = /^(?:@[^/]+\/)?[^/]+$/;
+const STANDALONE = /^(?:launcher|common|helpers)\//;
 
 const launcherFiles = sourceFiles;
 
 const launcherFolderOf = (path: string) => relative(LAUNCHER, path).split(sep)[0] ?? "";
-
-const isLauncherTest = (file: string) => launcherFolderOf(file) === "tests";
 
 const isLauncherPiAsset = (file: string) =>
   LAUNCHER_PI_ASSET.test(relative(LAUNCHER, file).split(sep).join("/"));
@@ -208,76 +153,43 @@ const piReferences = (files: Array<{ path: string; text: string }>) =>
     .filter((file) => !mayReferencePi(file.path) && PI_PACKAGE_REFERENCE.test(file.text))
     .map((file) => relative(ROOT, file.path));
 
-const commonUnitOf = (path: string) => relative(COMMON, path).split(sep)[0] ?? "";
+const shippedLauncherFiles = () =>
+  launcherFiles(LAUNCHER).filter((file) => launcherFolderOf(file) !== "tests");
 
-const isCommonIndex = (target: string) =>
-  isInside(COMMON)(target) && target === join(COMMON, commonUnitOf(target), "index.ts");
+const graphOf = (nodes: string[], nodeOf: (path: string) => string | undefined) => {
+  const edges = imports.flatMap((edge) => {
+    const from = nodeOf(edge.from);
+    const to = nodeOf(edge.to);
 
-const isAllowedLauncherSpecifier = (file: string) => (specifier: string) => {
-  if (specifier.startsWith("node:")) {
-    return true;
-  }
-
-  if (isLauncherPiAsset(file) && PI_PACKAGE_REFERENCE.test(`from "${specifier}"`)) {
-    return true;
-  }
-
-  if (specifier.startsWith(".")) {
-    const target = resolve(dirname(file), specifier);
-
-    return (
-      isInside(LAUNCHER)(target) ||
-      target === HELPERS_INDEX ||
-      (!isLauncherTest(file) && isCommonIndex(target))
-    );
-  }
-
-  return isLauncherTest(file) && LAUNCHER_TEST_PACKAGES.includes(specifier);
-};
-
-const launcherTestFolderOf = (path: string) =>
-  relative(join(LAUNCHER, LAUNCHER_TESTS), path).split(sep)[0] ?? "";
-
-const isLauncherIndex = (target: string) => target === join(LAUNCHER, launcherFolderOf(target), "index.ts");
-
-const isInnerLauncherImport = (file: string) => (target: string) => {
-  const from = launcherFolderOf(file);
-  const to = launcherFolderOf(target);
-
-  if (from === LAUNCHER_TESTS) {
-    return to !== LAUNCHER_TESTS && to !== launcherTestFolderOf(file) && !isLauncherIndex(target);
-  }
-
-  if (LAUNCHER_ENTRY_FOLDERS.includes(from)) {
-    return !LAUNCHER_ENTRY_TARGETS.includes(target);
-  }
-
-  return from !== to && !isLauncherIndex(target);
-};
-
-const shippedLauncherFiles = () => launcherFiles(LAUNCHER).filter((file) => !isLauncherTest(file));
-
-const launcherEdges = () =>
-  shippedLauncherFiles().flatMap((file) => {
-    const from = launcherFolderOf(file);
-
-    return importsOf(file)
-      .filter(isInside(LAUNCHER))
-      .map(launcherFolderOf)
-      .filter((to) => to !== from && to !== LAUNCHER_BUILD)
-      .map((to) => ({ from, to }));
+    return from !== undefined && to !== undefined && from !== to ? [{ from, to }] : [];
   });
 
-const launcherGraph = () => {
-  const edges = launcherEdges();
-  const folders = [...new Set(shippedLauncherFiles().map(launcherFolderOf))];
-
   return Object.fromEntries(
-    folders.map((from) => [
+    [...new Set(nodes)].map((from) => [
       from,
       [...new Set(edges.filter((edge) => edge.from === from).map((edge) => edge.to))].sort(),
     ]),
   );
+};
+
+const launcherBlockOf = (path: string) => {
+  const [block, rest] = path.split("/").slice(1);
+
+  return path.startsWith("launcher/") &&
+    rest !== undefined &&
+    ![LAUNCHER_TESTS, LAUNCHER_BUILD].includes(block ?? "")
+    ? block
+    : undefined;
+};
+
+const cliNodeOf = (path: string) => {
+  if (!path.startsWith("launcher/cli/")) {
+    return undefined;
+  }
+
+  const first = path.split("/")[2] ?? "";
+
+  return CLI_NODES.includes(first) ? first : CLI_SURFACE;
 };
 
 const launcherRowOf = (block: string) => LAUNCHER_ROWS.findIndex((row) => row.includes(block));
@@ -292,33 +204,6 @@ const nonLiteralImportLines = (text: string) =>
 
 const nonLiteralImports = (file: string) =>
   nonLiteralImportLines(readFileSync(file, "utf8")).map((at) => `${repoPathOf(file)}:${at}`);
-
-const cliNodeOf = (path: string) => {
-  const first = relative(CLI, path).split(sep)[0] ?? "";
-
-  return CLI_NODES.includes(first) ? first : CLI_SURFACE;
-};
-
-const cliGraph = () => {
-  const files = shippedLauncherFiles().filter(isInside(CLI));
-  const edges = files.flatMap((file) => {
-    const from = cliNodeOf(file);
-
-    return importsOf(file)
-      .filter(isInside(CLI))
-      .map(cliNodeOf)
-      .filter((to) => to !== from)
-      .map((to) => ({ from, to }));
-  });
-  const nodes = [...new Set(files.map(cliNodeOf))];
-
-  return Object.fromEntries(
-    nodes.map((from) => [
-      from,
-      [...new Set(edges.filter((edge) => edge.from === from).map((edge) => edge.to))].sort(),
-    ]),
-  );
-};
 
 const LINT_BOUNDARY =
   "The boundary is deliberate: move the code to the block that owns it, see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json.";
@@ -515,42 +400,6 @@ const sandboxContractHits = (files: string[]) =>
       .map(({ at }) => `${relative(ROOT, file)}:${at}`),
   );
 
-const testImportsOfOtherTestFolders = (file: string) => {
-  const own = launcherTestFolderOf(file);
-
-  return importsOf(file).filter((target) => {
-    const folder = launcherTestFolderOf(target);
-
-    return (
-      launcherFolderOf(target) === LAUNCHER_TESTS &&
-      own === LAUNCHER_TEST_SUPPORT &&
-      folder !== LAUNCHER_TEST_SUPPORT
-    );
-  });
-};
-
-const DEPENDENCIES = Object.keys(
-  (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { dependencies: Record<string, string> })
-    .dependencies,
-);
-
-const isAllowedCommonSpecifier = (file: string) => (specifier: string) => {
-  if (specifier.startsWith("node:")) {
-    return true;
-  }
-
-  if (specifier.startsWith(".")) {
-    const target = resolve(dirname(file), specifier);
-
-    return isInside(join(COMMON, commonUnitOf(file)))(target) || target === HELPERS_INDEX;
-  }
-
-  return (
-    DEPENDENCIES.includes(specifier) ||
-    (specifier === "vitest" && relative(COMMON, file).split(sep).includes("tests"))
-  );
-};
-
 const manifestExtensions = () =>
   (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { pi: { extensions: string[] } }).pi
     .extensions;
@@ -622,12 +471,27 @@ describe("architecture", () => {
     expect(names.filter((name, index) => names.indexOf(name) !== index)).toEqual([]);
   });
 
-  it("never lets a plugin import another plugin's api, core or ui code", () => {
-    const offenders = extensionDirs()
-      .filter((extension) => exists(join(extension, "api", "plugins")))
-      .flatMap(crossPluginImports);
+  it("keeps every import to the layer rules in test/import-rules.ts", () => {
+    const violations = output.summary.violations.map(
+      (violation) =>
+        `${violation.rule.name}: ${violation.from} imports ${violation.to}. ${RULE_COMMENTS.get(violation.rule.name)}`,
+    );
 
-    expect(offenders).toEqual([]);
+    expect(output.summary.totalCruised).toBeGreaterThan(1000);
+    expect(RULE_COMMENTS.size).toBe(CRUISE_OPTIONS.ruleSet?.forbidden?.length);
+    expect(violations).toEqual([]);
+  });
+
+  it('cruises every source file and every import("...") it names, so the rules cover typeof import() too, which the swc parser skips', () => {
+    const cruised = new Set(output.modules.map((module) => module.source));
+
+    expect(
+      allFiles()
+        .map(repoPathOf)
+        .filter((file) => !cruised.has(file)),
+    ).toEqual([]);
+    expect(uncruisedImportCalls(allFiles().filter((file) => file !== import.meta.filename))).toEqual([]);
+    expect([..."type M = typeof import('../vm/index.ts');".matchAll(IMPORT_CALL)]).toHaveLength(1);
   });
 
   it("relative imports are written in normalised form so the biome path rules cannot be bypassed", () => {
@@ -640,37 +504,17 @@ describe("architecture", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("keeps launcher/ standalone: node built-ins, launcher files, common/<name>/index.ts and helpers/index.ts only, vitest in its tests", () => {
-    const offenders = launcherFiles(LAUNCHER).flatMap((file) =>
-      allSpecifiersOf(file)
-        .filter((specifier) => !isAllowedLauncherSpecifier(file)(specifier))
-        .map((specifier) => `${relative(ROOT, file)} imports ${specifier}`),
-    );
-
-    expect(offenders).toEqual([]);
-  });
-
-  it("keeps common/ to node built-ins, package dependencies, its own unit and helpers/index.ts, vitest in its tests", () => {
-    const offenders = sourceFiles(COMMON).flatMap((file) =>
-      allSpecifiersOf(file)
-        .filter((specifier) => !isAllowedCommonSpecifier(file)(specifier))
-        .map((specifier) => `${relative(ROOT, file)} imports ${specifier}`),
-    );
-
-    expect(offenders).toEqual([]);
-  });
-
-  it("reaches a common/ unit from outside only through its index.ts", () => {
-    const offenders = allFiles().flatMap((file) =>
-      importsOf(file)
-        .filter(
-          (target) =>
-            isInside(COMMON)(target) &&
-            !isInside(join(COMMON, commonUnitOf(target)))(file) &&
-            !isCommonIndex(target),
-        )
-        .map((target) => `${relative(ROOT, file)} imports ${relative(ROOT, target)}`),
-    );
+  it("imports a built-in in launcher/, common/ and helpers/ with node:, and a package by its bare name outside launcher/hostpi/*.mjs", () => {
+    const offenders = imports
+      .filter((edge) => STANDALONE.test(edge.from))
+      .filter((edge) =>
+        edge.coreModule
+          ? edge.protocol !== "node:"
+          : !edge.module.startsWith(".") &&
+            !PACKAGE_ROOT.test(edge.module) &&
+            !isLauncherPiAsset(join(ROOT, edge.from)),
+      )
+      .map((edge) => `${edge.from} imports ${edge.protocol ?? ""}${edge.module}`);
 
     expect(offenders).toEqual([]);
   });
@@ -725,19 +569,8 @@ describe("architecture", () => {
     ]);
   });
 
-  it("lets a launcher folder, or a test folder other than its own, reach a launcher folder only through its index.ts, and bin/ only cli/main", () => {
-    const offenders = launcherFiles(LAUNCHER).flatMap((file) =>
-      importsOf(file)
-        .filter(isInside(LAUNCHER))
-        .filter(isInnerLauncherImport(file))
-        .map((target) => `${relative(ROOT, file)} imports ${relative(ROOT, target)}`),
-    );
-
-    expect(offenders).toEqual([]);
-  });
-
   it("keeps the launcher folder graph to exactly the documented edges", () => {
-    expect(launcherGraph()).toEqual(LAUNCHER_GRAPH);
+    expect(graphOf(shippedLauncherFiles().map(launcherFolderOf), launcherBlockOf)).toEqual(LAUNCHER_GRAPH);
   });
 
   it("places every launcher block in exactly one layer row and points every edge to a lower row", () => {
@@ -771,35 +604,11 @@ describe("architecture", () => {
   });
 
   it("keeps the cli node graph to exactly the documented edges", () => {
-    expect(cliGraph()).toEqual(CLI_GRAPH);
-  });
+    const nodes = shippedLauncherFiles()
+      .map((file) => cliNodeOf(repoPathOf(file)))
+      .filter((node) => node !== undefined);
 
-  it("reaches cli/prompt from the rest of shipped launcher code only through its index.ts", () => {
-    const offenders = shippedLauncherFiles()
-      .filter((file) => !isInside(CLI_PROMPT)(file))
-      .flatMap((file) =>
-        importsOf(file)
-          .filter((target) => isInside(CLI_PROMPT)(target) && target !== join(CLI_PROMPT, "index.ts"))
-          .map((target) => `${repoPathOf(file)} imports ${repoPathOf(target)}`),
-      );
-
-    expect(offenders).toEqual([]);
-  });
-
-  it("keeps cli/prompt to its own launcher blocks", () => {
-    const offenders = shippedLauncherFiles()
-      .filter(isInside(CLI_PROMPT))
-      .flatMap((file) =>
-        importsOf(file)
-          .filter(isInside(LAUNCHER))
-          .filter(
-            (target) =>
-              !isInside(CLI_PROMPT)(target) && !CLI_PROMPT_BLOCKS.includes(launcherFolderOf(target)),
-          )
-          .map((target) => `${repoPathOf(file)} imports ${repoPathOf(target)}`),
-      );
-
-    expect(offenders).toEqual([]);
+    expect(graphOf(nodes, cliNodeOf)).toEqual(CLI_GRAPH);
   });
 
   it("never suppresses the import rules or the lint plugins", () => {
@@ -914,26 +723,6 @@ describe("architecture", () => {
     expect(namesSandboxContract(`node "$forwarder" "$PINATA_SERVICES_HOST" \${PINATA_SERVICE_PORTS}`)).toBe(
       false,
     );
-  });
-
-  it("never lets shipped launcher code import launcher/tests/", () => {
-    const offenders = shippedLauncherFiles().flatMap((file) =>
-      importsOf(file)
-        .filter((target) => launcherFolderOf(target) === LAUNCHER_TESTS)
-        .map((target) => `${relative(ROOT, file)} imports ${relative(ROOT, target)}`),
-    );
-
-    expect(offenders).toEqual([]);
-  });
-
-  it("keeps launcher/tests/support/ free of imports from the per-folder test suites", () => {
-    const offenders = launcherFiles(join(LAUNCHER, LAUNCHER_TESTS)).flatMap((file) =>
-      testImportsOfOtherTestFolders(file).map(
-        (target) => `${relative(ROOT, file)} imports ${relative(ROOT, target)}`,
-      ),
-    );
-
-    expect(offenders).toEqual([]);
   });
 
   it("lists exactly the extension entry files in package.json pi.extensions", () => {
@@ -1087,18 +876,6 @@ describe("extension independence", () => {
     expect(["PI_CODING_AGENT_SESSION_DIR", "PI_TELEMETRY", "PINATA_LAUNCH_ID"].filter(matches)).toEqual([]);
   });
 
-  it("never lets an extension import common/sandbox-contract/", () => {
-    const offenders = extensionDirs()
-      .flatMap(sourceFiles)
-      .flatMap((file) =>
-        importsOf(file)
-          .filter((target) => target === SANDBOX_CONTRACT || isInside(SANDBOX_CONTRACT)(target))
-          .map((target) => `${repoPathOf(file)} imports ${repoPathOf(target)}`),
-      );
-
-    expect(offenders).toEqual([]);
-  });
-
   it("never lets an extension name another extension", () => {
     const names = folderNames();
 
@@ -1176,20 +953,6 @@ const HELPER_EXPORTS = /export\s*\{([^}]*)\}\s*from/g;
 const TOP_LEVEL_DECLARATION =
   /^(?:export\s+)?(?:declare\s+)?(?:const|let|var|(?:async\s+)?function\*?|class)\s+([A-Za-z_$][\w$]*)/;
 
-const isAllowedHelpersSpecifier = (file: string) => (specifier: string) => {
-  if (specifier.startsWith("node:")) {
-    return true;
-  }
-
-  if (specifier.startsWith(".")) {
-    const target = resolve(dirname(file), specifier);
-
-    return isInside(HELPERS)(target) && (isInside(HELPERS_TESTS)(file) || !isInside(HELPERS_TESTS)(target));
-  }
-
-  return specifier === "vitest" && isInside(HELPERS_TESTS)(file);
-};
-
 const shippedHelperFiles = () => sourceFiles(HELPERS).filter((file) => !isInside(HELPERS_TESTS)(file));
 
 const helperNamesIn = (text: string) =>
@@ -1210,28 +973,6 @@ const helperShadows = (files: string[], names: string[]) =>
   );
 
 describe("helpers", () => {
-  it("keeps helpers/ to node built-ins and its own files, vitest in its tests", () => {
-    const offenders = sourceFiles(HELPERS).flatMap((file) =>
-      allSpecifiersOf(file)
-        .filter((specifier) => !isAllowedHelpersSpecifier(file)(specifier))
-        .map((specifier) => `${repoPathOf(file)} imports ${specifier}`),
-    );
-
-    expect(offenders).toEqual([]);
-  });
-
-  it("reaches helpers/ from outside only through helpers/index.ts", () => {
-    const offenders = allFiles()
-      .filter((file) => !isInside(HELPERS)(file))
-      .flatMap((file) =>
-        importsOf(file)
-          .filter((target) => isInside(HELPERS)(target) && target !== HELPERS_INDEX)
-          .map((target) => `${repoPathOf(file)} imports ${repoPathOf(target)}`),
-      );
-
-    expect(offenders).toEqual([]);
-  });
-
   it("keeps product words out of helpers/ code", () => {
     const offenders = shippedHelperFiles()
       .filter((file) => PRODUCT_WORDS.test(readFileSync(file, "utf8")))
