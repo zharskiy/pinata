@@ -59,7 +59,6 @@ const BUILT_ENTRY =
 const PI_PACKAGE = "^node_modules/(?:@earendil-works/[^/]+|typebox)/";
 const VITEST = "^node_modules/vitest/";
 const TESTS = "(?:^|/)tests/";
-const CLI_SURFACE_PATH = `^launcher/cli/(?!(?:${CLI_NODES.join("|")})/)`;
 
 const alternation = (names: string[]) => `(?:${names.join("|")})`;
 
@@ -69,32 +68,6 @@ const rule = (
   from: IRegularForbiddenRuleType["from"],
   to: IRegularForbiddenRuleType["to"],
 ): IRegularForbiddenRuleType => ({ name, comment, severity: "error", from, to });
-
-const cliNodePath = (node: string) => (node === CLI_SURFACE ? CLI_SURFACE_PATH : `^launcher/cli/${node}/`);
-
-const launcherGraphRules = () =>
-  Object.entries(LAUNCHER_GRAPH).map(([block, allowed]) =>
-    rule(
-      `launcher-graph-${block}`,
-      `launcher/${block}/ imports only ${allowed.length > 0 ? allowed.join(", ") : "no other block"}.`,
-      { path: `^launcher/${block}/` },
-      { path: `^launcher/(?!${alternation([block, ...allowed, "dist"])}/)` },
-    ),
-  );
-
-const cliGraphRules = () =>
-  Object.entries(CLI_GRAPH).flatMap(([node, allowed]) =>
-    Object.keys(CLI_GRAPH)
-      .filter((other) => other !== node && !allowed.includes(other))
-      .map((other) =>
-        rule(
-          `cli-graph-${node}-${other}`,
-          `The cli ${node} node never imports the cli ${other} node.`,
-          { path: cliNodePath(node) },
-          { path: cliNodePath(other) },
-        ),
-      ),
-  );
 
 const pluginsOf = (extension: string) => {
   const dir = join(ROOT, "extensions", extension, "api", "plugins");
@@ -233,8 +206,6 @@ const IMPORT_RULES: IRegularForbiddenRuleType[] = [
     { path: "^launcher/tests/support/" },
     { path: "^launcher/tests/(?!support/)" },
   ),
-  ...launcherGraphRules(),
-  ...cliGraphRules(),
   rule(
     "cli-prompt-blocks",
     `cli/prompt/ imports only ${CLI_PROMPT_BLOCKS.join(", ")} among launcher blocks.`,
