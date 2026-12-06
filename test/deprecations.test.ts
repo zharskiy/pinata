@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const SHIPPED = ["common", "examples", "extensions", "helpers", "launcher", "platform", "skills"];
+const DATED_DOCS = ["MIGRATION.md"];
 const DATED = /@deprecated Remove after (\d{4}-\d{2}-\d{2}): \S/;
 const FORM = "@deprecated Remove after YYYY-MM-DD: <what to delete>";
 
@@ -19,20 +20,23 @@ const problemOf = (line: string, today: string) => {
 const problemsIn = (lines: readonly string[], today: string) =>
   lines.map((line) => problemOf(line, today)).filter((problem) => problem !== undefined);
 
+const markers = (pathspecs: readonly string[]) => {
+  const grep = spawnSync("git", ["grep", "--untracked", "-n", "@deprecated", "--", ...pathspecs], {
+    cwd: join(import.meta.dirname, ".."),
+    encoding: "utf8",
+  });
+
+  expect([0, 1], grep.stderr).toContain(grep.status);
+
+  return grep.stdout.split("\n").filter(Boolean);
+};
+
 describe("deprecations", () => {
-  it("every deprecation marker in shipped source carries a removal date that has not passed", () => {
-    const grep = spawnSync(
-      "git",
-      ["grep", "--untracked", "-n", "@deprecated", "--", ...SHIPPED, ":(exclude)*.md"],
-      {
-        cwd: join(import.meta.dirname, ".."),
-        encoding: "utf8",
-      },
-    );
+  it("every deprecation marker in shipped source and dated docs carries a removal date that has not passed", () => {
+    const lines = [...markers([...SHIPPED, ":(exclude)*.md"]), ...markers(DATED_DOCS)];
     const today = new Date().toISOString().slice(0, 10);
 
-    expect([0, 1], grep.stderr).toContain(grep.status);
-    expect(problemsIn(grep.stdout.split("\n").filter(Boolean), today)).toEqual([]);
+    expect(problemsIn(lines, today)).toEqual([]);
   });
 
   it("flags a passed, missing or malformed removal date", () => {
