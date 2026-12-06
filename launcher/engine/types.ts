@@ -81,6 +81,7 @@ export interface VolumeSummary {
 export interface VolumeUsage {
   name: string;
   install?: string;
+  identity?: string;
   inUse: boolean;
   sizeBytes?: number;
 }
@@ -154,7 +155,7 @@ export interface Engine {
   inspectContainer(id: string): Promise<ContainerInspect | undefined>;
   containerLogs(id: string, lines: number): Promise<string>;
   exec(spec: ExecSpec, io: ExecIo): Promise<number>;
-  ensureVolume(name: string): Promise<void>;
+  ensureVolume(name: string, identity?: string): Promise<void>;
   listVolumes(): Promise<VolumeSummary[]>;
   removeVolume(name: string): Promise<void>;
   volumeUsage(): Promise<VolumeUsage[]>;

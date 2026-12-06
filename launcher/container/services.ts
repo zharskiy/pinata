@@ -238,6 +238,14 @@ const awaitReady = async (
   }
 };
 
+const ensureVolumes = (input: ServicesInput, volumes: Array<{ name: string }>) => {
+  const identities = serviceVolumeNames(input.stateDir, input.services);
+
+  return Promise.all(
+    volumes.map((entry) => input.backend.ensureVolume(entry.name, identities.get(entry.name))),
+  );
+};
+
 const readyDeadline = (service: ResolvedService) => Date.now() + (service.ready?.timeoutSeconds ?? 0) * 1000;
 
 const startService = async (input: ServicesInput, service: ResolvedService, pod: string) => {
@@ -245,7 +253,7 @@ const startService = async (input: ServicesInput, service: ResolvedService, pod:
 
   input.report(`pinata: starting service ${service.name}`);
 
-  await Promise.all(service.volumes.map((entry) => input.backend.ensureVolume(entry.name)));
+  await ensureVolumes(input, service.volumes);
 
   const { id } = await input.backend.createContainer(serviceSpec(installIdOf(input.stateDir), service, pod));
 
@@ -270,7 +278,7 @@ const freshPod = async (
 ) => {
   await stopServicesIn(input.backend, containers);
 
-  await Promise.all(distinctVolumes(services).map((entry) => input.backend.ensureVolume(entry.name)));
+  await ensureVolumes(input, distinctVolumes(services));
 
   const network = await input.backend.prepareNetwork();
 

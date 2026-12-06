@@ -356,7 +356,7 @@ describe("volumes the sandbox writes", () => {
     expect(chownsOf(fake)).toEqual([]);
   });
 
-  it("labels configured volumes with the install only", async () => {
+  it("labels configured volumes with the install and their config identity, and the agent volume with the install only", async () => {
     const fake = createFakeBackend();
     const spec = cachedSpec();
 
@@ -368,8 +368,14 @@ describe("volumes the sandbox writes", () => {
     expect(labelsOf("/home/pi/.cache/pip")).toEqual({
       "pinata.managed": "true",
       "pinata.install": FAKE_INSTALL,
+      "pinata.volume-identity": "~/.cache/pip",
     });
     expect(labelsOf("/opt/data")).toEqual({
+      "pinata.managed": "true",
+      "pinata.install": FAKE_INSTALL,
+      "pinata.volume-identity": "/opt/data",
+    });
+    expect(labelsOf(GUEST_PATHS.agentDir)).toEqual({
       "pinata.managed": "true",
       "pinata.install": FAKE_INSTALL,
     });

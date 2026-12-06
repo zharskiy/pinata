@@ -143,6 +143,7 @@ describe("ensureServices", () => {
     expect(fake.volumeLabels.get(dbVolume)).toEqual({
       [LABELS.managed]: "true",
       [LABELS.install]: FAKE_INSTALL,
+      [LABELS.volumeIdentity]: "dbdata",
     });
   });
 

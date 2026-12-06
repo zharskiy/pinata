@@ -1912,6 +1912,28 @@ describe("pinata doctor on unused volumes", () => {
     expect(code).toBe(0);
   });
 
+  it("names the config entry a volume was created for, with and without its size", async () => {
+    const { report } = await doctorWith({
+      plant: (fake, stateDir) => {
+        plantVolume(fake, "pinata-shared-a", installIdOf(stateDir), GIB);
+
+        plantVolume(fake, "pinata-shared-b", installIdOf(stateDir));
+
+        ["pinata-shared-a", "pinata-shared-b"].forEach((name) => {
+          fake.volumeLabels.set(name, {
+            ...fake.volumeLabels.get(name),
+            [LABELS.volumeIdentity]: "/opt/old",
+          });
+        });
+      },
+    });
+
+    expect(report.notices.slice(0, 2)).toEqual([
+      `volume pinata-shared-a (created for "/opt/old", 1.0 GiB) is ${UNUSED}`,
+      `volume pinata-shared-b (created for "/opt/old") is ${UNUSED}`,
+    ]);
+  });
+
   it("sums several volumes into one line without --verbose", async () => {
     const { report } = await doctorWith({
       args: [],

@@ -502,11 +502,13 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
       .filter((name) => volumeLabels.get(name)?.[LABELS.managed] === "true")
       .map((name) => {
         const owner = volumeLabels.get(name)?.[LABELS.install];
+        const identity = volumeLabels.get(name)?.[LABELS.volumeIdentity];
         const size = volumeSizes.get(name);
 
         return {
           name,
           ...(owner === undefined ? {} : { install: owner }),
+          ...(identity === undefined ? {} : { identity }),
           inUse: volumeInUse(name),
           ...(size === undefined ? {} : { sizeBytes: size }),
         };
@@ -663,10 +665,13 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
     },
     containerLogs: async (id, lines) => logsOf(id, lines),
     exec: runExec,
-    ensureVolume: async (name) => {
+    ensureVolume: async (name, identity) => {
+      const labels = { [LABELS.managed]: "true", [LABELS.install]: install };
+
       volumeLabels.set(
         name,
-        volumeLabels.get(name) ?? { [LABELS.managed]: "true", [LABELS.install]: install },
+        volumeLabels.get(name) ??
+          (identity === undefined ? labels : { ...labels, [LABELS.volumeIdentity]: identity }),
       );
 
       volumes.add(name);

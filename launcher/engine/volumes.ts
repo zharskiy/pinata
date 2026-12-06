@@ -34,11 +34,13 @@ const sizeEntry = (entry: VolumeDiskUsage): Array<[string, number]> => {
 export const createVolumeOperations = (client: EngineClient, install: string) => {
   const owned = ownedLabels(install);
 
-  const ensureVolume = async (name: string) => {
+  const ensureVolume = async (name: string, identity?: string) => {
+    const labels = identity === undefined ? owned : { ...owned, [LABELS.volumeIdentity]: identity };
+
     await client.call({
       method: "POST",
       path: "/volumes/create",
-      json: { Name: name, Labels: owned },
+      json: { Name: name, Labels: labels },
     });
   };
 
@@ -108,11 +110,13 @@ export const createVolumeOperations = (client: EngineClient, install: string) =>
 
     return (listed.Volumes ?? []).map((volume) => {
       const owner = volume.Labels?.[LABELS.install];
+      const identity = volume.Labels?.[LABELS.volumeIdentity];
       const size = sizes.get(volume.Name);
 
       return {
         name: volume.Name,
         ...(owner === undefined ? {} : { install: owner }),
+        ...(identity === undefined ? {} : { identity }),
         inUse: mounted.has(volume.Name),
         ...(size === undefined ? {} : { sizeBytes: size }),
       };

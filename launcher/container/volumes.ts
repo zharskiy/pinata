@@ -25,9 +25,9 @@ export const mountedVolumes = (config: SandboxConfig, stateDir: string) =>
   configVolumes(config).map((volume) => ({ ...volume, name: configVolumeName(stateDir, volume.identity) }));
 
 export const serviceVolumeNames = (stateDir: string, services: ServiceEntry[]) =>
-  new Set(
+  new Map(
     services.flatMap((service) =>
-      (service.volumes ?? []).map((entry) => configVolumeName(stateDir, entry.name)),
+      (service.volumes ?? []).map((entry) => [configVolumeName(stateDir, entry.name), entry.name] as const),
     ),
   );
 
