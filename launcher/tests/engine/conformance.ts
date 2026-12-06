@@ -156,6 +156,8 @@ export const runBackendConformance = (
   describe(`${title} backend conformance`, () => {
     beforeAll(async () => {
       state.target = await factory();
+
+      await backend().ensureVolume(`${prefix}-mounted`);
     });
 
     afterAll(async () => {

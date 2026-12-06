@@ -632,6 +632,12 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
         throw new LauncherError(`unexpected name clash: container name ${spec.name} is already in use`);
       }
 
+      const unensured = spec.mounts.find((mount) => mount.kind === "volume" && !volumes.has(mount.source));
+
+      if (unensured !== undefined) {
+        throw new Error(`volume ${unensured.source} was mounted before it was ensured, so it has no labels`);
+      }
+
       const id = nextId("container");
       const labels = { ...spec.labels, [LABELS.managed]: "true", [LABELS.install]: install };
       const entry = {
