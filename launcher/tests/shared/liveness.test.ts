@@ -125,6 +125,24 @@ describe("isLive", () => {
     }
   });
 
+  it.runIf(process.platform === "darwin")(
+    "counts a running pid as dead when its mark has an older release's format without the UTC marker",
+    async () => {
+      const { isLive } = await load();
+      const holder = await sleeper();
+
+      try {
+        const reading = await readStart(holder.pid ?? 0);
+        const start = "start" in reading ? reading.start.replace(/-UTC$/, "") : "";
+
+        expect(start).toMatch(/\d{4}$/);
+        expect(await isLive({ pid: holder.pid, start })).toBe(false);
+      } finally {
+        holder.kill();
+      }
+    },
+  );
+
   it("judges its own mark without reading its start time again", async () => {
     const { isLive, processMark } = await load();
     const mark = await processMark();

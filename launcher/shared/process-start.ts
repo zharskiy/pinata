@@ -22,7 +22,7 @@ const psStart = (pid: number) =>
           return;
         }
 
-        resolve(text === "" ? { failed: "process" } : { start: text });
+        resolve(text === "" ? { failed: "process" } : { start: `${text}-UTC` });
       },
     );
   });
