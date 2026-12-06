@@ -484,7 +484,14 @@ describe("architecture", () => {
 
   it('cruises every source file and every import("...") it names, so the rules cover typeof import() too, which the swc parser skips', () => {
     const cruised = new Set(output.modules.map((module) => module.source));
+    const typeOnly = imports.find(
+      (edge) => edge.from === "platform/pi-adapter/index.ts" && edge.module === "./types/context.ts",
+    );
 
+    expect(
+      typeOnly?.dependencyTypes ?? [],
+      "the TypeScript-aware parser (@swc/core) did not load, so type-only imports go unchecked",
+    ).toContain("type-only");
     expect(
       allFiles()
         .map(repoPathOf)
