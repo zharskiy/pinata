@@ -112,7 +112,7 @@ const specifiersIn = (text: string) =>
 const specifiersOf = (file: string) =>
   specifiersIn(readFileSync(file, "utf8")).filter((specifier) => specifier.startsWith("."));
 
-const IMPORT_CALL = /import\(\s*["'`]([^"'`$]+)["'`]\s*\)/g;
+const IMPORT_CALL = /\bimport\s*\(\s*(?:\/\*[\s\S]*?\*\/\s*)?["'`]([^"'`$]+)["'`]/g;
 
 const uncruisedImportCalls = (files: string[]) => {
   const cruised = new Set(imports.map((edge) => `${edge.from} imports ${edge.protocol ?? ""}${edge.module}`));
@@ -498,7 +498,13 @@ describe("architecture", () => {
         .filter((file) => !cruised.has(file)),
     ).toEqual([]);
     expect(uncruisedImportCalls(allFiles().filter((file) => file !== import.meta.filename))).toEqual([]);
-    expect([..."type M = typeof import('../vm/index.ts');".matchAll(IMPORT_CALL)]).toHaveLength(1);
+    expect(
+      [
+        "type M = typeof import('../vm/index.ts');",
+        'type M = typeof import("../vm/index.ts", { with: { "resolution-mode": "import" } });',
+        'type M = typeof import(/* x */ "../vm/index.ts");',
+      ].map((sample) => [...sample.matchAll(IMPORT_CALL)].map((match) => match[1])),
+    ).toEqual([["../vm/index.ts"], ["../vm/index.ts"], ["../vm/index.ts"]]);
   });
 
   it("relative imports are written in normalised form so the biome path rules cannot be bypassed", () => {
