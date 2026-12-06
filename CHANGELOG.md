@@ -1,5 +1,101 @@
 # Changelog
 
+## [1.7.0](https://github.com/zharskiy/pinata/compare/v1.6.0...v1.7.0) (2026-12-06)
+
+
+### ⚠ BREAKING CHANGES
+
+* **launcher:** credentials.derive.enabled is removed; set credentials.derive.hosts to [] to derive nothing. A file secret's pointer is removed; use key, with format defaulting to json. urlPassword and urlUsername become "url": "password" or "username". resources.cpus and resources.memoryGiB are removed; the agent's container may use the whole VM. env.allow defaults to [] and the terminal variables are always passed in.
+* **launcher:** the sandbox no longer reads ~/.npmrc, pip.conf, ~/.m2/settings.xml or glab's config on the host, and the image no longer ships glab. Add the matching recipe from TOOL-CREDENTIALS.md. GITLAB_TOKEN and GITLAB_HOST are no longer forwarded.
+* an agent file that loaded before can now be refused when its frontmatter is not valid YAML, for example
+* **subagents:** `/agents setup <agent> model=… thinking=… skills=… scope=…` is gone. Use the `/agents setup` form, or edit "agents" in pi-subagents.json without a terminal UI.
+
+### Features
+
+* **launcher:** ask which apps to import MCP servers from on install ([5c16ae3](https://github.com/zharskiy/pinata/commit/5c16ae3392d15b7a591df47b7c025f58805046ca))
+* **launcher:** drop config keys that duplicate others or rarely matter ([d2f14b8](https://github.com/zharskiy/pinata/commit/d2f14b8a7328d8d061876e7a16c570b654cce8a0))
+* **launcher:** forward PI_TRUE_COLOR into the sandbox ([7fe9bc8](https://github.com/zharskiy/pinata/commit/7fe9bc87f685e585caff557f174a2cafdc145336))
+* **launcher:** remove the glab, npm, pip and Maven credential derivers ([e25e292](https://github.com/zharskiy/pinata/commit/e25e292c4d1f1836d0d22e41742c0f9942938245))
+* **launcher:** report unused volumes in pinata doctor ([5bc5d5d](https://github.com/zharskiy/pinata/commit/5bc5d5dede70f973e33b69aba953cf331279feb6))
+* **launcher:** sweep a killed launcher's containers within a minute ([a299b76](https://github.com/zharskiy/pinata/commit/a299b7642b74ca5d3085c4ad83c3a2bdbcfcc29c))
+* parse agent and style frontmatter with pi's YAML parser ([5dc3d18](https://github.com/zharskiy/pinata/commit/5dc3d1835c461e8d3e3825a2e7d6e859d4d351be))
+* simplify the launcher and extensions per the simplification plan ([aa42700](https://github.com/zharskiy/pinata/commit/aa42700c4e3b665df4bd8aba35cdd794b410c399))
+* **spending:** keep subagent spend only as pi usage entries ([730edbf](https://github.com/zharskiy/pinata/commit/730edbf0434b60747dd7439788a40afd362bf097))
+* **spending:** keep subagent spend only as pi usage entries ([98a893c](https://github.com/zharskiy/pinata/commit/98a893c53abfe04388306a57b73bbacd11ceb22f))
+* **spending:** record agent spend in pi's own session stats ([f711272](https://github.com/zharskiy/pinata/commit/f71127288bcf2381eab213f6b6e857344f133356))
+* **subagents:** drop the one-line /agents setup form ([c375296](https://github.com/zharskiy/pinata/commit/c375296596d9aa3125659187c93b8b49b06aa0dc))
+
+
+### Bug Fixes
+
+* **container:** refuse a clipboard image path that holds a bidi control ([b99c694](https://github.com/zharskiy/pinata/commit/b99c694e176fbbefe5b41e9dac659a86dcfd2797))
+* **examples:** expand the home path in the company install script without reading $ patterns ([197bf61](https://github.com/zharskiy/pinata/commit/197bf61bf8b08ddf8ffa721d6a160714c5500218))
+* insert secrets, placeholders and names without expanding $ patterns ([c9797e8](https://github.com/zharskiy/pinata/commit/c9797e8dcbf8b1cf11c1798882c7506678b61977))
+* keep another writer's temp file when the exclusive create fails ([573333e](https://github.com/zharskiy/pinata/commit/573333e438fd42ba40a47bded7a845ef79497281))
+* **launcher:** abort the image build on the first Ctrl-C ([b01318c](https://github.com/zharskiy/pinata/commit/b01318c9ae000828b523178633b6e05a10d48f06))
+* **launcher:** allow only registry, alias or remote npm specs on host install ([3567029](https://github.com/zharskiy/pinata/commit/35670290af2bd04617b5e877a640a9bf45321ed7))
+* **launcher:** close the gaps a review found in the second Ctrl-C ([c217fcc](https://github.com/zharskiy/pinata/commit/c217fccfff44a3862e8f24525f45de27511749b1))
+* **launcher:** close the gaps a review found in the three fixes ([f35d6d8](https://github.com/zharskiy/pinata/commit/f35d6d8f6483c2d2ce831c18f0440f07069f96c5))
+* **launcher:** collect old dangling images in the daily collection ([ab7e701](https://github.com/zharskiy/pinata/commit/ab7e7014441ec42cc12750cc6376e4a3163aa3c8))
+* **launcher:** count a server that speaks only stateless MCP as working in the install probe ([a04a3f3](https://github.com/zharskiy/pinata/commit/a04a3f3187c1c11d883eed85c9dc1acddd201d49))
+* **launcher:** drop every proxy-* header on the terminating path ([8ee5960](https://github.com/zharskiy/pinata/commit/8ee5960692186406fd6944e46ff35b5a72e64efe))
+* **launcher:** end install's and update's options at a lone -- ([80fea81](https://github.com/zharskiy/pinata/commit/80fea81ec0ae01f0fb26875887e3937413e7a441))
+* **launcher:** end lock waits on a Ctrl-C in the session's end ([2e269a3](https://github.com/zharskiy/pinata/commit/2e269a36be8a74f3f3ed313c26823bfe4593bb31))
+* **launcher:** forward only TMUX of the terminal variables pi 1.8.0 reads ([9a295b6](https://github.com/zharskiy/pinata/commit/9a295b66502a439e3091297df9b7ddaceb107695))
+* **launcher:** forward TMUX, STY and ZELLIJ into the sandbox ([698d390](https://github.com/zharskiy/pinata/commit/698d390db53648c79befb61e7ab6b9e822372f7e))
+* **launcher:** give a file secret without format the json key rule in the schema ([364b3ce](https://github.com/zharskiy/pinata/commit/364b3ce7b29b8d7b78cc051d9b8ed5345496c75b))
+* **launcher:** keep the daily collection going when removing images fails ([55c5ae2](https://github.com/zharskiy/pinata/commit/55c5ae2b0d17aa1452223c5fc964a70f5fc7fa6a))
+* **launcher:** keep the janitor away from anything that may be live ([b37053e](https://github.com/zharskiy/pinata/commit/b37053eb6e0cc9430ebd5c74aa9e0314b4645bb7))
+* **launcher:** keep update.command from importing MCP servers ([537c516](https://github.com/zharskiy/pinata/commit/537c5162cf828e8e30e481a18ae1130565603285))
+* **launcher:** name an unreadable lock to delete when waiting for it times out ([9c74fbf](https://github.com/zharskiy/pinata/commit/9c74fbf7368bd6639e3606c493adc383e7551b0d))
+* **launcher:** never move aside a takeover guard that may be live ([13c6204](https://github.com/zharskiy/pinata/commit/13c62046872e064e68b75da3a1b5362fce9c0016))
+* **launcher:** pass XDG_CONFIG_HOME to command secrets so gh finds its login ([914a491](https://github.com/zharskiy/pinata/commit/914a4912696939151167bb36058ccdd23fb6edb2))
+* **launcher:** re-ask a plain checklist answer of separators only ([f5774e2](https://github.com/zharskiy/pinata/commit/f5774e2022b8fda69ab6798629953c66db6b1546))
+* **launcher:** read a git URL with a trailing slash, a shorthand #ref and an npm tag with _ ([2c689bb](https://github.com/zharskiy/pinata/commit/2c689bbc1d803a98eb46a313195ec676b1a3e752))
+* **launcher:** read package sources exactly as pi does ([cb73d42](https://github.com/zharskiy/pinata/commit/cb73d42e5ce32c53bd4e826c9fabc41e4a07806d))
+* **launcher:** refuse an npm remote whose host starts with - and name the accepted forms ([43afa9c](https://github.com/zharskiy/pinata/commit/43afa9c14628a33ab3d201f5507b85905fa70efb))
+* **launcher:** refuse host inputs under every sandbox-writable root ([0a1aaf1](https://github.com/zharskiy/pinata/commit/0a1aaf1d3f9af986e63c5fa1019756f1aca13be1))
+* **launcher:** remove leftovers that survived a killed launch ([07d3ddd](https://github.com/zharskiy/pinata/commit/07d3ddd3c923d3b6821080cdf288b3a2d7769b6f))
+* **launcher:** remove leftovers that survived a killed launch ([d9015c2](https://github.com/zharskiy/pinata/commit/d9015c2173f2239283dbfd984fdce0c158b902e1))
+* **launcher:** stop waiting on the second Ctrl-C ([32a04b9](https://github.com/zharskiy/pinata/commit/32a04b9cb8c215160819cbdde5adf409eebf6f01))
+* **launcher:** take over a dead takeover guard under its own fixed-name guard ([452183e](https://github.com/zharskiy/pinata/commit/452183ea201dfe69161720b2740147e3a3b4fd5b))
+* **launcher:** take vm.lock by pid, not by a refreshed timer ([476a7c4](https://github.com/zharskiy/pinata/commit/476a7c452591bed872cc12ab1380c12ff9ecf1e3))
+* **launcher:** treat an unreadable lock as held and wait after a failed takeover ([fc5f52d](https://github.com/zharskiy/pinata/commit/fc5f52d3278a69f072d437e84d3305e0f7396acc))
+* **launcher:** wait for the update check's result to be saved before exiting ([823a71c](https://github.com/zharskiy/pinata/commit/823a71c18c06adff0e2a282548bdaa40a2478d94))
+* **launcher:** wait for the update check's result to be saved before exiting ([3a31fb1](https://github.com/zharskiy/pinata/commit/3a31fb11e94b8ce09ab902c32299284356a5fe8b))
+* **launcher:** write the forwarder status in one step ([e59d016](https://github.com/zharskiy/pinata/commit/e59d0162470881449116b5167ec8dab665548361))
+* **pi-adapter:** read shifted and non-Latin keys sent as Kitty or modifyOtherKeys sequences ([68443d3](https://github.com/zharskiy/pinata/commit/68443d384672c30a9c3bace2a4e81f99e6403760))
+* **provision:** read package sources by the host install's strict grammar ([2e799bc](https://github.com/zharskiy/pinata/commit/2e799bca9a70ccbab15b84024be4015a9e2e08b7))
+* **prune:** claim the folder marker of a session whose folder pi has not created ([9489faa](https://github.com/zharskiy/pinata/commit/9489faa041304858029def9c61361c1facafe430))
+* **questionnaire:** keep only the question wording the eval needs ([1405a0f](https://github.com/zharskiy/pinata/commit/1405a0fae31cd661674d6a74d9d93f35bb5a29ef))
+* **questionnaire:** make questions to the user stand on their own ([ee6d5a1](https://github.com/zharskiy/pinata/commit/ee6d5a10b36022edc4722ce6369d2595ddd50ffa))
+* **spending:** mirror the plain per-field increase and pin what the adapter relies on ([4c6f557](https://github.com/zharskiy/pinata/commit/4c6f55779194ed248129e26b2825153df7c8dd11))
+* **subagents:** add the reply rule to caller messages sent to an agent ([e8a0bcb](https://github.com/zharskiy/pinata/commit/e8a0bcb87c144141abb0f9b9510932c45a420ee8))
+* **subagents:** answer /agents setup alike outside the TUI and escape descriptions ([a9f39e5](https://github.com/zharskiy/pinata/commit/a9f39e5f6c13facb1e0aeee82bbb1b4fa73f7781))
+* **subagents:** keep the result out of the handoff tool when the task says hand over ([db2080f](https://github.com/zharskiy/pinata/commit/db2080f2e060b475b3b90f16a41d282e4bbeebba))
+* **subagents:** keep the result out of the handoff tool when the task says hand over ([3e8c127](https://github.com/zharskiy/pinata/commit/3e8c1272c17457fe84cfecf9d779f1bd3888f4eb))
+* **subagents:** publish no held text when nothing is held ([b0421be](https://github.com/zharskiy/pinata/commit/b0421be22d6419e0b6a166ab63ae150044b0f80e))
+* **test:** refuse guarded promise removals by rejecting ([dbfa155](https://github.com/zharskiy/pinata/commit/dbfa15553fd2de5c6c3b5b8b021a20f89dc365f4))
+* **transcript:** group thousands in every count ([9440b06](https://github.com/zharskiy/pinata/commit/9440b0682a285c6c98f42100f67735caf920afa1))
+* **ui-kit:** group thousands in the hidden line and option counts ([e52de61](https://github.com/zharskiy/pinata/commit/e52de610fa911928fb170ffc2375aa8b3ebce4bb))
+* **vm:** install every certificate block the trust bundle holds ([679842e](https://github.com/zharskiy/pinata/commit/679842e542eecad92b217b5fe692cc8034a8031b))
+* write user files in place again instead of by temp file and rename ([f662c41](https://github.com/zharskiy/pinata/commit/f662c414b4b01bcb6183adcca6ef0c0bb951cccf))
+
+
+### Performance Improvements
+
+* **launcher:** keep image deletes and idle checks out of a launch's way ([f14356c](https://github.com/zharskiy/pinata/commit/f14356cb7efcea0d34d8b094e2759f3b13e17e6b))
+
+
+### Reverts
+
+* test(subagents): tell the bare grants agent not to call a tool ([4b48ff6](https://github.com/zharskiy/pinata/commit/4b48ff6f92a89ec2e4dcb54235d2a2f985f473fd))
+
+
+### Miscellaneous Chores
+
+* release 1.7.0 ([5a3fbae](https://github.com/zharskiy/pinata/commit/5a3fbae06ad89e8becaa9e85dd045c7c4c850ad5))
+
 ## [1.6.0](https://github.com/zharskiy/pinata/compare/v1.5.0...v1.6.0) (2026-12-02)
 
 
