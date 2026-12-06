@@ -192,7 +192,7 @@ With `sessions.host` on, the container binds the repository's host session folde
 
 - Any failure after registration ends a launch like a normal exit.
 - The last live launch of a repository removes that repository's agent containers and sweeps its host session folder under the preparation lock. When another launch holds that lock, the end waits unless another launch of the repository is registered, which then owns the cleanup.
-- The install's network, relay, proxy, token and services stay after a launch; the ground teardown removes them, and collects images, only when no launch of the state dir is live, counted under the ground lock. It runs even when the sweep of the repositories failed, so it is the only proxy stop `pinata stop` needs.
+- The install's network, relay, proxy, token and services stay after a launch; the ground teardown removes them only when no launch of the state dir is live, counted under the ground lock, then collects images. It runs even when the sweep of the repositories failed, so it is the only proxy stop `pinata stop` needs.
 - The Colima VM deliberately keeps running after the last session ends: a cold start is slow, so the next launch should not pay for it. Only `pinata stop`, `restart`, `uninstall` or a reboot stop it.
 - The proxy checks the registry every 30 s and exits after two empty checks; only that exit starts `cli/janitor.ts`, once, detached, for at most 3 minutes. If the engine answers, it removes dead launches and the idle ground as the sweep does, without the daily collection, a VM or a proxy start. So a killed launcher's leftovers go within a minute only when the proxy ran and no other launch is live.
 - The janitor does nothing while the state dir is gone, a launch record is unreadable or a pid in a record or lock still runs, whatever its marks say, since a time-zone change or clock step makes a live mark read dead; the next pinata command cleans up.
@@ -220,7 +220,7 @@ With `sessions.host` on, the container binds the repository's host session folde
 | `<state>/update/last-check.json` | an `update.check` that settles valid |
 | `<state>/proxy/proxy.json`, `egress.json`, `token`, `proxy.log*`, `access.log*` | proxy start, `proxy.log` also the janitor; `egress.json` each launch; `proxy.json` removed at stop, `token` at ground teardown |
 | `<state>/salt`, `grants.json`, `grants.json.lock`, `image.json`, `gc.json`, `mcp-login.json` | as named; `image.json` removed by restart |
-| `<state>/provider-hosts/<pi version>.json` | first launch under that pi version, replacing other versions |
+| `<state>/provider-hosts/<pi version>.json` | first launch under that pi version; others go after 4 weeks |
 | `<state>/ca/` (`ca-cert.pem`, `ca-key.pem`, `ca.lock`, `extra.pem`, temporary `new-*`, `work-*`, swept after an hour) | first launch |
 | `<state>/locks/*.lock` (launches, ground, vm, build, render, agent, sync, `prepare-<h>`, `seed-<hash>`, `mcp-login-*`) and `<lock>.takeover` | while held |
 | `<state>/mcp-login-<random>/` | empty cwd of a host job; removed after use, else by the sweep after a day |

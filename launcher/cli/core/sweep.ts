@@ -276,7 +276,7 @@ const sweepRepos = async (deps: CliDeps, backend: Backend | undefined) => {
   );
 
   if (engine !== undefined) {
-    await settleDeadLaunches(deps, engine);
+    await settleDeadLaunches(deps, engine, launches.dead);
   }
 
   return lines.flat();

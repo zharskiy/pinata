@@ -11,7 +11,7 @@ import {
 import { run, runPinata } from "../../cli/index.ts";
 import { installIdOf, LABELS, roleOf } from "../../engine/index.ts";
 import { newLaunchId, registerLaunch } from "../../launches/index.ts";
-import { processMark, stateLayout } from "../../shared/index.ts";
+import { processMark, stateLayout, withFileLockIfFree } from "../../shared/index.ts";
 import { createFakeBackend, FAKE_NETWORK, FAKE_RELAY } from "../support/fake-backend.ts";
 import { tempDir } from "../support/temp-dir.ts";
 import { createHarness, fakeHarness } from "./harness.ts";
@@ -315,6 +315,47 @@ describe("the ground lock and the install-wide services", () => {
 
     expect(lines).toContain("removed image pinata-sandbox:old");
     expect(tags).toEqual(["pinata-sandbox:young"]);
+  });
+
+  it("collects the images after it lets go of the ground lock", async () => {
+    const fake = createFakeBackend();
+    const held: boolean[] = [];
+    const harness = await createHarness({
+      backend: () => ({
+        ...fake.backend,
+        removeImage: async (reference) => {
+          const probe = await withFileLockIfFree(stateLayout(harness.stateDir).groundLock, async () => true);
+
+          held.push(probe.busy);
+
+          return fake.backend.removeImage(reference);
+        },
+      }),
+    });
+    const own = { [LABELS.managed]: "true", [LABELS.install]: installIdOf(harness.stateDir) };
+
+    fake.plantImage(["pinata-sandbox:old"], own);
+
+    fake.ageImages(2 * 60 * 60);
+
+    const lines = await stopIdleGround(harness.deps, harness.deps.backend());
+
+    expect(lines).toContain("removed image pinata-sandbox:old");
+    expect(held).toEqual([false]);
+  });
+
+  it("collects no images while a session is live", async () => {
+    const { fake, harness } = await fakeHarness();
+    const own = { [LABELS.managed]: "true", [LABELS.install]: installIdOf(harness.stateDir) };
+
+    fake.plantImage(["pinata-sandbox:old"], own);
+
+    fake.ageImages(2 * 60 * 60);
+
+    await registered(harness.stateDir, "b".repeat(64));
+
+    expect(await stopIdleGround(harness.deps, fake.backend)).toEqual([]);
+    expect((await fake.backend.listImages()).flatMap((image) => image.tags)).toEqual(["pinata-sandbox:old"]);
   });
 
   it("stops the proxy once in stop when listing the engine's containers fails", async () => {

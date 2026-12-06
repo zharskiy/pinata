@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { chmod, mkdir, readdir, readFile, realpath, rm, utimes, writeFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { settleDeadLaunches } from "../../cli/core/markers.ts";
 import { sweepAfterDeadLaunchers, sweepOrphans } from "../../cli/core/sweep.ts";
 import { type Backend, runPinata } from "../../cli/index.ts";
 import { LABELS } from "../../engine/index.ts";
@@ -461,6 +462,24 @@ describe("the session markers of a launch whose launcher died", () => {
 
     expect(await readdir(markers)).toEqual([foreign]);
     expect(await exists(record)).toBe(false);
+  });
+
+  it("ask the engine nothing when no launch is dead", async () => {
+    const fake = createFakeBackend();
+    const listings: Array<Record<string, string>> = [];
+    const backend: Backend = {
+      ...fake.backend,
+      findContainers: async (labels) => {
+        listings.push(labels);
+
+        return fake.backend.findContainers(labels);
+      },
+    };
+    const harness = await createHarness({ backend: () => backend });
+
+    await settleDeadLaunches(harness.deps, backend, []);
+
+    expect(listings).toEqual([]);
   });
 
   it("stay with its record while the engine does not answer", async () => {

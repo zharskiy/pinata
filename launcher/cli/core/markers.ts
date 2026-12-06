@@ -1,7 +1,7 @@
 import { clearLaunchMarkers } from "../../../common/session-prune/index.ts";
 import { listLauncherContainers } from "../../container/index.ts";
 import { LABELS } from "../../engine/index.ts";
-import { dropDeadLaunch, type Launch, launchState } from "../../launches/index.ts";
+import { dropDeadLaunch, type Launch } from "../../launches/index.ts";
 import { repoRecordOf } from "../../shared/index.ts";
 import { hostSessionsDir } from "../../workspace/index.ts";
 import type { Backend } from "./backend.ts";
@@ -27,8 +27,11 @@ const settleLaunch = async (deps: CliDeps, launch: Launch) => {
   }
 };
 
-const settleAll = async (deps: CliDeps, engine: Backend) => {
-  const { dead } = await launchState(pathsOf(deps).stateDir);
+const settleAll = async (deps: CliDeps, engine: Backend, dead: Launch[]) => {
+  if (dead.length === 0) {
+    return;
+  }
+
   const containers = await listLauncherContainers(engine);
   const carried = new Set(containers.map((container) => container.labels[LABELS.launchId]));
   const gone = dead.filter((launch) => !carried.has(launch.launchId));
@@ -36,7 +39,7 @@ const settleAll = async (deps: CliDeps, engine: Backend) => {
   await Promise.all(gone.map((launch) => settleLaunch(deps, launch)));
 };
 
-export const settleDeadLaunches = (deps: CliDeps, engine: Backend) =>
-  settleAll(deps, engine).catch((error: unknown) => {
+export const settleDeadLaunches = (deps: CliDeps, engine: Backend, dead: Launch[]) =>
+  settleAll(deps, engine, dead).catch((error: unknown) => {
     warnFailure(deps, "sessions: the markers of ended launches were not removed", error);
   });
