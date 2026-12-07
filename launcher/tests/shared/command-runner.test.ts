@@ -37,7 +37,7 @@ describe("createProcessRunner run", () => {
   });
 
   it("kills a child that outlives the timeout and reports code 124 with the output so far", async () => {
-    const script = "process.stdout.write('started'); setInterval(() => undefined, 1000)";
+    const script = "process.stdout.write('started'); setTimeout(() => process.exit(0), 60_000)";
     const begun = Date.now();
     const result = await runner.run(node, ["-e", script], { timeoutMs: 500 });
 

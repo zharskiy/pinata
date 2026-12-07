@@ -528,7 +528,7 @@ describe("the update check at launch", () => {
 
     await writeText(
       failing.script,
-      `import { existsSync, writeFileSync } from "node:fs";\nwriteFileSync(process.env.PID_FILE, String(process.pid));\nsetInterval(() => existsSync(\`\${process.env.PID_FILE}.go\`) && process.exit(1), 20);`,
+      `import { existsSync, writeFileSync } from "node:fs";\nwriteFileSync(process.env.PID_FILE, String(process.pid));\nsetTimeout(() => process.exit(0), 60_000);\nsetInterval(() => existsSync(\`\${process.env.PID_FILE}.go\`) && process.exit(1), 20);`,
     );
 
     expect(await run([], failing.harness.deps)).toBe(0);
