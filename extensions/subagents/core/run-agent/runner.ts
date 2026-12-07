@@ -97,6 +97,7 @@ type LaunchSlot = {
 
 type Live = {
   child?: ChildSession;
+  placing?: Promise<unknown>;
   spawning?: Promise<ChildSession | undefined>;
   lastStopReason?: StopReason;
   lastToolCalls: number;
@@ -339,6 +340,8 @@ export const createRunner = (deps: RunnerDeps): Runner => {
     releaseSlot(live);
 
     lives.delete(id);
+
+    await live.placing;
 
     const child = await live.spawning;
 
@@ -745,7 +748,11 @@ export const createRunner = (deps: RunnerDeps): Runner => {
     const session = deps.session();
     const definition = slot.definition;
 
-    const placement = await place(record, definition, session.cwd);
+    const placing = place(record, definition, session.cwd);
+
+    live.placing = placing;
+
+    const placement = await placing;
 
     if ("error" in placement) {
       deps.registry.close(record.id, { state: "failed", error: placement.error });

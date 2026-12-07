@@ -401,6 +401,18 @@ describe("worktree agents", () => {
     expect(record.worktree?.cleanup).toBe("removed");
   });
 
+  it("removes the worktree of an agent whose checkout was being created at shutdown when shutdown returns", async () => {
+    const repo = createRepo();
+    const { start, registry, services } = setup(repo);
+
+    await start();
+    await vi.waitFor(() => expect(existsSync(join(repo, ".pi", "worktrees"))).toBe(true), { interval: 1 });
+    await (services.require("runner") as Runner).shutdown("quit");
+
+    expect(registry.list()[0].worktree?.cleanup).toBe("removed");
+    expect(git(repo, "branch", "--list", "pi-agents/*")).toBe("");
+  });
+
   it("closes the agent as failed with the git error before spawning outside a repository", async () => {
     const outside = tempDir("pi-subagents-plain-");
     const { run, runtime, current } = setup(outside);
