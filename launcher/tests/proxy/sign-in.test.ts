@@ -6,7 +6,7 @@ import { createSignIn } from "../../proxy/sign-in.ts";
 import { mcpAuthKey, readMcpLogins, stateLayout, withFileLock } from "../../shared/index.ts";
 import { tempDir } from "../support/temp-dir.ts";
 
-const IGNORES_TERM = "process.on('SIGTERM', () => undefined); setInterval(() => undefined, 1000);";
+const IGNORES_TERM = "process.on('SIGTERM', () => undefined); setTimeout(() => process.exit(0), 60_000);";
 
 const MEMBER = `process.on("SIGTERM", () => undefined);
 require("node:fs").writeFileSync(process.argv[1], String(process.pid));
