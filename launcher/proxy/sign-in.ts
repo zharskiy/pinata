@@ -186,6 +186,12 @@ export const createSignIn = (deps: SignInDeps): SignIn => {
 
         void entry.done.then(() => running.delete(key));
 
+        child.once("close", () => {
+          if (closing.now) {
+            signalGroup(child.pid, "SIGKILL");
+          }
+        });
+
         if (closing.now) {
           signalGroup(child.pid, "SIGTERM");
 
