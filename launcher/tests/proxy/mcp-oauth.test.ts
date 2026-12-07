@@ -53,11 +53,11 @@ if (mode === "sign-in") {
 }
 
 if (mode === "hang") {
-  const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+  const child = spawn(process.execPath, ["-e", "setTimeout(() => process.exit(0), 60_000)"], { stdio: "ignore" });
 
   log({ child: child.pid });
 
-  setInterval(() => {}, 1000);
+  setTimeout(() => process.exit(0), 60_000);
 } else {
   process.exit(mode === "fail" ? 1 : 0);
 }
