@@ -132,7 +132,16 @@ describe("sign-in shutdown", () => {
 
     expect(await signIn.start("docs", "https://docs.test/mcp")).toBeDefined();
 
-    const member = Number(await vi.waitFor(() => readFile(pidFile, "utf8"), { timeout: 10_000 }));
+    const member = await vi.waitFor(
+      async () => {
+        const pid = Number(await readFile(pidFile, "utf8"));
+
+        expect(pid).toBeGreaterThan(0);
+
+        return pid;
+      },
+      { timeout: 10_000 },
+    );
 
     await signIn.close();
 
