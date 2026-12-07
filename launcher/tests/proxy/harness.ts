@@ -207,7 +207,13 @@ export const startTestRelay = async (
     },
   );
 
-  await untilAccepting(port);
+  try {
+    await untilAccepting(port);
+  } catch (error) {
+    relay.kill();
+
+    throw error;
+  }
 
   const close = () =>
     new Promise<void>((resolve) => {
