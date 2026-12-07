@@ -165,13 +165,11 @@ describe("guardRecursiveRemovals", () => {
     const dir = mkdtempSync(join(tmpdir(), "removal-guard-"));
     const { forms, removed } = fakeModules();
 
-    onTestFinished(() => {
-      rmdirSync(dir);
-    });
-
     Object.values(forms).forEach((remove) => {
       remove(dir);
     });
+
+    rmdirSync(dir);
 
     expect(removed).toEqual(Object.keys(forms).map(() => dir));
   });
