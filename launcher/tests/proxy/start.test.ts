@@ -68,7 +68,9 @@ const ensure = async (input: ProxyInput, othersLive = false) =>
 const isAlive = (child: ChildProcess) => child.exitCode === null && child.signalCode === null;
 
 const idle = () => {
-  const child = spawn(process.execPath, ["-e", "setTimeout(() => process.exit(0), 60_000)"], { stdio: "ignore" });
+  const child = spawn(process.execPath, ["-e", "setTimeout(() => process.exit(0), 60_000)"], {
+    stdio: "ignore",
+  });
 
   idlers.push(child);
 
