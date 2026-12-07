@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll } from "vitest";
+import { afterAll, beforeAll } from "vitest";
 
 export const useTempDirs = () => {
   const created: string[] = [];
@@ -25,9 +25,13 @@ export const useTempDirs = () => {
 
 export const usePrivateTmpdir = () => {
   const previous = process.env.TMPDIR;
-  const dir = mkdtempSync(join(tmpdir(), "pi-test-tmpdir-"));
+  let dir = "";
 
-  process.env.TMPDIR = dir;
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), "pi-test-tmpdir-"));
+
+    process.env.TMPDIR = dir;
+  });
 
   afterAll(() => {
     if (previous === undefined) {
