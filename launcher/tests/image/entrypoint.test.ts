@@ -14,7 +14,8 @@ import {
 } from "node:fs/promises";
 import { type AddressInfo, createServer } from "node:net";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
+import { signalGroup } from "../../proxy/index.ts";
 import { launcherRoot } from "../../shared/index.ts";
 import { tempDir } from "../support/temp-dir.ts";
 
@@ -394,9 +395,10 @@ describe("image entrypoint", () => {
       },
     });
     const child = spawn("sh", run.args, { env: run.env, detached: true, stdio: "ignore" });
-    const status = await new Promise<number | null>((resolve) => child.on("exit", resolve));
 
-    process.kill(-(child.pid ?? 0), "SIGKILL");
+    onTestFinished(() => signalGroup(child.pid, "SIGKILL"));
+
+    const status = await new Promise<number | null>((resolve) => child.on("exit", resolve));
 
     expect(status).toBe(0);
     expect(await readFile(paths.ready, "utf8")).toBe("");
