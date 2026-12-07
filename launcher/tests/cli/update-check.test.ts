@@ -24,7 +24,7 @@ const PI: HostPi = { command: [], hostJob: [], version: "1.7.0", packageDir: "/p
 
 const printing = (value: unknown) => `process.stdout.write(${JSON.stringify(JSON.stringify(value))});`;
 
-const SLEEPING = "setInterval(() => undefined, 1000);";
+const SLEEPING = "setTimeout(() => process.exit(0), 60_000);";
 
 interface CheckOptions {
   timeoutMs?: number;
