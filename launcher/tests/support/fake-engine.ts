@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { mkdir, rm } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { Socket } from "node:net";
 import { dirname, join } from "node:path";
@@ -1013,10 +1013,6 @@ export const createFakeEngine = async (options: FakeEngineOptions = {}) => {
     server.closeAllConnections();
 
     await new Promise((resolve) => server.close(resolve));
-
-    if (directory !== undefined) {
-      await rm(directory, { recursive: true, force: true });
-    }
   };
 
   return {
