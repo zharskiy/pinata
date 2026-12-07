@@ -750,7 +750,7 @@ export const createRunner = (deps: RunnerDeps): Runner => {
 
     const placing = place(record, definition, session.cwd);
 
-    live.placing = placing;
+    live.placing = placing.catch(() => undefined);
 
     const placement = await placing;
 
