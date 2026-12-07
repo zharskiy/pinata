@@ -165,11 +165,13 @@ describe("guardRecursiveRemovals", () => {
     const dir = mkdtempSync(join(tmpdir(), "removal-guard-"));
     const { forms, removed } = fakeModules();
 
+    onTestFinished(() => {
+      rmdirSync(dir);
+    });
+
     Object.values(forms).forEach((remove) => {
       remove(dir);
     });
-
-    rmdirSync(dir);
 
     expect(removed).toEqual(Object.keys(forms).map(() => dir));
   });
@@ -184,12 +186,19 @@ describe("guardRecursiveRemovals", () => {
 });
 
 const tempLink = (target: string) => {
-  const link = join(mkdtempSync(join(tmpdir(), "removal-guard-")), "link");
+  const parent = mkdtempSync(join(tmpdir(), "removal-guard-"));
+  const link = join(parent, "link");
+
+  onTestFinished(() => {
+    rmSync(parent, RECURSIVE);
+  });
 
   symlinkSync(target, link);
 
   return link;
 };
+
+const pathOf = (entry: string | (() => string)) => (typeof entry === "string" ? entry : entry());
 
 const guardsWithTemp = async (temp: string) => {
   vi.stubEnv("TMPDIR", temp);
@@ -249,6 +258,12 @@ describe("a recursive removal through a symlink", () => {
     const target = mkdtempSync(join(tmpdir(), "removal-guard-target-"));
     const link = join(temp, "link");
 
+    onTestFinished(() => {
+      rmSync(temp, RECURSIVE);
+
+      rmSync(target, RECURSIVE);
+    });
+
     symlinkSync(target, link);
 
     const remove = throughGuard((await guardsWithTemp(temp)).guardRecursiveRemovals);
@@ -260,10 +275,6 @@ describe("a recursive removal through a symlink", () => {
 
     expect(() => lstatSync(link)).toThrow();
     expect(existsSync(target)).toBe(true);
-
-    rmSync(temp, RECURSIVE);
-
-    rmSync(target, RECURSIVE);
   });
 });
 
@@ -317,17 +328,18 @@ describe("the working copy rule", () => {
     "the repo root with a trailing separator": `${repoRoot}/`,
     "a folder holding the repo": dirname(repoRoot),
     "the root": "/",
-    "a temp link to the repo root with a trailing separator": `${tempLink(repoRoot)}/`,
+    "a temp link to the repo root with a trailing separator": () => `${tempLink(repoRoot)}/`,
   };
   const passed = {
     "a folder inside the repo": join(repoRoot, "node_modules", `absent-${randomUUID()}`),
     "a folder beside the repo": join(dirname(repoRoot), `absent-${randomUUID()}`),
     "a live cache folder": join(homedir(), ".cache", "pinata-live", `absent-${randomUUID()}`),
     "a temp folder": join(tmpdir(), `absent-${randomUUID()}`),
-    "a temp link to the repo root": tempLink(repoRoot),
+    "a temp link to the repo root": () => tempLink(repoRoot),
   };
 
-  it.each(Object.entries(refused))("refuses every form for %s", async (_, path) => {
+  it.each(Object.entries(refused))("refuses every form for %s", async (_, entry) => {
+    const path = pathOf(entry);
     const modules = fakeModules(guardWorkingCopy);
 
     await expectRefused(modules, path, "it holds the working copy");
@@ -335,7 +347,8 @@ describe("the working copy rule", () => {
     expect(modules.removed).toEqual([]);
   });
 
-  it.each(Object.entries(passed))("passes every form for %s", (_, path) => {
+  it.each(Object.entries(passed))("passes every form for %s", (_, entry) => {
+    const path = pathOf(entry);
     const { forms, removed } = fakeModules(guardWorkingCopy);
 
     Object.values(forms).forEach((remove) => {
