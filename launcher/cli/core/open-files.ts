@@ -1,4 +1,4 @@
-import { inSequence } from "../../../helpers/index.ts";
+import { inSequence } from "../../../shared/helpers/index.ts";
 import { LauncherError } from "../../shared/index.ts";
 import { isSet } from "../prompt/index.ts";
 import { type CliDeps, isTerminal } from "./deps.ts";

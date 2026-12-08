@@ -1,4 +1,4 @@
-import { parsedUrl, parseJsonOrUndefined } from "../../helpers/index.ts";
+import { parsedUrl, parseJsonOrUndefined } from "../../shared/helpers/index.ts";
 import { INI_KEY, iniValue } from "./ini.ts";
 import { mavenServerSecret } from "./maven-xml.ts";
 import { npmrcValue } from "./npmrc.ts";

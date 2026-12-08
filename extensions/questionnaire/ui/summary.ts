@@ -1,4 +1,3 @@
-import { counted } from "../../../helpers/index.ts";
 import type {
   ThemeLike,
   ToolRender,
@@ -7,6 +6,7 @@ import type {
 } from "../../../platform/pi-adapter/index.ts";
 import { DOT } from "../../../platform/shared/index.ts";
 import { markOf, type RowChild, row, rowChildren, rowText } from "../../../platform/ui-kit/index.ts";
+import { counted } from "../../../shared/helpers/index.ts";
 import {
   type Answer,
   labelOf,

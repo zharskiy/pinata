@@ -1,4 +1,4 @@
-import { readTextOrUndefined } from "../../../helpers/index.ts";
+import { readTextOrUndefined } from "../../../shared/helpers/index.ts";
 import type { FileSecret } from "../../config/index.ts";
 import { expandHome, toolConfigValue } from "../../shared/index.ts";
 import type { CachedSecret } from "./cache.ts";

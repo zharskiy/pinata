@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { errorMessage } from "../../../helpers/index.ts";
+import { errorMessage } from "../../../shared/helpers/index.ts";
 import { formatCost, formatMoney, formatPercent, formatTokens, formatWindow } from "../text/format.ts";
 
 describe("shared formatters", () => {

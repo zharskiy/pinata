@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { chmod, mkdir, readdir, readFile, realpath, stat, symlink, truncate } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { PERMISSION_BITS } from "../../../helpers/index.ts";
+import { PERMISSION_BITS } from "../../../shared/helpers/index.ts";
 import { prepareHostSessions, probeHostSessions, sweepHostSessions } from "../../provision/index.ts";
 import { createFakeBackend } from "../support/fake-backend.ts";
 import { exists } from "../support/temp-dir.ts";

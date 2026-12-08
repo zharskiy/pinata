@@ -1,4 +1,4 @@
-import { inSequence } from "../../helpers/index.ts";
+import { inSequence } from "../../shared/helpers/index.ts";
 import type { AgentRuntime, Host } from "../pi-adapter/index.ts";
 import type { Bus, Disable, EventMap, ExtensionPaths, Plugin, Services } from "../shared/index.ts";
 import { createBus } from "./bus.ts";

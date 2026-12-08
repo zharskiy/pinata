@@ -3,7 +3,7 @@ import { realpath } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isWithin } from "../../helpers/index.ts";
+import { isWithin } from "../../shared/helpers/index.ts";
 
 export const PI_AGENT_DIR_VARIABLE = "PI_CODING_AGENT_DIR";
 

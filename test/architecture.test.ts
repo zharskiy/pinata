@@ -20,8 +20,8 @@ const EXTENSIONS = join(ROOT, "extensions");
 const PLATFORM = join(ROOT, "platform");
 const LAYERS = ["pi-adapter", "shared", "ui-kit", "extension-manager"].map((name) => join(PLATFORM, name));
 const LAUNCHER = join(ROOT, "launcher");
-const COMMON = join(ROOT, "common");
-const HELPERS = join(ROOT, "helpers");
+const COMMON = join(ROOT, "shared", "common");
+const HELPERS = join(ROOT, "shared", "helpers");
 const HELPERS_INDEX = join(HELPERS, "index.ts");
 const LAUNCHER_BUILD = "dist";
 const PI_PACKAGE_REFERENCE =
@@ -131,7 +131,7 @@ const isNormalised = (specifier: string) => {
 };
 
 const PACKAGE_ROOT = /^(?:@[^/]+\/)?[^/]+$/;
-const STANDALONE = /^(?:launcher|common|helpers)\//;
+const STANDALONE = /^(?:launcher|shared\/common|shared\/helpers)\//;
 
 const launcherFiles = sourceFiles;
 
@@ -423,7 +423,7 @@ describe("architecture", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("imports a built-in in launcher/, common/ and helpers/ with node:, and a package by its bare name outside launcher/hostpi/*.mjs", () => {
+  it("imports a built-in in launcher/, shared/common/ and shared/helpers/ with node:, and a package by its bare name outside launcher/hostpi/*.mjs", () => {
     const offenders = imports
       .filter((edge) => STANDALONE.test(edge.from))
       .filter((edge) =>
@@ -560,7 +560,7 @@ describe("architecture", () => {
       expect.arrayContaining([
         "launcher/image/Dockerfile",
         "launcher/cli/main.ts",
-        "common/session-prune/index.ts",
+        "shared/common/session-prune/index.ts",
         "platform/shared/index.ts",
         "extensions/update-notice/api/plugin.ts",
       ]),
@@ -888,7 +888,7 @@ const helperShadows = (files: string[], names: string[]) =>
   );
 
 describe("helpers", () => {
-  it("keeps product words out of helpers/ code", () => {
+  it("keeps product words out of shared/helpers/ code", () => {
     const offenders = shippedHelperFiles()
       .filter((file) => PRODUCT_WORDS.test(readFileSync(file, "utf8")))
       .map(repoPathOf);
@@ -897,7 +897,7 @@ describe("helpers", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("lets no top-level function or const outside helpers/ take the name of a helpers/ export", () => {
+  it("lets no top-level function or const outside shared/helpers/ take the name of a shared/helpers/ export", () => {
     const names = helperNamesIn(readFileSync(HELPERS_INDEX, "utf8"));
     const files = allFiles().filter((file) => !isInside(HELPERS)(file));
 

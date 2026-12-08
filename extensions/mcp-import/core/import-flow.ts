@@ -1,4 +1,10 @@
 import {
+  readText,
+  type SettingsScope,
+  settingsPath,
+  writeSettingsFile,
+} from "../../../platform/shared/index.ts";
+import {
   type Found,
   findServers,
   MIGRATORS,
@@ -6,14 +12,8 @@ import {
   type Plan,
   planImport,
   type Skipped,
-} from "../../../common/mcp-migrate/index.ts";
-import { errorMessage, homeRelative } from "../../../helpers/index.ts";
-import {
-  readText,
-  type SettingsScope,
-  settingsPath,
-  writeSettingsFile,
-} from "../../../platform/shared/index.ts";
+} from "../../../shared/common/mcp-migrate/index.ts";
+import { errorMessage, homeRelative } from "../../../shared/helpers/index.ts";
 
 export const MCP_FILE = "mcp.json";
 

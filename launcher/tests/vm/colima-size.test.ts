@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { GIB } from "../../../helpers/index.ts";
+import { GIB } from "../../../shared/helpers/index.ts";
 import type { VmTarget } from "../../vm/index.ts";
 import { createVm } from "../../vm/vm.ts";
 import { createFakeRunner, type FakeResponder } from "../support/fake-runner.ts";

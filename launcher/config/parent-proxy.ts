@@ -1,4 +1,4 @@
-import { parsedUrl } from "../../helpers/index.ts";
+import { parsedUrl } from "../../shared/helpers/index.ts";
 
 type Env = Record<string, string | undefined>;
 

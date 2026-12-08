@@ -1,5 +1,5 @@
 import { posix } from "node:path";
-import { errorMessage, MIB } from "../../helpers/index.ts";
+import { errorMessage, MIB } from "../../shared/helpers/index.ts";
 import { type Engine, execCapture } from "../engine/index.ts";
 import type { JsonObject } from "../hostpi/index.ts";
 import { GUEST_PATHS, jsonText, LauncherError } from "../shared/index.ts";

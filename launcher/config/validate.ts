@@ -1,4 +1,4 @@
-import { errorMessage, isPlainObject, isWithin, parsedUrl } from "../../helpers/index.ts";
+import { errorMessage, isPlainObject, isWithin, parsedUrl } from "../../shared/helpers/index.ts";
 import {
   GUEST_HOME,
   guestReservedOver,

@@ -66,7 +66,7 @@ MCP secret names (`isMcpSecretName`): split at camelCase and non-alphanumerics; 
 | Volume copy reads outside its source | Pinata archives it without following links in any path component. | `container/archive.ts` | `container/archive.test.ts` |
 | Session dir mount points elsewhere | Mounted only as a real slug dir directly under the real sessions dir. | `workspace/pi-session-dir.ts` | `workspace/pi-session-dir.test.ts` |
 | Planted session misleads host pi | Outside-`cwd` sessions are renamed `.rejected-*`; links and special files are removed, not followed. | `provision/host-sessions.ts` | `provision/host-sessions.test.ts` |
-| Forged data makes host prune delete too much | Container-written data only keeps more ([safety](../common/session-prune/ARCHITECTURE.md#safety)). | `cli/core/prune-sessions.ts` | `cli/prune-sessions.test.ts` |
+| Forged data makes host prune delete too much | Container-written data only keeps more ([safety](../shared/common/session-prune/ARCHITECTURE.md#safety)). | `cli/core/prune-sessions.ts` | `cli/prune-sessions.test.ts` |
 | Git dir outside the root | Refused before VM work. | `workspace/roots.ts` | `workspace/roots.test.ts` |
 | Service escapes confinement | No capabilities, read-only root, non-root uid, own `env`, egress only via the proxy. | `container/services.ts` | `container/services.test.ts` |
 

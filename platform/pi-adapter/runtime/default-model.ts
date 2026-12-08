@@ -1,6 +1,6 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { getAgentDir, SettingsManager } from "@earendil-works/pi-coding-agent";
-import { errorMessage } from "../../../helpers/index.ts";
+import { errorMessage } from "../../../shared/helpers/index.ts";
 import { modelRefOf, splitModelRef, type ThinkingLevel } from "../types/model.ts";
 
 const widenScope = (settings: SettingsManager, ctx: ExtensionContext, ref: string) => {

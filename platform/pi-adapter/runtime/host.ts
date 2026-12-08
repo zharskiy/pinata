@@ -5,7 +5,7 @@ import type {
   SessionManager,
 } from "@earendil-works/pi-coding-agent";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
-import { errorMessage, inSequence, timerSlot } from "../../../helpers/index.ts";
+import { errorMessage, inSequence, timerSlot } from "../../../shared/helpers/index.ts";
 import { contextHost } from "../context/context-facts.ts";
 import { contextOf, usageByKind } from "../context/usage-math.ts";
 import { createEditorHooks } from "../editor/editor.ts";

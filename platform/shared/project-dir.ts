@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { hasErrorCode } from "../../helpers/index.ts";
+import { hasErrorCode } from "../../shared/helpers/index.ts";
 
 const PROJECT_DIR = ".pi";
 

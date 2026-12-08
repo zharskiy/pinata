@@ -41,7 +41,7 @@
   },
   "overrides": [
     {
-      "includes": ["extensions/mcp-import/tests/**", "common/*/tests/**"],
+      "includes": ["extensions/mcp-import/tests/**", "shared/common/*/tests/**"],
       "linter": {
         "rules": {
           "suspicious": {
@@ -72,7 +72,7 @@
                     "message": "pi-adapter imports nothing from the repo (R3)."
                   },
                   {
-                    "group": ["**/shared/**"],
+                    "group": ["**/shared/**", "!**/shared/helpers/index.ts", "!**/shared/common/*/index.ts"],
                     "message": "pi-adapter imports nothing from the repo (R3)."
                   },
                   {
@@ -81,7 +81,7 @@
                   },
                   {
                     "group": ["**/helpers/**", "!**/helpers/index.ts"],
-                    "message": "Import helpers/ only through helpers/index.ts."
+                    "message": "Import shared/helpers/ only through shared/helpers/index.ts."
                   }
                 ]
               }
@@ -112,7 +112,7 @@
                     "message": "pi-adapter imports nothing from the repo (R3)."
                   },
                   {
-                    "group": ["**/shared/**"],
+                    "group": ["**/shared/**", "!**/shared/helpers/index.ts", "!**/shared/common/*/index.ts"],
                     "message": "pi-adapter imports nothing from the repo (R3)."
                   },
                   {
@@ -125,7 +125,7 @@
                   },
                   {
                     "group": ["**/helpers/**", "!**/helpers/index.ts"],
-                    "message": "Import helpers/ only through helpers/index.ts."
+                    "message": "Import shared/helpers/ only through shared/helpers/index.ts."
                   }
                 ]
               }
@@ -156,7 +156,7 @@
                     "message": "Adapter tests use test/framework and the adapter only."
                   },
                   {
-                    "group": ["**/shared/**"],
+                    "group": ["**/shared/**", "!**/shared/helpers/index.ts", "!**/shared/common/*/index.ts"],
                     "message": "Adapter tests use test/framework and the adapter only."
                   },
                   {
@@ -165,7 +165,7 @@
                   },
                   {
                     "group": ["**/helpers/**", "!**/helpers/index.ts"],
-                    "message": "Import helpers/ only through helpers/index.ts."
+                    "message": "Import shared/helpers/ only through shared/helpers/index.ts."
                   }
                 ]
               }
@@ -205,7 +205,7 @@
                   },
                   {
                     "group": ["**/helpers/**", "!**/helpers/index.ts"],
-                    "message": "Import helpers/ only through helpers/index.ts."
+                    "message": "Import shared/helpers/ only through shared/helpers/index.ts."
                   }
                 ]
               }
@@ -245,7 +245,7 @@
                   },
                   {
                     "group": ["**/helpers/**", "!**/helpers/index.ts"],
-                    "message": "Import helpers/ only through helpers/index.ts."
+                    "message": "Import shared/helpers/ only through shared/helpers/index.ts."
                   }
                 ]
               }
@@ -268,7 +268,12 @@
                     "message": "Import pi-adapter only through pi-adapter/index.ts."
                   },
                   {
-                    "group": ["**/shared/**", "!**/shared/index.ts"],
+                    "group": [
+                      "**/shared/**",
+                      "!**/shared/index.ts",
+                      "!**/shared/helpers/index.ts",
+                      "!**/shared/common/*/index.ts"
+                    ],
                     "message": "Import shared only through shared/index.ts."
                   },
                   {
@@ -285,7 +290,7 @@
                   },
                   {
                     "group": ["**/helpers/**", "!**/helpers/index.ts"],
-                    "message": "Import helpers/ only through helpers/index.ts."
+                    "message": "Import shared/helpers/ only through shared/helpers/index.ts."
                   }
                 ]
               }
@@ -308,7 +313,12 @@
                     "message": "Import pi-adapter only through pi-adapter/index.ts."
                   },
                   {
-                    "group": ["**/shared/**", "!**/shared/index.ts"],
+                    "group": [
+                      "**/shared/**",
+                      "!**/shared/index.ts",
+                      "!**/shared/helpers/index.ts",
+                      "!**/shared/common/*/index.ts"
+                    ],
                     "message": "Import shared only through shared/index.ts."
                   },
                   {
@@ -325,7 +335,7 @@
                   },
                   {
                     "group": ["**/helpers/**", "!**/helpers/index.ts"],
-                    "message": "Import helpers/ only through helpers/index.ts."
+                    "message": "Import shared/helpers/ only through shared/helpers/index.ts."
                   }
                 ]
               }
@@ -348,7 +358,12 @@
                     "message": "Import pi-adapter only through pi-adapter/index.ts."
                   },
                   {
-                    "group": ["**/shared/**", "!**/shared/index.ts"],
+                    "group": [
+                      "**/shared/**",
+                      "!**/shared/index.ts",
+                      "!**/shared/helpers/index.ts",
+                      "!**/shared/common/*/index.ts"
+                    ],
                     "message": "Import shared only through shared/index.ts."
                   },
                   {
@@ -365,7 +380,7 @@
                   },
                   {
                     "group": ["**/helpers/**", "!**/helpers/index.ts"],
-                    "message": "Import helpers/ only through helpers/index.ts."
+                    "message": "Import shared/helpers/ only through shared/helpers/index.ts."
                   }
                 ]
               }
@@ -388,7 +403,12 @@
                     "message": "Import pi-adapter only through pi-adapter/index.ts."
                   },
                   {
-                    "group": ["**/shared/**", "!**/shared/index.ts"],
+                    "group": [
+                      "**/shared/**",
+                      "!**/shared/index.ts",
+                      "!**/shared/helpers/index.ts",
+                      "!**/shared/common/*/index.ts"
+                    ],
                     "message": "Import shared only through shared/index.ts."
                   },
                   {
@@ -405,7 +425,7 @@
                   },
                   {
                     "group": ["**/helpers/**", "!**/helpers/index.ts"],
-                    "message": "Import helpers/ only through helpers/index.ts."
+                    "message": "Import shared/helpers/ only through shared/helpers/index.ts."
                   }
                 ]
               }
@@ -436,7 +456,7 @@
                     "message": "Import ui-kit only through ui-kit/index.ts."
                   },
                   {
-                    "group": ["**/shared/**", "!**/shared/index.ts"],
+                    "group": ["**/platform/shared/**", "!**/platform/shared/index.ts"],
                     "message": "Import shared only through shared/index.ts."
                   },
                   {
@@ -449,7 +469,7 @@
                   },
                   {
                     "group": ["**/helpers/**", "!**/helpers/index.ts"],
-                    "message": "Import helpers/ only through helpers/index.ts."
+                    "message": "Import shared/helpers/ only through shared/helpers/index.ts."
                   }
                 ]
               }
@@ -480,7 +500,7 @@
                     "message": "Import ui-kit only through ui-kit/index.ts."
                   },
                   {
-                    "group": ["**/shared/**", "!**/shared/index.ts"],
+                    "group": ["**/platform/shared/**", "!**/platform/shared/index.ts"],
                     "message": "Import shared only through shared/index.ts."
                   },
                   {
@@ -493,7 +513,7 @@
                   },
                   {
                     "group": ["**/helpers/**", "!**/helpers/index.ts"],
-                    "message": "Import helpers/ only through helpers/index.ts."
+                    "message": "Import shared/helpers/ only through shared/helpers/index.ts."
                   }
                 ]
               }
@@ -524,7 +544,7 @@
                     "message": "Import ui-kit only through ui-kit/index.ts."
                   },
                   {
-                    "group": ["**/shared/**", "!**/shared/index.ts"],
+                    "group": ["**/platform/shared/**", "!**/platform/shared/index.ts"],
                     "message": "Import shared only through shared/index.ts."
                   },
                   {
@@ -537,7 +557,7 @@
                   },
                   {
                     "group": ["**/helpers/**", "!**/helpers/index.ts"],
-                    "message": "Import helpers/ only through helpers/index.ts."
+                    "message": "Import shared/helpers/ only through shared/helpers/index.ts."
                   }
                 ]
               }
@@ -568,7 +588,7 @@
                     "message": "Import ui-kit only through ui-kit/index.ts."
                   },
                   {
-                    "group": ["**/shared/**", "!**/shared/index.ts"],
+                    "group": ["**/platform/shared/**", "!**/platform/shared/index.ts"],
                     "message": "Import shared only through shared/index.ts."
                   },
                   {
@@ -581,7 +601,7 @@
                   },
                   {
                     "group": ["**/helpers/**", "!**/helpers/index.ts"],
-                    "message": "Import helpers/ only through helpers/index.ts."
+                    "message": "Import shared/helpers/ only through shared/helpers/index.ts."
                   }
                 ]
               }
@@ -604,7 +624,7 @@
                     "message": "Import pi-adapter only through pi-adapter/index.ts."
                   },
                   {
-                    "group": ["**/shared/**", "!**/shared/index.ts"],
+                    "group": ["**/platform/shared/**", "!**/platform/shared/index.ts"],
                     "message": "Import shared only through shared/index.ts."
                   },
                   {
@@ -629,7 +649,7 @@
                   },
                   {
                     "group": ["**/helpers/**", "!**/helpers/index.ts"],
-                    "message": "Import helpers/ only through helpers/index.ts."
+                    "message": "Import shared/helpers/ only through shared/helpers/index.ts."
                   }
                 ]
               }
@@ -652,7 +672,7 @@
                     "message": "Import pi-adapter only through pi-adapter/index.ts."
                   },
                   {
-                    "group": ["**/shared/**", "!**/shared/index.ts"],
+                    "group": ["**/platform/shared/**", "!**/platform/shared/index.ts"],
                     "message": "Import shared only through shared/index.ts."
                   },
                   {
@@ -677,7 +697,7 @@
                   },
                   {
                     "group": ["**/helpers/**", "!**/helpers/index.ts"],
-                    "message": "Import helpers/ only through helpers/index.ts."
+                    "message": "Import shared/helpers/ only through shared/helpers/index.ts."
                   }
                 ]
               }
@@ -700,7 +720,7 @@
                     "message": "Import pi-adapter only through pi-adapter/index.ts."
                   },
                   {
-                    "group": ["**/shared/**", "!**/shared/index.ts"],
+                    "group": ["**/platform/shared/**", "!**/platform/shared/index.ts"],
                     "message": "Import shared only through shared/index.ts."
                   },
                   {
@@ -731,7 +751,7 @@
                   },
                   {
                     "group": ["**/helpers/**", "!**/helpers/index.ts"],
-                    "message": "Import helpers/ only through helpers/index.ts."
+                    "message": "Import shared/helpers/ only through shared/helpers/index.ts."
                   }
                 ]
               }
@@ -758,7 +778,7 @@
                     "message": "Import ui-kit only through ui-kit/index.ts."
                   },
                   {
-                    "group": ["**/shared/**", "!**/shared/index.ts"],
+                    "group": ["**/platform/shared/**", "!**/platform/shared/index.ts"],
                     "message": "Import shared only through shared/index.ts."
                   },
                   {
@@ -779,7 +799,7 @@
                   },
                   {
                     "group": ["**/helpers/**", "!**/helpers/index.ts"],
-                    "message": "Import helpers/ only through helpers/index.ts."
+                    "message": "Import shared/helpers/ only through shared/helpers/index.ts."
                   }
                 ]
               }
@@ -806,7 +826,7 @@
                     "message": "Import ui-kit only through ui-kit/index.ts."
                   },
                   {
-                    "group": ["**/shared/**", "!**/shared/index.ts"],
+                    "group": ["**/platform/shared/**", "!**/platform/shared/index.ts"],
                     "message": "Import shared only through shared/index.ts."
                   },
                   {
@@ -827,7 +847,7 @@
                   },
                   {
                     "group": ["**/helpers/**", "!**/helpers/index.ts"],
-                    "message": "Import helpers/ only through helpers/index.ts."
+                    "message": "Import shared/helpers/ only through shared/helpers/index.ts."
                   }
                 ]
               }
@@ -854,7 +874,7 @@
                     "message": "Import ui-kit only through ui-kit/index.ts."
                   },
                   {
-                    "group": ["**/shared/**", "!**/shared/index.ts"],
+                    "group": ["**/platform/shared/**", "!**/platform/shared/index.ts"],
                     "message": "Import shared only through shared/index.ts."
                   },
                   {
@@ -875,7 +895,7 @@
                   },
                   {
                     "group": ["**/helpers/**", "!**/helpers/index.ts"],
-                    "message": "Import helpers/ only through helpers/index.ts."
+                    "message": "Import shared/helpers/ only through shared/helpers/index.ts."
                   }
                 ]
               }
@@ -906,7 +926,7 @@
                     "message": "Import ui-kit only through ui-kit/index.ts."
                   },
                   {
-                    "group": ["**/shared/**", "!**/shared/index.ts"],
+                    "group": ["**/platform/shared/**", "!**/platform/shared/index.ts"],
                     "message": "Import shared only through shared/index.ts."
                   },
                   {
@@ -919,7 +939,7 @@
                   },
                   {
                     "group": ["**/helpers/**", "!**/helpers/index.ts"],
-                    "message": "Import helpers/ only through helpers/index.ts."
+                    "message": "Import shared/helpers/ only through shared/helpers/index.ts."
                   }
                 ]
               }
@@ -950,7 +970,7 @@
                     "message": "Import ui-kit only through ui-kit/index.ts."
                   },
                   {
-                    "group": ["**/shared/**", "!**/shared/index.ts"],
+                    "group": ["**/platform/shared/**", "!**/platform/shared/index.ts"],
                     "message": "Import shared only through shared/index.ts."
                   },
                   {
@@ -963,7 +983,7 @@
                   },
                   {
                     "group": ["**/helpers/**", "!**/helpers/index.ts"],
-                    "message": "Import helpers/ only through helpers/index.ts."
+                    "message": "Import shared/helpers/ only through shared/helpers/index.ts."
                   }
                 ]
               }
@@ -994,7 +1014,7 @@
                     "message": "Import ui-kit only through ui-kit/index.ts."
                   },
                   {
-                    "group": ["**/shared/**", "!**/shared/index.ts"],
+                    "group": ["**/platform/shared/**", "!**/platform/shared/index.ts"],
                     "message": "Import shared only through shared/index.ts."
                   },
                   {
@@ -1007,7 +1027,7 @@
                   },
                   {
                     "group": ["**/helpers/**", "!**/helpers/index.ts"],
-                    "message": "Import helpers/ only through helpers/index.ts."
+                    "message": "Import shared/helpers/ only through shared/helpers/index.ts."
                   }
                 ]
               }
@@ -1038,7 +1058,7 @@
                     "message": "Import ui-kit only through ui-kit/index.ts."
                   },
                   {
-                    "group": ["**/shared/**", "!**/shared/index.ts"],
+                    "group": ["**/platform/shared/**", "!**/platform/shared/index.ts"],
                     "message": "Import shared only through shared/index.ts."
                   },
                   {
@@ -1051,7 +1071,7 @@
                   },
                   {
                     "group": ["**/helpers/**", "!**/helpers/index.ts"],
-                    "message": "Import helpers/ only through helpers/index.ts."
+                    "message": "Import shared/helpers/ only through shared/helpers/index.ts."
                   }
                 ]
               }
@@ -1082,7 +1102,7 @@
                     "message": "Import ui-kit only through ui-kit/index.ts."
                   },
                   {
-                    "group": ["**/shared/**", "!**/shared/index.ts"],
+                    "group": ["**/platform/shared/**", "!**/platform/shared/index.ts"],
                     "message": "Import shared only through shared/index.ts."
                   },
                   {
@@ -1099,7 +1119,7 @@
                   },
                   {
                     "group": ["**/helpers/**", "!**/helpers/index.ts"],
-                    "message": "Import helpers/ only through helpers/index.ts."
+                    "message": "Import shared/helpers/ only through shared/helpers/index.ts."
                   }
                 ]
               }
@@ -1126,7 +1146,7 @@
                     "message": "Import ui-kit only through ui-kit/index.ts."
                   },
                   {
-                    "group": ["**/shared/**", "!**/shared/index.ts"],
+                    "group": ["**/platform/shared/**", "!**/platform/shared/index.ts"],
                     "message": "Import shared only through shared/index.ts."
                   },
                   {
@@ -1139,7 +1159,7 @@
                   },
                   {
                     "group": ["**/helpers/**", "!**/helpers/index.ts"],
-                    "message": "Import helpers/ only through helpers/index.ts."
+                    "message": "Import shared/helpers/ only through shared/helpers/index.ts."
                   }
                 ]
               }
@@ -1170,7 +1190,7 @@
                     "message": "Import ui-kit only through ui-kit/index.ts."
                   },
                   {
-                    "group": ["**/shared/**", "!**/shared/index.ts"],
+                    "group": ["**/platform/shared/**", "!**/platform/shared/index.ts"],
                     "message": "Import shared only through shared/index.ts."
                   },
                   {
@@ -1183,7 +1203,7 @@
                   },
                   {
                     "group": ["**/helpers/**", "!**/helpers/index.ts"],
-                    "message": "Import helpers/ only through helpers/index.ts."
+                    "message": "Import shared/helpers/ only through shared/helpers/index.ts."
                   }
                 ]
               }
@@ -1214,7 +1234,7 @@
                     "message": "Import ui-kit only through ui-kit/index.ts."
                   },
                   {
-                    "group": ["**/shared/**", "!**/shared/index.ts"],
+                    "group": ["**/platform/shared/**", "!**/platform/shared/index.ts"],
                     "message": "Import shared only through shared/index.ts."
                   },
                   {
@@ -1227,7 +1247,7 @@
                   },
                   {
                     "group": ["**/helpers/**", "!**/helpers/index.ts"],
-                    "message": "Import helpers/ only through helpers/index.ts."
+                    "message": "Import shared/helpers/ only through shared/helpers/index.ts."
                   }
                 ]
               }
@@ -1237,7 +1257,7 @@
       }
     },
     {
-      "includes": ["common/**"],
+      "includes": ["shared/common/**"],
       "linter": {
         "rules": {
           "style": {
@@ -1247,23 +1267,23 @@
                 "patterns": [
                   {
                     "group": ["**/platform/**"],
-                    "message": "common/ is pi-free and imports no platform/ layer."
+                    "message": "shared/common/ is pi-free and imports no platform/ layer."
                   },
                   {
                     "group": ["**/extensions/**"],
-                    "message": "common/ never imports extensions/."
+                    "message": "shared/common/ never imports extensions/."
                   },
                   {
                     "group": ["**/launcher/**"],
-                    "message": "common/ never imports launcher/."
+                    "message": "shared/common/ never imports launcher/."
                   },
                   {
                     "group": ["**/test/**", "**/evals/**"],
-                    "message": "common/ never imports test/."
+                    "message": "shared/common/ never imports test/."
                   },
                   {
                     "group": ["**/helpers/**", "!**/helpers/index.ts"],
-                    "message": "Import helpers/ only through helpers/index.ts."
+                    "message": "Import shared/helpers/ only through shared/helpers/index.ts."
                   }
                 ]
               }
@@ -1273,7 +1293,7 @@
       }
     },
     {
-      "includes": ["helpers/**"],
+      "includes": ["shared/helpers/**"],
       "linter": {
         "rules": {
           "style": {
@@ -1283,7 +1303,7 @@
                 "patterns": [
                   {
                     "group": ["**", "!node:*", "!node:*/**", "!./**"],
-                    "message": "helpers/ imports only node:* and its own files: it knows nothing of the product, so everything else may import it."
+                    "message": "shared/helpers/ imports only node:* and its own files: it knows nothing of the product, so everything else may import it."
                   }
                 ]
               }
@@ -1293,7 +1313,7 @@
       }
     },
     {
-      "includes": ["helpers/tests/**"],
+      "includes": ["shared/helpers/tests/**"],
       "linter": {
         "rules": {
           "style": {
@@ -1303,7 +1323,7 @@
                 "patterns": [
                   {
                     "group": ["**", "!node:*", "!node:*/**", "!./**", "!../index.ts", "!vitest"],
-                    "message": "helpers/ tests import only node:*, vitest, their own files and helpers/index.ts."
+                    "message": "shared/helpers/ tests import only node:*, vitest, their own files and shared/helpers/index.ts."
                   }
                 ]
               }
@@ -1340,11 +1360,11 @@
                   },
                   {
                     "group": ["**/common/**", "!**/common/*/index.ts"],
-                    "message": "launcher/ imports common/ only through common/<name>/index.ts."
+                    "message": "launcher/ imports shared/common/ only through shared/common/<name>/index.ts."
                   },
                   {
                     "group": ["**/helpers/**", "!**/helpers/index.ts"],
-                    "message": "Import helpers/ only through helpers/index.ts."
+                    "message": "Import shared/helpers/ only through shared/helpers/index.ts."
                   }
                 ]
               }
@@ -1356,10 +1376,10 @@
     {
       "includes": [
         "launcher/**",
-        "common/**",
+        "shared/common/**",
         "platform/**",
         "extensions/**",
-        "helpers/**",
+        "shared/helpers/**",
         "!launcher/vm/**",
         "!**/tests/**"
       ],
@@ -1374,8 +1394,8 @@
         "launcher/**",
         "platform/**",
         "extensions/**",
-        "common/**",
-        "helpers/**",
+        "shared/common/**",
+        "shared/helpers/**",
         "!launcher/sandbox-contract/**",
         "!**/tests/**"
       ],
@@ -1394,8 +1414,8 @@
       "includes": [
         "launcher/**",
         "platform/**",
-        "common/**",
-        "helpers/**",
+        "shared/common/**",
+        "shared/helpers/**",
         "!launcher/sandbox-contract/**",
         "!**/tests/**"
       ],
@@ -1404,7 +1424,7 @@
     {
       "includes": [
         "launcher/**",
-        "common/**",
+        "shared/common/**",
         "platform/**",
         "extensions/**",
         "!**/tests/**",

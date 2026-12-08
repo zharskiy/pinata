@@ -24,7 +24,7 @@ const BUDGETS: Record<string, number> = {
   "extensions/subagents/ARCHITECTURE.md": 11_000,
   "platform/pi-adapter/ARCHITECTURE.md": 12_000,
   "extensions/transcript/ARCHITECTURE.md": 7_000,
-  "common/session-prune/ARCHITECTURE.md": 8_000,
+  "shared/common/session-prune/ARCHITECTURE.md": 8_000,
   "extensions/subagents/README.md": 9_000,
   "launcher/ARCHITECTURE.md": 32_000,
   "launcher/THREAT-MODEL.md": 18_500,
@@ -39,8 +39,8 @@ const BUDGETS: Record<string, number> = {
   ".agents/skills/update-pi/SKILL.md": 12_400,
 };
 const CLASS_BUDGETS: [RegExp, number][] = [
-  [/^(?:(?:extensions|platform|common)\/[^/]+|test\/framework)\/README\.md$/, 5_000],
-  [/^(?:(?:extensions|platform|common)\/[^/]+|test\/framework)\/ARCHITECTURE\.md$/, 6_000],
+  [/^(?:(?:extensions|platform|shared\/common)\/[^/]+|test\/framework)\/README\.md$/, 5_000],
+  [/^(?:(?:extensions|platform|shared\/common)\/[^/]+|test\/framework)\/ARCHITECTURE\.md$/, 6_000],
 ];
 const SKILL_FILE = /^\.agents\/skills\/[^/]+\/SKILL\.md$/;
 const FENCE = /^\s*(?:```|~~~)/;
@@ -50,7 +50,7 @@ const HEADING = /^#{1,6}\s+(.+?)\s*#*\s*$/;
 const HTML_ANCHOR = /<a\s+(?:name|id)="([^"]+)"/g;
 const EXTERNAL = /^[a-z][a-z0-9+.-]*:/i;
 const REPO_PATH =
-  /^(?:extensions|platform|common|helpers|launcher|test|skills|\.agents|\.github)\/[^\s<*{…]*\.[A-Za-z0-9]+$/;
+  /^(?:extensions|platform|shared\/common|shared\/helpers|launcher|test|skills|\.agents|\.github)\/[^\s<*{…]*\.[A-Za-z0-9]+$/;
 const BUILT_PATH = /^(?:launcher\/dist|test\/evals\/\.results)(?:\/|$)/;
 const CUT_NOT_RAISE =
   "Cut restatement of code (narration, file lists, constants, history) instead of raising the cap; see AGENTS.md for what a doc holds.";

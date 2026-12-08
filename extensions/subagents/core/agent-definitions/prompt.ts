@@ -1,4 +1,4 @@
-import { replaceLiteral } from "../../../../helpers/index.ts";
+import { replaceLiteral } from "../../../../shared/helpers/index.ts";
 import type { AgentDefinition } from "../model/agent-record.ts";
 
 export const knowledgeText = (template: string, server: string | undefined) =>

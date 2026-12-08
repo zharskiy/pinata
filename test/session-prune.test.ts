@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import * as shared from "../platform/shared/index.ts";
 import {
   DAYS,
   DEFAULT_DAYS,
@@ -8,8 +9,7 @@ import {
   readDays,
   SETTINGS_FILE,
   validDays,
-} from "../common/session-prune/index.ts";
-import * as shared from "../platform/shared/index.ts";
+} from "../shared/common/session-prune/index.ts";
 import { useTempDirs } from "./framework/index.ts";
 
 const temp = useTempDirs();

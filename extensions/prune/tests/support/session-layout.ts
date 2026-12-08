@@ -1,6 +1,6 @@
 import { mkdirSync, readdirSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { RUN_MANIFEST, runsDir } from "../../../../common/session-prune/index.ts";
+import { RUN_MANIFEST, runsDir } from "../../../../shared/common/session-prune/index.ts";
 import { createFakeHost, useTempDirs } from "../../../../test/framework/index.ts";
 
 const DAY_MS = 86_400_000;

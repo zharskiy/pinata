@@ -1,6 +1,6 @@
 import { readdir } from "node:fs/promises";
 import { join, posix } from "node:path";
-import { readTextOrUndefined } from "../../helpers/index.ts";
+import { readTextOrUndefined } from "../../shared/helpers/index.ts";
 import { readJsonObject } from "../shared/index.ts";
 import {
   checkoutOf,

@@ -1,4 +1,4 @@
-import { errorMessage } from "../../../../helpers/index.ts";
+import { errorMessage } from "../../../../shared/helpers/index.ts";
 import { mediaType, pageText, supported } from "./text.ts";
 
 type FetchLimits = { timeoutSeconds: number; maxBytes: number; maxChars: number };

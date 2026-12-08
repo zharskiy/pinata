@@ -2,7 +2,7 @@ import { mkdir, readdir, readFile, realpath, writeFile } from "node:fs/promises"
 import { createServer as createHttpsServer, type Server } from "node:https";
 import { basename, join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { readTextOrUndefined } from "../../../helpers/index.ts";
+import { readTextOrUndefined } from "../../../shared/helpers/index.ts";
 import type { CredentialRule } from "../../config/index.ts";
 import { createSecretResolver, type SecretResolver } from "../../proxy/secrets/index.ts";
 import type { LauncherCa } from "../../proxy/tls-ca.ts";

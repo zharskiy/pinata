@@ -1,7 +1,7 @@
 import type { Dirent, Stats } from "node:fs";
 import { lstat, readdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { isTemporaryName } from "../../../helpers/index.ts";
+import { isTemporaryName } from "../../../shared/helpers/index.ts";
 import { isLockSiblingName, stateLayout } from "../../shared/index.ts";
 
 const HOUR_MS = 60 * 60 * 1000;

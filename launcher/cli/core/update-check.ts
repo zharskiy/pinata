@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { errorMessage, isPlainObject, parseJsonOrUndefined } from "../../../helpers/index.ts";
+import { errorMessage, isPlainObject, parseJsonOrUndefined } from "../../../shared/helpers/index.ts";
 import { MAX_WRITE_BACK_CHARS } from "../../config/index.ts";
 import type { HostPi } from "../../hostpi/index.ts";
 import { NOTICE_STATUSES, type SessionNotice } from "../../sandbox-contract/index.ts";

@@ -1,4 +1,4 @@
-import { errorMessage, inSequence, readTextOrUndefined } from "../../helpers/index.ts";
+import { errorMessage, inSequence, readTextOrUndefined } from "../../shared/helpers/index.ts";
 import { LauncherError, lastLine, pemCertificates, type RunResult, sha256Hex } from "../shared/index.ts";
 import { type Colima, deferredWhileBusy, logHint } from "./profile.ts";
 import type { VmShareOptions } from "./types.ts";

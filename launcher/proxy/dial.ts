@@ -1,6 +1,6 @@
 import { lookup as dnsLookup, type LookupAddress, type LookupOptions } from "node:dns";
 import { connect, type LookupFunction, type Socket } from "node:net";
-import { connectedWithin } from "../../helpers/index.ts";
+import { connectedWithin } from "../../shared/helpers/index.ts";
 import { bypassesParent, dialViaParent, type ParentRoute } from "./parent.ts";
 import { restrictedAddress } from "./policy.ts";
 

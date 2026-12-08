@@ -8,8 +8,7 @@
     "test/framework/live/fixture-mcp-server.ts"
   ],
   "project": [
-    "common/**/*.ts",
-    "helpers/**/*.ts",
+    "shared/**/*.ts",
     "launcher/**/*.ts",
     "platform/**/*.ts",
     "extensions/**/*.ts",

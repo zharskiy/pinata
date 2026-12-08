@@ -1,6 +1,6 @@
 import type { X509Certificate } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { errorMessage, parseJsonOrUndefined, readTextOrUndefined } from "../../../helpers/index.ts";
+import { errorMessage, parseJsonOrUndefined, readTextOrUndefined } from "../../../shared/helpers/index.ts";
 import { execCapture } from "../../engine/index.ts";
 import {
   bypassesParent,

@@ -1,5 +1,5 @@
 import { appendFileSync } from "node:fs";
-import { formatDuration } from "../../../helpers/index.ts";
+import { formatDuration } from "../../../shared/helpers/index.ts";
 import { appendObservation, dropSnapshot } from "./eval-results.ts";
 import type { EvalResult, GradedRun } from "./rubric.ts";
 

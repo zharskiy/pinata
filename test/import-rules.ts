@@ -108,45 +108,57 @@ const IMPORT_RULES: IRegularForbiddenRuleType[] = [
   ),
   rule(
     "helpers-standalone",
-    "helpers/ imports only node:* and its own files, vitest in its tests.",
-    { path: "^helpers/", pathNot: "^helpers/tests/" },
-    { pathNot: "^helpers/(?!tests/)", dependencyTypesNot: ["core"] },
+    "shared/helpers/ imports only node:* and its own files, vitest in its tests.",
+    { path: "^shared/helpers/", pathNot: "^shared/helpers/tests/" },
+    { pathNot: "^shared/helpers/(?!tests/)", dependencyTypesNot: ["core"] },
   ),
   rule(
     "helpers-tests",
-    "helpers/ imports only node:* and its own files, vitest in its tests.",
-    { path: "^helpers/tests/" },
-    { pathNot: `^helpers/|${VITEST}`, dependencyTypesNot: ["core"] },
+    "shared/helpers/ imports only node:* and its own files, vitest in its tests.",
+    { path: "^shared/helpers/tests/" },
+    { pathNot: `^shared/helpers/|${VITEST}`, dependencyTypesNot: ["core"] },
   ),
   rule(
     "helpers-index",
-    "helpers/ is reached from outside only through helpers/index.ts.",
-    { pathNot: "^helpers/" },
-    { path: "^helpers/(?!index\\.ts$)" },
+    "shared/helpers/ is reached from outside only through shared/helpers/index.ts.",
+    { pathNot: "^shared/helpers/" },
+    { path: "^shared/helpers/(?!index\\.ts$)" },
   ),
   rule(
     "common-own-unit",
-    "A common/ unit imports only node:*, package dependencies, its own files and helpers/index.ts, vitest in its tests.",
-    { path: "^common/([^/]+)/" },
-    { dependencyTypes: ["local"], pathNot: "^(?:common/$1/|helpers/index\\.ts$)" },
+    "A shared/common/ unit imports only node:*, package dependencies, its own files and shared/helpers/index.ts, vitest in its tests.",
+    { path: "^shared/common/([^/]+)/" },
+    { dependencyTypes: ["local"], pathNot: "^(?:shared/common/$1/|shared/helpers/index\\.ts$)" },
   ),
   rule(
     "common-packages",
-    "A common/ unit imports only node:*, package dependencies, its own files and helpers/index.ts, vitest in its tests.",
-    { path: "^common/", pathNot: TESTS },
+    "A shared/common/ unit imports only node:*, package dependencies, its own files and shared/helpers/index.ts, vitest in its tests.",
+    { path: "^shared/common/", pathNot: TESTS },
     { dependencyTypesNot: ["core", "local", "npm"] },
   ),
   rule(
     "common-test-packages",
-    "A common/ unit imports only node:*, package dependencies, its own files and helpers/index.ts, vitest in its tests.",
-    { path: `^common/.*${TESTS}` },
+    "A shared/common/ unit imports only node:*, package dependencies, its own files and shared/helpers/index.ts, vitest in its tests.",
+    { path: `^shared/common/.*${TESTS}` },
     { dependencyTypesNot: ["core", "local", "npm"], pathNot: VITEST },
   ),
   rule(
     "common-index",
-    "A common/ unit is reached from outside only through its index.ts.",
-    { pathNot: "^common/" },
-    { path: "^common/[^/]+/(?!index\\.ts$)" },
+    "A shared/common/ unit is reached from outside only through its index.ts.",
+    { pathNot: "^shared/common/" },
+    { path: "^shared/common/[^/]+/(?!index\\.ts$)" },
+  ),
+  rule(
+    "pi-adapter-alone",
+    "platform/pi-adapter/ imports no other platform/ layer.",
+    { path: "^platform/pi-adapter/" },
+    { path: "^platform/(?!pi-adapter/)" },
+  ),
+  rule(
+    "platform-shared-index",
+    "platform/shared/ is reached from outside only through its index.ts.",
+    { pathNot: "^platform/shared/" },
+    { path: "^platform/shared/(?!index\\.ts$)" },
   ),
   rule(
     "sandbox-contract",
@@ -162,9 +174,12 @@ const IMPORT_RULES: IRegularForbiddenRuleType[] = [
   ),
   rule(
     "launcher-relative",
-    "launcher/ imports only node:*, launcher files, common/<name>/index.ts and helpers/index.ts.",
+    "launcher/ imports only node:*, launcher files, shared/common/<name>/index.ts and shared/helpers/index.ts.",
     { path: "^launcher/(?!tests/)" },
-    { dependencyTypes: ["local"], pathNot: "^(?:launcher/|helpers/index\\.ts$|common/[^/]+/index\\.ts$)" },
+    {
+      dependencyTypes: ["local"],
+      pathNot: "^(?:launcher/|shared/helpers/index\\.ts$|shared/common/[^/]+/index\\.ts$)",
+    },
   ),
   rule(
     "launcher-packages",
@@ -180,9 +195,9 @@ const IMPORT_RULES: IRegularForbiddenRuleType[] = [
   ),
   rule(
     "launcher-test-imports",
-    "launcher/tests/ imports only node:*, vitest, launcher files and helpers/index.ts.",
+    "launcher/tests/ imports only node:*, vitest, launcher files and shared/helpers/index.ts.",
     { path: "^launcher/tests/" },
-    { pathNot: `^(?:launcher/|helpers/index\\.ts$)|${VITEST}`, dependencyTypesNot: ["core"] },
+    { pathNot: `^(?:launcher/|shared/helpers/index\\.ts$)|${VITEST}`, dependencyTypesNot: ["core"] },
   ),
   rule(
     "launcher-index",
@@ -229,7 +244,7 @@ const IMPORT_RULES: IRegularForbiddenRuleType[] = [
   ...pluginRules(),
 ];
 
-export const CRUISED = ["common", "extensions", "helpers", "launcher", "platform", "test"];
+export const CRUISED = ["extensions", "launcher", "platform", "shared", "test"];
 
 export const CRUISE_OPTIONS: ICruiseOptions = {
   baseDir: ROOT,

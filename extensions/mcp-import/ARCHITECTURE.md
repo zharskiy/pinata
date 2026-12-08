@@ -1,6 +1,6 @@
 # mcp-import architecture
 
-The `/mcp-import` command: dry run, `apply` and the interactive picker. Entry: `api/plugin.ts`; the flow is in `core/import-flow.ts`. Reading, converting and merging servers live in [`common/mcp-migrate/`](../../common/mcp-migrate/ARCHITECTURE.md), shared with `pinata install`; adding an app is a migrator there, not a change here.
+The `/mcp-import` command: dry run, `apply` and the interactive picker. Entry: `api/plugin.ts`; the flow is in `core/import-flow.ts`. Reading, converting and merging servers live in [`common/mcp-migrate/`](../../shared/common/mcp-migrate/ARCHITECTURE.md), shared with `pinata install`; adding an app is a migrator there, not a change here.
 
 ## Invariants
 

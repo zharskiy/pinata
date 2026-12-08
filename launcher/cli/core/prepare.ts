@@ -1,4 +1,4 @@
-import { inSequence } from "../../../helpers/index.ts";
+import { inSequence } from "../../../shared/helpers/index.ts";
 import { othersLive } from "../../launches/index.ts";
 import {
   LauncherError,

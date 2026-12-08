@@ -1,4 +1,4 @@
-import { parseJsonOrUndefined } from "../../../helpers/index.ts";
+import { parseJsonOrUndefined } from "../../../shared/helpers/index.ts";
 import type { CommandRunner } from "../../shared/index.ts";
 import type { CachedSecret } from "./cache.ts";
 import { type SecretUnavailable, unavailable } from "./errors.ts";

@@ -15,8 +15,8 @@ export default defineConfig({
         test: {
           name: "unit",
           include: [
-            "common/*/tests/**/*.test.ts",
-            "helpers/tests/**/*.test.ts",
+            "shared/common/*/tests/**/*.test.ts",
+            "shared/helpers/tests/**/*.test.ts",
             "launcher/tests/**/*.test.ts",
             "platform/*/tests/**/*.test.ts",
             "extensions/*/tests/**/*.test.ts",

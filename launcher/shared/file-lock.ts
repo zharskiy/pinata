@@ -8,7 +8,7 @@ import {
   isProcessAlive,
   PRIVATE_DIR_MODE,
   PRIVATE_FILE_MODE,
-} from "../../helpers/index.ts";
+} from "../../shared/helpers/index.ts";
 import { LauncherError } from "./errors.ts";
 import { isLive, processMark } from "./liveness.ts";
 

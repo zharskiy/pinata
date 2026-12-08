@@ -1,4 +1,4 @@
-import { isPlainObject, PRIVATE_FILE_MODE } from "../../helpers/index.ts";
+import { isPlainObject, PRIVATE_FILE_MODE } from "../../shared/helpers/index.ts";
 import { readJsonFile, stateLayout, withFileLock, writeJsonFile } from "../shared/index.ts";
 import type { Grant, GrantMatch, GrantRequest } from "./types.ts";
 

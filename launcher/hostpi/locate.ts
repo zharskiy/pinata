@@ -1,5 +1,5 @@
 import { basename, delimiter, dirname, isAbsolute, join, resolve } from "node:path";
-import { isPlainObject, isWithin, readTextOrUndefined } from "../../helpers/index.ts";
+import { isPlainObject, isWithin, readTextOrUndefined } from "../../shared/helpers/index.ts";
 import { type CommandRunner, isSafeVersion, readJsonObject, realOrResolved } from "../shared/index.ts";
 import { findOnPath, isExecutable } from "./path-search.ts";
 import type { HostPi } from "./types.ts";

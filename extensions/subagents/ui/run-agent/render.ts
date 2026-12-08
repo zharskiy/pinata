@@ -1,4 +1,3 @@
-import { noun } from "../../../../helpers/index.ts";
 import type { ThemeLike, ToolRenderState, ToolResult } from "../../../../platform/pi-adapter/index.ts";
 import { DOT } from "../../../../platform/shared/index.ts";
 import {
@@ -12,6 +11,7 @@ import {
   row,
   TITLE_COLUMN,
 } from "../../../../platform/ui-kit/index.ts";
+import { noun } from "../../../../shared/helpers/index.ts";
 import {
   agentReceipt,
   firstLine,

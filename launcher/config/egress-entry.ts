@@ -1,5 +1,5 @@
 import { isIP } from "node:net";
-import { replaceLiteral } from "../../helpers/index.ts";
+import { replaceLiteral } from "../../shared/helpers/index.ts";
 
 export const TLS_PORT = 443;
 

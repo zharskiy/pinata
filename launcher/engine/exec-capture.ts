@@ -1,5 +1,5 @@
 import { Readable, Writable } from "node:stream";
-import { valueWithin } from "../../helpers/index.ts";
+import { valueWithin } from "../../shared/helpers/index.ts";
 import { LauncherError } from "../shared/index.ts";
 import type { Engine, ExecSpec } from "./types.ts";
 

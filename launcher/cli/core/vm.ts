@@ -1,6 +1,6 @@
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { isWithin, PRIVATE_DIR_MODE, pathsOverlap } from "../../../helpers/index.ts";
+import { isWithin, PRIVATE_DIR_MODE, pathsOverlap } from "../../../shared/helpers/index.ts";
 import { defaultVmMemoryProblem, type SandboxConfig, VM_BOUNDS } from "../../config/index.ts";
 import { LauncherError, outermostPaths, realOrResolvedSync, stateLayout } from "../../shared/index.ts";
 import { VM_SHARE_RULES, type VmPath, type VmShare, type VmSpec, type VmTarget } from "../../vm/index.ts";

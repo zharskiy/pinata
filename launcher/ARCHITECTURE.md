@@ -19,7 +19,7 @@ Users read [README.md](README.md); keys are in [CONFIGURATION.md](CONFIGURATION.
 
 ## Blocks
 
-Each top-level folder is a block that others reach only through its `index.ts`; `bin/` reaches only `cli/main.ts`. A block imports blocks of lower rows any `common/<name>/index.ts` and `helpers/index.ts`, never a block of its own row:
+Each top-level folder is a block that others reach only through its `index.ts`; `bin/` reaches only `cli/main.ts`. A block imports lower-row blocks, `../shared/common/<name>/index.ts` and `../shared/helpers/index.ts`, never a block of its own row:
 
 ```
 bin
@@ -37,7 +37,7 @@ sandbox-contract
 | --- | --- | --- | --- |
 | `sandbox-contract/` | a variable pinata sets in the sandbox | the sandbox variables, the update notice's shape | the rest |
 | `shared/` | a format or primitive that decides nothing and that blocks of different rows use (`settle.ts` serves `cli/` alone) | errors, paths and the state layout | any other block |
-| `config/` | what the user may set and what may flow back from the sandbox; it decides, never acts | loading, validating and defaulting the user config, `vm.*` keys included; the home folders no mount target enters, overlapping the mount guard's; `write-back-table.ts`, a security allowlist, the only launcher file that spells an extension's file or key (prune's settings and markers come through `common/session-prune`) | Colima, launches; of the engine only the separators its mount syntax reads |
+| `config/` | what the user may set and what may flow back from the sandbox; it decides, never acts | loading, validating and defaulting the user config, `vm.*` keys included; the home folders no mount target enters, overlapping the mount guard's; `write-back-table.ts`, a security allowlist, the only launcher file that spells an extension's file or key (prune's settings and markers come through `session-prune`) | Colima, launches; of the engine only the separators its mount syntax reads |
 | `grants/` | which hosts a repository may reach | the grant store | launches |
 | `launches/` | which launches are live | the launch registry and its lock | grants |
 | `vm/` | anything Colima or Lima | the VM's start, shares, size, trust store and file cache, the profile, every Colima command and sentence | the engine API; it may name the engine's socket and services inside the VM |
@@ -58,7 +58,7 @@ sandbox-contract
 | Shipped code imports only by a plain string literal, outside `hostpi/*.mjs` | `test/architecture.test.ts` |
 | Only `vm/` holds Colima knowledge, apart from `.colima` among the protected home folders; the rest prints what `vm/` exports | `test/architecture.test.ts`; lint in TS and JS, by `test/lint/launcher-vm.grit` |
 | Only `engine/` holds Docker Engine API names | `test/architecture.test.ts`; lint in TS and JS, by `test/lint/launcher-engine.grit` |
-| The sandbox variables are named only in `sandbox-contract/`, which no extension imports; an extension's `PI_<EXTENSION>_*` names appear only there and in that extension | `test/architecture.test.ts`, `test/sandbox-settings.test.ts`; lint in TS and JS, by `test/lint/sandbox-contract.grit`, and in `launcher/`, `platform/` and `common/` by `test/lint/extension-variables.grit` |
+| The sandbox variables are named only in `sandbox-contract/`, which no extension imports; an extension's `PI_<EXTENSION>_*` names appear only there and in that extension | `test/architecture.test.ts`, `test/sandbox-settings.test.ts`; lint in TS and JS, by `test/lint/sandbox-contract.grit`, and in `launcher/`, `platform/` and `shared/` by `test/lint/extension-variables.grit` |
 | Extension names and update-notice's seen key appear in launcher code only in `config/write-back-table.ts`, whose files and keys match each extension's settings | `test/architecture.test.ts`, `test/write-back.test.ts`; lint in TS and JS, by `test/lint/launcher-extension-names.grit` |
 
 ## Non-obvious files
@@ -197,7 +197,7 @@ With `sessions.host` on, the container binds the repository's host session folde
 - The proxy checks the registry every 30 s and exits after two empty checks.
 - A hard-killed launcher runs no cleanup: its containers, and the relay and network when no other launch is live, stay until the next `pi` launch, `pinata stop` or a doctor that starts a sandbox sweeps them.
 - `sweepOrphans` runs at every launch start and end and at `pinata stop`. It removes containers of dead launches and their markers, drops a dead launch's record and markers once the engine shows none of its containers, forgets a repository whose folder is gone, and keeps a missing root while its recorded mount point is unmounted.
-- Once a day (`gc.json`, written only when the engine answered) the sweep removes unused images and a killed pinata's leftovers in `<state>`, then runs prune's session sweep (`common/session-prune/`) over every folder of `<agent dir>/sessions/` with the `days` of `pi-prune.json`. It holds the folders of live launches and running agent containers of every install, and counts every sandbox marker as live.
+- Once a day (`gc.json`, written only when the engine answered) the sweep removes unused images and a killed pinata's leftovers in `<state>`, then runs prune's session sweep (`session-prune`) over every folder of `<agent dir>/sessions/` with the `days` of `pi-prune.json`. It holds the folders of live launches and running agent containers of every install, and counts every sandbox marker as live.
 - Image prune removes, from images that are unused, over an hour old, not current and of this install or of no install, only pinata's tags (`pinata-sandbox:`, and older versions' `pinata-base:local` and `pinata-layer:*`), and an untagged one by id. An image with another tag (one the user built `FROM` a pinata image inherits its labels) keeps that tag and stays.
 - The daily collection also takes untagged images over three days old that no container uses and no kept image builds on, one by one without force or parents, as containerd deletes parents with children. It is the one collection not scoped to the install.
 - `pinata stop`, `restart` and `uninstall` refuse while `vmSessions` counts a session.

@@ -1,5 +1,5 @@
-import { MIGRATORS, type Migrator } from "../../../common/mcp-migrate/index.ts";
 import type { SettingsScope } from "../../../platform/shared/index.ts";
+import { MIGRATORS, type Migrator } from "../../../shared/common/mcp-migrate/index.ts";
 
 const IDS = MIGRATORS.map((migrator) => migrator.id);
 

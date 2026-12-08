@@ -1,7 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { dirname } from "node:path";
-import { errorMessage, settlesWithin } from "../../../../helpers/index.ts";
 import {
   type AgentRuntime,
   type AnyToolSpec,
@@ -19,6 +18,7 @@ import {
   readText,
   writeHandoffFile,
 } from "../../../../platform/shared/index.ts";
+import { errorMessage, settlesWithin } from "../../../../shared/helpers/index.ts";
 import {
   type AgentDefinition,
   type AgentDefinitions,

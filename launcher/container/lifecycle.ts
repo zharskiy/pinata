@@ -1,5 +1,5 @@
 import { Writable } from "node:stream";
-import { errorMessage } from "../../helpers/index.ts";
+import { errorMessage } from "../../shared/helpers/index.ts";
 import { type ContainerSummary, type Engine, execCapture, isSession, LABELS } from "../engine/index.ts";
 import { GUEST_PATHS, LauncherError } from "../shared/index.ts";
 import type { LauncherContainerSpec } from "./spec.ts";

@@ -1,4 +1,4 @@
-import { errorMessage } from "../../helpers/index.ts";
+import { errorMessage } from "../../shared/helpers/index.ts";
 import { LauncherError, launcherPaths, readJsonFile } from "../shared/index.ts";
 import { defaultConfig } from "./defaults.ts";
 import { mergeConfig } from "./merge.ts";

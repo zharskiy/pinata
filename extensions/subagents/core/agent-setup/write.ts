@@ -1,10 +1,10 @@
-import { errorMessage, isPlainObject } from "../../../../helpers/index.ts";
 import {
   readText,
   type SettingsScope,
   settingsPath,
   writeSettingsFile,
 } from "../../../../platform/shared/index.ts";
+import { errorMessage, isPlainObject } from "../../../../shared/helpers/index.ts";
 import { SETTINGS_FILE } from "../model/settings.ts";
 import type { SetupChange } from "./scope.ts";
 

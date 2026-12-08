@@ -1,4 +1,3 @@
-import { errorMessage } from "../../../../helpers/index.ts";
 import {
   type ClipboardUi,
   type KeyPress,
@@ -18,6 +17,7 @@ import {
   preview,
   wrapChild,
 } from "../../../../platform/ui-kit/index.ts";
+import { errorMessage } from "../../../../shared/helpers/index.ts";
 import type { ViewData } from "../../core/agent-view/source.ts";
 import { agentReceipt, type ReceiptSegment, singleLine } from "../../core/components/receipt.ts";
 import { tickFor } from "../../core/components/refresh.ts";

@@ -1,4 +1,4 @@
-import { counted } from "../../../helpers/index.ts";
+import { counted } from "../../../shared/helpers/index.ts";
 import { type ContainerSummary, LABELS } from "../../engine/index.ts";
 import { repoRecordOf } from "../../shared/index.ts";
 import type { VmSpec } from "../../vm/index.ts";

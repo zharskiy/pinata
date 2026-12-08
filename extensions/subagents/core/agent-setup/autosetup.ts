@@ -1,8 +1,8 @@
 import { readdirSync } from "node:fs";
 import { basename } from "node:path";
-import { errorMessage } from "../../../../helpers/index.ts";
 import { parseFrontmatter, type SkillInfo } from "../../../../platform/pi-adapter/index.ts";
 import { readText } from "../../../../platform/shared/index.ts";
+import { errorMessage } from "../../../../shared/helpers/index.ts";
 import { cutChars } from "../components/receipt.ts";
 import { type AgentDefinition, grantOrNone } from "../model/agent-record.ts";
 import { AGENT_SCOPE_ALL, type AgentOverrides, ALL_SKILLS_TEXT } from "../model/agent-schema.ts";

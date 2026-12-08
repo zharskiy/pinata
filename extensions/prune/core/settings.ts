@@ -1,10 +1,10 @@
-import { DAYS, DEFAULT_DAYS, SETTINGS_FILE } from "../../../common/session-prune/index.ts";
 import {
   loadSettingsFiles,
   type SettingsLocation,
   type SettingsSchema,
   saveUserSettings,
 } from "../../../platform/shared/index.ts";
+import { DAYS, DEFAULT_DAYS, SETTINGS_FILE } from "../../../shared/common/session-prune/index.ts";
 
 export type PruneSettings = { days: number };
 

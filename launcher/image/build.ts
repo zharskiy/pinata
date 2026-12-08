@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { errorMessage } from "../../helpers/index.ts";
+import { errorMessage } from "../../shared/helpers/index.ts";
 import type { SandboxConfig } from "../config/index.ts";
 import { isSafeVersion, LauncherError, shortHash, stableHash } from "../shared/index.ts";
 import { type BuildContextInput, buildInContext, type ContextBuild, imageAsset } from "./context.ts";

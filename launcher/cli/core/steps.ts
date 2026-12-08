@@ -1,6 +1,6 @@
 import { Writable } from "node:stream";
 import { stripVTControlCharacters } from "node:util";
-import { formatDuration } from "../../../helpers/index.ts";
+import { formatDuration } from "../../../shared/helpers/index.ts";
 import {
   type CommandRunner,
   LauncherError,

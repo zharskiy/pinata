@@ -35,14 +35,13 @@
     "pinata": "launcher/bin/pinata.js"
   },
   "files": [
-    "common",
     "examples",
-    "helpers",
     "launcher",
     "!launcher/bin/pi-dev.js",
     "!launcher/bin/pinata-dev.js",
     "!launcher/tsconfig.build.json",
     "platform",
+    "shared",
     "extensions/*/index.ts",
     "extensions/*/api/**",
     "extensions/*/core/**",

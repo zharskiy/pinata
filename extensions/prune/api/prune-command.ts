@@ -1,3 +1,4 @@
+import type { Host, SessionInfo } from "../../../platform/pi-adapter/index.ts";
 import {
   INTERVALS,
   itemsOf,
@@ -8,8 +9,7 @@ import {
   type Removed,
   type Sources,
   totals,
-} from "../../../common/session-prune/index.ts";
-import type { Host, SessionInfo } from "../../../platform/pi-adapter/index.ts";
+} from "../../../shared/common/session-prune/index.ts";
 import { loadDays, saveDays } from "../core/settings.ts";
 import { intervalForm, menuForm } from "../ui/prune-picker.ts";
 import {

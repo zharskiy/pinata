@@ -1,4 +1,4 @@
-import { isPlainObject } from "../../helpers/index.ts";
+import { isPlainObject } from "../../shared/helpers/index.ts";
 import type { CredentialRule } from "../config/index.ts";
 import {
   HOST_MCP_NAME,

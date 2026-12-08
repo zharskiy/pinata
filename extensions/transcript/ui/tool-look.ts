@@ -1,7 +1,7 @@
-import { groupedNumber, noun } from "../../../helpers/index.ts";
 import type { ThemeLike, ToolCallView } from "../../../platform/pi-adapter/index.ts";
 import { ELLIPSIS } from "../../../platform/shared/index.ts";
 import type { RowRender, Styled, TitleParts } from "../../../platform/ui-kit/index.ts";
+import { groupedNumber, noun } from "../../../shared/helpers/index.ts";
 import { type Args, isMissingFile } from "../core/tool-kinds.ts";
 import { errorRows, outputLines, wrappedRows } from "./output.ts";
 

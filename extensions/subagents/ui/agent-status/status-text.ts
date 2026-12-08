@@ -1,6 +1,6 @@
-import { noun } from "../../../../helpers/index.ts";
 import type { ThemeLike, ToolSpec } from "../../../../platform/pi-adapter/index.ts";
 import { expandHint, markOf, row, rowChildren, rowText } from "../../../../platform/ui-kit/index.ts";
+import { noun } from "../../../../shared/helpers/index.ts";
 import {
   type AgentSnapshot,
   type AgentStatusDetails,

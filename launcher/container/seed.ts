@@ -1,6 +1,6 @@
 import { realpath, stat } from "node:fs/promises";
 import { Writable } from "node:stream";
-import { errorMessage, inSequence } from "../../helpers/index.ts";
+import { errorMessage, inSequence } from "../../shared/helpers/index.ts";
 import type { SandboxConfig } from "../config/index.ts";
 import { type Engine, execCapture } from "../engine/index.ts";
 import { LauncherError, lastLine, printable, stateLayout, withWaitingLock } from "../shared/index.ts";

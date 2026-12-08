@@ -1,5 +1,5 @@
 import { dirname, join, resolve } from "node:path";
-import { isDirectorySync, isWithin } from "../../helpers/index.ts";
+import { isDirectorySync, isWithin } from "../../shared/helpers/index.ts";
 import { expandHome, LauncherError, launcherPaths, printable, realOrResolvedSync } from "../shared/index.ts";
 import { VM_SHARE_RULES } from "../vm/index.ts";
 import { protectedPaths } from "./mounts.ts";

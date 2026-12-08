@@ -1,7 +1,12 @@
-import { INTERVALS, itemsOf, type Removed, SETTINGS_FILE } from "../../../common/session-prune/index.ts";
 import type { FormFactory } from "../../../platform/pi-adapter/index.ts";
 import { ELLIPSIS } from "../../../platform/shared/index.ts";
 import { MARKS, type SelectOption, selectForm } from "../../../platform/ui-kit/index.ts";
+import {
+  INTERVALS,
+  itemsOf,
+  type Removed,
+  SETTINGS_FILE,
+} from "../../../shared/common/session-prune/index.ts";
 import { defaults } from "../core/settings.ts";
 import { bytesText, daysText, foreignRowText, rowText } from "./prune-report.ts";
 

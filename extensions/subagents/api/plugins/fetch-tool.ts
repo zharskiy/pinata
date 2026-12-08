@@ -1,5 +1,5 @@
-import { errorMessage } from "../../../../helpers/index.ts";
 import type { ToolSpec } from "../../../../platform/pi-adapter/index.ts";
+import { errorMessage } from "../../../../shared/helpers/index.ts";
 import { type FetchedPage, fetchPage } from "../../core/fetch-tool/fetch.ts";
 import type { Plugin } from "../../core/model/plugin.ts";
 import type { Settings } from "../../core/model/settings.ts";

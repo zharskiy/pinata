@@ -1,4 +1,3 @@
-import { errorMessage, noun, timerSlot } from "../../../helpers/index.ts";
 import type {
   ContextSnapshot,
   Host,
@@ -26,6 +25,7 @@ import {
   seedText,
   trackBusy,
 } from "../../../platform/shared/index.ts";
+import { errorMessage, noun, timerSlot } from "../../../shared/helpers/index.ts";
 import {
   HANDOFF_COMMAND,
   handoffPath,

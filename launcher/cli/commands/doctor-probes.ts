@@ -1,6 +1,12 @@
 import { posix } from "node:path";
 import { stripVTControlCharacters } from "node:util";
-import { counted, errorMessage, isPlainObject, noun, parseJsonOrUndefined } from "../../../helpers/index.ts";
+import {
+  counted,
+  errorMessage,
+  isPlainObject,
+  noun,
+  parseJsonOrUndefined,
+} from "../../../shared/helpers/index.ts";
 import { type CredentialRule, fillTemplate, TLS_PORT } from "../../config/index.ts";
 import { execCapture } from "../../engine/index.ts";
 import { credentialHosts, probeHostSessions, readVolumeFile } from "../../provision/index.ts";

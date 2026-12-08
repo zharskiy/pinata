@@ -13,11 +13,11 @@ import {
   SessionManager,
   SettingsManager,
 } from "@earendil-works/pi-coding-agent";
-import { settlesWithin } from "../../../../helpers/index.ts";
 import type { AnyToolSpec, CustomMessage } from "../../../../platform/pi-adapter/index.ts";
 import { replaceMainPrompt } from "../../../../platform/pi-adapter/prompt/main-prompt.ts";
 import { piCustom } from "../../../../platform/pi-adapter/runtime/message-text.ts";
 import { toPiTool } from "../../../../platform/pi-adapter/tools/tool-bridge.ts";
+import { settlesWithin } from "../../../../shared/helpers/index.ts";
 import { waitUntil } from "../../waiting.ts";
 import { LIVE_TIMEOUT_MS, liveModel } from "./live-model.ts";
 

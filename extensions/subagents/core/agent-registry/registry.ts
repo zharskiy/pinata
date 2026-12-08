@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { RunManifest } from "../../../../common/session-prune/index.ts";
-import { errorMessage } from "../../../../helpers/index.ts";
+import type { RunManifest } from "../../../../shared/common/session-prune/index.ts";
+import { errorMessage } from "../../../../shared/helpers/index.ts";
 import { type AgentRecord, type AgentRegistry, isClosed, type NewAgent } from "../model/agent-record.ts";
 import type { Bus } from "../model/events.ts";
 import { repairLinks } from "../model/manifest.ts";

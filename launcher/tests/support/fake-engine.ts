@@ -3,7 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { Socket } from "node:net";
 import { dirname, join } from "node:path";
-import { isWithin } from "../../../helpers/index.ts";
+import { isWithin } from "../../../shared/helpers/index.ts";
 import { fileTempDir } from "./temp-dir.ts";
 
 interface FakeExecContext {

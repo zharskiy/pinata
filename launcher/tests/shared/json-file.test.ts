@@ -1,7 +1,7 @@
 import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { isPlainObject } from "../../../helpers/index.ts";
+import { isPlainObject } from "../../../shared/helpers/index.ts";
 import {
   LauncherError,
   parseJsonObject,

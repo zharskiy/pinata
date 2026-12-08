@@ -1,6 +1,6 @@
 import { createWriteStream, mkdirSync, renameSync, type WriteStream } from "node:fs";
 import { dirname } from "node:path";
-import { fileSizeOrZero, PRIVATE_FILE_MODE } from "../../helpers/index.ts";
+import { fileSizeOrZero, PRIVATE_FILE_MODE } from "../../shared/helpers/index.ts";
 import { rotatedLogOf } from "../shared/index.ts";
 
 export interface AccessLogEntry {

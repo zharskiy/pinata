@@ -1,4 +1,4 @@
-import { errorMessage } from "../../../helpers/index.ts";
+import { errorMessage } from "../../../shared/helpers/index.ts";
 import { LauncherError } from "../../shared/index.ts";
 import { type CliDeps, pathsOf } from "../core/deps.ts";
 import { type Steps, stepsOf } from "../core/steps.ts";

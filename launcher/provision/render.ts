@@ -1,6 +1,6 @@
 import { lstat, mkdir, readdir, readFile, realpath, rm, stat } from "node:fs/promises";
 import { join, posix } from "node:path";
-import { PERMISSION_BITS } from "../../helpers/index.ts";
+import { PERMISSION_BITS } from "../../shared/helpers/index.ts";
 import { SUBAGENTS_AGENTS_DIR, SUBAGENTS_KNOWLEDGE_FILE } from "../config/index.ts";
 import { GUEST_PROXY_HOST, GUEST_PROXY_PORT } from "../engine/index.ts";
 import type { GitIdentity } from "../hostpi/index.ts";

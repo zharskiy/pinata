@@ -1,5 +1,5 @@
 import { stripVTControlCharacters } from "node:util";
-import { counted, errorMessage, PRIVATE_FILE_MODE } from "../../helpers/index.ts";
+import { counted, errorMessage, PRIVATE_FILE_MODE } from "../../shared/helpers/index.ts";
 import { type Engine, execCapture } from "../engine/index.ts";
 import { printable, readJsonObject, sha256Hex, writeJsonFile } from "../shared/index.ts";
 import { isRemoteSource, withoutSourceCredential } from "./package-source.ts";

@@ -1,8 +1,13 @@
-import { itemsOf, NAMESPACE, type Removed, SETTINGS_FILE } from "../../../common/session-prune/index.ts";
-import { counted, errorMessage, noun } from "../../../helpers/index.ts";
 import { PAD, type RowLines } from "../../../platform/pi-adapter/index.ts";
 import { ELLIPSIS } from "../../../platform/shared/index.ts";
 import { MARKS } from "../../../platform/ui-kit/index.ts";
+import {
+  itemsOf,
+  NAMESPACE,
+  type Removed,
+  SETTINGS_FILE,
+} from "../../../shared/common/session-prune/index.ts";
+import { counted, errorMessage, noun } from "../../../shared/helpers/index.ts";
 
 export const NO_TERMINAL = `${NAMESPACE}: /prune needs the interactive terminal; days in ${SETTINGS_FILE} sets automatic pruning`;
 

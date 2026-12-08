@@ -1,5 +1,5 @@
 import { connect, type Socket } from "node:net";
-import { connectedWithin } from "../../helpers/index.ts";
+import { connectedWithin } from "../../shared/helpers/index.ts";
 import { normalizeHost, parentProxyOf } from "../config/index.ts";
 
 export interface ParentRoute {

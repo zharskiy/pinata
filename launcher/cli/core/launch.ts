@@ -1,4 +1,4 @@
-import { onSignals, signalExitCode } from "../../../helpers/index.ts";
+import { onSignals, signalExitCode } from "../../../shared/helpers/index.ts";
 import {
   CHANGELOG_SEEN,
   guestPathOf,

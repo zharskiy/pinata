@@ -1,5 +1,5 @@
 import { dirname, resolve } from "node:path";
-import { isWithin, pathsOverlap } from "../../helpers/index.ts";
+import { isWithin, pathsOverlap } from "../../shared/helpers/index.ts";
 import type { SandboxConfig } from "../config/index.ts";
 import {
   type ContainerSpec,

@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { errorMessage } from "../../helpers/index.ts";
+import { errorMessage } from "../../shared/helpers/index.ts";
 import { expandHome, LauncherError } from "../shared/index.ts";
 import { imageAsset } from "./context.ts";
 

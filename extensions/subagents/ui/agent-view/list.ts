@@ -1,4 +1,3 @@
-import { errorMessage } from "../../../../helpers/index.ts";
 import {
   type KeyPress,
   type OverlayApi,
@@ -6,6 +5,7 @@ import {
   type ThemeToken,
 } from "../../../../platform/pi-adapter/index.ts";
 import { clampIndex, hintRow } from "../../../../platform/ui-kit/index.ts";
+import { errorMessage } from "../../../../shared/helpers/index.ts";
 import { clearTargets, listSections, subtitle, visibleRecords } from "../../core/agent-view/list-model.ts";
 import { tickFor } from "../../core/components/refresh.ts";
 import { carrySelection, stoppableAgents, type TreeRow } from "../../core/components/tree.ts";

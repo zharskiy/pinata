@@ -1,5 +1,5 @@
 import { parseFrontmatter as parseYamlFrontmatter } from "@earendil-works/pi-coding-agent";
-import { errorMessage, isPlainObject } from "../../../helpers/index.ts";
+import { errorMessage, isPlainObject } from "../../../shared/helpers/index.ts";
 
 type Frontmatter = { data: Record<string, unknown>; body: string };
 

@@ -1,4 +1,4 @@
-import { splitGraphemes } from "../../../helpers/index.ts";
+import { splitGraphemes } from "../../../shared/helpers/index.ts";
 export type Span = { text: string; changed: boolean };
 
 type Token = { kind: "word" | "space" | "other"; text: string };

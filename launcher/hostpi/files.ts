@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { errorMessage, hasErrorCode } from "../../helpers/index.ts";
+import { errorMessage, hasErrorCode } from "../../shared/helpers/index.ts";
 import { parseJsonObject } from "../shared/index.ts";
 import type { HostPiFiles, JsonObject } from "./types.ts";
 

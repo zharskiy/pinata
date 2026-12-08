@@ -1,4 +1,4 @@
-import { replaceLiteral } from "../../helpers/index.ts";
+import { replaceLiteral } from "../../shared/helpers/index.ts";
 import { type CredentialRule, fillTemplate, normalizeHost, TLS_PORT } from "../config/index.ts";
 import { isAuthLikeHeader } from "../shared/index.ts";
 

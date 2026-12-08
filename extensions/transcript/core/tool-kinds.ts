@@ -1,5 +1,5 @@
-import { formatDuration, isFiniteNumber, isPlainObject } from "../../../helpers/index.ts";
 import type { ToolCallView } from "../../../platform/pi-adapter/index.ts";
+import { formatDuration, isFiniteNumber, isPlainObject } from "../../../shared/helpers/index.ts";
 
 const SLOW_MS = 5000;
 

@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { errorMessage, isFiniteNumber, isPlainObject, isStringArray } from "../../../helpers/index.ts";
+import { errorMessage, isFiniteNumber, isPlainObject, isStringArray } from "../../../shared/helpers/index.ts";
 import { projectPath, writeProjectFile } from "../project-dir.ts";
 
 type NumberRule = { type: "number"; min: number; max: number; minExclusive?: boolean; integer?: true };

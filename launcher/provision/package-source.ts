@@ -1,5 +1,5 @@
 import { posix } from "node:path";
-import { hrefWithoutUserinfo, isPlainObject, parsedUrl } from "../../helpers/index.ts";
+import { hrefWithoutUserinfo, isPlainObject, parsedUrl } from "../../shared/helpers/index.ts";
 import type { JsonObject } from "../shared/index.ts";
 import { hostedRepo } from "./hosted-git.ts";
 

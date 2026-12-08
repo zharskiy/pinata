@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const SHIPPED = ["common", "examples", "extensions", "helpers", "launcher", "platform", "skills"];
+const SHIPPED = ["examples", "extensions", "launcher", "platform", "shared", "skills"];
 const DATED_DOCS = ["MIGRATION.md"];
 const DATED = /@deprecated Remove after (\d{4}-\d{2}-\d{2}): \S/;
 const FORM = "@deprecated Remove after YYYY-MM-DD: <what to delete>";

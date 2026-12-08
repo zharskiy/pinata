@@ -1,4 +1,4 @@
-import { onSignals, type SignalSource, settlesWithin, signalExitCode } from "../../helpers/index.ts";
+import { onSignals, type SignalSource, settlesWithin, signalExitCode } from "../../shared/helpers/index.ts";
 import type { Engine, TerminalSize } from "../engine/index.ts";
 import { launchSettings } from "../sandbox-contract/index.ts";
 import type { Workspace } from "../workspace/index.ts";

@@ -1,5 +1,5 @@
 import { isAbsolute, relative, sep } from "node:path";
-import { homeRelative } from "../../../helpers/index.ts";
+import { homeRelative } from "../../../shared/helpers/index.ts";
 
 export const formatTokens = (n: number): string => {
   if (n < 1_000) {

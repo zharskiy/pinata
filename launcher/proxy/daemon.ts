@@ -8,7 +8,7 @@ import {
   PRIVATE_DIR_MODE,
   PRIVATE_FILE_MODE,
   readTextOrUndefined,
-} from "../../helpers/index.ts";
+} from "../../shared/helpers/index.ts";
 import {
   createProcessRunner,
   LauncherError,

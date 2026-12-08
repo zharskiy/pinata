@@ -7,7 +7,7 @@ import {
   type ResolvedResource,
   SettingsManager,
 } from "@earendil-works/pi-coding-agent";
-import { isWithin } from "../../../helpers/index.ts";
+import { isWithin } from "../../../shared/helpers/index.ts";
 import type { SkillInfo } from "../types/messages.ts";
 
 export type SkillScope = { cwd: string; agentDir: string; projectTrusted: boolean };

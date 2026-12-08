@@ -1,7 +1,12 @@
 import { access, lstat } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { errorMessage, hasErrorCode, isProcessAlive, readTextOrUndefined } from "../../helpers/index.ts";
+import {
+  errorMessage,
+  hasErrorCode,
+  isProcessAlive,
+  readTextOrUndefined,
+} from "../../shared/helpers/index.ts";
 import {
   type CommandRunner,
   LauncherError,

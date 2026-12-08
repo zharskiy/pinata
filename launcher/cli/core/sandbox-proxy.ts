@@ -1,4 +1,4 @@
-import { errorMessage } from "../../../helpers/index.ts";
+import { errorMessage } from "../../../shared/helpers/index.ts";
 import { authorityOf, egressAllowList, parentProxyOf, parseHostEntry } from "../../config/index.ts";
 import type { Launch } from "../../launches/index.ts";
 import {

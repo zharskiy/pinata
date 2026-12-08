@@ -1,6 +1,6 @@
 import { rm, rmdir } from "node:fs/promises";
 import { join, relative } from "node:path";
-import { inSequence } from "../../../helpers/index.ts";
+import { inSequence } from "../../../shared/helpers/index.ts";
 import {
   LauncherError,
   lstatOrUndefined,

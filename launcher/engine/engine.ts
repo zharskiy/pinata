@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { errorMessage } from "../../helpers/index.ts";
+import { errorMessage } from "../../shared/helpers/index.ts";
 import { LauncherError } from "../shared/index.ts";
 import {
   containerBody,

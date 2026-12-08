@@ -1,4 +1,4 @@
-import { isFiniteNumber, isPlainObject } from "../../../helpers/index.ts";
+import { isFiniteNumber, isPlainObject } from "../../../shared/helpers/index.ts";
 import type { UsageTotals } from "../../pi-adapter/index.ts";
 import type { ContextBudget } from "../handoff/handoff-limit.ts";
 

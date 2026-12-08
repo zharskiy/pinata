@@ -1,8 +1,8 @@
-import { type Entry, needsSignIn, type Plan } from "../../../common/mcp-migrate/index.ts";
-import { counted } from "../../../helpers/index.ts";
 import type { Host } from "../../../platform/pi-adapter/index.ts";
 import { DOT, ELLIPSIS, type SettingsScope } from "../../../platform/shared/index.ts";
 import { multiSelectForm, selectForm } from "../../../platform/ui-kit/index.ts";
+import { type Entry, needsSignIn, type Plan } from "../../../shared/common/mcp-migrate/index.ts";
+import { counted } from "../../../shared/helpers/index.ts";
 import type { Pair } from "../core/import-flow.ts";
 
 const SCOPE_NAMES: Record<SettingsScope, string> = { user: "user", project: "this project" };

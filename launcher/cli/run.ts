@@ -1,4 +1,4 @@
-import { errorMessage } from "../../helpers/index.ts";
+import { errorMessage } from "../../shared/helpers/index.ts";
 import { LauncherError } from "../shared/index.ts";
 import { type CliDeps, writeLine } from "./core/deps.ts";
 import { NO_SANDBOX } from "./core/host-pi.ts";

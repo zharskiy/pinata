@@ -1,4 +1,4 @@
-import { groupedNumber } from "../../helpers/index.ts";
+import { groupedNumber } from "../../shared/helpers/index.ts";
 import { type FormFactory, type KeyPress, PAD, type ThemeLike } from "../pi-adapter/index.ts";
 import { padded, padRows, prefixed } from "../shared/index.ts";
 import { MARKS, pointerMark } from "./glyphs.ts";

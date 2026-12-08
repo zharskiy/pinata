@@ -1,13 +1,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { SessionInfo } from "../../../../platform/pi-adapter/index.ts";
+import { handoffPath, projectPath } from "../../../../platform/shared/index.ts";
 import {
   fallbackStemsRoot,
   RUN_MANIFEST,
   runsDir,
   sessionStem,
-} from "../../../../common/session-prune/index.ts";
-import type { SessionInfo } from "../../../../platform/pi-adapter/index.ts";
-import { handoffPath, projectPath } from "../../../../platform/shared/index.ts";
+} from "../../../../shared/common/session-prune/index.ts";
 
 export const NAMESPACE = "pi-subagents";
 

@@ -1,8 +1,8 @@
 import { isAbsolute, resolve } from "node:path";
-import { handoffRoot, NAMESPACE } from "../../../common/session-prune/index.ts";
-import { isProcessAlive } from "../../../helpers/index.ts";
 import { createManagedExtension } from "../../../platform/extension-manager/index.ts";
 import { globalRecord } from "../../../platform/pi-adapter/index.ts";
+import { handoffRoot, NAMESPACE } from "../../../shared/common/session-prune/index.ts";
+import { isProcessAlive } from "../../../shared/helpers/index.ts";
 import { settingsSpec } from "../core/settings.ts";
 import { type PruneDeps, prunePlugin } from "./plugin.ts";
 

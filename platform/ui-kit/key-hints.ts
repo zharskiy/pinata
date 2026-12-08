@@ -1,4 +1,4 @@
-import { groupedNumber, noun } from "../../helpers/index.ts";
+import { groupedNumber, noun } from "../../shared/helpers/index.ts";
 import { fullRule, PAD, type ThemeLike } from "../pi-adapter/index.ts";
 import { DOT, ELLIPSIS, padded } from "../shared/index.ts";
 import type { Styled } from "./row.ts";

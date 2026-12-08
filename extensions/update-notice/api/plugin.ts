@@ -1,6 +1,6 @@
-import { parseJsonOrUndefined } from "../../../helpers/index.ts";
 import type { Host } from "../../../platform/pi-adapter/index.ts";
 import type { Plugin } from "../../../platform/shared/index.ts";
+import { parseJsonOrUndefined } from "../../../shared/helpers/index.ts";
 import { readSeen, saveSeen } from "../core/settings.ts";
 
 export const NAMESPACE = "pi-update-notice";

@@ -1,7 +1,7 @@
 import { statSync } from "node:fs";
-import { errorMessage } from "../../../../helpers/index.ts";
 import type { AgentRuntime, SessionRecord, TranscriptItem } from "../../../../platform/pi-adapter/index.ts";
 import { LIMIT_SEAM } from "../../../../platform/shared/index.ts";
+import { errorMessage } from "../../../../shared/helpers/index.ts";
 import { type AgentRecord, type AgentRegistry, chainLinks, chainTerminal } from "../model/agent-record.ts";
 
 export type ViewData = {

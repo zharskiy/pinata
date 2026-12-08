@@ -1,4 +1,4 @@
-import { GIB, MIB } from "../../helpers/index.ts";
+import { GIB, MIB } from "../../shared/helpers/index.ts";
 import type {
   ContainerInspect,
   ContainerSpec,

@@ -1,6 +1,6 @@
-import { errorMessage } from "../../../../helpers/index.ts";
 import type { ThemeLike } from "../../../../platform/pi-adapter/index.ts";
 import { HINT_STATUS_PREFIX } from "../../../../platform/shared/index.ts";
+import { errorMessage } from "../../../../shared/helpers/index.ts";
 import {
   createPanelState,
   type PanelActionsAvailable,

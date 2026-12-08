@@ -1,4 +1,4 @@
-import { formatDuration } from "../../../helpers/index.ts";
+import { formatDuration } from "../../../shared/helpers/index.ts";
 import { dropQueuedKeys, isCtrl, listenKeys } from "./keys.ts";
 import { Cancelled, type Key, type TaskSpec, type Timers, type Ui } from "./types.ts";
 

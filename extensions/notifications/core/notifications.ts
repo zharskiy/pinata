@@ -1,6 +1,6 @@
-import { timerSlot } from "../../../helpers/index.ts";
 import type { DialogEvent, NotifyChannel, RunMode } from "../../../platform/pi-adapter/index.ts";
 import { parseAwaitingInput, trackBusy } from "../../../platform/shared/index.ts";
+import { timerSlot } from "../../../shared/helpers/index.ts";
 import type { NotificationSettings } from "./settings.ts";
 
 const IDLE_TEXT = "pi is waiting for your input";

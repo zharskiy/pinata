@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPlainObject } from "../../../helpers/index.ts";
+import { isPlainObject } from "../../../shared/helpers/index.ts";
 import { defaultConfig } from "../../config/defaults.ts";
 import { getPath } from "../../config/index.ts";
 import { mergeConfig } from "../../config/merge.ts";

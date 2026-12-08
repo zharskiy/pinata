@@ -1,10 +1,10 @@
-import { formatDuration } from "../../../../helpers/index.ts";
 import {
   DOT,
   formatTokens,
   type HandoffLimit,
   workingContextText,
 } from "../../../../platform/shared/index.ts";
+import { formatDuration } from "../../../../shared/helpers/index.ts";
 import { cutChars, elapsedOf, formatCalls, singleLine } from "../components/receipt.ts";
 import { type AgentRecord, type Worktree, worktreeText } from "../model/agent-record.ts";
 import { contextUse } from "../model/context-limit.ts";

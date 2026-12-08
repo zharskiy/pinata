@@ -12,7 +12,7 @@ import {
   SessionManager,
   SettingsManager,
 } from "@earendil-works/pi-coding-agent";
-import { errorMessage, settlesWithin } from "../../../helpers/index.ts";
+import { errorMessage, settlesWithin } from "../../../shared/helpers/index.ts";
 import { contextOf, sumUsage } from "../context/usage-math.ts";
 import { childScope } from "../runtime/child-scope.ts";
 import {

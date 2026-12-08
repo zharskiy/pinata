@@ -1,4 +1,4 @@
-import { counted, errorMessage, noun } from "../../../../helpers/index.ts";
+import { counted, errorMessage, noun } from "../../../../shared/helpers/index.ts";
 import { stoppableAgents } from "../../core/components/tree.ts";
 import { NAMESPACE } from "../../core/model/paths.ts";
 import type { Plugin } from "../../core/model/plugin.ts";

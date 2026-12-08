@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { INTERVALS, SETTINGS_FILE as PRUNE_FILE } from "../common/session-prune/index.ts";
 import { SETTINGS_FILE as STYLE_FILE, styleSchema } from "../extensions/style/index.ts";
 import {
   KNOWLEDGE_FILE,
@@ -17,6 +16,7 @@ import {
   SUBAGENTS_AGENTS_DIR,
   SUBAGENTS_KNOWLEDGE_FILE,
 } from "../launcher/config/index.ts";
+import { INTERVALS, SETTINGS_FILE as PRUNE_FILE } from "../shared/common/session-prune/index.ts";
 import { createFakeAgentRuntime, createFakeHost, startExtension, useTempDirs } from "./framework/index.ts";
 
 type Settings = {

@@ -16,9 +16,9 @@ An arrow points at what a layer may import, and always through the target's `ind
 - `platform/extension-manager/` imports the adapter and `shared`, never `ui-kit`.
 - In an extension, `core/` is logic and never imports its own `ui/` or `api/`; `ui/` is rendering; `api/` is the composition root; `index.ts` only re-exports from `api/`.
 - Extensions import each other only through `index.ts`. None does today: they talk over pi's event bus through capability contracts named `pi:<capability>` that no extension owns (`platform/shared/channels/host-channels.ts`), through formats in `platform/shared/`, and through the records the adapter keeps on `globalThis`, which let one extension's tool rows and renderers show in transcript panes another draws.
-- `helpers/` is the bottom layer: `node:*` and its own files only, product-free, and anything may import it through `helpers/index.ts`. `test/lint/helpers.grit` bans the raw shapes it replaces.
-- `common/<name>/` stands outside the chain: pi-free code shared by an extension and the launcher, reached only through its `index.ts`.
-- `launcher/` stands apart: `node:*`, its own files, `common/<name>/index.ts` and `helpers/index.ts` only, and nothing imports it. `launcher/hostpi/*.mjs` runs as a separate Node process against the host pi.
+- `shared/helpers/` is the bottom layer: `node:*` and its own files only, product-free, and anything may import it through `shared/helpers/index.ts`. `test/lint/helpers.grit` bans the raw shapes it replaces.
+- `shared/common/<name>/` stands outside the chain: pi-free code shared by an extension and the launcher, reached only through its `index.ts`.
+- `launcher/` stands apart: `node:*`, its own files, `shared/common/<name>/index.ts` and `shared/helpers/index.ts` only, and nothing imports it. `launcher/hostpi/*.mjs` runs as a separate Node process against the host pi.
 - `test/framework/` never imports an extension; `test/evals/` is imported by nothing. Shipped code never imports `test/` or a `tests/` folder.
 - No import cycles, no `export *`, no dead code (biome and knip).
 
@@ -30,8 +30,8 @@ Platform and shared code:
 - [platform/shared/](platform/shared/): pi-free helpers and cross-extension formats: settings files, the handoff document and prompt, bus channels, `.pi/` writes.
 - [platform/ui-kit/](platform/ui-kit/): theme-aware components: rows, hints, lists, scroll windows, forms and tabs.
 - [platform/extension-manager/](platform/extension-manager/): `createManagedExtension`, plugins, the bus and settings loading.
-- [common/mcp-migrate/](common/mcp-migrate/): reads MCP servers from Claude Code, Cursor and Codex and merges them into a `mcp.json`, for `/mcp-import` and `pinata install`.
-- [common/session-prune/](common/session-prune/): the sweep of old sessions, agent runs and handoff folders, for `/prune` and pinata's daily host prune.
+- [common/mcp-migrate/](shared/common/mcp-migrate/): reads MCP servers from Claude Code, Cursor and Codex and merges them into a `mcp.json`, for `/mcp-import` and `pinata install`.
+- [common/session-prune/](shared/common/session-prune/): the sweep of old sessions, agent runs and handoff folders, for `/prune` and pinata's daily host prune.
 
 Extensions, each a folder under `extensions/` listed in `package.json` `pi.extensions`:
 
@@ -68,7 +68,7 @@ The package ships every extension's `README.md` and every `ARCHITECTURE.md` (the
 - **No provider knowledge.** No code or prompt names a model provider or a model id; pi resolves providers, credentials and models, the harness passes `provider/id[:thinking]` strings through, and cost is pi's own usage figure. Only the shipped agent files name their `model`; unit-test fixtures use invented names. This keeps pinata working with whatever providers the user's pi has.
 - **User-facing failures are data, not exceptions.** A failed agent is a closed record with its error, also when its launch or settle step throws; tool misuse returns an error result; bad settings or agent files become warnings and are skipped. A throw would take down the user's session or leave a batch that never settles.
 - **Write locations.** Extensions write only where [Files written](#files-written) says, so a user can find, back up or delete everything pinata leaves behind.
-- **Deletion.** Only prune deletes, within the rules in [common/session-prune](common/session-prune/ARCHITECTURE.md#safety); subagents may also remove a `worktree: true` agent's checkout and branch. A user's sessions are not recoverable once gone.
+- **Deletion.** Only prune deletes, within the rules in [common/session-prune](shared/common/session-prune/ARCHITECTURE.md#safety); subagents may also remove a `worktree: true` agent's checkout and branch. A user's sessions are not recoverable once gone.
 - **Private by convention.** Class members outside a unit's API are `private` or `#`; no tool checks it.
 
 ## Files written

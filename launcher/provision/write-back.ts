@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { isPlainObject, KIB, MIB } from "../../helpers/index.ts";
+import { isPlainObject, KIB, MIB } from "../../shared/helpers/index.ts";
 import {
   type FileKeys,
   MAX_WRITE_BACK_CHARS,

@@ -1,7 +1,7 @@
 import { constants } from "node:fs";
 import { access, stat } from "node:fs/promises";
 import { delimiter, isAbsolute, join } from "node:path";
-import { isWithin } from "../../helpers/index.ts";
+import { isWithin } from "../../shared/helpers/index.ts";
 import { realOrResolved } from "../shared/index.ts";
 
 type Accept = (path: string, real: string) => Promise<boolean>;

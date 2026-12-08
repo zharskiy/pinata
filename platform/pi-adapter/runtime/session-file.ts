@@ -6,7 +6,7 @@ import {
   type SessionEntry,
   sessionEntryToContextMessages,
 } from "@earendil-works/pi-coding-agent";
-import { KIB } from "../../../helpers/index.ts";
+import { KIB } from "../../../shared/helpers/index.ts";
 import type { PromptTool, SessionRecord } from "../types/messages.ts";
 import type { SessionHeader } from "../types/session.ts";
 import type { TranscriptItem } from "../types/view.ts";

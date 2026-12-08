@@ -1,6 +1,6 @@
-import { isPlainObject } from "../../../helpers/index.ts";
 import type { Host } from "../../../platform/pi-adapter/index.ts";
 import { parseUsageReport, type UsageReport } from "../../../platform/shared/index.ts";
+import { isPlainObject } from "../../../shared/helpers/index.ts";
 
 const LEDGER_ENTRY = "pi-spending:usage";
 

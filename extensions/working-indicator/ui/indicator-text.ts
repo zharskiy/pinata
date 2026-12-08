@@ -1,6 +1,6 @@
-import { formatDuration } from "../../../helpers/index.ts";
 import { DOT } from "../../../platform/shared/index.ts";
 import { keyHintText } from "../../../platform/ui-kit/index.ts";
+import { formatDuration } from "../../../shared/helpers/index.ts";
 import { TICK_MS } from "../core/indicator-state.ts";
 
 export const VERBS = [

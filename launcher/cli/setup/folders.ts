@@ -2,7 +2,7 @@ import type { Dirent } from "node:fs";
 import { readdirSync, statSync } from "node:fs";
 import { lstat, readdir, realpath } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { isDirectory, isDirectorySync, isWithin } from "../../../helpers/index.ts";
+import { isDirectory, isDirectorySync, isWithin } from "../../../shared/helpers/index.ts";
 import {
   expandHome,
   isHomeForm,

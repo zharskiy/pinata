@@ -1,6 +1,6 @@
-import { errorMessage } from "../../../../helpers/index.ts";
 import type { OverlayApi } from "../../../../platform/pi-adapter/index.ts";
 import { DOT } from "../../../../platform/shared/index.ts";
+import { errorMessage } from "../../../../shared/helpers/index.ts";
 import { listedTerminals, subtitle, visibleRecords } from "../../core/agent-view/list-model.ts";
 import { createAgentSource } from "../../core/agent-view/source.ts";
 import { cutChars, stateWord } from "../../core/components/receipt.ts";

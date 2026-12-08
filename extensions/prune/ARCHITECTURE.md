@@ -2,7 +2,7 @@
 
 The pi side of the session sweep: liveness markers for this process, the sweep at session start and the `/prune` command. Entry: `api/plugin.ts`.
 
-The scan, plan and apply steps and every deletion-safety rule live in [`common/session-prune/`](../../common/session-prune/ARCHITECTURE.md), which pinata's daily host prune runs too; see its [Safety](../../common/session-prune/ARCHITECTURE.md#safety) and [Forced removal](../../common/session-prune/ARCHITECTURE.md#forced-removal). This file does not restate them.
+The scan, plan and apply steps and every deletion-safety rule live in [`common/session-prune/`](../../shared/common/session-prune/ARCHITECTURE.md), which pinata's daily host prune runs too; see its [Safety](../../shared/common/session-prune/ARCHITECTURE.md#safety) and [Forced removal](../../shared/common/session-prune/ARCHITECTURE.md#forced-removal). This file does not restate them.
 
 ## How it fits
 

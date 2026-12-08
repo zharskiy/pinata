@@ -1,4 +1,4 @@
-import { splitGraphemes } from "../../../helpers/index.ts";
+import { splitGraphemes } from "../../../shared/helpers/index.ts";
 import { PAD, type ThemeLike } from "../../pi-adapter/index.ts";
 
 export const DOT = " · ";

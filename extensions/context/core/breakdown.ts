@@ -1,6 +1,6 @@
-import { isFiniteNumber } from "../../../helpers/index.ts";
 import type { PromptTokens } from "../../../platform/pi-adapter/index.ts";
 import { cacheHitPercent, reportedCache, sessionCacheHit } from "../../../platform/shared/index.ts";
+import { isFiniteNumber } from "../../../shared/helpers/index.ts";
 import { type Breakdown, MESSAGE_KEYS, sumParts } from "./buckets.ts";
 import type { Snapshot } from "./snapshot.ts";
 

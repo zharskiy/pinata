@@ -1,4 +1,4 @@
-import { errorMessage } from "../../../helpers/index.ts";
+import { errorMessage } from "../../../shared/helpers/index.ts";
 import type { ToolSpec } from "../../pi-adapter/index.ts";
 import type { HandoffToolRows, HandoffValidation } from "./handoff-document.ts";
 import { writeHandoffFile } from "./handoff-file.ts";

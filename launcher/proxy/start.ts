@@ -9,7 +9,7 @@ import {
   PRIVATE_FILE_MODE,
   pollUntil,
   readTextOrUndefined,
-} from "../../helpers/index.ts";
+} from "../../shared/helpers/index.ts";
 import {
   type CommandRunner,
   createProcessRunner,
