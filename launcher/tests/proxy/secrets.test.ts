@@ -1,6 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import type { SecretRef } from "../../config/index.ts";
 import { commandSecret } from "../../proxy/secrets/command.ts";
 import {
@@ -248,12 +248,14 @@ describe("env and file secrets", () => {
   it("reads env secrets from the map handed over by the launcher, never from the environment", async () => {
     process.env.PINATA_TEST_SECRET = "from-daemon-env";
 
+    onTestFinished(() => {
+      delete process.env.PINATA_TEST_SECRET;
+    });
+
     const { resolver } = setup(undefined, { envSecrets: new Map([["handed", "from-launcher"]]) });
 
     expect(await secretOf(resolver, "handed", { env: "WHATEVER" })).toBe("from-launcher");
     expect(await resolver.resolve("other", { env: "PINATA_TEST_SECRET" })).toMatchObject({ ok: false });
-
-    delete process.env.PINATA_TEST_SECRET;
   });
 
   it("reads a JSON pointer from a file under home", async () => {
