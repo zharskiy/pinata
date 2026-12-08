@@ -87,7 +87,7 @@ const collector = (): Collected => {
   return { stream, text: () => chunks.join("") };
 };
 
-const RUNNING_PROXY: ProxyRecord = { pid: 4242, boot: 0, start: "", port: 3128, inputHash: "input" };
+const RUNNING_PROXY: ProxyRecord = { pid: 4242, start: "", port: 3128, inputHash: "input" };
 
 const PROVIDER_HOSTS = { example: { hosts: ["models.example.test"] } };
 

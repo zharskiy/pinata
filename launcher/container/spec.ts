@@ -23,13 +23,14 @@ import {
 } from "../shared/index.ts";
 import type { HostSessions, Workspace } from "../workspace/index.ts";
 import { containerName } from "./names.ts";
-import { type PlannedVolume, serviceVolumeNames, volumePlan } from "./volumes.ts";
+import { mountedVolumes, type PlannedVolume, serviceVolumeNames, volumePlan } from "./volumes.ts";
 
 export const HANDOVER_CAPABILITIES = ["CHOWN"];
 
 export interface LauncherContainerSpec extends ContainerSpec {
   workdir: string;
   ownedPaths: string[];
+  volumeIdentities?: Record<string, string>;
 }
 
 interface SpecProxy {
@@ -312,5 +313,8 @@ export const buildContainerSpec = (input: ContainerSpecInput): LauncherContainer
     capabilities: HANDOVER_CAPABILITIES,
     autoRemove: true,
     ownedPaths,
+    volumeIdentities: Object.fromEntries(
+      mountedVolumes(config, input.stateDir).map((volume) => [volume.name, volume.identity]),
+    ),
   };
 };

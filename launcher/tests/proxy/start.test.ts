@@ -17,7 +17,7 @@ import {
   stopProxy,
 } from "../../proxy/index.ts";
 import { createPreambleGate } from "../../proxy/preamble.ts";
-import { bootTime, processMark, processStart, stateLayout } from "../../shared/index.ts";
+import { processMark, processStart, stateLayout } from "../../shared/index.ts";
 import { fileTempDir, writeJson } from "../support/temp-dir.ts";
 import { openConnect, plainGet } from "./proxy-client.ts";
 
@@ -107,7 +107,6 @@ describe("ensureProxy", () => {
     const reused = await ensure(input);
 
     expect(first.proxy).toMatchObject({ pid: expect.any(Number), port: expect.any(Number) });
-    expect(Math.abs(first.proxy.boot - bootTime())).toBeLessThanOrEqual(1);
     expect(reused.proxy).toEqual(first.proxy);
     expect(await readProxy(state.stateDir)).toEqual(first.proxy);
     expect((await stat(files().record)).mode & 0o777).toBe(0o600);
@@ -249,7 +248,6 @@ describe("ensureProxy", () => {
       files().record,
       JSON.stringify({
         pid: stranger.pid,
-        boot: bootTime(),
         start: "Thu-Jan-1-00:00:00-1970",
         port: 9,
         inputHash: "old",
@@ -318,7 +316,6 @@ describe("ensureProxy start and health", () => {
       files().record,
       JSON.stringify({
         pid: stranger.pid,
-        boot: bootTime(),
         start: await processStart(stranger.pid ?? 0),
         port: (gate.address() as AddressInfo).port,
         inputHash: "old",
@@ -343,7 +340,6 @@ describe("ensureProxy start and health", () => {
 
     const record = {
       pid: stranger.pid,
-      boot: bootTime(),
       start: await processStart(stranger.pid ?? 0),
       port: 9,
       inputHash: "old",

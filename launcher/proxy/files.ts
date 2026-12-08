@@ -32,7 +32,6 @@ export interface ProxyInput extends EgressSettings {
 
 export interface ProxyRecord {
   pid: number;
-  boot: number;
   start: string;
   port: number;
   inputHash: string;

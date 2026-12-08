@@ -126,8 +126,7 @@ MCP secret names (`isMcpSecretName`): split at camelCase and non-alphanumerics; 
 - **Clipboard:** the sandbox can always set it; paste triggers are matched without parsing.
 - **Presence-only loader variables** reach root execs; none loads code. `env.set` stays open because tools need `LD_LIBRARY_PATH`.
 - **Mount targets** are checked as text; an image symlink redirects a mount; only the user's config and image add those.
-- **Pid-based liveness:** a mark is a pid, boot time and start time, which macOS `ps` reports to the second, so a pid reused by a process started in the same second counts as live, as does a running pid when `ps` cannot run or `/proc` fails unexpectedly. A running pid whose start time they do not give (`ps` exits non-zero or prints nothing, `/proc` is missing or denied) counts as dead. A hung pinata holds its locks.
-- **False-dead marks:** a wall-clock step or time-zone change makes a live mark read dead (boot time drifts, `ps` prints local time). The proxy then exits under live launches and a pinata command sweeps their containers and takes their locks.
+- **Pid-based liveness:** a mark is a pid and start time, which macOS `ps` reports to the second and Linux counts in ticks since boot, so a pid reused by a process started in the same second, or after a reboot at the same tick, counts as live, as does a running pid when `ps` cannot run or `/proc` fails unexpectedly. A running pid whose start time they do not give (`ps` exits non-zero or prints nothing, `/proc` is missing or denied) counts as dead. A hung pinata holds its locks.
 - **Preparing launches of another install:** `pinata restart`, `stop`, `uninstall` and the `init` apply count another install's sessions by its running containers, so a launch of it still preparing is not counted and can lose the VM under it.
 
 ## Out of scope

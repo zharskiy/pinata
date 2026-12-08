@@ -27,7 +27,11 @@ const totalText = (volumes: VolumeUsage[]) => {
   return sizes.length === volumes.length ? ` (${total})` : ` (at least ${total})`;
 };
 
-const volumeLine = (volume: VolumeUsage) => `volume ${volume.name}${totalText([volume])} is ${UNUSED}`;
+const identityText = (volume: VolumeUsage) =>
+  volume.identity === undefined ? "" : ` for "${volume.identity}"`;
+
+const volumeLine = (volume: VolumeUsage) =>
+  `volume ${volume.name}${identityText(volume)}${totalText([volume])} is ${UNUSED}`;
 
 const summaryLine = (volumes: VolumeUsage[]) =>
   `${counted(volumes.length, "volume")} of this install${totalText(volumes)} are ${UNUSED} (${VERBOSE_FLAG} lists them)`;

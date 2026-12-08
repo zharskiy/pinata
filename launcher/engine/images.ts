@@ -130,10 +130,11 @@ export const createImageOperations = (client: EngineClient) => {
     return infoOf(pulled);
   };
 
-  const buildQuery = (tag: string, { args = {}, labels = {} }: BuildOptions) => ({
+  const buildQuery = (tag: string, { args = {}, labels = {}, pull = false }: BuildOptions) => ({
     t: tag,
     rm: true,
     forcerm: true,
+    ...(pull ? { pull: 1 } : {}),
     labels: JSON.stringify({ ...labels, [LABELS.managed]: "true" }),
     ...(Object.keys(args).length === 0 ? {} : { buildargs: JSON.stringify(args) }),
   });

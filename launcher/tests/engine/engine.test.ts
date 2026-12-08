@@ -651,6 +651,26 @@ describe("engine images", () => {
     expect(failure?.hint).toBeUndefined();
   });
 
+  it("asks the build to pull its base images only when told to", async () => {
+    const engine = await startEngine();
+
+    const context = { files: { Dockerfile: "FROM scratch\n" } };
+
+    const backend = createBackend({
+      home: "/nonexistent",
+      stateDir: "/nonexistent",
+      socketPath: engine.socketPath,
+      runner: createProcessRunner(),
+    });
+
+    await backend.buildImage(context, "pinata:cached");
+    await backend.buildImage(context, "pinata:pulled", { pull: true });
+
+    const builds = engine.requests.filter((request) => request.path === "/build");
+
+    expect(builds.map((request) => request.query.get("pull"))).toEqual([null, "1"]);
+  });
+
   it("sends build args to the build and none when there are none", async () => {
     const engine = await startEngine();
 

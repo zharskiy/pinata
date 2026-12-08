@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { bootTime, withFileLock } from "../../shared/index.ts";
+import { withFileLock } from "../../shared/index.ts";
 import { tempDir } from "../support/temp-dir.ts";
 
 const script = await vi.hoisted(async () => {
@@ -147,7 +147,7 @@ const deadPid = async () => {
 };
 
 const writeDeadHolder = async (path: string) => {
-  const text = `${await deadPid()} ${bootTime()} Mon-Nov-9-00:00:00-2026 ${randomBytes(8).toString("hex")}`;
+  const text = `${await deadPid()} Mon-Nov-9-00:00:00-2026 ${randomBytes(8).toString("hex")}`;
 
   seeded.push(text);
 

@@ -31,7 +31,8 @@ export const discardContainer = async (
 
 export const discard = () => new Writable({ write: (_chunk, _encoding, done) => done() });
 
-const runtimeSpec = ({ ownedPaths: _owned, ...spec }: LauncherContainerSpec) => spec;
+const runtimeSpec = ({ ownedPaths: _owned, volumeIdentities: _identities, ...spec }: LauncherContainerSpec) =>
+  spec;
 
 const DEFAULT_OWNER = "1000:1000";
 
@@ -183,7 +184,9 @@ export const startLaunchContainer = async (input: LaunchContainerInput): Promise
   const { mounts } = spec;
 
   await Promise.all(
-    mounts.filter((mount) => mount.kind === "volume").map((mount) => backend.ensureVolume(mount.source)),
+    mounts
+      .filter((mount) => mount.kind === "volume")
+      .map((mount) => backend.ensureVolume(mount.source, spec.volumeIdentities?.[mount.source])),
   );
 
   const { id } = await backend.createContainer(runtimeSpec(spec));

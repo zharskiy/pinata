@@ -156,6 +156,8 @@ export const runBackendConformance = (
   describe(`${title} backend conformance`, () => {
     beforeAll(async () => {
       state.target = await factory();
+
+      await backend().ensureVolume(`${prefix}-mounted`);
     });
 
     afterAll(async () => {
@@ -306,10 +308,10 @@ export const runBackendConformance = (
       expect((await backend().listVolumes()).map((volume) => volume.name)).not.toContain(owned);
     });
 
-    it("reports a managed volume a created container mounts as in use, and an unmounted one as unused", async () => {
+    it("reports a managed volume a created container mounts as in use, and an unmounted one as unused, with the identity it was created for", async () => {
       const [, idle = "", , , mounted = ""] = volumes;
 
-      await backend().ensureVolume(idle);
+      await backend().ensureVolume(idle, "/opt/data");
 
       await backend().ensureVolume(mounted);
 
@@ -321,11 +323,11 @@ export const runBackendConformance = (
 
       expect(
         usage
-          .map(({ name, install, inUse }) => ({ name, install, inUse }))
+          .map(({ name, install, identity, inUse }) => ({ name, install, identity, inUse }))
           .sort((a, b) => a.name.localeCompare(b.name)),
       ).toEqual([
-        { name: idle, install: target().install, inUse: false },
-        { name: mounted, install: target().install, inUse: true },
+        { name: idle, install: target().install, identity: "/opt/data", inUse: false },
+        { name: mounted, install: target().install, identity: undefined, inUse: true },
       ]);
 
       await backend().removeContainer(created.id);

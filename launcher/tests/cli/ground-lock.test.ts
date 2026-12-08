@@ -256,7 +256,7 @@ describe("the ground lock and the install-wide services", () => {
           ports.next += 1;
 
           return {
-            proxy: { pid: 4242, boot: 0, start: "", port: ports.next, inputHash: "input" },
+            proxy: { pid: 4242, start: "", port: ports.next, inputHash: "input" },
             notices: [],
           };
         },

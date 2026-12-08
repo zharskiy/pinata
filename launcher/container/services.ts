@@ -270,7 +270,15 @@ const freshPod = async (
 ) => {
   await stopServicesIn(input.backend, containers);
 
-  await Promise.all(distinctVolumes(services).map((entry) => input.backend.ensureVolume(entry.name)));
+  const identities = new Set(
+    input.services.flatMap((service) => (service.volumes ?? []).map((entry) => entry.name)),
+  );
+
+  await Promise.all(
+    [...identities].map((identity) =>
+      input.backend.ensureVolume(configVolumeName(input.stateDir, identity), identity),
+    ),
+  );
 
   const network = await input.backend.prepareNetwork();
 

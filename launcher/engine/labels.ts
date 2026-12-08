@@ -9,6 +9,7 @@ export const LABELS = {
   role: "pinata.role",
   serviceName: "pinata.service-name",
   servicesHash: "pinata.services-hash",
+  volumeIdentity: "pinata.volume-identity",
 } as const;
 
 type Labels = Record<string, string>;

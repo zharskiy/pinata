@@ -18,7 +18,7 @@ import { hostSessionsDir } from "../../workspace/index.ts";
 import { exists, tempDir } from "../support/temp-dir.ts";
 import { createFakeBackend, createHarness, fakeHarness, piSessions, renderDirOf } from "./harness.ts";
 
-const STOPPING = "pinata: stopping after the current step\n";
+const STOPPING = "pinata: stopping; a step that cannot be interrupted finishes first\n";
 
 const SKIPPING_WAITS =
   "pinata: the cleanup will not wait for other pinata commands; another Ctrl-C ends it within 15 s\n";

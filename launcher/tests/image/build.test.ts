@@ -210,6 +210,52 @@ describe("buildSandboxImage", () => {
     expect(failure?.hint).toBe("own");
   });
 
+  it("pulls the base images, and builds from the local ones when that build fails", async () => {
+    const fake = createFakeBackend();
+    const pulls: Array<boolean | undefined> = [];
+    const backend = {
+      ...fake.backend,
+      buildImage: async (...[context, tag, options]: Parameters<typeof fake.backend.buildImage>) => {
+        pulls.push(options?.pull);
+
+        return options?.pull
+          ? Promise.reject(new LauncherError("engine: registry unreachable"))
+          : fake.backend.buildImage(context, tag, options);
+      },
+    };
+    const inputs = await inputsWith();
+
+    await buildSandboxImage({ backend, stateDir: tempDir("build-state") }, inputs);
+
+    expect(pulls).toEqual([true, false]);
+    expect(fake.localImages.has(inputs.tag)).toBe(true);
+  });
+
+  it("builds only once when the launch aborts the build", async () => {
+    const fake = createFakeBackend();
+    const stop = new AbortController();
+    const builds: string[] = [];
+    const backend = {
+      ...fake.backend,
+      buildImage: async (...[, tag]: Parameters<typeof fake.backend.buildImage>) => {
+        builds.push(tag);
+
+        stop.abort();
+
+        return Promise.reject(new LauncherError("engine: build aborted"));
+      },
+    };
+    const failure = await rejectionOf(
+      buildSandboxImage(
+        { backend, stateDir: tempDir("build-state"), signal: stop.signal },
+        await inputsWith(),
+      ),
+    );
+
+    expect(failure?.message).toBe("engine: build aborted");
+    expect(builds).toHaveLength(1);
+  });
+
   it("writes no build context under the state dir", async () => {
     const fake = createFakeBackend();
     const stateDir = tempDir("build-state");

@@ -83,7 +83,7 @@ shared
 - `workspaceRoot` is never the home or above it, holds no protected path, and holds the git dir and common dir of every launch folder. It is mounted read-write whole, since a file bind is bypassed by letter case.
 - Host executables and inputs (host pi, git, the `update.check` argv, `mcp.json`, MCP import sources) must lie outside the sandbox-writable roots by path and by real path. A local `pi install` source inside them only gets a warning.
 - Intercepted host jobs that load settings run in an empty `<state>/mcp-login-<random>/` folder, so a project's `.pi/settings.json` (`npmCommand`) never runs on the host. `pi list`, `mcp list`, `config -l` and `install -l` stay in the sandbox for the same reason.
-- Liveness is pid, boot time and process start time, never a timer, so a sleeping Mac or a stopped pinata keeps its sandbox. The start time is `ps -o lstart=` on macOS, to the second, so a pid reused within the same second of the same boot counts as live.
+- Liveness is pid and process start time, never a timer, so a sleeping Mac or a stopped pinata keeps its sandbox. The start time is `ps -o lstart=` in UTC on macOS, so neither a clock step nor a time-zone change touches it.
 - Locks nest in one order: preparation, ground, registry, or preparation, agent, sync or render. The VM lock and the seed locks are leaves, and the ground teardown only tries the build lock; the registry lock holds nothing else except in the uninstall and restart, which take ground, registry, then VM around `colima delete` so no launch registers meanwhile.
 - The preparation, ground and agent locks have no timeout, since `setup` and the extension install may take as long as they need; the preparation lock keeps two sessions from running `setup` against one repository's volumes at once.
 - Every removal re-checks liveness under its lock; the sweep and other opportunistic removals take a lock only when it is free and never wait on a preparing launch.
@@ -135,7 +135,7 @@ The Dockerfile is ordered for the engine's layer cache, from what changes least 
 - `ARG PI_VERSION` is declared right before the pi install, so a pi update re-runs the build from there.
 - Pinata's CA comes after the pi install, because a new install draws a new CA and pi need not be downloaded again for it.
 - `trust-jdk.sh` is copied before the user's `image.dockerfile` lines, so they can call it.
-- A parent proxy with credentials is never passed to the build, since build arguments would bake them into the image; a build still succeeds while the steps it reaches are cached, since those need no network. A loopback parent proxy host is rewritten to `host.lima.internal`.
+- A parent proxy with credentials is never passed to the build, since build arguments would bake them into the image; a build re-pulls its base images and falls back to the local ones, so it still succeeds while the steps it reaches are cached. A loopback parent proxy host is rewritten to `host.lima.internal`.
 - `image.json` is written only after a build or reuse succeeds, so a failed build keeps the last image current.
 
 ### Agent files sync
@@ -191,12 +191,12 @@ With `sessions.host` on, the container binds the repository's host session folde
 - Any failure after registration ends a launch like a normal exit.
 - The last live launch of a repository removes that repository's agent containers and sweeps its host session folder under the preparation lock, re-counting inside it. When another launch holds that lock, the end waits unless another launch of the repository is registered, which then owns the cleanup.
 - The install's network, relay, proxy, token and services stay after a launch; the ground teardown removes them only when no launch of the state dir is live, counted under the ground lock, then collects images. It runs even when the sweep of the repositories failed, so it is the only proxy stop `pinata stop` needs.
-- The Colima VM deliberately keeps running after the last session ends: a cold start is slow, so the next launch should not pay for it. Only `pinata stop`, `restart`, `uninstall` or a reboot stop it.
+- The Colima VM keeps running after the last session ends: a cold start is slow, so the next launch should not pay for it. Only `pinata stop`, `restart`, `uninstall` or a reboot stop it.
 - The proxy checks the registry every 30 s and exits after two empty checks.
 - A hard-killed launcher runs no cleanup: its containers, and the relay and network when no other launch is live, stay until the next `pi` launch, `pinata stop` or a doctor that starts a sandbox sweeps them.
 - `sweepOrphans` runs at every launch start and end and at `pinata stop`. It removes containers of dead launches and their markers, drops a dead launch's record and markers once the engine shows none of its containers, forgets a repository whose folder is gone, and keeps a missing root while its recorded mount point is unmounted.
 - Once a day (`gc.json`, written only when the engine answered) the sweep removes unused images and a killed pinata's leftovers in `<state>`, then runs prune's session sweep (`common/session-prune/`) over every folder of `<agent dir>/sessions/` with the `days` of `pi-prune.json`. It holds the folders of live launches and running agent containers of every install, and counts every sandbox marker as live.
-- Image prune removes, from images that are unused, over an hour old, not current and of this install or of no install, only pinata's tags (`pinata-sandbox:`, and older versions' `pinata-base:local` and `pinata-layer:*`), and an untagged one by id. An image with another tag (one the user built `FROM` a pinata image inherits its labels) keeps that tag and stays, and another install's images are never touched.
+- Image prune removes, from images that are unused, over an hour old, not current and of this install or of no install, only pinata's tags (`pinata-sandbox:`, and older versions' `pinata-base:local` and `pinata-layer:*`), and an untagged one by id. An image with another tag (one the user built `FROM` a pinata image inherits its labels) keeps that tag and stays.
 - The daily collection also takes untagged images over three days old that no container uses and no kept image builds on, one by one without force or parents, as containerd deletes parents with children. It is the one collection not scoped to the install.
 - `pinata stop`, `restart` and `uninstall` refuse while `vmSessions` counts a session.
 - `pinata restart` validates and plans the new VM before deleting anything, and keeps settings, grants, the CA, the salt and repository records. When creating the VM fails after the delete, the user must run `pinata restart` again, since a launch never creates a missing VM.
@@ -206,7 +206,7 @@ With `sessions.host` on, the container binds the repository's host session folde
 
 ## Files written
 
-`<state>` is `<agent dir>/pinata/state/`, or `PINATA_STATE_DIR` resolved to its real path. Both follow `PI_CODING_AGENT_DIR`. Atomic writes use a sibling `<file>.<pid>.<hex>.tmp` and locks a `<lock>.draft.*` or `<lock>.stale.*`, each renamed or removed at once; the daily sweep removes ones over an hour old. `<h>` is a repository hash, `<h12>` its first 12 hex. Nothing is written to `~/.config/pinata/` or `~/.local/state/pinata/`.
+`<state>` is `<agent dir>/pinata/state/`, or `PINATA_STATE_DIR` resolved to its real path. Both follow `PI_CODING_AGENT_DIR`. Atomic writes use a sibling `<file>.<pid>.<hex>.tmp` and locks a `<lock>.draft.*` or `<lock>.stale.*`, each renamed or removed at once; the daily sweep removes ones over an hour old. `<h>` is a repository hash, `<h12>` its first 12 hex.
 
 | Path | When |
 | --- | --- |
@@ -230,7 +230,7 @@ With `sessions.host` on, the container binds the repository's host session folde
 | session files, agent runs, `pi-subagents/`, `pi-prune/live/` and dead `.pi-prune/host/` markers, `<temp>/pi-handoff/` | deleted by the daily session prune |
 | `<agent dir>/settings.json` and `pi-*.json` the table names | allowlisted keys written back at launch start and end; a missing `pi-*.json` created only from the volume copy |
 | `<agent dir>/mcp.json` | `pinata install`, adding servers and repairing local SSE urls, unless `--no-mcp-import` |
-| `~/.colima/pinata/` and colima's `_lima` files | `pinata init` creates the profile; restarts for shares or size only when no other launch is live |
+| `~/.colima/pinata/`, colima's `_lima` files and image cache `~/Library/Caches/colima/` (uninstall keeps it), Docker context `colima-pinata` while the VM runs | `pinata init` creates the profile; restarts for shares or size only when no other launch is live |
 | Homebrew's colima | `pinata install` runs `brew install colima` when `colima` is missing |
 | `~/.local/bin/` (created when missing), `~/.local/bin/pi` (0755 script), `~/.local/bin/pinata` (checkout only) | `pinata install`; removed by uninstall, which restores pi's link |
 | marked block in `~/.zshrc` (created when missing), `~/.bashrc` and `~/.bash_profile` (only when they exist) | `pinata install`; removed by uninstall |

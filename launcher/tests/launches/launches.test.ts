@@ -10,7 +10,7 @@ import {
   othersLive,
   registerLaunch,
 } from "../../launches/index.ts";
-import { bootTime, processMark, stateLayout } from "../../shared/index.ts";
+import { processMark, stateLayout } from "../../shared/index.ts";
 import { tempDir } from "../support/temp-dir.ts";
 
 const REPO = "1".repeat(64);
@@ -19,7 +19,7 @@ const OTHER = "2".repeat(64);
 
 const DEAD_PID = 999_999;
 
-const state = { stateDir: "", self: { pid: 0, boot: 0, start: "" } };
+const state = { stateDir: "", self: { pid: 0, start: "" } };
 
 beforeEach(async () => {
   state.stateDir = tempDir("launches");
@@ -163,19 +163,10 @@ describe("launches", () => {
     expect(await liveLaunches(state.stateDir)).toEqual([]);
   });
 
-  it("does not count a live pid recorded with another boot time", async () => {
-    await register({ ...entry(), boot: bootTime() - 3600 });
-
-    expect(await liveLaunches(state.stateDir)).toEqual([]);
-  });
-
   it("takes over a lock left by a dead launcher", async () => {
     await register(entry());
 
-    await writeFile(
-      stateLayout(state.stateDir).launchesLock,
-      `${DEAD_PID} ${bootTime()} ${state.self.start} x`,
-    );
+    await writeFile(stateLayout(state.stateDir).launchesLock, `${DEAD_PID} ${state.self.start} x`);
 
     await register(entry());
 
