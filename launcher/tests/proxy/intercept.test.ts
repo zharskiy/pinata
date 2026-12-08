@@ -1,7 +1,7 @@
 import { createServer, type Server } from "node:http";
 import { type AddressInfo, connect, createServer as createNetServer, type Socket } from "node:net";
 import { connect as connectTls, type SecureContext, type TLSSocket } from "node:tls";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import type { AccessLogEntry } from "../../proxy/access-log.ts";
 import { createDenialPages } from "../../proxy/denial-page.ts";
 import { createDenials, type RecordAccess } from "../../proxy/denials.ts";
@@ -95,6 +95,10 @@ const startProxy = async (options: ProxyOptions = {}) => {
   });
 
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+
+  onTestFinished(() => {
+    server.close();
+  });
 
   const nextEntry = () => new Promise<Entry>((resolve) => waiters.push(resolve));
 

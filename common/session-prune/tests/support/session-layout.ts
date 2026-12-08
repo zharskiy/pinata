@@ -63,7 +63,7 @@ type Options = {
 };
 
 export const fabricate = () => {
-  const root = temp.make("pi-prune-");
+  const root = temp.make("pi-test-prune-");
   const agentDir = join(root, "agent");
   const sessionsRoot = join(agentDir, "sessions");
   const slugDir = join(sessionsRoot, "--project--");

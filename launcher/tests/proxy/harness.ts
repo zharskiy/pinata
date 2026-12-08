@@ -200,17 +200,36 @@ export const startTestRelay = async (
   const port = await freePort();
   const relay = spawn(
     process.execPath,
-    ["-e", RELAY_SCRIPT, String(port), "127.0.0.1", String(upstreamPort), clientSubnet],
+    [
+      "-e",
+      `setTimeout(() => process.exit(0), 60_000);${RELAY_SCRIPT}`,
+      String(port),
+      "127.0.0.1",
+      String(upstreamPort),
+      clientSubnet,
+    ],
     {
       env: { [RELAY_PREAMBLE_VARIABLE]: preambleText(token) },
       stdio: "ignore",
     },
   );
 
-  await untilAccepting(port);
+  try {
+    await untilAccepting(port);
+  } catch (error) {
+    relay.kill();
+
+    throw error;
+  }
 
   const close = () =>
     new Promise<void>((resolve) => {
+      if (relay.exitCode !== null || relay.signalCode !== null) {
+        resolve();
+
+        return;
+      }
+
       relay.once("exit", () => resolve());
 
       relay.kill();

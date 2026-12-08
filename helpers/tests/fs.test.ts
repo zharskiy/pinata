@@ -16,7 +16,7 @@ const state = { dir: "" };
 const created: string[] = [];
 
 beforeEach(async () => {
-  state.dir = await mkdtemp(join(tmpdir(), "helpers-fs-"));
+  state.dir = await mkdtemp(join(tmpdir(), "pi-test-helpers-fs-"));
   created.push(state.dir);
 });
 

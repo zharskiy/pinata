@@ -1,10 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { Socket } from "node:net";
-import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { isWithin } from "../../../helpers/index.ts";
+import { fileTempDir } from "./temp-dir.ts";
 
 interface FakeExecContext {
   command: string[];
@@ -238,7 +238,7 @@ const pinOf = (reference: string) =>
     : reference.slice(repositoryOf(reference).length + 1);
 
 export const createFakeEngine = async (options: FakeEngineOptions = {}) => {
-  const directory = options.socketPath === undefined ? await mkdtemp(join(tmpdir(), "pse-")) : undefined;
+  const directory = options.socketPath === undefined ? fileTempDir("engine") : undefined;
   const socketPath = options.socketPath ?? join(directory ?? "", "docker.sock");
   const registry = new Map(Object.entries(options.registry ?? {}));
   const images = new Map<string, FakeImage>();
@@ -1013,10 +1013,6 @@ export const createFakeEngine = async (options: FakeEngineOptions = {}) => {
     server.closeAllConnections();
 
     await new Promise((resolve) => server.close(resolve));
-
-    if (directory !== undefined) {
-      await rm(directory, { recursive: true, force: true });
-    }
   };
 
   return {

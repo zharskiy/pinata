@@ -26,6 +26,7 @@ export default defineConfig({
           ],
           exclude: [...configDefaults.exclude, "**/*.live.test.ts"],
           environment: "node",
+          globalSetup: ["test/framework/stale-temp-dirs-setup.ts"],
           setupFiles: ["test/framework/removal-guard-setup.ts"],
           env: {
             [RESULTS_ENV]: "",

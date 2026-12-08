@@ -2,6 +2,7 @@ import { type ChildProcess, type StdioOptions, spawn } from "node:child_process"
 import { constants } from "node:os";
 import { hasErrorCode, signalExitCode } from "../../helpers/index.ts";
 import { LauncherError } from "./errors.ts";
+import { signalGroup } from "./process-group.ts";
 
 interface InteractiveOptions {
   cwd?: string;
@@ -11,6 +12,7 @@ interface InteractiveOptions {
 export interface RunOptions extends InteractiveOptions {
   input?: string;
   timeoutMs?: number;
+  ownGroup?: boolean;
 }
 
 export interface RunResult {
@@ -48,13 +50,14 @@ const start = (
   file: string,
   args: string[],
   stdio: StdioOptions,
-  options: InteractiveOptions,
+  options: RunOptions,
   baseEnv: NodeJS.ProcessEnv,
 ) =>
   spawn(file, args, {
     cwd: options.cwd,
     env: options.env === undefined ? baseEnv : { ...baseEnv, ...options.env },
     stdio,
+    detached: options.ownGroup === true,
   });
 
 const settle = (file: string, child: ChildProcess) =>
@@ -63,19 +66,29 @@ const settle = (file: string, child: ChildProcess) =>
     child.once("close", (code, signal) => resolve(exitCode(code, signal)));
   });
 
-const expiry = (child: ChildProcess, timeoutMs: number | undefined) => {
+const kill = (child: ChildProcess, ownGroup: boolean | undefined) => {
+  if (ownGroup === true) {
+    signalGroup(child.pid, "SIGKILL");
+
+    return;
+  }
+
+  child.kill("SIGKILL");
+};
+
+const expiry = (child: ChildProcess, options: RunOptions) => {
   const timer = { handle: undefined as NodeJS.Timeout | undefined };
   const expired = new Promise<"expired">((resolve) => {
-    if (timeoutMs === undefined) {
+    if (options.timeoutMs === undefined) {
       return;
     }
 
     timer.handle = setTimeout(() => {
-      child.kill("SIGKILL");
+      kill(child, options.ownGroup);
       child.stdout?.destroy();
       child.stderr?.destroy();
       resolve("expired");
-    }, timeoutMs);
+    }, options.timeoutMs);
   });
 
   return { expired, clear: () => clearTimeout(timer.handle) };
@@ -94,7 +107,7 @@ const runWith =
     child.stdin?.on("error", () => undefined);
     child.stdin?.end(options.input);
 
-    const timeout = expiry(child, options.timeoutMs);
+    const timeout = expiry(child, options);
     const outcome = await Promise.race([settle(file, child), timeout.expired]).finally(timeout.clear);
     const output = {
       stdout: Buffer.concat(stdout).toString("utf8"),

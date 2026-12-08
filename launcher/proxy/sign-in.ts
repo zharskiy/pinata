@@ -12,6 +12,7 @@ import {
   mcpLoginCommand,
   PI_AGENT_DIR_VARIABLE,
   readMcpLogins,
+  signalGroup,
   stateLayout,
   updateMcpLogin,
   withFileLockIfFree,
@@ -76,18 +77,6 @@ const logStdio = (logFile: string | undefined) => {
 const CLOSE_WAIT_MS = 2_000;
 
 const KILL_WAIT_MS = 1_000;
-
-export const signalGroup = (pid: number | undefined, signal: NodeJS.Signals) => {
-  if (pid === undefined) {
-    return;
-  }
-
-  try {
-    process.kill(-pid, signal);
-  } catch {
-    return;
-  }
-};
 
 interface Running {
   pid?: number;
@@ -185,6 +174,12 @@ export const createSignIn = (deps: SignInDeps): SignIn => {
         running.set(key, entry);
 
         void entry.done.then(() => running.delete(key));
+
+        child.once("close", () => {
+          if (closing.now) {
+            signalGroup(child.pid, "SIGKILL");
+          }
+        });
 
         if (closing.now) {
           signalGroup(child.pid, "SIGTERM");

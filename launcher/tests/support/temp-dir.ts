@@ -24,7 +24,7 @@ afterEach(() => removeAll(removedAfterTest));
 afterAll(() => removeAll(removedAfterFile));
 
 const makeTempDir = (prefix: string, owner: string[]) => {
-  const dir = mkdtempSync(join(tmpdir(), `pinata-${prefix}-`));
+  const dir = mkdtempSync(join(tmpdir(), `pinata-test-${prefix}-`));
 
   owner.push(dir);
 

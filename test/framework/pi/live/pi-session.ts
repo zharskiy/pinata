@@ -13,6 +13,7 @@ import {
   SessionManager,
   SettingsManager,
 } from "@earendil-works/pi-coding-agent";
+import { settlesWithin } from "../../../../helpers/index.ts";
 import type { AnyToolSpec, CustomMessage } from "../../../../platform/pi-adapter/index.ts";
 import { replaceMainPrompt } from "../../../../platform/pi-adapter/prompt/main-prompt.ts";
 import { piCustom } from "../../../../platform/pi-adapter/runtime/message-text.ts";
@@ -31,6 +32,8 @@ export type PiSessionOptions = {
 };
 
 const MCP_DISCOVERY_TOOLS = ["codemode", "tool_search"];
+
+const SHUTDOWN_TIMEOUT_MS = 2_000;
 
 const promptOverride = (systemPrompt: string): { name: string; factory: ExtensionFactory } => ({
   name: "main-like-prompt",
@@ -133,5 +136,14 @@ export const openPiSession = async (options: PiSessionOptions) => {
     await waitUntil(() => counter.settled >= target, LIVE_TIMEOUT_MS, "the hidden wake turn to settle");
   };
 
-  return { cwd, session, ask, wake, settledRuns: () => counter.settled, close: () => session.dispose() };
+  const close = async () => {
+    await settlesWithin(
+      session.extensionRunner.emit({ type: "session_shutdown", reason: "quit" }),
+      SHUTDOWN_TIMEOUT_MS,
+    );
+
+    session.dispose();
+  };
+
+  return { cwd, session, ask, wake, settledRuns: () => counter.settled, close };
 };

@@ -54,7 +54,7 @@ export const commandSecret = async (input: CommandSecretInput): Promise<CachedSe
 
   const timeoutMs = input.timeoutMs ?? COMMAND_TIMEOUT_MS;
   const result = await input.runner
-    .run(file, args, { timeoutMs, ...(input.env === undefined ? {} : { env: input.env }) })
+    .run(file, args, { timeoutMs, ownGroup: true, ...(input.env === undefined ? {} : { env: input.env }) })
     .catch(() => undefined);
 
   if (result === undefined) {

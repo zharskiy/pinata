@@ -94,7 +94,7 @@ const routeOnce = async (entry: RoutingCase): Promise<Outcome> => {
       },
     };
   } finally {
-    session.close();
+    await session.close();
   }
 };
 

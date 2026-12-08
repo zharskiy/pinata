@@ -14,7 +14,7 @@ vi.mock("node:crypto", async (original) => {
 const state: { dir?: string } = {};
 
 beforeEach(async () => {
-  state.dir = await mkdtemp(join(tmpdir(), "helpers-atomic-"));
+  state.dir = await mkdtemp(join(tmpdir(), "pi-test-helpers-atomic-"));
 });
 
 afterEach(async () => {

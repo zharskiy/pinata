@@ -44,7 +44,7 @@ const HEADERS: [string, string, { id: string; parentSession?: string } | undefin
 
 describe("the session header", () => {
   it.each(HEADERS)("of a %s first line is read as pi reads it", async (name, text, expected) => {
-    const file = join(temp.make("session-header-"), name);
+    const file = join(temp.make("pi-test-session-header-"), name);
 
     writeFileSync(file, text);
 
@@ -52,7 +52,7 @@ describe("the session header", () => {
   });
 
   it("tells a vanished file and a folder apart from a header", async () => {
-    const dir = temp.make("session-header-");
+    const dir = temp.make("pi-test-session-header-");
 
     mkdirSync(join(dir, "folder.jsonl"));
 
@@ -61,7 +61,7 @@ describe("the session header", () => {
   });
 
   it.skipIf(process.getuid?.() === 0)("fails on an unreadable file", async () => {
-    const file = join(temp.make("session-header-"), "locked.jsonl");
+    const file = join(temp.make("pi-test-session-header-"), "locked.jsonl");
 
     writeFileSync(file, `${header({ id: "s-1" })}\n`);
     chmodSync(file, 0o000);

@@ -4,8 +4,13 @@ import { NOTICE_STATUSES, type SessionNotice } from "../../../common/sandbox-con
 import { errorMessage, isPlainObject, parseJsonOrUndefined } from "../../../helpers/index.ts";
 import { MAX_WRITE_BACK_CHARS } from "../../config/index.ts";
 import type { HostPi } from "../../hostpi/index.ts";
-import { signalGroup } from "../../proxy/index.ts";
-import { isControlChar, type JsonObject, stateLayout, writeLauncherFile } from "../../shared/index.ts";
+import {
+  isControlChar,
+  type JsonObject,
+  signalGroup,
+  stateLayout,
+  writeLauncherFile,
+} from "../../shared/index.ts";
 import type { LaunchContext } from "./context.ts";
 import { type CliDeps, isTerminal } from "./deps.ts";
 import { refuseSandboxWritable } from "./host-pi.ts";

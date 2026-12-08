@@ -1,7 +1,8 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll } from "vitest";
+import { afterAll, beforeAll } from "vitest";
+import { TEMP_DIR_PREFIX } from "./stale-temp-dirs.ts";
 
 export const useTempDirs = () => {
   const created: string[] = [];
@@ -12,8 +13,8 @@ export const useTempDirs = () => {
     });
   });
 
-  const make = (prefix = "pi-test-") => {
-    const dir = mkdtempSync(join(tmpdir(), prefix));
+  const make = (prefix = "") => {
+    const dir = mkdtempSync(join(tmpdir(), `${TEMP_DIR_PREFIX}${prefix}`));
 
     created.push(dir);
 
@@ -25,9 +26,13 @@ export const useTempDirs = () => {
 
 export const usePrivateTmpdir = () => {
   const previous = process.env.TMPDIR;
-  const dir = mkdtempSync(join(tmpdir(), "pi-test-tmpdir-"));
+  let dir = "";
 
-  process.env.TMPDIR = dir;
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), `${TEMP_DIR_PREFIX}tmpdir-`));
+
+    process.env.TMPDIR = dir;
+  });
 
   afterAll(() => {
     if (previous === undefined) {

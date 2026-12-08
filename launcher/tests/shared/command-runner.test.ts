@@ -1,11 +1,27 @@
 import { realpath } from "node:fs/promises";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { createProcessRunner, LauncherError, withResolvedCommand } from "../../shared/index.ts";
 import { tempDir } from "../support/temp-dir.ts";
 
 const runner = createProcessRunner();
 
 const node = process.execPath;
+
+const GRANDCHILD = "process.stdout.write(String(process.pid)); setTimeout(() => process.exit(0), 60_000)";
+
+const SPAWNS_GRANDCHILD = '"$0" -e "$1" & wait';
+
+const LEAVES_GRANDCHILD = '"$0" -e "$1" &';
+
+const isRunning = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 describe("createProcessRunner run", () => {
   it("captures stdout, stderr and the exit code", async () => {
@@ -37,12 +53,53 @@ describe("createProcessRunner run", () => {
   });
 
   it("kills a child that outlives the timeout and reports code 124 with the output so far", async () => {
-    const script = "process.stdout.write('started'); setInterval(() => undefined, 1000)";
+    const script = "process.stdout.write('started'); setTimeout(() => process.exit(0), 60_000)";
     const begun = Date.now();
     const result = await runner.run(node, ["-e", script], { timeoutMs: 500 });
 
     expect(result).toEqual({ code: 124, timedOut: true, stdout: "started", stderr: "" });
     expect(Date.now() - begun).toBeLessThan(5000);
+  });
+
+  it("kills the child's whole process group on timeout when it runs in its own group", async () => {
+    const result = await runner.run("sh", ["-c", SPAWNS_GRANDCHILD, node, GRANDCHILD], {
+      timeoutMs: 2000,
+      ownGroup: true,
+    });
+
+    const grandchild = Number(result.stdout);
+
+    expect(result.timedOut).toBe(true);
+    expect(grandchild).toBeGreaterThan(0);
+    await vi.waitFor(() => expect(isRunning(grandchild)).toBe(false), { timeout: 5000 });
+  });
+
+  it("kills the group's remaining members on timeout after the child itself has exited", async () => {
+    const result = await runner.run("sh", ["-c", LEAVES_GRANDCHILD, node, GRANDCHILD], {
+      timeoutMs: 2000,
+      ownGroup: true,
+    });
+    const grandchild = Number(result.stdout);
+
+    expect(result.timedOut).toBe(true);
+    expect(grandchild).toBeGreaterThan(0);
+    await vi.waitFor(() => expect(isRunning(grandchild)).toBe(false), { timeout: 5000 });
+  });
+
+  it("kills only the child on timeout without its own group", async () => {
+    const result = await runner.run("sh", ["-c", SPAWNS_GRANDCHILD, node, GRANDCHILD], { timeoutMs: 2000 });
+    const grandchild = Number(result.stdout);
+
+    expect(grandchild).toBeGreaterThan(0);
+
+    onTestFinished(() => {
+      if (isRunning(grandchild)) {
+        process.kill(grandchild, "SIGKILL");
+      }
+    });
+
+    expect(result.timedOut).toBe(true);
+    expect(isRunning(grandchild)).toBe(true);
   });
 
   it("returns the normal result when the child ends within the timeout", async () => {
