@@ -119,7 +119,7 @@ const runOnce = async (entry: QuestionCase): Promise<Outcome> => {
       },
     };
   } finally {
-    session.close();
+    await session.close();
   }
 };
 

@@ -94,7 +94,7 @@ const runOnce = async (entry: KnowledgeCase): Promise<Outcome> => {
       },
     };
   } finally {
-    session.close();
+    await session.close();
   }
 };
 
