@@ -32,7 +32,7 @@ Background agents the main session starts with `run_agent`, each an in-process p
 - `pi:busy` means agents are open; `pi:background-work` means results the main session has not answered yet. A settled batch awaiting its answer is the second but not the first.
 - `knowledgeTool` and `disabledPlugins` are read from the user settings file only; a trusted project's value is ignored and reported (`core/model/settings.ts`). A `knowledgeTool` name is capped at 40 characters since pi shortens longer MCP tool names.
 - Custom message and entry types are built from `NAMESPACE` (`core/model/paths.ts`) and stored in session files, where the agent view reads the `pi-subagents:prompt-record` entry back. Keep the names stable so saved sessions still render.
-- Worktree cleanup never uses `--force` and deletes the branch only if it still points at the base sha, so an agent's commits and uncommitted work survive. A batch settles only after every member's cleanup, so results show the final outcome.
+- Worktree cleanup never uses `--force` and deletes the branch only if it still points at the base sha, so an agent's commits and uncommitted work survive. A batch settles only after every member's cleanup, so results show the final outcome; a member stopped while its checkout is still being created has that checkout removed after the batch settles.
 - A lead is any agent whose `subagents` grant is not none; overrides cannot change the role because they carry no `subagents`.
 - A child's skills come from the main project's inventory as resolved files, and the child's own cwd is never scanned, so a `worktree: true` agent keeps uncommitted project skills.
 - `general` may start only chores: a lead it started would run at the depth cap and could start no helpers of its own.
