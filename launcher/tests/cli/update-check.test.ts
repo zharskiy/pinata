@@ -8,14 +8,13 @@ import type { LaunchContext } from "../../cli/core/context.ts";
 import { startUpdateCheck } from "../../cli/core/update-check.ts";
 import { launcherVersion } from "../../cli/core/versions.ts";
 import type { HostPi } from "../../hostpi/index.ts";
-import { signalGroup } from "../../proxy/index.ts";
-import { stateLayout } from "../../shared/index.ts";
+import { signalGroup, stateLayout } from "../../shared/index.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
 import { exists, tempDir, writeJson, writeText } from "../support/temp-dir.ts";
 import { createHarness } from "./harness.ts";
 
-vi.mock("../../proxy/index.ts", async (original) => {
-  const actual = await original<typeof import("../../proxy/index.ts")>();
+vi.mock("../../shared/index.ts", async (original) => {
+  const actual = await original<typeof import("../../shared/index.ts")>();
 
   return { ...actual, signalGroup: vi.fn(actual.signalGroup) };
 });

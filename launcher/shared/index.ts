@@ -63,6 +63,7 @@ export {
   PLACEHOLDER_PREFIX,
   placeholderFor,
 } from "./placeholder.ts";
+export { signalGroup } from "./process-group.ts";
 export { processStart } from "./process-start.ts";
 export { lstatOrUndefined, readRegularFile, sameEntry } from "./regular-file.ts";
 export type { RepoRecord } from "./repo-state.ts";

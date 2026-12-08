@@ -15,8 +15,7 @@ import {
 import { type AddressInfo, createServer } from "node:net";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
-import { signalGroup } from "../../proxy/index.ts";
-import { launcherRoot } from "../../shared/index.ts";
+import { launcherRoot, signalGroup } from "../../shared/index.ts";
 import { tempDir } from "../support/temp-dir.ts";
 
 const imageFile = (name: string) => readFile(join(launcherRoot(), "image", name), "utf8");

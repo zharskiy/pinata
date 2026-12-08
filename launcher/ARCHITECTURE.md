@@ -73,7 +73,7 @@ shared
 | `vm/vm-decision.ts` | the one VM decision shared by a launch and `pinata init` |
 | `workspace/sandbox-reach.ts` | `sandboxWriteRoots` and `hostLinkGuard` |
 | `hostpi/provider-hosts.mjs` | runs against the host pi's own packages; nothing imports it |
-| `proxy/sign-in.ts` | the proxy's host MCP sign-in, and `signalGroup`, which the update check uses too |
+| `shared/process-group.ts` | `signalGroup`, which signals a whole process group |
 | `shared/pi-env.ts` | pi variables pinata sets, refused in `env.allow` and `env.set` |
 
 ## Invariants
