@@ -14,10 +14,13 @@ import {
 
 const ROOT = resolve(import.meta.dirname, "..");
 const TEST = join(ROOT, "test");
-const FRAMEWORK = join(TEST, "framework");
-const EVALS = join(TEST, "evals");
-const EXTENSIONS = join(ROOT, "extensions");
-const PLATFORM = join(ROOT, "platform");
+const SETUP = join(TEST, "setup");
+const PI_EXTENSIONS = join(ROOT, "pi-extensions");
+const PI_TEST = join(PI_EXTENSIONS, "test");
+const FRAMEWORK = join(PI_TEST, "framework");
+const EVALS = join(PI_TEST, "evals");
+const EXTENSIONS = join(PI_EXTENSIONS, "extensions");
+const PLATFORM = join(PI_EXTENSIONS, "platform");
 const LAYERS = ["pi-adapter", "shared", "ui-kit", "extension-manager"].map((name) => join(PLATFORM, name));
 const LAUNCHER = join(ROOT, "launcher");
 const COMMON = join(ROOT, "shared", "common");
@@ -28,7 +31,7 @@ const PI_PACKAGE_REFERENCE =
   /(?:from\s*|import\s*\(\s*|import\s+|require\s*\(\s*|\.resolve\s*\(\s*)["'`](?:@earendil-works\/|typebox["'`/])/;
 const LAUNCHER_PI_ASSET = /^hostpi\/[^/]+\.mjs$/;
 const LAUNCHER_TESTS = "tests";
-const CODE_ROOTS = [...LAYERS, EXTENSIONS, TEST, LAUNCHER, COMMON, HELPERS];
+const CODE_ROOTS = [...LAYERS, EXTENSIONS, TEST, PI_TEST, LAUNCHER, COMMON, HELPERS];
 const EXTENSION_ENTRIES = [
   "index.ts",
   "api",
@@ -140,7 +143,7 @@ const launcherFolderOf = (path: string) => relative(LAUNCHER, path).split(sep)[0
 const isLauncherPiAsset = (file: string) =>
   LAUNCHER_PI_ASSET.test(relative(LAUNCHER, file).split(sep).join("/"));
 
-const PI_PACKAGE_DIRS = [join(ROOT, "platform", "pi-adapter"), join(FRAMEWORK, "pi")];
+const PI_PACKAGE_DIRS = [join(PLATFORM, "pi-adapter"), join(FRAMEWORK, "pi")];
 
 const mayReferencePi = (path: string) =>
   isLauncherPiAsset(path) || PI_PACKAGE_DIRS.some((dir) => isInside(dir)(path));
@@ -354,13 +357,13 @@ describe("architecture", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("keeps *.test.ts inside a tests/ folder and *.eval.ts inside test/evals/", () => {
+  it("keeps *.test.ts inside a tests/ folder and *.eval.ts inside pi-extensions/test/evals/", () => {
     const offenders = allFiles()
       .filter(
         (file) =>
           (file.endsWith(".test.ts") &&
             !relative(ROOT, file).split(sep).includes("tests") &&
-            dirname(file) !== TEST) ||
+            ![TEST, PI_TEST].includes(dirname(file))) ||
           (file.endsWith(".eval.ts") && !isInside(EVALS)(file)),
       )
       .map((file) => relative(ROOT, file));
@@ -368,8 +371,8 @@ describe("architecture", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("gives every platform layer and test/framework file a basename of its own", () => {
-    const names = [...LAYERS, FRAMEWORK]
+  it("gives every platform layer, test/framework and test/setup file a basename of its own", () => {
+    const names = [...LAYERS, FRAMEWORK, SETUP]
       .flatMap(sourceFiles)
       .filter((file) => !file.endsWith(".test.ts") && basename(file) !== "index.ts")
       .map((file) => basename(file));
@@ -391,7 +394,8 @@ describe("architecture", () => {
   it('cruises every source file and every import("...") it names, so the rules cover typeof import() too, which the swc parser skips', () => {
     const cruised = new Set(output.modules.map((module) => module.source));
     const typeOnly = imports.find(
-      (edge) => edge.from === "platform/pi-adapter/index.ts" && edge.module === "./types/context.ts",
+      (edge) =>
+        edge.from === "pi-extensions/platform/pi-adapter/index.ts" && edge.module === "./types/context.ts",
     );
 
     expect(
@@ -470,7 +474,7 @@ describe("architecture", () => {
       { path: join(EXTENSIONS, "style", "core", "a.ts"), text: 'import { Type } from "typebox";' },
       { path: join(FRAMEWORK, "fake-host.ts"), text: 'import type { X } from "@earendil-works/pi-tui";' },
       {
-        path: join(ROOT, "platform", "pi-adapter", "runtime", "a.ts"),
+        path: join(PLATFORM, "pi-adapter", "runtime", "a.ts"),
         text: 'import { Type } from "typebox";',
       },
       { path: join(FRAMEWORK, "pi", "a.ts"), text: 'import x from "@earendil-works/pi-coding-agent";' },
@@ -481,10 +485,10 @@ describe("architecture", () => {
       "launcher/proxy/helper.mjs",
       "launcher/hostpi/nested/deep.mjs",
       "launcher/cli/late.ts",
-      "extensions/style/ui/panel.tsx",
+      "pi-extensions/extensions/style/ui/panel.tsx",
       "test/tools/load.cjs",
-      "extensions/style/core/a.ts",
-      "test/framework/fake-host.ts",
+      "pi-extensions/extensions/style/core/a.ts",
+      "pi-extensions/test/framework/fake-host.ts",
     ]);
   });
 
@@ -561,8 +565,8 @@ describe("architecture", () => {
         "launcher/image/Dockerfile",
         "launcher/cli/main.ts",
         "shared/common/session-prune/index.ts",
-        "platform/shared/index.ts",
-        "extensions/update-notice/api/plugin.ts",
+        "pi-extensions/platform/shared/index.ts",
+        "pi-extensions/extensions/update-notice/api/plugin.ts",
       ]),
     );
     expect(vmKnowledgeHits(scanned)).toEqual([]);
@@ -610,7 +614,7 @@ describe("architecture", () => {
         "launcher/image/Dockerfile",
         "launcher/hostpi/provider-hosts.mjs",
         "launcher/bin/pinata.js",
-        "extensions/update-notice/api/plugin.ts",
+        "pi-extensions/extensions/update-notice/api/plugin.ts",
       ]),
     );
     expect(sandboxContractHits(scanned)).toEqual([]);
@@ -639,7 +643,9 @@ describe("architecture", () => {
 
     expect([...manifestExtensions()].sort()).toEqual(entries.sort());
     expect(entries).toHaveLength(16);
-    expect(entries.filter((entry) => !/^\.\/extensions\/[a-z-]+\/index\.ts$/.test(entry))).toEqual([]);
+    expect(
+      entries.filter((entry) => !/^\.\/pi-extensions\/extensions\/[a-z-]+\/index\.ts$/.test(entry)),
+    ).toEqual([]);
   });
 
   it("keeps each extension index.ts to re-exports from ./api/", () => {
@@ -765,7 +771,7 @@ describe("extension independence", () => {
       expect.arrayContaining([
         "launcher/cli/core/launch.ts",
         "launcher/image/entrypoint.sh",
-        "platform/shared/index.ts",
+        "pi-extensions/platform/shared/index.ts",
       ]),
     );
     expect(extensionVariableHits(scanned, folderNames())).toEqual([]);

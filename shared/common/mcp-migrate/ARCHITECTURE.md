@@ -1,6 +1,6 @@
 # mcp-migrate architecture
 
-Pi-free code that reads the MCP server configs of other applications (`migrators/`, one file each, registered in `MIGRATORS` in `index.ts`) and merges them into pi's `mcp.json` text. `/mcp-import` (`extensions/mcp-import/`) and `pinata install` (`launcher/cli/pinata/import-mcp.ts`) both use it through `index.ts`.
+Pi-free code that reads the MCP server configs of other applications (`migrators/`, one file each, registered in `MIGRATORS` in `index.ts`) and merges them into pi's `mcp.json` text. `/mcp-import` (`pi-extensions/extensions/mcp-import/`) and `pinata install` (`launcher/cli/pinata/import-mcp.ts`) both use it through `index.ts`.
 
 ## Invariants
 

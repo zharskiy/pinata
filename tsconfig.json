@@ -12,5 +12,5 @@
     "types": ["node"],
     "lib": ["ES2023"]
   },
-  "include": ["shared", "launcher", "platform", "extensions", "test", "vitest.config.ts"]
+  "include": ["shared", "launcher", "pi-extensions", "test", "vitest.config.ts"]
 }

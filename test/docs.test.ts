@@ -11,27 +11,27 @@ const EXCLUDED = [
   /^future-plans\//,
   /(?:^|\/)node_modules\//,
   /(?:^|\/)CHANGELOG\.md$/,
-  /^extensions\/[^/]+\/prompts\//,
-  /^extensions\/subagents\/agents\//,
-  /^skills\//,
-  /^platform\/shared\/handoff\/handoff-prompt\.md$/,
+  /^pi-extensions\/extensions\/[^/]+\/prompts\//,
+  /^pi-extensions\/extensions\/subagents\/agents\//,
+  /^pi-extensions\/skills\//,
+  /^pi-extensions\/platform\/shared\/handoff\/handoff-prompt\.md$/,
 ];
 const BUDGETS: Record<string, number> = {
   "AGENTS.md": 5_000,
   "ARCHITECTURE.md": 10_000,
   "README.md": 11_000,
   "MIGRATION.md": 5_000,
-  "extensions/subagents/ARCHITECTURE.md": 11_000,
-  "platform/pi-adapter/ARCHITECTURE.md": 12_000,
-  "extensions/transcript/ARCHITECTURE.md": 7_000,
+  "pi-extensions/extensions/subagents/ARCHITECTURE.md": 11_000,
+  "pi-extensions/platform/pi-adapter/ARCHITECTURE.md": 12_000,
+  "pi-extensions/extensions/transcript/ARCHITECTURE.md": 7_000,
   "shared/common/session-prune/ARCHITECTURE.md": 8_000,
-  "extensions/subagents/README.md": 9_000,
+  "pi-extensions/extensions/subagents/README.md": 9_000,
   "launcher/ARCHITECTURE.md": 32_000,
   "launcher/THREAT-MODEL.md": 18_500,
   "launcher/CONFIGURATION.md": 27_500,
   "launcher/README.md": 11_000,
   "launcher/TOOL-CREDENTIALS.md": 7_500,
-  "test/evals/README.md": 3_400,
+  "pi-extensions/test/evals/README.md": 3_400,
   "examples/company/README.md": 9_000,
   ".agents/skills/new-extension/SKILL.md": 15_600,
   ".agents/skills/readme/SKILL.md": 5_700,
@@ -39,8 +39,14 @@ const BUDGETS: Record<string, number> = {
   ".agents/skills/update-pi/SKILL.md": 12_400,
 };
 const CLASS_BUDGETS: [RegExp, number][] = [
-  [/^(?:(?:extensions|platform|shared\/common)\/[^/]+|test\/framework)\/README\.md$/, 5_000],
-  [/^(?:(?:extensions|platform|shared\/common)\/[^/]+|test\/framework)\/ARCHITECTURE\.md$/, 6_000],
+  [
+    /^(?:(?:pi-extensions\/(?:extensions|platform)|shared\/common)\/[^/]+|pi-extensions\/test\/framework)\/README\.md$/,
+    5_000,
+  ],
+  [
+    /^(?:(?:pi-extensions\/(?:extensions|platform)|shared\/common)\/[^/]+|pi-extensions\/test\/framework)\/ARCHITECTURE\.md$/,
+    6_000,
+  ],
 ];
 const SKILL_FILE = /^\.agents\/skills\/[^/]+\/SKILL\.md$/;
 const FENCE = /^\s*(?:```|~~~)/;
@@ -50,8 +56,8 @@ const HEADING = /^#{1,6}\s+(.+?)\s*#*\s*$/;
 const HTML_ANCHOR = /<a\s+(?:name|id)="([^"]+)"/g;
 const EXTERNAL = /^[a-z][a-z0-9+.-]*:/i;
 const REPO_PATH =
-  /^(?:extensions|platform|shared\/common|shared\/helpers|launcher|test|skills|\.agents|\.github)\/[^\s<*{…]*\.[A-Za-z0-9]+$/;
-const BUILT_PATH = /^(?:launcher\/dist|test\/evals\/\.results)(?:\/|$)/;
+  /^(?:pi-extensions|extensions|platform|shared\/common|shared\/helpers|launcher|test|skills|\.agents|\.github)\/[^\s<*{…]*\.[A-Za-z0-9]+$/;
+const BUILT_PATH = /^(?:launcher\/dist|pi-extensions\/test\/evals\/\.results)(?:\/|$)/;
 const CUT_NOT_RAISE =
   "Cut restatement of code (narration, file lists, constants, history) instead of raising the cap; see AGENTS.md for what a doc holds.";
 

@@ -1,6 +1,6 @@
 node_modules
 .DS_Store
 .claude/*
-test/evals/.results/
+pi-extensions/test/evals/.results/
 docs/
 launcher/dist/

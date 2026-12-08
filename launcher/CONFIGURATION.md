@@ -319,7 +319,7 @@ There is no container engine inside, so `docker compose` and Testcontainers do n
 { "status": "required", "message": "Run `pinata update`.", "changelog": { "id": "2026-11-20", "title": "Acme Changelog", "markdown": "- pinata 1.2.1" } }
 ```
 
-`status` is `current`, `available` or `required`. The [update-notice](../extensions/update-notice/README.md) extension shows the answer, the changelog once per `id`. The check also runs on `pi --no-sandbox`, and one that has not answered when pi starts falls back to the last saved answer for the same pinata and pi versions. With `update.check` set, pi in the sandbox hides its own changelog block after a pi update; host pi still shows it once.
+`status` is `current`, `available` or `required`. The [update-notice](../pi-extensions/extensions/update-notice/README.md) extension shows the answer, the changelog once per `id`. The check also runs on `pi --no-sandbox`, and one that has not answered when pi starts falls back to the last saved answer for the same pinata and pi versions. With `update.check` set, pi in the sandbox hides its own changelog block after a pi update; host pi still shows it once.
 
 `update.command` replaces `pinata update` and runs `pinata install` itself, which imports no MCP servers because pinata sets `PINATA_NO_MCP_IMPORT=1` for it. Give both programs an absolute path outside every folder a sandbox can write, so no sandbox can change them.
 

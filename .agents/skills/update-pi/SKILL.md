@@ -7,7 +7,7 @@ description: Upgrade the pi coding agent that this repository builds on, both th
 
 Pi moves fast and its releases carry both breaking changes and new building blocks. This repository is a set of extensions for pi, so each release can break the adapter or make part of an extension redundant. An upgrade is done when the repo compiles and tests against the new pi, the `pi` binary on this machine runs the same version, every changelog entry that touches this repo has been acted on or consciously deferred, and the user's experience of the extensions is exactly what it was before.
 
-Two things stay fixed through the whole process. The product does not change: commands, UI, prompts, written files and timings look and behave the same before and after, so the existing tests are the contract and are not loosened to make an upgrade pass. And pi stays behind the adapter: only `platform/pi-adapter/` and `test/framework/pi/` import pi packages (biome enforces this), so every fix and every reuse lands there or behind an adapter export.
+Two things stay fixed through the whole process. The product does not change: commands, UI, prompts, written files and timings look and behave the same before and after, so the existing tests are the contract and are not loosened to make an upgrade pass. And pi stays behind the adapter: only `pi-extensions/platform/pi-adapter/` and `pi-extensions/test/framework/pi/` import pi packages (biome enforces this), so every fix and every reuse lands there or behind an adapter export.
 
 ## 1. Orient
 
@@ -41,7 +41,7 @@ Read every entry from the version above the old one down to the new one, not onl
 Sort every entry into one of three buckets. Be generous with the first two: an entry that looks unrelated often renames something the adapter imports.
 
 - **May break us.** Anything under Changed, Removed, Deprecated or Breaking, plus any Fixed entry about behaviour the adapter relies on (session files, usage figures, keybindings, theme, tool rendering, extension lifecycle).
-  Check it against what we actually import: the named imports in `platform/pi-adapter/**` and `test/framework/pi/**` (grep for each symbol the entry mentions, including inside multi-line `import {` blocks), and the pi commands and files the extensions use (settings, session directory, agent dir).
+  Check it against what we actually import: the named imports in `pi-extensions/platform/pi-adapter/**` and `pi-extensions/test/framework/pi/**` (grep for each symbol the entry mentions, including inside multi-line `import {` blocks), and the pi commands and files the extensions use (settings, session directory, agent dir).
   New or changed CLI flags and subcommands belong here too: pinata runs only the command lines `launcher/cli/host-routes.ts` recognises with host pi and starts a sandbox for everything else, so a new command that starts no session silently costs a sandbox launch, and a changed one may no longer match.
 - **May replace something we built.** New Features and Added entries that overlap with an extension's job. The list of extensions and what each does is in the root `README.md` and `ARCHITECTURE.md`; compare each new capability against that list, not against your memory of pi.
 - **Irrelevant.** Everything else. Name them in the report with one word so the user can see they were considered.
@@ -60,7 +60,7 @@ For each "may replace something we built" entry, decide one of:
 - **Adopt partially.** Pi covers the mechanism but not the behaviour (for example pi adds a primitive our extension already has a richer version of). Use pi's piece underneath and keep our layer on top. Say in the report which part stayed ours and why.
 - **Defer.** Adopting would change what the user sees, or pi's version is incomplete for our use. Record the entry, the reason and what pi would need to add, in the report. Deferring is a user decision when behaviour is at stake, so ask before dropping a reuse that would be a clear win otherwise.
 
-Docs change only where a fact they hold changes. A pi behaviour the adapter now relies on, or no longer needs to work around, goes in `platform/pi-adapter/ARCHITECTURE.md` under "Depends on", with the conformance test that pins it. An extension's docs change only when a non-derivable fact in them changes, such as "the X is now pi's Y, wrapped by the adapter" in its `ARCHITECTURE.md`; its README only if what the user sees changed, which an upgrade must not do.
+Docs change only where a fact they hold changes. A pi behaviour the adapter now relies on, or no longer needs to work around, goes in `pi-extensions/platform/pi-adapter/ARCHITECTURE.md` under "Depends on", with the conformance test that pins it. An extension's docs change only when a non-derivable fact in them changes, such as "the X is now pi's Y, wrapped by the adapter" in its `ARCHITECTURE.md`; its README only if what the user sees changed, which an upgrade must not do.
 
 ## 6. Update pi on this machine
 

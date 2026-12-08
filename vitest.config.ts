@@ -6,7 +6,8 @@ const RESULTS_ENV = "PI_EVAL_RESULTS";
 
 const stamp = new Date().toISOString().replace(/[:.]/g, "-");
 
-const results = process.env[RESULTS_ENV] ?? join(import.meta.dirname, "test", "evals", ".results", stamp);
+const results =
+  process.env[RESULTS_ENV] ?? join(import.meta.dirname, "pi-extensions", "test", "evals", ".results", stamp);
 
 export default defineConfig({
   test: {
@@ -18,16 +19,18 @@ export default defineConfig({
             "shared/common/*/tests/**/*.test.ts",
             "shared/helpers/tests/**/*.test.ts",
             "launcher/tests/**/*.test.ts",
-            "platform/*/tests/**/*.test.ts",
-            "extensions/*/tests/**/*.test.ts",
-            "test/framework/tests/**/*.test.ts",
-            "test/evals/**/tests/**/*.test.ts",
+            "pi-extensions/platform/*/tests/**/*.test.ts",
+            "pi-extensions/extensions/*/tests/**/*.test.ts",
+            "pi-extensions/test/framework/tests/**/*.test.ts",
+            "pi-extensions/test/evals/**/tests/**/*.test.ts",
+            "pi-extensions/test/*.test.ts",
+            "test/setup/tests/**/*.test.ts",
             "test/*.test.ts",
           ],
           exclude: [...configDefaults.exclude, "**/*.live.test.ts"],
           environment: "node",
-          globalSetup: ["test/framework/stale-temp-dirs-setup.ts"],
-          setupFiles: ["test/framework/removal-guard-setup.ts"],
+          globalSetup: ["test/setup/stale-temp-dirs-setup.ts"],
+          setupFiles: ["test/setup/removal-guard-setup.ts"],
           env: {
             [RESULTS_ENV]: "",
             ...Object.fromEntries(SANDBOX_SETTING_NAMES.map((name) => [name, ""])),
@@ -39,12 +42,12 @@ export default defineConfig({
         test: {
           name: "live",
           include: [
-            "extensions/*/tests/live/**/*.live.test.ts",
-            "platform/pi-adapter/tests/live/**/*.live.test.ts",
+            "pi-extensions/extensions/*/tests/live/**/*.live.test.ts",
+            "pi-extensions/platform/pi-adapter/tests/live/**/*.live.test.ts",
             "launcher/tests/live/**/*.live.test.ts",
           ],
           environment: "node",
-          setupFiles: ["test/framework/working-copy-guard-setup.ts"],
+          setupFiles: ["test/setup/working-copy-guard-setup.ts"],
           fileParallelism: false,
           testTimeout: 600_000,
           hookTimeout: 120_000,
@@ -53,11 +56,11 @@ export default defineConfig({
       {
         test: {
           name: "evals",
-          include: ["test/evals/**/*.eval.ts"],
+          include: ["pi-extensions/test/evals/**/*.eval.ts"],
           environment: "node",
           pool: "forks",
           maxWorkers: 1,
-          setupFiles: ["test/framework/working-copy-guard-setup.ts"],
+          setupFiles: ["test/setup/working-copy-guard-setup.ts"],
           fileParallelism: false,
           testTimeout: 1_800_000,
           hookTimeout: 120_000,

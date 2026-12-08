@@ -105,7 +105,7 @@ The design pattern worth copying is the split between three layers: static warni
 
 ## Candidates for this repository
 
-Ordered by expected value against effort. All take cost only from pi's usage figures (`UsageTotals` carries input, output, cache read and cache write tokens with pi's cost per bucket, [`usage.ts`](../../platform/pi-adapter/types/usage.ts)), name no provider or model, and fall under the docs-sync rule for every extension they touch. Adapter methods named below are in [`host-capabilities.ts`](../../platform/pi-adapter/types/host-capabilities.ts).
+Ordered by expected value against effort. All take cost only from pi's usage figures (`UsageTotals` carries input, output, cache read and cache write tokens with pi's cost per bucket, [`usage.ts`](../../pi-extensions/platform/pi-adapter/types/usage.ts)), name no provider or model, and fall under the docs-sync rule for every extension they touch. Adapter methods named below are in [`host-capabilities.ts`](../../pi-extensions/platform/pi-adapter/types/host-capabilities.ts).
 
 ### 1. Cache-miss line with a likely cause
 

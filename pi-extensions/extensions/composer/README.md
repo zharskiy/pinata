@@ -1,0 +1,45 @@
+<div align="center">
+
+# composer
+
+**The input drawn as two horizontal lines, edge to edge, with pi's `›` as the prompt.**
+
+Part of [pinata](../../../README.md) · [Quick start](#quick-start) · [Development](#development)
+
+</div>
+
+## Why
+
+Pi's input is a plain editor. This extension frames it between two full-width lines, with pi's `›` in front of the first line. The lines use the colours pi already uses for the editor border, so they follow the thinking level and bash mode. Pi's working status stays inside the top line, and the editor keeps working as before.
+
+## What it looks like
+
+The input area of the interactive TUI:
+
+```
+────────────────────────────────────────
+ › type here
+   second line of input
+────────────────────────────────────────
+```
+
+## Quick start
+
+```bash
+pi install npm:@zharskiy/pinata                    # the whole package
+pi -e ./pinata/pi-extensions/extensions/composer/index.ts   # this extension alone, from a checkout
+```
+
+Open pi in the interactive TUI and type:
+
+| Try | What you see |
+|---|---|
+| Open pi | The input between two full-width lines, `›` in front of the first line. |
+| Type a second line | It is indented under the first, with no prompt of its own. |
+| Click in the input | The cursor moves to the clicked character, counted from the start of the text after the `›` gutter. |
+
+The extension has no settings and writes no files. If another extension replaces pi's editor with its own, that editor stays and the frame is not drawn.
+
+## Development
+
+Commands and contribution rules are in the root README's [Development](../../../README.md#development) and [Contributing](../../../README.md#contributing-and-licence) sections; how it works is in [ARCHITECTURE.md](ARCHITECTURE.md).

@@ -41,7 +41,7 @@
   },
   "overrides": [
     {
-      "includes": ["extensions/mcp-import/tests/**", "shared/common/*/tests/**"],
+      "includes": ["pi-extensions/extensions/mcp-import/tests/**", "shared/common/*/tests/**"],
       "linter": {
         "rules": {
           "suspicious": {
@@ -51,7 +51,7 @@
       }
     },
     {
-      "includes": ["platform/pi-adapter/**"],
+      "includes": ["pi-extensions/platform/pi-adapter/**"],
       "linter": {
         "rules": {
           "style": {
@@ -91,7 +91,7 @@
       }
     },
     {
-      "includes": ["platform/pi-adapter/types/**"],
+      "includes": ["pi-extensions/platform/pi-adapter/types/**"],
       "linter": {
         "rules": {
           "style": {
@@ -135,7 +135,7 @@
       }
     },
     {
-      "includes": ["platform/pi-adapter/tests/**"],
+      "includes": ["pi-extensions/platform/pi-adapter/tests/**"],
       "linter": {
         "rules": {
           "style": {
@@ -175,7 +175,7 @@
       }
     },
     {
-      "includes": ["platform/shared/**"],
+      "includes": ["pi-extensions/platform/shared/**"],
       "linter": {
         "rules": {
           "style": {
@@ -215,7 +215,7 @@
       }
     },
     {
-      "includes": ["platform/shared/tests/**"],
+      "includes": ["pi-extensions/platform/shared/tests/**"],
       "linter": {
         "rules": {
           "style": {
@@ -255,7 +255,7 @@
       }
     },
     {
-      "includes": ["platform/ui-kit/**"],
+      "includes": ["pi-extensions/platform/ui-kit/**"],
       "linter": {
         "rules": {
           "style": {
@@ -300,7 +300,7 @@
       }
     },
     {
-      "includes": ["platform/ui-kit/tests/**"],
+      "includes": ["pi-extensions/platform/ui-kit/tests/**"],
       "linter": {
         "rules": {
           "style": {
@@ -345,7 +345,7 @@
       }
     },
     {
-      "includes": ["platform/extension-manager/**"],
+      "includes": ["pi-extensions/platform/extension-manager/**"],
       "linter": {
         "rules": {
           "style": {
@@ -390,7 +390,7 @@
       }
     },
     {
-      "includes": ["platform/extension-manager/tests/**"],
+      "includes": ["pi-extensions/platform/extension-manager/tests/**"],
       "linter": {
         "rules": {
           "style": {
@@ -435,7 +435,7 @@
       }
     },
     {
-      "includes": ["extensions/*/*.ts"],
+      "includes": ["pi-extensions/extensions/*/*.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -479,7 +479,7 @@
       }
     },
     {
-      "includes": ["extensions/*/*/*.ts"],
+      "includes": ["pi-extensions/extensions/*/*/*.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -523,7 +523,7 @@
       }
     },
     {
-      "includes": ["extensions/*/*/*/*.ts"],
+      "includes": ["pi-extensions/extensions/*/*/*/*.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -567,7 +567,7 @@
       }
     },
     {
-      "includes": ["extensions/*/*/*/*/*.ts"],
+      "includes": ["pi-extensions/extensions/*/*/*/*/*.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -611,7 +611,7 @@
       }
     },
     {
-      "includes": ["extensions/*/core/*.ts"],
+      "includes": ["pi-extensions/extensions/*/core/*.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -659,7 +659,7 @@
       }
     },
     {
-      "includes": ["extensions/*/core/*/*.ts"],
+      "includes": ["pi-extensions/extensions/*/core/*/*.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -707,7 +707,7 @@
       }
     },
     {
-      "includes": ["extensions/*/core/*/*/*.ts"],
+      "includes": ["pi-extensions/extensions/*/core/*/*/*.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -761,7 +761,7 @@
       }
     },
     {
-      "includes": ["extensions/*/ui/*.ts"],
+      "includes": ["pi-extensions/extensions/*/ui/*.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -809,7 +809,7 @@
       }
     },
     {
-      "includes": ["extensions/*/ui/*/*.ts"],
+      "includes": ["pi-extensions/extensions/*/ui/*/*.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -857,7 +857,7 @@
       }
     },
     {
-      "includes": ["extensions/*/ui/*/*/*.ts"],
+      "includes": ["pi-extensions/extensions/*/ui/*/*/*.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -905,7 +905,7 @@
       }
     },
     {
-      "includes": ["extensions/*/tests/*.ts"],
+      "includes": ["pi-extensions/extensions/*/tests/*.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -949,7 +949,7 @@
       }
     },
     {
-      "includes": ["extensions/*/tests/*/*.ts"],
+      "includes": ["pi-extensions/extensions/*/tests/*/*.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -993,7 +993,7 @@
       }
     },
     {
-      "includes": ["extensions/*/tests/*/*/*.ts"],
+      "includes": ["pi-extensions/extensions/*/tests/*/*/*.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -1037,7 +1037,7 @@
       }
     },
     {
-      "includes": ["test/framework/**"],
+      "includes": ["pi-extensions/test/framework/**", "test/setup/**"],
       "linter": {
         "rules": {
           "style": {
@@ -1081,7 +1081,11 @@
       }
     },
     {
-      "includes": ["test/framework/*.ts", "test/framework/live/**", "test/framework/eval-runs/**"],
+      "includes": [
+        "pi-extensions/test/framework/*.ts",
+        "pi-extensions/test/framework/live/**",
+        "pi-extensions/test/framework/eval-runs/**"
+      ],
       "linter": {
         "rules": {
           "style": {
@@ -1129,7 +1133,7 @@
       }
     },
     {
-      "includes": ["test/framework/pi/**"],
+      "includes": ["pi-extensions/test/framework/pi/**"],
       "linter": {
         "rules": {
           "style": {
@@ -1169,7 +1173,7 @@
       }
     },
     {
-      "includes": ["test/evals/**"],
+      "includes": ["pi-extensions/test/evals/**"],
       "linter": {
         "rules": {
           "style": {
@@ -1213,7 +1217,7 @@
       }
     },
     {
-      "includes": ["test/*.ts"],
+      "includes": ["test/*.ts", "pi-extensions/test/*.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -1377,8 +1381,8 @@
       "includes": [
         "launcher/**",
         "shared/common/**",
-        "platform/**",
-        "extensions/**",
+        "pi-extensions/platform/**",
+        "pi-extensions/extensions/**",
         "shared/helpers/**",
         "!launcher/vm/**",
         "!**/tests/**"
@@ -1392,8 +1396,8 @@
     {
       "includes": [
         "launcher/**",
-        "platform/**",
-        "extensions/**",
+        "pi-extensions/platform/**",
+        "pi-extensions/extensions/**",
         "shared/common/**",
         "shared/helpers/**",
         "!launcher/sandbox-contract/**",
@@ -1413,7 +1417,7 @@
     {
       "includes": [
         "launcher/**",
-        "platform/**",
+        "pi-extensions/platform/**",
         "shared/common/**",
         "shared/helpers/**",
         "!launcher/sandbox-contract/**",
@@ -1425,8 +1429,8 @@
       "includes": [
         "launcher/**",
         "shared/common/**",
-        "platform/**",
-        "extensions/**",
+        "pi-extensions/platform/**",
+        "pi-extensions/extensions/**",
         "!**/tests/**",
         "!launcher/hostpi/*.mjs"
       ],

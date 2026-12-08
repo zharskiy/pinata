@@ -72,7 +72,7 @@ const rule = (
 ): IRegularForbiddenRuleType => ({ name, comment, severity: "error", from, to });
 
 const pluginsOf = (extension: string) => {
-  const dir = join(ROOT, "extensions", extension, "api", "plugins");
+  const dir = join(ROOT, "pi-extensions", "extensions", extension, "api", "plugins");
 
   try {
     return readdirSync(dir, { recursive: true, encoding: "utf8" })
@@ -84,10 +84,10 @@ const pluginsOf = (extension: string) => {
 };
 
 const pluginRules = () =>
-  readdirSync(join(ROOT, "extensions")).flatMap((extension) => {
+  readdirSync(join(ROOT, "pi-extensions", "extensions")).flatMap((extension) => {
     const plugins = pluginsOf(extension);
     const owned = (names: string[]) =>
-      `^extensions/${extension}/(?:api/plugins/${alternation(names)}\\.ts$|(?:core|ui)/${alternation(names)}/)`;
+      `^pi-extensions/extensions/${extension}/(?:api/plugins/${alternation(names)}\\.ts$|(?:core|ui)/${alternation(names)}/)`;
 
     return plugins.map((plugin) =>
       rule(
@@ -151,19 +151,19 @@ const IMPORT_RULES: IRegularForbiddenRuleType[] = [
   rule(
     "pi-adapter-alone",
     "platform/pi-adapter/ imports no other platform/ layer.",
-    { path: "^platform/pi-adapter/" },
-    { path: "^platform/(?!pi-adapter/)" },
+    { path: "^pi-extensions/platform/pi-adapter/" },
+    { path: "^pi-extensions/platform/(?!pi-adapter/)" },
   ),
   rule(
     "platform-shared-index",
     "platform/shared/ is reached from outside only through its index.ts.",
-    { pathNot: "^platform/shared/" },
-    { path: "^platform/shared/(?!index\\.ts$)" },
+    { pathNot: "^pi-extensions/platform/shared/" },
+    { path: "^pi-extensions/platform/shared/(?!index\\.ts$)" },
   ),
   rule(
     "sandbox-contract",
     "No extension imports launcher/sandbox-contract/.",
-    { path: "^extensions/" },
+    { path: "^pi-extensions/extensions/" },
     { path: "^launcher/sandbox-contract/" },
   ),
   rule(
@@ -244,7 +244,7 @@ const IMPORT_RULES: IRegularForbiddenRuleType[] = [
   ...pluginRules(),
 ];
 
-export const CRUISED = ["extensions", "launcher", "platform", "shared", "test"];
+export const CRUISED = ["launcher", "pi-extensions", "shared", "test"];
 
 export const CRUISE_OPTIONS: ICruiseOptions = {
   baseDir: ROOT,

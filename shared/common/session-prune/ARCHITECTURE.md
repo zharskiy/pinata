@@ -1,6 +1,6 @@
 # session-prune architecture
 
-Pi-free code that removes old pi sessions and what this package wrote for them: agent runs, handoff folders and liveness markers. `extensions/prune/` (the sweep at session start and `/prune`) and pinata's daily host prune (`launcher/cli/core/prune-sessions.ts`) both use it through `index.ts`. This file holds the deletion rule the root `AGENTS.md` points to.
+Pi-free code that removes old pi sessions and what this package wrote for them: agent runs, handoff folders and liveness markers. `pi-extensions/extensions/prune/` (the sweep at session start and `/prune`) and pinata's daily host prune (`launcher/cli/core/prune-sessions.ts`) both use it through `index.ts`. This file holds the deletion rule the root `AGENTS.md` points to.
 
 ## How it fits
 
@@ -58,4 +58,4 @@ How the code keeps that rule:
 
 - `session-header.ts` restates pi's session header rule without pi: the first line of the file, within a byte limit, parsed as JSON, is a header when it is an object with `type` `"session"` and a string `id`. A change in pi's header format must be mirrored here.
 - Node has no removal relative to an open folder, so a level swapped for a link between `removeRun`'s check and `rm` is still followed, and a folder-marker level swapped between check and use can redirect the write or removal of one file whose name the caller built; neither is ever recursive.
-- `paths.ts` owns the agent-run layout and manifest shape, which subagents builds its runs from. It copies the handoff layout of `platform/shared`, since `common/` may not import it; `test/session-prune.test.ts` pins that copy and ties `readDays` to the extension's settings loader.
+- `paths.ts` owns the agent-run layout and manifest shape, which subagents builds its runs from. It copies the handoff layout of `pi-extensions/platform/shared`, since `common/` may not import it; `pi-extensions/test/session-prune.test.ts` pins that copy and ties `readDays` to the extension's settings loader.

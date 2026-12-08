@@ -58,7 +58,7 @@ sandbox-contract
 | Shipped code imports only by a plain string literal, outside `hostpi/*.mjs` | `test/architecture.test.ts` |
 | Only `vm/` holds Colima knowledge, apart from `.colima` among the protected home folders; the rest prints what `vm/` exports | `test/architecture.test.ts`; lint in TS and JS, by `test/lint/launcher-vm.grit` |
 | Only `engine/` holds Docker Engine API names | `test/architecture.test.ts`; lint in TS and JS, by `test/lint/launcher-engine.grit` |
-| The sandbox variables are named only in `sandbox-contract/`, which no extension imports; an extension's `PI_<EXTENSION>_*` names appear only there and in that extension | `test/architecture.test.ts`, `test/sandbox-settings.test.ts`; lint in TS and JS, by `test/lint/sandbox-contract.grit`, and in `launcher/`, `platform/` and `shared/` by `test/lint/extension-variables.grit` |
+| The sandbox variables are named only in `sandbox-contract/`, which no extension imports; an extension's `PI_<EXTENSION>_*` names appear only there and in that extension | `test/architecture.test.ts`, `test/sandbox-settings.test.ts`; lint by `test/lint/sandbox-contract.grit` in TS and JS and in `launcher/`, `pi-extensions/platform/` and `shared/` by `test/lint/extension-variables.grit` |
 | Extension names and update-notice's seen key appear in launcher code only in `config/write-back-table.ts`, whose files and keys match each extension's settings | `test/architecture.test.ts`, `test/write-back.test.ts`; lint in TS and JS, by `test/lint/launcher-extension-names.grit` |
 
 ## Non-obvious files
@@ -111,7 +111,7 @@ sandbox-contract
 - Colima never starts without the share list, since colima with no mounts shares the home; no hint ever says a bare `colima start`, which would create the profile with colima's defaults (size, VM type, no mounts) that `pinata init` never revisits. Every `colima` command that touches the profile runs with `COLIMA_HOME` set to `~/.colima`; only the install's `colima version` and `brew install colima` run in the user's environment.
 - A share that colima mounts at another path in the VM counts as different from the list, so that VM is restarted to the list. A bind source whose VM share would hold an existing share is refused, since colima refuses nested shares.
 - A size-only restart passes no `--mount`, so the shares in `colima.yaml` stay. `vm.memoryGiB` is bounded by the host's memory less 2 GiB at launch, init and doctor, while the static validator keeps fixed bounds, since the same file may be valid on another Mac.
-- `tls.extraCa` certificates also go into the VM trust store so the engine can pull through an inspecting proxy. That restarts `containerd` and `docker`, which ends every container in the VM, so it runs only when no other launch is live. Certificates and the marker reach the VM on stdin, never in a command line.
+- `tls.extraCa` certificates go into the VM trust store so the engine can pull through an inspecting proxy. That restarts `containerd` and `docker`, which ends every container in the VM, so it runs only when no other launch is live. Certificates and the marker reach the VM on stdin, never in a command line.
 - The trust-store marker in the VM is written after the engine restart: a failure before it leaves no marker, so the next launch retries, while an engine still down after the wait stops the launch with the marker in place.
 
 ### Host pi lookup
@@ -155,7 +155,7 @@ The Dockerfile is ordered for the engine's layer cache, from what changes least 
 
 - Seeding opens every path with `O_NOFOLLOW_ANY`, so a link in any component fails the open, extracts as `pi`, and writes the marker last with `dd conv=excl`, which fails rather than follow a link that appears at the name.
 - GNU tar runs without `--overwrite` or `--keep-directory-symlink`, so it removes an existing file or link at a member's name and replaces a link to a folder; a link planted in the volume cannot redirect the extraction.
-- Ctrl+V reads file URLs through AppKit, since AppleScript's `clipboard info` sees only the first item and Finder also offers the file icon as an image.
+- Ctrl+V reads file URLs through AppKit, since AppleScript's `clipboard info` sees only the first item and Finder offers the file icon as an image.
 - A visible path holding a C0 or C1 control character or DEL is not pasted; the key passes instead, since such a path could end the bracketed paste and type keys into pi.
 
 ## Depends on
