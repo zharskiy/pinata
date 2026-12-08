@@ -1376,13 +1376,18 @@
         "extensions/**",
         "common/**",
         "helpers/**",
-        "!common/sandbox-contract/**",
+        "!launcher/sandbox-contract/**",
         "!**/tests/**"
       ],
       "plugins": ["./test/lint/sandbox-contract.grit"]
     },
     {
-      "includes": ["launcher/**", "!launcher/config/write-back-table.ts", "!launcher/tests/**"],
+      "includes": [
+        "launcher/**",
+        "!launcher/config/write-back-table.ts",
+        "!launcher/sandbox-contract/**",
+        "!launcher/tests/**"
+      ],
       "plugins": ["./test/lint/launcher-extension-names.grit"]
     },
     {
@@ -1391,7 +1396,7 @@
         "platform/**",
         "common/**",
         "helpers/**",
-        "!common/sandbox-contract/**",
+        "!launcher/sandbox-contract/**",
         "!**/tests/**"
       ],
       "plugins": ["./test/lint/extension-variables.grit"]

@@ -273,7 +273,7 @@ const engineApiHits = (files: string[]) =>
       .map(({ at }) => `${repoPathOf(file)}:${at}`),
   );
 
-const SANDBOX_CONTRACT = join(COMMON, "sandbox-contract");
+const SANDBOX_CONTRACT = join(LAUNCHER, "sandbox-contract");
 const SANDBOX_CONTRACT_NAMES = [
   /\bPINATA_SESSION_NOTICE\b/,
   /\bPINATA_LAUNCH_ID\b/,
@@ -287,7 +287,9 @@ const SANDBOX_CONTRACT_NAMES = [
 const namesSandboxContract = (line: string) => SANDBOX_CONTRACT_NAMES.some((pattern) => pattern.test(line));
 
 const sandboxContractScanned = () => [
-  ...shippedLauncherTree(LAUNCHER).filter((file) => !LAUNCHER_SCHEMA.test(launcherPathOf(file))),
+  ...shippedLauncherTree(LAUNCHER).filter(
+    (file) => !LAUNCHER_SCHEMA.test(launcherPathOf(file)) && !isInside(SANDBOX_CONTRACT)(file),
+  ),
   ...[PLATFORM, EXTENSIONS, COMMON, HELPERS]
     .flatMap(sourceFiles)
     .filter(
@@ -598,7 +600,7 @@ describe("architecture", () => {
     expect(ENGINE_API.test('"image/build.ts"')).toBe(false);
   });
 
-  it("names the sandbox contract's variables only in common/sandbox-contract/", () => {
+  it("names the sandbox contract's variables only in launcher/sandbox-contract/", () => {
     const scanned = sandboxContractScanned();
 
     expect(scanned.map(repoPathOf)).toEqual(
@@ -722,7 +724,11 @@ const launcherExtensionNameScanned = () =>
   shippedLauncherTree(LAUNCHER).filter((file) => {
     const path = launcherPathOf(file);
 
-    return path !== LAUNCHER_EXTENSION_NAMES_FILE && !LAUNCHER_SCHEMA.test(path);
+    return (
+      path !== LAUNCHER_EXTENSION_NAMES_FILE &&
+      !LAUNCHER_SCHEMA.test(path) &&
+      !isInside(SANDBOX_CONTRACT)(file)
+    );
   });
 
 const extensionVariablePattern = (names: string[]) =>
@@ -741,7 +747,9 @@ const extensionVariableHits = (files: string[], names: string[]) => {
 };
 
 const extensionVariableScanned = () => [
-  ...shippedLauncherTree(LAUNCHER).filter((file) => !LAUNCHER_SCHEMA.test(launcherPathOf(file))),
+  ...shippedLauncherTree(LAUNCHER).filter(
+    (file) => !LAUNCHER_SCHEMA.test(launcherPathOf(file)) && !isInside(SANDBOX_CONTRACT)(file),
+  ),
   ...[PLATFORM, COMMON, HELPERS]
     .flatMap(sourceFiles)
     .filter(
@@ -750,7 +758,7 @@ const extensionVariableScanned = () => [
 ];
 
 describe("extension independence", () => {
-  it("names an extension's PI_<EXTENSION>_ variables in launcher, platform and common code only in common/sandbox-contract/", () => {
+  it("names an extension's PI_<EXTENSION>_ variables in launcher, platform and common code only in launcher/sandbox-contract/", () => {
     const scanned = extensionVariableScanned();
 
     expect(scanned.map(repoPathOf)).toEqual(

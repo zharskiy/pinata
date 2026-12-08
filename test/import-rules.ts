@@ -3,13 +3,14 @@ import { basename, join } from "node:path";
 import type { ICruiseOptions, IRegularForbiddenRuleType } from "dependency-cruiser";
 
 export const LAUNCHER_GRAPH: Record<string, string[]> = {
-  shared: [],
+  "sandbox-contract": [],
+  shared: ["sandbox-contract"],
   config: ["shared"],
   workspace: ["shared", "vm"],
   vm: ["shared"],
   engine: ["shared"],
   proxy: ["config", "grants", "launches", "shared"],
-  container: ["config", "engine", "shared", "workspace"],
+  container: ["config", "engine", "sandbox-contract", "shared", "workspace"],
   image: ["config", "engine", "shared"],
   hostpi: ["config", "shared"],
   grants: ["shared"],
@@ -25,6 +26,7 @@ export const LAUNCHER_GRAPH: Record<string, string[]> = {
     "launches",
     "provision",
     "proxy",
+    "sandbox-contract",
     "shared",
     "vm",
     "workspace",
@@ -39,6 +41,7 @@ export const LAUNCHER_ROWS = [
   ["workspace", "hostpi"],
   ["config", "grants", "launches", "vm", "engine"],
   ["shared"],
+  ["sandbox-contract"],
 ];
 
 export const CLI_NODES = ["prompt", "core"];
@@ -147,9 +150,15 @@ const IMPORT_RULES: IRegularForbiddenRuleType[] = [
   ),
   rule(
     "sandbox-contract",
-    "No extension imports common/sandbox-contract/.",
+    "No extension imports launcher/sandbox-contract/.",
     { path: "^extensions/" },
-    { path: "^common/sandbox-contract/" },
+    { path: "^launcher/sandbox-contract/" },
+  ),
+  rule(
+    "sandbox-contract-index",
+    "launcher/sandbox-contract/ is reached from outside only through its index.ts.",
+    { pathNot: "^launcher/sandbox-contract/" },
+    { path: "^launcher/sandbox-contract/(?!index\\.ts$)" },
   ),
   rule(
     "launcher-relative",

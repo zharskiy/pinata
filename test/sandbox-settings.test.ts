@@ -6,7 +6,7 @@ import {
   launchSettings,
   NOTICE_STATUSES,
   noticeSettings,
-} from "../common/sandbox-contract/index.ts";
+} from "../launcher/sandbox-contract/index.ts";
 import {
   createFakeAgentRuntime,
   createFakeHost,

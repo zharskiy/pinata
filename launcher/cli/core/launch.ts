@@ -1,4 +1,3 @@
-import { launchSettings, noticeSettings } from "../../../common/sandbox-contract/index.ts";
 import { onSignals, signalExitCode } from "../../../helpers/index.ts";
 import {
   CHANGELOG_SEEN,
@@ -32,6 +31,7 @@ import {
   syncVolumeFiles,
 } from "../../provision/index.ts";
 import { type DenialRecord, preambleText } from "../../proxy/index.ts";
+import { launchSettings, noticeSettings } from "../../sandbox-contract/index.ts";
 import { settleAll, stateLayout } from "../../shared/index.ts";
 import type { VmWatch } from "../../vm/index.ts";
 import {

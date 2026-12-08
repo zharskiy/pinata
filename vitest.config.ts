@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { configDefaults, defineConfig } from "vitest/config";
-import { SANDBOX_SETTING_NAMES } from "./common/sandbox-contract/index.ts";
+import { SANDBOX_SETTING_NAMES } from "./launcher/sandbox-contract/index.ts";
 
 const RESULTS_ENV = "PI_EVAL_RESULTS";
 

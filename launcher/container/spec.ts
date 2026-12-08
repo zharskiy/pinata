@@ -1,5 +1,4 @@
 import { dirname, resolve } from "node:path";
-import { CONTAINER_SETTINGS } from "../../common/sandbox-contract/index.ts";
 import { isWithin, pathsOverlap } from "../../helpers/index.ts";
 import type { SandboxConfig } from "../config/index.ts";
 import {
@@ -10,6 +9,7 @@ import {
   type NetworkRef,
   SERVICES_ALIAS,
 } from "../engine/index.ts";
+import { CONTAINER_SETTINGS } from "../sandbox-contract/index.ts";
 import {
   GUEST_HOME,
   GUEST_PATHS,

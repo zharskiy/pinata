@@ -1,4 +1,4 @@
-import { SANDBOX_SETTING_NAMES } from "../../common/sandbox-contract/index.ts";
+import { SANDBOX_SETTING_NAMES } from "../sandbox-contract/index.ts";
 import { PI_AGENT_DIR_VARIABLE } from "./paths.ts";
 
 export const PI_SESSION_DIR_VARIABLE = "PI_CODING_AGENT_SESSION_DIR";
