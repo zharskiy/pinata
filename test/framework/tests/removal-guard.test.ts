@@ -15,6 +15,7 @@ import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { guardRecursiveRemovals, guardWorkingCopy } from "../removal-guard.ts";
+import { TEMP_DIR_PREFIX } from "../stale-temp-dirs.ts";
 
 type Removal = (path: string) => Promise<unknown>;
 
@@ -117,7 +118,7 @@ describe("the recursive removal guard on node's fs", () => {
   });
 
   it.each(Object.entries(rmForms))("lets %s remove a folder made by mkdtemp", async (_, remove) => {
-    const dir = mkdtempSync(join(tmpdir(), "removal-guard-"));
+    const dir = mkdtempSync(join(tmpdir(), `${TEMP_DIR_PREFIX}removal-guard-`));
 
     await remove(dir);
 
@@ -162,7 +163,7 @@ describe("guardRecursiveRemovals", () => {
   });
 
   it("passes a folder made by mkdtemp through every form", () => {
-    const dir = mkdtempSync(join(tmpdir(), "removal-guard-"));
+    const dir = mkdtempSync(join(tmpdir(), `${TEMP_DIR_PREFIX}removal-guard-`));
     const { forms, removed } = fakeModules();
 
     Object.values(forms).forEach((remove) => {
@@ -184,7 +185,7 @@ describe("guardRecursiveRemovals", () => {
 });
 
 const tempLink = (target: string) => {
-  const parent = mkdtempSync(join(tmpdir(), "removal-guard-"));
+  const parent = mkdtempSync(join(tmpdir(), `${TEMP_DIR_PREFIX}removal-guard-`));
   const link = join(parent, "link");
 
   onTestFinished(() => {
@@ -252,8 +253,8 @@ describe("a recursive removal through a symlink", () => {
   });
 
   it("follows a real link with a trailing separator to its target and removes a plain one as a link", async () => {
-    const temp = mkdtempSync(join(tmpdir(), "removal-guard-temp-"));
-    const target = mkdtempSync(join(tmpdir(), "removal-guard-target-"));
+    const temp = mkdtempSync(join(tmpdir(), `${TEMP_DIR_PREFIX}removal-guard-temp-`));
+    const target = mkdtempSync(join(tmpdir(), `${TEMP_DIR_PREFIX}removal-guard-target-`));
     const link = join(temp, "link");
 
     onTestFinished(() => {
@@ -279,7 +280,7 @@ describe("a recursive removal through a symlink", () => {
 const upperCased = (path: string) => join(dirname(path), basename(path).toUpperCase());
 
 const tempIsCaseInsensitive = (() => {
-  const probe = mkdtempSync(join(tmpdir(), "removal-guard-case-"));
+  const probe = mkdtempSync(join(tmpdir(), `${TEMP_DIR_PREFIX}removal-guard-case-`));
   const insensitive = existsSync(upperCased(probe));
 
   rmdirSync(probe);
@@ -299,7 +300,7 @@ describe("the working copy rule", () => {
   it.runIf(tempIsCaseInsensitive)(
     "refuses the working copy named in another letter case on a case-insensitive volume",
     async () => {
-      const standIn = mkdtempSync(join(tmpdir(), "removal-guard-repo-"));
+      const standIn = mkdtempSync(join(tmpdir(), `${TEMP_DIR_PREFIX}removal-guard-repo-`));
 
       onTestFinished(() => {
         vi.restoreAllMocks();

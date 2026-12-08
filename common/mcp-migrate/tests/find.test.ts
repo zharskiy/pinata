@@ -8,7 +8,7 @@ import { useTempDirs } from "./temp.ts";
 const temp = useTempDirs();
 
 const places = () => {
-  const root = temp.make("pi-mcp-migrate-");
+  const root = temp.make("pi-test-mcp-migrate-");
   const home = join(root, "home");
   const cwd = join(root, "project");
 

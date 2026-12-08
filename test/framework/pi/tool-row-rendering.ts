@@ -20,6 +20,7 @@ import type { PiToolRenderContext } from "../../../platform/pi-adapter/tools/too
 import { rowRenderers, toolRowsHost } from "../../../platform/pi-adapter/tools/tool-rows.ts";
 import { createTranscriptPane } from "../../../platform/pi-adapter/tools/transcript.ts";
 import { plainText } from "../rendered-text.ts";
+import { TEMP_DIR_PREFIX } from "../stale-temp-dirs.ts";
 import { initPiRenderTheme, livePiTheme, piKeyHints } from "./render-theme.ts";
 
 type EditRender = { diff: string; outputPad: number; width: number };
@@ -73,7 +74,7 @@ export const renderPaneEditDiff = (rows: ToolRows, diff: string, width: number) 
   });
 
 export const piEditDiff = async (content: string, edits: { oldText: string; newText: string }[]) => {
-  const dir = mkdtempSync(join(tmpdir(), "pi-edit-"));
+  const dir = mkdtempSync(join(tmpdir(), `${TEMP_DIR_PREFIX}edit-`));
 
   writeFileSync(join(dir, "a.txt"), content);
 
