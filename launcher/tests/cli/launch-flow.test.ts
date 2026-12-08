@@ -348,13 +348,22 @@ describe("signals from the launch registration to the end of the session", () =>
     const harness = await createHarness({ backend: () => fake.backend });
     const { context } = await openContext(harness.deps, "host");
     const lock = { stateDir: harness.stateDir, repoHash: context.repoHash, progress: () => undefined };
-    const holder = { release: (): void => undefined };
+    const holder = { entered: (): void => undefined, release: (): void => undefined };
+    const entered = new Promise<void>((resolve) => {
+      holder.entered = resolve;
+    });
     const released = new Promise<void>((resolve) => {
       holder.release = resolve;
     });
-    const holding = withPrepareLock(lock, () => released);
+    const holding = withPrepareLock(lock, () => {
+      holder.entered();
+
+      return released;
+    });
 
     harness.deps.signals = signals;
+
+    await entered;
 
     const code = run([], harness.deps);
 
