@@ -653,28 +653,24 @@ describe("the doctor and the VM", () => {
     expect(asked.shared).toBe(0);
   });
 
-  it("does not watch the VM's file cache, even with vm.releaseFileCache on", async () => {
-    const watched: string[] = [];
+  it("does not ensure the file cache release service", async () => {
+    const ensured: string[] = [];
     const { harness } = await fakeHarness({
       fake: {
         vm: {
           ensureRunning: async () => {
-            watched.push("running");
+            ensured.push("running");
           },
-          watchFileCache: () => {
-            watched.push("watch");
-
-            return { stop: async () => undefined };
+          ensureFileCacheRelease: async () => {
+            ensured.push("ensure");
           },
         },
       },
     });
 
-    await harness.writeJson(harness.userConfigFile, { vm: { releaseFileCache: true } });
-
     await runPinata(["doctor"], harness.deps);
 
-    expect(watched).toEqual(["running"]);
+    expect(ensured).toEqual(["running"]);
   });
 });
 

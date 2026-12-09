@@ -1,4 +1,4 @@
-import { onSignals, signalExitCode } from "../../../shared/helpers/index.ts";
+import { onSignals, settlesWithin, signalExitCode } from "../../../shared/helpers/index.ts";
 import {
   CHANGELOG_SEEN,
   guestPathOf,
@@ -33,7 +33,6 @@ import {
 import { type DenialRecord, preambleText } from "../../proxy/index.ts";
 import { launchSettings, noticeSettings } from "../../sandbox-contract/index.ts";
 import { settleAll, stateLayout } from "../../shared/index.ts";
-import type { VmWatch } from "../../vm/index.ts";
 import {
   confirmBinds,
   type HostBind,
@@ -61,7 +60,6 @@ import { hostPathNotices, projectSkillLinkNotices, proxyDetail } from "./launch-
 import { beginLaunch, finishLaunch } from "./launches.ts";
 import { signInMcpServers } from "./mcp-sign-in.ts";
 import { writeOnce } from "./notices.ts";
-import { maxFilesNotice } from "./open-files.ts";
 import { runSetup, withAgentLock, withPrepareLock } from "./prepare.ts";
 import { type ProgressOutput, progressOutputOf } from "./progress-line.ts";
 import { openSandboxProxy, reportDenials, type SandboxProxy, sandboxDenials } from "./sandbox-proxy.ts";
@@ -151,6 +149,8 @@ const STOPPING_NOW =
 const PREPARATION_SIGNALS: NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
 
 const CLEANUP_DEADLINE_MS = 15_000;
+
+const RELEASE_ENSURE_WAIT_MS = 2000;
 
 const stagedWith =
   (report: StageReport): Staged =>
@@ -725,7 +725,7 @@ const sandboxSession = async (
     unwinding?: Promise<unknown>;
     proxy?: SandboxProxy;
     sync?: VolumeSync;
-    watch?: VmWatch;
+    releasing?: Promise<unknown>;
   } = {};
 
   try {
@@ -781,17 +781,16 @@ const sandboxSession = async (
       allowlist,
       seenChangelog: seenChangelogOf(context, host.pi),
     };
-    ended.watch =
-      !probe && context.effective.config.vm.releaseFileCache ? backend.vm.watchFileCache?.() : undefined;
+    ended.releasing = probe ? undefined : backend.vm.ensureFileCacheRelease().catch(() => undefined);
 
     return await use({ ...prepared, backend, host, proxy, launch, forwarded });
   } finally {
     const waits = signals.ending();
 
     try {
-      await ended.watch?.stop();
+      const releasing = settlesWithin(ended.releasing ?? Promise.resolve(), RELEASE_ENSURE_WAIT_MS);
 
-      await Promise.race([ended.unwinding, untilAborted(signals.second)]);
+      await Promise.race([Promise.all([ended.unwinding, releasing]), untilAborted(signals.second)]);
 
       if (ended.proxy !== undefined) {
         denials(await sandboxDenials(deps, context, launch.startedAt));
@@ -901,8 +900,6 @@ export const launch = async (args: string[], deps: CliDeps) => {
   let shown: string | undefined;
 
   try {
-    await writeOnce(deps, context.stateDir, await maxFilesNotice(deps));
-
     return await withSandbox(
       deps,
       context,

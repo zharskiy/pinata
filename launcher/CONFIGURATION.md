@@ -59,7 +59,6 @@ There are no profiles and no per-project config, so:
 | `resources.openFiles` | engine default | open files of each process |
 | `resources.shmMiB` | engine default, 64 | size of `/dev/shm` |
 | `vm.cpus`, `vm.memoryGiB`, `vm.diskGiB` | the VM's size at creation | the size of the VM all containers share |
-| `vm.releaseFileCache` | `true` | drop the VM's file cache before your Mac runs out of open files |
 | `writeBack.enabled` | `true` | copy listed settings changed inside back to your Mac |
 | `writeBack.exclude`, `writeBack.add` | none | change that list |
 | `sessions.host` | `true` | keep sessions in host pi's folder; off, every folder's sessions go into the shared agent volume, where any session can read and change them, and `pinata restart` deletes them |
@@ -208,7 +207,9 @@ Raise `pids` for builds with many workers or JVM threads. Raise `shmMiB` for bro
 
 ### File cache
 
-The VM holds an open file on your Mac per file it cached, so a very large build can exhaust the Mac's limit; `vm.releaseFileCache` drops that cache when the count nears it. `pinata install` raises `kern.maxfiles`. Pinata never raises `kern.maxfilesperproc`: macOS frees the VM's files near it, so a higher value only delays a harder failure.
+The VM holds an open file on your Mac per file it cached, so a very large build can exhaust the Mac's limit. A small service in the VM drops that cache when the count nears a limit each launch computes from your Mac's limits; it goes away with the VM, and `pinata doctor` says whether it runs. Nothing turns it off.
+
+Pinata never raises `kern.maxfiles` or `kern.maxfilesperproc`; macOS frees the VM's files only near `kern.maxfilesperproc`, so raising it only delays a harder failure.
 
 ## Settings written back
 

@@ -521,6 +521,8 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
   };
 
   const vm: Vm = {
+    ensureFileCacheRelease: async () => undefined,
+    readFileCacheRelease: async () => ({ service: "active", limit: 30_720 }),
     ensureRunning: async () => undefined,
     coverage: async () => undefined,
     reconcile: async () => undefined,

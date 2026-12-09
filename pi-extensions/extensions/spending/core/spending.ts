@@ -52,9 +52,9 @@ const sumByLabel = (parts: readonly Part[]): Part[] =>
 const negated = ({ label, cost, tokens }: Part): Part => ({ label, cost: -cost, tokens: -tokens });
 
 export const createSpending = (host: Host) => {
-  const ledger = createLedger((report, usage) => {
-    host.appendUsage(KIND_PREFIX + report.source, report.model, usage);
-  });
+  const ledger = createLedger((report, usage) =>
+    host.appendUsage(KIND_PREFIX + report.source, report.model, usage),
+  );
 
   const lastEntry = (customType: string, file?: string) => host.readEntries<unknown>(customType, file).at(-1);
 

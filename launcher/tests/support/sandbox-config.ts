@@ -13,7 +13,7 @@ export const sandboxConfig = ({ mounts, ...overrides }: ConfigOverrides = {}): S
   update: {},
   env: { allow: ["TERM", "LANG"], set: {} },
   resources: { pids: 4096 },
-  vm: { releaseFileCache: true },
+  vm: {},
   sessions: { host: true },
   terminal: { clipboard: true },
   writeBack: { enabled: true, exclude: {}, add: {} },

@@ -1,8 +1,8 @@
-# Moving from pinata 1.6.0
+# Moving from pinata 1.6.0 or 1.7.0
 
 <!-- @deprecated Remove after 2027-02-06: this file, its link in README.md and its entry in test/deprecations.test.ts. -->
 
-The steps to move a Mac that runs pinata 1.6.0 to the next release. Nothing here happens by itself.
+Steps for a Mac on pinata 1.6.0 or 1.7.0; on 1.7.0 only step 6 and the `vm.releaseFileCache` row apply.
 
 ## 1. Before you update
 
@@ -27,6 +27,7 @@ Run `pinata config`. A removed key stops it, and every launch, with a message na
 | `credentials.derive.enabled: false` | `credentials.derive.hosts: []` |
 | `resources.cpus` | nothing; `vm.cpus` sizes the VM, and the agent's container may use all of it |
 | `resources.memoryGiB` | nothing; `vm.memoryGiB` sizes the VM |
+| `vm.releaseFileCache` | nothing; the release is always on |
 | `"pointer": "/a/b"` in a rule's `secret` | `"key": "/a/b"`; `format` defaults to `json` |
 | `"urlPassword": true` in a rule's `secret` | `"url": "password"` |
 | `"urlUsername": true` in a rule's `secret` | `"url": "username"` |
@@ -62,9 +63,22 @@ description: "Use when: reviewing a diff"
 - Start pi in a project that installs from a private registry. A 401 means its recipe is missing or the secret is not found on your Mac; when pi exits, pinata names the rule among the blocked hosts.
 - A `pinata install` you run by hand asks which apps to import MCP servers from: those it found among Claude Code, Cursor and Codex, or Nothing. `--yes`, `CI` set or no terminal imports from every app found; `--no-mcp-import` imports nothing.
 
+## 6. Remove the old boot job
+
+`pinata install` of 1.3.0 to 1.7.0 raised `kern.maxfiles` and left a boot job, label `local.pinata.maxfiles`, that sets it at each startup. Pinata no longer raises it; leaving the job is harmless.
+
+`ls /Library/LaunchDaemons/local.pinata.maxfiles.plist` shows whether a Mac has it. To remove it (the job may not be loaded):
+
+```bash
+sudo launchctl bootout system/local.pinata.maxfiles || true
+sudo rm -f /Library/LaunchDaemons/local.pinata.maxfiles.plist
+```
+
+`kern.maxfiles` returns to the macOS default at the next restart.
+
 ## Changed, nothing to do
 
-- `env.allow` defaults to `[]`, and the terminal variables (`TERM`, `COLORTERM` and the rest) are always passed in. Listing them in `env.allow` is harmless.
-- Counts group thousands: `1,500 lines`, not `1500 lines`.
+- `env.allow` defaults to `[]`, and the terminal variables (`TERM`, `COLORTERM`…) are always passed in. Listing them is harmless.
+- Counts group thousands: `1,500 lines`, not `1500`.
 - A clipboard image whose path holds a bidi control character is refused; Ctrl+V then sends a bare Ctrl+V.
 - A VM that skipped a certificate of a `tls.extraCa` bundle installs it at the first launch and restarts its engine once.

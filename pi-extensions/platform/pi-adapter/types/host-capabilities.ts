@@ -51,7 +51,7 @@ type MessagingHost = {
 };
 
 export type EntryHost = {
-  appendEntry(customType: string, data: unknown): void;
+  appendEntry(customType: string, data: unknown): boolean;
   registerEntryRenderer(customType: string, render: EntryRender, options?: EntryOptions): void;
   registerToolRows(rows: ToolRows): void;
   registerMessageRenderer(customType: string, render: MessageRender): void;
@@ -62,7 +62,7 @@ export type SessionHost = {
   session(): SessionInfo;
   sessionName(): string | undefined;
   sessionUsage(file?: string): Map<string | undefined, UsageTotals>;
-  appendUsage(kind: string, model: string, usage: UsageTotals): void;
+  appendUsage(kind: string, model: string, usage: UsageTotals): boolean;
   sessionId(file: string): string | undefined;
   context(): ContextSnapshot;
   contextFacts(): ContextFacts | undefined;

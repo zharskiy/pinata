@@ -10,7 +10,6 @@ export type {
   VmApplied,
   VmBusy,
   VmDesired,
-  VmFileCache,
   VmInspect,
   VmPath,
   VmPhase,
@@ -18,7 +17,6 @@ export type {
   VmSize,
   VmSpec,
   VmTarget,
-  VmWatch,
 } from "./types.ts";
 export { createVm, engineUnreachable } from "./vm.ts";
 export { shareDrift, vmDecision, whenBusy } from "./vm-decision.ts";

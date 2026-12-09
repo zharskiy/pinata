@@ -1,28 +1,15 @@
 import { access, lstat } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import {
-  errorMessage,
-  hasErrorCode,
-  isProcessAlive,
-  readTextOrUndefined,
-} from "../../shared/helpers/index.ts";
-import {
-  type CommandRunner,
-  LauncherError,
-  lastLine,
-  stateLayout,
-  withFileLock,
-  withFileLockIfFree,
-} from "../shared/index.ts";
+import { errorMessage, hasErrorCode, readTextOrUndefined } from "../../shared/helpers/index.ts";
+import { type CommandRunner, LauncherError, lastLine, stateLayout, withFileLock } from "../shared/index.ts";
 import { vmSharesOf, vmSizeOfYaml } from "./colima-yaml.ts";
-import { createFileCacheGuard, type Ticker, watchFileCache } from "./file-cache.ts";
+import { createFileCacheService, readFileLimit } from "./file-cache-service.ts";
 import {
   busyText,
   type Colima,
   deferredWhileBusy,
   ENGINE_SOCKET_DISPLAY,
-  instanceOf,
   logHint,
   PI_STARTS_VM,
   plainStart,
@@ -72,8 +59,6 @@ export interface ColimaVmOptions {
   runner: CommandRunner;
   detect: VmDetect;
   pause?: (ms: number) => Promise<void>;
-  now?: () => number;
-  ticker?: Ticker;
 }
 
 const LOCK_TIMEOUT_MS = 180_000;
@@ -94,17 +79,6 @@ const startHint = (shares: VmShare[]) =>
 const INIT_HINT = "run pinata init, which creates it";
 
 const NOT_BUSY: VmBusy = { count: 0, others: [] };
-
-const DISK_NAMES = ["disk", "diffdisk"];
-
-const vmDiskPaths = (home: string, profile: string) => {
-  const lima = join(home, ".colima", "_lima");
-
-  return [
-    ...DISK_NAMES.map((name) => join(lima, instanceOf(profile), name)),
-    join(lima, "_disks", instanceOf(profile), "datadisk"),
-  ];
-};
 
 export const engineUnreachable = (detection?: VmDetection) =>
   new LauncherError(
@@ -170,8 +144,10 @@ const changeText = (restart: Restart) => {
 export const createVm = (options: ColimaVmOptions): Vm => {
   const { home, runner, detect, pause = sleep } = options;
   const profile = ENGINE_PROFILE;
-  const colimaRun = (args: string[], extra: { input?: string; timeoutMs?: number } = {}) =>
-    runner.run("colima", args, { env: { COLIMA_HOME: join(home, ".colima") }, ...extra });
+  const colimaRun = (
+    args: string[],
+    extra: { input?: string; timeoutMs?: number; ownGroup?: boolean } = {},
+  ) => runner.run("colima", args, { env: { COLIMA_HOME: join(home, ".colima") }, ...extra });
 
   const run = async (failure: string, args: string[], hint: string) => {
     const result = await colimaRun(args).catch((error: unknown) => {
@@ -221,17 +197,10 @@ export const createVm = (options: ColimaVmOptions): Vm => {
     withLock,
   };
   const shares = createColimaShares(colima);
-  const vmShell = (command: string[], extra?: { input?: string; timeoutMs?: number }) =>
+  const vmShell = (command: string[], extra?: { input?: string; timeoutMs?: number; ownGroup?: boolean }) =>
     colimaRun(["ssh", "--profile", profile, "--", ...command], extra);
   const trust = createColimaTrust(colima, vmShell);
-  const fileCache = createFileCacheGuard({
-    runner,
-    diskPaths: vmDiskPaths(home, profile),
-    shell: vmShell,
-    lockIfFree: (action) => withFileLockIfFree(stateLayout(options.stateDir).vmLock, action),
-    alive: (pid) => isProcessAlive(Number(pid)),
-    now: options.now ?? Date.now,
-  });
+  const fileCache = createFileCacheService({ shell: vmShell, limit: () => readFileLimit(runner) });
 
   const profileYaml = join(home, ".colima", profile, "colima.yaml");
 
@@ -496,8 +465,8 @@ export const createVm = (options: ColimaVmOptions): Vm => {
   };
 
   return {
-    watchFileCache: () => watchFileCache(fileCache, options.ticker),
-    readFileCache: fileCache.read,
+    ensureFileCacheRelease: fileCache.ensure,
+    readFileCacheRelease: fileCache.read,
     inspect,
     apply: (desired, options) => withLock(() => applyLocked(desired, options)),
     ensureRunning,

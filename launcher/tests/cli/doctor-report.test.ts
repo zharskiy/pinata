@@ -56,7 +56,7 @@ const HEALTHY: NamedCheck[] = [
   ),
   named("vm", passed("")),
   named("vm size", passed("profile pinata has 8 CPUs and 8 GiB", { brief: "8 CPUs, 8 GiB" })),
-  named("file cache", passed("1109 open files, released at 30720")),
+  named("file cache", passed("the release service is active in the VM and releases at 30720 cached files")),
   named("image", passed("pinata-sandbox:0123456789ab sha256:abc", { brief: "pinata-sandbox:0123456789ab" })),
   named("container", passed("")),
   named("sync", passed("")),
@@ -141,14 +141,16 @@ describe("the doctor report", () => {
       replaced(
         replaced(HEALTHY, "proxy health", failed("the proxy does not answer its health check")),
         "file cache",
-        warned("29000 open files, released at 30720"),
+        warned("the release service is not active in the VM; it releases at 30720 cached files"),
       ),
       "parent proxy",
       passed("proxy.corp.test:8080 answers"),
     );
     const lines = renderReport(troubled, [], PLAIN);
 
-    expect(lines).toContain("  !  file cache        29000 open files, released at 30720");
+    expect(lines).toContain(
+      "  !  file cache        the release service is not active in the VM; it releases at 30720 cached files",
+    );
     expect(lines).toContain("  x  proxy health      the proxy does not answer its health check");
     expect(lines).toContain("  ok parent proxy      proxy.corp.test:8080 answers");
     expect(lines.some((line) => line.includes(" provider hosts "))).toBe(false);
@@ -233,15 +235,18 @@ describe("the doctor report", () => {
       named("isolation", failed("the sandbox reaches 1.1.1.1:443 directly, outside the proxy")),
       named("tls in sandbox", failed("not trusted")),
       named("vm size", warned("below the recommended size")),
-      named("file cache", warned("close to the limit")),
+      named(
+        "file cache",
+        warned("the release service is not active in the VM; it releases at 30720 cached files"),
+      ),
       named("vm", passed("")),
     ];
 
     expect(renderReport(checks, [], PLAIN).at(-1)).toBe(
       "2 checks failed (isolation, tls in sandbox) and 2 warned (vm size, file cache).",
     );
-    expect(renderReport([named("vm", passed("")), named("open files", warned("y"))], [], PLAIN).at(-1)).toBe(
-      "No check failed, 1 warned (open files).",
+    expect(renderReport([named("vm", passed("")), named("pi command", warned("y"))], [], PLAIN).at(-1)).toBe(
+      "No check failed, 1 warned (pi command).",
     );
   });
 

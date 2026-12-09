@@ -24,7 +24,6 @@ const CHECKS = {
   "pi command": { section: "host", quiet: true },
   "provider hosts": { section: "host", quiet: true },
   sessions: { section: "host", group: "sessions" },
-  "open files": { section: "host", quiet: true },
   "host side": { section: "host", quiet: true },
   "vm shares": { section: "sandbox", group: "vm" },
   vm: { section: "sandbox", group: "vm" },
