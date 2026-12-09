@@ -5,7 +5,7 @@ import { reportDaily, startDaily } from "../../cli/core/daily.ts";
 import { type DailyInput, runDaily } from "../../cli/core/daily-run.ts";
 import { stateLayout, withFileLock } from "../../shared/index.ts";
 import { exists, tempDir, writeText } from "../support/temp-dir.ts";
-import { createHarness, fakeHarness, sweepNow } from "./harness.ts";
+import { createHarness, fakeHarness, sweepNow, writeManagedPi } from "./harness.ts";
 
 const node = (script: string) => [process.execPath, "-e", script];
 
@@ -100,6 +100,38 @@ describe("the daily commands", () => {
 
     expect(await startDaily(harness.deps)).toBeUndefined();
     expect(harness.stderr()).toContain(`pinata: warning: daily: ${program} is inside`);
+  });
+
+  it("run pinata's host pi for a first item $PINATA_PI", async () => {
+    const harness = await createHarness();
+    const out = join(harness.root, "pi.txt");
+
+    await writeManagedPi(harness.hostAgentDir, "1.6.0", {
+      wrapper: () => `printf '%s ' "$@" > ${JSON.stringify(out)}`,
+    });
+
+    await harness.writeJson(harness.userConfigFile, {
+      daily: [["$PINATA_PI", "--no-session", "-p", "/prune sweep"]],
+    });
+
+    expect(await startDaily(harness.deps)).toBeTypeOf("number");
+
+    await vi.waitFor(async () => expect(await readFile(out, "utf8")).toBe("--no-session -p /prune sweep "), {
+      timeout: 10_000,
+    });
+  });
+
+  it("skip a $PINATA_PI command with a warning when the host has no pi, and run the others", async () => {
+    const harness = await createHarness({ hostPi: false });
+
+    await harness.writeJson(harness.userConfigFile, {
+      daily: [["$PINATA_PI", "-p", "/prune sweep"], node("0")],
+    });
+
+    expect(await startDaily(harness.deps)).toBeTypeOf("number");
+    expect(harness.stderr()).toContain(
+      "pinata: warning: daily: $PINATA_PI is skipped: pi is not installed on the host",
+    );
   });
 
   it("run from the daily sweep", async () => {

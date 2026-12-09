@@ -307,7 +307,7 @@ The proxy forwards through `HTTPS_PROXY` and `NO_PROXY` of the shell that runs `
 { "tls": { "extraCa": [{ "sha256": "3F:A1:...:9C" }, { "file": "~/corp-ca.pem" }] } }
 ```
 
-`sha256` names a CA in the macOS System or login keychain and is the same on every Mac; elsewhere use `file`, a PEM. The proxy, image builds, the container, every JDK in the image and the VM's engine trust them. A CA is public, so trusting it leaks nothing. A self-signed v1 root without the CA flag is accepted, and a CA you remove stays trusted in containers of the old image until the rebuild ([THREAT-MODEL.md](THREAT-MODEL.md)).
+`sha256` names a CA in the macOS System or login keychain and is the same on every Mac; elsewhere use `file`, a PEM. The proxy, image builds, the container, every JDK in the image and the VM's engine trust them. A self-signed v1 root without the CA flag is accepted, and a CA you remove stays trusted in containers of the old image until the rebuild ([THREAT-MODEL.md](THREAT-MODEL.md)).
 
 Behind Zscaler or another inspecting proxy:
 
@@ -317,7 +317,7 @@ Behind Zscaler or another inspecting proxy:
 
 ## Databases and other services
 
-There is no container engine inside, so `docker compose` and Testcontainers do not work. Use [`services`](#services), or install the server with `image.packages` and run it inside with its output redirected.
+No container engine runs inside, so `docker compose` and Testcontainers fail. Use [`services`](#services), or install the server with `image.packages` and run it inside with its output redirected.
 
 ## Update
 
@@ -336,12 +336,12 @@ The check also runs on `pi --no-sandbox`; one not answered when pi starts falls 
 ## Daily commands
 
 ```json
-{ "daily": [["/usr/local/bin/acme-tidy", "--quiet"]] }
+{ "daily": [["$PINATA_PI", "--no-session", "-p", "/prune sweep"]] }
 ```
 
-Housekeeping for your Mac, such as keeping pi packages current. The commands run once a day, started by the first launch, `pinata stop` or session end once the daily sweep is due and the engine answers. They run in order in the background, without a shell, from your home folder, with no input and the launching shell's environment plus `PINATA_VERSION` and `PI_CODING_AGENT_DIR`.
+Housekeeping for your Mac. The commands run once a day, started by the first launch, `pinata stop` or session end once the daily sweep is due and the engine answers. They run in order in the background, without a shell, from your home folder, with the launching shell's environment plus `PINATA_VERSION` and `PI_CODING_AGENT_DIR`. A first item `$PINATA_PI` runs pinata's host pi, not the sandboxing `pi` on your `PATH`; without one the command is skipped.
 
-Nothing waits for them: one still running after 5 minutes is killed, and a failure does not stop the next. Output goes to `daily/daily.log` in the state folder, and the next launch shows each failure once. Pinata skips, with a warning, a command with an absolute item in a folder a sandbox can write.
+One still running after 5 minutes is killed. Output goes to `daily/daily.log` in the state folder, and the next launch shows each failure once. Pinata skips, with a warning, a command with an absolute item in a folder a sandbox can write.
 
 ## Sharing one config across a team
 

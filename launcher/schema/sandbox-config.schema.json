@@ -475,7 +475,7 @@
           "type": "string",
           "pattern": "^[^\\u0000]*$"
         },
-        "description": "One command as its argument list, run without a shell; the first entry names the command."
+        "description": "One command as its argument list, run without a shell; the first entry names the command, and a first entry $PINATA_PI runs the pi pinata runs host jobs with."
       },
       "description": "Commands run in the sandbox container, in order, at every launch, after the container starts and before pi, as the sandbox user with pi's environment, in the repository folder, with no input. A command that exits non-zero stops the launch."
     },
@@ -516,7 +516,7 @@
           "type": "string",
           "pattern": "^[^\\u0000]*$"
         },
-        "description": "One command as its argument list, run without a shell; the first entry names the command."
+        "description": "One command as its argument list, run without a shell; the first entry names the command, and a first entry $PINATA_PI runs the pi pinata runs host jobs with."
       },
       "description": "Commands run on the host at most once a day, in order, in the background from the home folder, with a minimal environment and PI_CODING_AGENT_DIR set; each for at most 5 minutes. Output goes to the daily log; a failure is reported once and does not stop the others. Pinata refuses the list when an absolute item lies in a folder a sandbox can write."
     },

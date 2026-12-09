@@ -4,14 +4,35 @@ import { loadEffectiveConfig, type SandboxConfig } from "../../config/index.ts";
 import { launcherEntry, readJsonObject, stateLayout } from "../../shared/index.ts";
 import type { DailyInput } from "./daily-run.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf, warn } from "./deps.ts";
-import { refuseSandboxWritable } from "./host-pi.ts";
+import { missingPi, refuseSandboxWritable, resolveJobPi } from "./host-pi.ts";
 import { writeOnce } from "./notices.ts";
 import { launcherVersion } from "./versions.ts";
 
 const TIMEOUT_MS = 5 * 60 * 1000;
 
+const HOST_PI = "$PINATA_PI";
+
+const runsPi = (argv: string[]) => argv[0] === HOST_PI;
+
+const withHostPi = async (deps: CliDeps, commands: string[][]) => {
+  if (!commands.some(runsPi)) {
+    return commands;
+  }
+
+  const pi = await resolveJobPi(deps);
+
+  if (pi === undefined) {
+    warn(deps, `daily: ${HOST_PI} is skipped: ${missingPi(deps).message}`);
+
+    return commands.filter((argv) => !runsPi(argv));
+  }
+
+  return commands.map((argv) => (runsPi(argv) ? [...pi.hostJob, ...argv.slice(1)] : argv));
+};
+
 const allowed = async (deps: CliDeps, config: SandboxConfig) => {
-  const checks = config.daily.map((argv) =>
+  const commands = await withHostPi(deps, config.daily);
+  const checks = commands.map((argv) =>
     refuseSandboxWritable(deps, config, "daily", argv).then(
       () => argv,
       (error: unknown) => {
