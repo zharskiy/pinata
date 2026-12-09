@@ -200,6 +200,11 @@ describe("validateConfig", () => {
         `config: agentFiles[0] ${name} is never copied into the sandbox`,
       );
     });
+    ["credentials", "id_ed25519", "Secrets", "token.json", "server.pem", "api-key"].forEach((name) => {
+      expect(configProblem({ agentFiles: [name] })).toBe(
+        `config: agentFiles[0] ${name} looks like a secret and is never copied into the sandbox`,
+      );
+    });
     ["settings.json", "pi-team.json"].forEach((name) => {
       expect(configProblem({ agentFiles: [name] })).toBe(
         `config: agentFiles[0] ${name} is a settings file; list it in writeBack.add`,

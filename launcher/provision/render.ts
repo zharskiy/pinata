@@ -89,11 +89,17 @@ const hostSources = async (input: RenderInput): Promise<HostSource[]> => {
   const agentsSkillsRoot = await realDirectory(agentsSkills);
 
   return [
-    ...[...PI_AGENT_ENTRIES, ...input.agentFiles].map((name) => ({
+    ...PI_AGENT_ENTRIES.map((name) => ({
       path: join(input.hostAgentDir, name),
       key: name,
       label: name,
       agentsSkillsRoot: name === "skills" ? agentsSkillsRoot : undefined,
+    })),
+    ...input.agentFiles.map((name) => ({
+      path: join(input.hostAgentDir, name),
+      key: name,
+      label: name,
+      screened: true,
     })),
     { path: agentsSkills, key: AGENTS_SKILLS_KEY, label: AGENTS_SKILLS_LABEL },
   ];

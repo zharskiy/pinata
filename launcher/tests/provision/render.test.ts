@@ -134,6 +134,40 @@ describe("renderAgentDir", () => {
     expect(tree.filter((path) => path.startsWith("agents") || path.startsWith("absent"))).toEqual([]);
   });
 
+  it("leaves out a listed entry whose own name looks like a secret, and keeps pi's own entries whole", async () => {
+    const host = await hostAgentDir();
+    const listed = ["credentials", "secrets", "id_ed25519", "token.json", "server.pem"];
+
+    await Promise.all([
+      writeText(join(host, "credentials", "a.md"), "x\n"),
+      writeText(join(host, "secrets", "x"), "x\n"),
+      writeText(join(host, "id_ed25519"), "x\n"),
+      writeText(join(host, "token.json"), "{}"),
+      writeText(join(host, "server.pem"), "x\n"),
+    ]);
+
+    const result = await renderAgentDir({
+      stateDir: tempDir("render-state"),
+      hostAgentDir: host,
+      hostHome: host,
+      agentFiles: listed,
+      derived: derived(),
+      status: NO_STATUS,
+      guard: OPEN_GUARD,
+    });
+    const tree = await listTree(result.renderDir);
+
+    expect(tree.filter((path) => listed.some((name) => path.startsWith(name)))).toEqual([]);
+    expect(tree).toContain("keybindings.json");
+    expect(result.notices).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("credentials looks like a secrets directory"),
+        expect.stringContaining("secrets looks like a secrets directory"),
+        expect.stringContaining("id_ed25519 (secret-looking name)"),
+      ]),
+    );
+  });
+
   it("rewrites only the files whose content changed", async () => {
     const stateDir = tempDir("render-state");
     const host = await hostAgentDir();

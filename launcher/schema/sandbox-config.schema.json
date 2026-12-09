@@ -505,7 +505,7 @@
         "pattern": "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$",
         "description": "One file or folder name directly in pi's agent folder."
       },
-      "description": "Files and folders of pi's agent folder copied read-only into the sandbox at each launch, beyond the prompts, skills, themes, extensions, AGENTS.md, SYSTEM.md and keybindings.json it always gets. Secret-looking names inside are left out. Pinata refuses the agent folder's credential and pinata files, sessions, bin, and settings files, which belong in writeBack.add."
+      "description": "Files and folders of pi's agent folder copied read-only into the sandbox at each launch, beyond the prompts, skills, themes, extensions, AGENTS.md, SYSTEM.md and keybindings.json it always gets. Secret-looking names inside are left out. Pinata refuses secret-looking names, the agent folder's credential and pinata files, sessions, bin, and settings files, which belong in writeBack.add."
     },
     "daily": {
       "type": "array",

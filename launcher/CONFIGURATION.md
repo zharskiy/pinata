@@ -224,7 +224,7 @@ Listed settings pi changes inside are copied to your Mac when pi exits; your Mac
 
 ## Agent files
 
-`agentFiles` names entries of pi's agent folder copied in read-only at each launch like its prompts, skills, themes and extensions, minus secret-looking names. Credential files, `sessions`, `bin` and pinata's folder are refused; settings files go in `writeBack.add`.
+`agentFiles` names entries of pi's agent folder copied in read-only at each launch like its prompts, skills, themes and extensions, minus secret-looking names. A secret-looking name, credential files, `sessions`, `bin` and pinata's folder are refused; settings files go in `writeBack.add`.
 
 ## Workspace root
 

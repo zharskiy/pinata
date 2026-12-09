@@ -1,3 +1,4 @@
+import { isSecretDirName, isSecretFileName } from "../shared/index.ts";
 import { isNeverWrittenFile, writeBackFileProblem } from "./write-back-table.ts";
 
 const PLAIN_NAME = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/;
@@ -25,6 +26,10 @@ export const agentFileProblem = (name: string) => {
 
   if (isNeverWrittenFile(lower) || HELD_BACK.includes(lower)) {
     return "is never copied into the sandbox";
+  }
+
+  if (isSecretFileName(name) || isSecretDirName(name)) {
+    return "looks like a secret and is never copied into the sandbox";
   }
 
   if (writeBackFileProblem(lower) === undefined) {
