@@ -2,8 +2,10 @@ import type { ConfigSource, WriteBackConfig } from "./types.ts";
 import {
   BUILT_IN_WRITE_BACK,
   type FileKeys,
+  SETTINGS_FILE_NAME,
   type ValueSpec,
   type WriteBackTable,
+  writeBackFileProblem,
 } from "./write-back-table.ts";
 
 interface WriteBackEntry {
@@ -52,4 +54,9 @@ export const writeBackTableOf = (config: WriteBackConfig): WriteBackTable =>
       file,
       Object.fromEntries(Object.entries(keys).map(([key, entry]) => [key, entry.spec])),
     ]),
+  );
+
+export const copiedFilesOf = (config: WriteBackConfig) =>
+  Object.keys(config.add).filter(
+    (file) => file !== SETTINGS_FILE_NAME && writeBackFileProblem(file) === undefined,
   );

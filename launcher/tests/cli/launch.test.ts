@@ -193,7 +193,6 @@ describe("pi [args]", () => {
         PINATA_LAUNCH_ID: expect.stringMatching(/^[0-9a-f]{16}$/),
         PI_PRUNE_LAUNCH: expect.stringMatching(/^[0-9a-f]{16}$/),
         PINATA_SESSION_NOTICE: "",
-        PI_UPDATE_NOTICE_JSON: "",
       },
       {
         TERM: "xterm-kitty",
@@ -201,7 +200,6 @@ describe("pi [args]", () => {
         PINATA_LAUNCH_ID: expect.stringMatching(/^[0-9a-f]{16}$/),
         PI_PRUNE_LAUNCH: expect.stringMatching(/^[0-9a-f]{16}$/),
         PINATA_SESSION_NOTICE: "",
-        PI_UPDATE_NOTICE_JSON: "",
       },
     ]);
     expect(fake.created).toHaveLength(2);

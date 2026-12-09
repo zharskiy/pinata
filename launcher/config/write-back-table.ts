@@ -1,5 +1,3 @@
-export const CHANGELOG_SEEN = { file: "pi-update-notice.json", key: "changelogSeen" } as const;
-
 export type ValueSpec =
   | { type: "string"; maxLength?: number }
   | { type: "boolean" }
@@ -22,10 +20,6 @@ export const SETTINGS_FILE_NAME = "settings.json";
 
 export const MAX_WRITE_BACK_CHARS = 512;
 
-export const SUBAGENTS_KNOWLEDGE_FILE = "pi-subagents-knowledge.md";
-
-export const SUBAGENTS_AGENTS_DIR = "agents";
-
 const EXTENSION_FILE = /^pi-[a-z0-9-]+\.json$/;
 
 const NEVER_WRITTEN_FILES = ["auth.json", "models.json", "mcp.json", "mcp-auth.json", "trust.json"];
@@ -40,7 +34,7 @@ export const HOST_ONLY_SETTINGS = [
   "sessionDir",
 ];
 
-export const NEVER_WRITTEN_KEYS: Readonly<Record<string, readonly string[]>> = {
+const NEVER_WRITTEN_KEYS: Readonly<Record<string, readonly string[]>> = {
   [SETTINGS_FILE_NAME]: [
     ...HOST_ONLY_SETTINGS,
     "packages",
@@ -57,20 +51,15 @@ export const NEVER_WRITTEN_KEYS: Readonly<Record<string, readonly string[]>> = {
     "trackingId",
     "deviceId",
   ],
-  "pi-subagents.json": ["disabledPlugins", "knowledgeTool"],
 };
 
 const text: ValueSpec = { type: "string" };
 
 const flag: ValueSpec = { type: "boolean" };
 
-const json: ValueSpec = { type: "json" };
-
 const oneOf = (values: readonly string[]): ValueSpec => ({ type: "enum", values });
 
 const QUEUE_MODES = oneOf(["all", "one-at-a-time"]);
-
-const jsonKeys = (keys: readonly string[]): FileKeys => Object.fromEntries(keys.map((key) => [key, json]));
 
 export const BUILT_IN_WRITE_BACK: WriteBackTable = {
   [SETTINGS_FILE_NAME]: {
@@ -88,34 +77,7 @@ export const BUILT_IN_WRITE_BACK: WriteBackTable = {
     steeringMode: QUEUE_MODES,
     followUpMode: QUEUE_MODES,
   },
-  "pi-subagents.json": jsonKeys([
-    "maxConcurrent",
-    "maxDepth",
-    "softContextRatio",
-    "hardContextRatio",
-    "reserveTokens",
-    "inlineResultChars",
-    "failedLingerMs",
-    "doneLingerMs",
-    "renderThrottleMs",
-    "stopGraceSeconds",
-    "maxChainLength",
-    "maxChildrenPerAgent",
-    "fetchTimeoutSeconds",
-    "fetchMaxBytes",
-    "fetchMaxChars",
-    "agents",
-  ]),
-  "pi-style.json": jsonKeys(["style"]),
-  "pi-notifications.json": jsonKeys(["channel", "idleDelayMs", "dialogDelayMs"]),
-  "pi-session-limits.json": jsonKeys(["softRatio", "hardRatio", "softTokens", "hardTokens"]),
-  "pi-prune.json": { days: { type: "enum", values: [0, 7, 30, 60, 90, 180, 365] } },
-  [CHANGELOG_SEEN.file]: { [CHANGELOG_SEEN.key]: text },
 };
-
-export const BUILT_IN_EXTENSION_FILES = Object.keys(BUILT_IN_WRITE_BACK).filter(
-  (name) => name !== SETTINGS_FILE_NAME,
-);
 
 export const isNeverWrittenFile = (name: string) => NEVER_WRITTEN_FILES.includes(name);
 

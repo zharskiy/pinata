@@ -2,11 +2,11 @@ import { access, chmod, mkdir, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Backend } from "../../cli/index.ts";
-import { BUILT_IN_WRITE_BACK } from "../../config/index.ts";
 import type { ExecIo, ExecSpec } from "../../engine/index.ts";
 import { syncVolumeFiles } from "../../provision/index.ts";
 import { readJsonObject, stateLayout } from "../../shared/index.ts";
 import { createFakeBackend } from "../support/fake-backend.ts";
+import { EXTENSION_FILES, TEST_WRITE_BACK } from "../support/write-back.ts";
 import { runningContainer, tempDir, writeText } from "./fixtures.ts";
 
 const COMMIT_A = "a".repeat(40);
@@ -56,7 +56,8 @@ const setup = async (options: SetupOptions = {}) => {
       stateDir,
       hostAgentDir,
       workspaceRoot: repoRoot,
-      allowlist: BUILT_IN_WRITE_BACK,
+      allowlist: TEST_WRITE_BACK,
+      copied: EXTENSION_FILES,
       refreshPackages,
       othersLive: () => Promise.resolve(live.others),
       removeTimeoutMs: options.removeTimeoutMs,
@@ -100,7 +101,8 @@ const setup = async (options: SetupOptions = {}) => {
     stampPath,
     removals,
     repoRoot,
-    allowlist: BUILT_IN_WRITE_BACK,
+    allowlist: TEST_WRITE_BACK,
+    copied: EXTENSION_FILES,
     guestAgentDir,
     hostAgentDir,
     live,

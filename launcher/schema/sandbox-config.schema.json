@@ -676,12 +676,9 @@
                     "GIT_SSL_CAINFO",
                     "PINATA",
                     "PI_PRUNE_SIDE",
-                    "PI_SUBAGENTS_USER_SCOPE",
-                    "PI_MCP_IMPORT_USER_SCOPE",
                     "PINATA_LAUNCH_ID",
                     "PI_PRUNE_LAUNCH",
                     "PINATA_SESSION_NOTICE",
-                    "PI_UPDATE_NOTICE_JSON",
                     "PINATA_AWAIT_HANDOVER",
                     "PINATA_SERVICE_PORTS",
                     "PINATA_SERVICES_HOST",
@@ -730,12 +727,9 @@
                     "GIT_SSL_CAINFO",
                     "PINATA",
                     "PI_PRUNE_SIDE",
-                    "PI_SUBAGENTS_USER_SCOPE",
-                    "PI_MCP_IMPORT_USER_SCOPE",
                     "PINATA_LAUNCH_ID",
                     "PI_PRUNE_LAUNCH",
                     "PINATA_SESSION_NOTICE",
-                    "PI_UPDATE_NOTICE_JSON",
                     "PINATA_AWAIT_HANDOVER",
                     "PINATA_SERVICE_PORTS",
                     "PINATA_SERVICES_HOST",
@@ -886,21 +880,13 @@
       "properties": {
         "enabled": {
           "type": "boolean",
-          "description": "Write sandbox changes of the listed keys back to the host. On by default."
+          "description": "Write sandbox changes of the listed keys back to the host. On by default. Off, the files of add are still copied in, and the session notice keeps no changelog, since its seen mark could not come back."
         },
         "exclude": {
           "type": "object",
           "description": "Per built-in file, built-in keys to stop writing back. Pinata refuses a key that is not on the built-in list of that file.",
           "propertyNames": {
-            "enum": [
-              "settings.json",
-              "pi-subagents.json",
-              "pi-style.json",
-              "pi-notifications.json",
-              "pi-session-limits.json",
-              "pi-prune.json",
-              "pi-update-notice.json"
-            ]
+            "enum": ["settings.json"]
           },
           "additionalProperties": {
             "type": "array",
@@ -911,7 +897,7 @@
         },
         "add": {
           "type": "object",
-          "description": "Per file, keys to write back with the check their value must pass. A built-in key gets the new check; a new pi-<name>.json file is copied whole into the sandbox and written back.",
+          "description": "Per file, keys to write back with the check their value must pass. A built-in key gets the new check. Each pi-<name>.json named here is copied whole into the sandbox at every launch, even with no keys or with write-back off; never name one that holds secrets.",
           "propertyNames": {
             "type": "string",
             "pattern": "^(settings\\.json|pi-[a-z0-9-]+\\.json)$"
@@ -919,20 +905,6 @@
           "patternProperties": {
             "^settings\\.json$": {
               "$ref": "#/$defs/writeBackSettingsKeys"
-            },
-            "^pi-subagents\\.json$": {
-              "allOf": [
-                {
-                  "$ref": "#/$defs/writeBackKeys"
-                },
-                {
-                  "propertyNames": {
-                    "not": {
-                      "enum": ["disabledPlugins", "knowledgeTool"]
-                    }
-                  }
-                }
-              ]
             }
           },
           "additionalProperties": {

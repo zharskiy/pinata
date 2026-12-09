@@ -705,7 +705,12 @@ const nameHits = (files: string[], names: string[]) =>
     });
   });
 
-const LAUNCHER_EXTENSION_NAMES_FILE = "config/write-back-table.ts";
+const PRUNE_LEFTOVER = join(SANDBOX_CONTRACT, "prune.ts");
+
+const PRUNE_LEFTOVER_LINE = /^\s*"PI_PRUNE_(?:SIDE|LAUNCH)",$/;
+
+const isPruneLeftover = (file: string, line: string) =>
+  file === PRUNE_LEFTOVER || (LAUNCHER_SCHEMA.test(launcherPathOf(file)) && PRUNE_LEFTOVER_LINE.test(line));
 
 const LAUNCHER_EXTENSION_KEYS = [/\bchangelogSeen\b/];
 
@@ -721,21 +726,10 @@ const launcherExtensionNameHits = (files: string[], names: string[]) => {
     readFileSync(file, "utf8")
       .split("\n")
       .map((line, index) => ({ line, at: index + 1 }))
-      .filter(({ line }) => patterns.some((pattern) => pattern.test(line)))
+      .filter(({ line }) => patterns.some((pattern) => pattern.test(line)) && !isPruneLeftover(file, line))
       .map(({ at }) => `launcher/${launcherPathOf(file)}:${at}`),
   );
 };
-
-const launcherExtensionNameScanned = () =>
-  shippedLauncherTree(LAUNCHER).filter((file) => {
-    const path = launcherPathOf(file);
-
-    return (
-      path !== LAUNCHER_EXTENSION_NAMES_FILE &&
-      !LAUNCHER_SCHEMA.test(path) &&
-      !isInside(SANDBOX_CONTRACT)(file)
-    );
-  });
 
 const extensionVariablePattern = (names: string[]) =>
   new RegExp(`\\bPI_(?:${names.map(upperSnakeOf).join("|")})_`, "g");
@@ -747,35 +741,41 @@ const extensionVariableHits = (files: string[], names: string[]) => {
     readFileSync(file, "utf8")
       .split("\n")
       .map((line, index) => ({ line, at: index + 1 }))
-      .filter(({ line }) => [...line.matchAll(pattern)].length > 0)
+      .filter(({ line }) => [...line.matchAll(pattern)].length > 0 && !isPruneLeftover(file, line))
       .map(({ at }) => `${repoPathOf(file)}:${at}`),
   );
 };
 
 const extensionVariableScanned = () => [
-  ...shippedLauncherTree(LAUNCHER).filter(
-    (file) => !LAUNCHER_SCHEMA.test(launcherPathOf(file)) && !isInside(SANDBOX_CONTRACT)(file),
-  ),
+  ...shippedLauncherTree(LAUNCHER),
   ...[PLATFORM, COMMON, HELPERS]
     .flatMap(sourceFiles)
-    .filter(
-      (file) => !relative(ROOT, file).split(sep).includes("tests") && !isInside(SANDBOX_CONTRACT)(file),
-    ),
+    .filter((file) => !relative(ROOT, file).split(sep).includes("tests")),
 ];
 
 describe("extension independence", () => {
-  it("names an extension's PI_<EXTENSION>_ variables in launcher, platform and common code only in launcher/sandbox-contract/", () => {
+  it("names no extension's PI_<EXTENSION>_ variable in launcher, platform and common code but prune's two leftovers", () => {
     const scanned = extensionVariableScanned();
 
     expect(scanned.map(repoPathOf)).toEqual(
       expect.arrayContaining([
         "launcher/cli/core/launch.ts",
         "launcher/image/entrypoint.sh",
+        "launcher/sandbox-contract/contract.ts",
+        "launcher/sandbox-contract/prune.ts",
+        "launcher/schema/sandbox-config.schema.json",
         "pi-extensions/platform/shared/index.ts",
       ]),
     );
     expect(extensionVariableHits(scanned, folderNames())).toEqual([]);
-    expect(extensionVariableHits(sourceFiles(SANDBOX_CONTRACT), folderNames())).not.toEqual([]);
+    expect(isPruneLeftover(PRUNE_LEFTOVER, "")).toBe(true);
+    expect(
+      isPruneLeftover(join(LAUNCHER, "schema", "sandbox-config.schema.json"), '  "PI_PRUNE_SIDE",'),
+    ).toBe(true);
+    expect(
+      isPruneLeftover(join(LAUNCHER, "schema", "sandbox-config.schema.json"), '  "PI_PRUNE_DAYS",'),
+    ).toBe(false);
+    expect(isPruneLeftover(join(SANDBOX_CONTRACT, "contract.ts"), '  "PI_PRUNE_SIDE",')).toBe(false);
   });
 
   it("lists every extension, and only those, in the extension-variable lint plugin", () => {
@@ -824,16 +824,20 @@ describe("extension independence", () => {
     expect(channels.filter((channel) => !channel.startsWith("pi:"))).toEqual([]);
   });
 
-  it(`keeps extension names in shipped launcher code to the write-back allowlist launcher/${LAUNCHER_EXTENSION_NAMES_FILE} and the schema text it pins`, () => {
-    const scanned = launcherExtensionNameScanned();
+  it("names no extension and no extension key anywhere in shipped launcher code, schema and contract but prune's two leftover variables", () => {
+    const scanned = shippedLauncherTree(LAUNCHER);
 
     expect(scanned.map(launcherPathOf)).toEqual(
-      expect.arrayContaining(["provision/render.ts", "cli/core/launch.ts", "image/Dockerfile"]),
+      expect.arrayContaining([
+        "provision/render.ts",
+        "cli/core/launch.ts",
+        "image/Dockerfile",
+        "config/write-back-table.ts",
+        "sandbox-contract/contract.ts",
+        "schema/sandbox-config.schema.json",
+      ]),
     );
     expect(launcherExtensionNameHits(scanned, folderNames())).toEqual([]);
-    expect(
-      launcherExtensionNameHits([join(LAUNCHER, LAUNCHER_EXTENSION_NAMES_FILE)], folderNames()),
-    ).not.toEqual([]);
   });
 
   it("lists every extension, and only those, in each name alternation of the launcher extension-name lint plugin", () => {

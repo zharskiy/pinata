@@ -9,7 +9,7 @@ The company's internal repo for rolling out pinata: one manifest of versions, on
 | `update.sh` | `git pull --ff-only`, then `install.sh` without the MCP import |
 | `uninstall.sh` | `pinata uninstall`, removes the extensions from pi, then removes a dangling `~/.local/bin/pi` link |
 | `config.fragment.json` | The company's pinata config keys, merged into the user's file |
-| `config.removed-keys.json` | Dotted config keys to delete from every user's file, for keys the pinned pinata no longer knows |
+| `config.removed-keys.json` | Config keys to delete from every user's file, for keys the pinned pinata no longer knows: dotted, or an array of segments when a name holds a dot |
 | `settings.fragment.json` | Company defaults for pi's `settings.json`, set only where the user has no value |
 | `lib/merge-config.mjs` | `apply` for the config fragment, `defaults` for the settings fragment |
 | `check-update.mjs` | The `update.check` program: prints the status and the top `CHANGELOG.md` entry |
@@ -43,16 +43,26 @@ What `install.sh` does, in order:
 
 - Objects merge key by key; a scalar takes the company's value.
 - Arrays are unioned. An item with an `id` (a `credentials.rules` entry) replaces the user's item with that id.
-- `update` is replaced whole.
-- Every key in `config.removed-keys.json` is deleted, whoever set it. Pinata refuses an unknown key at every launch and migrates nothing, so a key the pinned pinata dropped must go from every file. When you bump the pin, read pinata's changelog and add the keys it removed.
+- `update` and a write-back check (an object with a `type`) are replaced whole.
+- Every key in `config.removed-keys.json` is deleted, whoever set it. Pinata refuses an unknown key at every launch and migrates nothing, so a key the pinned pinata dropped must go from every file. When you bump the pin, read pinata's changelog and add the keys it removed. Write `["writeBack", "add", "pi-style.json"]` for a name with a dot. An array item cannot be listed: list its whole key and set it again in the fragment.
 - The result is written to a draft beside the config and checked with `PINATA_USER_CONFIG=<draft> pinata config` using the pinata just installed. On failure your file is unchanged and the script stops with pinata's message. On success the draft replaces the file. When the merge changes nothing, the file itself is checked, so a pin bump alone also stops on a key the new pinata refuses.
 
-The fragment's `egress.allow` starts with `registry.npmjs.org` because the sandbox installs pinata's extensions from npm at launch (pi inside installs `npm:@zharskiy/pinata` from the registry); pinata adds no registry for the user, and without that host the proxy answers 403 and the extensions do not load in the sandbox.
+The fragment's `egress.allow` starts with `registry.npmjs.org` because pi in the sandbox installs `npm:@zharskiy/pinata` from it at launch; pinata adds no registry, and without that host the proxy answers 403 and the extensions do not load.
 With a company mirror, set `env.set` `NPM_CONFIG_REGISTRY` to it ([a private HTTPS package server](../../launcher/CONFIGURATION.md#a-private-https-package-server)), allow the mirror's host instead and drop `registry.npmjs.org`. A registry that needs a login takes a [recipe](../../launcher/TOOL-CREDENTIALS.md) instead of the `egress.allow` entry.
 
 The script does not track which keys the company set. A key the company stops setting stays in each user's file until it is listed in `config.removed-keys.json`.
 
 Validation checks names, types and allowed values. A key that keeps its name but changes meaning passes; only pinata's changelog tells you.
+
+## The extensions' config
+
+Pinata knows no extension, so the fragment declares what they need:
+
+- `writeBack.add` lists each settings file to copy in and the keys that come back. `pi-subagents.json` leaves out `disabledPlugins` and `knowledgeTool`, which the extension trusts only from the Mac; `pi-prune.json` `days` is an enum because it drives deletions on the Mac.
+- `agentFiles` copies in the user agents and the subagents' knowledge file.
+- `env.set` makes the user scopes of subagents and mcp-import read-only, and maps `$PINATA_SESSION_NOTICE` to update-notice's variable.
+
+The 1.2.1 pin knows neither `agentFiles` nor `$PINATA_…` values, so the merge stops until you bump.
 
 ## The `update` block
 

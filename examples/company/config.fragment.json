@@ -1,5 +1,108 @@
 {
   "egress": {
     "allow": ["registry.npmjs.org", "registry.acme.example", "git.acme.example"]
+  },
+  "env": {
+    "set": {
+      "PI_SUBAGENTS_USER_SCOPE": "read-only",
+      "PI_MCP_IMPORT_USER_SCOPE": "read-only",
+      "PI_UPDATE_NOTICE_JSON": "$PINATA_SESSION_NOTICE"
+    }
+  },
+  "agentFiles": ["agents", "pi-subagents-knowledge.md"],
+  "writeBack": {
+    "add": {
+      "pi-subagents.json": {
+        "maxConcurrent": {
+          "type": "json"
+        },
+        "maxDepth": {
+          "type": "json"
+        },
+        "softContextRatio": {
+          "type": "json"
+        },
+        "hardContextRatio": {
+          "type": "json"
+        },
+        "reserveTokens": {
+          "type": "json"
+        },
+        "inlineResultChars": {
+          "type": "json"
+        },
+        "failedLingerMs": {
+          "type": "json"
+        },
+        "doneLingerMs": {
+          "type": "json"
+        },
+        "renderThrottleMs": {
+          "type": "json"
+        },
+        "stopGraceSeconds": {
+          "type": "json"
+        },
+        "maxChainLength": {
+          "type": "json"
+        },
+        "maxChildrenPerAgent": {
+          "type": "json"
+        },
+        "fetchTimeoutSeconds": {
+          "type": "json"
+        },
+        "fetchMaxBytes": {
+          "type": "json"
+        },
+        "fetchMaxChars": {
+          "type": "json"
+        },
+        "agents": {
+          "type": "json"
+        }
+      },
+      "pi-style.json": {
+        "style": {
+          "type": "json"
+        }
+      },
+      "pi-notifications.json": {
+        "channel": {
+          "type": "json"
+        },
+        "idleDelayMs": {
+          "type": "json"
+        },
+        "dialogDelayMs": {
+          "type": "json"
+        }
+      },
+      "pi-session-limits.json": {
+        "softRatio": {
+          "type": "json"
+        },
+        "hardRatio": {
+          "type": "json"
+        },
+        "softTokens": {
+          "type": "json"
+        },
+        "hardTokens": {
+          "type": "json"
+        }
+      },
+      "pi-prune.json": {
+        "days": {
+          "type": "enum",
+          "values": [0, 7, 30, 60, 90, 180, 365]
+        }
+      },
+      "pi-update-notice.json": {
+        "changelogSeen": {
+          "type": "string"
+        }
+      }
+    }
   }
 }

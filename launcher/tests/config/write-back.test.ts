@@ -4,7 +4,7 @@ import { BUILT_IN_WRITE_BACK } from "../../config/index.ts";
 import { mergeConfig } from "../../config/merge.ts";
 import type { UserConfig } from "../../config/types.ts";
 import { configProblem, validateConfig } from "../../config/validate.ts";
-import { writeBackListing, writeBackTableOf } from "../../config/write-back.ts";
+import { copiedFilesOf, writeBackListing, writeBackTableOf } from "../../config/write-back.ts";
 
 const problemOf = (writeBack: unknown) => configProblem({ writeBack });
 
@@ -17,15 +17,8 @@ describe("the writeBack key", () => {
   it("writes back exactly the built-in list when the config sets nothing", () => {
     expect(writeBackTableOf(defaultConfig().writeBack)).toEqual(BUILT_IN_WRITE_BACK);
     expect(Object.keys(BUILT_IN_WRITE_BACK["settings.json"] ?? {})).toHaveLength(13);
-    expect(Object.keys(BUILT_IN_WRITE_BACK)).toEqual([
-      "settings.json",
-      "pi-subagents.json",
-      "pi-style.json",
-      "pi-notifications.json",
-      "pi-session-limits.json",
-      "pi-prune.json",
-      "pi-update-notice.json",
-    ]);
+    expect(Object.keys(BUILT_IN_WRITE_BACK)).toEqual(["settings.json"]);
+    expect(copiedFilesOf(defaultConfig().writeBack)).toEqual([]);
   });
 
   it("accepts the documented example", () => {
@@ -46,7 +39,7 @@ describe("the writeBack key", () => {
 
   it("drops excluded built-in keys, adds new keys and files, and overrides a built-in check in place", () => {
     const table = effective({
-      exclude: { "settings.json": ["theme"], "pi-style.json": ["style"] },
+      exclude: { "settings.json": ["theme"] },
       add: {
         "settings.json": {
           editorPaddingX: { type: "integer", min: 0, max: 8 },
@@ -61,15 +54,28 @@ describe("the writeBack key", () => {
     expect(settings.at(-1)).toBe("editorPaddingX");
     expect(settings.indexOf("defaultThinkingLevel")).toBe(2);
     expect(table["settings.json"]?.defaultThinkingLevel).toEqual({ type: "enum", values: ["off", "turbo"] });
-    expect(table["pi-style.json"]).toEqual({});
     expect(table["pi-footer.json"]).toEqual({ layout: { type: "json" } });
-    expect(table["pi-subagents.json"]).toEqual(BUILT_IN_WRITE_BACK["pi-subagents.json"]);
+    expect(Object.keys(table)).toEqual(["settings.json", "pi-footer.json"]);
   });
 
   it("writes nothing back when disabled", () => {
     expect(effective({ enabled: false, add: { "pi-footer.json": { layout: { type: "json" } } } })).toEqual(
       {},
     );
+  });
+
+  it("copies in the added extension files, also when disabled, and never settings.json", () => {
+    const add = {
+      "settings.json": {},
+      "pi-footer.json": { layout: { type: "json" } },
+      "pi-notes.json": {},
+    } as const;
+
+    expect(copiedFilesOf({ enabled: false, exclude: {}, add })).toEqual(["pi-footer.json", "pi-notes.json"]);
+    expect(copiedFilesOf({ enabled: true, exclude: {}, add: { ...add, "auth.json": {} } })).toEqual([
+      "pi-footer.json",
+      "pi-notes.json",
+    ]);
   });
 
   it("names the source of each key for pinata config", () => {
@@ -136,12 +142,6 @@ describe("the writeBack ceiling", () => {
   ])("never writes back settings.json %s", (key) => {
     expect(added("settings.json", key, { type: "string" })).toBe(
       `config: writeBack.add["settings.json"]["${key}"] is host-owned and never written back to the host`,
-    );
-  });
-
-  it.each(["disabledPlugins", "knowledgeTool"])("keeps %s of pi-subagents.json on the host", (key) => {
-    expect(added("pi-subagents.json", key, { type: "json" })).toBe(
-      `config: writeBack.add["pi-subagents.json"]["${key}"] is host-owned and never written back to the host`,
     );
   });
 

@@ -20,7 +20,6 @@ describe("isLauncherSetVariable", () => {
     "PINATA_LAUNCH_ID",
     "PINATA_STATUS",
     "PI_PRUNE_SIDE",
-    "PI_UPDATE_NOTICE_JSON",
     "PI_SELF_UPDATE_COMMAND",
     "GIT_TERMINAL_PROMPT",
     "HOME",

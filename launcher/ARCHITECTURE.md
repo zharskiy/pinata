@@ -37,7 +37,7 @@ sandbox-contract
 | --- | --- | --- | --- |
 | `sandbox-contract/` | a variable pinata sets in the sandbox | the sandbox variables, the update notice's shape | the rest |
 | `shared/` | a format or primitive that decides nothing and that blocks of different rows use (`settle.ts` serves `cli/` alone) | errors, paths and the state layout | any other block |
-| `config/` | what the user may set and what may flow back from the sandbox; it decides, never acts | loading, validating and defaulting the user config, `vm.*` keys included; the home folders no mount target enters, overlapping the mount guard's; `write-back-table.ts`, a security allowlist, the only launcher file that spells an extension's file or key (prune's settings and markers come through `session-prune`) | Colima, launches; of the engine only the separators its mount syntax reads |
+| `config/` | what the user may set and what may flow back from the sandbox; it decides, never acts | loading, validating and defaulting the user config, `vm.*` keys included; the home folders no mount target enters, overlapping the mount guard's; `write-back-table.ts`, the ceiling on what may flow back | Colima, launches; of the engine only the separators its mount syntax reads |
 | `grants/` | which hosts a repository may reach | the grant store | launches |
 | `launches/` | which launches are live | the launch registry and its lock | grants |
 | `vm/` | anything Colima or Lima | the VM's start, shares, size, trust store and file cache, the profile, every Colima command and sentence | the engine API; it may name the engine's socket and services inside the VM |
@@ -58,8 +58,8 @@ sandbox-contract
 | Shipped code imports only by a plain string literal, outside `hostpi/*.mjs` | `test/architecture.test.ts` |
 | Only `vm/` holds Colima knowledge, apart from `.colima` among the protected home folders; the rest prints what `vm/` exports | `test/architecture.test.ts`; lint in TS and JS, by `test/lint/launcher-vm.grit` |
 | Only `engine/` holds Docker Engine API names | `test/architecture.test.ts`; lint in TS and JS, by `test/lint/launcher-engine.grit` |
-| The sandbox variables are named only in `sandbox-contract/`, which no extension imports; an extension's `PI_<EXTENSION>_*` names appear only there and in that extension | `test/architecture.test.ts`, `test/sandbox-settings.test.ts`; lint by `test/lint/sandbox-contract.grit` in TS and JS and in `launcher/`, `pi-extensions/platform/` and `shared/` by `test/lint/extension-variables.grit` |
-| Extension names and update-notice's seen key appear in launcher code only in `config/write-back-table.ts`, whose files and keys match each extension's settings | `test/architecture.test.ts`, `test/write-back.test.ts`; lint in TS and JS, by `test/lint/launcher-extension-names.grit` |
+| The sandbox variables are named only in `sandbox-contract/`, which no extension imports; an extension's `PI_<EXTENSION>_*` names appear only in that extension, apart from prune's two in `sandbox-contract/prune.ts` | `test/architecture.test.ts`, `test/sandbox-settings.test.ts`; lint by `test/lint/sandbox-contract.grit` in TS and JS and in `launcher/`, `pi-extensions/platform/` and `shared/` by `test/lint/extension-variables.grit` |
+| No extension name or key appears in launcher code or schema; the kit's `examples/company/config.fragment.json` declares them, matched to each extension's settings | `test/architecture.test.ts`, `test/write-back.test.ts`; lint in TS and JS, by `test/lint/launcher-extension-names.grit` |
 
 ## Non-obvious files
 
@@ -94,7 +94,7 @@ sandbox-contract
 - Root execs send `ROOT_EXEC_ENV`, which empties the loader variables, because the engine merges the container's env (an `LD_PRELOAD` from `env.set`) into every exec.
 - The engine creates volume roots root:root 0755, so the agent container and the pod hand them to their users with `CHOWN`; without that a service with another user could not write. `PINATA_AWAIT_HANDOVER` makes the entrypoint wait for the hand-over, since it may link a tool file into a folder that holds a volume (`~/.m2/settings.xml` beside `~/.m2/repository`).
 - The sandbox environment is the table in `sandbox-contract/`: what every container gets, the launch id (16 hex) on pi's exec and the setup exec, and the update notice on pi's exec, so a pi started another way is still on the sandbox side with a random id. An extension ignores a value it cannot use. Prune also reads `PI_CODING_AGENT_SESSION_DIR`, set when sessions stay on the host.
-- `PINATA_LAUNCH_ID` and `PINATA_SESSION_NOTICE` are set too because extensions of earlier releases read them, and an extension not pinned to the launcher's version can be older; they may go once those releases are no longer supported.
+- An extension reads `PINATA*` never; `env.set` copies `PINATA_LAUNCH_ID` or `PINATA_SESSION_NOTICE` into its own variable (`$NAME`), so pinata names no extension variable. Extensions of earlier releases also read the `PINATA_*` names directly.
 - Pinata never installs, updates or removes pi or its packages. The only host pis are pi's managed install, else the pi of `npm install -g`, never a `PATH` or `npm link`ed pi.
 - `pinata init` is the only writer of `config.json`, only on the user's command, only its owned keys, and it re-reads the file before writing.
 - A pod is never restarted while a service may use it, since removing it ends every service's network namespace.
@@ -142,10 +142,10 @@ The Dockerfile is ordered for the engine's layer cache, from what changes least 
 
 ### Agent files sync
 
-- Write-back runs only in the host process, inside the allowlist and a ceiling the code owns. It is a three-way merge in which the host wins; a change of the effective table invalidates the baseline. `pi-prune.json` `days` is an enum because it drives host deletions.
+- Write-back runs only in the host process, inside the allowlist and a ceiling the code owns. It is a three-way merge in which the host wins; a change of the effective table invalidates the baseline.
 - Write-back goes first to recover changes left by a killed session or by another live session sharing the volume; `pinata doctor` writes back before its own sync for the same reason.
 - A volume file that is missing, unreadable or not a JSON object is skipped, so a lost volume never deletes host keys.
-- `disabledPlugins` and `knowledgeTool` of `pi-subagents.json` stay host-owned, since the extension reads them only from the user file. `theme` is checked as `fileName`, since host pi joins it into a path.
+- `theme` is checked as `fileName`, since host pi joins it into a path. `add` files are copied in even with write-back off, since an extension needs its settings either way; then nothing returns, so the sandbox notice drops its changelog, whose seen id could not come back.
 - Pi's own start-up install handles only missing packages and npm packages whose installed version does not satisfy the source, and never refreshes a git checkout. So the sync pins npm and git sources to the host's installed versions and removes outdated git checkouts.
 - A git source is pinned only to a commit that is the value of an `origin` ref or a tag, because the sandbox clones fresh; a host commit not on the remote leaves the source unpinned. Removal of a git checkout is deferred while another launch is live.
 - `pi list` shows the old version's folder as installed, so an npm package whose pin changed counts as missing. The install runs `pi --help`, whose start installs what is missing.

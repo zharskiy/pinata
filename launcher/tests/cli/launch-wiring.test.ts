@@ -496,7 +496,6 @@ describe("the update check at launch", () => {
     expect(noticeOf(fake)).toBe("");
     expect(harness.calls.find((call) => call.interactive)?.options.env).toEqual({
       PINATA_SESSION_NOTICE: "",
-      PI_UPDATE_NOTICE_JSON: "",
     });
     expect(await exists(pidFile)).toBe(false);
   });
@@ -569,7 +568,7 @@ describe("the update check at launch", () => {
     expect(running.harness.stderr()).not.toContain("update.check failed");
   });
 
-  it("drops the changelog of the last result when the seen id cannot be written back", async () => {
+  it("drops the changelog of the last result when write-back is off, since its seen mark cannot come back", async () => {
     const result = { status: "available", changelog: { id: "1", markdown: "m" } };
     const kept = await checkLaunch();
     const dropped = await checkLaunch({ config: { writeBack: { enabled: false } } });

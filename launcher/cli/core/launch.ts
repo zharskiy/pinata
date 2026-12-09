@@ -1,6 +1,6 @@
 import { onSignals, signalExitCode } from "../../../shared/helpers/index.ts";
 import {
-  CHANGELOG_SEEN,
+  copiedFilesOf,
   guestPathOf,
   type SandboxConfig,
   type WriteBackTable,
@@ -234,6 +234,7 @@ interface VolumeSync {
   hostAgentDir: string;
   writeBack: boolean;
   allowlist: WriteBackTable;
+  copied: readonly string[];
   seenChangelog?: string;
   refreshPackages?: boolean;
   othersLive?: () => Promise<boolean>;
@@ -262,6 +263,7 @@ const syncAgentFiles = (input: PreparedInput, containerId: string) =>
     hostAgentDir: input.prepared.host.hostAgentDir,
     writeBack: !input.probe,
     allowlist: input.allowlist,
+    copied: copiedFilesOf(input.context.effective.config.writeBack),
     seenChangelog: seenChangelogOf(input.context, input.prepared.host.pi),
     refreshPackages: true,
     othersLive: input.othersLive,
@@ -783,6 +785,7 @@ const sandboxSession = async (
       hostAgentDir: host.hostAgentDir,
       writeBack: !probe,
       allowlist,
+      copied: copiedFilesOf(context.effective.config.writeBack),
       seenChangelog: seenChangelogOf(context, host.pi),
     };
     ended.watch =
@@ -842,10 +845,6 @@ const startPi = (
   check: UpdateCheck,
   failure: string | undefined,
 ) => {
-  const seen =
-    writeBackTableOf(context.effective.config.writeBack)[CHANGELOG_SEEN.file]?.[CHANGELOG_SEEN.key] !==
-    undefined;
-
   writeNotices(
     deps,
     failure === undefined ? sandbox.forwarded.notices : [...sandbox.forwarded.notices, failure],
@@ -858,7 +857,7 @@ const startPi = (
     env: {
       ...sandbox.forwarded.env,
       ...withReferences(context.effective.config.env.set, {
-        ...noticeSettings(check.notice(seen)),
+        ...noticeSettings(check.notice(context.effective.config.writeBack.enabled)),
         ...launchSettings(sandbox.launch.launchId),
       }),
     },

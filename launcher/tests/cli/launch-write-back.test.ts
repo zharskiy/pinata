@@ -60,14 +60,18 @@ describe("writing sandbox settings back to the host", () => {
   it("prints nothing when the session changed nothing, and a second session builds on the first", async () => {
     const env = await setup();
 
-    await env.harness.writeJson(join(env.harness.hostAgentDir, "pi-style.json"), { style: "plain" });
+    await env.harness.writeJson(env.harness.userConfigFile, {
+      writeBack: { add: { "pi-tone.json": { style: { type: "json" } } } },
+    });
+
+    await env.harness.writeJson(join(env.harness.hostAgentDir, "pi-tone.json"), { style: "plain" });
 
     expect((await env.launchWith()).stderr).not.toContain("written to the host");
 
-    const second = await env.launchWith((write) => write("pi-style.json", { style: "terse" }));
+    const second = await env.launchWith((write) => write("pi-tone.json", { style: "terse" }));
 
-    expect(second.stderr).toContain("pinata: pi-style.json style: plain → terse written to the host");
-    expect(await env.host("pi-style.json")).toEqual({ style: "terse" });
+    expect(second.stderr).toContain("pinata: pi-tone.json style: plain → terse written to the host");
+    expect(await env.host("pi-tone.json")).toEqual({ style: "terse" });
   });
 
   it("recovers a change left in the volume by a killed session at the next launch", async () => {

@@ -297,8 +297,6 @@ describe("buildContainerSpec", () => {
       GIT_TERMINAL_PROMPT: "0",
       PINATA: "1",
       PI_PRUNE_SIDE: "sandbox",
-      PI_SUBAGENTS_USER_SCOPE: "read-only",
-      PI_MCP_IMPORT_USER_SCOPE: "read-only",
       PINATA_STATUS: "/opt/pinata/render/tools/status.json",
       PI_SKIP_VERSION_CHECK: "1",
       PI_TELEMETRY: "0",

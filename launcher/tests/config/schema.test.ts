@@ -600,20 +600,19 @@ describe("sandbox-config.schema.json", () => {
     const addedKey = (file: string, key: string, spec: unknown) =>
       validatorAccepts({ writeBack: { add: { [file]: { [key]: spec } } } });
 
-    it("refuses the same settings.json and pi-subagents.json key names as the validator", async () => {
+    it("refuses the same settings.json key names as the validator and any of an extension file's", async () => {
       const { add, resolved } = await addOf();
       const settingsNames = resolved(add?.patternProperties?.["^settings\\.json$"])?.propertyNames ?? {};
-      const subagentNames =
-        add?.patternProperties?.["^pi-subagents\\.json$"]?.allOf?.[1]?.propertyNames ?? {};
+      const extensionNames = resolved(add?.additionalProperties)?.propertyNames ?? {};
       const settingsKeys = [...(settingsNames.not?.enum ?? []), "defaultModel", "editorPaddingX", "1x"];
-      const subagentKeys = ["disabledPlugins", "knowledgeTool", "maxDepth"];
+      const extensionKeys = ["disabledPlugins", "maxDepth", "1x"];
 
       expect(settingsNames.not?.enum).toContain("defaultTools");
       expect(settingsKeys.map((key) => [key, stringAccepts(settingsNames, key)])).toEqual(
         settingsKeys.map((key) => [key, addedKey("settings.json", key, { type: "boolean" })]),
       );
-      expect(subagentKeys.map((key) => [key, stringAccepts(subagentNames, key)])).toEqual(
-        subagentKeys.map((key) => [key, addedKey("pi-subagents.json", key, { type: "json" })]),
+      expect(extensionKeys.map((key) => [key, stringAccepts(extensionNames, key)])).toEqual(
+        extensionKeys.map((key) => [key, addedKey("pi-tasks.json", key, { type: "json" })]),
       );
     });
 

@@ -1,11 +1,13 @@
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CONTAINER_SETTINGS,
+  fixedSettings,
   launchSettings,
   NOTICE_STATUSES,
   noticeSettings,
+  withReferences,
 } from "../launcher/sandbox-contract/index.ts";
 import {
   createFakeAgentRuntime,
@@ -16,6 +18,14 @@ import {
 } from "../pi-extensions/test/framework/index.ts";
 
 usePrivateTmpdir();
+
+const KIT_SET: Readonly<Record<string, string>> = JSON.parse(
+  readFileSync(join(import.meta.dirname, "..", "examples", "company", "config.fragment.json"), "utf8"),
+).env.set;
+
+const SANDBOXED = { ...fixedSettings(KIT_SET), ...withReferences(KIT_SET, CONTAINER_SETTINGS) };
+
+const kitNotice = (notice: string) => withReferences(KIT_SET, noticeSettings(notice));
 
 const temp = useTempDirs();
 
@@ -111,13 +121,13 @@ describe("prune under the sandbox contract's settings", () => {
   });
 });
 
-describe("subagents under the sandbox contract's settings", () => {
+describe("subagents under the company kit's sandbox settings", () => {
   it("refuses a user agent only with the settings", async () => {
     const host = await started("subagents");
 
     await host.runCommand("agents", "create reviewer-sql");
 
-    stub(CONTAINER_SETTINGS);
+    stub(SANDBOXED);
 
     const sandboxed = await started("subagents");
 
@@ -130,7 +140,7 @@ describe("subagents under the sandbox contract's settings", () => {
   });
 });
 
-describe("mcp-import under the sandbox contract's settings", () => {
+describe("mcp-import under the company kit's sandbox settings", () => {
   it("writes the user mcp.json only without the settings", async () => {
     writeFileSync(
       join(process.env.HOME ?? "", ".claude.json"),
@@ -141,7 +151,7 @@ describe("mcp-import under the sandbox contract's settings", () => {
 
     await host.runCommand("mcp-import", "claude apply");
 
-    stub(CONTAINER_SETTINGS);
+    stub(SANDBOXED);
 
     const sandboxed = await started("mcp-import");
 
@@ -164,13 +174,13 @@ const NOTICE_SHOWN: Readonly<Record<NoticeStatus, { banners: unknown[]; notice?:
   },
 };
 
-describe("update-notice under the sandbox contract's settings", () => {
+describe("update-notice under the company kit's mapping of the sandbox contract's notice", () => {
   it("knows what each status of the contract shows", () => {
     expect(Object.keys(NOTICE_SHOWN)).toEqual([...NOTICE_STATUSES]);
   });
 
   it.each(NOTICE_STATUSES)("shows the %s status", async (status) => {
-    stub(noticeSettings(JSON.stringify({ status, message: "m" })));
+    stub(kitNotice(JSON.stringify({ status, message: "m" })));
 
     const host = await started("update-notice");
 
@@ -181,7 +191,7 @@ describe("update-notice under the sandbox contract's settings", () => {
 
   it("shows a changelog under its title", async () => {
     stub(
-      noticeSettings(
+      kitNotice(
         JSON.stringify({ status: "current", changelog: { id: "c1", markdown: "- new", title: "Team News" } }),
       ),
     );

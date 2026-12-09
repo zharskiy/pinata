@@ -40,6 +40,7 @@ export interface SyncInput {
   hostAgentDir: string;
   workspaceRoot: string;
   allowlist: WriteBackTable;
+  copied: readonly string[];
   hostHome?: string;
   seenChangelog?: string;
   refreshPackages?: boolean;

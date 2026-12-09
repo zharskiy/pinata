@@ -97,7 +97,7 @@ An MCP server on your Mac's `localhost`, such as an IDE's, is out of reach unles
 { "egress": { "hostMcp": ["jetbrains"] } }
 ```
 
-The server's url in `~/.pi/agent/mcp.json` must be plain `http` on loopback. Inside it reads `http://jetbrains.mcp.pinata.internal/<same path>`, and only that path is forwarded, without credential headers. A server disabled in `mcp.json` gets no route. Pi drops a stream that sends nothing for 5 minutes and opens it again; pi's `httpIdleTimeoutMs` setting lifts that. This lets the sandbox act on your Mac through that server; read [THREAT-MODEL.md](THREAT-MODEL.md) first.
+The server's url in `~/.pi/agent/mcp.json` must be plain `http` on loopback. Inside it reads `http://jetbrains.mcp.pinata.internal/<same path>`, and only that path is forwarded, without credential headers. A disabled server gets no route. Pi drops a stream that sends nothing for 5 minutes and opens it again; pi's `httpIdleTimeoutMs` setting lifts that. This lets the sandbox act on your Mac through that server; read [THREAT-MODEL.md](THREAT-MODEL.md) first.
 
 ### Grants
 
@@ -214,17 +214,17 @@ The VM holds an open file on your Mac per file it cached, so a very large build 
 
 ## Settings written back
 
-Listed settings pi changes inside are copied to your Mac when pi exits; your Mac wins a conflict. The built-in list holds the model, thinking level, theme and display preferences of `settings.json`, the settings of the subagents, style, notifications and session-limits extensions, `days` of `pi-prune.json` and `changelogSeen` of `pi-update-notice.json`.
+Listed settings pi changes inside are copied to your Mac when pi exits; your Mac wins a conflict. The built-in list holds the model, thinking level, theme and display preferences of `settings.json`. Each `pi-<name>.json` in `add` is copied whole into the sandbox at every launch, even with no keys or write-back off. [The kit's fragment](../examples/company/config.fragment.json) configures pinata's extensions.
 
 ```json
 { "writeBack": { "exclude": { "settings.json": ["theme"] }, "add": { "settings.json": { "editorPaddingX": { "type": "integer", "min": 0, "max": 8 } } } } }
 ```
 
-`exclude` stops built-in keys and `add` names keys with the check their value must pass. An added `pi-<name>.json` is copied whole into the sandbox, so never add one that holds secrets. No config can add credentials, commands, paths or package keys, since your Mac would run or trust them; the agent can set an added key to anything its check allows, so give it the narrowest check.
+`exclude` stops built-in keys and `add` names keys with the check their value must pass. Never add a file that holds secrets. No config can add credentials, commands, paths or package keys, since your Mac would run or trust them; the agent can set an added key to anything its check allows, so give it the narrowest check.
 
 ## Agent files
 
-`agentFiles` names entries of pi's agent folder copied in read-only at each launch, as its prompts, skills, themes and extensions always are, minus secret-looking names. Credential files, `sessions`, `bin` and pinata's folder are refused; settings files go in `writeBack.add`.
+`agentFiles` names entries of pi's agent folder copied in read-only at each launch like its prompts, skills, themes and extensions, minus secret-looking names. Credential files, `sessions`, `bin` and pinata's folder are refused; settings files go in `writeBack.add`.
 
 ## Workspace root
 
@@ -232,7 +232,7 @@ Listed settings pi changes inside are copied to your Mac when pi exits; your Mac
 { "workspaceRoot": "~/work" }
 ```
 
-Required; `pinata init` sets it. Pi starts only inside it and refuses a repository whose git dir lies outside. The sandbox sees the whole root read-write, so keep only your own projects there. The VM shares the root, pi's session folder, a read-only pinata folder and bind sources, never your whole home, so the root may not be your home, hold it, or be a system or credential folder.
+Required; `pinata init` sets it. Pi starts only inside it and refuses a repository whose git dir lies outside. The sandbox sees the whole root read-write, so keep only your own projects there. The VM shares the root, never your whole home, so the root may not be your home, hold it, or be a system or credential folder.
 
 ## Variables passed into the sandbox
 
@@ -293,7 +293,7 @@ Empty values, `true`, `false`, `yes`, `no`, `on`, `off` and numbers stay. Nothin
 
 ### MCP sign-in
 
-MCP servers sign in on your Mac: a launch runs `pi mcp login <name>` when a token is missing, and the proxy opens a browser sign-in when one expires. Ctrl-C at the sign-in's paste prompt skips the sign-in and the launch goes on without that server's token; a skipped or failed sign-in is not tried again at launch for 24 h. A server only in a project's `.pi/mcp.json` gets no token; add it with `pi mcp add`.
+MCP servers sign in on your Mac: a launch runs `pi mcp login <name>` when a token is missing, and the proxy opens a browser sign-in when one expires. Ctrl-C at the paste prompt skips it and the launch goes on without that token; a skipped or failed sign-in is not retried at launch for 24 h. A server only in a project's `.pi/mcp.json` gets no token; add it with `pi mcp add`.
 
 ## Corporate proxy and TLS inspection
 
@@ -327,7 +327,9 @@ There is no container engine inside, so `docker compose` and Testcontainers do n
 { "status": "required", "message": "Run `pinata update`.", "changelog": { "id": "2026-11-20", "title": "Acme Changelog", "markdown": "- pinata 1.2.1" } }
 ```
 
-`status` is `current`, `available` or `required`. The [update-notice](../pi-extensions/extensions/update-notice/README.md) extension shows the answer, the changelog once per `id`. The check also runs on `pi --no-sandbox`, and one that has not answered when pi starts falls back to the last saved answer for the same pinata and pi versions. With `update.check` set, pi in the sandbox hides its own changelog block after a pi update; host pi still shows it once.
+`status` is `current`, `available` or `required`. Pinata hands it over in `PINATA_SESSION_NOTICE`; [update-notice](../pi-extensions/extensions/update-notice/README.md) shows it once `env.set` maps it, the changelog once per `id`. In the sandbox the changelog needs write-back on, and shows every launch unless `add` lists its seen key.
+
+The check also runs on `pi --no-sandbox`; one not answered when pi starts falls back to the last answer for the same pinata and pi versions. With `update.check` set, pi in the sandbox hides its own changelog block after a pi update; host pi still shows it once.
 
 `update.command` replaces `pinata update` and runs `pinata install` itself, which imports no MCP servers because pinata sets `PINATA_NO_MCP_IMPORT=1` for it. Give both programs an absolute path outside every folder a sandbox can write, so no sandbox can change them.
 
