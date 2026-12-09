@@ -2,7 +2,7 @@
 
 <!-- @deprecated Remove after 2027-02-06: this file, its link in README.md and its entry in test/deprecations.test.ts. -->
 
-The steps to move a Mac that runs pinata 1.6.0 to the next release. Nothing here happens by itself.
+Steps for a Mac on pinata 1.6.0. Nothing here happens by itself.
 
 ## 1. Before you update
 
@@ -17,6 +17,8 @@ pinata update
 
 If it stops with `config: <key> was removed`, pinata is already updated: do step 3, then run `pinata install`. This happens when the VM is missing or `workspaceRoot` is not set.
 
+Pinata no longer installs or updates the extensions: run `pi install npm:@zharskiy/pinata@<version>` or `pi update` yourself.
+
 ## 3. Fix the config
 
 Run `pinata config`. A removed key stops it, and every launch, with a message naming the key and its replacement. It names one key at a time: fix it and run again until the config shows.
@@ -30,16 +32,7 @@ Run `pinata config`. A removed key stops it, and every launch, with a message na
 | `"pointer": "/a/b"` in a rule's `secret` | `"key": "/a/b"`; `format` defaults to `json` |
 | `"urlPassword": true` in a rule's `secret` | `"url": "password"` |
 | `"urlUsername": true` in a rule's `secret` | `"url": "username"` |
-
-Before and after:
-
-```json
-{ "id": "corp", "host": "api.example.internal", "placeholder": "pinata-…", "secret": { "file": "~/.config/corp/token.json", "pointer": "/token" } }
-{ "id": "corp", "host": "api.example.internal", "placeholder": "pinata-…", "secret": { "file": "~/.config/corp/token.json", "key": "/token" } }
-
-{ "secret": { "env": "CORP_URL", "urlPassword": true } }
-{ "secret": { "env": "CORP_URL", "url": "password" } }
-```
+| a `pi-<name>.json` file in `writeBack.exclude` (`is not a file of the built-in write-back list`) | that file in `writeBack.add` with only the keys to copy back |
 
 Then add the recipe for each host from step 1.1. `GITLAB_TOKEN` and `GITLAB_HOST` from your shell no longer reach the sandbox; the glab recipe sets the token. `credentials.derive.hosts` now limits only pi's own credentials, so a registry or GitLab host listed there gets nothing from it.
 
@@ -61,7 +54,7 @@ description: "Use when: reviewing a diff"
 - `/agents setup <agent> model=…` saves nothing now. Run `/agents setup` alone for its form, or edit `agents` in `~/.pi/agent/pi-subagents.json`.
 - Start pi in a project that installs from a private registry. A 401 means its recipe is missing or the secret is not found on your Mac; when pi exits, pinata names the rule among the blocked hosts.
 - A `pinata install` you run by hand asks which apps to import MCP servers from: those it found among Claude Code, Cursor and Codex, or Nothing. `--yes`, `CI` set or no terminal imports from every app found; `--no-mcp-import` imports nothing.
-- Pinata no longer prunes sessions on your Mac. To keep a daily prune, add `["$PINATA_PI", "--no-session", "-p", "/prune sweep"]` to `daily` in your config; the kit's fragment does.
+- Pinata knows no extension now. Without the kit, merge `env`, `agentFiles`, `writeBack.add` and `daily` of [config.fragment.json](examples/company/config.fragment.json) into your config, or the sandbox loses the extensions' settings and their write-back, subagents' user agents and read-only user scope, and update notices, and your Mac its daily prune.
 
 ## Changed, nothing to do
 
