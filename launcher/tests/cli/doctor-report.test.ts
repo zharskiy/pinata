@@ -240,8 +240,8 @@ describe("the doctor report", () => {
     expect(renderReport(checks, [], PLAIN).at(-1)).toBe(
       "2 checks failed (isolation, tls in sandbox) and 2 warned (vm size, file cache).",
     );
-    expect(renderReport([named("vm", passed("")), named("open files", warned("y"))], [], PLAIN).at(-1)).toBe(
-      "No check failed, 1 warned (open files).",
+    expect(renderReport([named("vm", passed("")), named("pi command", warned("y"))], [], PLAIN).at(-1)).toBe(
+      "No check failed, 1 warned (pi command).",
     );
   });
 

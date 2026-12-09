@@ -61,7 +61,6 @@ import { hostPathNotices, projectSkillLinkNotices, proxyDetail } from "./launch-
 import { beginLaunch, finishLaunch } from "./launches.ts";
 import { signInMcpServers } from "./mcp-sign-in.ts";
 import { writeOnce } from "./notices.ts";
-import { maxFilesNotice } from "./open-files.ts";
 import { runSetup, withAgentLock, withPrepareLock } from "./prepare.ts";
 import { type ProgressOutput, progressOutputOf } from "./progress-line.ts";
 import { openSandboxProxy, reportDenials, type SandboxProxy, sandboxDenials } from "./sandbox-proxy.ts";
@@ -911,8 +910,6 @@ export const launch = async (args: string[], deps: CliDeps) => {
   let shown: string | undefined;
 
   try {
-    await writeOnce(deps, context.stateDir, await maxFilesNotice(deps));
-
     return await withSandbox(
       deps,
       context,

@@ -1,21 +1,12 @@
 import { writeFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import { BOOT_JOB, bootJobPlist, MAX_FILES_TARGET } from "../../../cli/core/open-files.ts";
-import { run } from "../../../cli/index.ts";
-import { LauncherError, stateLayout } from "../../../shared/index.ts";
+import { stateLayout } from "../../../shared/index.ts";
 import type { VmInspect } from "../../../vm/index.ts";
-import { argvOf } from "../../support/fake-runner.ts";
-import { fakeHarness } from "../harness.ts";
 import { createPinata } from "./support.ts";
 
 const RUNNING: VmInspect = { state: "running", size: { cpus: 4, memoryGiB: 8, diskGiB: 60 }, shares: [] };
 
-const RAISE = [
-  "/usr/bin/sudo -v",
-  "/usr/bin/sudo /usr/sbin/sysctl kern.maxfiles=1048576",
-  `/usr/bin/sudo /usr/bin/tee ${BOOT_JOB}`,
-  `/usr/bin/sudo /bin/chmod 644 ${BOOT_JOB}`,
-];
+const BOOT_JOB = "/Library/LaunchDaemons/local.pinata.maxfiles.plist";
 
 const REMOVE = [
   "/usr/bin/sudo -v",
@@ -25,14 +16,11 @@ const REMOVE = [
 
 type Pinata = Awaited<ReturnType<typeof createPinata>>;
 
-const onTerminal = (pinata: Pinata) => {
-  Object.assign(pinata.harness.deps.terminal.stdin, { isTTY: true });
-
-  return pinata;
-};
-
-const installed = async (tty: boolean) => {
-  const pinata = await createPinata({ vm: { inspect: async () => RUNNING } });
+const installed = async (tty: boolean, withBootJob = true) => {
+  const pinata = await createPinata({
+    bootJob: withBootJob ? "<plist/>" : undefined,
+    vm: { inspect: async () => RUNNING },
+  });
 
   await writeFile(stateLayout(pinata.harness.stateDir).salt, "salt");
 
@@ -43,130 +31,33 @@ const installed = async (tty: boolean) => {
 
 const sudoLines = (pinata: Pinata) => pinata.lines().filter((line) => line.startsWith("/usr/bin/sudo"));
 
-describe("the boot job plist", () => {
-  it("runs only /usr/sbin/sysctl with the value, at load", () => {
-    const plist = bootJobPlist(2_000_000);
+const sysctlCalls = (pinata: Pinata) =>
+  pinata.harness.calls.filter((call) => call.file === "/usr/sbin/sysctl");
 
-    expect(plist).toContain("<string>local.pinata.maxfiles</string>");
-    expect(plist).toContain("<string>/usr/sbin/sysctl</string>\n\t\t<string>kern.maxfiles=2000000</string>");
-    expect(plist).toContain("<key>RunAtLoad</key>\n\t<true/>");
-    expect(plist.match(/<string>\//g)).toHaveLength(1);
-    expect(plist).not.toContain("maxfilesperproc");
-  });
+describe("pinata install and kern.maxfiles", () => {
+  it("neither reads nor raises it and asks for no sudo", async () => {
+    const pinata = await createPinata({ vm: { inspect: async () => RUNNING } });
 
-  it("refuses a value below the target or not a whole number", () => {
-    expect(() => bootJobPlist(MAX_FILES_TARGET - 1)).toThrow("is not a whole number of at least");
-    expect(() => bootJobPlist(Number.NaN)).toThrow("is not a whole number of at least");
-  });
-});
-
-describe("pinata install and the open-file limit", () => {
-  it("shows the fixed commands and runs them with sudo on a terminal", async () => {
-    const pinata = onTerminal(
-      await createPinata({ maxFiles: 122880, bootJob: false, vm: { inspect: async () => RUNNING } }),
-    );
-
-    expect(await pinata.run("install")).toBe(0);
-    expect(sudoLines(pinata)).toEqual(RAISE);
-    expect(pinata.harness.calls.find((call) => argvOf(call).includes("/usr/bin/tee"))?.options.input).toBe(
-      bootJobPlist(MAX_FILES_TARGET),
-    );
-    expect(pinata.harness.stdout()).toContain(
-      [
-        "Raising kern.maxfiles, the Mac's open-file table, to 1048576 runs with sudo:",
-        ...RAISE.slice(1).map((line) => `  ${line}`),
-        "The boot job runs /usr/sbin/sysctl kern.maxfiles=1048576 at each startup.",
-      ].join("\n"),
-    );
-    expect(pinata.harness.stdout()).toContain(
-      `ok Raised kern.maxfiles from 122880 to 1048576 and installed the boot job that sets it at each startup (${BOOT_JOB})`,
-    );
-    expect(pinata.mac).toEqual({ maxFiles: MAX_FILES_TARGET, bootJob: bootJobPlist(MAX_FILES_TARGET) });
-    expect(pinata.lines().join("\n")).not.toContain("maxfilesperproc");
-  });
-
-  it("keeps a larger value and writes it into the boot job without a sysctl write", async () => {
-    const pinata = onTerminal(await createPinata({ maxFiles: 2_000_000, bootJob: false }));
-
-    expect(await pinata.run("install")).toBe(0);
-    expect(sudoLines(pinata)).toEqual(["/usr/bin/sudo -v", ...RAISE.slice(2)]);
-    expect(pinata.mac).toEqual({ maxFiles: 2_000_000, bootJob: bootJobPlist(2_000_000) });
-  });
-
-  it("asks for nothing when the value and the boot job are already right", async () => {
-    const pinata = onTerminal(await createPinata());
+    Object.assign(pinata.harness.deps.terminal.stdin, { isTTY: true });
 
     expect(await pinata.run("install")).toBe(0);
     expect(sudoLines(pinata)).toEqual([]);
+    expect(sysctlCalls(pinata)).toEqual([]);
     expect(pinata.harness.stdout()).not.toContain("kern.maxfiles");
   });
 
-  it.each([
-    ["off a terminal", [], {}, false],
-    ["with --yes", ["--yes"], {}, true],
-    ["under CI", [], { CI: "true" }, true],
-  ])("skips the step with one line %s, and the install still succeeds", async (_, flags, env, tty) => {
-    const pinata = await createPinata({ maxFiles: 122880, bootJob: false, env });
+  it("leaves an older install's boot job in place", async () => {
+    const pinata = await createPinata({ bootJob: "<plist/>", vm: { inspect: async () => RUNNING } });
 
-    Object.assign(pinata.harness.deps.terminal.stdin, { isTTY: tty });
+    Object.assign(pinata.harness.deps.terminal.stdin, { isTTY: true });
 
-    expect(await pinata.run("install", ...flags)).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
     expect(sudoLines(pinata)).toEqual([]);
-    expect(pinata.harness.stdout()).toContain(
-      "! Skipped raising kern.maxfiles (122880) to 1048576 with a boot job that keeps it, which needs sudo; run pinata install on a terminal\n",
-    );
-    expect(pinata.mac.maxFiles).toBe(122880);
-  });
-
-  it("warns and finishes the install when sudo is refused", async () => {
-    const pinata = onTerminal(
-      await createPinata({
-        maxFiles: 122880,
-        bootJob: false,
-        answer: (call) => (argvOf(call).join(" ") === "/usr/bin/sudo -v" ? { code: 1 } : undefined),
-      }),
-    );
-
-    expect(await pinata.run("install")).toBe(0);
-    expect(sudoLines(pinata)).toEqual(["/usr/bin/sudo -v"]);
-    expect(pinata.harness.stdout()).toContain(
-      "! Could not raise kern.maxfiles: sudo exited with code 1; run pinata install again\n",
-    );
-  });
-
-  it("warns and finishes the install when sudo is missing", async () => {
-    const pinata = onTerminal(
-      await createPinata({
-        maxFiles: 122880,
-        bootJob: false,
-        answer: (call) => {
-          if (call.file === "/usr/bin/sudo") {
-            throw new LauncherError("/usr/bin/sudo: command not found");
-          }
-
-          return undefined;
-        },
-      }),
-    );
-
-    expect(await pinata.run("install")).toBe(0);
-    expect(pinata.harness.stdout()).toContain(
-      "! Could not raise kern.maxfiles: /usr/bin/sudo: command not found; run pinata install again\n",
-    );
-    expect(pinata.harness.stdout()).toContain("Pinata is installed.");
-  });
-
-  it("does nothing on a host other than macOS", async () => {
-    const pinata = onTerminal(await createPinata({ maxFiles: 122880, bootJob: false }));
-
-    Object.assign(pinata.harness.deps, { platform: "linux" });
-
-    expect(await pinata.run("install")).toBe(0);
-    expect(pinata.lines().filter((line) => line.includes("kern.maxfiles"))).toEqual([]);
+    expect(pinata.mac.bootJob).toBe("<plist/>");
   });
 });
 
-describe("pinata uninstall and the boot job", () => {
+describe("pinata uninstall and an older install's boot job", () => {
   it("removes the boot job with sudo and says the value stays until a restart", async () => {
     const pinata = await installed(true);
 
@@ -178,12 +69,20 @@ describe("pinata uninstall and the boot job", () => {
     );
   });
 
+  it("asks for nothing when there is no boot job", async () => {
+    const pinata = await installed(true, false);
+
+    expect(await pinata.run("uninstall")).toBe(0);
+    expect(sudoLines(pinata)).toEqual([]);
+    expect(pinata.harness.stdout()).not.toContain("boot job");
+  });
+
   it("keeps the boot job with --sandbox", async () => {
     const pinata = await installed(true);
 
     expect(await pinata.run("uninstall", "--sandbox")).toBe(0);
     expect(sudoLines(pinata)).toEqual([]);
-    expect(pinata.mac.bootJob).toBe(bootJobPlist(MAX_FILES_TARGET));
+    expect(pinata.mac.bootJob).toBe("<plist/>");
   });
 
   it("leaves the boot job off a terminal and prints the commands to run", async () => {
@@ -193,35 +92,14 @@ describe("pinata uninstall and the boot job", () => {
     expect(sudoLines(pinata)).toEqual([]);
     expect(pinata.harness.stdout()).toContain(`run ${REMOVE[1]} and ${REMOVE[2]}\n`);
   });
-});
 
-describe("a launch and the open-file limit", () => {
-  it.each([
-    [122880, true],
-    [MAX_FILES_TARGET, false],
-  ])("reads kern.maxfiles %s and says to run pinata install only when it is low", async (value, low) => {
-    const { harness } = await fakeHarness({
-      fake: {},
-      respond: (call) => (call.file === "/usr/sbin/sysctl" ? { stdout: `${value}\n` } : undefined),
-    });
+  it("does nothing on a host other than macOS", async () => {
+    const pinata = await installed(true);
 
-    await run(["--model", "x"], harness.deps);
+    Object.assign(pinata.harness.deps, { platform: "linux" });
 
-    expect(harness.stderr().includes(`pinata: kern.maxfiles is ${value}, below 1048576`)).toBe(low);
-    expect(harness.stderr()).not.toContain("run pinata install to raise it\n".repeat(2));
-    expect(harness.calls.some((call) => call.file === "/usr/bin/sudo")).toBe(false);
-  });
-
-  it("says it once, not at every launch", async () => {
-    const { harness } = await fakeHarness({
-      fake: {},
-      respond: (call) => (call.file === "/usr/sbin/sysctl" ? { stdout: "122880\n" } : undefined),
-    });
-
-    await run(["--model", "x"], harness.deps);
-
-    await run(["--model", "x"], harness.deps);
-
-    expect(harness.stderr().split("pinata: kern.maxfiles is 122880, below 1048576")).toHaveLength(2);
+    expect(await pinata.run("uninstall")).toBe(0);
+    expect(sudoLines(pinata)).toEqual([]);
+    expect(pinata.mac.bootJob).toBe("<plist/>");
   });
 });
