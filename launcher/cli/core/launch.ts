@@ -726,6 +726,7 @@ const sandboxSession = async (
     proxy?: SandboxProxy;
     sync?: VolumeSync;
     watch?: VmWatch;
+    releasing?: Promise<unknown>;
   } = {};
 
   try {
@@ -783,6 +784,9 @@ const sandboxSession = async (
     };
     ended.watch =
       !probe && context.effective.config.vm.releaseFileCache ? backend.vm.watchFileCache?.() : undefined;
+    ended.releasing = probe
+      ? undefined
+      : backend.vm.ensureFileCacheRelease?.(context.effective.config.vm.releaseFileCache).catch(() => false);
 
     return await use({ ...prepared, backend, host, proxy, launch, forwarded });
   } finally {
@@ -791,7 +795,7 @@ const sandboxSession = async (
     try {
       await ended.watch?.stop();
 
-      await Promise.race([ended.unwinding, untilAborted(signals.second)]);
+      await Promise.race([Promise.all([ended.unwinding, ended.releasing]), untilAborted(signals.second)]);
 
       if (ended.proxy !== undefined) {
         denials(await sandboxDenials(deps, context, launch.startedAt));

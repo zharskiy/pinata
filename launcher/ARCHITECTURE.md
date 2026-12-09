@@ -14,7 +14,7 @@ Users read [README.md](README.md); keys are in [CONFIGURATION.md](CONFIGURATION.
 6. The proxy and the image are ensured in parallel with the render dir; the install's network, relay and services follow under the ground lock.
 7. The container is created under the agent lock, volumes are handed to `pi`, seeded, and `setup` runs.
 8. The agent files sync: write-back to the host first, then host settings into the volume, then missing extensions install.
-9. `container/run-pi.ts` runs pi through exec with the clipboard bridges and the file cache watch.
+9. `container/run-pi.ts` runs pi through exec with the clipboard bridges.
 10. The end prints blocked hosts, writes back, removes the container and runs the sweep.
 
 ## Blocks
@@ -100,7 +100,7 @@ sandbox-contract
 - A pod is never restarted while a service may use it, since removing it ends every service's network namespace.
 - With `update.check` set, each sync writes the host pi version as `lastChangelogVersion` into the volume's `settings.json`, so pi in the sandbox does not show its changelog at every launch.
 - The update check runs in its own process group, which is not signalled once the check has closed, since the group id may be reused. Its timer and kill end with the launcher, so a launcher killed by a signal leaves the check running until it exits.
-- The file cache watch finds the VM process again when it is gone and every 5 minutes, so another holder of the disk file (a backup tool) or a reused pid cannot switch it off for a session. A count that times out while the pid exists counts as past the limit.
+- The file cache watch finds the VM process again when it is gone and every 5 minutes, so another holder of the disk file (a backup tool) or a reused pid cannot switch it off. A count that times out while the pid exists counts as past the limit.
 - `~/.local/bin/pi` is a `sh` script, not a link: when a Node version manager removed the Node that held the launcher, the shell skipped a dangling link and ran another `pi` on `PATH`.
 - The git block keeps a host `git status` from rewriting `.git/index` while git in the sandbox works on it (`core.checkStat=minimal`, `core.trustctime=false`). It goes at the start of the global config so the user's later values win.
 - Shell rc files are read and written as latin1 so their bytes stay as they are.
@@ -170,7 +170,7 @@ The Dockerfile is ordered for the engine's layer cache, from what changes least 
 
 - Colima 0.9.0 or later, the first with `colima delete --data`. Colima cannot shrink a disk, so `vm.diskGiB` only grows.
 - Lima before 2.1 names the VM disk `diffdisk`, 2.1 and later `disk`. `lsof` exits non-zero for a missing name, so each path gets its own `lsof`.
-- virtiofs holds one host file descriptor per cached inode, hence raising `kern.maxfiles` at install and the `drop_caches` watch.
+- virtiofs holds a host file descriptor per cached inode, hence raising `kern.maxfiles` at install and a 1 s `drop_caches` loop in the VM; a 10 s host watch is late.
 
 ### pi
 

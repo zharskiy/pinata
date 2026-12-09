@@ -254,7 +254,9 @@ export const createFileCacheGuard = (deps: FileCacheDeps) => {
     return limits === undefined ? { state: "no-limit", count } : { state: "counted", count, ...limits };
   };
 
-  return { tick, settled, read };
+  const limit = async () => (await readLimits())?.limit;
+
+  return { tick, settled, read, limit };
 };
 
 export const watchFileCache = (guard: FileCacheGuard, ticker: Ticker = realTicker): VmWatch => {

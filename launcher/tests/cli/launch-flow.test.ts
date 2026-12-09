@@ -653,7 +653,7 @@ describe("the doctor and the VM", () => {
     expect(asked.shared).toBe(0);
   });
 
-  it("does not watch the VM's file cache, even with vm.releaseFileCache on", async () => {
+  it("neither watches the VM's file cache nor ensures its release service, even with vm.releaseFileCache on", async () => {
     const watched: string[] = [];
     const { harness } = await fakeHarness({
       fake: {
@@ -665,6 +665,11 @@ describe("the doctor and the VM", () => {
             watched.push("watch");
 
             return { stop: async () => undefined };
+          },
+          ensureFileCacheRelease: async () => {
+            watched.push("ensure");
+
+            return true;
           },
         },
       },

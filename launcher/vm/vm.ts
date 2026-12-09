@@ -17,6 +17,7 @@ import {
 } from "../shared/index.ts";
 import { vmSharesOf, vmSizeOfYaml } from "./colima-yaml.ts";
 import { createFileCacheGuard, type Ticker, watchFileCache } from "./file-cache.ts";
+import { createFileCacheService } from "./file-cache-service.ts";
 import {
   busyText,
   type Colima,
@@ -232,6 +233,7 @@ export const createVm = (options: ColimaVmOptions): Vm => {
     alive: (pid) => isProcessAlive(Number(pid)),
     now: options.now ?? Date.now,
   });
+  const fileCacheService = createFileCacheService({ shell: vmShell, limit: fileCache.limit });
 
   const profileYaml = join(home, ".colima", profile, "colima.yaml");
 
@@ -498,6 +500,7 @@ export const createVm = (options: ColimaVmOptions): Vm => {
   return {
     watchFileCache: () => watchFileCache(fileCache, options.ticker),
     readFileCache: fileCache.read,
+    ensureFileCacheRelease: fileCacheService.ensure,
     inspect,
     apply: (desired, options) => withLock(() => applyLocked(desired, options)),
     ensureRunning,

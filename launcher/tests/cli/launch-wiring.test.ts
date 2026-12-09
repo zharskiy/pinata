@@ -415,6 +415,42 @@ describe("the VM's file cache watch", () => {
   it("does not start when vm.releaseFileCache is off", async () => {
     expect(await watchedLaunch({ vm: { releaseFileCache: false } })).toEqual(["pi"]);
   });
+
+  const ensuredLaunch = async (
+    config: Record<string, unknown>,
+    ensure: (release: boolean) => Promise<boolean>,
+  ) => {
+    const asked: boolean[] = [];
+    const { harness } = await fakeHarness({
+      fake: {
+        vm: {
+          ensureFileCacheRelease: (release) => {
+            asked.push(release);
+
+            return ensure(release);
+          },
+        },
+      },
+    });
+
+    await harness.writeJson(harness.userConfigFile, config);
+
+    return { code: await run([], harness.deps), asked };
+  };
+
+  it("ensures the release service in the VM, or switches it off, at each launch", async () => {
+    const on = await ensuredLaunch({}, async () => true);
+    const off = await ensuredLaunch({ vm: { releaseFileCache: false } }, async () => true);
+
+    expect(on).toEqual({ code: 0, asked: [true] });
+    expect(off).toEqual({ code: 0, asked: [false] });
+  });
+
+  it("does not fail the launch when the release service cannot be ensured", async () => {
+    const failed = await ensuredLaunch({}, () => Promise.reject(new Error("colima ssh failed")));
+
+    expect(failed).toEqual({ code: 0, asked: [true] });
+  });
 });
 
 describe("the update check at launch", () => {
