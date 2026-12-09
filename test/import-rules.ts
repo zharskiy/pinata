@@ -167,6 +167,18 @@ const IMPORT_RULES: IRegularForbiddenRuleType[] = [
     { path: "^launcher/sandbox-contract/" },
   ),
   rule(
+    "sandbox-contract-own-files",
+    "launcher/sandbox-contract/ imports only node:*, its own files and shared/helpers/index.ts.",
+    { path: "^launcher/sandbox-contract/" },
+    { dependencyTypes: ["local"], pathNot: "^(?:launcher/sandbox-contract/|shared/helpers/index\\.ts$)" },
+  ),
+  rule(
+    "pi-extensions-launcher",
+    "Nothing under pi-extensions/ imports launcher/.",
+    { path: "^pi-extensions/" },
+    { path: "^launcher/" },
+  ),
+  rule(
     "sandbox-contract-index",
     "launcher/sandbox-contract/ is reached from outside only through its index.ts.",
     { pathNot: "^launcher/sandbox-contract/" },

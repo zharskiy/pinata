@@ -1084,7 +1084,8 @@
       "includes": [
         "pi-extensions/test/framework/*.ts",
         "pi-extensions/test/framework/live/**",
-        "pi-extensions/test/framework/eval-runs/**"
+        "pi-extensions/test/framework/eval-runs/**",
+        "test/setup/*.ts"
       ],
       "linter": {
         "rules": {
@@ -1118,8 +1119,8 @@
                     "message": "Nothing imports test/evals/."
                   },
                   {
-                    "group": ["./pi/**", "../pi/**"],
-                    "message": "Pi-free test/framework modules never import test/framework/pi/** (R12)."
+                    "group": ["./pi/**", "../pi/**", "**/test/framework/pi/**"],
+                    "message": "Pi-free test/framework and test/setup modules never import test/framework/pi/** (R12)."
                   },
                   {
                     "group": ["**/helpers/**", "!**/helpers/index.ts"],

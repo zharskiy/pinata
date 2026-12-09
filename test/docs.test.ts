@@ -56,7 +56,7 @@ const HEADING = /^#{1,6}\s+(.+?)\s*#*\s*$/;
 const HTML_ANCHOR = /<a\s+(?:name|id)="([^"]+)"/g;
 const EXTERNAL = /^[a-z][a-z0-9+.-]*:/i;
 const REPO_PATH =
-  /^(?:pi-extensions|extensions|platform|shared\/common|shared\/helpers|launcher|test|skills|\.agents|\.github)\/[^\s<*{…]*\.[A-Za-z0-9]+$/;
+  /^(?:pi-extensions|extensions|platform|shared\/common|shared\/helpers|common|helpers|launcher|test|skills|\.agents|\.github)\/[^\s<*{…]*\.[A-Za-z0-9]+$/;
 const BUILT_PATH = /^(?:launcher\/dist|pi-extensions\/test\/evals\/\.results)(?:\/|$)/;
 const CUT_NOT_RAISE =
   "Cut restatement of code (narration, file lists, constants, history) instead of raising the cap; see AGENTS.md for what a doc holds.";
