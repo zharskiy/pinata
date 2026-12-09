@@ -41,5 +41,5 @@ Commits:
 
 - Subjects are Conventional Commits; release-please turns them into the version and `CHANGELOG.md`. Mark a commit breaking (`!` or `BREAKING CHANGE:`) only when it breaks users.
 - Follow that convention, and beyond it do not spend thought on how to commit: the history need not read well, because the `release` skill rewrites the changelog wording.
-- Never edit `CHANGELOG.md`, the `package.json` version or `.release-please-manifest.json` by hand, and never merge the release PR: only the `release` skill does both, and only the user starts it by typing `/release`. Asked to release in any other words, tell them to type it.
+- Never edit `CHANGELOG.md`, the `package.json` version or `.release-please-manifest.json` by hand, and never merge the release PR: only the `release` skill does both, and only the user starts it, by typing `/release` in Claude Code or `/skill:release` in pi. Asked in other words to release or to rewrite release notes, tell them to type it.
 - A fix to an earlier commit is a new commit on top. Never amend, squash, reorder, rebase or force-push pushed commits to fold in a fix or tidy history.
