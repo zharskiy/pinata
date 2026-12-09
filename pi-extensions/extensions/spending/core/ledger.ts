@@ -37,26 +37,12 @@ export const createLedger = (write: (report: UsageReport, increase: UsageTotals)
         increase: subtractUsage(report.usage, before ?? emptyUsage()),
       }));
 
-  const persistOne = ({ key, report, increase }: ReturnType<typeof unpersisted>[number]) => {
-    if (write(report, increase)) {
-      persisted.set(key, report.usage);
-    }
-  };
-
   const persist = () => {
-    const failures = unpersisted().flatMap((item) => {
-      try {
-        persistOne(item);
-
-        return [];
-      } catch (error) {
-        return [error];
+    unpersisted().forEach(({ key, report, increase }) => {
+      if (write(report, increase)) {
+        persisted.set(key, report.usage);
       }
     });
-
-    if (failures.length > 0) {
-      throw failures[0];
-    }
   };
 
   const pending = () =>

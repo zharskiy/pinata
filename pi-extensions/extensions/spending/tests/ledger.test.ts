@@ -93,26 +93,6 @@ describe("ledger", () => {
     expect(pendingCosts(ledger)).toEqual([]);
   });
 
-  it("tries every item when one write throws, keeps the failed one pending and rethrows its error", () => {
-    const writes: string[] = [];
-    const ledger = createLedger((written) => {
-      if (written.id === "a1") {
-        throw new Error("disk full");
-      }
-
-      writes.push(written.id);
-
-      return true;
-    });
-
-    ledger.record(report("agents", "a1", usageTotals(0.1)));
-    ledger.record(report("agents", "a2", usageTotals(0.2)));
-
-    expect(() => ledger.persist()).toThrow("disk full");
-    expect(writes).toEqual(["a2"]);
-    expect(pendingCosts(ledger)).toEqual([["agents", 0.1]]);
-  });
-
   it("keeps an item pending without throwing when its write reports it did not happen", () => {
     const writes: string[] = [];
     let reachable = false;
