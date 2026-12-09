@@ -4,7 +4,6 @@ import { type AddressInfo, createServer as createNetServer, type Socket } from "
 import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
-import { testedPiVersion } from "../../cli/core/versions.ts";
 import { runPinata } from "../../cli/index.ts";
 import { configVolumeName } from "../../container/index.ts";
 import { type ExecIo, type ExecSpec, installIdOf, LABELS } from "../../engine/index.ts";
@@ -20,6 +19,7 @@ import {
   doctorCheck,
   doctorReport,
   fakeHarness,
+  HOST_PI_VERSION,
   noHostPiLine,
   unreachable,
   writeManagedPi,
@@ -162,7 +162,7 @@ const guestBackend = async (probes: Probes, vm?: Partial<Vm>) => {
 
 const hostSection = async (prepared: boolean) => [
   "Host",
-  `  ok pi                ${await testedPiVersion()} at ~/.pi/agent/bin/pi; the sandbox runs the same version`,
+  `  ok pi                ${HOST_PI_VERSION} at ~/.pi/agent/bin/pi; the sandbox runs the same version`,
   expect.stringMatching(
     /^ {2}ok pi command {8}~\/\.local\/bin\/pi starts \/.+\/launcher\/bin\/pi(-dev)?\.js$/,
   ),
@@ -308,7 +308,7 @@ describe("pinata doctor", () => {
 
     expect(stdout.split("\n")).toEqual([
       "Host",
-      `  ok pi                ${await testedPiVersion()} at ~/.pi/agent/bin/pi; the sandbox runs the same version`,
+      `  ok pi                ${HOST_PI_VERSION} at ~/.pi/agent/bin/pi; the sandbox runs the same version`,
       expect.stringMatching(
         /^ {2}ok sessions {10}saved on the host in ~\/\.pi\/agent\/sessions\/--.+-repo--, writable from the sandbox$/,
       ),
@@ -1456,37 +1456,23 @@ describe("pinata doctor on the host pi", () => {
 
   it("names pi's managed install, with the home shown as ~, and says the sandbox runs the same version", async () => {
     const { found } = await hostPiCheck(async (harness) => {
-      await writeManagedPi(harness.hostAgentDir, await testedPiVersion());
+      await writeManagedPi(harness.hostAgentDir, HOST_PI_VERSION);
     });
 
     expect(found).toMatchObject({
       status: "ok",
-      detail: `${await testedPiVersion()} at ~/.pi/agent/bin/pi; the sandbox runs the same version`,
-    });
-  });
-
-  it("warns when the managed pi is older than the pi the launcher is tested with", async () => {
-    const { found } = await hostPiCheck(async (harness) => {
-      await writeManagedPi(harness.hostAgentDir, "1.0.0");
-    });
-
-    expect(found).toMatchObject({
-      status: "warn",
-      detail: `pi 1.0.0 (~/.pi/agent/bin/pi) is older than ${await testedPiVersion()}, the pi this pinata version is tested with`,
-      hint: "run pi update",
+      detail: `${HOST_PI_VERSION} at ~/.pi/agent/bin/pi; the sandbox runs the same version`,
     });
   });
 
   it("names an npm global install when there is no managed install", async () => {
     const { found } = await hostPiCheck(async (harness) => {
-      harness.deps.env.PATH = (
-        await writeNpmPi(join(harness.deps.home, "npm-global"), await testedPiVersion())
-      ).bin;
+      harness.deps.env.PATH = (await writeNpmPi(join(harness.deps.home, "npm-global"), HOST_PI_VERSION)).bin;
     }, false);
 
     expect(found).toMatchObject({
       status: "ok",
-      detail: `${await testedPiVersion()} at ~/npm-global/lib/node_modules/@earendil-works/pi-coding-agent; the sandbox runs the same version`,
+      detail: `${HOST_PI_VERSION} at ~/npm-global/lib/node_modules/@earendil-works/pi-coding-agent; the sandbox runs the same version`,
     });
   });
 

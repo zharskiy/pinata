@@ -3,12 +3,11 @@ import { LauncherError, launcherRoot, readJsonFile } from "../../shared/index.ts
 
 interface PackageManifest {
   version?: string;
-  devDependencies?: Record<string, string>;
 }
 
 export const PI_PACKAGE = "@earendil-works/pi-coding-agent";
 
-const readManifest = async () => {
+export const launcherVersion = async () => {
   const file = join(launcherRoot(), "..", "package.json");
   const manifest = await readJsonFile<PackageManifest>(file);
 
@@ -16,21 +15,7 @@ const readManifest = async () => {
     throw new LauncherError(`${file}: no package version`, "reinstall pinata");
   }
 
-  return { file, manifest, version: manifest.version };
-};
-
-export const launcherVersion = async () => (await readManifest()).version;
-
-export const testedPiVersion = async () => {
-  const { file, manifest } = await readManifest();
-  const range = manifest.devDependencies?.[PI_PACKAGE];
-  const version = range?.replace(/^[^0-9]*/, "");
-
-  if (version === undefined || version === "") {
-    throw new LauncherError(`${file}: no ${PI_PACKAGE} version to build the image with`);
-  }
-
-  return version;
+  return manifest.version;
 };
 
 const RELEASE_PARTS = 3;

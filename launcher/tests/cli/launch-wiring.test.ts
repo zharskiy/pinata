@@ -1,14 +1,21 @@
 import { lstat, mkdir, readFile, realpath, rm, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { launcherVersion, testedPiVersion } from "../../cli/core/versions.ts";
+import { launcherVersion } from "../../cli/core/versions.ts";
 import { run } from "../../cli/index.ts";
 import { LABELS, type RelayRequest } from "../../engine/index.ts";
 import type { DenialRecord } from "../../proxy/index.ts";
 import { repoHash, sha256Hex, stateLayout, writeRepoRecord } from "../../shared/index.ts";
 import { expectNoLeak } from "../support/expect-no-leak.ts";
 import { exists, tempDir, writeExecutable, writeText } from "../support/temp-dir.ts";
-import { createFakeBackend, createHarness, fakeHarness, isPiSession, renderDirOf } from "./harness.ts";
+import {
+  createFakeBackend,
+  createHarness,
+  fakeHarness,
+  HOST_PI_VERSION,
+  isPiSession,
+  renderDirOf,
+} from "./harness.ts";
 
 const REAL_KEY = "real-secret-value-1234567890";
 
@@ -549,7 +556,7 @@ describe("the update check at launch", () => {
       [kept, dropped].map(async ({ harness }) =>
         harness.writeJson(stateLayout(harness.stateDir).update, {
           pinata: await launcherVersion(),
-          pi: await testedPiVersion(),
+          pi: HOST_PI_VERSION,
           result,
         }),
       ),

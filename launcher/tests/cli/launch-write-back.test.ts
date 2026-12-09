@@ -1,9 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { testedPiVersion } from "../../cli/core/versions.ts";
 import { run, runPinata } from "../../cli/index.ts";
-import { fakeHarness, isPiSession } from "./harness.ts";
+import { fakeHarness, HOST_PI_VERSION, isPiSession } from "./harness.ts";
 
 type Edit = (write: (name: string, value: unknown) => Promise<void>) => Promise<void>;
 
@@ -224,7 +223,7 @@ describe("pi's changelog in the sandbox", () => {
   it("counts the running pi's changelog as seen when update.check is configured, and leaves the host's", async () => {
     const { env, seen, stderr } = await launchSeeing({ update: { check: [process.execPath, "-e", ""] } });
 
-    expect(seen.version).toBe(await testedPiVersion());
+    expect(seen.version).toBe(HOST_PI_VERSION);
     expect(stderr).not.toContain("lastChangelogVersion");
     expect(await env.host("settings.json")).toEqual({ lastChangelogVersion: "0.1.0" });
   });
