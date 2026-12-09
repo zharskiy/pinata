@@ -18,7 +18,7 @@ A session is old when its file was last written more than `days` days ago. With 
 
 It keeps:
 
-- Sessions open in a running pi that loads this extension, on the host or in a sandbox: that pi keeps their times within a day of now while it runs.
+- Sessions open in a running pi that loads this extension, on the host or in a sandbox: that pi keeps their times, and their parent session's, within a day of now while it runs.
 - Every session linked to a kept one through `parentSession`, in either direction and at any depth: a chain goes whole or not at all.
 - Agent runs with a recent chain or a worktree or branch, and every worktree and branch.
 - Session files without a readable header, and anything behind a symbolic link.
@@ -53,8 +53,8 @@ pi -e ./pinata/pi-extensions/extensions/prune/index.ts   # this extension alone,
 
 - Age is the file's modification time. Copying sessions without their times, or restoring an old backup, changes what counts as old.
 - Only a pi that loads this extension keeps its idle session young. A pi started before the package was installed, a `pi -e` with other extensions only, or a pi on another machine sharing your agent dir holds its session only while it writes to it; removing an idle one makes it restart the file without its header. Pick a short interval only when no such pi runs.
-- A pi on a machine asleep, or in a paused sandbox, for longer than `days` minus a day can lose the session it holds.
-- An idle open session's time is moved up to a day ago, so `pi --continue` can pick it over sessions older than that.
+- A pi on a machine asleep, or in a paused sandbox, for longer than `days` minus a day can lose the session it holds. So can a sandbox whose clock fell far behind the host's.
+- An idle open session's time, and its parent's, is moved up to a day ago, so `pi --continue` can pick it, or after a fork its parent, over sessions older than that.
 - Removal is permanent.
 
 ## Development

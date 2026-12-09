@@ -8,10 +8,11 @@ Pi-free code that removes old pi sessions and what this package wrote for them: 
 
 ## Open means fresh
 
-No pi marks the sessions it holds. A session is kept while it is open because the pi holding it keeps it young: `keepFresh` runs at session start and every hour after, and sets the mtime of anything older than a day back to one day ago, keeping its atime. It touches the session file and its `parentSession`, each only when its real folder is a swept session folder, the session's agent run folders and its handoff folder.
+No pi marks the sessions it holds. A session is kept while it is open because the pi holding it keeps it young: `keepFresh` runs at session start and every hour after, keeping atimes. It moves the session file, its `parentSession` (open or not), each only when its real folder is a swept session folder, and the session's agent run folders to one day ago when older, and its handoff folder to six hours ago.
 
 - Each path is opened with `O_NOFOLLOW` and changed through that handle, and only a regular file or a folder of the expected kind is changed, so a link or a planted special file is never followed or touched. A path that is missing or a link is skipped silently; any other failure is reported once per process.
-- The bound sits well under the sweep's one-week floor, so a pi that missed a few hourly ticks still holds its session. A pi asleep, or a sandbox paused, for longer than the configured days minus a day holds nothing: its idle session can go while it sleeps.
+- Every freshness bound sits several hourly ticks under each removal bound for that path (a day under the sweep's one-week floor, six hours under the one-day rule for empty handoff folders), so a pi that missed a few ticks still holds its session.
+- A pi asleep, or a sandbox paused, for longer than the configured days minus a day holds nothing: its idle session can go while it sleeps. A sandbox writes these times with its VM's clock, so a VM clock far behind the host's, as after a long sleep, weakens it the same way.
 - A pi without this extension holds its session only through pi's own writes, which bump the mtime on every entry.
 - The sweeping pi also holds its own session and its parent in memory, by id and by path, so it never removes them even when freshness failed.
 - Older releases wrote marker files (`.pi-prune/` in session folders, `<agentDir>/pi-prune/live/`). They are inert: nothing reads, writes or removes them, and a folder whose name starts with a dot is never a stem.
@@ -45,13 +46,14 @@ How the code keeps that rule:
 - The scan aborts and nothing is removed when a session header read fails with an error. A file that vanished is skipped.
 - `apply` checks the own session again and `lstat`s every member right before a chain's first removal; a member with another mtime keeps the whole chain. The check is per chain, so a member another pi refreshes during that chain's removal is not seen.
 - A member's runs and handoff folder go only after its own unlink succeeded; the first failed unlink stops the chain.
-- Before an orphan run goes, its session file is checked to be still absent and not the own session.
+- Before an orphan run goes, its session file is checked to be still absent and not the own session. Each orphan run and orphan handoff folder is measured again right before its removal and kept when its age changed.
 - `removeRun` checks right before its recursive removal that neither the run's `<stem>/agents` nor `<stem>` is a link. Every other recursive removal is in the handoff root, which only the user can write; `<agentDir>/pi-subagents/` is out of the sandbox's reach.
 - Empty handoff folders go through a plain `rmdir`, so one that gained a file stays.
 
 ## Depends on
 
-- Pi's `--continue` opens the newest session file by mtime, so an idle open session that freshness moved to one day ago can become the one `--continue` picks over sessions older than that.
+- Pi's `--continue` opens the newest session file by mtime, so an idle open session, or its parent after a fork, that freshness moved to one day ago can become the one `--continue` picks over sessions older than that.
+- Node has no compare-and-set for times: a write between `keepFresh`'s `fstat` and `futimes` gets its mtime moved back to the bound. The file stays protected; only `--continue`'s order can suffer.
 - `session-header.ts` restates pi's session header rule without pi: the first line of the file, within a byte limit, parsed as JSON, is a header when it is an object with `type` `"session"` and a string `id`. A change in pi's header format must be mirrored here.
 - Node has no removal relative to an open folder, so a level swapped for a link between `removeRun`'s check and `rm` is still followed; it is never above the run.
 - `paths.ts` owns the agent-run layout and manifest shape, which subagents builds its runs from. It copies the handoff layout of `pi-extensions/platform/shared`, since `common/` may not import it; `pi-extensions/test/session-prune.test.ts` pins that copy and ties `readDays` to the extension's settings loader.
