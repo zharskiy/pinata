@@ -71,7 +71,6 @@ sandbox-contract
 | `cli/core/prepare.ts` | the preparation and agent locks, and the `setup` commands |
 | `cli/commands/tls-probe.ts` | a script run as its own Node process on the host and inside the container |
 | `cli/pinata/shim.ts` | `~/.local/bin/pi`, the script, and the pi link it may replace and restore |
-| `cli/core/open-files.ts` | `kern.maxfiles`, which the VM's virtiofs share uses up, and its boot job |
 | `vm/vm-decision.ts` | the one VM decision shared by a launch and `pinata init` |
 | `workspace/sandbox-reach.ts` | `sandboxWriteRoots` and `hostLinkGuard` |
 | `hostpi/provider-hosts.mjs` | runs against the host pi's own packages; nothing imports it |
@@ -170,7 +169,7 @@ The Dockerfile is ordered for the engine's layer cache, from what changes least 
 
 - Colima 0.9.0 or later, the first with `colima delete --data`. Colima cannot shrink a disk, so `vm.diskGiB` only grows.
 - Lima before 2.1 names the VM disk `diffdisk`, 2.1 and later `disk`. `lsof` exits non-zero for a missing name, so each path gets its own `lsof`.
-- virtiofs holds a host file descriptor per cached inode, hence raising `kern.maxfiles` at install and a 1 s `drop_caches` loop in the VM; a 10 s host watch is late.
+- virtiofs holds a host file descriptor per cached inode, purged by Apple only at 90% of `kern.maxfilesperproc`, hence a 1 s `drop_caches` loop in the VM; a 10 s host watch is late. Pinata never raises `kern.maxfilesperproc`; that only delays a harder failure.
 
 ### pi
 
@@ -237,7 +236,7 @@ With `sessions.host` on, the container binds the repository's host session folde
 | `~/.local/bin/` (created when missing), `~/.local/bin/pi` (0755 script), `~/.local/bin/pinata` (checkout only) | `pinata install`; removed by uninstall, which restores pi's link |
 | marked block in `~/.zshrc` (created when missing), `~/.bashrc` and `~/.bash_profile` (only when they exist) | `pinata install`; removed by uninstall |
 | git block at the start of the global git config | `pinata install`; cut from the other global git files; removed by uninstall |
-| `kern.maxfiles` and `/Library/LaunchDaemons/local.pinata.maxfiles.plist` | `pinata install` on macOS through `sudo`; plist removed by uninstall |
+| `/etc/pinata/file-cache.sh`, `/etc/systemd/system/pinata-file-cache.service` in the VM | each launch with `vm.releaseFileCache` on |
 | npm's global packages | `pinata update` (`npm install -g`) and uninstall (`npm uninstall -g`), outside a checkout |
 | `<agent dir>/settings.json` `packages` | host pi's `pi install` and `pi remove` of pinata's sources |
 | `<state>` and an empty `<agent dir>/pinata/` | removed by uninstall, refused for a link or a folder that is not a state dir |

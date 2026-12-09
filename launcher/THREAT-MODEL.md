@@ -81,7 +81,7 @@ MCP secret names (`isMcpSecretName`): split at camelCase and non-alphanumerics; 
 | MCP import reads a planted source | Sandbox-writable sources are skipped; only loopback `/sse` URLs are probed. | `cli/pinata/import-mcp.ts` | `cli/pinata/import-mcp.test.ts` |
 | `update.check`/`update.command` runs a planted program | An argv path in a sandbox-writable root is refused; output is filtered. | `cli/core/update-check.ts`, `cli/pinata/update.ts` | `cli/update-check.test.ts` |
 | Setup commands escape | They run in the agent container under its limits. | `cli/core/prepare.ts` | `cli/prepare.test.ts` |
-| Host root commands take sandbox input | Cache release, open-file `sudo` and git include are fixed text. | `vm/file-cache.ts`, `cli/core/open-files.ts` | `cli/pinata/open-files.test.ts` |
+| Host root commands take sandbox input | Cache release, the old boot job's removal and git include are fixed text. | `vm/file-cache.ts`, `cli/pinata/old-boot-job.ts` | `cli/pinata/old-boot-job.test.ts` |
 | Clipboard moves data | OSC 52 copy only; paste copies in only one image path the sandbox cannot see. | `cli/core/clipboard.ts`, `container/clipboard.ts` | `container/clipboard.test.ts` |
 | `pi` runs unsandboxed | `~/.local/bin/pi` is a script that fails closed; doctor checks `PATH`. | `cli/pinata/shim.ts` | `cli/pinata/shim.test.ts` |
 
