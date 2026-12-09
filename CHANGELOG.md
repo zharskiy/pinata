@@ -1,5 +1,51 @@
 # Changelog
 
+## [1.7.1](https://github.com/zharskiy/pinata/compare/v1.7.0...v1.7.1) (2026-12-09)
+
+
+### ⚠ BREAKING CHANGES
+
+* **launcher:** vm.releaseFileCache is removed. A config that still sets it stops pinata with "vm.releaseFileCache was removed"; delete the key.
+
+### Features
+
+* **launcher:** always release the VM's file cache ([161e9af](https://github.com/zharskiy/pinata/commit/161e9af1e54ee32cc55c0f06c6d9bc77d596b29f))
+* **launcher:** stop raising kern.maxfiles at install ([af909d4](https://github.com/zharskiy/pinata/commit/af909d4af8d924b4412b39275dedbd0ea982ff36))
+
+
+### Bug Fixes
+
+* keep the session folder reachable under open-file pressure in the sandbox ([1cb7aab](https://github.com/zharskiy/pinata/commit/1cb7aab364f77533f3f712a1f3d4f07dfd820058))
+* **launcher:** drop the Mac-side file cache watch ([b8b61f4](https://github.com/zharskiy/pinata/commit/b8b61f4b407d8f4936518917174f179740ad1c8f))
+* **launcher:** kill a timed-out secret command's whole process group ([4c7ba3b](https://github.com/zharskiy/pinata/commit/4c7ba3b05b62ee55bc6505aa20a48631ff07a41d))
+* **launcher:** kill what is left of a stopped sign-in's process group ([1e65857](https://github.com/zharskiy/pinata/commit/1e65857ea6f2932dead818fdf3cd2ea57e85b650))
+* **launcher:** make the in-VM file cache release safe under bursts and races ([1ba67b9](https://github.com/zharskiy/pinata/commit/1ba67b921dcac3b81550fec86bc05cf7a22a36e6))
+* **launcher:** mark a macOS start time so an older release's mark never matches ([f26c2c4](https://github.com/zharskiy/pinata/commit/f26c2c4b9a2bf25857cd75931c2638cea5c73474)), closes [#138](https://github.com/zharskiy/pinata/issues/138)
+* **launcher:** release the VM file cache from inside the VM each second ([a823ce2](https://github.com/zharskiy/pinata/commit/a823ce24bbbff68e76b3af2de75c5b640bd15376))
+* **launcher:** reset Docker's start-rate counter before restarting it ([a7e11d4](https://github.com/zharskiy/pinata/commit/a7e11d4c3276ce51807f683e11105b210ee3eda5)), closes [#139](https://github.com/zharskiy/pinata/issues/139)
+* **launcher:** zone-proof liveness marks and the worthwhile leftovers of [#139](https://github.com/zharskiy/pinata/issues/139) ([ad5a119](https://github.com/zharskiy/pinata/commit/ad5a11997d7fbbe35f5e445c5b2190ca067cdb50))
+* **pi-adapter:** treat a session folder that cannot be checked as unreachable ([ab32af7](https://github.com/zharskiy/pinata/commit/ab32af79a104187b1a819b976cb9ac8579f7d881))
+* **pi-adapter:** warn once when the session folder becomes unreachable ([aa45e3d](https://github.com/zharskiy/pinata/commit/aa45e3dc330b18ef9b7bb368f3d240dbfe0a8767))
+* **spending:** keep persisting usage past a failed write ([74b1310](https://github.com/zharskiy/pinata/commit/74b1310c7405134164e49bd7f5925f695ef18bac))
+* stop leaking processes and temp dirs from sign-in stops, subagent worktrees and tests ([2b7c5b7](https://github.com/zharskiy/pinata/commit/2b7c5b7f40a51e3693555fb02e9127b0dd9675e0))
+* **subagents:** keep a failed placement from rejecting the agent's disposal ([19b7a39](https://github.com/zharskiy/pinata/commit/19b7a394d04ca5bc470aace2fca325dd2e2b62c8))
+* **subagents:** remove a worktree that was still being created when the session ended ([ae0ad52](https://github.com/zharskiy/pinata/commit/ae0ad525f04b6f497570ff1b6af036da7863adf6))
+
+
+### Performance Improvements
+
+* **pi-adapter:** reuse unchanged lines in entry, row and pane renders ([9ef86d0](https://github.com/zharskiy/pinata/commit/9ef86d035dae08fb337f74a70b90ca43f61fc0cb))
+
+
+### Reverts
+
+* **launcher:** let Ctrl-C stop the launch during a host MCP sign-in ([da2d11e](https://github.com/zharskiy/pinata/commit/da2d11ebeb8123f999d7afd47b18fb2f3be09fbb)), closes [#139](https://github.com/zharskiy/pinata/issues/139)
+
+
+### Miscellaneous Chores
+
+* release as 1.7.1 ([4b5aaf4](https://github.com/zharskiy/pinata/commit/4b5aaf482505af478a825e9447786b383a55c769))
+
 ## [1.7.0](https://github.com/zharskiy/pinata/compare/v1.6.0...v1.7.0) (2026-12-06)
 
 Updating from 1.6.0 takes a few steps by hand: follow [MIGRATION.md](https://github.com/zharskiy/pinata/blob/v1.7.0/MIGRATION.md) before and after `pinata update`.
