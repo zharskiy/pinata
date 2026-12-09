@@ -117,8 +117,10 @@ export const BUILT_IN_EXTENSION_FILES = Object.keys(BUILT_IN_WRITE_BACK).filter(
   (name) => name !== SETTINGS_FILE_NAME,
 );
 
+export const isNeverWrittenFile = (name: string) => NEVER_WRITTEN_FILES.includes(name);
+
 export const writeBackFileProblem = (name: string) => {
-  if (NEVER_WRITTEN_FILES.includes(name)) {
+  if (isNeverWrittenFile(name)) {
     return "is never written back to the host";
   }
 

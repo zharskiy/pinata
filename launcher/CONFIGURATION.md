@@ -62,6 +62,7 @@ There are no profiles and no per-project config, so:
 | `vm.releaseFileCache` | `true` | drop the VM's file cache before your Mac runs out of open files |
 | `writeBack.enabled` | `true` | copy listed settings changed inside back to your Mac |
 | `writeBack.exclude`, `writeBack.add` | none | change that list |
+| `agentFiles` | `[]` | more entries of pi's agent folder copied in read-only |
 | `sessions.host` | `true` | keep sessions in host pi's folder; off, every folder's sessions go into the shared agent volume, where any session can read and change them, and `pinata restart` deletes them |
 | `terminal.clipboard` | `true` | bridge copy, pasted image paths and Ctrl+V images |
 | `update.check` | none | host program that reports available updates |
@@ -219,7 +220,11 @@ Listed settings pi changes inside are copied to your Mac when pi exits; your Mac
 { "writeBack": { "exclude": { "settings.json": ["theme"] }, "add": { "settings.json": { "editorPaddingX": { "type": "integer", "min": 0, "max": 8 } } } } }
 ```
 
-`exclude` stops built-in keys and `add` names keys with the check their value must pass (see the schema). An added `pi-<name>.json` is copied whole into the sandbox, so never add one that holds secrets. No config can add credentials, commands, paths or package keys, since your Mac would run or trust them; the agent can set an added key to anything its check allows, so give it the narrowest check.
+`exclude` stops built-in keys and `add` names keys with the check their value must pass. An added `pi-<name>.json` is copied whole into the sandbox, so never add one that holds secrets. No config can add credentials, commands, paths or package keys, since your Mac would run or trust them; the agent can set an added key to anything its check allows, so give it the narrowest check.
+
+## Agent files
+
+`agentFiles` names entries of pi's agent folder copied in read-only at each launch, as its prompts, skills, themes and extensions always are, minus secret-looking names. Credential files, `sessions`, `bin` and pinata's folder are refused; settings files go in `writeBack.add`.
 
 ## Workspace root
 
@@ -243,7 +248,7 @@ Inside, `PINATA=1` marks the sandbox, `PINATA_STATUS` names a JSON file of what 
 
 Values are taken as written and win over `env.allow`. The agent sees every value, so secrets belong in [credentials](#credentials).
 
-A whole value `$PINATA_LAUNCH_ID`, `$PINATA_SESSION_NOTICE` or `$PINATA` copies that variable under your name wherever pinata sets it, `$PINATA_SESSION_NOTICE` also for `pi --no-sandbox`, and sets nothing elsewhere. Any other `$PINATA…` is refused.
+A whole value `$PINATA`, `$PINATA_LAUNCH_ID` or `$PINATA_SESSION_NOTICE` copies that variable wherever pinata sets it, the notice also for `pi --no-sandbox`; any other `$PINATA…` is refused.
 
 ## Git settings
 

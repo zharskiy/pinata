@@ -18,6 +18,7 @@ export const defaultConfig = (): SandboxConfig => ({
   sessions: { host: true },
   terminal: { clipboard: true },
   writeBack: { enabled: true, exclude: {}, add: {} },
+  agentFiles: [],
   setup: [],
   services: [],
   update: {},

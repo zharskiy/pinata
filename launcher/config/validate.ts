@@ -14,6 +14,7 @@ import {
   type ToolConfigFormat,
   URL_PARTS,
 } from "../shared/index.ts";
+import { agentFileProblem } from "./agent-files.ts";
 import { DEFAULT_SERVICE_USER } from "./defaults.ts";
 import { MAX_PORT, parseHostEntry, SECRET_MARKER } from "./egress-entry.ts";
 import { removedKeyProblem } from "./removed-keys.ts";
@@ -754,6 +755,7 @@ const CONFIG_SPEC: ObjectSpec = {
     sessions: shape({ host: flag }),
     terminal: shape({ clipboard: flag }),
     writeBack: WRITE_BACK,
+    agentFiles: namedList(agentFileProblem),
     setup: { type: "array", items: ARGV },
     services: { type: "array", items: SERVICE, check: servicesCheck },
     update: shape({ check: ARGV, command: ARGV }),

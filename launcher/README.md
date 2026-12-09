@@ -75,7 +75,7 @@ PINATA_ROOT="$HOME/Projects" pinata install
 | `pinata restart` | delete the sandbox VM with everything in it and create it again, once no pi session runs; the next pi rebuilds the image and reinstalls your extensions |
 | `pinata doctor [--verbose]` | prepare the sandbox like pi and report what needs attention by area, with the fix for each problem; --verbose lists every check with its detail |
 
-The VM stays up after pi exits until `pinata stop`.
+The VM runs after pi exits until `pinata stop`.
 
 `pinata restart` also deletes your services' data, the sessions kept inside with `sessions.host` off, and the sandbox data of every other pinata install that shares the VM.
 
@@ -83,15 +83,15 @@ The VM stays up after pi exits until `pinata stop`.
 
 - **Log in on the host.** Provider `/login` does not work inside; run `pi auth login <provider>` or `pi --no-sandbox`.
 - **Packages and MCP servers change on the host.** The sandbox picks up `pi install` and `pi mcp add` at its next launch, with your Mac's package versions.
-- **Skills come as copies.** Pi's skills, agents, prompts and themes are copied in at every launch, without secret-looking files or links into folders a sandbox can write.
+- **Skills come as copies.** Skills, prompts, themes and [`agentFiles`](CONFIGURATION.md#agent-files) are copied in each launch, minus secret-looking files and links into sandbox-writable folders.
 - **Private registries and glab need a recipe.** Your Mac's npm, pip and Maven settings give the sandbox nothing, and glab is absent; see [TOOL-CREDENTIALS.md](TOOL-CREDENTIALS.md).
 - **No Docker.** Declare a database in [`services`](CONFIGURATION.md#services) instead.
-- **Only HTTPS leaves.** Your Mac's `localhost` is out of reach, except MCP servers named in `egress.hostMcp`. Raw-socket tools such as `ping` do not work.
+- **Only HTTPS leaves.** Your Mac's `localhost` is out of reach, except MCP servers named in `egress.hostMcp`. Raw-socket tools like `ping` fail.
 - **Home lives in memory.** Keep caches in [`mounts.volumes`](CONFIGURATION.md#volumes); pi's own files live in one volume every folder shares.
 - **Build output is shared with your Mac** and built for Linux.
 - **Sessions are shared.** `/resume` on your Mac lists sandbox sessions, and a daily prune removes old ones by `/prune`'s days.
 - **Clipboard and pasted images work.** Copy reaches the macOS clipboard, and pasted image paths and Ctrl+V images are copied in; `terminal.clipboard: false` turns this off.
-- **Some settings come back.** Model, theme and similar preferences changed inside are copied to your Mac when pi exits ([Settings written back](CONFIGURATION.md#settings-written-back)).
+- **Some settings come back.** Model, theme and other preferences changed inside reach your Mac when pi exits ([Settings written back](CONFIGURATION.md#settings-written-back)).
 
 ### Where pi can start
 

@@ -132,6 +132,7 @@ export interface SandboxConfig {
   sessions: { host: boolean };
   terminal: { clipboard: boolean };
   writeBack: WriteBackConfig;
+  agentFiles: string[];
   setup: string[][];
   services: ServiceEntry[];
   update: UpdateConfig;
@@ -154,6 +155,7 @@ export interface UserConfig {
   sessions?: Partial<SandboxConfig["sessions"]>;
   terminal?: Partial<SandboxConfig["terminal"]>;
   writeBack?: Partial<WriteBackConfig>;
+  agentFiles?: string[];
   setup?: string[][];
   services?: ServiceEntry[];
   update?: UpdateConfig;

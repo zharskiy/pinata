@@ -188,6 +188,28 @@ describe("validateConfig", () => {
     expect(configProblem({ env: { set: ["CI=1"] } })).toBe("config: env.set must be an object");
   });
 
+  it("takes agentFiles names of the agent folder and refuses paths, secrets, pinata's and pi's own entries", () => {
+    expect(configProblem({ agentFiles: ["agents", "team-notes.md", "_x"] })).toBeUndefined();
+    [".env", "../x", "a/b", "-a", ""].forEach((name) => {
+      expect(configProblem({ agentFiles: [name] })).toMatch(
+        /^config: agentFiles\[0\] .* must be one file or folder name/,
+      );
+    });
+    ["auth.json", "MCP.json", "sessions", "Pinata", "bin", "tools", "agents-skills"].forEach((name) => {
+      expect(configProblem({ agentFiles: [name] })).toBe(
+        `config: agentFiles[0] ${name} is never copied into the sandbox`,
+      );
+    });
+    ["settings.json", "pi-team.json"].forEach((name) => {
+      expect(configProblem({ agentFiles: [name] })).toBe(
+        `config: agentFiles[0] ${name} is a settings file; list it in writeBack.add`,
+      );
+    });
+    expect(configProblem({ agentFiles: ["Skills"] })).toBe(
+      "config: agentFiles[0] Skills is always copied into the sandbox",
+    );
+  });
+
   it("takes a whole env.set value naming a variable pinata sets as a reference and refuses any other such name", () => {
     expect(
       configProblem({

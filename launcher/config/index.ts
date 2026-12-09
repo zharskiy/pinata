@@ -1,3 +1,4 @@
+export { PI_AGENT_ENTRIES } from "./agent-files.ts";
 export { DEFAULT_PIDS, DEFAULT_READY_SECONDS, DEFAULT_SERVICE_USER } from "./defaults.ts";
 export { getPath, setPath, withoutPath } from "./dotted.ts";
 export { egressAllowList } from "./egress-allow.ts";

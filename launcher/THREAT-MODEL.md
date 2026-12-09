@@ -41,7 +41,7 @@ Boundaries:
 | --- | --- | --- | --- |
 | Agent reads a real credential | Rendered pi files hold placeholders; a JWT placeholder keeps only lasting claims. | `shared/placeholder.ts`, `provision/render.ts` | `shared/placeholder.test.ts`, `provision/render.test.ts` |
 | Secret in a stdio MCP server's env or flags | Placeholder for a secret name (rule below) or a `${…}`, `!…`, bearer-style, JWT or userinfo value. | `hostpi/derive-mcp.ts` | `hostpi/derive.test.ts` |
-| Secret in copied agent resources | Secret folders, files and keys are skipped; no link into a sandbox-writable folder is followed. | `provision/tree.ts`, `workspace/sandbox-reach.ts` | `provision/render.test.ts`, `workspace/sandbox-reach.test.ts` |
+| Secret in copied agent resources | `agentFiles` refuses credential, session and pinata entries; secret folders, files and keys are skipped; no link into a sandbox-writable folder is followed. | `config/agent-files.ts`, `provision/tree.ts`, `workspace/sandbox-reach.ts` | `config/validate.test.ts`, `provision/render.test.ts`, `workspace/sandbox-reach.test.ts` |
 | Secret forwarded by `env.allow` | Pinata's own variables and secret-shaped values are refused. | `container/spec.ts` | `container/spec.test.ts` |
 | Secret sent to the wrong place | Substituted only in the rule's or auth-like headers, never query or body; stripped elsewhere; response headers scrubbed. | `proxy/rules.ts`, `proxy/terminate.ts` | `proxy/rules.test.ts`, `proxy/terminate.test.ts` |
 | Request escapes a rule's origin or path | Another origin or dot-segment paths get 400; `pathPrefix` matches the decoded path. | `proxy/request-target.ts` | `proxy/request-target.test.ts` |
