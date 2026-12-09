@@ -208,7 +208,7 @@ Raise `pids` for builds with many workers or JVM threads. Raise `shmMiB` for bro
 
 ### File cache
 
-The VM holds an open file on your Mac per file it cached, so a very large build can exhaust the Mac's limit; `vm.releaseFileCache` drops that cache when the count nears it. `pinata install` raises `kern.maxfiles`. Pinata never raises `kern.maxfilesperproc`: macOS frees the VM's files near it, so a higher value only delays a harder failure.
+The VM holds an open file on your Mac per file it cached, so a very large build can exhaust the Mac's limit; `vm.releaseFileCache` drops that cache when the count nears it. While it is on, a small service in the VM does the release; turning it off stops that service at the next launch, and it goes away with the VM. `pinata install` raises `kern.maxfiles`. Pinata never raises `kern.maxfilesperproc`: macOS frees the VM's files near it, so a higher value only delays a harder failure.
 
 ## Settings written back
 
