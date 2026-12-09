@@ -558,11 +558,13 @@ export const createFakeHost = (info: Partial<SessionInfo> = {}): FakeHost => {
     },
     appendEntry: (customType, data) => {
       if (stale) {
-        return;
+        return false;
       }
 
       host.entries.push({ customType, data: structuredClone(data) });
       host.chat.push({ kind: "entry", customType, data: structuredClone(data) });
+
+      return true;
     },
     readEntries: <T>(customType: string, file?: string) =>
       sessionFile(file)
@@ -578,10 +580,12 @@ export const createFakeHost = (info: Partial<SessionInfo> = {}): FakeHost => {
     },
     appendUsage: (kind, model, usage) => {
       if (stale) {
-        return;
+        return false;
       }
 
       host.appended.push(structuredClone({ kind, model, usage }));
+
+      return true;
     },
     sessionId: (file) => host.files.get(file)?.id,
     session: () => {
