@@ -27,6 +27,15 @@ The user types `/release` on whatever branch they happen to be working, often wi
 - The working tree may be an old or unrelated branch, so do not read the project's files from it. Read a file as `main` has it: `git show origin/main:<path>`.
 - The same goes for this skill. After `git fetch origin main --tags`, if `git show origin/main:.agents/skills/release/SKILL.md` differs from the copy being followed, follow the one on `main`, and run its check script (step 5) the same way. A release is always made by the procedure on `main`, not by the one a stale branch carries.
 
+## What a release relies on outside the repo
+
+None of this is visible in a clone. Check it again on GitHub and npm when a maintainer is added or a workflow changes.
+
+- **`main`**: the `no main` ruleset requires a pull request and forbids force-push and deletion; the `release notes` ruleset requires the `release-notes` check. Neither has a bypass, the owner included.
+- **Publishing**: only npm trusted publishing from `release.yml`. The repository holds no secrets, so there is no npm token to leak, and the package on npm should refuse tokens ("Require two-factor authentication and disallow tokens").
+- **Accounts**: 2FA or a passkey on the GitHub and npm accounts of everyone who can publish.
+- **No second approval on the release PR**: there is one maintainer, and this session acts with that maintainer's rights, so a required review would be given by the same account that merges and would add no second person. The human step is typing `/release`. Once a second person can publish, set the approval count of `no main` to 1 and stop merging here before the approval.
+
 ## 1. Find the release PR and check that it is current
 
 ```sh
