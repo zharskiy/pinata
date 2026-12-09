@@ -14,41 +14,11 @@ const ANSWERS: Record<string, string> = {
 
 const GLOBAL_NPM = /^npm (install|uninstall) -g /;
 
-const OLD_BOOT_JOB = "/Library/LaunchDaemons/local.pinata.maxfiles.plist";
-
 interface PinataOptions extends HarnessOptions {
   global?: boolean;
   vm?: Partial<Vm>;
   answer?: (call: FakeCall) => FakeAnswer | undefined;
-  bootJob?: string;
 }
-
-interface FakeMac {
-  bootJob?: string;
-}
-
-const macAnswer = (mac: FakeMac, call: FakeCall): FakeAnswer => {
-  const [first = "", ...rest] = call.args;
-  const sudo = call.file === "/usr/bin/sudo" ? [first, ...rest].join(" ") : undefined;
-
-  if (call.file === "/usr/sbin/sysctl" && call.args.join(" ") === "-n kern.maxfiles") {
-    return { stdout: "1048576\n" };
-  }
-
-  if (call.file === "/bin/cat" && first === OLD_BOOT_JOB) {
-    return mac.bootJob === undefined
-      ? { code: 1, stderr: "No such file or directory\n" }
-      : { stdout: mac.bootJob };
-  }
-
-  if (sudo === `/bin/rm -f ${OLD_BOOT_JOB}`) {
-    mac.bootJob = undefined;
-
-    return {};
-  }
-
-  return sudo === undefined ? undefined : {};
-};
 
 export const writePackages = async (agentDir: string, packages: string[]) => {
   await mkdir(agentDir, { recursive: true });
@@ -58,7 +28,6 @@ export const writePackages = async (agentDir: string, packages: string[]) => {
 
 export const createPinata = async (options: PinataOptions = {}) => {
   const fake = createFakeBackend({ vm: { inspect: async () => ({ state: "absent" }), ...options.vm } });
-  const mac: FakeMac = { bootJob: options.bootJob };
   const harness = await createHarness({
     backend: () => fake.backend,
     piScript: false,
@@ -80,7 +49,6 @@ export const createPinata = async (options: PinataOptions = {}) => {
 
       return (
         options.answer?.(call) ??
-        macAnswer(mac, call) ??
         (line === "npm prefix -g"
           ? { stdout: `${prefix}\n` }
           : GLOBAL_NPM.test(line)
@@ -111,7 +79,6 @@ export const createPinata = async (options: PinataOptions = {}) => {
   return {
     harness,
     fake,
-    mac,
     packageDir,
     packages,
     busy,
