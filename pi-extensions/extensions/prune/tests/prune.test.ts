@@ -148,6 +148,23 @@ describe("prune sweep on session start", () => {
     expect(booted.host.notices).toEqual([]);
   });
 
+  it.each(["new", "fork", "resume"] as const)(
+    "on a switch by /%s moves the session it opens and its parent at once",
+    async (reason) => {
+      const layout = fabricate();
+      const parent = layout.session("parent", daysAgo(200));
+      const file = layout.session("next", daysAgo(200), parent);
+      const booted = boot(layout, { days: 0 });
+
+      await settled();
+      booted.host.start({ id: "next", file, parentSession: parent, reason });
+
+      await eventually(() =>
+        expect([file, parent].map((path) => statSync(path).mtimeMs > daysAgo(1.01))).toEqual([true, true]),
+      );
+    },
+  );
+
   it("keeps the session fresh every hour while it stays open", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 
