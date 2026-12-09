@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -110,6 +110,32 @@ describe("examples/company", () => {
       }),
     ).toThrow(/refused/);
     expect(readFileSync(config, "utf8")).toBe(JSON.stringify({ list: [1] }));
+  });
+
+  it.each([
+    ["goes on when the extensions are already gone", "No matching package found for npm:@zharskiy/pinata", 0],
+    ["stops on any other failure of pi remove", "EACCES: permission denied", 1],
+  ])("uninstall %s", (_case, message, status) => {
+    const home = scratch();
+    const stubs = join(home, "stubs");
+    const stub = (path: string, body: string) => {
+      writeFileSync(path, `#!/bin/sh\n${body}\n`);
+      chmodSync(path, 0o755);
+    };
+
+    [stubs, join(home, "bin")].forEach((dir) => {
+      mkdirSync(dir);
+    });
+    stub(join(stubs, "npm"), `echo "${home}"`);
+    stub(join(home, "bin", "pi"), `echo "${message}"\nexit 1`);
+
+    const run = spawnSync("bash", [join(COMPANY, "uninstall.sh")], {
+      encoding: "utf8",
+      env: { HOME: home, PATH: `${stubs}:/usr/bin:/bin`, PI_CODING_AGENT_DIR: join(home, "agent") },
+    });
+
+    expect(run.status).toBe(status);
+    expect(run.stdout.includes("pi stays")).toBe(status === 0);
   });
 
   it("reports the extensions pi has installed against the manifest", () => {

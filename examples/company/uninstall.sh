@@ -15,7 +15,13 @@ else
 fi
 
 if [[ -x "$pi" ]]; then
-  (cd "$HOME" && "$pi" remove npm:@zharskiy/pinata)
+  status=0
+  removed="$(cd "$HOME" && "$pi" remove npm:@zharskiy/pinata 2>&1)" || status=$?
+  printf '%s\n' "$removed"
+
+  if [[ $status -ne 0 && "$removed" != *"No matching package found"* ]]; then
+    exit "$status"
+  fi
 fi
 
 if [[ -L "$link" && ! -e "$link" && "$(readlink "$link")" == "$agent_dir/bin/pi" ]]; then
