@@ -65,12 +65,12 @@ description: "Use when: reviewing a diff"
 
 ## 6. Remove the old boot job
 
-`pinata install` of 1.3.0 to 1.7.0 raised `kern.maxfiles` and left a boot job, label `local.pinata.maxfiles`, that sets it at each startup. Pinata no longer raises it or removes the job. Leaving it is harmless.
+`pinata install` of 1.3.0 to 1.7.0 raised `kern.maxfiles` and left a boot job, label `local.pinata.maxfiles`, that sets it at each startup. Pinata no longer raises it; leaving the job is harmless.
 
-`ls /Library/LaunchDaemons/local.pinata.maxfiles.plist` shows whether a Mac has it. To remove it, as an administrator:
+`ls /Library/LaunchDaemons/local.pinata.maxfiles.plist` shows whether a Mac has it. To remove it (the job may not be loaded):
 
 ```bash
-sudo launchctl bootout system/local.pinata.maxfiles
+sudo launchctl bootout system/local.pinata.maxfiles || true
 sudo rm -f /Library/LaunchDaemons/local.pinata.maxfiles.plist
 ```
 
@@ -78,7 +78,7 @@ sudo rm -f /Library/LaunchDaemons/local.pinata.maxfiles.plist
 
 ## Changed, nothing to do
 
-- `env.allow` defaults to `[]`, and the terminal variables (`TERM`, `COLORTERM` and the rest) are always passed in. Listing them is harmless.
-- Counts group thousands: `1,500 lines`, not `1500 lines`.
+- `env.allow` defaults to `[]`, and the terminal variables (`TERM`, `COLORTERM`…) are always passed in. Listing them is harmless.
+- Counts group thousands: `1,500 lines`, not `1500`.
 - A clipboard image whose path holds a bidi control character is refused; Ctrl+V then sends a bare Ctrl+V.
 - A VM that skipped a certificate of a `tls.extraCa` bundle installs it at the first launch and restarts its engine once.
