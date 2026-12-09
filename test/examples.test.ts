@@ -51,9 +51,20 @@ describe("examples/company", () => {
     const setDefaults = () =>
       execFileSync(process.execPath, [MERGE, "defaults", settings, defaults], { stdio: "pipe" });
 
-    writeJson(config, { keep: 1, gone: { inner: true, other: 2 }, nested: { a: 1 }, list: [1, 2] });
-    writeJson(fragment, { nested: { b: 2 }, list: [2, 3], run: ["{{node}}", "{{repo}}/x.mjs"] });
-    writeJson(removed, ["gone.inner"]);
+    writeJson(config, {
+      keep: 1,
+      gone: { inner: true, other: 2 },
+      nested: { a: 1 },
+      list: [1, 2],
+      add: { "pi-x.json": { k: { type: "enum", values: [1] }, old: { type: "json" } } },
+    });
+    writeJson(fragment, {
+      nested: { b: 2 },
+      list: [2, 3],
+      run: ["{{node}}", "{{repo}}/x.mjs"],
+      add: { "pi-x.json": { k: { type: "json" } } },
+    });
+    writeJson(removed, ["gone.inner", ["add", "pi-x.json", "old"]]);
     writeJson(settings, { theme: "mine" });
     writeJson(defaults, { theme: "company", quietStartup: true });
 
@@ -65,6 +76,7 @@ describe("examples/company", () => {
       nested: { a: 1, b: 2 },
       list: [1, 2, 3],
       run: ["/node", "/repo/x.mjs"],
+      add: { "pi-x.json": { k: { type: "json" } } },
     };
 
     expect(readJson(config)).toEqual(merged);
