@@ -498,6 +498,19 @@
         }
       }
     },
+    "daily": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "string",
+          "pattern": "^[^\\u0000]*$"
+        },
+        "description": "One command as its argument list, run without a shell; the first entry names the command."
+      },
+      "description": "Commands run on the host at most once a day, in order, in the background from the home folder, with a minimal environment and PI_CODING_AGENT_DIR set; each for at most 5 minutes. Output goes to the daily log; a failure is reported once and does not stop the others. Pinata refuses the list when an absolute item lies in a folder a sandbox can write."
+    },
     "services": {
       "type": "array",
       "items": {

@@ -21,4 +21,5 @@ export const defaultConfig = (): SandboxConfig => ({
   setup: [],
   services: [],
   update: {},
+  daily: [],
 });

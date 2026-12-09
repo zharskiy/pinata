@@ -754,6 +754,7 @@ const CONFIG_SPEC: ObjectSpec = {
     setup: { type: "array", items: ARGV },
     services: { type: "array", items: SERVICE, check: servicesCheck },
     update: shape({ check: ARGV, command: ARGV }),
+    daily: { type: "array", items: ARGV },
   },
 };
 

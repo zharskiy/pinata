@@ -17,6 +17,7 @@ import {
   writeJsonFile,
 } from "../../shared/index.ts";
 import { type Backend, reachableOrUndefined, repoSessions } from "./backend.ts";
+import { reportDaily, startDaily } from "./daily.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf, warnFailure, writeNotices } from "./deps.ts";
 import { stopIdleGround } from "./ground.ts";
 import { sweepRepoSessions } from "./host-sessions.ts";
@@ -232,6 +233,10 @@ const collectGarbage = async (deps: CliDeps, backend: Backend | undefined) => {
 
   await writeJsonFile(stateLayout(stateDir).gcRecord, { lastRun: deps.now() });
 
+  await startDaily(deps).catch((error: unknown) => {
+    warnFailure(deps, "the daily commands did not start", error);
+  });
+
   await removeStateLeftovers(stateDir, deps.now());
 
   await pruneSessions(deps, engine);
@@ -305,6 +310,8 @@ export const sweepOrphans = async (
     await removeBuildLeftovers(pathsOf(deps).stateDir);
 
     const collected = (await gcDue(deps)) ? await collectGarbage(deps, backend) : [];
+
+    await reportDaily(deps);
 
     return [...swept, ...collected];
   } catch (error) {

@@ -83,7 +83,7 @@ sandbox-contract
 - No real secret enters the container: derivers and renderers take placeholders only (`pinata-` plus a salted hash, JWT-shaped for a JWT so claims still read), the proxy never substitutes in a query or body and scrubs secrets from response headers; `tests/support/expect-no-leak.ts` checks specs, argv, env, stdin and render files.
 - The container's only way out is the install's proxy through the relay, on an internal network with an isolated gateway; the SNI check and the private-range deny are always on.
 - `workspaceRoot` is never the home or above it, holds no protected path, and holds the git dir and common dir of every launch folder. It is mounted read-write whole, since a file bind is bypassed by letter case.
-- Host executables and inputs (host pi, git, the `update.check` argv, `mcp.json`, MCP import sources) must lie outside the sandbox-writable roots by path and by real path. A local `pi install` source inside them only gets a warning.
+- Host executables and inputs (host pi, git, the `update.check` and `daily` argvs, `mcp.json`, MCP import sources) must lie outside the sandbox-writable roots by path and by real path. A local `pi install` source inside them only gets a warning.
 - Intercepted host jobs that load settings run in an empty `<state>/mcp-login-<random>/` folder, so a project's `.pi/settings.json` (`npmCommand`) never runs on the host. `pi list`, `mcp list`, `config -l` and `install -l` stay in the sandbox for the same reason.
 - Liveness is pid and process start time, never a timer, so a sleeping Mac or a stopped pinata keeps its sandbox. The start time is `ps -o lstart=` in UTC on macOS, so neither a clock step nor a time-zone change touches it.
 - Locks nest in one order: preparation, ground, registry, or preparation, agent, sync or render. The VM lock and the seed locks are leaves, and the ground teardown only tries the build lock; the registry lock holds nothing else except in the uninstall and restart, which take ground, registry, then VM around `colima delete` so no launch registers meanwhile.
@@ -220,11 +220,12 @@ With `sessions.host` on, the container binds the repository's host session folde
 | `<state>/sync/baseline.json`, `packages.json`, `install-failed.json` | each sync and extension install check; removed by restart |
 | `<state>/seen.json` | a notice shown once |
 | `<state>/update/last-check.json` | an `update.check` that settles valid |
+| `<state>/daily/daily.log`, `last-run.json` | the `daily` run |
 | `<state>/proxy/proxy.json`, `egress.json`, `token`, `proxy.log*`, `access.log*` | proxy start; `egress.json` each launch; `proxy.json` removed at stop, `token` at ground teardown |
 | `<state>/salt`, `grants.json`, `grants.json.lock`, `image.json`, `gc.json`, `mcp-login.json` | as named; `image.json` removed by restart |
 | `<state>/provider-hosts/<pi version>.json` | first launch under that pi version; others go after 4 weeks |
 | `<state>/ca/` (`ca-cert.pem`, `ca-key.pem`, `ca.lock`, `extra.pem`, temporary `new-*`, `work-*`, swept after an hour) | first launch |
-| `<state>/locks/*.lock` (launches, ground, vm, build, render, agent, sync, `prepare-<h>`, `seed-<hash>`, `mcp-login-*`) and `<lock>.takeover`, one more `.takeover` per dead guard | while held |
+| `<state>/locks/*.lock` (launches, ground, vm, build, render, agent, sync, daily, `prepare-<h>`, `seed-<hash>`, `mcp-login-*`) and `<lock>.takeover`, one more `.takeover` per dead guard | while held |
 | `<state>/mcp-login-<random>/` | empty cwd of a host job; removed after use, else by the sweep after a day |
 | `<state>/replaced-pi-link` | install, when it replaces pi's managed link; read by uninstall |
 | `<agent dir>/sessions/` (0700) | a launch or `pinata init`, when missing |

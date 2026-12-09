@@ -80,6 +80,7 @@ MCP secret names (`isMcpSecretName`): split at camelCase and non-alphanumerics; 
 | Host MCP route reaches more | Named host servers with loopback http URLs only; fixed target and path; no upgrade, redirect or inner CONNECT. | `proxy/host-mcp.ts`, `hostpi/host-mcp.ts` | `proxy/host-mcp.test.ts` |
 | MCP import reads a planted source | Sandbox-writable sources are skipped; only loopback `/sse` URLs are probed. | `cli/pinata/import-mcp.ts` | `cli/pinata/import-mcp.test.ts` |
 | `update.check`/`update.command` runs a planted program | An argv path in a sandbox-writable root is refused; output is filtered. | `cli/core/update-check.ts`, `cli/pinata/update.ts` | `cli/update-check.test.ts` |
+| `daily` runs a planted program or stalls launches | Read only from the user's config, like `update.*` and `secret.command`, so no new boundary; an argv path in a sandbox-writable root is refused at each run; no shell; a detached runner kills each after 5 minutes. | `cli/core/daily.ts`, `cli/core/daily-run.ts` | `cli/daily.test.ts` |
 | Setup commands escape | They run in the agent container under its limits. | `cli/core/prepare.ts` | `cli/prepare.test.ts` |
 | Host root commands take sandbox input | Cache release, open-file `sudo` and git include are fixed text. | `vm/file-cache.ts`, `cli/core/open-files.ts` | `cli/pinata/open-files.test.ts` |
 | Clipboard moves data | OSC 52 copy only; paste copies in only one image path the sandbox cannot see. | `cli/core/clipboard.ts`, `container/clipboard.ts` | `container/clipboard.test.ts` |

@@ -135,6 +135,7 @@ export interface SandboxConfig {
   setup: string[][];
   services: ServiceEntry[];
   update: UpdateConfig;
+  daily: string[][];
 }
 
 export interface UserConfig {
@@ -156,6 +157,7 @@ export interface UserConfig {
   setup?: string[][];
   services?: ServiceEntry[];
   update?: UpdateConfig;
+  daily?: string[][];
 }
 
 export interface EffectiveConfig {

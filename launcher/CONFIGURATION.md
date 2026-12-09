@@ -66,6 +66,7 @@ There are no profiles and no per-project config, so:
 | `terminal.clipboard` | `true` | bridge copy, pasted image paths and Ctrl+V images |
 | `update.check` | none | host program that reports available updates |
 | `update.command` | none | host program `pinata update` runs instead of npm |
+| `daily` | none | host commands run once a day |
 
 ## Network access
 
@@ -322,6 +323,16 @@ There is no container engine inside, so `docker compose` and Testcontainers do n
 `status` is `current`, `available` or `required`. The [update-notice](../pi-extensions/extensions/update-notice/README.md) extension shows the answer, the changelog once per `id`. The check also runs on `pi --no-sandbox`, and one that has not answered when pi starts falls back to the last saved answer for the same pinata and pi versions. With `update.check` set, pi in the sandbox hides its own changelog block after a pi update; host pi still shows it once.
 
 `update.command` replaces `pinata update` and runs `pinata install` itself, which imports no MCP servers because pinata sets `PINATA_NO_MCP_IMPORT=1` for it. Give both programs an absolute path outside every folder a sandbox can write, so no sandbox can change them.
+
+## Daily commands
+
+```json
+{ "daily": [["/usr/local/bin/acme-tidy", "--quiet"]] }
+```
+
+Housekeeping for your Mac, such as keeping pi packages current. The commands run once a day, started by the first launch, `pinata stop` or session end once the daily sweep is due and the engine answers. They run in order in the background, without a shell, from your home folder, with no input and the launching shell's environment plus `PINATA_VERSION` and `PI_CODING_AGENT_DIR`.
+
+Nothing waits for them: one still running after 5 minutes is killed, and a failure does not stop the next. Output goes to `daily/daily.log` in the state folder, and the next launch shows each failure once. Pinata skips, with a warning, a command with an absolute item in a folder a sandbox can write.
 
 ## Sharing one config across a team
 
