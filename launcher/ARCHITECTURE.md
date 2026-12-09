@@ -58,7 +58,7 @@ sandbox-contract
 | Shipped code imports only by a plain string literal, outside `hostpi/*.mjs` | `test/architecture.test.ts` |
 | Only `vm/` holds Colima knowledge, apart from `.colima` among the protected home folders; the rest prints what `vm/` exports | `test/architecture.test.ts`; lint in TS and JS, by `test/lint/launcher-vm.grit` |
 | Only `engine/` holds Docker Engine API names | `test/architecture.test.ts`; lint in TS and JS, by `test/lint/launcher-engine.grit` |
-| The sandbox variables are named only in `sandbox-contract/`, which no extension imports; an extension's `PI_<EXTENSION>_*` names appear only in that extension, apart from prune's two in `sandbox-contract/prune.ts` | `test/architecture.test.ts`, `test/sandbox-settings.test.ts`; lint by `test/lint/sandbox-contract.grit` in TS and JS and in `launcher/`, `pi-extensions/platform/` and `shared/` by `test/lint/extension-variables.grit` |
+| The sandbox variables are named only in `sandbox-contract/`, which no extension imports; an extension's `PI_<EXTENSION>_*` names appear only in that extension | `test/architecture.test.ts`, `test/sandbox-settings.test.ts`; lint by `test/lint/sandbox-contract.grit` in TS and JS and in `launcher/`, `pi-extensions/platform/` and `shared/` by `test/lint/extension-variables.grit` |
 | No extension name or key appears in launcher code or schema; the kit's `examples/company/config.fragment.json` declares them, matched to each extension's settings | `test/architecture.test.ts`, `test/write-back.test.ts`; lint in TS and JS, by `test/lint/launcher-extension-names.grit` |
 
 ## Non-obvious files
@@ -186,7 +186,7 @@ The Dockerfile is ordered for the engine's layer cache, from what changes least 
 
 ## Host sessions
 
-With `sessions.host` on, the container binds the repository's host session folder, the one exception to never mounting under `~/.pi`. The slug is pi's formula, copied because pinata may not import pi. A sandboxed pi's prune markers in `.pi-prune/sandbox/` are removed only by pinata, after the engine confirms that launch's containers gone; a launch that ends while the engine is down leaves them.
+With `sessions.host` on, the container binds the repository's host session folder, the one exception to never mounting under `~/.pi`. The slug is pi's formula, copied because pinata may not import pi.
 
 ## Lifecycle and sweep
 
@@ -196,8 +196,8 @@ With `sessions.host` on, the container binds the repository's host session folde
 - The Colima VM keeps running after the last session ends: a cold start is slow, so the next launch should not pay for it. Only `pinata stop`, `restart`, `uninstall` or a reboot stop it.
 - The proxy checks the registry every 30 s and exits after two empty checks.
 - A hard-killed launcher runs no cleanup: its containers, and the relay and network when no other launch is live, stay until the next `pi` launch, `pinata stop` or a doctor that starts a sandbox sweeps them.
-- `sweepOrphans` runs at every launch start and end and at `pinata stop`. It removes containers of dead launches and their markers, drops a dead launch's record and markers once the engine shows none of its containers, forgets a repository whose folder is gone, and keeps a missing root while its recorded mount point is unmounted.
-- Once a day (`gc.json`, written only when the engine answered) the sweep removes unused images and a killed pinata's leftovers in `<state>`, then runs prune's session sweep (`session-prune`) over every folder of `<agent dir>/sessions/` with the `days` of `pi-prune.json`. It holds the folders of live launches and running agent containers of every install, and counts every sandbox marker as live.
+- `sweepOrphans` runs at every launch start and end and at `pinata stop`. It removes containers of dead launches, drops a dead launch's record once the engine shows none of its containers, forgets a repository whose folder is gone, and keeps a missing root while its recorded mount point is unmounted.
+- Once a day (`gc.json`, written only when the engine answered) the sweep removes unused images and a killed pinata's leftovers in `<state>`. Pinata prunes no sessions; a `daily` command can.
 - Image prune removes, from images that are unused, over an hour old, not current and of this install or of no install, only pinata's tags (`pinata-sandbox:`, and older versions' `pinata-base:local` and `pinata-layer:*`), and an untagged one by id. An image with another tag (one the user built `FROM` a pinata image inherits its labels) keeps that tag and stays.
 - The daily collection also takes untagged images over three days old that no container uses and no kept image builds on, one by one without force or parents, as containerd deletes parents with children. It is the one collection not scoped to the install.
 - `pinata stop`, `restart` and `uninstall` refuse while `vmSessions` counts a session.
@@ -229,8 +229,7 @@ With `sessions.host` on, the container binds the repository's host session folde
 | `<state>/mcp-login-<random>/` | empty cwd of a host job; removed after use, else by the sweep after a day |
 | `<state>/replaced-pi-link` | install, when it replaces pi's managed link; read by uninstall |
 | `<agent dir>/sessions/` (0700) | a launch or `pinata init`, when missing |
-| `<agent dir>/sessions/<slug>/` | host sessions: creation, a share probe, the sweep's `.rejected-<random>` renames and its deletion of links and special files, removal of a launch's `.pi-prune/sandbox/` markers |
-| session files, agent runs, `pi-subagents/`, `pi-prune/live/` and dead `.pi-prune/host/` markers, `<temp>/pi-handoff/` | deleted by the daily session prune |
+| `<agent dir>/sessions/<slug>/` | host sessions: creation, a share probe, the sweep's `.rejected-<random>` renames and its deletion of links and special files |
 | `<agent dir>/settings.json` and `pi-*.json` the table names | allowlisted keys written back at launch start and end; a missing `pi-*.json` created only from the volume copy |
 | `<agent dir>/mcp.json` | `pinata install`, adding servers and repairing local SSE urls, unless `--no-mcp-import` |
 | `~/.colima/pinata/`, colima's `_lima` files and image cache `~/Library/Caches/colima/` (uninstall keeps it), Docker context `colima-pinata` while the VM runs | `pinata init` creates the profile; restarts for shares or size only when no other launch is live |

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -67,18 +67,17 @@ const sessionIn = (folder: string) => {
   return file;
 };
 
-const prunedHost = (sessions: (agentDir: string) => string) => {
-  const host = freshHost();
+const DAY_MS = 86_400_000;
 
-  writeFileSync(join(host.info.agentDir, "pi-prune.json"), JSON.stringify({ days: 0 }));
-  host.info = { ...host.info, file: sessionIn(sessions(host.info.agentDir)) };
+const oldSessionIn = (folder: string) => {
+  const file = join(folder, "old.jsonl");
+  const then = new Date(Date.now() - 400 * DAY_MS);
 
-  return host;
+  writeFileSync(file, `${JSON.stringify({ type: "session", version: 3, id: "old", cwd: "/x" })}\n`);
+  utimesSync(file, then, then);
+
+  return file;
 };
-
-const markersIn = (folder: string, side: string) => readdirSync(join(folder, ".pi-prune", side));
-
-const liveDirOf = (agentDir: string) => join(agentDir, "pi-prune", "live");
 
 const errorsOf = (host: ReturnType<typeof freshHost>) =>
   host.notices.filter((notice) => notice.level === "error").map((notice) => notice.message);
@@ -92,32 +91,21 @@ afterEach(() => {
 });
 
 describe("prune under the sandbox contract's settings", () => {
-  it("marks the session folder pinata hands it with the launch id, on the sandbox side only", async () => {
+  it("sweeps the session folder pi is handed, keeps the open session and leaves no marker", async () => {
     const sessions = temp.make("pi-sandbox-sessions-");
+    const host = freshHost();
+    const open = sessionIn(sessions);
+    const old = oldSessionIn(sessions);
 
-    stub({ ...CONTAINER_SETTINGS, ...launchSettings("launch-a"), PI_CODING_AGENT_SESSION_DIR: sessions });
+    host.info = { ...host.info, file: open };
+    stub({ ...SANDBOXED, ...launchSettings("launch-a"), PI_CODING_AGENT_SESSION_DIR: sessions });
 
-    const host = await started(
-      "prune",
-      prunedHost(() => sessions),
-    );
+    await started("prune", host);
 
-    expect(markersIn(sessions, "sandbox")).toEqual([`launch-a.${process.pid}.current.jsonl`]);
-    expect(existsSync(liveDirOf(host.info.agentDir))).toBe(false);
-  });
+    await vi.waitFor(() => expect(existsSync(old)).toBe(false));
 
-  it("stays on the sandbox side with a random id when pi's exec carries no launch id", async () => {
-    stub(CONTAINER_SETTINGS);
-
-    const host = await started(
-      "prune",
-      prunedHost((agentDir) => join(agentDir, "sessions", "slug")),
-    );
-
-    expect(markersIn(join(host.info.agentDir, "sessions", "slug"), "sandbox")).toEqual([
-      expect.stringMatching(/^[0-9a-f]{16}\.\d+\.current\.jsonl$/),
-    ]);
-    expect(existsSync(liveDirOf(host.info.agentDir))).toBe(false);
+    expect(readdirSync(sessions)).toEqual(["current.jsonl"]);
+    expect(readdirSync(host.info.agentDir)).toEqual([]);
   });
 });
 

@@ -7,6 +7,8 @@ import {
   pruneConfirmed,
   type Removed,
   type Sources,
+  sweep,
+  sweptDays,
   totals,
 } from "../../../../shared/common/session-prune/index.ts";
 import type { Host, SessionInfo } from "../../../platform/pi-adapter/index.ts";
@@ -18,9 +20,7 @@ import {
   autoText,
   CONFIRM_TITLE,
   confirmText,
-  FOREIGN_TITLE,
   failedText,
-  foreignText,
   NO_TERMINAL,
   NOTHING_TEXT,
   outcomeText,
@@ -29,9 +29,34 @@ import {
   SCANNING,
   savedWithErrorsText,
   saveFailedText,
+  sweepLineText,
+  USAGE,
 } from "../ui/prune-report.ts";
+import type { Swept } from "./plugin.ts";
 
-type Offer = { plans: Plan[]; forced: Plan[]; counts: Removed[] };
+type Offer = { plans: Plan[]; counts: Removed[] };
+
+export type PruneCommand = {
+  sources: (info: SessionInfo) => Sources;
+  settings: () => { days: number; errors: readonly string[] };
+  started: () => Promise<Swept | undefined> | undefined;
+  print: (line: string) => void;
+};
+
+const SWEEP_ARG = "sweep";
+
+const joined = (first: Swept | undefined, second: Swept) => {
+  if (typeof second === "string" || first === undefined || typeof first === "string") {
+    return second;
+  }
+
+  const sum = (key: keyof Removed) => first.removed[key] + second.removed[key];
+
+  return {
+    removed: { sessions: sum("sessions"), runs: sum("runs"), handoffs: sum("handoffs"), bytes: sum("bytes") },
+    empties: first.empties + second.empties,
+  };
+};
 
 const busy = async <T>(host: Host, text: string, work: () => Promise<T>) => {
   host.ui.setWidget(NAMESPACE, progressLine(text), { above: true });
@@ -43,8 +68,33 @@ const busy = async <T>(host: Host, text: string, work: () => Promise<T>) => {
   }
 };
 
-export const registerPrune = (host: Host, sources: (info: SessionInfo) => Sources) => {
+export const registerPrune = (host: Host, command: PruneCommand) => {
+  const { sources } = command;
   let open = false;
+
+  const say = (info: SessionInfo, line: string) => {
+    if (info.mode === "print" || info.mode === "json") {
+      command.print(line);
+      return;
+    }
+
+    host.ui.notify(line, "info");
+  };
+
+  const sweepNow = async (info: SessionInfo) => {
+    const first = await command.started();
+    const { days, errors } = command.settings();
+
+    if (days === 0 || errors.length > 0) {
+      return sweepLineText(undefined, days, errors.length > 0);
+    }
+
+    const outcome = joined(first, await sweep(sources(info), days, Date.now()));
+
+    return typeof outcome === "string"
+      ? abortedText(outcome)
+      : sweepLineText(outcome.removed, sweptDays(days), false, outcome.empties);
+  };
 
   const choose = (info: SessionInfo, days: number) => {
     const failure = saveDays(info, days);
@@ -80,14 +130,7 @@ export const registerPrune = (host: Host, sources: (info: SessionInfo) => Source
   };
 
   const pickPrune = async (info: SessionInfo, offer: Offer, selected?: number): Promise<void> => {
-    const days = await host.ui.showForm(
-      intervalForm(
-        "prune",
-        offer.counts,
-        selected,
-        offer.plans.map(({ foreign }) => foreign),
-      ),
-    );
+    const days = await host.ui.showForm(intervalForm("prune", offer.counts, selected));
 
     if (days === undefined) {
       return menu(info, offer);
@@ -98,30 +141,23 @@ export const registerPrune = (host: Host, sources: (info: SessionInfo) => Source
     const expected = offer.counts[index];
     const some = itemsOf(expected) > 0;
 
-    if (some && !(await host.ui.confirm(CONFIRM_TITLE, confirmText(expected, days, confirmed.skipped)))) {
+    if (!some || !(await host.ui.confirm(CONFIRM_TITLE, confirmText(expected, days, confirmed.skipped)))) {
       return pickPrune(info, offer, days);
     }
 
-    const forced =
-      confirmed.foreign > 0 && (await host.ui.confirm(FOREIGN_TITLE, foreignText(confirmed.foreign, days)));
-
-    if (!some && !forced) {
-      return pickPrune(info, offer, days);
-    }
-
-    await pruneNow(info, forced ? offer.forced[index] : confirmed, days);
+    await pruneNow(info, confirmed, days);
   };
 
   const menu = async (info: SessionInfo, offer: Offer | undefined): Promise<void> => {
     const stored = loadDays(info);
     const configured = stored.errors.length === 0 ? stored.settings.days : undefined;
-    const kind = await host.ui.showForm(menuForm(offer?.counts[0], configured, offer?.plans[0].foreign));
+    const kind = await host.ui.showForm(menuForm(offer?.counts[0], configured));
 
     if (kind === undefined) {
       return;
     }
 
-    if (kind === "prune" && offer && itemsOf(offer.counts[0]) === 0 && offer.plans[0].foreign === 0) {
+    if (kind === "prune" && offer && itemsOf(offer.counts[0]) === 0) {
       host.ui.notify(NOTHING_TEXT, "info");
       return;
     }
@@ -148,13 +184,24 @@ export const registerPrune = (host: Host, sources: (info: SessionInfo) => Source
       return;
     }
 
-    await menu(info, { ...plans, counts: plans.plans.map(totals) });
+    await menu(info, { plans, counts: plans.map(totals) });
   };
 
   host.registerCommand("prune", {
     description: "Remove old sessions now or set automatic pruning",
-    run: async () => {
+    run: async (args) => {
       const info = host.session();
+      const arg = args.trim();
+
+      if (arg === SWEEP_ARG) {
+        say(info, await sweepNow(info).catch(failedText));
+        return;
+      }
+
+      if (arg !== "") {
+        say(info, USAGE);
+        return;
+      }
 
       if (info.mode !== "tui") {
         host.ui.notify(NO_TERMINAL, "info");

@@ -4,9 +4,8 @@ import { processMark, writeRepoRecord } from "../../shared/index.ts";
 import type { HostSessions } from "../../workspace/index.ts";
 import { type Backend, reachableOrUndefined } from "./backend.ts";
 import type { LaunchContext } from "./context.ts";
-import { type CliDeps, warnFailure, writeLine, writeNotices } from "./deps.ts";
+import { type CliDeps, warnFailure, writeLine } from "./deps.ts";
 import { sweepRepoSessions } from "./host-sessions.ts";
-import { clearMarkers } from "./markers.ts";
 import { whenLastOfRepo, withPrepareLock } from "./prepare.ts";
 import { removeRepoSandbox, sweepOrphans } from "./sweep.ts";
 
@@ -53,12 +52,6 @@ const removeOwnContainer = async (deps: CliDeps, launch: Launch, backend?: Backe
   );
 };
 
-const clearOwnMarkers = async (deps: CliDeps, launch: Launch, sessions: HostSessions) => {
-  if ("dir" in sessions) {
-    writeNotices(deps, await clearMarkers(sessions.dir, launch.launchId));
-  }
-};
-
 interface Ending {
   remaining: Launch[];
   backend?: Backend;
@@ -100,9 +93,7 @@ export const finishLaunch = async (
   const { launch, signal } = ending;
   const engine = await reachableOrUndefined(backend);
 
-  if (await removeOwnContainer(deps, launch, engine)) {
-    await clearOwnMarkers(deps, launch, ending.sessions);
-  }
+  await removeOwnContainer(deps, launch, engine);
 
   const ended = await endLaunch(context.stateDir, launch.launchId)
     .then((remaining) => endRepo(deps, context, { remaining, backend: engine, signal }))

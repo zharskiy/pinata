@@ -1,4 +1,4 @@
-import { INTERVALS } from "./settings.ts";
+import { INTERVALS, sweptDays } from "./settings.ts";
 import { apply, clearEmpties } from "./sweep-apply.ts";
 import { cutoffAt, type Plan, plan, within } from "./sweep-plan.ts";
 import { type Sources, scan } from "./sweep-scan.ts";
@@ -10,33 +10,25 @@ export const planIntervals = async (sources: Sources, now: number) => {
     return scanned;
   }
 
-  const cutoffs = INTERVALS.map((days) => cutoffAt(now, days));
-
-  return {
-    plans: cutoffs.map((cutoff) => plan(scanned, cutoff)),
-    forced: cutoffs.map((cutoff) => plan(scanned, cutoff, true)),
-  };
+  return INTERVALS.map((days) => plan(scanned, cutoffAt(now, days)));
 };
 
 export const pruneConfirmed = async (sources: Sources, confirmed: Plan, days: number, now: number) => {
   const cutoff = cutoffAt(now, days);
-  const forced = confirmed.chains.flat().some(({ foreign }) => foreign);
   const scanned = await scan(sources, cutoff, now);
 
-  return typeof scanned === "string"
-    ? scanned
-    : apply(within(plan(scanned, cutoff, forced), confirmed), sources.live);
+  return typeof scanned === "string" ? scanned : apply(within(plan(scanned, cutoff), confirmed), sources.own);
 };
 
 export const sweep = async (sources: Sources, days: number, now: number) => {
-  const cutoff = cutoffAt(now, days);
+  const cutoff = cutoffAt(now, sweptDays(days));
   const scanned = await scan(sources, cutoff, now);
 
   if (typeof scanned === "string") {
     return scanned;
   }
 
-  const removed = await apply(plan(scanned, cutoff), sources.live);
+  const removed = await apply(plan(scanned, cutoff), sources.own);
   const empties = await clearEmpties(scanned.empties);
 
   return { removed, empties };

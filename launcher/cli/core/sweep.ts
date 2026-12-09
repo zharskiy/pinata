@@ -1,10 +1,16 @@
 import { stat } from "node:fs/promises";
-import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+import { dirname } from "node:path";
 import { counted, hasErrorCode } from "../../../shared/helpers/index.ts";
 import { discardContainer, listLauncherContainers } from "../../container/index.ts";
 import { type ContainerSummary, isSession, LABELS } from "../../engine/index.ts";
 import { collectDanglingImages, collectImages, removeBuildLeftovers } from "../../image/index.ts";
-import { type Launch, launchState, liveLaunches, withLaunchLock } from "../../launches/index.ts";
+import {
+  dropDeadLaunch,
+  type Launch,
+  launchState,
+  liveLaunches,
+  withLaunchLock,
+} from "../../launches/index.ts";
 import {
   forgetRepo,
   isMounted,
@@ -18,12 +24,10 @@ import {
 } from "../../shared/index.ts";
 import { type Backend, reachableOrUndefined, repoSessions } from "./backend.ts";
 import { reportDaily, startDaily } from "./daily.ts";
-import { type CliDeps, hostAgentDirOf, pathsOf, warnFailure, writeNotices } from "./deps.ts";
+import { type CliDeps, pathsOf, warnFailure } from "./deps.ts";
 import { stopIdleGround } from "./ground.ts";
 import { sweepRepoSessions } from "./host-sessions.ts";
-import { clearMarkers, settleDeadLaunches } from "./markers.ts";
 import { whenNotPreparing } from "./prepare.ts";
-import { pruneSessions } from "./prune-sessions.ts";
 import { removeStateLeftovers } from "./state-leftovers.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -56,20 +60,16 @@ const rootState = async (record: RepoRecord | undefined) => {
 
 const launchIdOf = (container: ContainerSummary) => container.labels[LABELS.launchId] ?? "";
 
-const markersOf = (deps: CliDeps, container: ContainerSummary) => {
-  const dir = container.labels[LABELS.sessionDir] ?? "";
-  const sessions = join(resolve(hostAgentDirOf(deps)), "sessions");
+const dropDeadLaunches = async (deps: CliDeps, engine: Backend, dead: Launch[]) => {
+  if (dead.length === 0) {
+    return;
+  }
 
-  return isAbsolute(dir) && join(sessions, basename(dir)) === dir
-    ? [{ dir, launchId: launchIdOf(container) }]
-    : [];
-};
+  const containers = await listLauncherContainers(engine);
+  const carried = new Set(containers.map(launchIdOf));
+  const gone = dead.filter((launch) => !carried.has(launch.launchId));
 
-const clearMarkersOf = async (deps: CliDeps, containers: ContainerSummary[]) => {
-  const targets = containers.flatMap((container) => markersOf(deps, container));
-  const notices = await Promise.all(targets.map((target) => clearMarkers(target.dir, target.launchId)));
-
-  writeNotices(deps, notices.flat());
+  await Promise.all(gone.map((launch) => dropDeadLaunch(pathsOf(deps).stateDir, launch.launchId)));
 };
 
 const clearEngine = async (deps: CliDeps, repoHash: string, backend?: Backend) => {
@@ -81,8 +81,6 @@ const clearEngine = async (deps: CliDeps, repoHash: string, backend?: Backend) =
     const containers = await repoSessions(backend, repoHash);
 
     await Promise.all(containers.map((container) => discardContainer(backend, container)));
-
-    await clearMarkersOf(deps, containers);
 
     return containers.map((container) => `removed container ${container.name} (${container.id})`);
   } catch (error) {
@@ -123,20 +121,13 @@ const removeDeadLaunches = async (
       discardContainer(backend, agent).then(
         () => true,
         (error: unknown) => {
-          warnFailure(deps, `${endedOf(agent)} was not removed, its session markers stay`, error);
+          warnFailure(deps, `${endedOf(agent)} was not removed`, error);
 
           return false;
         },
       ),
     ),
   );
-  const kept = new Set(dead.filter((_, index) => !removed[index]).map(launchIdOf));
-
-  await clearMarkersOf(
-    deps,
-    dead.filter((agent) => !kept.has(launchIdOf(agent))),
-  );
-
   return dead.filter((_, index) => removed[index]).map((agent) => `removed ${endedOf(agent)}`);
 };
 
@@ -239,8 +230,6 @@ const collectGarbage = async (deps: CliDeps, backend: Backend | undefined) => {
 
   await removeStateLeftovers(stateDir, deps.now());
 
-  await pruneSessions(deps, engine);
-
   return [
     ...images.map((image) => `removed image ${image}`),
     ...(dangling.length === 0 ? [] : [`removed ${counted(dangling.length, "untagged build image")}`]),
@@ -283,7 +272,9 @@ const sweepRepos = async (deps: CliDeps, backend: Backend | undefined) => {
   );
 
   if (engine !== undefined) {
-    await settleDeadLaunches(deps, engine, launches.dead);
+    await dropDeadLaunches(deps, engine, launches.dead).catch((error: unknown) => {
+      warnFailure(deps, "the records of ended launches were not removed", error);
+    });
   }
 
   return lines.flat();

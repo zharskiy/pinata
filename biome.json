@@ -1416,7 +1416,6 @@
         "pi-extensions/platform/**",
         "shared/common/**",
         "shared/helpers/**",
-        "!launcher/sandbox-contract/prune.ts",
         "!**/tests/**"
       ],
       "plugins": ["./test/lint/extension-variables.grit"]

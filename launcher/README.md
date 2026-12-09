@@ -89,7 +89,7 @@ The VM runs after pi exits until `pinata stop`.
 - **Only HTTPS leaves.** Your Mac's `localhost` is out of reach, except MCP servers named in `egress.hostMcp`. Raw-socket tools like `ping` fail.
 - **Home lives in memory.** Keep caches in [`mounts.volumes`](CONFIGURATION.md#volumes); pi's own files live in one volume every folder shares.
 - **Build output is shared with your Mac** and built for Linux.
-- **Sessions are shared.** `/resume` on your Mac lists sandbox sessions, and a daily prune removes old ones by `/prune`'s days.
+- **Sessions are shared.** `/resume` on your Mac lists sandbox sessions, and prune removes old ones by `/prune`'s days.
 - **Clipboard and pasted images work.** Copy reaches the macOS clipboard, and pasted image paths and Ctrl+V images are copied in; `terminal.clipboard: false` turns this off.
 - **Some settings come back.** Model, theme and other preferences changed inside reach your Mac when pi exits ([Settings written back](CONFIGURATION.md#settings-written-back)).
 

@@ -31,7 +31,7 @@ Platform layers, under `pi-extensions/platform/`, and `shared/common/`:
 - [ui-kit](pi-extensions/platform/ui-kit/): theme-aware components: rows, hints, lists, scroll windows, forms and tabs.
 - [extension-manager](pi-extensions/platform/extension-manager/): `createManagedExtension`, plugins, the bus and settings loading.
 - [mcp-migrate](shared/common/mcp-migrate/): imports MCP servers from other tools into a `mcp.json`, for `/mcp-import` and `pinata install`.
-- [session-prune](shared/common/session-prune/): the sweep of old sessions, agent runs and handoff folders, for `/prune` and pinata's daily host prune.
+- [session-prune](shared/common/session-prune/): the sweep of old sessions, agent runs and handoff folders, and the freshness that keeps open sessions, for prune.
 
 Extensions, each a folder under `pi-extensions/extensions/` listed in `package.json` `pi.extensions`:
 
@@ -78,7 +78,7 @@ Extensions write under pi's agent dir (`~/.pi/agent` by default) or session dir 
 - settings files `<agentDir>/pi-<extension>.json`, and `<cwd>/.pi/pi-<extension>.json` in trusted projects;
 - pi's own `<agentDir>/settings.json`, through pi's `SettingsManager`: model-default writes `defaultProvider`, `defaultModel`, `enabledModels` and `defaultThinkingLevel` when the user picks a model or thinking level in the main session;
 - custom session entries named `<namespace>:<kind>`, and each session's agent runs (`<session stem>/agents/`, or `<agentDir>/pi-subagents/<id>/` without a session file);
-- prune's liveness markers: `<agentDir>/pi-prune/live/<session id>.<pid>.json` from a host pi, and empty files under `.pi-prune/host/` or `.pi-prune/sandbox/` beside the session file while a session is open;
+- prune's freshness: the modification times of the open session file, its parent, its agent run folders and its handoff folder, moved up to a day ago while a pi holds them;
 - `<agentDir>/pi-prune.json`, which `/prune` writes when the user picks an `Auto-prune` interval.
 
 Outside them:

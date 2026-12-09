@@ -1,5 +1,3 @@
-import { PRUNE_CONTAINER_SETTINGS, pruneLaunchSettings } from "./prune.ts";
-
 export const NOTICE_STATUSES = ["current", "available", "required"] as const;
 
 type NoticeStatus = (typeof NOTICE_STATUSES)[number];
@@ -10,12 +8,9 @@ export interface SessionNotice {
   changelog?: { id: string; markdown: string; title?: string };
 }
 
-export const CONTAINER_SETTINGS = { PINATA: "1", ...PRUNE_CONTAINER_SETTINGS } as const;
+export const CONTAINER_SETTINGS = { PINATA: "1" } as const;
 
-export const launchSettings = (launchId: string) => ({
-  PINATA_LAUNCH_ID: launchId,
-  ...pruneLaunchSettings(launchId),
-});
+export const launchSettings = (launchId: string) => ({ PINATA_LAUNCH_ID: launchId });
 
 export const noticeSettings = (notice: string) => ({ PINATA_SESSION_NOTICE: notice });
 

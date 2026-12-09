@@ -1,26 +1,23 @@
 # prune architecture
 
-The pi side of the session sweep: liveness markers for this process, the sweep at session start and the `/prune` command. Entry: `api/plugin.ts`.
+The pi side of the session sweep: freshness for the sessions this process holds, the sweep at session start and the `/prune` command. Entry: `api/plugin.ts`.
 
-The scan, plan and apply steps and every deletion-safety rule live in [`common/session-prune/`](../../../shared/common/session-prune/ARCHITECTURE.md), which pinata's daily host prune runs too; see its [Safety](../../../shared/common/session-prune/ARCHITECTURE.md#safety) and [Forced removal](../../../shared/common/session-prune/ARCHITECTURE.md#forced-removal). This file does not restate them.
+The scan, plan and apply steps, the freshness rule and every deletion-safety rule live in [`common/session-prune/`](../../../shared/common/session-prune/ARCHITECTURE.md); see its [Open means fresh](../../../shared/common/session-prune/ARCHITECTURE.md#open-means-fresh) and [Safety](../../../shared/common/session-prune/ARCHITECTURE.md#safety). This file does not restate them.
 
 ## How it fits
 
-- Session start: `claimMarkers` writes the markers of this side, then, on the first start of the process only, `sweep` runs in the background at the configured `days` and reports in one notice.
+- Session start: `keepFresh` runs for the new session and again every hour on an unref'd timer, which the session's shutdown clears. On the first start of the process only, `sweep` then runs in the background at the configured `days` and reports in one notice.
 - `/prune`: `Prune now` plans every interval from one scan, confirms, and applies through `pruneConfirmed`; `Auto-prune` saves `days` with `saveDays` and removes nothing.
+- `/prune sweep`: waits for the start sweep, sweeps once more and tells both as one line, on stderr in print and json mode, as a notice otherwise. It needs no model, so `pi --no-session -p "/prune sweep"` can run on a schedule.
 
 ## Invariants
 
-- The sweep runs once per process. The record comes from `globalRecord`, because pi builds a new extension instance for each session in the same process.
-- Markers are written at every session start and released only on `quit`, so every session this process opened stays held until it exits.
-- No sweep at start when `days` is 0, the settings have errors or the marker could not be written, since a pi whose own session is unmarked could remove it.
-- The side is the host unless `PI_PRUNE_SIDE=sandbox`, then the launch id in `PI_PRUNE_LAUNCH`, because each side has its own process ids and judges only its own markers by pid. Pinata sets both in its sandbox. Without a usable launch id a random one is used, and pinata never cleans those markers.
-- In a container from a launcher that does not set `PI_PRUNE_SIDE`, prune is on the host side: it marks no session in `PI_CODING_AGENT_SESSION_DIR` and judges other launches' central markers on the shared agent volume by pid, so a host pi or another launch can delete a session still open there. Pinata does not install the extensions, so whoever installs them keeps them on a version that matches the launcher's.
-- On the sandbox side the sources add the absolute folder in pi's `PI_CODING_AGENT_SESSION_DIR`; on the host side it is ignored, so a stray value never widens what the host sweeps.
-- Only `/prune` forces a chain held by foreign markers, after its own second confirm. The sweep at start never forces.
-- `days` is read only from the user file, so a file committed to a repository cannot remove sessions. A project `pi-prune.json` in a trusted project is a settings error, which stops the sweep at start.
+- The sweep runs once per process and a freshness failure is told once per process. The record comes from `globalRecord`, because pi builds a new extension instance for each session in the same process; the timer belongs to the instance.
+- No sweep when `days` is 0 or the settings have errors. A freshness failure does not stop the sweep, because the sweeping pi holds its own session in memory.
+- The sources add the absolute folder in pi's `PI_CODING_AGENT_SESSION_DIR`, which is how a sandbox hands pi its session folder. No other variable changes what is swept.
+- `days` is read only from the user file, so a file committed to a repository cannot remove sessions. A project `pi-prune.json` in a trusted project is a settings error, which stops the sweep.
 
 ## Depends on
 
 - Pi loads no extensions in agent sessions, so only main pi processes sweep.
-- Pinata removes a finished launch's sandbox markers on the host with `clearLaunchMarkers` ([pinata's sweep](../../../launcher/ARCHITECTURE.md#lifecycle-and-sweep)).
+- In print mode pi runs an extension command without a model and drops notices, so `/prune sweep` writes its line itself, and a freshness failure in a print run goes untold.

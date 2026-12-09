@@ -7,7 +7,7 @@ export type RootState = "safe" | "missing" | "unsafe";
 
 export type HandoffScan = { owned: Map<string, Aged>; orphans: Aged[]; empties: string[] };
 
-type Ids = { measured: ReadonlySet<string>; claimed: ReadonlySet<string>; live: ReadonlySet<string> };
+type Ids = { measured: ReadonlySet<string>; claimed: ReadonlySet<string>; held: ReadonlySet<string> };
 
 type Ages = { latestCutoff: number; emptyBefore: number };
 
@@ -33,7 +33,7 @@ const judge = async (root: string, name: string, ages: Ages, ids: Ids): Promise<
     return {};
   }
 
-  const empty = stat.mtimeMs < ages.emptyBefore && !ids.live.has(name) ? { empty: dir } : {};
+  const empty = stat.mtimeMs < ages.emptyBefore && !ids.held.has(name) ? { empty: dir } : {};
 
   if (ids.measured.has(name)) {
     const { touched, bytes } = await measure(dir, stat);

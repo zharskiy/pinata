@@ -100,8 +100,6 @@ describe("handoff shortcuts", () => {
 
   it("plans from one scan the same as fresh scans and a naive reference at every interval", async () => {
     const layout = fabricate();
-    const alive = { isAlive: (pid: number) => pid === 7 };
-
     layout.session("fresh", RECENT);
     layout.handoff("fresh", OLD);
     layout.fallbackRun("fresh", "scout-1", OLD);
@@ -111,8 +109,7 @@ describe("handoff shortcuts", () => {
     layout.session("old", OLD);
     layout.run("old", "scout-1", OLD);
     layout.handoff("old", RECENT);
-    layout.marker("live-id", 7);
-    layout.handoff("live-id", OLD);
+    layout.handoff("current-id", OLD);
     layout.run("gone", "scout-1", daysAgo(30));
     layout.fallbackRun("nobody", "scout-1", daysAgo(100));
     layout.unreadable("headerless", `${JSON.stringify({ type: "message" })}\n`);
@@ -124,8 +121,8 @@ describe("handoff shortcuts", () => {
       layout.handoff(`orphan-${days}`, daysAgo(days));
     });
 
-    const claimed = new Set(["fresh", "month", "old", "live-id", "current-id"]);
-    const scanned = await layout.scanned({ ...alive, days: WEEK });
+    const claimed = new Set(["fresh", "month", "old", "current-id"]);
+    const scanned = await layout.scanned({ days: WEEK });
 
     const checks = await Promise.all(
       INTERVALS.map(async (days) => {
@@ -134,7 +131,7 @@ describe("handoff shortcuts", () => {
 
         return {
           same: fromScan,
-          fresh: await layout.planned({ ...alive, days }),
+          fresh: await layout.planned({ days }),
           handoffs: fromScan.orphans.handoffs.map(({ dir }) => dir).sort(),
           naive: naiveOrphans(layout.handoffRoot, claimed, cutoff),
         };
