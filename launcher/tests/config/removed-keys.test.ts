@@ -21,6 +21,10 @@ describe("removed config keys", () => {
         "config: resources.memoryGiB was removed: delete it; vm.memoryGiB sizes the VM the sandbox runs in",
       ],
       [
+        { vm: { releaseFileCache: false } },
+        "config: vm.releaseFileCache was removed: delete it; the VM's file cache is now always released before your Mac runs out of open files",
+      ],
+      [
         ruleWith({ file: "~/a.json", pointer: "/a" }),
         'config: credentials.rules[0].secret.pointer was removed: use "key" with the same JSON pointer; "format" defaults to "json"',
       ],

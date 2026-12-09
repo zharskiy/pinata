@@ -54,7 +54,6 @@ interface VmConfig {
   cpus?: number;
   memoryGiB?: number;
   diskGiB?: number;
-  releaseFileCache: boolean;
 }
 
 export interface VolumeEntry {

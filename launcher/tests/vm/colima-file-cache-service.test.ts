@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 import type { RunResult } from "../../shared/index.ts";
 import {
   createFileCacheService,
-  DISABLE_SCRIPT,
   fileLimitOf,
   installScript,
   watcherScript,
@@ -176,23 +175,15 @@ describe("ensuring the file cache service", () => {
   it("installs it as root with the host's limit on stdin, in a process group a timeout ends whole", async () => {
     const { service, sent } = serviceOf(ok);
 
-    await service.ensure(true);
+    await service.ensure();
 
     expect(sent).toEqual([{ command: ["sudo", "sh", "-s"], input: installScript(LIMIT), ownGroup: true }]);
-  });
-
-  it("stops and disables it when the release is off", async () => {
-    const { service, sent } = serviceOf(ok);
-
-    await service.ensure(false);
-
-    expect(sent).toEqual([{ command: ["sudo", "sh", "-s"], input: DISABLE_SCRIPT, ownGroup: true }]);
   });
 
   it("installs nothing without a limit", async () => {
     const { service, sent } = serviceOf(ok, {});
 
-    await service.ensure(true);
+    await service.ensure();
 
     expect(sent).toEqual([]);
   });
@@ -200,8 +191,7 @@ describe("ensuring the file cache service", () => {
   it("never throws for an unreachable VM", async () => {
     const unreachable = serviceOf(() => Promise.reject(new Error("colima: command not found")));
 
-    await expect(unreachable.service.ensure(true)).resolves.toBeUndefined();
-    await expect(unreachable.service.ensure(false)).resolves.toBeUndefined();
+    await expect(unreachable.service.ensure()).resolves.toBeUndefined();
   });
 
   it("reads whether the service is active, or that the VM does not answer, with the host's limit", async () => {
@@ -229,7 +219,7 @@ describe("ensuring the file cache service", () => {
       detect: async () => ({ available: true }),
     });
 
-    await vm.ensureFileCacheRelease(true);
+    await vm.ensureFileCacheRelease();
 
     const ssh = fake.calls.find((call) => call.file === "colima");
 

@@ -781,11 +781,7 @@ const sandboxSession = async (
       allowlist,
       seenChangelog: seenChangelogOf(context, host.pi),
     };
-    ended.releasing = probe
-      ? undefined
-      : backend.vm
-          .ensureFileCacheRelease(context.effective.config.vm.releaseFileCache)
-          .catch(() => undefined);
+    ended.releasing = probe ? undefined : backend.vm.ensureFileCacheRelease().catch(() => undefined);
 
     return await use({ ...prepared, backend, host, proxy, launch, forwarded });
   } finally {

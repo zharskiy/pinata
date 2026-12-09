@@ -1243,7 +1243,7 @@ describe("pinata doctor file cache", () => {
     });
   });
 
-  it("skips off macOS, with vm.releaseFileCache off and once the vm stage failed, reading nothing", async () => {
+  it("skips off macOS and once the vm stage failed, reading nothing", async () => {
     const reads: string[] = [];
     const readFileCacheRelease = async () => {
       reads.push("read");
@@ -1252,10 +1252,6 @@ describe("pinata doctor file cache", () => {
     };
 
     const linux = await fileCacheCheck({ readFileCacheRelease }, { platform: "linux" });
-    const off = await fileCacheCheck(
-      { readFileCacheRelease },
-      { userConfig: { vm: { releaseFileCache: false } } },
-    );
     const stopped = await fileCacheCheck({
       readFileCacheRelease,
       ensureRunning: async () => {
@@ -1264,10 +1260,6 @@ describe("pinata doctor file cache", () => {
     });
 
     expect(linux.found).toMatchObject({ status: "skip", detail: "only needed on macOS" });
-    expect(off.found).toMatchObject({
-      status: "skip",
-      detail: "vm.releaseFileCache is off, so nothing releases the VM's file cache",
-    });
     expect(stopped.found).toMatchObject({ status: "skip", detail: "the sandbox VM is not running" });
     expect(reads).toEqual([]);
   });

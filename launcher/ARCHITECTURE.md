@@ -234,7 +234,7 @@ With `sessions.host` on, the container binds the repository's host session folde
 | `~/.local/bin/` (created when missing), `~/.local/bin/pi` (0755 script), `~/.local/bin/pinata` (checkout only) | `pinata install`; removed by uninstall, which restores pi's link |
 | marked block in `~/.zshrc` (created when missing), `~/.bashrc` and `~/.bash_profile` (only when they exist) | `pinata install`; removed by uninstall |
 | git block at the start of the global git config | `pinata install`; cut from the other global git files; removed by uninstall |
-| `/etc/pinata/file-cache.sh`, `/etc/systemd/system/pinata-file-cache.service` in the VM | each launch with `vm.releaseFileCache` on |
+| `/etc/pinata/file-cache.sh`, `/etc/systemd/system/pinata-file-cache.service` in the VM | each launch |
 | npm's global packages | `pinata update` (`npm install -g`) and uninstall (`npm uninstall -g`), outside a checkout |
 | `<agent dir>/settings.json` `packages` | host pi's `pi install` and `pi remove` of pinata's sources |
 | `<state>` and an empty `<agent dir>/pinata/` | removed by uninstall, refused for a link or a folder that is not a state dir |

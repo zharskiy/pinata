@@ -27,6 +27,7 @@ Run `pinata config`. A removed key stops it, and every launch, with a message na
 | `credentials.derive.enabled: false` | `credentials.derive.hosts: []` |
 | `resources.cpus` | nothing; `vm.cpus` sizes the VM, and the agent's container may use all of it |
 | `resources.memoryGiB` | nothing; `vm.memoryGiB` sizes the VM |
+| `vm.releaseFileCache` | nothing; the release is always on |
 | `"pointer": "/a/b"` in a rule's `secret` | `"key": "/a/b"`; `format` defaults to `json` |
 | `"urlPassword": true` in a rule's `secret` | `"url": "password"` |
 | `"urlUsername": true` in a rule's `secret` | `"url": "username"` |
@@ -64,9 +65,9 @@ description: "Use when: reviewing a diff"
 
 ## 6. Remove the old boot job
 
-`pinata install` of 1.3.0 to 1.7.0 raised `kern.maxfiles` and left a boot job, label `local.pinata.maxfiles`, that sets it at each startup. Pinata no longer raises it, and neither install nor uninstall removes the job. Leaving it is harmless.
+`pinata install` of 1.3.0 to 1.7.0 raised `kern.maxfiles` and left a boot job, label `local.pinata.maxfiles`, that sets it at each startup. Pinata no longer raises it or removes the job. Leaving it is harmless.
 
-On each Mac, `ls /Library/LaunchDaemons/local.pinata.maxfiles.plist` shows whether it is there. To remove it, with an administrator password:
+`ls /Library/LaunchDaemons/local.pinata.maxfiles.plist` shows whether a Mac has it. To remove it, as an administrator:
 
 ```bash
 sudo launchctl bootout system/local.pinata.maxfiles

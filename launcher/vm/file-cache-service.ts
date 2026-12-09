@@ -94,28 +94,21 @@ else
 fi
 `;
 
-export const DISABLE_SCRIPT = `systemctl disable -q --now ${SERVICE} 2>/dev/null || true
-`;
-
 export const createFileCacheService = (deps: FileCacheServiceDeps) => {
-  const runInVm = async (script: string) => {
-    await deps
-      .shell(["sudo", "sh", "-s"], { input: script, timeoutMs: ENSURE_TIMEOUT_MS, ownGroup: true })
-      .catch(() => undefined);
-  };
+  const ensure = async () => {
+    const limit = await deps.limit().catch(() => undefined);
 
-  const ensure = async (release: boolean) => {
-    if (!release) {
-      await runInVm(DISABLE_SCRIPT);
-
+    if (limit === undefined) {
       return;
     }
 
-    const limit = await deps.limit().catch(() => undefined);
-
-    if (limit !== undefined) {
-      await runInVm(installScript(limit));
-    }
+    await deps
+      .shell(["sudo", "sh", "-s"], {
+        input: installScript(limit),
+        timeoutMs: ENSURE_TIMEOUT_MS,
+        ownGroup: true,
+      })
+      .catch(() => undefined);
   };
 
   const read = async (): Promise<VmFileCacheRelease> => {

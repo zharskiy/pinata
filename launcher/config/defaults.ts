@@ -14,7 +14,7 @@ export const defaultConfig = (): SandboxConfig => ({
   mounts: { volumes: [], binds: [] },
   env: { allow: [], set: {} },
   resources: { pids: DEFAULT_PIDS },
-  vm: { releaseFileCache: true },
+  vm: {},
   sessions: { host: true },
   terminal: { clipboard: true },
   writeBack: { enabled: true, exclude: {}, add: {} },

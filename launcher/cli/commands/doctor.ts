@@ -207,13 +207,9 @@ const sizeCheck = async (deps: CliDeps, context: LaunchContext, sandbox: Sandbox
     : passed(current, { brief });
 };
 
-const fileCacheCheck = async (deps: CliDeps, context: LaunchContext, vm: Vm, running?: boolean) => {
+const fileCacheCheck = async (deps: CliDeps, vm: Vm, running?: boolean) => {
   if (deps.platform !== "darwin") {
     return skipped("only needed on macOS", { neutral: true });
-  }
-
-  if (!context.effective.config.vm.releaseFileCache) {
-    return skipped("vm.releaseFileCache is off, so nothing releases the VM's file cache", { neutral: true });
   }
 
   if (running === false) {
@@ -597,7 +593,7 @@ const runChecks = async (
 
   run.checks.push({
     id: "file cache",
-    result: await attempt(() => fileCacheCheck(deps, context, backend.vm, run.vmRunning)),
+    result: await attempt(() => fileCacheCheck(deps, backend.vm, run.vmRunning)),
   });
 
   run.progress.line("checking the host");

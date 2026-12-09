@@ -653,7 +653,7 @@ describe("the doctor and the VM", () => {
     expect(asked.shared).toBe(0);
   });
 
-  it("does not ensure the file cache release service, even with vm.releaseFileCache on", async () => {
+  it("does not ensure the file cache release service", async () => {
     const watched: string[] = [];
     const { harness } = await fakeHarness({
       fake: {
@@ -667,8 +667,6 @@ describe("the doctor and the VM", () => {
         },
       },
     });
-
-    await harness.writeJson(harness.userConfigFile, { vm: { releaseFileCache: true } });
 
     await runPinata(["doctor"], harness.deps);
 

@@ -69,7 +69,7 @@ export interface VmFileCacheRelease {
 }
 
 export interface Vm {
-  ensureFileCacheRelease(release: boolean): Promise<void>;
+  ensureFileCacheRelease(): Promise<void>;
   readFileCacheRelease(): Promise<VmFileCacheRelease>;
   ensureRunning(report: VmReport, shares: VmShare[], size?: VmTarget): Promise<void>;
   coverage(paths: VmPath[]): Promise<VmCoverage | "unreadable" | undefined>;

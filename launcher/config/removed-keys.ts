@@ -8,6 +8,10 @@ const REMOVED_KEYS: Array<[string, string]> = [
   ],
   ["resources.cpus", "delete it; vm.cpus sizes the VM the sandbox runs in"],
   ["resources.memoryGiB", "delete it; vm.memoryGiB sizes the VM the sandbox runs in"],
+  [
+    "vm.releaseFileCache",
+    "delete it; the VM's file cache is now always released before your Mac runs out of open files",
+  ],
 ];
 
 const REMOVED_SECRET_KEYS: Array<[string, string]> = [

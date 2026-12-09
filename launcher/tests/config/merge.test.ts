@@ -41,7 +41,7 @@ const COMPLETE_CONFIG: UserConfig = {
   services: [{ name: "db", command: ["db"], memoryGiB: 1 }],
   env: { allow: ["EDITOR"], set: { CI: "1", EDITOR: "vi" } },
   resources: { pids: 8192, openFiles: 65536, shmMiB: 1024 },
-  vm: { cpus: 4, memoryGiB: 8, diskGiB: 80, releaseFileCache: false },
+  vm: { cpus: 4, memoryGiB: 8, diskGiB: 80 },
   sessions: { host: false },
   terminal: { clipboard: false },
   writeBack: {
@@ -91,13 +91,6 @@ describe("mergeConfig with part of the keys", () => {
     expect(config.egress).toEqual({ allow: ["mine.test"], deny: [], privateHosts: [], hostMcp: [] });
     expect(config.sessions.host).toBe(true);
     expect(sources).toMatchObject({ "egress.allow": "config", "egress.deny": "default" });
-  });
-
-  it("lets the config set one key of an object and keeps the default of its sibling", () => {
-    const { config, sources } = merge({ vm: { cpus: 4 } });
-
-    expect(config.vm).toEqual({ cpus: 4, releaseFileCache: true });
-    expect(sources).toMatchObject({ "vm.cpus": "config", "vm.releaseFileCache": "default" });
   });
 
   it("takes env.allow from the config as written", () => {

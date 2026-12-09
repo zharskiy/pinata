@@ -372,47 +372,40 @@ describe("the proxy route of the install", () => {
 });
 
 describe("the VM's file cache release", () => {
-  const ensuredLaunch = async (
-    config: Record<string, unknown>,
-    ensure: (release: boolean) => Promise<void>,
-  ) => {
-    const asked: boolean[] = [];
+  const ensuredLaunch = async (ensure: () => Promise<void>) => {
+    let asked = 0;
     const { harness } = await fakeHarness({
       fake: {
         vm: {
-          ensureFileCacheRelease: (release) => {
-            asked.push(release);
+          ensureFileCacheRelease: () => {
+            asked += 1;
 
-            return ensure(release);
+            return ensure();
           },
         },
       },
     });
 
-    await harness.writeJson(harness.userConfigFile, config);
-
     return { code: await run([], harness.deps), asked };
   };
 
-  it("ensures the release service in the VM, or switches it off, at each launch", async () => {
-    const on = await ensuredLaunch({}, async () => undefined);
-    const off = await ensuredLaunch({ vm: { releaseFileCache: false } }, async () => undefined);
+  it("ensures the release service in the VM at each launch", async () => {
+    const launched = await ensuredLaunch(async () => undefined);
 
-    expect(on).toEqual({ code: 0, asked: [true] });
-    expect(off).toEqual({ code: 0, asked: [false] });
+    expect(launched).toEqual({ code: 0, asked: 1 });
   });
 
   it("does not fail the launch when the release service cannot be ensured", async () => {
-    const failed = await ensuredLaunch({}, () => Promise.reject(new Error("colima ssh failed")));
+    const failed = await ensuredLaunch(() => Promise.reject(new Error("colima ssh failed")));
 
-    expect(failed).toEqual({ code: 0, asked: [true] });
+    expect(failed).toEqual({ code: 0, asked: 1 });
   });
 
   it("stops waiting for a stalled release service at the end of the launch", async () => {
     const started = Date.now();
-    const stalled = await ensuredLaunch({}, () => new Promise<void>(() => undefined));
+    const stalled = await ensuredLaunch(() => new Promise<void>(() => undefined));
 
-    expect(stalled).toEqual({ code: 0, asked: [true] });
+    expect(stalled).toEqual({ code: 0, asked: 1 });
     expect(Date.now() - started).toBeLessThan(4500);
   });
 });
