@@ -34,6 +34,19 @@ describe("the daily run", () => {
     ]);
   });
 
+  it("logs at most 1 MiB of output in one run and still logs each command's outcome", async () => {
+    const stateDir = tempDir("state");
+    const flood = node("process.stdout.write('x'.repeat(2 * 1024 * 1024))");
+
+    await runDaily(stateDir, input([flood, flood]));
+
+    const log = await readFile(stateLayout(stateDir).daily.log, "utf8");
+
+    expect(log.length).toBeLessThan(1024 * 1024 + 1024);
+    expect(log).toContain("[output over 1 MiB left out]");
+    expect(log.match(/ ok\n/g)).toHaveLength(2);
+  });
+
   it("kills a command that outlives its time and goes on with the next", async () => {
     const stateDir = tempDir("state");
     const outcome = await runDaily(
