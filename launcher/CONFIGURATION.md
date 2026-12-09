@@ -339,9 +339,9 @@ The check also runs on `pi --no-sandbox`; one not answered when pi starts falls 
 { "daily": [["$PINATA_PI", "--no-session", "-p", "/prune sweep"]] }
 ```
 
-Housekeeping for your Mac. The commands run once a day, started by the first launch, `pinata stop` or session end once the daily sweep is due and the engine answers. They run in order in the background, without a shell, from your home folder, with the launching shell's environment plus `PINATA_VERSION` and `PI_CODING_AGENT_DIR`. A first item `$PINATA_PI` runs pinata's host pi, not the sandboxing `pi` on your `PATH`; without one the command is skipped.
+Run on your Mac once a day, started by the first launch, `pinata stop` or session end once the daily sweep is due and the engine is up. They run in order in the background, without a shell, from your home folder, with your shell's environment plus `PINATA_VERSION` and `PI_CODING_AGENT_DIR`. A first item `$PINATA_PI` runs pinata's host pi, not the sandboxing `pi` on your `PATH`; without one the command is skipped.
 
-One still running after 5 minutes is killed. Output goes to `daily/daily.log` in the state folder, and the next launch shows each failure once. Pinata skips, with a warning, a command with an absolute item in a folder a sandbox can write.
+One running over 5 minutes is killed; a failure does not stop the next. Up to 1 MiB of output a day goes to `daily/daily.log` in the state folder, and the next launch shows each failure once. Pinata skips, with a warning, a command with an absolute item in a folder a sandbox can write.
 
 ## Sharing one config across a team
 

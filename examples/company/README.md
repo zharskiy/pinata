@@ -32,7 +32,7 @@ What `install.sh` does, in order:
 2. Stops when `pinata status` lists running launches. This reads human text, so it is best effort; `pinata install` refuses again, but only after npm has replaced the packages.
 3. Runs the auth placeholder, `company_auth_placeholder`. Replace it with your registry or SSO login. Never commit a secret here.
 4. Stops when pi's managed install is present, since pinata would use it instead of the pinned npm pi. It prints the commands that remove it.
-5. Installs the exact pinata and pi from `versions.json` with `npm install -g`, then the exact extensions with that pi's `pi install`. Pinata installs no extensions itself; it runs whatever pi and packages the Mac has.
+5. Installs the exact pinata and pi from `versions.json` with `npm install -g`, then the exact extensions with that pi's `pi install`. Pinata installs no extensions itself.
 6. Merges the company config (below).
 7. Runs `pinata install`, with `--yes` when the config has a `workspaceRoot` or `PINATA_ROOT` is set. Otherwise pinata asks for the root in a terminal and fails without one. `pinata install` also checks root, Node and colima.
 8. Sets the company's pi settings where you have none.
@@ -100,7 +100,7 @@ To have the main session and the agents search the company knowledge base, add i
 
 The `description` is the line the model sees for the server; leave `exposure` at its default. Sign-in and tokens are the server's concern: follow its own documentation. `knowledgeTool` is read from the user file only, and only its form is checked, so a typo leaves the model told about a server that does not exist.
 
-To tell the agents more about what Acme's knowledge base holds, write your own text to `~/.pi/agent/pi-subagents-knowledge.md`; it replaces the shipped section, and `{{server}}` in it becomes the server's tool prefix.
+To tell the agents more about what Acme's knowledge base holds, write your own text to `~/.pi/agent/pi-subagents-knowledge.md`; it replaces the shipped section, and `{{server}}` in it becomes the server's tool prefix. The install scripts leave this file alone.
 
 ## Update
 

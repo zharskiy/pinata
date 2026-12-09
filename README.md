@@ -108,7 +108,7 @@ pi install npm:@zharskiy/pinata@<version>                      # the extensions,
 pinata install
 ```
 
-Pinata knows nothing of these extensions: without the [company kit](examples/company/README.md), merge `env`, `agentFiles` and `writeBack` of its [config.fragment.json](examples/company/config.fragment.json) into `~/.pi/agent/pinata/config.json`, or their settings, agents and sandbox rules stay on your Mac.
+Pinata knows nothing of these extensions: without the [company kit](examples/company/README.md), merge `env`, `agentFiles`, `daily` and `writeBack` of its [config.fragment.json](examples/company/config.fragment.json) into `~/.pi/agent/pinata/config.json`, or their settings, agents and sandbox rules stay on your Mac and no daily prune runs there.
 
 Pinata never installs, updates or removes pi or its packages itself. Install, update, uninstall and everyday use: the [pinata README](launcher/README.md). Settings: its [configuration reference](launcher/CONFIGURATION.md). What it guarantees: its [threat model](launcher/THREAT-MODEL.md).
 
