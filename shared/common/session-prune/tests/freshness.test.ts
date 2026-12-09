@@ -137,7 +137,7 @@ describe("keepFresh", () => {
     const dir = join(layout.slugDir, "dir.jsonl");
 
     mkdirSync(dir, { recursive: true });
-    execFileSync("mkfifo", [fifo]);
+    execFileSync("/usr/bin/mkfifo", [fifo]);
     [fifo, dir].forEach((path) => {
       aged(path);
     });
