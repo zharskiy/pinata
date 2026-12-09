@@ -23,8 +23,8 @@ What crosses the share then is small and fixed: the session dir, pinata's render
 
 - `workspaceRoot` is one read-write bind into the agent container, through the share. `node_modules`, `.venv`, `target` and `.gradle` are ordinary folders in that tree: an install in the container writes Linux files into the Mac's folder, and each cached file costs a Mac descriptor.
 - Every repository's `.git` reaches the container through the same bind. pinata applies `GIT_OPTIONAL_LOCKS=0`, `core.checkStat=minimal` and `core.trustctime=false` on the Mac and in the container.
-- `pinata install` raises the Mac's `kern.maxfiles` and installs a boot job that restores it; launches and `pinata doctor` check the value.
-- While pi runs, pinata releases the VM's file cache when the Mac's descriptor count climbs.
+- pinata leaves the Mac's `kern.maxfiles` at its default.
+- A service in the VM releases the VM's file cache when its cached-file count nears a limit the launch computes from the Mac's limits.
 
 The user-facing description is in [launcher/README.md](../../launcher/README.md) and [launcher/CONFIGURATION.md](../../launcher/CONFIGURATION.md).
 
@@ -67,8 +67,7 @@ The research supports these; the order beyond them is not designed.
 With the agent's tree off the share, these parts of the product have nothing left to do and are removed:
 
 - The read-write bind of the whole `workspaceRoot` through the share into the agent container. The container mounts the VM-disk checkout instead (and, in attempt 1's form, each `.git` from the share).
-- The release of the VM's file cache while pi runs. It exists to free Mac descriptors held for cached files of the shared tree.
-- The raised `kern.maxfiles`, its boot job and the check in launches and `pinata doctor`. They exist because the shared tree's descriptors fill the Mac's open-file table. What remains on the share is bounded by the session dir, the render dir, the binds and, with a shared `.git`, its file count. *Inferred:* the remaining count on the real root is not measured (step 1).
+- The VM's file cache release service. It exists to free Mac descriptors held for cached files of the shared tree.
 - The git settings, only where git leaves the share as well (a clone, or a private git dir). With attempt 1's shared `.git` they stay, because two kernels still read one index.
 
 ## Open

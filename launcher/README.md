@@ -136,7 +136,7 @@ Start with `pinata doctor`.
 | A command `is not in the sandbox image` | Add it to `image.packages` or `image.npmGlobal`. |
 | `there is no root in the sandbox` | Install packages with `image.packages` and run servers as [services](CONFIGURATION.md#services). |
 | `Setting locale failed` | Drop `LANG` from `env.allow`, or generate the locale in `image.dockerfile`. |
-| `Too many open files in system` | Keep `vm.releaseFileCache` on; `pinata doctor` counts the VM's open files and `pinata stop` frees them. |
+| `Too many open files in system` | Keep `vm.releaseFileCache` on; `pinata doctor` says whether its service runs, and `pinata stop` frees the VM's open files. |
 | A private registry answers 401 | Add its [recipe](TOOL-CREDENTIALS.md). |
 | The npm registry lacks your host pi version | Install a published pi version on your Mac. |
 | A running session missed a config change | See [When changes apply](CONFIGURATION.md#when-changes-apply). |
