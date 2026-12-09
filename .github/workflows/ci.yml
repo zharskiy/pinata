@@ -16,7 +16,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run check
       - name: Compiled launcher starts
         run: npm run build:launcher && node launcher/bin/pinata.js --version && test -f launcher/dist/launcher/proxy/daemon.js
