@@ -712,30 +712,41 @@ const launcherNamePatterns = (names: string[]) => [
   ...LAUNCHER_EXTENSION_KEYS,
 ];
 
-const launcherExtensionNameHits = (files: string[], names: string[]) => {
+const matchingLines = (text: string, matches: (line: string) => boolean) =>
+  text
+    .split("\n")
+    .map((line, index) => ({ line, at: index + 1 }))
+    .filter(({ line }) => matches(line))
+    .map(({ at }) => at);
+
+const launcherNameMatcher = (names: string[]) => {
   const patterns = launcherNamePatterns(names);
 
+  return (line: string) => patterns.some((pattern) => pattern.test(line));
+};
+
+const launcherExtensionNameHits = (files: string[], names: string[]) => {
+  const matches = launcherNameMatcher(names);
+
   return files.flatMap((file) =>
-    readFileSync(file, "utf8")
-      .split("\n")
-      .map((line, index) => ({ line, at: index + 1 }))
-      .filter(({ line }) => patterns.some((pattern) => pattern.test(line)))
-      .map(({ at }) => `launcher/${launcherPathOf(file)}:${at}`),
+    matchingLines(readFileSync(file, "utf8"), matches).map((at) => `launcher/${launcherPathOf(file)}:${at}`),
   );
 };
 
 const extensionVariablePattern = (names: string[]) =>
   new RegExp(`\\bPI_(?:${names.map(upperSnakeOf).join("|")})_`, "g");
 
-const extensionVariableHits = (files: string[], names: string[]) => {
+const extensionVariableMatcher = (names: string[]) => {
   const pattern = extensionVariablePattern(names);
 
+  return (line: string) => [...line.matchAll(pattern)].length > 0;
+};
+
+const extensionVariableHits = (files: string[], names: string[]) => {
+  const matches = extensionVariableMatcher(names);
+
   return files.flatMap((file) =>
-    readFileSync(file, "utf8")
-      .split("\n")
-      .map((line, index) => ({ line, at: index + 1 }))
-      .filter(({ line }) => [...line.matchAll(pattern)].length > 0)
-      .map(({ at }) => `${repoPathOf(file)}:${at}`),
+    matchingLines(readFileSync(file, "utf8"), matches).map((at) => `${repoPathOf(file)}:${at}`),
   );
 };
 
@@ -760,6 +771,12 @@ describe("extension independence", () => {
       ]),
     );
     expect(extensionVariableHits(scanned, folderNames())).toEqual([]);
+    expect(
+      matchingLines(
+        ["env.PI_PRUNE_DAYS = days;", "env.PI_CODING_AGENT_DIR = dir;"].join("\n"),
+        extensionVariableMatcher(folderNames()),
+      ),
+    ).toEqual([1]);
   });
 
   it("lists every extension, and only those, in the extension-variable lint plugin", () => {
@@ -822,6 +839,16 @@ describe("extension independence", () => {
       ]),
     );
     expect(launcherExtensionNameHits(scanned, folderNames())).toEqual([]);
+    expect(
+      matchingLines(
+        [
+          'const file = "pi-subagents.json";',
+          "const seen = { changelogSeen: true };",
+          'const file = "settings.json";',
+        ].join("\n"),
+        launcherNameMatcher(folderNames()),
+      ),
+    ).toEqual([1, 2]);
   });
 
   it("lists every extension, and only those, in each name alternation of the launcher extension-name lint plugin", () => {
