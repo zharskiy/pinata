@@ -10,6 +10,7 @@
     }
   },
   "agentFiles": ["agents", "pi-subagents-knowledge.md"],
+  "daily": [["$PINATA_PI", "--no-session", "-p", "/prune sweep"]],
   "writeBack": {
     "add": {
       "pi-subagents.json": {

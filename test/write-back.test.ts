@@ -103,6 +103,10 @@ describe("the company kit's write-back rows against the extensions", () => {
     expect(fragment.agentFiles?.map((name) => join("/x", name))).toContain(userAgentsDir({ agentDir: "/x" }));
   });
 
+  it("runs prune's sweep on the host once a day through pinata's host pi, without a session", () => {
+    expect(fragment.daily).toContainEqual(["$PINATA_PI", "--no-session", "-p", "/prune sweep"]);
+  });
+
   it("names style's settings file and every key of its settings schema", () => {
     expect(copied).toContain(STYLE_FILE);
     expect(tableKeys(STYLE_FILE)).toEqual(Object.keys(styleSchema([])).sort());

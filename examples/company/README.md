@@ -44,8 +44,8 @@ What `install.sh` does, in order:
 - Objects merge key by key; a scalar takes the company's value.
 - Arrays are unioned. An item with an `id` (a `credentials.rules` entry) replaces the user's item with that id.
 - `update` and a write-back check (an object with a `type`) are replaced whole.
-- Every key in `config.removed-keys.json` is deleted, whoever set it. Pinata refuses an unknown key at every launch and migrates nothing, so a key the pinned pinata dropped must go from every file. When you bump the pin, read pinata's changelog and add the keys it removed. Write `["writeBack", "add", "pi-style.json"]` for a name with a dot. An array item cannot be listed: list its whole key and set it again in the fragment.
-- The result is written to a draft beside the config and checked with `PINATA_USER_CONFIG=<draft> pinata config` using the pinata just installed. On failure your file is unchanged and the script stops with pinata's message. On success the draft replaces the file. When the merge changes nothing, the file itself is checked, so a pin bump alone also stops on a key the new pinata refuses.
+- Every key in `config.removed-keys.json` is deleted, whoever set it. Pinata refuses an unknown key and migrates nothing, so a key the pinned pinata dropped must go from every file. When you bump the pin, read pinata's changelog and add the keys it removed. Write `["writeBack", "add", "pi-style.json"]` for a name with a dot. An array item cannot be listed: list its whole key and set it again in the fragment.
+- The result is written to a draft beside the config and checked with `PINATA_USER_CONFIG=<draft> pinata config` using the pinata just installed. On failure your file is unchanged and the script stops with pinata's message; on success the draft replaces it. When the merge changes nothing, the file itself is checked, so a pin bump alone also stops on a key the new pinata refuses.
 
 The fragment's `egress.allow` starts with `registry.npmjs.org` because pi in the sandbox installs `npm:@zharskiy/pinata` from it at launch; pinata adds no registry, and without that host the proxy answers 403 and the extensions do not load.
 With a company mirror, set `env.set` `NPM_CONFIG_REGISTRY` to it ([a private HTTPS package server](../../launcher/CONFIGURATION.md#a-private-https-package-server)), allow the mirror's host instead and drop `registry.npmjs.org`. A registry that needs a login takes a [recipe](../../launcher/TOOL-CREDENTIALS.md) instead of the `egress.allow` entry.
@@ -61,8 +61,9 @@ Pinata knows no extension, so the fragment declares what they need:
 - `writeBack.add` lists each settings file to copy in and the keys that come back. `pi-subagents.json` leaves out `disabledPlugins` and `knowledgeTool`, which the extension trusts only from the Mac; `pi-prune.json` `days` is an enum because it drives deletions on the Mac.
 - `agentFiles` copies in the user agents and the subagents' knowledge file.
 - `env.set` makes the user scopes of subagents and mcp-import read-only, and maps `$PINATA_SESSION_NOTICE` to update-notice's variable.
+- `daily` runs prune's sweep on the Mac once a day.
 
-The 1.2.1 pin knows neither `agentFiles` nor `$PINATA_…` values, so the merge stops until you bump.
+The 1.2.1 pin knows neither `agentFiles`, `daily` nor `$PINATA_…` values, so the merge stops until you bump.
 
 ## The `update` block
 
@@ -99,7 +100,7 @@ To have the main session and the agents search the company knowledge base, add i
 
 The `description` is the line the model sees for the server; leave `exposure` at its default. Sign-in and tokens are the server's concern: follow its own documentation. `knowledgeTool` is read from the user file only, and only its form is checked, so a typo leaves the model told about a server that does not exist.
 
-To tell the agents more about what Acme's knowledge base holds, write your own text to `~/.pi/agent/pi-subagents-knowledge.md`; it replaces the shipped section, and `{{server}}` in it becomes the server's tool prefix. The install scripts leave this file alone.
+To tell the agents more about what Acme's knowledge base holds, write your own text to `~/.pi/agent/pi-subagents-knowledge.md`; it replaces the shipped section, and `{{server}}` in it becomes the server's tool prefix.
 
 ## Update
 
@@ -123,4 +124,4 @@ The check runs in the background at each interactive launch. A developer sees th
 ~/.acme-pinata/uninstall.sh
 ```
 
-`pinata uninstall` refuses while sessions run. It deletes the sandbox VM with its data, pinata's state and the npm pinata. The script skips it when pinata is already gone, then removes the extensions with `pi remove` and `~/.local/bin/pi` when it is left pointing at a managed pi that is gone, because `pinata install` refuses such a link later. It keeps pi, your config, pi's settings and your sessions, and prints how to remove pi. Delete the clone yourself.
+`pinata uninstall` refuses while sessions run, and deletes the sandbox VM with its data, pinata's state and the npm pinata. The script skips it when pinata is already gone, then removes the extensions with `pi remove` and `~/.local/bin/pi` when it is left pointing at a managed pi that is gone, because `pinata install` refuses such a link later. It keeps pi, your config, pi's settings and your sessions, and prints how to remove pi. Delete the clone yourself.

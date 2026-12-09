@@ -61,10 +61,12 @@ description: "Use when: reviewing a diff"
 - `/agents setup <agent> model=…` saves nothing now. Run `/agents setup` alone for its form, or edit `agents` in `~/.pi/agent/pi-subagents.json`.
 - Start pi in a project that installs from a private registry. A 401 means its recipe is missing or the secret is not found on your Mac; when pi exits, pinata names the rule among the blocked hosts.
 - A `pinata install` you run by hand asks which apps to import MCP servers from: those it found among Claude Code, Cursor and Codex, or Nothing. `--yes`, `CI` set or no terminal imports from every app found; `--no-mcp-import` imports nothing.
+- Pinata no longer prunes sessions on your Mac. To keep a daily prune, add `["$PINATA_PI", "--no-session", "-p", "/prune sweep"]` to `daily` in your config; the kit's fragment does.
 
 ## Changed, nothing to do
 
 - `env.allow` defaults to `[]`, and the terminal variables (`TERM`, `COLORTERM` and the rest) are always passed in. Listing them in `env.allow` is harmless.
+- Prune keeps sessions a running pi holds by keeping their times recent, not by marker files; the `.pi-prune/` folders and `~/.pi/agent/pi-prune/live/` older releases wrote can be deleted. The sweep removes nothing younger than 7 days.
 - Counts group thousands: `1,500 lines`, not `1500 lines`.
 - A clipboard image whose path holds a bidi control character is refused; Ctrl+V then sends a bare Ctrl+V.
 - A VM that skipped a certificate of a `tls.extraCa` bundle installs it at the first launch and restarts its engine once.
