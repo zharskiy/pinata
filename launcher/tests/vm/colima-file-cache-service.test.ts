@@ -6,6 +6,7 @@ import type { RunResult } from "../../shared/index.ts";
 import {
   createFileCacheService,
   DISABLE_SCRIPT,
+  fileLimitOf,
   installScript,
   watcherScript,
 } from "../../vm/file-cache-service.ts";
@@ -141,9 +142,23 @@ describe("installing the file cache service in the VM", () => {
   });
 });
 
+describe("the file limit of the Mac", () => {
+  it("is half the per-process limit or a quarter of the system-wide limit, whichever is lower", () => {
+    expect(fileLimitOf("61440\n122880\n")).toBe(30_720);
+    expect(fileLimitOf("10240\n122880\n")).toBe(5120);
+    expect(fileLimitOf("61440\n40000\n")).toBe(10_000);
+  });
+
+  it("is unknown when sysctl does not report both limits", () => {
+    expect(fileLimitOf("")).toBeUndefined();
+    expect(fileLimitOf("61440\n")).toBeUndefined();
+    expect(fileLimitOf("unknown oid\nx\n")).toBeUndefined();
+  });
+});
+
 describe("ensuring the file cache service", () => {
   const serviceOf = (answer: () => Promise<RunResult>, host: { limit?: number } = { limit: LIMIT }) => {
-    const sent: Array<{ command: string[]; input?: string; ownGroup: boolean }> = [];
+    const sent: Array<{ command: string[]; input?: string; ownGroup?: boolean }> = [];
     const service = createFileCacheService({
       shell: (command, options) => {
         sent.push({ command, input: options.input, ownGroup: options.ownGroup });
@@ -189,6 +204,19 @@ describe("ensuring the file cache service", () => {
     await expect(unreachable.service.ensure(false)).resolves.toBeUndefined();
   });
 
+  it("reads whether the service is active, or that the VM does not answer, with the host's limit", async () => {
+    const active = serviceOf(async () => ({ code: 0, stdout: "active\n", stderr: "" }));
+    const inactive = serviceOf(async () => ({ code: 3, stdout: "inactive\n", stderr: "" }), {});
+    const unreachable = serviceOf(() => Promise.reject(new Error("colima: command not found")));
+    const stopped = serviceOf(async () => ({ code: 1, stdout: "", stderr: "VM is not running\n" }));
+
+    expect(await active.service.read()).toEqual({ service: "active", limit: LIMIT });
+    expect(active.sent).toEqual([{ command: ["systemctl", "is-active", SERVICE], ownGroup: undefined }]);
+    expect(await inactive.service.read()).toEqual({ service: "inactive", limit: undefined });
+    expect(await unreachable.service.read()).toEqual({ service: "unreachable", limit: LIMIT });
+    expect(await stopped.service.read()).toEqual({ service: "unreachable", limit: LIMIT });
+  });
+
   it("reaches the VM through colima ssh with the limit the host's sysctl gives", async () => {
     const home = tempDir("file-cache-vm");
     const fake = createFakeRunner((call) =>
@@ -201,7 +229,7 @@ describe("ensuring the file cache service", () => {
       detect: async () => ({ available: true }),
     });
 
-    await vm.ensureFileCacheRelease?.(true);
+    await vm.ensureFileCacheRelease(true);
 
     const ssh = fake.calls.find((call) => call.file === "colima");
 

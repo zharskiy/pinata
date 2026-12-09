@@ -1,8 +1,9 @@
-import type { RunResult } from "../shared/index.ts";
+import type { CommandRunner, RunResult } from "../shared/index.ts";
+import type { VmFileCacheRelease } from "./types.ts";
 
 type VmShell = (
   command: string[],
-  options: { input?: string; timeoutMs: number; ownGroup: boolean },
+  options: { input?: string; timeoutMs: number; ownGroup?: boolean },
 ) => Promise<RunResult>;
 
 interface FileCacheServiceDeps {
@@ -17,6 +18,26 @@ const SCRIPT_PATH = "/etc/pinata/file-cache.sh";
 const UNIT_PATH = `/etc/systemd/system/${SERVICE}`;
 
 const ENSURE_TIMEOUT_MS = 30_000;
+
+const READ_TIMEOUT_MS = 10_000;
+
+export const fileLimitOf = (stdout: string) => {
+  const [perProcess, total] = stdout.trim().split("\n").map(Number);
+
+  if (perProcess === undefined || total === undefined || !(perProcess > 0) || !(total > 0)) {
+    return undefined;
+  }
+
+  return Math.min(Math.floor(perProcess / 2), Math.floor(total / 4));
+};
+
+export const readFileLimit = async (runner: CommandRunner) => {
+  const read = await runner
+    .run("/usr/sbin/sysctl", ["-n", "kern.maxfilesperproc", "kern.maxfiles"], { timeoutMs: READ_TIMEOUT_MS })
+    .catch(() => undefined);
+
+  return read?.code === 0 ? fileLimitOf(read.stdout) : undefined;
+};
 
 export const watcherScript = (limit: number) => `#!/bin/sh
 limit=${limit}
@@ -97,5 +118,17 @@ export const createFileCacheService = (deps: FileCacheServiceDeps) => {
     }
   };
 
-  return { ensure };
+  const read = async (): Promise<VmFileCacheRelease> => {
+    const limit = await deps.limit().catch(() => undefined);
+    const status = await deps
+      .shell(["systemctl", "is-active", SERVICE], { timeoutMs: READ_TIMEOUT_MS })
+      .catch(() => undefined);
+
+    const answer = status?.stdout.trim() ?? "";
+    const service = answer === "" ? "unreachable" : answer === "active" ? "active" : "inactive";
+
+    return { service, limit };
+  };
+
+  return { ensure, read };
 };

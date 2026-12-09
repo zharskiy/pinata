@@ -33,7 +33,6 @@ import {
 import { type DenialRecord, preambleText } from "../../proxy/index.ts";
 import { launchSettings, noticeSettings } from "../../sandbox-contract/index.ts";
 import { settleAll, stateLayout } from "../../shared/index.ts";
-import type { VmWatch } from "../../vm/index.ts";
 import {
   confirmBinds,
   type HostBind,
@@ -726,7 +725,6 @@ const sandboxSession = async (
     unwinding?: Promise<unknown>;
     proxy?: SandboxProxy;
     sync?: VolumeSync;
-    watch?: VmWatch;
     releasing?: Promise<unknown>;
   } = {};
 
@@ -783,12 +781,10 @@ const sandboxSession = async (
       allowlist,
       seenChangelog: seenChangelogOf(context, host.pi),
     };
-    ended.watch =
-      !probe && context.effective.config.vm.releaseFileCache ? backend.vm.watchFileCache?.() : undefined;
     ended.releasing = probe
       ? undefined
       : backend.vm
-          .ensureFileCacheRelease?.(context.effective.config.vm.releaseFileCache)
+          .ensureFileCacheRelease(context.effective.config.vm.releaseFileCache)
           .catch(() => undefined);
 
     return await use({ ...prepared, backend, host, proxy, launch, forwarded });
@@ -796,8 +792,6 @@ const sandboxSession = async (
     const waits = signals.ending();
 
     try {
-      await ended.watch?.stop();
-
       const releasing = settlesWithin(ended.releasing ?? Promise.resolve(), RELEASE_ENSURE_WAIT_MS);
 
       await Promise.race([Promise.all([ended.unwinding, releasing]), untilAborted(signals.second)]);

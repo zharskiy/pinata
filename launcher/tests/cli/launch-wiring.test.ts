@@ -371,51 +371,7 @@ describe("the proxy route of the install", () => {
   });
 });
 
-describe("the VM's file cache watch", () => {
-  const watchedLaunch = async (config: Record<string, unknown>) => {
-    const events: string[] = [];
-    const { harness } = await fakeHarness({
-      fake: {
-        vm: {
-          watchFileCache: () => {
-            events.push("watch");
-
-            return {
-              stop: async () => {
-                events.push("stop");
-
-                await new Promise((done) => setTimeout(done, 20));
-
-                events.push("settled");
-              },
-            };
-          },
-        },
-        exec: (spec) => {
-          if (isPiSession(spec)) {
-            events.push("pi");
-          }
-
-          return undefined;
-        },
-      },
-    });
-
-    await harness.writeJson(harness.userConfigFile, config);
-
-    expect(await run([], harness.deps)).toBe(0);
-
-    return events;
-  };
-
-  it("runs while pi runs, stops when pi exits and is waited for before the launch returns", async () => {
-    expect(await watchedLaunch({})).toEqual(["watch", "pi", "stop", "settled"]);
-  });
-
-  it("does not start when vm.releaseFileCache is off", async () => {
-    expect(await watchedLaunch({ vm: { releaseFileCache: false } })).toEqual(["pi"]);
-  });
-
+describe("the VM's file cache release", () => {
   const ensuredLaunch = async (
     config: Record<string, unknown>,
     ensure: (release: boolean) => Promise<void>,
