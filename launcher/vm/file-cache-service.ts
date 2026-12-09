@@ -1,52 +1,45 @@
 import type { RunResult } from "../shared/index.ts";
 
-type VmShell = (command: string[], options: { input?: string; timeoutMs: number }) => Promise<RunResult>;
+type VmShell = (
+  command: string[],
+  options: { input?: string; timeoutMs: number; ownGroup: boolean },
+) => Promise<RunResult>;
 
-export interface FileCacheServiceDeps {
+interface FileCacheServiceDeps {
   shell: VmShell;
   limit: () => Promise<number | undefined>;
 }
 
-export const SERVICE = "pinata-file-cache.service";
+const SERVICE = "pinata-file-cache.service";
 
-export const SERVICE_DIR = "/etc/pinata";
+const SCRIPT_PATH = "/etc/pinata/file-cache.sh";
 
-export const UNIT_DIR = "/etc/systemd/system";
-
-export const CHECK_INTERVAL_S = 1;
-
-export const RELEASE_REST_S = 5;
+const UNIT_PATH = `/etc/systemd/system/${SERVICE}`;
 
 const ENSURE_TIMEOUT_MS = 30_000;
 
-const SCRIPT_END = "PINATA_FILE_CACHE_SCRIPT";
-
-const UNIT_END = "PINATA_FILE_CACHE_UNIT";
-
 export const watcherScript = (limit: number) => `#!/bin/sh
 limit=${limit}
-dry_run=\${1:-}
+count() {
+  awk '$1 == "fuse_inode" { n = $2 } END { print n + 0 }' /proc/slabinfo
+}
 while :; do
-  count=$(awk '$1 == "fuse_inode" { print $2 }' /proc/slabinfo)
-  if [ "\${count:-0}" -ge "$limit" ]; then
-    if [ "$dry_run" = "--dry-run" ]; then
-      echo "would release at $count"
-    else
-      sysctl -q -w vm.drop_caches=2
+  if [ "$(count)" -ge "$limit" ]; then
+    sysctl -q -w vm.drop_caches=2
+    sleep 2
+    if [ "$(count)" -ge "$limit" ]; then
+      sleep 30
     fi
-    sleep ${RELEASE_REST_S}
-  elif [ "$dry_run" = "--dry-run" ]; then
-    echo "$count"
   fi
-  sleep ${CHECK_INTERVAL_S}
+  sleep 1
 done
 `;
 
-const serviceUnit = (scriptPath: string) => `[Unit]
+const serviceUnit = `[Unit]
 Description=pinata: release the virtiofs file cache before macOS runs out of open files
 
 [Service]
-ExecStart=/bin/sh ${scriptPath}
+ExecStart=/bin/sh ${SCRIPT_PATH}
 Restart=always
 RestartSec=5
 
@@ -54,27 +47,23 @@ RestartSec=5
 WantedBy=multi-user.target
 `;
 
-export const installScript = (limit: number, root = "") => {
-  const scriptPath = `${SERVICE_DIR}/file-cache.sh`;
-  const files = { script: `${root}${scriptPath}`, unit: `${root}${UNIT_DIR}/${SERVICE}` };
-
-  return `set -e
+export const installScript = (limit: number, root = "") => `set -e
 changed=
 place() {
-  if cmp -s "$1.new" "$1"; then
-    rm -f "$1.new"
+  if cmp -s "$1.new.$$" "$1"; then
+    rm -f "$1.new.$$"
   else
-    mv -f "$1.new" "$1"
+    mv -f "$1.new.$$" "$1"
     changed=1
   fi
 }
-mkdir -p "${root}${SERVICE_DIR}" "${root}${UNIT_DIR}"
-cat > "${files.script}.new" <<'${SCRIPT_END}'
-${watcherScript(limit)}${SCRIPT_END}
-place "${files.script}"
-cat > "${files.unit}.new" <<'${UNIT_END}'
-${serviceUnit(scriptPath)}${UNIT_END}
-place "${files.unit}"
+mkdir -p "$(dirname "${root}${SCRIPT_PATH}")" "$(dirname "${root}${UNIT_PATH}")"
+cat > "${root}${SCRIPT_PATH}.new.$$" <<'PINATA_FILE_CACHE_SCRIPT'
+${watcherScript(limit)}PINATA_FILE_CACHE_SCRIPT
+place "${root}${SCRIPT_PATH}"
+cat > "${root}${UNIT_PATH}.new.$$" <<'PINATA_FILE_CACHE_UNIT'
+${serviceUnit}PINATA_FILE_CACHE_UNIT
+place "${root}${UNIT_PATH}"
 if [ -n "$changed" ]; then
   systemctl daemon-reload
   systemctl enable -q ${SERVICE}
@@ -83,26 +72,29 @@ else
   systemctl enable -q --now ${SERVICE}
 fi
 `;
-};
 
 export const DISABLE_SCRIPT = `systemctl disable -q --now ${SERVICE} 2>/dev/null || true
 `;
 
 export const createFileCacheService = (deps: FileCacheServiceDeps) => {
-  const runInVm = (script: string) =>
-    deps
-      .shell(["sudo", "sh", "-s"], { input: script, timeoutMs: ENSURE_TIMEOUT_MS })
-      .then((result) => result.code === 0)
-      .catch(() => false);
+  const runInVm = async (script: string) => {
+    await deps
+      .shell(["sudo", "sh", "-s"], { input: script, timeoutMs: ENSURE_TIMEOUT_MS, ownGroup: true })
+      .catch(() => undefined);
+  };
 
   const ensure = async (release: boolean) => {
     if (!release) {
-      return runInVm(DISABLE_SCRIPT);
+      await runInVm(DISABLE_SCRIPT);
+
+      return;
     }
 
     const limit = await deps.limit().catch(() => undefined);
 
-    return limit === undefined ? false : runInVm(installScript(limit));
+    if (limit !== undefined) {
+      await runInVm(installScript(limit));
+    }
   };
 
   return { ensure };

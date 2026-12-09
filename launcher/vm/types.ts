@@ -78,7 +78,7 @@ export type VmFileCache =
 export interface Vm {
   watchFileCache?(): VmWatch;
   readFileCache?(): Promise<VmFileCache>;
-  ensureFileCacheRelease?(release: boolean): Promise<boolean>;
+  ensureFileCacheRelease?(release: boolean): Promise<void>;
   ensureRunning(report: VmReport, shares: VmShare[], size?: VmTarget): Promise<void>;
   coverage(paths: VmPath[]): Promise<VmCoverage | "unreadable" | undefined>;
   reconcile(wanted: VmReconcile, options: VmShareOptions): Promise<void>;

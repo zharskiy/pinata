@@ -418,7 +418,7 @@ describe("the VM's file cache watch", () => {
 
   const ensuredLaunch = async (
     config: Record<string, unknown>,
-    ensure: (release: boolean) => Promise<boolean>,
+    ensure: (release: boolean) => Promise<void>,
   ) => {
     const asked: boolean[] = [];
     const { harness } = await fakeHarness({
@@ -439,8 +439,8 @@ describe("the VM's file cache watch", () => {
   };
 
   it("ensures the release service in the VM, or switches it off, at each launch", async () => {
-    const on = await ensuredLaunch({}, async () => true);
-    const off = await ensuredLaunch({ vm: { releaseFileCache: false } }, async () => true);
+    const on = await ensuredLaunch({}, async () => undefined);
+    const off = await ensuredLaunch({ vm: { releaseFileCache: false } }, async () => undefined);
 
     expect(on).toEqual({ code: 0, asked: [true] });
     expect(off).toEqual({ code: 0, asked: [false] });
@@ -450,6 +450,14 @@ describe("the VM's file cache watch", () => {
     const failed = await ensuredLaunch({}, () => Promise.reject(new Error("colima ssh failed")));
 
     expect(failed).toEqual({ code: 0, asked: [true] });
+  });
+
+  it("stops waiting for a stalled release service at the end of the launch", async () => {
+    const started = Date.now();
+    const stalled = await ensuredLaunch({}, () => new Promise<void>(() => undefined));
+
+    expect(stalled).toEqual({ code: 0, asked: [true] });
+    expect(Date.now() - started).toBeLessThan(4500);
   });
 });
 

@@ -1,4 +1,4 @@
-import { onSignals, signalExitCode } from "../../../shared/helpers/index.ts";
+import { onSignals, settlesWithin, signalExitCode } from "../../../shared/helpers/index.ts";
 import {
   CHANGELOG_SEEN,
   guestPathOf,
@@ -151,6 +151,8 @@ const STOPPING_NOW =
 const PREPARATION_SIGNALS: NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
 
 const CLEANUP_DEADLINE_MS = 15_000;
+
+const RELEASE_ENSURE_WAIT_MS = 2000;
 
 const stagedWith =
   (report: StageReport): Staged =>
@@ -786,7 +788,9 @@ const sandboxSession = async (
       !probe && context.effective.config.vm.releaseFileCache ? backend.vm.watchFileCache?.() : undefined;
     ended.releasing = probe
       ? undefined
-      : backend.vm.ensureFileCacheRelease?.(context.effective.config.vm.releaseFileCache).catch(() => false);
+      : backend.vm
+          .ensureFileCacheRelease?.(context.effective.config.vm.releaseFileCache)
+          .catch(() => undefined);
 
     return await use({ ...prepared, backend, host, proxy, launch, forwarded });
   } finally {
@@ -795,7 +799,9 @@ const sandboxSession = async (
     try {
       await ended.watch?.stop();
 
-      await Promise.race([Promise.all([ended.unwinding, ended.releasing]), untilAborted(signals.second)]);
+      const releasing = settlesWithin(ended.releasing ?? Promise.resolve(), RELEASE_ENSURE_WAIT_MS);
+
+      await Promise.race([Promise.all([ended.unwinding, releasing]), untilAborted(signals.second)]);
 
       if (ended.proxy !== undefined) {
         denials(await sandboxDenials(deps, context, launch.startedAt));

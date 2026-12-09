@@ -171,8 +171,10 @@ const changeText = (restart: Restart) => {
 export const createVm = (options: ColimaVmOptions): Vm => {
   const { home, runner, detect, pause = sleep } = options;
   const profile = ENGINE_PROFILE;
-  const colimaRun = (args: string[], extra: { input?: string; timeoutMs?: number } = {}) =>
-    runner.run("colima", args, { env: { COLIMA_HOME: join(home, ".colima") }, ...extra });
+  const colimaRun = (
+    args: string[],
+    extra: { input?: string; timeoutMs?: number; ownGroup?: boolean } = {},
+  ) => runner.run("colima", args, { env: { COLIMA_HOME: join(home, ".colima") }, ...extra });
 
   const run = async (failure: string, args: string[], hint: string) => {
     const result = await colimaRun(args).catch((error: unknown) => {
@@ -222,7 +224,7 @@ export const createVm = (options: ColimaVmOptions): Vm => {
     withLock,
   };
   const shares = createColimaShares(colima);
-  const vmShell = (command: string[], extra?: { input?: string; timeoutMs?: number }) =>
+  const vmShell = (command: string[], extra?: { input?: string; timeoutMs?: number; ownGroup?: boolean }) =>
     colimaRun(["ssh", "--profile", profile, "--", ...command], extra);
   const trust = createColimaTrust(colima, vmShell);
   const fileCache = createFileCacheGuard({

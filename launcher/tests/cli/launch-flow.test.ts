@@ -668,8 +668,6 @@ describe("the doctor and the VM", () => {
           },
           ensureFileCacheRelease: async () => {
             watched.push("ensure");
-
-            return true;
           },
         },
       },
