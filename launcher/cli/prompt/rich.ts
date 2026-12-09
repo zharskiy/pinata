@@ -1,4 +1,4 @@
-import { formatDuration } from "../../../helpers/index.ts";
+import { formatDuration } from "../../../shared/helpers/index.ts";
 import { completePath } from "./complete.ts";
 import { createFrame, type FrameView } from "./frame.ts";
 import { isCtrl, listenKeys } from "./keys.ts";

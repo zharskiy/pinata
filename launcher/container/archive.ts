@@ -3,7 +3,7 @@ import { constants, type Dirent, type Stats } from "node:fs";
 import { type FileHandle, lstat, open, readdir, readlink } from "node:fs/promises";
 import { join } from "node:path";
 import { PassThrough, type Readable } from "node:stream";
-import { errorMessage, inSequence, OWNER_ACCESS_BITS, PERMISSION_BITS } from "../../helpers/index.ts";
+import { errorMessage, inSequence, OWNER_ACCESS_BITS, PERMISSION_BITS } from "../../shared/helpers/index.ts";
 import { entryBlocks, paddingOf, TAR_BLOCK } from "../shared/index.ts";
 
 const O_NOFOLLOW_ANY = 0x20000000;

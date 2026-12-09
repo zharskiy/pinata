@@ -1,6 +1,6 @@
 import { constants, type Stats } from "node:fs";
 import { lstat, open } from "node:fs/promises";
-import { MIB } from "../../helpers/index.ts";
+import { MIB } from "../../shared/helpers/index.ts";
 import { LauncherError } from "./errors.ts";
 
 const READ_FLAGS = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;

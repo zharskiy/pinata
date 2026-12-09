@@ -1,4 +1,4 @@
-import { inSequence, onSignals } from "../../../helpers/index.ts";
+import { inSequence, onSignals } from "../../../shared/helpers/index.ts";
 import type { HostPi, McpOAuthServer } from "../../hostpi/index.ts";
 import {
   isFreshMcpToken,

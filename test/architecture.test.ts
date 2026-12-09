@@ -14,21 +14,24 @@ import {
 
 const ROOT = resolve(import.meta.dirname, "..");
 const TEST = join(ROOT, "test");
-const FRAMEWORK = join(TEST, "framework");
-const EVALS = join(TEST, "evals");
-const EXTENSIONS = join(ROOT, "extensions");
-const PLATFORM = join(ROOT, "platform");
+const SETUP = join(TEST, "setup");
+const PI_EXTENSIONS = join(ROOT, "pi-extensions");
+const PI_TEST = join(PI_EXTENSIONS, "test");
+const FRAMEWORK = join(PI_TEST, "framework");
+const EVALS = join(PI_TEST, "evals");
+const EXTENSIONS = join(PI_EXTENSIONS, "extensions");
+const PLATFORM = join(PI_EXTENSIONS, "platform");
 const LAYERS = ["pi-adapter", "shared", "ui-kit", "extension-manager"].map((name) => join(PLATFORM, name));
 const LAUNCHER = join(ROOT, "launcher");
-const COMMON = join(ROOT, "common");
-const HELPERS = join(ROOT, "helpers");
+const COMMON = join(ROOT, "shared", "common");
+const HELPERS = join(ROOT, "shared", "helpers");
 const HELPERS_INDEX = join(HELPERS, "index.ts");
 const LAUNCHER_BUILD = "dist";
 const PI_PACKAGE_REFERENCE =
   /(?:from\s*|import\s*\(\s*|import\s+|require\s*\(\s*|\.resolve\s*\(\s*)["'`](?:@earendil-works\/|typebox["'`/])/;
 const LAUNCHER_PI_ASSET = /^hostpi\/[^/]+\.mjs$/;
 const LAUNCHER_TESTS = "tests";
-const CODE_ROOTS = [...LAYERS, EXTENSIONS, TEST, LAUNCHER, COMMON, HELPERS];
+const CODE_ROOTS = [...LAYERS, EXTENSIONS, TEST, PI_TEST, LAUNCHER, COMMON, HELPERS];
 const EXTENSION_ENTRIES = [
   "index.ts",
   "api",
@@ -131,7 +134,7 @@ const isNormalised = (specifier: string) => {
 };
 
 const PACKAGE_ROOT = /^(?:@[^/]+\/)?[^/]+$/;
-const STANDALONE = /^(?:launcher|common|helpers)\//;
+const STANDALONE = /^(?:launcher|shared\/common|shared\/helpers)\//;
 
 const launcherFiles = sourceFiles;
 
@@ -140,7 +143,7 @@ const launcherFolderOf = (path: string) => relative(LAUNCHER, path).split(sep)[0
 const isLauncherPiAsset = (file: string) =>
   LAUNCHER_PI_ASSET.test(relative(LAUNCHER, file).split(sep).join("/"));
 
-const PI_PACKAGE_DIRS = [join(ROOT, "platform", "pi-adapter"), join(FRAMEWORK, "pi")];
+const PI_PACKAGE_DIRS = [join(PLATFORM, "pi-adapter"), join(FRAMEWORK, "pi")];
 
 const mayReferencePi = (path: string) =>
   isLauncherPiAsset(path) || PI_PACKAGE_DIRS.some((dir) => isInside(dir)(path));
@@ -273,7 +276,7 @@ const engineApiHits = (files: string[]) =>
       .map(({ at }) => `${repoPathOf(file)}:${at}`),
   );
 
-const SANDBOX_CONTRACT = join(COMMON, "sandbox-contract");
+const SANDBOX_CONTRACT = join(LAUNCHER, "sandbox-contract");
 const SANDBOX_CONTRACT_NAMES = [
   /\bPINATA_SESSION_NOTICE\b/,
   /\bPINATA_LAUNCH_ID\b/,
@@ -287,7 +290,9 @@ const SANDBOX_CONTRACT_NAMES = [
 const namesSandboxContract = (line: string) => SANDBOX_CONTRACT_NAMES.some((pattern) => pattern.test(line));
 
 const sandboxContractScanned = () => [
-  ...shippedLauncherTree(LAUNCHER).filter((file) => !LAUNCHER_SCHEMA.test(launcherPathOf(file))),
+  ...shippedLauncherTree(LAUNCHER).filter(
+    (file) => !LAUNCHER_SCHEMA.test(launcherPathOf(file)) && !isInside(SANDBOX_CONTRACT)(file),
+  ),
   ...[PLATFORM, EXTENSIONS, COMMON, HELPERS]
     .flatMap(sourceFiles)
     .filter(
@@ -352,13 +357,13 @@ describe("architecture", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("keeps *.test.ts inside a tests/ folder and *.eval.ts inside test/evals/", () => {
+  it("keeps *.test.ts inside a tests/ folder and *.eval.ts inside pi-extensions/test/evals/", () => {
     const offenders = allFiles()
       .filter(
         (file) =>
           (file.endsWith(".test.ts") &&
             !relative(ROOT, file).split(sep).includes("tests") &&
-            dirname(file) !== TEST) ||
+            ![TEST, PI_TEST].includes(dirname(file))) ||
           (file.endsWith(".eval.ts") && !isInside(EVALS)(file)),
       )
       .map((file) => relative(ROOT, file));
@@ -366,8 +371,8 @@ describe("architecture", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("gives every platform layer and test/framework file a basename of its own", () => {
-    const names = [...LAYERS, FRAMEWORK]
+  it("gives every platform layer, test/framework and test/setup file a basename of its own", () => {
+    const names = [...LAYERS, FRAMEWORK, SETUP]
       .flatMap(sourceFiles)
       .filter((file) => !file.endsWith(".test.ts") && basename(file) !== "index.ts")
       .map((file) => basename(file));
@@ -389,7 +394,8 @@ describe("architecture", () => {
   it('cruises every source file and every import("...") it names, so the rules cover typeof import() too, which the swc parser skips', () => {
     const cruised = new Set(output.modules.map((module) => module.source));
     const typeOnly = imports.find(
-      (edge) => edge.from === "platform/pi-adapter/index.ts" && edge.module === "./types/context.ts",
+      (edge) =>
+        edge.from === "pi-extensions/platform/pi-adapter/index.ts" && edge.module === "./types/context.ts",
     );
 
     expect(
@@ -421,7 +427,7 @@ describe("architecture", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("imports a built-in in launcher/, common/ and helpers/ with node:, and a package by its bare name outside launcher/hostpi/*.mjs", () => {
+  it("imports a built-in in launcher/, shared/common/ and shared/helpers/ with node:, and a package by its bare name outside launcher/hostpi/*.mjs", () => {
     const offenders = imports
       .filter((edge) => STANDALONE.test(edge.from))
       .filter((edge) =>
@@ -468,7 +474,7 @@ describe("architecture", () => {
       { path: join(EXTENSIONS, "style", "core", "a.ts"), text: 'import { Type } from "typebox";' },
       { path: join(FRAMEWORK, "fake-host.ts"), text: 'import type { X } from "@earendil-works/pi-tui";' },
       {
-        path: join(ROOT, "platform", "pi-adapter", "runtime", "a.ts"),
+        path: join(PLATFORM, "pi-adapter", "runtime", "a.ts"),
         text: 'import { Type } from "typebox";',
       },
       { path: join(FRAMEWORK, "pi", "a.ts"), text: 'import x from "@earendil-works/pi-coding-agent";' },
@@ -479,10 +485,10 @@ describe("architecture", () => {
       "launcher/proxy/helper.mjs",
       "launcher/hostpi/nested/deep.mjs",
       "launcher/cli/late.ts",
-      "extensions/style/ui/panel.tsx",
+      "pi-extensions/extensions/style/ui/panel.tsx",
       "test/tools/load.cjs",
-      "extensions/style/core/a.ts",
-      "test/framework/fake-host.ts",
+      "pi-extensions/extensions/style/core/a.ts",
+      "pi-extensions/test/framework/fake-host.ts",
     ]);
   });
 
@@ -558,9 +564,9 @@ describe("architecture", () => {
       expect.arrayContaining([
         "launcher/image/Dockerfile",
         "launcher/cli/main.ts",
-        "common/session-prune/index.ts",
-        "platform/shared/index.ts",
-        "extensions/update-notice/api/plugin.ts",
+        "shared/common/session-prune/index.ts",
+        "pi-extensions/platform/shared/index.ts",
+        "pi-extensions/extensions/update-notice/api/plugin.ts",
       ]),
     );
     expect(vmKnowledgeHits(scanned)).toEqual([]);
@@ -598,7 +604,7 @@ describe("architecture", () => {
     expect(ENGINE_API.test('"image/build.ts"')).toBe(false);
   });
 
-  it("names the sandbox contract's variables only in common/sandbox-contract/", () => {
+  it("names the sandbox contract's variables only in launcher/sandbox-contract/", () => {
     const scanned = sandboxContractScanned();
 
     expect(scanned.map(repoPathOf)).toEqual(
@@ -608,7 +614,7 @@ describe("architecture", () => {
         "launcher/image/Dockerfile",
         "launcher/hostpi/provider-hosts.mjs",
         "launcher/bin/pinata.js",
-        "extensions/update-notice/api/plugin.ts",
+        "pi-extensions/extensions/update-notice/api/plugin.ts",
       ]),
     );
     expect(sandboxContractHits(scanned)).toEqual([]);
@@ -637,7 +643,9 @@ describe("architecture", () => {
 
     expect([...manifestExtensions()].sort()).toEqual(entries.sort());
     expect(entries).toHaveLength(16);
-    expect(entries.filter((entry) => !/^\.\/extensions\/[a-z-]+\/index\.ts$/.test(entry))).toEqual([]);
+    expect(
+      entries.filter((entry) => !/^\.\/pi-extensions\/extensions\/[a-z-]+\/index\.ts$/.test(entry)),
+    ).toEqual([]);
   });
 
   it("keeps each extension index.ts to re-exports from ./api/", () => {
@@ -722,7 +730,11 @@ const launcherExtensionNameScanned = () =>
   shippedLauncherTree(LAUNCHER).filter((file) => {
     const path = launcherPathOf(file);
 
-    return path !== LAUNCHER_EXTENSION_NAMES_FILE && !LAUNCHER_SCHEMA.test(path);
+    return (
+      path !== LAUNCHER_EXTENSION_NAMES_FILE &&
+      !LAUNCHER_SCHEMA.test(path) &&
+      !isInside(SANDBOX_CONTRACT)(file)
+    );
   });
 
 const extensionVariablePattern = (names: string[]) =>
@@ -741,7 +753,9 @@ const extensionVariableHits = (files: string[], names: string[]) => {
 };
 
 const extensionVariableScanned = () => [
-  ...shippedLauncherTree(LAUNCHER).filter((file) => !LAUNCHER_SCHEMA.test(launcherPathOf(file))),
+  ...shippedLauncherTree(LAUNCHER).filter(
+    (file) => !LAUNCHER_SCHEMA.test(launcherPathOf(file)) && !isInside(SANDBOX_CONTRACT)(file),
+  ),
   ...[PLATFORM, COMMON, HELPERS]
     .flatMap(sourceFiles)
     .filter(
@@ -750,14 +764,14 @@ const extensionVariableScanned = () => [
 ];
 
 describe("extension independence", () => {
-  it("names an extension's PI_<EXTENSION>_ variables in launcher, platform and common code only in common/sandbox-contract/", () => {
+  it("names an extension's PI_<EXTENSION>_ variables in launcher, platform and common code only in launcher/sandbox-contract/", () => {
     const scanned = extensionVariableScanned();
 
     expect(scanned.map(repoPathOf)).toEqual(
       expect.arrayContaining([
         "launcher/cli/core/launch.ts",
         "launcher/image/entrypoint.sh",
-        "platform/shared/index.ts",
+        "pi-extensions/platform/shared/index.ts",
       ]),
     );
     expect(extensionVariableHits(scanned, folderNames())).toEqual([]);
@@ -880,7 +894,7 @@ const helperShadows = (files: string[], names: string[]) =>
   );
 
 describe("helpers", () => {
-  it("keeps product words out of helpers/ code", () => {
+  it("keeps product words out of shared/helpers/ code", () => {
     const offenders = shippedHelperFiles()
       .filter((file) => PRODUCT_WORDS.test(readFileSync(file, "utf8")))
       .map(repoPathOf);
@@ -889,7 +903,7 @@ describe("helpers", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("lets no top-level function or const outside helpers/ take the name of a helpers/ export", () => {
+  it("lets no top-level function or const outside shared/helpers/ take the name of a shared/helpers/ export", () => {
     const names = helperNamesIn(readFileSync(HELPERS_INDEX, "utf8"));
     const files = allFiles().filter((file) => !isInside(HELPERS)(file));
 

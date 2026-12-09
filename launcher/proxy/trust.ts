@@ -1,6 +1,6 @@
 import type { X509Certificate } from "node:crypto";
 import { homedir } from "node:os";
-import { readTextOrUndefined } from "../../helpers/index.ts";
+import { readTextOrUndefined } from "../../shared/helpers/index.ts";
 import type { ExtraCa } from "../config/index.ts";
 import {
   type CommandRunner,

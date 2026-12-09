@@ -4,7 +4,7 @@ import { networkInterfaces } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { readTextOrUndefined } from "../../../helpers/index.ts";
+import { readTextOrUndefined } from "../../../shared/helpers/index.ts";
 import { tempDir } from "../support/temp-dir.ts";
 
 const FORWARDER = fileURLToPath(new URL("../../image/forwarder.mjs", import.meta.url));

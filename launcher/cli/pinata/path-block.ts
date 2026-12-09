@@ -1,6 +1,6 @@
 import { readFile, realpath, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { errorMessage, inSequence, writeFileAtomic } from "../../../helpers/index.ts";
+import { errorMessage, inSequence, writeFileAtomic } from "../../../shared/helpers/index.ts";
 import { lstatOrUndefined } from "../../shared/index.ts";
 import type { CliDeps } from "../core/deps.ts";
 import { type Steps, tilde } from "../core/steps.ts";

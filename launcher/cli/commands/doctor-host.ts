@@ -2,7 +2,7 @@ import { constants } from "node:fs";
 import { access, lstat } from "node:fs/promises";
 import { connect } from "node:net";
 import { dirname } from "node:path";
-import { errorMessage } from "../../../helpers/index.ts";
+import { errorMessage } from "../../../shared/helpers/index.ts";
 import { parentProxyOf } from "../../config/index.ts";
 import {
   findOnPath,

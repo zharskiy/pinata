@@ -1,4 +1,4 @@
-import { isPlainObject } from "../../helpers/index.ts";
+import { isPlainObject } from "../../shared/helpers/index.ts";
 import { MCP_SERVER_NAME, type McpAuthEntry, readMcpAuthEntry } from "../shared/index.ts";
 import { endpointOf, hasQueryCredential, hasUrlPassword, withoutUserinfo } from "./endpoints.ts";
 import { carriesCredential } from "./headers.ts";

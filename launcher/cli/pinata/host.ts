@@ -1,5 +1,5 @@
 import { join, resolve } from "node:path";
-import { isPlainObject } from "../../../helpers/index.ts";
+import { isPlainObject } from "../../../shared/helpers/index.ts";
 import { LauncherError, lstatOrUndefined, readJsonObject, realOrResolved } from "../../shared/index.ts";
 import { busyText, VM_TOOL } from "../../vm/index.ts";
 import { vmSessions } from "../core/busy.ts";

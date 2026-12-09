@@ -1,4 +1,4 @@
-import { counted, PRIVATE_FILE_MODE } from "../../helpers/index.ts";
+import { counted, PRIVATE_FILE_MODE } from "../../shared/helpers/index.ts";
 import type { Engine } from "../engine/index.ts";
 import { readJsonObject, writeJsonFile } from "../shared/index.ts";
 import { isVolumeGitDir, type PackagePin } from "./host-packages.ts";

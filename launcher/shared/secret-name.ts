@@ -1,4 +1,4 @@
-import { parsedUrl } from "../../helpers/index.ts";
+import { parsedUrl } from "../../shared/helpers/index.ts";
 import { looksLikeJwt } from "./placeholder.ts";
 
 const SECRET_NAME = /(TOKEN|SECRET|KEY|PASSWORD|PASSWD|PASSPHRASE|CREDENTIAL|JWT)/i;

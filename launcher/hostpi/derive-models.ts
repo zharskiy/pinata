@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { isPlainObject } from "../../helpers/index.ts";
+import { isPlainObject } from "../../shared/helpers/index.ts";
 import type { SecretRef } from "../config/index.ts";
 import { type Endpoint, endpointOf, hasQueryCredential, httpsEndpoint, strippedUrl } from "./endpoints.ts";
 import { deriveHeaders, type HeaderTarget } from "./headers.ts";

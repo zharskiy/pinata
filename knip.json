@@ -3,19 +3,11 @@
   "entry": [
     "launcher/cli/main.ts",
     "launcher/proxy/daemon.ts",
-    "extensions/*/index.ts",
-    "test/evals/**/*.eval.ts",
-    "test/framework/live/fixture-mcp-server.ts"
+    "pi-extensions/extensions/*/index.ts",
+    "pi-extensions/test/evals/**/*.eval.ts",
+    "pi-extensions/test/framework/live/fixture-mcp-server.ts"
   ],
-  "project": [
-    "common/**/*.ts",
-    "helpers/**/*.ts",
-    "launcher/**/*.ts",
-    "platform/**/*.ts",
-    "extensions/**/*.ts",
-    "test/**/*.ts",
-    "*.ts"
-  ],
+  "project": ["shared/**/*.ts", "launcher/**/*.ts", "pi-extensions/**/*.ts", "test/**/*.ts", "*.ts"],
   "includeEntryExports": true,
   "ignoreDependencies": ["@swc/core"],
   "vitest": { "config": ["vitest.config.ts"] }

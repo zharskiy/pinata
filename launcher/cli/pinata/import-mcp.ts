@@ -7,8 +7,8 @@ import {
   MIGRATORS,
   type Migrator,
   planImport,
-} from "../../../common/mcp-migrate/index.ts";
-import { errorMessage, PERMISSION_BITS, PRIVATE_FILE_MODE } from "../../../helpers/index.ts";
+} from "../../../shared/common/mcp-migrate/index.ts";
+import { errorMessage, PERMISSION_BITS, PRIVATE_FILE_MODE } from "../../../shared/helpers/index.ts";
 import { readText, realOrResolved, writeLauncherFile } from "../../shared/index.ts";
 import { sandboxWriteRootOf, sandboxWriteRoots } from "../../workspace/index.ts";
 import { type CliDeps, hostAgentDirOf } from "../core/deps.ts";

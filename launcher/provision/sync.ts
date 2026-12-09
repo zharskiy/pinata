@@ -1,6 +1,11 @@
 import { readFile, realpath, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { errorMessage, hasErrorCode, PERMISSION_BITS, PRIVATE_FILE_MODE } from "../../helpers/index.ts";
+import {
+  errorMessage,
+  hasErrorCode,
+  PERMISSION_BITS,
+  PRIVATE_FILE_MODE,
+} from "../../shared/helpers/index.ts";
 import { BUILT_IN_EXTENSION_FILES, SETTINGS_FILE_NAME } from "../config/index.ts";
 import type { JsonObject } from "../hostpi/index.ts";
 import {

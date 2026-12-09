@@ -1,4 +1,4 @@
-import { counted } from "../../../helpers/index.ts";
+import { counted } from "../../../shared/helpers/index.ts";
 import { asciiOf, painterOf, type Tone } from "../prompt/index.ts";
 import { type CheckStatus, inLayout, type NamedCheck, nameOf, SECTIONS } from "./doctor-checks.ts";
 import { defaultRows, type Row, verboseRows } from "./doctor-view.ts";

@@ -1,7 +1,12 @@
 import { type Dirent, readdirSync } from "node:fs";
 import { statfs } from "node:fs/promises";
 import { join } from "node:path";
-import { errorMessage, isDirectorySync, isPlainObject, signalExitCode } from "../../../helpers/index.ts";
+import {
+  errorMessage,
+  isDirectorySync,
+  isPlainObject,
+  signalExitCode,
+} from "../../../shared/helpers/index.ts";
 import { getPath, validateConfigFile } from "../../config/index.ts";
 import { LauncherError, launcherRoot, tildeForm } from "../../shared/index.ts";
 import type { VmApplied } from "../../vm/index.ts";

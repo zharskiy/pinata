@@ -1,4 +1,4 @@
-import { hrefWithoutUserinfo, parsedUrl } from "../../helpers/index.ts";
+import { hrefWithoutUserinfo, parsedUrl } from "../../shared/helpers/index.ts";
 import { TLS_PORT } from "../config/index.ts";
 import { hasUrlUserinfo, isSecretName } from "../shared/index.ts";
 

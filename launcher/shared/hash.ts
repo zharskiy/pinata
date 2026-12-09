@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { isPlainObject } from "../../helpers/index.ts";
+import { isPlainObject } from "../../shared/helpers/index.ts";
 
 export const sha256Hex = (input: string | Buffer) => createHash("sha256").update(input).digest("hex");
 

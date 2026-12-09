@@ -1,6 +1,6 @@
 import { readdir, rm, stat } from "node:fs/promises";
 import { dirname } from "node:path";
-import { PRIVATE_FILE_MODE } from "../../helpers/index.ts";
+import { PRIVATE_FILE_MODE } from "../../shared/helpers/index.ts";
 import { readJsonObject, writeJsonFile } from "./json-file.ts";
 import { stateLayout } from "./state-layout.ts";
 

@@ -1,4 +1,4 @@
-import { counted, errorMessage } from "../../../helpers/index.ts";
+import { counted, errorMessage } from "../../../shared/helpers/index.ts";
 import { authorityOf, type CredentialRule, TLS_PORT } from "../../config/index.ts";
 import { LABELS } from "../../engine/index.ts";
 import { readHostPiFiles } from "../../hostpi/index.ts";

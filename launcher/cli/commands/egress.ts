@@ -1,4 +1,4 @@
-import { counted } from "../../../helpers/index.ts";
+import { counted } from "../../../shared/helpers/index.ts";
 import { authorityOf, matchesDenyEntry, parseEntry, parseHostEntry, TLS_PORT } from "../../config/index.ts";
 import { addGrant, type Grant, readGrants, revokeGrants } from "../../grants/index.ts";
 import { LauncherError } from "../../shared/index.ts";

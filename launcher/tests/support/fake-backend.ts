@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { readTextOrUndefined } from "../../../helpers/index.ts";
+import { readTextOrUndefined } from "../../../shared/helpers/index.ts";
 import { type Backend, NO_ROUTE_PROBE } from "../../cli/index.ts";
 import type {
   ContainerSpec,

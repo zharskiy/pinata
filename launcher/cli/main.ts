@@ -1,7 +1,7 @@
 import { statfs } from "node:fs/promises";
 import { availableParallelism, homedir, totalmem } from "node:os";
 import { basename } from "node:path";
-import { GIB } from "../../helpers/index.ts";
+import { GIB } from "../../shared/helpers/index.ts";
 import { ensureProxy, ensureTrustBundle, readDenials, readProxy, stopProxy } from "../proxy/index.ts";
 import { createProcessRunner } from "../shared/index.ts";
 import { createBackend } from "./core/backend.ts";

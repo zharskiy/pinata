@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { isPlainObject } from "../../../helpers/index.ts";
+import { isPlainObject } from "../../../shared/helpers/index.ts";
 import { loadEffectiveConfig } from "../../config/index.ts";
 import { LauncherError, readJsonObject } from "../../shared/index.ts";
 import { YES_FLAG } from "../commands/init.ts";

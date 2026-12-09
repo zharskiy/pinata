@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { readFile, realpath, stat } from "node:fs/promises";
 import { extname } from "node:path";
 import { PassThrough, Writable } from "node:stream";
-import { MIB } from "../../helpers/index.ts";
+import { MIB } from "../../shared/helpers/index.ts";
 import { type Engine, execCapture, type MountSpec } from "../engine/index.ts";
 import { isControlChar } from "../shared/index.ts";
 import { visibleInside } from "./host-paths.ts";

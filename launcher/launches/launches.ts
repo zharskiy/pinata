@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { isPlainObject, PRIVATE_FILE_MODE, readTextIfExists } from "../../helpers/index.ts";
+import { isPlainObject, PRIVATE_FILE_MODE, readTextIfExists } from "../../shared/helpers/index.ts";
 import {
   isLive,
   LauncherError,

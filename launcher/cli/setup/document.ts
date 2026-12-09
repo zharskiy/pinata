@@ -9,7 +9,7 @@ import {
   PRIVATE_DIR_MODE,
   PRIVATE_FILE_MODE,
   readTextIfExists,
-} from "../../../helpers/index.ts";
+} from "../../../shared/helpers/index.ts";
 import { configProblem, withoutPath } from "../../config/index.ts";
 import { type JsonObject, LauncherError, writeLauncherFile } from "../../shared/index.ts";
 import type { VmSpec } from "../../vm/index.ts";

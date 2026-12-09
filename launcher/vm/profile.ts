@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { counted, noun } from "../../helpers/index.ts";
+import { counted, noun } from "../../shared/helpers/index.ts";
 import { sizeFlags } from "./size.ts";
 import { ENGINE_PROFILE } from "./tool.ts";
 import type { VmBusy, VmShare, VmTarget } from "./types.ts";

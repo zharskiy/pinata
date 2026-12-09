@@ -1,6 +1,6 @@
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
-import { inSequence } from "../../../helpers/index.ts";
+import { inSequence } from "../../../shared/helpers/index.ts";
 import { gitValue } from "../../provision/index.ts";
 import { realOrResolved } from "../../shared/index.ts";
 import type { CliDeps } from "../core/deps.ts";

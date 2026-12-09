@@ -1,5 +1,5 @@
 import { isAbsolute, join } from "node:path";
-import { isPlainObject } from "../../helpers/index.ts";
+import { isPlainObject } from "../../shared/helpers/index.ts";
 import { type HostMcpRoute, isSecretShapedValue } from "../shared/index.ts";
 import type { ProviderCredentials } from "./derive-auth.ts";
 import { type Endpoint, endpointOf, hasQueryCredential, strippedUrl } from "./endpoints.ts";

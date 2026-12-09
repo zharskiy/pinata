@@ -6,7 +6,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { beforeEach, describe, expect, it } from "vitest";
-import { errorMessage } from "../../../helpers/index.ts";
+import { errorMessage } from "../../../shared/helpers/index.ts";
 import { type LauncherError, processStart, withFileLock, withFileLockIfFree } from "../../shared/index.ts";
 import { exists, tempDir } from "../support/temp-dir.ts";
 

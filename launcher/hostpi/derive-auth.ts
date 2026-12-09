@@ -1,4 +1,4 @@
-import { isPlainObject } from "../../helpers/index.ts";
+import { isPlainObject } from "../../shared/helpers/index.ts";
 import type { SecretRef } from "../config/index.ts";
 import { isSecretName, isSecretShapedValue, jwtShapedPlaceholder } from "../shared/index.ts";
 import { noHostNotice, providerEndpoints } from "./provider-endpoints.ts";

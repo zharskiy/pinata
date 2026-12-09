@@ -24,7 +24,7 @@ import {
   PRIVATE_DIR_MODE,
   PRIVATE_FILE_MODE,
   parseJsonOrUndefined,
-} from "../../helpers/index.ts";
+} from "../../shared/helpers/index.ts";
 import { type Engine, execCapture } from "../engine/index.ts";
 import { lstatOrUndefined, PI_SESSION_DIR_VARIABLE, sameEntry } from "../shared/index.ts";
 import { inPool } from "./pool.ts";

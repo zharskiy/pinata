@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { GIB } from "../../../helpers/index.ts";
+import { GIB } from "../../../shared/helpers/index.ts";
 import type { RunResult } from "../../shared/index.ts";
 import type { VmDesired, VmPhase, VmShare } from "../../vm/index.ts";
 import type { VmReconcile } from "../../vm/types.ts";

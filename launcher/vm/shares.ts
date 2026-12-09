@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { isWithin, noun, readTextOrUndefined } from "../../helpers/index.ts";
+import { isWithin, noun, readTextOrUndefined } from "../../shared/helpers/index.ts";
 import { LauncherError, outermostPaths } from "../shared/index.ts";
 import { vmSharesOf } from "./colima-yaml.ts";
 import { type Colima, instanceOf, restartText } from "./profile.ts";

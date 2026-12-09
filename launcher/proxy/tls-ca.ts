@@ -8,7 +8,7 @@ import {
 import { chmod, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createSecureContext, type SecureContext } from "node:tls";
-import { PRIVATE_DIR_MODE, PRIVATE_FILE_MODE, readTextOrUndefined } from "../../helpers/index.ts";
+import { PRIVATE_DIR_MODE, PRIVATE_FILE_MODE, readTextOrUndefined } from "../../shared/helpers/index.ts";
 import { isHostName } from "../config/index.ts";
 import {
   type CommandRunner,

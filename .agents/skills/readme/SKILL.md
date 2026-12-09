@@ -11,7 +11,7 @@ This skill holds the method only. Every fact you write comes from the repo at th
 
 ## The shape, in order
 
-Before writing, read two or three sibling READMEs under `extensions/` and shape yours on them. The header's nav line, the install block and Development are fixed text: copy them from a sibling and change only the name and paths.
+Before writing, read two or three sibling READMEs under `pi-extensions/extensions/` and shape yours on them. The header's nav line, the install block and Development are fixed text: copy them from a sibling and change only the name and paths.
 
 1. **Header**. Inside `<div align="center">`: a `# <name>` heading with the folder name, one bold sentence that says what the unit does for the user, then the sibling's nav line. The root README reuses the pitch in its list, so write it to stand alone.
 2. **Why**. Two to five sentences on the gap in plain pi and what this unit puts there. Present tense, as the unit is today.
@@ -34,7 +34,7 @@ Add a section only when a user needs it to rely on the unit safely, such as prun
 
 ## Other READMEs
 
-The root `README.md` pitches the package, lists every extension with its pitch and carries the full development commands; read it for its differences. A README outside `extensions/` with its own shape, such as pinata's under `launcher/`, keeps that shape.
+The root `README.md` pitches the package, lists every extension with its pitch and carries the full development commands; read it for its differences. A README outside `pi-extensions/extensions/` with its own shape, such as pinata's under `launcher/`, keeps that shape.
 
 When an extension is added, removed or renamed, or its pitch changes, update its line in the root README's list and in the codemap of the root `ARCHITECTURE.md`.
 

@@ -3,13 +3,14 @@ import { basename, join } from "node:path";
 import type { ICruiseOptions, IRegularForbiddenRuleType } from "dependency-cruiser";
 
 export const LAUNCHER_GRAPH: Record<string, string[]> = {
-  shared: [],
+  "sandbox-contract": [],
+  shared: ["sandbox-contract"],
   config: ["shared"],
   workspace: ["shared", "vm"],
   vm: ["shared"],
   engine: ["shared"],
   proxy: ["config", "grants", "launches", "shared"],
-  container: ["config", "engine", "shared", "workspace"],
+  container: ["config", "engine", "sandbox-contract", "shared", "workspace"],
   image: ["config", "engine", "shared"],
   hostpi: ["config", "shared"],
   grants: ["shared"],
@@ -25,6 +26,7 @@ export const LAUNCHER_GRAPH: Record<string, string[]> = {
     "launches",
     "provision",
     "proxy",
+    "sandbox-contract",
     "shared",
     "vm",
     "workspace",
@@ -39,6 +41,7 @@ export const LAUNCHER_ROWS = [
   ["workspace", "hostpi"],
   ["config", "grants", "launches", "vm", "engine"],
   ["shared"],
+  ["sandbox-contract"],
 ];
 
 export const CLI_NODES = ["prompt", "core"];
@@ -69,7 +72,7 @@ const rule = (
 ): IRegularForbiddenRuleType => ({ name, comment, severity: "error", from, to });
 
 const pluginsOf = (extension: string) => {
-  const dir = join(ROOT, "extensions", extension, "api", "plugins");
+  const dir = join(ROOT, "pi-extensions", "extensions", extension, "api", "plugins");
 
   try {
     return readdirSync(dir, { recursive: true, encoding: "utf8" })
@@ -81,10 +84,10 @@ const pluginsOf = (extension: string) => {
 };
 
 const pluginRules = () =>
-  readdirSync(join(ROOT, "extensions")).flatMap((extension) => {
+  readdirSync(join(ROOT, "pi-extensions", "extensions")).flatMap((extension) => {
     const plugins = pluginsOf(extension);
     const owned = (names: string[]) =>
-      `^extensions/${extension}/(?:api/plugins/${alternation(names)}\\.ts$|(?:core|ui)/${alternation(names)}/)`;
+      `^pi-extensions/extensions/${extension}/(?:api/plugins/${alternation(names)}\\.ts$|(?:core|ui)/${alternation(names)}/)`;
 
     return plugins.map((plugin) =>
       rule(
@@ -105,57 +108,90 @@ const IMPORT_RULES: IRegularForbiddenRuleType[] = [
   ),
   rule(
     "helpers-standalone",
-    "helpers/ imports only node:* and its own files, vitest in its tests.",
-    { path: "^helpers/", pathNot: "^helpers/tests/" },
-    { pathNot: "^helpers/(?!tests/)", dependencyTypesNot: ["core"] },
+    "shared/helpers/ imports only node:* and its own files, vitest in its tests.",
+    { path: "^shared/helpers/", pathNot: "^shared/helpers/tests/" },
+    { pathNot: "^shared/helpers/(?!tests/)", dependencyTypesNot: ["core"] },
   ),
   rule(
     "helpers-tests",
-    "helpers/ imports only node:* and its own files, vitest in its tests.",
-    { path: "^helpers/tests/" },
-    { pathNot: `^helpers/|${VITEST}`, dependencyTypesNot: ["core"] },
+    "shared/helpers/ imports only node:* and its own files, vitest in its tests.",
+    { path: "^shared/helpers/tests/" },
+    { pathNot: `^shared/helpers/|${VITEST}`, dependencyTypesNot: ["core"] },
   ),
   rule(
     "helpers-index",
-    "helpers/ is reached from outside only through helpers/index.ts.",
-    { pathNot: "^helpers/" },
-    { path: "^helpers/(?!index\\.ts$)" },
+    "shared/helpers/ is reached from outside only through shared/helpers/index.ts.",
+    { pathNot: "^shared/helpers/" },
+    { path: "^shared/helpers/(?!index\\.ts$)" },
   ),
   rule(
     "common-own-unit",
-    "A common/ unit imports only node:*, package dependencies, its own files and helpers/index.ts, vitest in its tests.",
-    { path: "^common/([^/]+)/" },
-    { dependencyTypes: ["local"], pathNot: "^(?:common/$1/|helpers/index\\.ts$)" },
+    "A shared/common/ unit imports only node:*, package dependencies, its own files and shared/helpers/index.ts, vitest in its tests.",
+    { path: "^shared/common/([^/]+)/" },
+    { dependencyTypes: ["local"], pathNot: "^(?:shared/common/$1/|shared/helpers/index\\.ts$)" },
   ),
   rule(
     "common-packages",
-    "A common/ unit imports only node:*, package dependencies, its own files and helpers/index.ts, vitest in its tests.",
-    { path: "^common/", pathNot: TESTS },
+    "A shared/common/ unit imports only node:*, package dependencies, its own files and shared/helpers/index.ts, vitest in its tests.",
+    { path: "^shared/common/", pathNot: TESTS },
     { dependencyTypesNot: ["core", "local", "npm"] },
   ),
   rule(
     "common-test-packages",
-    "A common/ unit imports only node:*, package dependencies, its own files and helpers/index.ts, vitest in its tests.",
-    { path: `^common/.*${TESTS}` },
+    "A shared/common/ unit imports only node:*, package dependencies, its own files and shared/helpers/index.ts, vitest in its tests.",
+    { path: `^shared/common/.*${TESTS}` },
     { dependencyTypesNot: ["core", "local", "npm"], pathNot: VITEST },
   ),
   rule(
     "common-index",
-    "A common/ unit is reached from outside only through its index.ts.",
-    { pathNot: "^common/" },
-    { path: "^common/[^/]+/(?!index\\.ts$)" },
+    "A shared/common/ unit is reached from outside only through its index.ts.",
+    { pathNot: "^shared/common/" },
+    { path: "^shared/common/[^/]+/(?!index\\.ts$)" },
+  ),
+  rule(
+    "pi-adapter-alone",
+    "platform/pi-adapter/ imports no other platform/ layer.",
+    { path: "^pi-extensions/platform/pi-adapter/" },
+    { path: "^pi-extensions/platform/(?!pi-adapter/)" },
+  ),
+  rule(
+    "platform-shared-index",
+    "platform/shared/ is reached from outside only through its index.ts.",
+    { pathNot: "^pi-extensions/platform/shared/" },
+    { path: "^pi-extensions/platform/shared/(?!index\\.ts$)" },
   ),
   rule(
     "sandbox-contract",
-    "No extension imports common/sandbox-contract/.",
-    { path: "^extensions/" },
-    { path: "^common/sandbox-contract/" },
+    "No extension imports launcher/sandbox-contract/.",
+    { path: "^pi-extensions/extensions/" },
+    { path: "^launcher/sandbox-contract/" },
+  ),
+  rule(
+    "sandbox-contract-own-files",
+    "launcher/sandbox-contract/ imports only node:*, its own files and shared/helpers/index.ts.",
+    { path: "^launcher/sandbox-contract/" },
+    { dependencyTypes: ["local"], pathNot: "^(?:launcher/sandbox-contract/|shared/helpers/index\\.ts$)" },
+  ),
+  rule(
+    "pi-extensions-launcher",
+    "Nothing under pi-extensions/ imports launcher/.",
+    { path: "^pi-extensions/" },
+    { path: "^launcher/" },
+  ),
+  rule(
+    "sandbox-contract-index",
+    "launcher/sandbox-contract/ is reached from outside only through its index.ts.",
+    { pathNot: "^launcher/sandbox-contract/" },
+    { path: "^launcher/sandbox-contract/(?!index\\.ts$)" },
   ),
   rule(
     "launcher-relative",
-    "launcher/ imports only node:*, launcher files, common/<name>/index.ts and helpers/index.ts.",
+    "launcher/ imports only node:*, launcher files, shared/common/<name>/index.ts and shared/helpers/index.ts.",
     { path: "^launcher/(?!tests/)" },
-    { dependencyTypes: ["local"], pathNot: "^(?:launcher/|helpers/index\\.ts$|common/[^/]+/index\\.ts$)" },
+    {
+      dependencyTypes: ["local"],
+      pathNot: "^(?:launcher/|shared/helpers/index\\.ts$|shared/common/[^/]+/index\\.ts$)",
+    },
   ),
   rule(
     "launcher-packages",
@@ -171,9 +207,9 @@ const IMPORT_RULES: IRegularForbiddenRuleType[] = [
   ),
   rule(
     "launcher-test-imports",
-    "launcher/tests/ imports only node:*, vitest, launcher files and helpers/index.ts.",
+    "launcher/tests/ imports only node:*, vitest, launcher files and shared/helpers/index.ts.",
     { path: "^launcher/tests/" },
-    { pathNot: `^(?:launcher/|helpers/index\\.ts$)|${VITEST}`, dependencyTypesNot: ["core"] },
+    { pathNot: `^(?:launcher/|shared/helpers/index\\.ts$)|${VITEST}`, dependencyTypesNot: ["core"] },
   ),
   rule(
     "launcher-index",
@@ -220,7 +256,7 @@ const IMPORT_RULES: IRegularForbiddenRuleType[] = [
   ...pluginRules(),
 ];
 
-export const CRUISED = ["common", "extensions", "helpers", "launcher", "platform", "test"];
+export const CRUISED = ["launcher", "pi-extensions", "shared", "test"];
 
 export const CRUISE_OPTIONS: ICruiseOptions = {
   baseDir: ROOT,

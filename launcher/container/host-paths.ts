@@ -1,4 +1,4 @@
-import { isWithin } from "../../helpers/index.ts";
+import { isWithin } from "../../shared/helpers/index.ts";
 import type { MountSpec } from "../engine/index.ts";
 
 const deepestMount = (path: string, mounts: MountSpec[]) =>

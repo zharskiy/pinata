@@ -1,4 +1,4 @@
-import { isPlainObject } from "../../helpers/index.ts";
+import { isPlainObject } from "../../shared/helpers/index.ts";
 import { SECRET_MARKER, type SecretRef } from "../config/index.ts";
 import { isAuthLikeHeader, isSecretShapedValue } from "../shared/index.ts";
 import type { Endpoint } from "./endpoints.ts";

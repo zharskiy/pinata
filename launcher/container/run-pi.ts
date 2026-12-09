@@ -1,6 +1,6 @@
-import { launchSettings } from "../../common/sandbox-contract/index.ts";
-import { onSignals, type SignalSource, settlesWithin, signalExitCode } from "../../helpers/index.ts";
+import { onSignals, type SignalSource, settlesWithin, signalExitCode } from "../../shared/helpers/index.ts";
 import type { Engine, TerminalSize } from "../engine/index.ts";
+import { launchSettings } from "../sandbox-contract/index.ts";
 import type { Workspace } from "../workspace/index.ts";
 import { copyTee, type HostClipboard, pasteBridge } from "./clipboard.ts";
 import { discard } from "./lifecycle.ts";

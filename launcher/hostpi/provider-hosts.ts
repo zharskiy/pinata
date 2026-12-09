@@ -1,6 +1,6 @@
 import { readdir, rm, stat } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { errorMessage, isPlainObject } from "../../helpers/index.ts";
+import { errorMessage, isPlainObject } from "../../shared/helpers/index.ts";
 import {
   type CommandRunner,
   isSafeVersion,

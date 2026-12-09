@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { errorMessage } from "../../../helpers/index.ts";
+import { errorMessage } from "../../../shared/helpers/index.ts";
 import { isSecretName, LauncherError } from "../../shared/index.ts";
 
 describe("LauncherError", () => {

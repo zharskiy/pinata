@@ -1,4 +1,4 @@
-import { isPlainObject } from "../../helpers/index.ts";
+import { isPlainObject } from "../../shared/helpers/index.ts";
 import type { JsonObject } from "../shared/index.ts";
 
 export const getPath = (target: unknown, key: string) =>

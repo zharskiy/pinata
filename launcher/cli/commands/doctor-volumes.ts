@@ -1,4 +1,4 @@
-import { counted, GIB, MIB, noun } from "../../../helpers/index.ts";
+import { counted, GIB, MIB, noun } from "../../../shared/helpers/index.ts";
 import { serviceVolumeNames, volumePlan } from "../../container/index.ts";
 import { type Engine, installIdOf, type VolumeUsage } from "../../engine/index.ts";
 import { VM_TEXT } from "../../vm/index.ts";

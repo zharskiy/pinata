@@ -1,6 +1,6 @@
 import { mkdir, readlink, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { readTextOrUndefined } from "../../../helpers/index.ts";
+import { readTextOrUndefined } from "../../../shared/helpers/index.ts";
 import { isExecutable, locateManagedPi } from "../../hostpi/index.ts";
 import { LauncherError, lstatOrUndefined, realOrResolved, stateLayout } from "../../shared/index.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf } from "../core/deps.ts";

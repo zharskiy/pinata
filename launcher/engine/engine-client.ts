@@ -2,7 +2,7 @@ import { type ClientRequest, request as httpRequest, type IncomingMessage } from
 import type { Socket } from "node:net";
 import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { parseJsonOrUndefined } from "../../helpers/index.ts";
+import { parseJsonOrUndefined } from "../../shared/helpers/index.ts";
 import { LauncherError } from "../shared/index.ts";
 
 interface EngineRequest {

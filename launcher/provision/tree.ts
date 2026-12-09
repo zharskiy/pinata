@@ -1,6 +1,6 @@
 import { readdir, realpath, stat } from "node:fs/promises";
 import { basename, dirname, extname, join, posix } from "node:path";
-import { isWithin, MIB } from "../../helpers/index.ts";
+import { isWithin, MIB } from "../../shared/helpers/index.ts";
 import { isSecretName, lstatOrUndefined, readRegularFile } from "../shared/index.ts";
 import { inPool } from "./pool.ts";
 import type { HostLinkGuard } from "./types.ts";

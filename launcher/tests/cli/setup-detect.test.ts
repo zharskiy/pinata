@@ -1,7 +1,7 @@
 import { mkdir, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { GIB } from "../../../helpers/index.ts";
+import { GIB } from "../../../shared/helpers/index.ts";
 import { type DetectDeps, detectHost } from "../../cli/setup/detect.ts";
 import { registerLaunch } from "../../launches/index.ts";
 import { processMark } from "../../shared/index.ts";

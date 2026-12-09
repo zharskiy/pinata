@@ -1,4 +1,4 @@
-import { clearLaunchMarkers } from "../../../common/session-prune/index.ts";
+import { clearLaunchMarkers } from "../../../shared/common/session-prune/index.ts";
 import { listLauncherContainers } from "../../container/index.ts";
 import { LABELS } from "../../engine/index.ts";
 import { dropDeadLaunch, type Launch } from "../../launches/index.ts";

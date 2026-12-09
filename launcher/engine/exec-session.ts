@@ -1,6 +1,6 @@
 import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
-import { hasErrorCode } from "../../helpers/index.ts";
+import { hasErrorCode } from "../../shared/helpers/index.ts";
 import { envList } from "./container-body.ts";
 import { type EngineClient, type Hijacked, segment } from "./engine-client.ts";
 import type { ExecIo, ExecSpec, TerminalSize } from "./types.ts";

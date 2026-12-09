@@ -1,4 +1,4 @@
-import { valueWithin } from "../../../helpers/index.ts";
+import { valueWithin } from "../../../shared/helpers/index.ts";
 import {
   isFreshMcpToken,
   MCP_SERVER_NAME,

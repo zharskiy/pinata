@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parsePackageSource } from "../launcher/provision/index.ts";
-import { piPackageSource } from "./framework/pi/index.ts";
+import { piPackageSource } from "../pi-extensions/test/framework/pi/index.ts";
 
 const SOURCES = [
   "npm:tool",

@@ -19,7 +19,7 @@ Users read [README.md](README.md); keys are in [CONFIGURATION.md](CONFIGURATION.
 
 ## Blocks
 
-Each top-level folder is a block that others reach only through its `index.ts`; `bin/` reaches only `cli/main.ts`. A block imports blocks of lower rows any `common/<name>/index.ts` and `helpers/index.ts`, never a block of its own row:
+Each top-level folder is a block that others reach only through its `index.ts`; `bin/` reaches only `cli/main.ts`. A block imports lower-row blocks, `../shared/common/<name>/index.ts` and `../shared/helpers/index.ts`, never a block of its own row:
 
 ```
 bin
@@ -28,14 +28,16 @@ image   container   provision   proxy
 workspace   hostpi
 config   grants   launches   vm   engine
 shared
+sandbox-contract
 ```
 
 `vm/` and `engine/` never meet: `vm/` hands over the socket, host alias and hints, and `cli/core/backend.ts` joins the two.
 
 | Block | Code goes here when it decides | Owns alone | Knows nothing of |
 | --- | --- | --- | --- |
+| `sandbox-contract/` | a variable pinata sets in the sandbox | the sandbox variables, the update notice's shape | the rest |
 | `shared/` | a format or primitive that decides nothing and that blocks of different rows use (`settle.ts` serves `cli/` alone) | errors, paths and the state layout | any other block |
-| `config/` | what the user may set and what may flow back from the sandbox; it decides, never acts | loading, validating and defaulting the user config, `vm.*` keys included; the home folders no mount target enters, overlapping the mount guard's; `write-back-table.ts`, a security allowlist, the only launcher file that spells an extension's file or key (prune's settings and markers come through `common/session-prune`) | Colima, launches; of the engine only the separators its mount syntax reads |
+| `config/` | what the user may set and what may flow back from the sandbox; it decides, never acts | loading, validating and defaulting the user config, `vm.*` keys included; the home folders no mount target enters, overlapping the mount guard's; `write-back-table.ts`, a security allowlist, the only launcher file that spells an extension's file or key (prune's settings and markers come through `session-prune`) | Colima, launches; of the engine only the separators its mount syntax reads |
 | `grants/` | which hosts a repository may reach | the grant store | launches |
 | `launches/` | which launches are live | the launch registry and its lock | grants |
 | `vm/` | anything Colima or Lima | the VM's start, shares, size, trust store and file cache, the profile, every Colima command and sentence | the engine API; it may name the engine's socket and services inside the VM |
@@ -56,7 +58,7 @@ shared
 | Shipped code imports only by a plain string literal, outside `hostpi/*.mjs` | `test/architecture.test.ts` |
 | Only `vm/` holds Colima knowledge, apart from `.colima` among the protected home folders; the rest prints what `vm/` exports | `test/architecture.test.ts`; lint in TS and JS, by `test/lint/launcher-vm.grit` |
 | Only `engine/` holds Docker Engine API names | `test/architecture.test.ts`; lint in TS and JS, by `test/lint/launcher-engine.grit` |
-| The sandbox variables are defined once, in `common/sandbox-contract/`, which no extension imports; an extension's `PI_<EXTENSION>_*` names appear only there and in that extension | `test/architecture.test.ts`, `test/sandbox-settings.test.ts`; lint in TS and JS, by `test/lint/sandbox-contract.grit`, and in `launcher/`, `platform/` and `common/` by `test/lint/extension-variables.grit` |
+| The sandbox variables are named only in `sandbox-contract/`, which no extension imports; an extension's `PI_<EXTENSION>_*` names appear only there and in that extension | `test/architecture.test.ts`, `test/sandbox-settings.test.ts`; lint by `test/lint/sandbox-contract.grit` in TS and JS and in `launcher/`, `pi-extensions/platform/` and `shared/` by `test/lint/extension-variables.grit` |
 | Extension names and update-notice's seen key appear in launcher code only in `config/write-back-table.ts`, whose files and keys match each extension's settings | `test/architecture.test.ts`, `test/write-back.test.ts`; lint in TS and JS, by `test/lint/launcher-extension-names.grit` |
 
 ## Non-obvious files
@@ -91,7 +93,7 @@ shared
 - The entrypoint makes `auth.json` a 0444 copy because pi locks it through its resolved path, which would land in the read-only render dir. It places links by atomic rename with retries because containers of one install start concurrently.
 - Root execs send `ROOT_EXEC_ENV`, which empties the loader variables, because the engine merges the container's env (an `LD_PRELOAD` from `env.set`) into every exec.
 - The engine creates volume roots root:root 0755, so the agent container and the pod hand them to their users with `CHOWN`; without that a service with another user could not write. `PINATA_AWAIT_HANDOVER` makes the entrypoint wait for the hand-over, since it may link a tool file into a folder that holds a volume (`~/.m2/settings.xml` beside `~/.m2/repository`).
-- The sandbox environment is the table in `common/sandbox-contract`: what every container gets, the launch id (16 hex) on pi's exec and the setup exec, and the update notice on pi's exec, so a pi started another way is still on the sandbox side with a random id. An extension ignores a value it cannot use. Prune also reads `PI_CODING_AGENT_SESSION_DIR`, set when sessions stay on the host.
+- The sandbox environment is the table in `sandbox-contract/`: what every container gets, the launch id (16 hex) on pi's exec and the setup exec, and the update notice on pi's exec, so a pi started another way is still on the sandbox side with a random id. An extension ignores a value it cannot use. Prune also reads `PI_CODING_AGENT_SESSION_DIR`, set when sessions stay on the host.
 - `PINATA_LAUNCH_ID` and `PINATA_SESSION_NOTICE` are set too because extensions of earlier releases read them, and an extension not pinned to the launcher's version can be older; they may go once those releases are no longer supported.
 - Pinata never installs, updates or removes pi. The only host pis are pi's managed install, else the pi of `npm install -g`, never a `PATH` or `npm link`ed pi.
 - `pinata init` is the only writer of `config.json`, only on the user's command, only its owned keys, and it re-reads the file before writing.
@@ -109,7 +111,7 @@ shared
 - Colima never starts without the share list, since colima with no mounts shares the home; no hint ever says a bare `colima start`, which would create the profile with colima's defaults (size, VM type, no mounts) that `pinata init` never revisits. Every `colima` command that touches the profile runs with `COLIMA_HOME` set to `~/.colima`; only the install's `colima version` and `brew install colima` run in the user's environment.
 - A share that colima mounts at another path in the VM counts as different from the list, so that VM is restarted to the list. A bind source whose VM share would hold an existing share is refused, since colima refuses nested shares.
 - A size-only restart passes no `--mount`, so the shares in `colima.yaml` stay. `vm.memoryGiB` is bounded by the host's memory less 2 GiB at launch, init and doctor, while the static validator keeps fixed bounds, since the same file may be valid on another Mac.
-- `tls.extraCa` certificates also go into the VM trust store so the engine can pull through an inspecting proxy. That restarts `containerd` and `docker`, which ends every container in the VM, so it runs only when no other launch is live. Certificates and the marker reach the VM on stdin, never in a command line.
+- `tls.extraCa` certificates go into the VM trust store so the engine can pull through an inspecting proxy. That restarts `containerd` and `docker`, which ends every container in the VM, so it runs only when no other launch is live. Certificates and the marker reach the VM on stdin, never in a command line.
 - The trust-store marker in the VM is written after the engine restart: a failure before it leaves no marker, so the next launch retries, while an engine still down after the wait stops the launch with the marker in place.
 
 ### Host pi lookup
@@ -153,7 +155,7 @@ The Dockerfile is ordered for the engine's layer cache, from what changes least 
 
 - Seeding opens every path with `O_NOFOLLOW_ANY`, so a link in any component fails the open, extracts as `pi`, and writes the marker last with `dd conv=excl`, which fails rather than follow a link that appears at the name.
 - GNU tar runs without `--overwrite` or `--keep-directory-symlink`, so it removes an existing file or link at a member's name and replaces a link to a folder; a link planted in the volume cannot redirect the extraction.
-- Ctrl+V reads file URLs through AppKit, since AppleScript's `clipboard info` sees only the first item and Finder also offers the file icon as an image.
+- Ctrl+V reads file URLs through AppKit, since AppleScript's `clipboard info` sees only the first item and Finder offers the file icon as an image.
 - A visible path holding a C0 or C1 control character or DEL is not pasted; the key passes instead, since such a path could end the bracketed paste and type keys into pi.
 
 ## Depends on
@@ -195,7 +197,7 @@ With `sessions.host` on, the container binds the repository's host session folde
 - The proxy checks the registry every 30 s and exits after two empty checks.
 - A hard-killed launcher runs no cleanup: its containers, and the relay and network when no other launch is live, stay until the next `pi` launch, `pinata stop` or a doctor that starts a sandbox sweeps them.
 - `sweepOrphans` runs at every launch start and end and at `pinata stop`. It removes containers of dead launches and their markers, drops a dead launch's record and markers once the engine shows none of its containers, forgets a repository whose folder is gone, and keeps a missing root while its recorded mount point is unmounted.
-- Once a day (`gc.json`, written only when the engine answered) the sweep removes unused images and a killed pinata's leftovers in `<state>`, then runs prune's session sweep (`common/session-prune/`) over every folder of `<agent dir>/sessions/` with the `days` of `pi-prune.json`. It holds the folders of live launches and running agent containers of every install, and counts every sandbox marker as live.
+- Once a day (`gc.json`, written only when the engine answered) the sweep removes unused images and a killed pinata's leftovers in `<state>`, then runs prune's session sweep (`session-prune`) over every folder of `<agent dir>/sessions/` with the `days` of `pi-prune.json`. It holds the folders of live launches and running agent containers of every install, and counts every sandbox marker as live.
 - Image prune removes, from images that are unused, over an hour old, not current and of this install or of no install, only pinata's tags (`pinata-sandbox:`, and older versions' `pinata-base:local` and `pinata-layer:*`), and an untagged one by id. An image with another tag (one the user built `FROM` a pinata image inherits its labels) keeps that tag and stays.
 - The daily collection also takes untagged images over three days old that no container uses and no kept image builds on, one by one without force or parents, as containerd deletes parents with children. It is the one collection not scoped to the install.
 - `pinata stop`, `restart` and `uninstall` refuse while `vmSessions` counts a session.

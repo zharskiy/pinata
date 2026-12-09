@@ -1,5 +1,5 @@
 import { Writable } from "node:stream";
-import { errorMessage, type SignalSource } from "../../../helpers/index.ts";
+import { errorMessage, type SignalSource } from "../../../shared/helpers/index.ts";
 import type { ExtraCa } from "../../config/index.ts";
 import type { HostTerminal } from "../../container/index.ts";
 import type { DenialRecord, ProxyInput, ProxyRecord, ProxyStart, TrustBundle } from "../../proxy/index.ts";

@@ -6,14 +6,14 @@ import {
   launchSettings,
   NOTICE_STATUSES,
   noticeSettings,
-} from "../common/sandbox-contract/index.ts";
+} from "../launcher/sandbox-contract/index.ts";
 import {
   createFakeAgentRuntime,
   createFakeHost,
   startExtension,
   usePrivateTmpdir,
   useTempDirs,
-} from "./framework/index.ts";
+} from "../pi-extensions/test/framework/index.ts";
 
 usePrivateTmpdir();
 
@@ -41,7 +41,7 @@ const freshHost = () => {
 const started = async (folder: string, host = freshHost()) => {
   vi.resetModules();
 
-  const { default: extension } = await import(`../extensions/${folder}/index.ts`);
+  const { default: extension } = await import(`../pi-extensions/extensions/${folder}/index.ts`);
 
   startExtension({ extension, runtime: createFakeAgentRuntime(), host });
 

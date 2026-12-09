@@ -1,5 +1,5 @@
 import { realpath } from "node:fs/promises";
-import { errorMessage } from "../../helpers/index.ts";
+import { errorMessage } from "../../shared/helpers/index.ts";
 import { LauncherError } from "../shared/index.ts";
 import { findGitRoot, gitLayoutOf } from "./git/layout.ts";
 import type { Workspace } from "./types.ts";

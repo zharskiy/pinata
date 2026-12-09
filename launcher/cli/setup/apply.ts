@@ -1,4 +1,4 @@
-import { errorMessage, formatDuration } from "../../../helpers/index.ts";
+import { errorMessage, formatDuration } from "../../../shared/helpers/index.ts";
 import { LauncherError, tildeForm } from "../../shared/index.ts";
 import type { VmPhase } from "../../vm/index.ts";
 import type { Steps } from "../core/steps.ts";

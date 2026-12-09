@@ -1,4 +1,4 @@
-import { errorMessage } from "../../helpers/index.ts";
+import { errorMessage } from "../../shared/helpers/index.ts";
 import { parentProxyOf } from "../config/index.ts";
 import { LauncherError } from "../shared/index.ts";
 

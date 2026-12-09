@@ -1,14 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { INTERVALS, SETTINGS_FILE as PRUNE_FILE } from "../common/session-prune/index.ts";
-import { SETTINGS_FILE as STYLE_FILE, styleSchema } from "../extensions/style/index.ts";
-import {
-  KNOWLEDGE_FILE,
-  SETTINGS_FILE as SUBAGENTS_FILE,
-  userAgentsDir,
-} from "../extensions/subagents/index.ts";
-import updateNotice from "../extensions/update-notice/index.ts";
 import {
   BUILT_IN_EXTENSION_FILES,
   BUILT_IN_WRITE_BACK,
@@ -17,7 +9,20 @@ import {
   SUBAGENTS_AGENTS_DIR,
   SUBAGENTS_KNOWLEDGE_FILE,
 } from "../launcher/config/index.ts";
-import { createFakeAgentRuntime, createFakeHost, startExtension, useTempDirs } from "./framework/index.ts";
+import { SETTINGS_FILE as STYLE_FILE, styleSchema } from "../pi-extensions/extensions/style/index.ts";
+import {
+  KNOWLEDGE_FILE,
+  SETTINGS_FILE as SUBAGENTS_FILE,
+  userAgentsDir,
+} from "../pi-extensions/extensions/subagents/index.ts";
+import updateNotice from "../pi-extensions/extensions/update-notice/index.ts";
+import {
+  createFakeAgentRuntime,
+  createFakeHost,
+  startExtension,
+  useTempDirs,
+} from "../pi-extensions/test/framework/index.ts";
+import { INTERVALS, SETTINGS_FILE as PRUNE_FILE } from "../shared/common/session-prune/index.ts";
 
 type Settings = {
   file?: string;
@@ -38,13 +43,13 @@ afterEach(() => {
 });
 
 const optionsOf = async (folder: string): Promise<Options> =>
-  (await import(join(ROOT, "extensions", folder, "index.ts"))).default.options;
+  (await import(join(ROOT, "pi-extensions", "extensions", folder, "index.ts"))).default.options;
 
 const settingsOf = async (folder: string) => {
   const { settings } = await optionsOf(folder);
 
   if (settings === undefined) {
-    throw new Error(`extensions/${folder} exposes no settings`);
+    throw new Error(`pi-extensions/extensions/${folder} exposes no settings`);
   }
 
   return settings;

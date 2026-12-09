@@ -1,6 +1,6 @@
 import { closeSync, openSync, writeSync } from "node:fs";
 import { ReadStream, WriteStream } from "node:tty";
-import { onSignals, type SignalSource } from "../../../helpers/index.ts";
+import { onSignals, type SignalSource } from "../../../shared/helpers/index.ts";
 import { createPlainPrompts } from "./plain.ts";
 import { createRichPrompts } from "./rich.ts";
 import type { Prompts, TerminalSession, Timers, Ui, UiInput, UiOutput } from "./types.ts";

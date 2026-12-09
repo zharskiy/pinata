@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { useTempDirs } from "./framework/index.ts";
+import { useTempDirs } from "../pi-extensions/test/framework/index.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const COMPANY = join(ROOT, "examples", "company");

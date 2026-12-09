@@ -1,7 +1,7 @@
 import { request as httpRequest, type IncomingMessage, type OutgoingHttpHeaders } from "node:http";
 import { request as httpsRequest } from "node:https";
-import { sseSiblings } from "../../../common/mcp-migrate/index.ts";
-import { isPlainObject, KIB, parseJsonOrUndefined } from "../../../helpers/index.ts";
+import { sseSiblings } from "../../../shared/common/mcp-migrate/index.ts";
+import { isPlainObject, KIB, parseJsonOrUndefined } from "../../../shared/helpers/index.ts";
 import { dialHost } from "../../shared/index.ts";
 import { launcherVersion } from "../core/versions.ts";
 

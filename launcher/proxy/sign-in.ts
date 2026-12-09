@@ -5,7 +5,7 @@ import {
   spawn as spawnProcess,
 } from "node:child_process";
 import { closeSync, openSync } from "node:fs";
-import { PRIVATE_FILE_MODE, settlesWithin } from "../../helpers/index.ts";
+import { PRIVATE_FILE_MODE, settlesWithin } from "../../shared/helpers/index.ts";
 import {
   type McpLoginState,
   mcpAuthKey,

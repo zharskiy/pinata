@@ -1,4 +1,4 @@
-import { GIB } from "../../helpers/index.ts";
+import { GIB } from "../../shared/helpers/index.ts";
 import { LauncherError, parseJsonObject, type RunResult } from "../shared/index.ts";
 import { vmSizeOfYaml } from "./colima-yaml.ts";
 import { VM_TEXT } from "./tool.ts";

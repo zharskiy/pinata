@@ -1,4 +1,4 @@
-import { isPlainObject, parsedUrl } from "../../helpers/index.ts";
+import { isPlainObject, parsedUrl } from "../../shared/helpers/index.ts";
 import { HOST_MCP_TARGETS, type HostMcpRoute, hostMcpName } from "../shared/index.ts";
 import { isDisabledServer } from "./mcp-auth.ts";
 import type { JsonObject } from "./types.ts";

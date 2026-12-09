@@ -9,7 +9,7 @@ import {
   PRIVATE_FILE_MODE,
   readTextOrUndefined,
   writeFileAtomic,
-} from "../../helpers/index.ts";
+} from "../../shared/helpers/index.ts";
 import { LauncherError } from "./errors.ts";
 
 const failureAt = (path: string) => (error: unknown) => {

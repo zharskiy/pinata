@@ -1,6 +1,6 @@
 import { lstatSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { pathsOverlap } from "../../helpers/index.ts";
+import { pathsOverlap } from "../../shared/helpers/index.ts";
 import { expandHome, LauncherError, printable, realOrResolvedSync } from "../shared/index.ts";
 import { pathRefusal, type RootGuardContext, shareProblem } from "./roots.ts";
 

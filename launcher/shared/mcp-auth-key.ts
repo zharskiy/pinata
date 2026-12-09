@@ -5,7 +5,7 @@ import {
   PRIVATE_DIR_MODE,
   PRIVATE_FILE_MODE,
   readTextOrUndefined,
-} from "../../helpers/index.ts";
+} from "../../shared/helpers/index.ts";
 import { withFileLock } from "./file-lock.ts";
 import { parseJsonObject, readJsonObject, writeJsonFile } from "./json-file.ts";
 import { stateLayout } from "./state-layout.ts";

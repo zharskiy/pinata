@@ -1,4 +1,4 @@
-import { noun } from "../../../helpers/index.ts";
+import { noun } from "../../../shared/helpers/index.ts";
 import {
   type CheckId,
   type CheckResult,

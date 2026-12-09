@@ -4,7 +4,7 @@ import {
   parseJsonOrUndefined,
   readTextIfExists,
   readTextOrUndefined,
-} from "../../helpers/index.ts";
+} from "../../shared/helpers/index.ts";
 import { writeLauncherFile } from "./atomic-write.ts";
 import { LauncherError } from "./errors.ts";
 

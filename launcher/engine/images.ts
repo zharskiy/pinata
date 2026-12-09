@@ -1,5 +1,5 @@
 import { Readable } from "node:stream";
-import { errorMessage } from "../../helpers/index.ts";
+import { errorMessage } from "../../shared/helpers/index.ts";
 import { LauncherError, type TarContents, tarOf } from "../shared/index.ts";
 import { type EngineClient, segment } from "./engine-client.ts";
 import { repositoryOf, tagOf } from "./image-reference.ts";

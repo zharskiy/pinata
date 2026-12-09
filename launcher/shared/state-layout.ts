@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { isWithin, pathsOverlap } from "../../helpers/index.ts";
+import { isWithin, pathsOverlap } from "../../shared/helpers/index.ts";
 import { ensureRandomHexFile } from "./atomic-write.ts";
 import { KEPT_NAME_HASH, sha256Hex, shortHash } from "./hash.ts";
 
