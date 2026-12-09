@@ -654,15 +654,15 @@ describe("the doctor and the VM", () => {
   });
 
   it("does not ensure the file cache release service", async () => {
-    const watched: string[] = [];
+    const ensured: string[] = [];
     const { harness } = await fakeHarness({
       fake: {
         vm: {
           ensureRunning: async () => {
-            watched.push("running");
+            ensured.push("running");
           },
           ensureFileCacheRelease: async () => {
-            watched.push("ensure");
+            ensured.push("ensure");
           },
         },
       },
@@ -670,7 +670,7 @@ describe("the doctor and the VM", () => {
 
     await runPinata(["doctor"], harness.deps);
 
-    expect(watched).toEqual(["running"]);
+    expect(ensured).toEqual(["running"]);
   });
 });
 

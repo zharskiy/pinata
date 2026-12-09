@@ -1175,10 +1175,7 @@ describe("pinata doctor file cache", () => {
 
   const ACTIVE = async () => ({ service: "active" as const, limit: 30_720 });
 
-  const fileCacheCheck = async (
-    vm: Partial<Vm>,
-    options: { userConfig?: unknown; platform?: NodeJS.Platform } = {},
-  ) => {
+  const fileCacheCheck = async (vm: Partial<Vm>, options: { platform?: NodeJS.Platform } = {}) => {
     const fake = createFakeBackend({ exec: answering({}), vm: { size: RUNNING, ...vm } });
     const port = await healthServer(200);
     const harness = await createHarness({
@@ -1187,10 +1184,6 @@ describe("pinata doctor file cache", () => {
         ensure: async () => ({ proxy: { pid: 77, port, start: "", inputHash: "h" }, notices: [] }),
       },
     });
-
-    if (options.userConfig !== undefined) {
-      await harness.writeJson(harness.userConfigFile, options.userConfig);
-    }
 
     const code = await runPinata(["doctor", "--verbose"], {
       ...harness.deps,
