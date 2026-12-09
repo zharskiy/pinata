@@ -1,13 +1,18 @@
+import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, lstatSync, mkdirSync, symlinkSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FRESH_MS, keepFresh } from "../freshness.ts";
+import { FRESH_MS, HANDOFF_FRESH_MS, keepFresh } from "../freshness.ts";
 import type { Own } from "../own-session.ts";
 import { daysAgo, fabricate, OLD, touch } from "./support/session-layout.ts";
 
 const NOW = daysAgo(0);
 
 const FLOOR = NOW - FRESH_MS;
+
+const HANDOFF_FLOOR = NOW - HANDOFF_FRESH_MS;
+
+const HOUR_MS = 3_600_000;
 
 const ATIME = daysAgo(200);
 
@@ -87,7 +92,7 @@ describe("keepFresh", () => {
 
     await freshen(layout, { id: "own", file });
 
-    expect(folders.map((path) => times(path).mtime)).toEqual([FLOOR, FLOOR]);
+    expect(folders.map((path) => times(path).mtime)).toEqual([HANDOFF_FLOOR, FLOOR]);
   });
 
   it("moves the fallback run folders of a pi without a session file", async () => {
@@ -113,6 +118,42 @@ describe("keepFresh", () => {
       handoffs: 1,
     });
     expect([file, run, handoff].map(existsSync)).toEqual([true, true, true]);
+  });
+
+  it("keeps another open pi's empty handoff folder through sweeps until its next ticks", async () => {
+    const layout = fabricate();
+    const empty = layout.empty("other");
+
+    await freshen(layout, { id: "other" });
+
+    expect(await layout.swept({ now: NOW })).toMatchObject({ empties: 0 });
+    expect(await layout.swept({ now: NOW + 6 * HOUR_MS })).toMatchObject({ empties: 0 });
+    expect(existsSync(empty)).toBe(true);
+  });
+
+  it("skips a FIFO and a folder where a session file is expected", async () => {
+    const layout = fabricate();
+    const fifo = join(layout.slugDir, "fifo.jsonl");
+    const dir = join(layout.slugDir, "dir.jsonl");
+
+    mkdirSync(dir, { recursive: true });
+    execFileSync("mkfifo", [fifo]);
+    [fifo, dir].forEach((path) => {
+      aged(path);
+    });
+
+    expect(await freshen(layout, { id: "own", file: fifo, parentSession: dir })).toBeUndefined();
+    expect([fifo, dir].map((path) => times(path).mtime)).toEqual([OLD, OLD]);
+  });
+
+  it.each([".", ".."])("never takes the id %s as a folder name", async (id) => {
+    const layout = fabricate();
+    const run = aged(layout.fallbackRun(id, "scout-1", OLD));
+    const folders = [layout.root, layout.handoffRoot, layout.agentDir, run].map((path) => aged(path));
+
+    await freshen(layout, { id });
+
+    expect(folders.map((path) => times(path).mtime)).toEqual([OLD, OLD, OLD, OLD]);
   });
 
   it.skipIf(process.getuid?.() === 0)("reports a file it cannot adjust", async () => {
