@@ -14,7 +14,7 @@ const isAhead = (candidate: UsageTotals, current: UsageTotals | undefined) => {
 
 const keyOf = ({ source, id }: UsageReport) => JSON.stringify([source, id]);
 
-export const createLedger = (write: (report: UsageReport, increase: UsageTotals) => void) => {
+export const createLedger = (write: (report: UsageReport, increase: UsageTotals) => boolean) => {
   const latest = new Map<string, UsageReport>();
   const persisted = new Map<string, UsageTotals>();
 
@@ -37,11 +37,26 @@ export const createLedger = (write: (report: UsageReport, increase: UsageTotals)
         increase: subtractUsage(report.usage, before ?? emptyUsage()),
       }));
 
-  const persist = () => {
-    unpersisted().forEach(({ key, report, increase }) => {
-      write(report, increase);
+  const persistOne = ({ key, report, increase }: ReturnType<typeof unpersisted>[number]) => {
+    if (write(report, increase)) {
       persisted.set(key, report.usage);
+    }
+  };
+
+  const persist = () => {
+    const failures = unpersisted().flatMap((item) => {
+      try {
+        persistOne(item);
+
+        return [];
+      } catch (error) {
+        return [error];
+      }
     });
+
+    if (failures.length > 0) {
+      throw failures[0];
+    }
   };
 
   const pending = () =>
