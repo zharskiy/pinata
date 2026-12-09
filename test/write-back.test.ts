@@ -104,7 +104,15 @@ describe("the company kit's write-back rows against the extensions", () => {
   });
 
   it("runs prune's sweep on the host once a day through pinata's host pi, without a session", () => {
-    expect(fragment.daily).toContainEqual(["$PINATA_PI", "--no-session", "-p", "/prune sweep"]);
+    const source = readFileSync(
+      join(ROOT, "pi-extensions", "extensions", "prune", "api", "prune-command.ts"),
+      "utf8",
+    );
+    const command = source.match(/registerCommand\("([a-z-]+)"/)?.[1];
+    const sweepArg = source.match(/const SWEEP_ARG = "([a-z]+)";/)?.[1];
+
+    expect([command, sweepArg]).toEqual([expect.any(String), expect.any(String)]);
+    expect(fragment.daily).toContainEqual(["$PINATA_PI", "--no-session", "-p", `/${command} ${sweepArg}`]);
   });
 
   it("names style's settings file and every key of its settings schema", () => {
