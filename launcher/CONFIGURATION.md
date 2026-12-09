@@ -209,7 +209,7 @@ Raise `pids` for builds with many workers or JVM threads. Raise `shmMiB` for bro
 
 The VM holds an open file on your Mac per file it cached, so a very large build can exhaust the Mac's limit. A small service in the VM drops that cache when the count nears a limit each launch computes from your Mac's limits; it goes away with the VM, and `pinata doctor` says whether it runs. Nothing turns it off.
 
-Pinata never raises `kern.maxfiles` or `kern.maxfilesperproc`: macOS frees the VM's files near it, so a higher value only delays a harder failure.
+Pinata never raises `kern.maxfiles` or `kern.maxfilesperproc`; macOS frees the VM's files only near `kern.maxfilesperproc`, so raising it only delays a harder failure.
 
 ## Settings written back
 

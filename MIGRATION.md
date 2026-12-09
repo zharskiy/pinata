@@ -1,8 +1,8 @@
-# Moving from pinata 1.6.0
+# Moving from pinata 1.6.0 or 1.7.0
 
 <!-- @deprecated Remove after 2027-02-06: this file, its link in README.md and its entry in test/deprecations.test.ts. -->
 
-The steps to move a Mac that runs pinata 1.6.0 to the next release. Nothing here happens by itself.
+Steps for a Mac on pinata 1.6.0 or 1.7.0; on 1.7.0 only step 6 and the `vm.releaseFileCache` row apply.
 
 ## 1. Before you update
 
@@ -78,7 +78,7 @@ sudo rm -f /Library/LaunchDaemons/local.pinata.maxfiles.plist
 
 ## Changed, nothing to do
 
-- `env.allow` defaults to `[]`, and the terminal variables (`TERM`, `COLORTERM` and the rest) are always passed in. Listing them in `env.allow` is harmless.
+- `env.allow` defaults to `[]`, and the terminal variables (`TERM`, `COLORTERM` and the rest) are always passed in. Listing them is harmless.
 - Counts group thousands: `1,500 lines`, not `1500 lines`.
 - A clipboard image whose path holds a bidi control character is refused; Ctrl+V then sends a bare Ctrl+V.
 - A VM that skipped a certificate of a `tls.extraCa` bundle installs it at the first launch and restarts its engine once.
