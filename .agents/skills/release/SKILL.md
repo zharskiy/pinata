@@ -1,6 +1,7 @@
 ---
 name: release
 description: "Release the project end to end from the open release-please release PR: rewrite its generated changelog entry so that it reads well for people who use the project, merge the PR, and see the version through to the npm registry. Use whenever the user types /release or asks to release, publish, ship or cut a version, or to merge the release PR; this skill is the only way that PR gets merged, and CI blocks the merge until the notes are rewritten. Use it too, stopping before the merge, when the user only asks to prepare, polish, clean up or rewrite the changelog or release notes, complains that the changelog is a list of commit subjects, has duplicates or is hard to read, or asks what the next release contains in plain words, and when they ask to fix the wording of an already published changelog entry or GitHub release."
+disable-model-invocation: true
 ---
 
 # Release
@@ -34,7 +35,8 @@ None of this is visible in a clone. Check it again on GitHub and npm when a main
 - **`main`**: the `no main` ruleset requires a pull request and forbids force-push and deletion; the `release notes` ruleset requires the `release-notes` check. Neither has a bypass, the owner included.
 - **Publishing**: only npm trusted publishing from `release.yml`. The repository holds no secrets, so there is no npm token to leak, and the package on npm should refuse tokens ("Require two-factor authentication and disallow tokens").
 - **Accounts**: 2FA or a passkey on the GitHub and npm accounts of everyone who can publish.
-- **No second approval on the release PR**: there is one maintainer, and this session acts with that maintainer's rights, so a required review would be given by the same account that merges and would add no second person. The human step is typing `/release`. Once a second person can publish, set the approval count of `no main` to 1 and stop merging here before the approval.
+- **No second approval on the release PR**: there is one maintainer, and this session acts with that maintainer's rights, so a required review would be given by the same account that merges and would add no second person. Once a second person can publish, set the approval count of `no main` to 1 and stop merging here before the approval.
+- **The human step** is typing `/release`: `disable-model-invocation` in the frontmatter keeps a model, in Claude Code and in pi alike, from starting this skill by itself.
 
 ## 1. Find the release PR and check that it is current
 
