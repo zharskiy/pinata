@@ -62,6 +62,19 @@ description: "Use when: reviewing a diff"
 - Start pi in a project that installs from a private registry. A 401 means its recipe is missing or the secret is not found on your Mac; when pi exits, pinata names the rule among the blocked hosts.
 - A `pinata install` you run by hand asks which apps to import MCP servers from: those it found among Claude Code, Cursor and Codex, or Nothing. `--yes`, `CI` set or no terminal imports from every app found; `--no-mcp-import` imports nothing.
 
+## 6. Remove the old boot job
+
+`pinata install` of 1.3.0 to 1.7.0 raised `kern.maxfiles` and left a boot job, label `local.pinata.maxfiles`, that sets it at each startup. Pinata no longer raises it, and neither install nor uninstall removes the job. Leaving it is harmless.
+
+On each Mac, `ls /Library/LaunchDaemons/local.pinata.maxfiles.plist` shows whether it is there. To remove it, with an administrator password:
+
+```bash
+sudo launchctl bootout system/local.pinata.maxfiles
+sudo rm -f /Library/LaunchDaemons/local.pinata.maxfiles.plist
+```
+
+`kern.maxfiles` returns to the macOS default at the next restart.
+
 ## Changed, nothing to do
 
 - `env.allow` defaults to `[]`, and the terminal variables (`TERM`, `COLORTERM` and the rest) are always passed in. Listing them in `env.allow` is harmless.
