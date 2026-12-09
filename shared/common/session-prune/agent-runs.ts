@@ -4,7 +4,7 @@ import { parseJsonOrUndefined } from "../../helpers/index.ts";
 import { pathKey } from "./path-key.ts";
 import { fallbackStemsRoot, RUN_MANIFEST, runRules, runsDir, sessionStem } from "./paths.ts";
 import { pooled } from "./pool.ts";
-import { measure, type Sized, subdirsIn, unlinked } from "./real-dirs.ts";
+import { type Aged, measure, type Sized, subdirsIn, unlinked } from "./real-dirs.ts";
 
 export type Run = Sized & { id: string; touched: number; keep: boolean; links: string[] };
 
@@ -84,12 +84,12 @@ export const scanRuns = async (agentDir: string, found: Found) => {
   };
 };
 
-export const staleRuns = (found: readonly Run[], cutoff: number): Sized[] => {
+export const staleRuns = (found: readonly Run[], cutoff: number): Aged[] => {
   const runs = new Map(found.map((run) => [run.id, run]));
 
   return Array.from(runs.values())
     .filter((run) => expired(runs, run, cutoff))
-    .map(({ dir, bytes }) => ({ dir, bytes }));
+    .map(({ dir, bytes, touched }) => ({ dir, bytes, touched }));
 };
 
 const ignore = () => undefined;

@@ -29,7 +29,7 @@ export type Candidate = {
 
 export type Plan = {
   chains: Candidate[][];
-  orphans: { runs: Sized[]; handoffs: Sized[] };
+  orphans: { runs: Aged[]; handoffs: Aged[] };
   skipped: string | undefined;
 };
 
@@ -79,7 +79,7 @@ export const plan = (scanned: Scan, cutoff: number): Plan => {
       runs: [...scanned.orphanRuns, ...fallbacks].flatMap((runs) => staleRuns(runs, cutoff)),
       handoffs: scanned.orphanHandoffs
         .filter(({ touched }) => touched < cutoff)
-        .map(({ dir, bytes }) => ({ dir, bytes })),
+        .map(({ dir, bytes, touched }) => ({ dir, bytes, touched })),
     },
     skipped: scanned.skipped,
   };
@@ -114,7 +114,8 @@ export const within = (fresh: Plan, confirmed: Plan): Plan => {
   const mtimes = new Map(kept.sessions.map((session) => [session.file, session.mtime]));
   const runs = new Set(kept.runs.map(({ dir }) => dir));
   const handoffs = new Set(kept.handoffs.map(({ dir }) => dir));
-  const confirmedRuns = (found: readonly Sized[]) => found.filter(({ dir }) => runs.has(dir));
+  const confirmedRuns = <Run extends Sized>(found: readonly Run[]) =>
+    found.filter(({ dir }) => runs.has(dir));
 
   return {
     ...fresh,

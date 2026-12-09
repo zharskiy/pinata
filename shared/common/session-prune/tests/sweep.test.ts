@@ -626,6 +626,24 @@ describe("apply chains", () => {
   });
 });
 
+describe("apply orphans", () => {
+  it("keeps an orphan run or handoff folder that turned fresh after the plan", async () => {
+    const layout = fabricate();
+    const stemRun = layout.run("gone", "scout-1", OLD);
+    const fallbackRun = layout.fallbackRun("other", "scout-1", OLD);
+    const handoff = layout.handoff("other", OLD);
+    const planned = await layout.planned();
+
+    [stemRun, fallbackRun, handoff].forEach((dir) => {
+      touch(dir, RECENT);
+    });
+
+    expect([planned.orphans.runs.length, planned.orphans.handoffs.length]).toEqual([2, 1]);
+    expect(await layout.applied(planned)).toEqual(NOTHING);
+    expect([stemRun, fallbackRun, handoff].map(existsSync)).toEqual([true, true, true]);
+  });
+});
+
 describe("one scan, many cutoffs", () => {
   it("plans every cutoff from one scan the same as a fresh plan", async () => {
     const layout = fabricate();

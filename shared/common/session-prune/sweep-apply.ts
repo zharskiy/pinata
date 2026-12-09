@@ -4,7 +4,7 @@ import { hasErrorCode } from "../../helpers/index.ts";
 import { removeRun, SESSION_EXT } from "./agent-runs.ts";
 import { heldOf, isHeld, type Own } from "./own-session.ts";
 import { pooled } from "./pool.ts";
-import type { Sized } from "./real-dirs.ts";
+import { type Aged, measure, type Sized } from "./real-dirs.ts";
 import type { Candidate, Plan, Removed } from "./sweep-plan.ts";
 
 const NOTHING: Removed = { sessions: 0, runs: 0, handoffs: 0, bytes: 0 };
@@ -86,7 +86,7 @@ const absent = (file: string) =>
     (error: unknown) => hasErrorCode(error, "ENOENT"),
   );
 
-const unheld = async (runs: readonly Sized[], own: Owner) => {
+const unheld = async (runs: readonly Aged[], own: Owner) => {
   const held = heldOf(own());
   const files = runs.map(({ dir }) => `${dirname(dirname(dir))}${SESSION_EXT}`);
   const gone = await pooled(files, absent);
@@ -94,10 +94,22 @@ const unheld = async (runs: readonly Sized[], own: Owner) => {
   return runs.filter((_, index) => gone[index] && !isHeld(held, undefined, files[index]));
 };
 
+const unaged = async ({ dir, touched }: Aged) =>
+  measure(dir).then(
+    (measured) => measured.touched === touched,
+    () => false,
+  );
+
+const stillOld = async (orphans: readonly Aged[]) => {
+  const old = await pooled(orphans, unaged);
+
+  return orphans.filter((_, index) => old[index]);
+};
+
 export const apply = async (plan: Plan, own: Owner): Promise<Removed> => {
   const chains = await pooled(plan.chains, (chain) => removeChain(chain, own));
-  const runs = await removeRuns(await unheld(plan.orphans.runs, own));
-  const handoffs = await pooled(plan.orphans.handoffs, removeHandoff);
+  const runs = await removeRuns(await stillOld(await unheld(plan.orphans.runs, own)));
+  const handoffs = await pooled(await stillOld(plan.orphans.handoffs), removeHandoff);
 
   return added([...chains.flat(), runs, ...handoffs]);
 };
