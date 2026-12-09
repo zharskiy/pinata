@@ -188,6 +188,18 @@ describe("validateConfig", () => {
     expect(configProblem({ env: { set: ["CI=1"] } })).toBe("config: env.set must be an object");
   });
 
+  it("takes a whole env.set value naming a variable pinata sets as a reference and refuses any other such name", () => {
+    expect(
+      configProblem({
+        env: { set: { NOTICE: "$PINATA_SESSION_NOTICE", ID: "$PINATA_LAUNCH_ID", IN: "$PINATA" } },
+      }),
+    ).toBeUndefined();
+    expect(configProblem({ env: { set: { A: "x$PINATA_LAUNCH_ID", B: "$HOME" } } })).toBeUndefined();
+    expect(configProblem({ env: { set: { CI: "$PINATA_STATUS" } } })).toBe(
+      'config: env.set["CI"] names PINATA_STATUS, which pinata does not set; use one of PINATA, PINATA_LAUNCH_ID, PINATA_SESSION_NOTICE',
+    );
+  });
+
   it("bounds the pids, open files and shm limits and takes whole numbers only", () => {
     expect(configProblem({ resources: { pids: 256, openFiles: 1048576, shmMiB: 1 } })).toBeUndefined();
     expect(configProblem({ resources: { pids: 255 } })).toBe("config: resources.pids must be at least 256");

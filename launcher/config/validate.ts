@@ -9,6 +9,7 @@ import {
   LauncherError,
   PLACEHOLDER_PREFIX,
   printable,
+  referenceProblem,
   TOOL_CONFIG_FORMATS,
   type ToolConfigFormat,
   URL_PARTS,
@@ -99,6 +100,8 @@ const settableVariable: Check = (value) =>
   variable(value) ?? (isLauncherSetVariable(value) ? "is set by pinata and cannot be set" : undefined);
 
 const withoutNul: Check = (value) => (value.includes("\0") ? "must not contain a NUL character" : undefined);
+
+const settableValue: Check = (value) => withoutNul(value) ?? referenceProblem(value);
 
 const absolutePath: Check = (value) =>
   value.startsWith("/") || value === "~" || value.startsWith("~/")
@@ -731,7 +734,7 @@ const CONFIG_SPEC: ObjectSpec = {
       type: "object",
       properties: {
         allow: namedList(forwardableVariable),
-        set: { type: "map", key: settableVariable, value: text(withoutNul) },
+        set: { type: "map", key: settableVariable, value: text(settableValue) },
       },
     },
     resources: {

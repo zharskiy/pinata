@@ -501,6 +501,28 @@ describe("the update check at launch", () => {
     expect(await exists(pidFile)).toBe(false);
   });
 
+  it("copies a referenced variable into the env.set name wherever it is set, on the host too", async () => {
+    const references = { NOTICE: "$PINATA_SESSION_NOTICE", LAUNCH: "$PINATA_LAUNCH_ID" };
+    const { fake, harness } = await checkLaunch({
+      tty: false,
+      touch: true,
+      config: { env: { set: references } },
+    });
+
+    expect(await run([], harness.deps)).toBe(0);
+    expect(await run(["--no-sandbox"], harness.deps)).toBe(0);
+
+    const piEnv = fake.execs.find((exec) => isPiSession(exec.spec))?.spec.env ?? {};
+
+    expect([piEnv.NOTICE, piEnv.LAUNCH]).toEqual([piEnv.PINATA_SESSION_NOTICE, piEnv.PINATA_LAUNCH_ID]);
+    expect(piEnv.LAUNCH).toMatch(/^[0-9a-f]{16}$/);
+    expect(fake.created[0]?.spec?.env).toHaveProperty("PINATA", "1");
+    expect(fake.created[0]?.spec?.env).not.toHaveProperty("NOTICE");
+    expect(fake.created[0]?.spec?.env).not.toHaveProperty("LAUNCH");
+    expect(harness.calls.find((call) => call.interactive)?.options.env).toMatchObject({ NOTICE: "" });
+    expect(harness.calls.find((call) => call.interactive)?.options.env).not.toHaveProperty("LAUNCH");
+  });
+
   it("prints a refusal before pi starts", async () => {
     const { harness } = await checkLaunch();
     const script = join(harness.repoRoot, "check.mjs");

@@ -56,6 +56,7 @@ export {
   nonProxyHosts,
   PI_SESSION_DIR_VARIABLE,
   PROXY_VARIABLES,
+  referenceProblem,
 } from "./pi-env.ts";
 export {
   isPlaceholder,

@@ -751,9 +751,10 @@
           },
           "additionalProperties": {
             "type": "string",
-            "pattern": "^[^\\u0000]*$"
+            "pattern": "^[^\\u0000]*$",
+            "not": { "pattern": "^\\$PINATA(?!$|_LAUNCH_ID$|_SESSION_NOTICE$)[A-Z0-9_]*$" }
           },
-          "description": "Environment variables set in the sandbox container for pi and everything it runs, name to literal value; nothing in a value is expanded. The names pinata sets itself (listed under env.allow, and the proxy variables in any case) are refused. A name that is also in env.allow takes this value, not the host's."
+          "description": "Environment variables set in the sandbox container for pi and everything it runs, name to literal value; nothing in a value is expanded, except that a whole value $PINATA, $PINATA_LAUNCH_ID or $PINATA_SESSION_NOTICE copies that variable wherever pinata sets it, including host pi of pi --no-sandbox, and sets nothing elsewhere. The names pinata sets itself (listed under env.allow, and the proxy variables in any case) are refused. A name that is also in env.allow takes this value, not the host's."
         }
       }
     },

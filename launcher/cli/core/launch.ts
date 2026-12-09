@@ -31,7 +31,7 @@ import {
   syncVolumeFiles,
 } from "../../provision/index.ts";
 import { type DenialRecord, preambleText } from "../../proxy/index.ts";
-import { launchSettings, noticeSettings } from "../../sandbox-contract/index.ts";
+import { launchSettings, noticeSettings, withReferences } from "../../sandbox-contract/index.ts";
 import { settleAll, stateLayout } from "../../shared/index.ts";
 import type { VmWatch } from "../../vm/index.ts";
 import {
@@ -443,7 +443,10 @@ const setupContainer = (input: PreparedInput, containerId: string) => {
     backend,
     containerId,
     commands: context.effective.config.setup,
-    env: { ...input.forwarded.env, ...launchSettings(launch.launchId) },
+    env: {
+      ...input.forwarded.env,
+      ...withReferences(context.effective.config.env.set, launchSettings(launch.launchId)),
+    },
     workdir: context.workspace.repoRoot,
     stdout: deps.stdout,
     stderr: deps.stderr,
@@ -851,7 +854,13 @@ const startPi = (
     backend: sandbox.backend,
     containerId: sandbox.containerId,
     piArgs,
-    env: { ...sandbox.forwarded.env, ...noticeSettings(check.notice(seen)) },
+    env: {
+      ...sandbox.forwarded.env,
+      ...withReferences(context.effective.config.env.set, {
+        ...noticeSettings(check.notice(seen)),
+        ...launchSettings(sandbox.launch.launchId),
+      }),
+    },
     launchId: sandbox.launch.launchId,
     workspace: context.workspace,
     terminal: deps.terminal,
@@ -890,7 +899,9 @@ export const launch = async (args: string[], deps: CliDeps) => {
         [shown].filter((line) => line !== undefined),
       );
 
-      return await runHostPi(deps, context, pi, piArgs, noticeSettings(check.notice(true)));
+      const env = withReferences(context.effective.config.env.set, noticeSettings(check.notice(true)));
+
+      return await runHostPi(deps, context, pi, piArgs, env);
     } finally {
       await endCheck(deps, check, shown);
     }

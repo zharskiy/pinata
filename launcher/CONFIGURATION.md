@@ -243,6 +243,8 @@ Inside, `PINATA=1` marks the sandbox, `PINATA_STATUS` names a JSON file of what 
 
 Values are taken as written and win over `env.allow`. The agent sees every value, so secrets belong in [credentials](#credentials).
 
+A whole value `$PINATA_LAUNCH_ID`, `$PINATA_SESSION_NOTICE` or `$PINATA` copies that variable under your name wherever pinata sets it, `$PINATA_SESSION_NOTICE` also for `pi --no-sandbox`, and sets nothing elsewhere. Any other `$PINATA…` is refused.
+
 ## Git settings
 
 Git on both sides shares `.git`, and a `git status` that rewrites `.git/index` makes the other side fail on `index.lock`. So `pinata install` sets `GIT_OPTIONAL_LOCKS=0`, `core.checkStat=minimal` and `core.trustctime=false` on your Mac, in marked blocks of your shell profile and global git config, and in the sandbox.
