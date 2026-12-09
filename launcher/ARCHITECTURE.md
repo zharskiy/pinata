@@ -95,7 +95,7 @@ sandbox-contract
 - The engine creates volume roots root:root 0755, so the agent container and the pod hand them to their users with `CHOWN`; without that a service with another user could not write. `PINATA_AWAIT_HANDOVER` makes the entrypoint wait for the hand-over, since it may link a tool file into a folder that holds a volume (`~/.m2/settings.xml` beside `~/.m2/repository`).
 - The sandbox environment is the table in `sandbox-contract/`: what every container gets, the launch id (16 hex) on pi's exec and the setup exec, and the update notice on pi's exec, so a pi started another way is still on the sandbox side with a random id. An extension ignores a value it cannot use. Prune also reads `PI_CODING_AGENT_SESSION_DIR`, set when sessions stay on the host.
 - `PINATA_LAUNCH_ID` and `PINATA_SESSION_NOTICE` are set too because extensions of earlier releases read them, and an extension not pinned to the launcher's version can be older; they may go once those releases are no longer supported.
-- Pinata never installs, updates or removes pi. The only host pis are pi's managed install, else the pi of `npm install -g`, never a `PATH` or `npm link`ed pi.
+- Pinata never installs, updates or removes pi or its packages. The only host pis are pi's managed install, else the pi of `npm install -g`, never a `PATH` or `npm link`ed pi.
 - `pinata init` is the only writer of `config.json`, only on the user's command, only its owned keys, and it re-reads the file before writing.
 - A pod is never restarted while a service may use it, since removing it ends every service's network namespace.
 - With `update.check` set, each sync writes the host pi version as `lastChangelogVersion` into the volume's `settings.json`, so pi in the sandbox does not show its changelog at every launch.
@@ -239,7 +239,6 @@ With `sessions.host` on, the container binds the repository's host session folde
 | git block at the start of the global git config | `pinata install`; cut from the other global git files; removed by uninstall |
 | `kern.maxfiles` and `/Library/LaunchDaemons/local.pinata.maxfiles.plist` | `pinata install` on macOS through `sudo`; plist removed by uninstall |
 | npm's global packages | `pinata update` (`npm install -g`) and uninstall (`npm uninstall -g`), outside a checkout |
-| `<agent dir>/settings.json` `packages` | host pi's `pi install` and `pi remove` of pinata's sources |
 | `<state>` and an empty `<agent dir>/pinata/` | removed by uninstall, refused for a link or a folder that is not a state dir |
 | inside a seeded volume: the copy and `<target>/.pinata-seeded` | first launch with that `source` |
 | `/tmp/pi-paste/<uuid>.<ext>` in the container tmpfs | a pasted image path or Ctrl+V image |

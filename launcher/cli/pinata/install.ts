@@ -5,11 +5,10 @@ import { type CliDeps, hostAgentDirOf, isTerminal, pathsOf } from "../core/deps.
 import { requireJobPi } from "../core/host-pi.ts";
 import { raiseMaxFiles } from "../core/open-files.ts";
 import { type Steps, stepsOf, tilde } from "../core/steps.ts";
-import { launcherVersion } from "../core/versions.ts";
 import { BACK, Cancelled, isSet, promptsFor, type Ui } from "../prompt/index.ts";
 import { stepsFrontEnd } from "../setup/apply.ts";
 import { setGitBlock } from "./git-block.ts";
-import { hostPiQuietly, isCheckout, PACKAGE, piSources, preflight, refuseBusy } from "./host.ts";
+import { isCheckout, preflight, refuseBusy } from "./host.ts";
 import { importMcpServers, type PickSources } from "./import-mcp.ts";
 import { setPathBlock } from "./path-block.ts";
 import {
@@ -29,20 +28,6 @@ export interface InstallFlags {
   yes: boolean;
   noMcpImport: boolean;
 }
-
-const EXTENSIONS = {
-  pending: "Registering pinata's extensions with pi",
-  done: "Registered pinata's extensions with pi",
-  failed: "Could not register pinata's extensions with pi",
-};
-
-const ensureExtensions = async (deps: CliDeps, steps: Steps, own: string) => {
-  if ((await piSources(deps)).includes(own)) {
-    return;
-  }
-
-  await steps.task(EXTENSIONS, () => hostPiQuietly(deps, ["install", own]));
-};
 
 const NOTHING = "";
 
@@ -147,8 +132,6 @@ export const install = async (deps: CliDeps, packageDir: string, flags: InstallF
   if (checkout) {
     await inspectPinataLink(deps);
   }
-
-  await ensureExtensions(deps, steps, checkout ? packageDir : `npm:${PACKAGE}@${await launcherVersion()}`);
 
   const stopped = flags.noMcpImport
     ? undefined

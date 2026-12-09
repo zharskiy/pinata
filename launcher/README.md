@@ -28,12 +28,13 @@ You need pi on the host, macOS 13 or newer (Colima's `vz` VM), Node 22.19 or new
 
 ```bash
 npm install -g --legacy-peer-deps @zharskiy/pinata@<version>
+pi install npm:@zharskiy/pinata@<version>
 pinata install [--yes] [--no-mcp-import]
 ```
 
-Pinata never installs, updates or removes pi. Install it with `curl -fsSL https://pi.dev/install.sh | sh` or `npm install -g @earendil-works/pi-coding-agent`. Pinata uses pi's managed install, else the `npm install -g` one, never a `pi` on `PATH` or in a project.
+Pinata never installs, updates or removes pi or its packages. Install it with `curl -fsSL https://pi.dev/install.sh | sh` or `npm install -g @earendil-works/pi-coding-agent`. Pinata uses pi's managed install, else the `npm install -g` one, never a `pi` on `PATH` or in a project.
 
-`pinata install` registers pinata's extensions with host pi, writes the `pi` script to `~/.local/bin`, adds marked blocks to your shell profile and global git config, raises `kern.maxfiles` with `sudo`, and runs `pinata init`. Open a new terminal.
+`pinata install` writes the `pi` script to `~/.local/bin`, adds marked blocks to your shell profile and global git config, raises `kern.maxfiles` with `sudo`, and runs `pinata init`. Open a new terminal.
 
 `pinata install` imports the user-scope MCP servers of Claude Code, Cursor and Codex into `~/.pi/agent/mcp.json` and moves a local `/sse` url to the `/mcp` or `/stream` one that answers. On a terminal it first asks which of the apps it found to import from; `--yes`, `CI` or no terminal imports from all. A server you remove from pi's `mcp.json` returns at the next import: set `"enabled": false`, untick its app, or pass `--no-mcp-import`.
 
@@ -116,7 +117,7 @@ Your settings live in `~/.pi/agent/pinata/config.json`, one file for every folde
 
 ## Rolling out to a team
 
-[examples/company/](../examples/company/README.md) pins pinata and pi versions, installs and updates every machine, and merges company keys into each user's config. Set [`update.command`](CONFIGURATION.md#update) to run it from `pinata update`, and `update.check` to tell developers when the team moves.
+[examples/company/](../examples/company/README.md) pins versions, installs and updates every machine, and merges company keys into each user's config. Set [`update.command`](CONFIGURATION.md#update) to run it from `pinata update`, and `update.check` to tell developers when the team moves.
 
 ## Troubleshooting
 

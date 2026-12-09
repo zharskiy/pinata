@@ -84,7 +84,7 @@ describe("pinata install's MCP import", () => {
 
     expect(await pinata.run("install", "--yes")).toBe(0);
     expect(await serversOf(pinata.mcpJson)).toEqual({ github: GITHUB, linear: LINEAR, docs: DOCS });
-    expect(pinata.harness.stdout()).toContain(`\n${IMPORTED}`);
+    expect(pinata.harness.stdout().split("\n")).toContain(IMPORTED.trimEnd());
     expect(pinata.harness.stderr()).toBe("");
   });
 
@@ -154,8 +154,8 @@ describe("pinata install's MCP import", () => {
 
     const printed = pinata.harness.stdout().length;
 
-    expect(pinata.harness.stdout()).toContain(
-      "\n! ~/.pi/agent/mcp.json: invalid JSON at line 1, column 2; no MCP servers imported, fix it and run pinata install again\n",
+    expect(pinata.harness.stdout().split("\n")).toContain(
+      "! ~/.pi/agent/mcp.json: invalid JSON at line 1, column 2; no MCP servers imported, fix it and run pinata install again",
     );
     expect(await readFile(pinata.mcpJson, "utf8")).toBe("{");
     expect(await pinata.run("install", "--yes")).toBe(0);
@@ -170,8 +170,8 @@ describe("pinata install's MCP import", () => {
 
     expect(await pinata.run("install", "--yes")).toBe(0);
     expect(await serversOf(pinata.mcpJson)).toEqual({ linear: LINEAR, docs: DOCS });
-    expect(pinata.harness.stdout()).toContain(
-      "\n! cannot read ~/.claude.json: invalid JSON; its MCP servers were not imported\n",
+    expect(pinata.harness.stdout().split("\n")).toContain(
+      "! cannot read ~/.claude.json: invalid JSON; its MCP servers were not imported",
     );
     expect(pinata.harness.stdout()).not.toContain("secret-token");
   });
@@ -260,8 +260,8 @@ describe("pinata install's MCP import", () => {
     await mkdir(pinata.mcpJson, { recursive: true });
 
     expect(await pinata.run("install", "--yes")).toBe(0);
-    expect(pinata.harness.stdout()).toContain(
-      "\n! ~/.pi/agent/mcp.json: cannot be read; no MCP servers imported\n",
+    expect(pinata.harness.stdout().split("\n")).toContain(
+      "! ~/.pi/agent/mcp.json: cannot be read; no MCP servers imported",
     );
   });
 
@@ -314,8 +314,8 @@ describe("pinata install's MCP import", () => {
 
     expect(await pinata.run("install", "--yes")).toBe(0);
     expect(await serversOf(pinata.mcpJson)).toEqual({ github: GITHUB, linear: LINEAR });
-    expect(pinata.harness.stdout()).toContain(
-      `\n! ${join(codexHome, "config.toml")} is in a folder a sandbox can write; its MCP servers were not imported\n`,
+    expect(pinata.harness.stdout().split("\n")).toContain(
+      `! ${join(codexHome, "config.toml")} is in a folder a sandbox can write; its MCP servers were not imported`,
     );
   });
 
@@ -329,8 +329,8 @@ describe("pinata install's MCP import", () => {
 
     expect(await pinata.run("install", "--yes")).toBe(0);
     expect(await serversOf(pinata.mcpJson)).toEqual({ github: GITHUB, linear: LINEAR });
-    expect(pinata.harness.stdout()).toContain(
-      "\n! ~/.pi/agent/sessions/--repo--/codex/config.toml is in a folder a sandbox can write; its MCP servers were not imported\n",
+    expect(pinata.harness.stdout().split("\n")).toContain(
+      "! ~/.pi/agent/sessions/--repo--/codex/config.toml is in a folder a sandbox can write; its MCP servers were not imported",
     );
   });
 });

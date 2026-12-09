@@ -4,10 +4,10 @@ The company's internal repo for rolling out pinata: one manifest of versions, on
 
 | File | Purpose |
 |---|---|
-| `versions.json` | The team's exact pinata and pi versions, and whether the update is `required` |
+| `versions.json` | The team's exact pinata, pi and extensions versions, and whether the update is `required` |
 | `install.sh` | Converges the machine on the manifest; safe to rerun |
 | `update.sh` | `git pull --ff-only`, then `install.sh` without the MCP import |
-| `uninstall.sh` | `pinata uninstall`, then removes a dangling `~/.local/bin/pi` link |
+| `uninstall.sh` | `pinata uninstall`, removes the extensions from pi, then removes a dangling `~/.local/bin/pi` link |
 | `config.fragment.json` | The company's pinata config keys, merged into the user's file |
 | `config.removed-keys.json` | Dotted config keys to delete from every user's file, for keys the pinned pinata no longer knows |
 | `settings.fragment.json` | Company defaults for pi's `settings.json`, set only where the user has no value |
@@ -32,9 +32,9 @@ What `install.sh` does, in order:
 2. Stops when `pinata status` lists running launches. This reads human text, so it is best effort; `pinata install` refuses again, but only after npm has replaced the packages.
 3. Runs the auth placeholder, `company_auth_placeholder`. Replace it with your registry or SSO login. Never commit a secret here.
 4. Stops when pi's managed install is present, since pinata would use it instead of the pinned npm pi. It prints the commands that remove it.
-5. Installs the exact pinata and pi from `versions.json` with `npm install -g`.
+5. Installs the exact pinata and pi from `versions.json` with `npm install -g`, then the exact extensions with that pi's `pi install`. Pinata installs no extensions itself; it runs whatever pi and packages the Mac has.
 6. Merges the company config (below).
-7. Runs `pinata install`, with `--yes` when the config has a `workspaceRoot` or `PINATA_ROOT` is set. Otherwise pinata asks for the root in a terminal and fails without one. `pinata install` also checks root, Node and colima, and registers pinata's extensions with pi.
+7. Runs `pinata install`, with `--yes` when the config has a `workspaceRoot` or `PINATA_ROOT` is set. Otherwise pinata asks for the root in a terminal and fails without one. `pinata install` also checks root, Node and colima.
 8. Sets the company's pi settings where you have none.
 
 ## The config merge
@@ -113,4 +113,4 @@ The check runs in the background at each interactive launch. A developer sees th
 ~/.acme-pinata/uninstall.sh
 ```
 
-`pinata uninstall` refuses while sessions run. It deletes the sandbox VM with its data, pinata's state and the npm pinata. The script skips it when pinata is already gone, then removes `~/.local/bin/pi` when it is left pointing at a managed pi that is gone, because `pinata install` refuses such a link later. It keeps pi, your config, pi's settings and your sessions, and prints how to remove pi. Delete the clone yourself.
+`pinata uninstall` refuses while sessions run. It deletes the sandbox VM with its data, pinata's state and the npm pinata. The script skips it when pinata is already gone, then removes the extensions with `pi remove` and `~/.local/bin/pi` when it is left pointing at a managed pi that is gone, because `pinata install` refuses such a link later. It keeps pi, your config, pi's settings and your sessions, and prints how to remove pi. Delete the clone yourself.

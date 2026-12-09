@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { useTempDirs } from "../pi-extensions/test/framework/index.ts";
@@ -98,5 +98,53 @@ describe("examples/company", () => {
       }),
     ).toThrow(/refused/);
     expect(readFileSync(config, "utf8")).toBe(JSON.stringify({ list: [1] }));
+  });
+
+  it("reports the extensions pi has installed against the manifest", () => {
+    const dir = scratch();
+    const upstream = join(dir, "upstream");
+    const clone = join(dir, "clone");
+    const agentDir = join(dir, "agent");
+    const manifest = readJson(join(COMPANY, "versions.json"));
+    const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, stdio: "pipe" });
+    const check = (extensions: string) => {
+      writeJson(join(agentDir, "settings.json"), {
+        packages: ["npm:other@1.0.0", { source: `npm:@zharskiy/pinata@${extensions}` }],
+      });
+
+      return JSON.parse(
+        execFileSync(process.execPath, [join(clone, "check-update.mjs")], {
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            PINATA_VERSION: manifest.pinata,
+            PINATA_PI_VERSION: manifest.pi,
+            PI_CODING_AGENT_DIR: agentDir,
+          },
+        }),
+      );
+    };
+
+    mkdirSync(upstream);
+
+    mkdirSync(agentDir);
+
+    ["check-update.mjs", "versions.json", "CHANGELOG.md"].forEach((file) => {
+      cpSync(join(COMPANY, file), join(upstream, file));
+    });
+
+    git(upstream, "init", "-q");
+
+    git(upstream, "add", ".");
+
+    git(upstream, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "kit");
+
+    git(dir, "clone", "-q", upstream, clone);
+
+    expect(check(manifest.extensions)).toMatchObject({ status: "current" });
+    expect(check("0.0.1")).toMatchObject({
+      status: "available",
+      message: expect.stringContaining(`- extensions 0.0.1 → ${manifest.extensions}`),
+    });
   });
 });

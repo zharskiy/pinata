@@ -1,11 +1,10 @@
 import { lstat, mkdir, readFile, readlink, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { launcherVersion } from "../../../cli/core/versions.ts";
 import { shimScript } from "../../../cli/pinata/shim.ts";
 import type { VmInspect } from "../../../vm/index.ts";
 import { exists } from "../../support/temp-dir.ts";
-import { createPinata } from "./support.ts";
+import { createPinata, writePackages } from "./support.ts";
 
 const BLOCK = (home: string) =>
   `# pinata begin\nexport PATH='${home}/.local/bin':"$PATH"\nexport GIT_OPTIONAL_LOCKS=0\n# pinata end\n`;
@@ -28,7 +27,6 @@ describe("pinata install", () => {
     expect(await pinata.run("install", "--yes")).toBe(0);
     expect(pinata.harness.stdout()).toBe(
       [
-        "ok Registered pinata's extensions with pi",
         "ok Made pi start in the sandbox (~/.local/bin/pi)",
         "ok Linked pinata to this checkout (~/.local/bin/pinata)",
         "ok Added ~/.local/bin to PATH and GIT_OPTIONAL_LOCKS=0 to ~/.zshrc",
@@ -123,7 +121,7 @@ describe("pinata install", () => {
     [false, "pi-dev.js", "alias ll=\xff\n"],
     [true, "pi.js", "alias ll=\xff"],
   ])(
-    "installs (global: %s), a rerun changes nothing, and uninstall restores the rc file's bytes",
+    "installs (global: %s) without touching pi's packages, a rerun changes nothing, and uninstall restores the rc file's bytes",
     async (global, bin, rc) => {
       const pinata = await createPinata({ global });
       const zshrc = join(pinata.home, ".zshrc");
@@ -131,10 +129,11 @@ describe("pinata install", () => {
 
       await writeFile(zshrc, rc, "latin1");
 
+      await writePackages(pinata.harness.hostAgentDir, ["npm:other"]);
+
       expect(await pinata.run("install", "--yes")).toBe(0);
-      expect(await pinata.packages()).toEqual([
-        global ? `npm:@zharskiy/pinata@${await launcherVersion()}` : pinata.packageDir,
-      ]);
+      expect(pinata.lines().filter((line) => / (install|remove) npm:/.test(line))).toEqual([]);
+      expect(await pinata.packages()).toEqual(["npm:other"]);
       expect(await readFile(pinata.shim, "utf8")).toBe(
         shimScript(join(pinata.packageDir, "launcher", "bin", bin)),
       );

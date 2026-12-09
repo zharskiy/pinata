@@ -1,13 +1,6 @@
-import { Writable } from "node:stream";
 import { stripVTControlCharacters } from "node:util";
 import { formatDuration } from "../../../shared/helpers/index.ts";
-import {
-  type CommandRunner,
-  LauncherError,
-  type RunOptions,
-  type RunResult,
-  tildeForm,
-} from "../../shared/index.ts";
+import { LauncherError, type RunOptions, type RunResult, tildeForm } from "../../shared/index.ts";
 import {
   asciiOf,
   colourOf,
@@ -63,33 +56,6 @@ export const runQuietly = async (
   }
 
   return result;
-};
-
-export const quietDeps = (deps: CliDeps) => {
-  const chunks: string[] = [];
-
-  const kept = async (pending: Promise<RunResult>) => {
-    const result = await pending;
-
-    chunks.push(outputOf(result));
-
-    return result;
-  };
-
-  const runner: CommandRunner = {
-    run: (file, args, options) => kept(deps.runner.run(file, args, options)),
-    spawnInteractive: async (file, args, options) => (await kept(deps.runner.run(file, args, options))).code,
-  };
-
-  const stderr = new Writable({
-    write: (chunk: Buffer | string, _encoding, done) => {
-      chunks.push(chunk.toString());
-
-      done();
-    },
-  });
-
-  return { deps: { ...deps, runner, stderr }, output: () => chunks.join("\n") };
 };
 
 export const glyphsShown = (deps: Pick<CliDeps, "stdout" | "env">) =>

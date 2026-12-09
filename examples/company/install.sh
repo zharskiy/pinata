@@ -63,7 +63,7 @@ company_auth_placeholder() {
 }
 
 main() {
-  local pinata
+  local pinata pi
 
   require_clone_outside_sandbox
 
@@ -78,6 +78,9 @@ main() {
   npm install -g "@earendil-works/pi-coding-agent@$(manifest pi)"
 
   pinata="$(npm prefix -g)/bin/pinata"
+  pi="$(npm prefix -g)/bin/pi"
+
+  (cd "$HOME" && "$pi" install "npm:@zharskiy/pinata@$(manifest extensions)")
 
   node "$repo/lib/merge-config.mjs" apply "$config" "$repo/config.fragment.json" "$repo/config.removed-keys.json" "$repo" "$(node -p process.execPath)" "$pinata"
 
@@ -89,7 +92,7 @@ main() {
 
   node "$repo/lib/merge-config.mjs" defaults "$agent_dir/settings.json" "$repo/settings.fragment.json"
 
-  say "pinata $(manifest pinata) and pi $(manifest pi) are installed"
+  say "pinata $(manifest pinata), pi $(manifest pi) and the extensions $(manifest extensions) are installed"
 }
 
 main "$@"

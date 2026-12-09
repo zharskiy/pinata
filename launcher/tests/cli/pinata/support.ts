@@ -85,18 +85,6 @@ export const createPinata = async (options: PinataOptions = {}) => {
     ...options,
     respond: (call) => {
       const line = argvOf(call).join(" ");
-      const [command = "", source = ""] = call.args;
-
-      if (call.file.endsWith("/bin/pi") && ["install", "remove"].includes(command)) {
-        return packages()
-          .then((list) =>
-            writePackages(harness.hostAgentDir, [
-              ...list.filter((entry) => entry !== source),
-              ...(command === "install" ? [source] : []),
-            ]),
-          )
-          .then(() => ({ code: 0 }));
-      }
 
       return (
         options.answer?.(call) ??

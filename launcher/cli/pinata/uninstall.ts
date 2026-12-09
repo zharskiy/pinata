@@ -1,6 +1,5 @@
 import { rm, rmdir } from "node:fs/promises";
 import { join, relative } from "node:path";
-import { inSequence } from "../../../shared/helpers/index.ts";
 import {
   LauncherError,
   lstatOrUndefined,
@@ -12,12 +11,11 @@ import {
 import { busyText, VM_TOOL } from "../../vm/index.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf } from "../core/deps.ts";
 import { removeGround } from "../core/ground.ts";
-import { resolveJobPi } from "../core/host-pi.ts";
 import { removeBootJob } from "../core/open-files.ts";
 import { releaseRepos, withInstallReleased } from "../core/release.ts";
 import { runQuietly, type Steps, stepsOf, tilde } from "../core/steps.ts";
 import { setGitBlock } from "./git-block.ts";
-import { hasGitDir, hostPiQuietly, PACKAGE, piSources, refuseBusy } from "./host.ts";
+import { hasGitDir, PACKAGE, refuseBusy } from "./host.ts";
 import { setPathBlock } from "./path-block.ts";
 import { removePinataLink, removeShim } from "./shim.ts";
 
@@ -86,32 +84,6 @@ export const removeSandbox = async (
   );
 };
 
-const EXTENSIONS = {
-  pending: "Removing pinata's extensions from pi",
-  done: "Removed pinata's extensions from pi",
-  failed: "Could not remove pinata's extensions from pi",
-};
-
-const removeExtensions = async (deps: CliDeps, steps: Steps, packageDir: string) => {
-  const own = (await piSources(deps)).filter(
-    (source) => source === packageDir || source === `npm:${PACKAGE}` || source.startsWith(`npm:${PACKAGE}@`),
-  );
-
-  if (own.length === 0) {
-    return;
-  }
-
-  if ((await resolveJobPi(deps)) === undefined) {
-    const settings = tilde(deps, join(hostAgentDirOf(deps), "settings.json"));
-
-    steps.warn(`pi is not installed, so pinata's extensions stay listed in pi's settings (${settings})`);
-
-    return;
-  }
-
-  await steps.task(EXTENSIONS, () => inSequence(own, (source) => hostPiQuietly(deps, ["remove", source])));
-};
-
 const COMMAND = {
   pending: "Removing the pinata command",
   done: "Removed the pinata command",
@@ -166,8 +138,6 @@ export const uninstall = async (deps: CliDeps, packageDir: string, sandboxOnly: 
   }
 
   await removePinataLink(deps, steps);
-
-  await removeExtensions(deps, steps, packageDir);
 
   await setPathBlock(deps, steps, false);
 
