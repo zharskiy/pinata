@@ -34,7 +34,7 @@ pinata install [--yes] [--no-mcp-import]
 
 Pinata never installs, updates or removes pi or its packages. Install it with `curl -fsSL https://pi.dev/install.sh | sh` or `npm install -g @earendil-works/pi-coding-agent`. Pinata uses pi's managed install, else the `npm install -g` one, never a `pi` on `PATH` or in a project.
 
-`pinata install` writes the `pi` script to `~/.local/bin`, adds marked blocks to your shell profile and global git config, raises `kern.maxfiles` with `sudo`, and runs `pinata init`. Open a new terminal.
+`pinata install` writes the `pi` script to `~/.local/bin`, adds marked blocks to your shell profile and global git config, and runs `pinata init`. Open a new terminal.
 
 `pinata install` imports the user-scope MCP servers of Claude Code, Cursor and Codex into `~/.pi/agent/mcp.json` and moves a local `/sse` url to the `/mcp` or `/stream` one that answers. On a terminal it first asks which of the apps it found to import from; `--yes`, `CI` or no terminal imports from all. A server you remove from pi's `mcp.json` returns at the next import: set `"enabled": false`, untick its app, or pass `--no-mcp-import`.
 
@@ -77,7 +77,7 @@ PINATA_ROOT="$HOME/Projects" pinata install
 
 The VM runs after pi exits until `pinata stop`.
 
-`pinata restart` also deletes your services' data, the sessions kept inside with `sessions.host` off, and the sandbox data of every other pinata install that shares the VM.
+`pinata restart` also deletes your services' data, the sessions kept inside when host pi uses a custom session dir or the sandbox's agent dir path, and the sandbox data of every other pinata install that shares the VM.
 
 ## What is different inside the sandbox
 
@@ -106,7 +106,7 @@ It does not protect:
 - **Use of your credentials.** The agent cannot read them but can use them, such as to push or publish.
 - **The workspace root.** The agent can change any file of any project there, including `.git/hooks` and packages your Mac runs.
 - **Data sent to allowed hosts.**
-- **Sessions.** With `sessions.host` on, the default, the agent reads this folder's earlier sessions on your Mac. With it off, every folder's sessions live in the shared agent volume, where any session can read and change them.
+- **Sessions.** The agent can read and change every folder's sessions on your Mac.
 - **Your clipboard**, which the agent can write.
 
 The full model is in [THREAT-MODEL.md](THREAT-MODEL.md).
@@ -137,7 +137,7 @@ Start with `pinata doctor`.
 | A command `is not in the sandbox image` | Add it to `image.packages` or `image.npmGlobal`. |
 | `there is no root in the sandbox` | Install packages with `image.packages` and run servers as [services](CONFIGURATION.md#services). |
 | `Setting locale failed` | Drop `LANG` from `env.allow`, or generate the locale in `image.dockerfile`. |
-| `Too many open files in system` | Run `pinata install` at a terminal to raise `kern.maxfiles`; `pinata stop` frees the files at once. |
+| `Too many open files in system` | `pinata doctor` says whether the VM's file cache release runs, and `pinata stop` frees the VM's open files. |
 | A private registry answers 401 | Add its [recipe](TOOL-CREDENTIALS.md). |
 | The npm registry lacks your host pi version | Install a published pi version on your Mac. |
 | A running session missed a config change | See [When changes apply](CONFIGURATION.md#when-changes-apply). |

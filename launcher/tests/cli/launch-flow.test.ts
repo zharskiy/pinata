@@ -499,9 +499,7 @@ describe("the VM shares", () => {
 
     expect(await run([], harness.deps)).toBe(0);
     expect(asked.existed).toBe(true);
-    expect(asked.shared?.map((need) => need.path)).toContain(
-      hostSessionsDir(harness.hostAgentDir, harness.repoRoot),
-    );
+    expect(asked.shared?.map((need) => need.path)).toContain(join(harness.hostAgentDir, "sessions"));
   });
 
   it("does not share the session dir when the host settings name their own session dir", async () => {
@@ -522,9 +520,7 @@ describe("the VM shares", () => {
     await harness.writeJson(join(harness.hostAgentDir, "settings.json"), { sessionDir: "/elsewhere" });
 
     expect(await run([], harness.deps)).toBe(0);
-    expect(asked.shared?.map((need) => need.path)).not.toContain(
-      hostSessionsDir(harness.hostAgentDir, harness.repoRoot),
-    );
+    expect(asked.shared?.map((need) => need.path)).not.toContain(join(harness.hostAgentDir, "sessions"));
   });
 });
 
@@ -653,28 +649,24 @@ describe("the doctor and the VM", () => {
     expect(asked.shared).toBe(0);
   });
 
-  it("does not watch the VM's file cache, even with vm.releaseFileCache on", async () => {
-    const watched: string[] = [];
+  it("does not ensure the file cache release service", async () => {
+    const ensured: string[] = [];
     const { harness } = await fakeHarness({
       fake: {
         vm: {
           ensureRunning: async () => {
-            watched.push("running");
+            ensured.push("running");
           },
-          watchFileCache: () => {
-            watched.push("watch");
-
-            return { stop: async () => undefined };
+          ensureFileCacheRelease: async () => {
+            ensured.push("ensure");
           },
         },
       },
     });
 
-    await harness.writeJson(harness.userConfigFile, { vm: { releaseFileCache: true } });
-
     await runPinata(["doctor"], harness.deps);
 
-    expect(watched).toEqual(["running"]);
+    expect(ensured).toEqual(["running"]);
   });
 });
 

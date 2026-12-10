@@ -378,49 +378,42 @@ describe("the proxy route of the install", () => {
   });
 });
 
-describe("the VM's file cache watch", () => {
-  const watchedLaunch = async (config: Record<string, unknown>) => {
-    const events: string[] = [];
+describe("the VM's file cache release", () => {
+  const ensuredLaunch = async (ensure: () => Promise<void>) => {
+    let asked = 0;
     const { harness } = await fakeHarness({
       fake: {
         vm: {
-          watchFileCache: () => {
-            events.push("watch");
+          ensureFileCacheRelease: () => {
+            asked += 1;
 
-            return {
-              stop: async () => {
-                events.push("stop");
-
-                await new Promise((done) => setTimeout(done, 20));
-
-                events.push("settled");
-              },
-            };
+            return ensure();
           },
-        },
-        exec: (spec) => {
-          if (isPiSession(spec)) {
-            events.push("pi");
-          }
-
-          return undefined;
         },
       },
     });
 
-    await harness.writeJson(harness.userConfigFile, config);
-
-    expect(await run([], harness.deps)).toBe(0);
-
-    return events;
+    return { code: await run([], harness.deps), asked };
   };
 
-  it("runs while pi runs, stops when pi exits and is waited for before the launch returns", async () => {
-    expect(await watchedLaunch({})).toEqual(["watch", "pi", "stop", "settled"]);
+  it("ensures the release service in the VM at each launch", async () => {
+    const launched = await ensuredLaunch(async () => undefined);
+
+    expect(launched).toEqual({ code: 0, asked: 1 });
   });
 
-  it("does not start when vm.releaseFileCache is off", async () => {
-    expect(await watchedLaunch({ vm: { releaseFileCache: false } })).toEqual(["pi"]);
+  it("does not fail the launch when the release service cannot be ensured", async () => {
+    const failed = await ensuredLaunch(() => Promise.reject(new Error("colima ssh failed")));
+
+    expect(failed).toEqual({ code: 0, asked: 1 });
+  });
+
+  it("stops waiting for a stalled release service at the end of the launch", async () => {
+    const started = Date.now();
+    const stalled = await ensuredLaunch(() => new Promise<void>(() => undefined));
+
+    expect(stalled).toEqual({ code: 0, asked: 1 });
+    expect(Date.now() - started).toBeLessThan(4500);
   });
 });
 

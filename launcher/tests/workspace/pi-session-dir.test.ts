@@ -21,7 +21,6 @@ const createAgentDir = async () => {
 
 const choiceWith = (overrides: Partial<Parameters<typeof hostSessionsChoice>[0]> = {}) =>
   hostSessionsChoice({
-    enabled: true,
     home: "/Users/dev",
     env: {},
     repoRoot: "/Users/dev/work/repo",
@@ -63,12 +62,8 @@ describe("hostSessionsChoice", () => {
     expect(choiceWith()).toEqual({ dir: "/Users/dev/.pi/agent/sessions/--Users-dev-work-repo--" });
   });
 
-  it("stays in the volume without a notice when sessions.host is off", () => {
-    expect(choiceWith({ enabled: false })).toEqual({ off: "sessions.host is off", notice: false });
-  });
-
-  it("stays in the volume with a notice when host pi uses a custom session dir", () => {
-    const custom = { off: "host pi uses a custom session dir", notice: true };
+  it("stays in the volume when host pi uses a custom session dir", () => {
+    const custom = { off: "host pi uses a custom session dir" };
 
     expect(choiceWith({ env: { PI_CODING_AGENT_SESSION_DIR: "/shared/sessions" } })).toEqual(custom);
     expect(choiceWith({ settings: { sessionDir: "~/sessions" } })).toEqual(custom);
@@ -82,17 +77,10 @@ describe("hostSessionsChoice", () => {
     });
   });
 
-  it("stays in the volume with a notice when the host agent dir is the sandbox's own agent path", () => {
+  it("stays in the volume when the host agent dir is the sandbox's own agent path", () => {
     expect(choiceWith({ home: "/home/pi", repoRoot: "/home/pi/repo" })).toEqual({
       off: "the host agent directory is the sandbox's own agent path",
-      notice: true,
     });
-  });
-});
-
-describe("the sessions switch", () => {
-  it("knows no environment switch: sessions.host is the one switch", () => {
-    expect("dir" in choiceWith({ env: { PINATA_SESSIONS_HOST: "off" } })).toBe(true);
   });
 });
 
@@ -176,6 +164,22 @@ describe("assertHostSessionsDir", () => {
 
     expect(() => assertHostSessionsDir(dir, { home, agentDir, repoRoot })).toThrow(
       `resolves to a path that overlaps ${extensions}`,
+    );
+  });
+
+  it("refuses a symlinked sessions dir that holds pi's folder, as the sandbox mounts the whole sessions dir", async () => {
+    const { home, agentDir, repoRoot } = await createAgentDir();
+
+    await rm(join(agentDir, "sessions"), { recursive: true });
+
+    await mkdir(join(home, sessionSlug(repoRoot)), { recursive: true });
+
+    await symlink(home, join(agentDir, "sessions"));
+
+    const dir = hostSessionsDir(agentDir, repoRoot);
+
+    expect(() => assertHostSessionsDir(dir, { home, agentDir, repoRoot })).toThrow(
+      `resolves to a path that overlaps ${join(home, ".pi")}`,
     );
   });
 });

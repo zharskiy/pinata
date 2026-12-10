@@ -1,4 +1,5 @@
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { createRequire, findPackageJSON } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -33,6 +34,7 @@ import { createPiHost } from "../runtime/host.ts";
 import { finalRunTexts } from "../runtime/message-text.ts";
 import { ASSISTANT_DELTA_TYPES } from "../runtime/phase.ts";
 import { promptRecordEntry } from "../runtime/session-file.ts";
+import { keepSessionWrites } from "../runtime/session-write.ts";
 import { type PiToolRenderContext, toPiTool } from "../tools/tool-bridge.ts";
 import { piShipped } from "../tools/tool-rows.ts";
 import { BUILTIN_TOOLS } from "../tools/tool-source.ts";
@@ -105,6 +107,32 @@ const fakeExtensionApi = () => {
 };
 
 describe("pi adapter conformance", () => {
+  it("routes every session append through _persist, so a kept session survives a short folder outage", () => {
+    const base = temp.make("pi-session-outage-");
+    const folder = join(base, "sessions");
+    const away = join(base, "away");
+    const manager = pi.SessionManager.create(base, folder);
+    const userText = { role: "user", content: "before", timestamp: Date.now() } as const;
+
+    keepSessionWrites(manager);
+
+    manager.appendMessage(userText);
+
+    renameSync(folder, away);
+
+    spawn("sh", ["-c", 'sleep 0.3 && mv "$0" "$1"', away, folder], { stdio: "ignore" });
+
+    manager.appendCustomEntry("test:during", { n: 1 });
+
+    const file = manager.getSessionFile() ?? "";
+    const types = readFileSync(file, "utf8")
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line).type);
+
+    expect(types).toEqual(["session", "message", "custom"]);
+  });
+
   it.each(PI_PACKAGES)("installs a %s inside the declared caret range", (name) => {
     const range = declaredPiRanges()[name];
     const version = installedVersion(name);

@@ -10,7 +10,7 @@ import { type ExecIo, type ExecSpec, installIdOf, LABELS } from "../../engine/in
 import { registerLaunch } from "../../launches/index.ts";
 import type { DenialRecord } from "../../proxy/index.ts";
 import { GUEST_PATHS, processMark, sha256Hex } from "../../shared/index.ts";
-import type { Vm, VmFileCache } from "../../vm/index.ts";
+import type { Vm } from "../../vm/index.ts";
 import { stdinOf } from "../support/fake-backend.ts";
 import {
   createFakeBackend,
@@ -168,7 +168,6 @@ const hostSection = async (prepared: boolean) => [
   ),
   "  ok provider hosts    1 built-in providers with known hosts",
   expect.stringMatching(/^ {2}ok sessions {10}~\/\.pi\/agent\/sessions\/--.+-repo-- \(host pi lists them/),
-  "  ok open files        kern.maxfiles is 1048576",
   ...(prepared ? ["  ok host side"] : []),
 ];
 
@@ -193,7 +192,6 @@ interface DoctorOptions {
   hostSettings?: unknown;
   denials?: DenialRecord[];
   args?: string[];
-  maxFiles?: number;
   prepare?: (harness: Awaited<ReturnType<typeof createHarness>>) => Promise<void>;
   plant?: (fake: Awaited<ReturnType<typeof guestBackend>>, stateDir: string) => void;
 }
@@ -204,10 +202,6 @@ const doctorWith = async (options: DoctorOptions = {}) => {
   const harness = await createHarness({
     backend: () => fake.backend,
     denials: options.denials ?? [],
-    respond: (call) =>
-      options.maxFiles !== undefined && call.file === "/usr/sbin/sysctl"
-        ? { stdout: `${options.maxFiles}\n` }
-        : undefined,
     proxy: {
       ensure: async () => ({ proxy: { pid: 77, port, start: "", inputHash: "h" }, notices: [] }),
     },
@@ -251,7 +245,7 @@ describe("pinata doctor", () => {
       SHARES_UNKNOWN,
       "  ok vm",
       "  -  vm size           colima did not report the size of profile pinata",
-      "  -  file cache        the backend does not count the VM's open files",
+      "  ok file cache        the release service is active in the VM and releases at 30720 cached files",
       expect.stringMatching(/^ {2}ok image {13}pinata-sandbox:[0-9a-f]{12} sha256:built-1$/),
       "  ok container",
       "  ok sync",
@@ -329,17 +323,6 @@ describe("pinata doctor", () => {
       "",
     ]);
     expect(harness.stderr()).toBe("");
-    expect(code).toBe(0);
-  });
-
-  it("warns by default when kern.maxfiles is below the target and says to run pinata install", async () => {
-    const { code, stdout } = await doctorWith({ hostAuth: EXAMPLE_AUTH, args: [], maxFiles: 122880 });
-
-    expect(stdout).toContain(
-      "  !  open files        kern.maxfiles is 122880, below 1048576, so the Mac can run out of open files\n" +
-        "     -> run pinata install on a terminal, which raises it with sudo and keeps it at boot\n",
-    );
-    expect(stdout).not.toContain("maxfilesperproc");
     expect(code).toBe(0);
   });
 
@@ -521,7 +504,10 @@ describe("pinata doctor", () => {
 
       return container === undefined || fake.execs.length === 0
         ? container
-        : { ...container, labels: { ...container.labels, [LABELS.sessionDir]: "sessions.host is off" } };
+        : {
+            ...container,
+            labels: { ...container.labels, [LABELS.sessionDir]: "host pi uses a custom session dir" },
+          };
     };
 
     const port = await healthServer(200);
@@ -537,7 +523,7 @@ describe("pinata doctor", () => {
     expect(check(harness.stdout(), "sessions share")).toMatchObject({
       status: "skip",
       detail:
-        "the running container keeps sessions in its sandbox volume, not on the host (sessions.host is off)",
+        "the running container keeps sessions in its sandbox volume, not on the host (host pi uses a custom session dir)",
     });
   });
 
@@ -869,10 +855,10 @@ describe("pinata doctor", () => {
     const reads: string[] = [];
     const fake = createFakeBackend({
       vm: {
-        readFileCache: async () => {
+        readFileCacheRelease: async () => {
           reads.push("read");
 
-          return { state: "no-vm", looked: [] };
+          return { service: "active" as const, limit: 30_720 };
         },
       },
     });
@@ -915,7 +901,7 @@ describe("pinata doctor", () => {
     expect(shared).toEqual([]);
   });
 
-  it("refuses a bind that holds this repository's linked host sessions folder, as the launch does", async () => {
+  it("refuses a bind that holds the linked host sessions folder, as the launch does", async () => {
     const { stdout } = await doctorWith({
       prepare: async (harness) => {
         const data = join(harness.root, "data");
@@ -937,7 +923,7 @@ describe("pinata doctor", () => {
     expect(check(stdout, "vm shares")).toMatchObject({
       status: "fail",
       detail: expect.stringMatching(
-        /^config: mounts\.binds\[0\]\.source: .*\/data overlaps .*\/data\/pi-sessions\/[^ ]+, which the sandbox already mounts$/,
+        /^config: mounts\.binds\[0\]\.source: .*\/data overlaps .*\/data\/pi-sessions, which the sandbox already mounts$/,
       ),
     });
   });
@@ -976,7 +962,7 @@ describe("pinata doctor", () => {
     const fake = createFakeBackend({
       exec: answering({}),
       vm: {
-        readFileCache: async () => ({ state: "counted", count: 1200, limit: 30_720, maxFiles: 122_880 }),
+        readFileCacheRelease: async () => ({ service: "active" as const, limit: 30_720 }),
       },
     });
     const failing = { ...fake.backend, buildImage: async () => Promise.reject(new Error("build failed")) };
@@ -991,7 +977,7 @@ describe("pinata doctor", () => {
       "Sandbox",
       SHARES_UNKNOWN,
       "  ok vm",
-      "  ok file cache        1200 open files, released at 30720",
+      "  ok file cache        the release service is active in the VM and releases at 30720 cached files",
       "  x  image             build failed",
       "  -  sandbox checks    not run, because building the image failed",
       "",
@@ -1190,30 +1176,10 @@ describe("pinata doctor", () => {
 describe("pinata doctor file cache", () => {
   const RUNNING = async () => ({ cpus: 8, memoryGiB: 10 });
 
-  const LOOKED = ["/h/.colima/_lima/colima-pinata/disk", "/h/.colima/_lima/colima-pinata/diffdisk"];
+  const ACTIVE = async () => ({ service: "active" as const, limit: 30_720 });
 
-  const fileCacheCheck = async (
-    vm: Partial<Vm>,
-    options: { userConfig?: unknown; platform?: NodeJS.Platform } = {},
-  ) => {
-    const drops: string[] = [];
-    const fake = createFakeBackend({
-      exec: answering({}),
-      vm: {
-        size: RUNNING,
-        watchFileCache: () => {
-          drops.push("watch");
-
-          return { stop: async () => undefined };
-        },
-        stop: async () => {
-          drops.push("stop");
-
-          return "stopped";
-        },
-        ...vm,
-      },
-    });
+  const fileCacheCheck = async (vm: Partial<Vm>, options: { platform?: NodeJS.Platform } = {}) => {
+    const fake = createFakeBackend({ exec: answering({}), vm: { size: RUNNING, ...vm } });
     const port = await healthServer(200);
     const harness = await createHarness({
       backend: () => fake.backend,
@@ -1222,176 +1188,74 @@ describe("pinata doctor file cache", () => {
       },
     });
 
-    if (options.userConfig !== undefined) {
-      await harness.writeJson(harness.userConfigFile, options.userConfig);
-    }
-
     const code = await runPinata(["doctor", "--verbose"], {
       ...harness.deps,
       platform: options.platform ?? "darwin",
     });
 
-    return { code, drops, found: check(harness.stdout(), "file cache") };
+    return { code, found: check(harness.stdout(), "file cache") };
   };
 
-  const counted = (count: number | "timed out") => async (): Promise<VmFileCache> => ({
-    state: "counted",
-    count,
-    limit: 30_720,
-    maxFiles: 122_880,
-  });
+  it("reports the release service active in the VM with the limit it releases at", async () => {
+    const { code, found } = await fileCacheCheck({ readFileCacheRelease: ACTIVE });
 
-  it("reads the count against the limit, and neither watches nor stops the VM", async () => {
-    const { code, drops, found } = await fileCacheCheck({ readFileCache: counted(1200) });
-
-    expect(found).toMatchObject({ status: "ok", detail: "1200 open files, released at 30720" });
-    expect(drops).toEqual([]);
+    expect(found).toMatchObject({
+      status: "ok",
+      detail: "the release service is active in the VM and releases at 30720 cached files",
+    });
     expect(code).toBe(0);
   });
 
   it("comes right after vm size in the sandbox section", async () => {
-    const { stdout } = await doctorWith({ vm: { size: RUNNING, readFileCache: counted(1200) } });
+    const { stdout } = await doctorWith({ vm: { size: RUNNING, readFileCacheRelease: ACTIVE } });
     const sandbox = stdout.split("\n").filter((line) => /^ {2}\S+ +(vm size|file cache|image) /.test(line));
 
     expect(sandbox.map((line) => line.slice(5, 23).trim())).toEqual(["vm size", "file cache", "image"]);
   });
 
-  it("says the release is off when vm.releaseFileCache is off", async () => {
-    const { found } = await fileCacheCheck(
-      { readFileCache: counted(1200) },
-      { userConfig: { vm: { releaseFileCache: false } } },
-    );
-
-    expect(found).toMatchObject({
-      status: "ok",
-      detail: "1200 open files; the release at 30720 is off (vm.releaseFileCache)",
-    });
-  });
-
-  it("warns at or past the limit with the count, the limit and kern.maxfiles, without failing doctor", async () => {
-    const { code, found } = await fileCacheCheck({ readFileCache: counted(30_720) });
-
-    expect(found).toMatchObject({
-      status: "warn",
-      detail: "30720 open files in the VM's process, past the release at 30720 (kern.maxfiles 122880)",
-      hint: "it is released while pi runs with vm.releaseFileCache on; pinata stop frees it all",
-    });
-    expect(code).toBe(0);
-  });
-
-  it("suggests turning the release on when it is off and the count is past the limit", async () => {
-    const { found } = await fileCacheCheck(
-      { readFileCache: counted(40_000) },
-      { userConfig: { vm: { releaseFileCache: false } } },
-    );
-
-    expect(found).toMatchObject({
-      status: "warn",
-      hint: "vm.releaseFileCache is off, so nothing releases it; turn it on, or run pinata stop, which frees it all",
-    });
-  });
-
-  it("reads a count that timed out as past the limit", async () => {
-    const { found } = await fileCacheCheck({ readFileCache: counted("timed out") });
-
-    expect(found).toMatchObject({
-      status: "warn",
-      detail:
-        "counting the VM's open files timed out, which counts as past the release at 30720 (kern.maxfiles 122880)",
-    });
-  });
-
-  it("warns that the release does nothing when it cannot find the VM's process, naming what it looked for", async () => {
+  it("warns, without failing doctor, when the release service is not active", async () => {
     const { code, found } = await fileCacheCheck({
-      readFileCache: async () => ({ state: "no-vm", looked: LOOKED }),
+      readFileCacheRelease: async () => ({ service: "inactive" as const, limit: 30_720 }),
     });
 
     expect(found).toMatchObject({
       status: "warn",
-      detail: "the file cache release cannot find the VM's process, so it does nothing",
-      hint: `it looks for the Mac process that holds ${LOOKED[0]} or ${LOOKED[1]}`,
-    });
-    expect(code).toBe(0);
-  });
-
-  it("warns that the release does nothing when looking for the VM's process timed out or could not run", async () => {
-    const { code, found } = await fileCacheCheck({
-      readFileCache: async () => ({ state: "lookup-failed", looked: LOOKED }),
-    });
-
-    expect(found).toMatchObject({
-      status: "warn",
-      detail:
-        "looking for the VM's process timed out or could not run, so the file cache release does nothing",
-      hint: `it looks with lsof for the Mac process that holds ${LOOKED[0]} or ${LOOKED[1]}; pinata stop frees the VM's open files`,
+      detail: "the release service is not active in the VM; it releases at 30720 cached files",
+      hint: "the next pi launch installs and starts it",
     });
     expect(code).toBe(0);
   });
 
   it("warns when the Mac's limits cannot be read", async () => {
     const { found } = await fileCacheCheck({
-      readFileCache: async () => ({ state: "no-limit", count: 1200 }),
+      readFileCacheRelease: async () => ({ service: "inactive" as const }),
     });
 
     expect(found).toMatchObject({
       status: "warn",
       detail:
-        "kern.maxfilesperproc and kern.maxfiles could not be read, so the file cache release does nothing",
+        "kern.maxfilesperproc and kern.maxfiles could not be read, so the file cache release is not installed",
       hint: "run sysctl kern.maxfilesperproc kern.maxfiles on the Mac to see why",
     });
   });
 
-  it.each([
-    [
-      "no process is found",
-      { state: "no-vm", looked: LOOKED },
-      "the VM's open files cannot be counted: no Mac process holds its disk; the release is off (vm.releaseFileCache)",
-    ],
-    [
-      "the lookup failed",
-      { state: "lookup-failed", looked: LOOKED },
-      "the VM's open files cannot be counted: looking for its process timed out or could not run; the release is off (vm.releaseFileCache)",
-    ],
-    [
-      "the limits cannot be read",
-      { state: "no-limit", count: 1200 },
-      "the release point cannot be read from kern.maxfilesperproc and kern.maxfiles; the release is off (vm.releaseFileCache)",
-    ],
-  ] satisfies Array<[string, VmFileCache, string]>)(
-    "passes when %s while vm.releaseFileCache is off",
-    async (_, reading, detail) => {
-      const { found } = await fileCacheCheck(
-        { readFileCache: async () => reading },
-        { userConfig: { vm: { releaseFileCache: false } } },
-      );
-
-      expect(found).toMatchObject({ status: "ok", detail });
-      expect(found?.hint).toBeUndefined();
-    },
-  );
-
-  it("skips off macOS, without a probe and once the vm stage failed, reading nothing", async () => {
+  it("skips off macOS and once the vm stage failed, reading nothing", async () => {
     const reads: string[] = [];
-    const readFileCache = async (): Promise<VmFileCache> => {
+    const readFileCacheRelease = async () => {
       reads.push("read");
 
-      return { state: "no-vm", looked: [] };
+      return { service: "active" as const, limit: 30_720 };
     };
 
-    const linux = await fileCacheCheck({ readFileCache }, { platform: "linux" });
-    const probeless = await fileCacheCheck({ readFileCache: undefined });
+    const linux = await fileCacheCheck({ readFileCacheRelease }, { platform: "linux" });
     const stopped = await fileCacheCheck({
-      readFileCache,
+      readFileCacheRelease,
       ensureRunning: async () => {
         throw new Error("colima did not start");
       },
     });
 
-    expect(linux.found).toMatchObject({ status: "skip", detail: "only counted on macOS" });
-    expect(probeless.found).toMatchObject({
-      status: "skip",
-      detail: "the backend does not count the VM's open files",
-    });
+    expect(linux.found).toMatchObject({ status: "skip", detail: "only needed on macOS" });
     expect(stopped.found).toMatchObject({ status: "skip", detail: "the sandbox VM is not running" });
     expect(reads).toEqual([]);
   });
@@ -1400,39 +1264,33 @@ describe("pinata doctor file cache", () => {
 describe("pinata doctor file cache without the sandbox", () => {
   const MISSING = { coverage: async () => ({ shares: [], missing: ["/Volumes/work"] }) };
 
-  it("still reads the count when the VM lacks a share and the sandbox is not started", async () => {
+  it("still reads the release service when the VM lacks a share and the sandbox is not started", async () => {
     const { stdout } = await doctorWith({
       vm: {
         ...MISSING,
-        readFileCache: async () => ({ state: "counted", count: 40_000, limit: 30_720, maxFiles: 122_880 }),
+        readFileCacheRelease: async () => ({ service: "inactive" as const, limit: 30_720 }),
       },
     });
 
     expect(check(stdout, "sandbox")).toMatchObject({ status: "skip" });
     expect(check(stdout, "file cache")).toMatchObject({
       status: "warn",
-      detail: "40000 open files in the VM's process, past the release at 30720 (kern.maxfiles 122880)",
+      detail: "the release service is not active in the VM; it releases at 30720 cached files",
     });
   });
 
-  it("skips when the sandbox is not started and no process holds the VM's disk", async () => {
+  it("skips when the sandbox is not started and the VM is stopped", async () => {
     const { stdout } = await doctorWith({
-      vm: { ...MISSING, readFileCache: async () => ({ state: "no-vm", looked: [] }) },
+      vm: {
+        ...MISSING,
+        readFileCacheRelease: async () => ({ service: "unreachable" as const, limit: 30_720 }),
+      },
     });
 
     expect(check(stdout, "file cache")).toMatchObject({
       status: "skip",
-      detail:
-        "the sandbox was not started and no Mac process holds the VM's disk, so the VM is likely stopped",
+      detail: "the sandbox VM is not running",
     });
-  });
-
-  it("warns that the lookup failed when the sandbox is not started", async () => {
-    const { stdout } = await doctorWith({
-      vm: { ...MISSING, readFileCache: async () => ({ state: "lookup-failed", looked: [] }) },
-    });
-
-    expect(check(stdout, "file cache")).toMatchObject({ status: "warn" });
   });
 });
 
@@ -1732,13 +1590,13 @@ describe("pinata doctor by default", () => {
   it("says where the running container keeps sessions when it is not the planned host dir", async () => {
     const stdout = await keptInVolume((labels) => ({
       ...labels,
-      [LABELS.sessionDir]: "sessions.host is off",
+      [LABELS.sessionDir]: "host pi uses a custom session dir",
     }));
 
     expect(check(stdout, "sessions share")).toMatchObject({
       status: "skip",
       detail:
-        "the running container keeps sessions in its sandbox volume, not on the host (sessions.host is off)",
+        "the running container keeps sessions in its sandbox volume, not on the host (host pi uses a custom session dir)",
     });
     expect(check(stdout, "sessions")).toBeUndefined();
     expect(stdout).not.toContain("writable from the sandbox");
@@ -1754,8 +1612,8 @@ describe("pinata doctor by default", () => {
     expect(stdout).not.toContain("writable from the sandbox");
   });
 
-  it("hides the in-volume sessions share when sessions.host is off, which the sessions line says", async () => {
-    const { stdout } = await plain({ userConfig: { sessions: { host: false } } });
+  it("hides the in-volume sessions share when host pi uses a custom session dir, which the sessions line says", async () => {
+    const { stdout } = await plain({ hostSettings: { sessionDir: "/elsewhere/sessions" } });
 
     expect(check(stdout, "sessions")?.status).toBe("skip");
     expect(check(stdout, "sessions share")).toBeUndefined();

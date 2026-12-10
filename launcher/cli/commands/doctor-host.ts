@@ -19,7 +19,6 @@ import { type CliDeps, hostAgentDirOf } from "../core/deps.ts";
 import { providerHostsOf } from "../core/derive.ts";
 import { missingPi, resolveJobPi } from "../core/host-pi.ts";
 import { hostSessionsOf } from "../core/host-sessions.ts";
-import { MAX_FILES_TARGET, readMaxFiles } from "../core/open-files.ts";
 import { isCurrentShim, piLauncherOf, shimPath } from "../pinata/shim.ts";
 import {
   type CheckId,
@@ -218,26 +217,6 @@ const checkSessions = async (deps: CliDeps, context: LaunchContext, files: HostP
     : failed(`${sessions.dir} is not writable`);
 };
 
-const checkMaxFiles = async (deps: CliDeps) => {
-  if (deps.platform !== "darwin") {
-    return skipped("only read on macOS", { neutral: true });
-  }
-
-  const current = await readMaxFiles(deps);
-
-  if (current === undefined) {
-    return warned("kern.maxfiles could not be read", {
-      hint: "run sysctl kern.maxfiles on the Mac to see why",
-    });
-  }
-
-  return current < MAX_FILES_TARGET
-    ? warned(`kern.maxfiles is ${current}, below ${MAX_FILES_TARGET}, so the Mac can run out of open files`, {
-        hint: "run pinata install on a terminal, which raises it with sudo and keeps it at boot",
-      })
-    : passed(`kern.maxfiles is ${current}`);
-};
-
 const named = async (id: CheckId, result: Promise<CheckResult>): Promise<NamedCheck> => ({
   id,
   result: await result,
@@ -256,7 +235,6 @@ export const hostChecks = async (
       named("provider hosts", checkProviderHosts(deps, context, pi)),
       named("parent proxy", checkParentProxy(deps)),
       named("sessions", checkSessions(deps, context, files)),
-      named("open files", checkMaxFiles(deps)),
     ]),
     signInChecks(deps, files),
   ]);

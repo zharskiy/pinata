@@ -59,11 +59,9 @@ There are no profiles and no per-project config, so:
 | `resources.openFiles` | engine default | open files of each process |
 | `resources.shmMiB` | engine default, 64 | size of `/dev/shm` |
 | `vm.cpus`, `vm.memoryGiB`, `vm.diskGiB` | the VM's size at creation | the size of the VM all containers share |
-| `vm.releaseFileCache` | `true` | drop the VM's file cache before your Mac runs out of open files |
 | `writeBack.enabled` | `true` | copy listed settings changed inside back to your Mac |
 | `writeBack.exclude`, `writeBack.add` | none | change that list |
 | `agentFiles` | `[]` | more entries of pi's agent folder copied in read-only |
-| `sessions.host` | `true` | keep sessions in host pi's folder; off, every folder's sessions go into the shared agent volume, where any session can read and change them, and `pinata restart` deletes them |
 | `terminal.clipboard` | `true` | bridge copy, pasted image paths and Ctrl+V images |
 | `update.check` | none | host program that reports available updates |
 | `update.command` | none | host program `pinata update` runs instead of npm |
@@ -210,7 +208,9 @@ Raise `pids` for builds with many workers or JVM threads. Raise `shmMiB` for bro
 
 ### File cache
 
-The VM holds an open file on your Mac per file it cached, so a very large build can exhaust the Mac's limit; `vm.releaseFileCache` drops that cache when the count nears it. `pinata install` raises `kern.maxfiles`. Pinata never raises `kern.maxfilesperproc`: macOS frees the VM's files near it, so a higher value only delays a harder failure.
+The VM holds an open file on your Mac per file it cached, so a very large build can exhaust the Mac's limit. A service in the VM drops that cache when the count nears a limit computed from your Mac's limits; it goes away with the VM, and `pinata doctor` says whether it runs. Nothing turns it off.
+
+Pinata never raises `kern.maxfiles` or `kern.maxfilesperproc`: macOS frees the VM's files only near the latter, so raising it only delays a harder failure.
 
 ## Settings written back
 
@@ -433,7 +433,7 @@ Add `chromium` with `image.packages`, keep a version manager's folder such as `~
 - DNS inside resolves no outside name, so a tool must send its request to the proxy by name rather than resolve the host first.
 - A provider whose client reads the API host from the token may refuse a placeholder; the doctor shows a 401 or 403.
 - Image pulls send no registry credentials, so a service image must be pullable anonymously.
-- A custom host session dir (`PI_CODING_AGENT_SESSION_DIR`, `sessionDir`, `--session-dir`) is not shared, and host sessions started in a subfolder are not visible inside.
+- A custom host session dir (`PI_CODING_AGENT_SESSION_DIR`, `sessionDir`, `--session-dir`), or a host agent dir at the sandbox's own `/home/pi/.pi/agent`, is not shared: sandbox sessions then stay in the shared agent volume, where any session can read and change them, and `pinata restart` deletes them. Host sessions started in a subfolder are not visible inside.
 - Handoff documents of sandboxed sessions live in the container's `/tmp` and are gone when it exits.
 
 ## Environment variables pinata reads

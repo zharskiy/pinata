@@ -10,7 +10,7 @@ Adds the main session's cost and what other extensions report spending on its be
 ## Invariants
 
 - Totals never go down. The ledger keeps the latest report per `(source, id)` and accepts a new one only when neither cost nor tokens fall and one rises, so reporters need no dedup of their own. A plain per-field increase can be negative in one field; the entries still add up to the latest report.
-- Changes are written at once when the session is idle, since agents mostly run then and a crash loses little; otherwise at the next idle and at shutdown. An increase gathered while busy goes to the latest report's model.
+- Changes are written at once when the session is idle, since agents mostly run then and a crash loses little; otherwise at the next idle and at shutdown. An increase gathered while busy goes to the latest report's model. A write that throws or is not done stays pending for the next persist; after one that is not done the others are still tried, after one that throws they wait.
 - The ledger starts empty in each process: agents end at session shutdown, so no id reports again after a resume.
 - A session created from another, by `/fork`, `/clone` or a handoff switch, inherits once: it writes offsets per label, the parent's total including the parent's offsets, minus what pi copied into the new file. Pi copies a fork's path, usage and offset entries included, and nothing on a handoff; the last offset entry wins, so a copied one is never counted.
 - Only the first `session_start` of an instance inherits. Pi's rpc mode rebinds extensions twice for fork, clone and new-with-parent, and a second inheritance would count the parent twice.

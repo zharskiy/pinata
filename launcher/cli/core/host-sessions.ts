@@ -18,7 +18,6 @@ export const hostSessionsOf = (
   settings: Record<string, unknown> | undefined,
 ): HostSessions =>
   hostSessionsChoice({
-    enabled: context.effective.config.sessions.host,
     home: deps.home,
     env: deps.env,
     settings,
@@ -26,7 +25,7 @@ export const hostSessionsOf = (
   });
 
 export const noticeHostSessions = (deps: CliDeps, sessions: HostSessions) => {
-  if ("off" in sessions && sessions.notice) {
+  if ("off" in sessions) {
     writeNotices(deps, [`sessions: ${sessions.off}, so sandbox sessions stay in the sandbox volume`]);
   }
 };
@@ -122,9 +121,7 @@ export const readyHostSessions = async (
 };
 
 const notShared = (dir: string) =>
-  new LauncherError(
-    `sessions: ${dir} is not writable from the sandbox; set sessions.host: false or share it with the VM`,
-  );
+  new LauncherError(`sessions: ${dir} is not writable from the sandbox; share it with the VM`);
 
 export const probeSessionsShare = async (backend: Backend, containerId: string, sessions: HostSessions) => {
   if ("off" in sessions) {

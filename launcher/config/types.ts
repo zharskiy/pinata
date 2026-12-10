@@ -54,7 +54,6 @@ interface VmConfig {
   cpus?: number;
   memoryGiB?: number;
   diskGiB?: number;
-  releaseFileCache: boolean;
 }
 
 export interface VolumeEntry {
@@ -129,7 +128,6 @@ export interface SandboxConfig {
   env: EnvConfig;
   resources: ResourcesConfig;
   vm: VmConfig;
-  sessions: { host: boolean };
   terminal: { clipboard: boolean };
   writeBack: WriteBackConfig;
   agentFiles: string[];
@@ -152,7 +150,6 @@ export interface UserConfig {
   env?: Partial<SandboxConfig["env"]>;
   resources?: Partial<ResourcesConfig>;
   vm?: Partial<VmConfig>;
-  sessions?: Partial<SandboxConfig["sessions"]>;
   terminal?: Partial<SandboxConfig["terminal"]>;
   writeBack?: Partial<WriteBackConfig>;
   agentFiles?: string[];

@@ -2,7 +2,6 @@ export { ensureRandomHexFile, writeLauncherFile } from "./atomic-write.ts";
 export type { CommandRunner, RunOptions, RunResult } from "./command-runner.ts";
 export { createProcessRunner, withResolvedCommand } from "./command-runner.ts";
 export { LauncherError } from "./errors.ts";
-export type { LockOutcome } from "./file-lock.ts";
 export {
   isLockSiblingName,
   withFileLock,

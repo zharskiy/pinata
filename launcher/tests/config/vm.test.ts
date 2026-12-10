@@ -4,14 +4,7 @@ import { configProblem } from "../../config/validate.ts";
 
 describe("the vm key", () => {
   it("sets no size by default, so the VM keeps the size colima gave it", () => {
-    expect(defaultConfig().vm).toEqual({ releaseFileCache: true });
-  });
-
-  it("takes vm.releaseFileCache as true or false", () => {
-    expect(configProblem({ vm: { releaseFileCache: false } })).toBeUndefined();
-    expect(configProblem({ vm: { releaseFileCache: "off" } })).toBe(
-      "config: vm.releaseFileCache must be true or false",
-    );
+    expect(defaultConfig().vm).toEqual({});
   });
 
   it("accepts whole numbers within bounds", () => {

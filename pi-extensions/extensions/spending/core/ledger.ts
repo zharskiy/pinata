@@ -14,7 +14,7 @@ const isAhead = (candidate: UsageTotals, current: UsageTotals | undefined) => {
 
 const keyOf = ({ source, id }: UsageReport) => JSON.stringify([source, id]);
 
-export const createLedger = (write: (report: UsageReport, increase: UsageTotals) => void) => {
+export const createLedger = (write: (report: UsageReport, increase: UsageTotals) => boolean) => {
   const latest = new Map<string, UsageReport>();
   const persisted = new Map<string, UsageTotals>();
 
@@ -39,8 +39,9 @@ export const createLedger = (write: (report: UsageReport, increase: UsageTotals)
 
   const persist = () => {
     unpersisted().forEach(({ key, report, increase }) => {
-      write(report, increase);
-      persisted.set(key, report.usage);
+      if (write(report, increase)) {
+        persisted.set(key, report.usage);
+      }
     });
   };
 

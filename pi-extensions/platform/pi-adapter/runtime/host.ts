@@ -56,6 +56,7 @@ import {
 import { type PiCustom, piCustom, startQueued, toolCallCount } from "./message-text.ts";
 import { deltaEvent, initialPhase, type PhaseEvent, reducePhase } from "./phase.ts";
 import { readSessionEntries, readSessionId } from "./session-file.ts";
+import { keepSessionWrites, writeToSession } from "./session-write.ts";
 
 const onSubscription = ({ model, modelRegistry }: ExtensionContext) =>
   model !== undefined &&
@@ -145,6 +146,9 @@ export const liveCtx = (state: HostState) => {
 const HELD_POLL_MS = 100;
 
 const sessionOf = (ctx: ExtensionContext) => ctx.sessionManager.getSessionId();
+
+const saveToSession = (ctx: ExtensionContext, write: () => void) =>
+  writeToSession(write, ctx.sessionManager.getSessionFile(), (text) => ctx.ui.notify(text, "warning"));
 
 const hostStates = () => globalRecord<Set<HostState>>("host-states", () => new Set());
 
@@ -298,6 +302,8 @@ export const createPiHost = (pi: ExtensionAPI, state: HostState): Host => {
 
   pi.on("session_start", async (event, ctx) => {
     capture(ctx);
+
+    keepSessionWrites(ctx.sessionManager);
     editor.sync(event.reason);
 
     const kept = event.reason === "new" ? claimKeptSelection(ctx) : undefined;
@@ -650,21 +656,21 @@ export const createPiHost = (pi: ExtensionAPI, state: HostState): Host => {
     subscribe: (channel, handler) => pi.events.on(channel, handler),
     appendEntry: (customType, data) => {
       if (!state.ctx) {
-        return;
+        return false;
       }
 
-      pi.appendEntry(customType, data);
+      return saveToSession(state.ctx, () => pi.appendEntry(customType, data));
     },
     readEntries,
     sessionUsage: (file) => usageByKind(entriesOf(file)),
     appendUsage: (kind, model, usage) => {
       if (!state.ctx) {
-        return;
+        return false;
       }
 
       const { provider, id } = splitModelRef(model);
 
-      pi.appendUsage({ kind, provider, model: id, usage });
+      return saveToSession(state.ctx, () => pi.appendUsage({ kind, provider, model: id, usage }));
     },
     sessionId: readSessionId,
     session: () => sessionInfo(liveCtx(state), reason),

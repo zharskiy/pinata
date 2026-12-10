@@ -1342,3 +1342,65 @@ describe("skill inventory", () => {
     expect(sessionSeen).toEqual([["loaded-skill"]]);
   });
 });
+
+describe("session writes", () => {
+  const temp = useTempDirs();
+
+  const enoent = () => Object.assign(new Error("ENOENT: no such file or directory"), { code: "ENOENT" });
+
+  const usage = {
+    input: 1,
+    output: 2,
+    cacheRead: 3,
+    cacheWrite: 4,
+    totalTokens: 10,
+    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0.5 },
+  };
+
+  const startWith = async (sessionFile: string, failure: () => Error) => {
+    const { pi, fire } = fakePi();
+    const notices: { text: string; level: string }[] = [];
+    const throwing = () => {
+      throw failure();
+    };
+    const host = createPiHost({ ...pi, appendUsage: throwing, appendEntry: throwing } as never, {
+      tools: new Map(),
+    });
+    const ctx = fakeCtx("tui");
+
+    await fire("session_start", {
+      ...ctx,
+      sessionManager: { ...ctx.sessionManager, getSessionFile: () => sessionFile },
+      ui: { ...ctx.ui, notify: (text: string, level: string) => notices.push({ text, level }) },
+    });
+
+    return { host, notices };
+  };
+
+  it("reports a write into a vanished session folder once, as not done, instead of throwing", async () => {
+    const folder = join(temp.make(), "gone");
+    const { host, notices } = await startWith(join(folder, "s1.jsonl"), enoent);
+
+    expect(host.appendUsage("test:kind", "acme/model-a", usage)).toBe(false);
+    expect(host.appendEntry("test:entry", { n: 1 })).toBe(false);
+    expect(host.appendUsage("test:kind", "acme/model-a", usage)).toBe(false);
+    expect(notices).toEqual([
+      {
+        text: `The session folder ${folder} could not be reached, so entries written while it is unreachable are lost. If this keeps happening, exit and start pi again.`,
+        level: "warning",
+      },
+    ]);
+  });
+
+  it("still throws a missing-file error while the session folder exists, and any other write error", async () => {
+    const folder = temp.make();
+    const missing = await startWith(join(folder, "s1.jsonl"), enoent);
+    const denied = await startWith(join(folder, "s2.jsonl"), () =>
+      Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" }),
+    );
+
+    expect(() => missing.host.appendUsage("test:kind", "acme/model-a", usage)).toThrow("ENOENT");
+    expect(() => denied.host.appendEntry("test:entry", { n: 1 })).toThrow("EACCES");
+    expect([...missing.notices, ...denied.notices]).toEqual([]);
+  });
+});

@@ -30,8 +30,8 @@ Parts of the problem were handled in the product since the research:
 
 - The overlay scan and `mounts.autoOverlays` are removed.
 - pinata applies `core.checkStat=minimal`, `core.trustctime=false` and `GIT_OPTIONAL_LOCKS=0` on the Mac and in the container.
-- `pinata install` raises `kern.maxfiles` to 1,048,576 (a larger value stays) and keeps it at boot (`launcher/cli/core/open-files.ts`). The release of the VM's file cache still ships (`launcher/vm/file-cache.ts`).
-- The guest governor of `proposal.md` will not be built: the owner decided against it.
+- The release of the VM's file cache ships (`launcher/vm/file-cache-service.ts`) as a service in the VM that keeps its open files near `min(kern.maxfilesperproc/2, kern.maxfiles/4)`, so pinata leaves both limits as they are.
+- The guest governor of `proposal.md` is built only in a simpler form: a service in the VM that drops the cache at a limit, with no container freeze and no settings key.
 
 ## Reading guide for attempt 2
 

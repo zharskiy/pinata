@@ -258,7 +258,7 @@ interface Waiting {
 export const withWaitingLock = <T>(path: string, action: () => Promise<T>, waiting: Waiting) =>
   withFileLock(path, action, { timeoutMs: Number.POSITIVE_INFINITY, retryMs: WAITING_RETRY_MS, ...waiting });
 
-export type LockOutcome<T> = { busy: true } | { busy: false; value: T };
+type LockOutcome<T> = { busy: true } | { busy: false; value: T };
 
 export const withFileLockIfFree = async <T>(
   path: string,

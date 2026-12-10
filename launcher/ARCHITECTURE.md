@@ -14,7 +14,7 @@ Users read [README.md](README.md); keys are in [CONFIGURATION.md](CONFIGURATION.
 6. The proxy and the image are ensured in parallel with the render dir; the install's network, relay and services follow under the ground lock.
 7. The container is created under the agent lock, volumes are handed to `pi`, seeded, and `setup` runs.
 8. The agent files sync: write-back to the host first, then host settings into the volume, then missing extensions install.
-9. `container/run-pi.ts` runs pi through exec with the clipboard bridges and the file cache watch.
+9. `container/run-pi.ts` runs pi through exec with the clipboard bridges.
 10. The end prints blocked hosts, writes back, removes the container and runs the sweep.
 
 ## Blocks
@@ -71,7 +71,6 @@ sandbox-contract
 | `cli/core/prepare.ts` | the preparation and agent locks, and the `setup` commands |
 | `cli/commands/tls-probe.ts` | a script run as its own Node process on the host and inside the container |
 | `cli/pinata/shim.ts` | `~/.local/bin/pi`, the script, and the pi link it may replace and restore |
-| `cli/core/open-files.ts` | `kern.maxfiles`, which the VM's virtiofs share uses up, and its boot job |
 | `vm/vm-decision.ts` | the one VM decision shared by a launch and `pinata init` |
 | `workspace/sandbox-reach.ts` | `sandboxWriteRoots` and `hostLinkGuard` |
 | `hostpi/provider-hosts.mjs` | runs against the host pi's own packages; nothing imports it |
@@ -100,7 +99,6 @@ sandbox-contract
 - A pod is never restarted while a service may use it, since removing it ends every service's network namespace.
 - With `update.check` set, each sync writes the host pi version as `lastChangelogVersion` into the volume's `settings.json`, so pi in the sandbox does not show its changelog at every launch.
 - The update check runs in its own process group, which is not signalled once the check has closed, since the group id may be reused. Its timer and kill end with the launcher, so a launcher killed by a signal leaves the check running until it exits.
-- The file cache watch finds the VM process again when it is gone and every 5 minutes, so another holder of the disk file (a backup tool) or a reused pid cannot switch it off for a session. A count that times out while the pid exists counts as past the limit.
 - `~/.local/bin/pi` is a `sh` script, not a link: when a Node version manager removed the Node that held the launcher, the shell skipped a dangling link and ran another `pi` on `PATH`.
 - The git block keeps a host `git status` from rewriting `.git/index` while git in the sandbox works on it (`core.checkStat=minimal`, `core.trustctime=false`). It goes at the start of the global config so the user's later values win.
 - Shell rc files are read and written as latin1 so their bytes stay as they are.
@@ -169,8 +167,7 @@ The Dockerfile is ordered for the engine's layer cache, from what changes least 
 ### Colima and Lima
 
 - Colima 0.9.0 or later, the first with `colima delete --data`. Colima cannot shrink a disk, so `vm.diskGiB` only grows.
-- Lima before 2.1 names the VM disk `diffdisk`, 2.1 and later `disk`. `lsof` exits non-zero for a missing name, so each path gets its own `lsof`.
-- virtiofs holds one host file descriptor per cached inode, hence raising `kern.maxfiles` at install and the `drop_caches` watch.
+- virtiofs holds a host file descriptor per cached inode, purged by Apple only at 90% of `kern.maxfilesperproc`. So each launch installs a service in the VM that checks every second and runs `drop_caches` at a quarter of the Mac's limit, since each open file holds a second descriptor and agents cache thousands of files between two checks; nothing on the Mac counts or releases. Pinata never raises `kern.maxfilesperproc`; that only delays a harder failure.
 
 ### pi
 
@@ -186,7 +183,9 @@ The Dockerfile is ordered for the engine's layer cache, from what changes least 
 
 ## Host sessions
 
-With `sessions.host` on, the container binds the repository's host session folder, the one exception to never mounting under `~/.pi`. The slug is pi's formula, copied because pinata may not import pi.
+The container binds the whole sessions share, the one exception to never mounting under `~/.pi`; pi finds its folder by `PI_CODING_AGENT_SESSION_DIR`.
+At the VM's open-file limit virtiofs loses the guest's nodes: a bind of a share's subfolder stays ENOENT, one of the share survives and paths in it return within a second, so the writer retries.
+The slug is pi's formula, copied because pinata may not import pi.
 
 ## Lifecycle and sweep
 
@@ -237,7 +236,7 @@ With `sessions.host` on, the container binds the repository's host session folde
 | `~/.local/bin/` (created when missing), `~/.local/bin/pi` (0755 script), `~/.local/bin/pinata` (checkout only) | `pinata install`; removed by uninstall, which restores pi's link |
 | marked block in `~/.zshrc` (created when missing), `~/.bashrc` and `~/.bash_profile` (only when they exist) | `pinata install`; removed by uninstall |
 | git block at the start of the global git config | `pinata install`; cut from the other global git files; removed by uninstall |
-| `kern.maxfiles` and `/Library/LaunchDaemons/local.pinata.maxfiles.plist` | `pinata install` on macOS through `sudo`; plist removed by uninstall |
+| `/etc/pinata/file-cache.sh`, `/etc/systemd/system/pinata-file-cache.service` in the VM | each launch but a probe |
 | npm's global packages | `pinata update` (`npm install -g`) and uninstall (`npm uninstall -g`), outside a checkout |
 | `<state>` and an empty `<agent dir>/pinata/` | removed by uninstall, refused for a link or a folder that is not a state dir |
 | inside a seeded volume: the copy and `<target>/.pinata-seeded` | first launch with that `source` |

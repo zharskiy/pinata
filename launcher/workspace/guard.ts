@@ -53,7 +53,7 @@ interface HostSessionsContext {
 
 const SLUG = /^--[^/]*--$/;
 
-const SESSIONS_HINT = "set sessions.host to false in the user config";
+const SESSIONS_HINT = "make it a real folder inside pi's sessions folder, apart from pi's other folders";
 
 const refuseSessions = (dir: string, reason: string) =>
   new LauncherError(`sessions: ${dir} ${reason}, refusing to mount it into the sandbox`, SESSIONS_HINT);
@@ -106,8 +106,8 @@ export const assertHostSessionsDir = (dir: string, context: HostSessionsContext)
     throw refuseSessions(dir, "resolves outside pi's sessions directory");
   }
 
-  const overlap = protectedPiPaths(context).find(
-    ({ path, both }) => isWithin(path, real) || (both && isWithin(real, path)),
+  const overlap = protectedPiPaths(context).find(({ path, both }) =>
+    [realSessions, real].some((mounted) => isWithin(path, mounted) || (both && isWithin(mounted, path))),
   );
 
   if (overlap !== undefined) {

@@ -36,7 +36,7 @@ const specInput = (overrides: Partial<ContainerSpecInput> = {}): ContainerSpecIn
   workspaceRoot: "/work",
   servicePorts: [],
   renderDir: "/state/render",
-  hostSessions: { off: "sessions.host is off", notice: false },
+  hostSessions: { off: "host pi uses a custom session dir" },
   binds: [],
   timeZone: "Europe/Berlin",
   ...overrides,
@@ -57,7 +57,7 @@ describe("buildContainerSpec", () => {
       "pinata.repo-hash": repoHash,
       "pinata.launch-id": launchId,
       "pinata.image-digest": "sha256:abc",
-      "pinata.session-dir": "sessions.host is off",
+      "pinata.session-dir": "host pi uses a custom session dir",
     });
   });
 
@@ -443,10 +443,12 @@ describe("buildContainerSpec", () => {
 describe("buildContainerSpec with host sessions", () => {
   const dir = "/Users/dev/.pi/agent/sessions/--work-repo--";
 
-  it("binds the host session dir read-write at its own path and points pi at it", () => {
+  it("binds the whole sessions share read-write at its own path and points pi at the repository's folder", () => {
     const spec = buildContainerSpec(specInput({ hostSessions: { dir } }));
+    const root = "/Users/dev/.pi/agent/sessions";
 
-    expect(mountAt(spec.mounts, dir)).toEqual({ source: dir, target: dir, readOnly: false, kind: "bind" });
+    expect(mountAt(spec.mounts, root)).toEqual({ source: root, target: root, readOnly: false, kind: "bind" });
+    expect(mountAt(spec.mounts, dir)).toBeUndefined();
     expect(spec.env.PI_CODING_AGENT_SESSION_DIR).toBe(dir);
     expect(spec.labels["pinata.session-dir"]).toBe(dir);
     expect(mountAt(spec.mounts, "/home/pi/.pi/agent")?.kind).toBe("volume");
@@ -454,17 +456,17 @@ describe("buildContainerSpec with host sessions", () => {
 
   it("keeps sessions in the volume with no bind or env when off, and labels the reason", () => {
     const spec = buildContainerSpec(
-      specInput({ hostSessions: { off: "sessions.host is off", notice: false } }),
+      specInput({ hostSessions: { off: "host pi uses a custom session dir" } }),
     );
 
-    expect(spec.mounts.some((mount) => mount.target.includes("/sessions/"))).toBe(false);
+    expect(spec.mounts.some((mount) => mount.target.includes("/sessions"))).toBe(false);
     expect(spec.env.PI_CODING_AGENT_SESSION_DIR).toBeUndefined();
-    expect(spec.labels["pinata.session-dir"]).toBe("sessions.host is off");
+    expect(spec.labels["pinata.session-dir"]).toBe("host pi uses a custom session dir");
   });
 });
 
 describe("buildContainerSpec behind a linked agent dir", () => {
-  it("binds the real paths of the session dir and the render dir, which the VM shares", () => {
+  it("binds the real paths of the sessions dir and the render dir, which the VM shares", () => {
     const real = join(scratch, "real-agent");
     const linked = join(scratch, "linked-agent");
 
@@ -480,7 +482,7 @@ describe("buildContainerSpec behind a linked agent dir", () => {
       }),
     );
 
-    expect(mountAt(spec.mounts, dir)?.source).toBe(join(real, "sessions", "--work-repo--"));
+    expect(mountAt(spec.mounts, join(linked, "sessions"))?.source).toBe(join(real, "sessions"));
     expect(mountAt(spec.mounts, "/opt/pinata/render")?.source).toBe(join(real, "state", "vm", "render"));
     expect(spec.env.PI_CODING_AGENT_SESSION_DIR).toBe(dir);
   });

@@ -2,7 +2,7 @@
 
 2026-11-25. Measured on the research Mac: macOS 27.2, Apple silicon, 16 GB, `kern.maxfiles` 122,880, `kern.maxfilesperproc` 61,440, colima 0.10.3, guest Ubuntu 24.04 with kernel 6.8. The letters A to G name the labs. Of their raw notes only lab B's (`lab-b-notes.md`) is kept; the other lab notes and the research log were removed (git history has them).
 
-Decided: the owner will not build the guest governor of layer 2. It stays here as research. The Mac-limit half of layer 1 shipped in another form: pinata sets a fixed `kern.maxfiles` of 1,048,576 and leaves `kern.maxfilesperproc` unchanged (`launcher/cli/core/open-files.ts`).
+Decided: the guest governor of layer 2 exists only in a simpler form. The Mac-limit half of layer 1 shipped in another form: pinata leaves both `kern.maxfiles` and `kern.maxfilesperproc` as they are, and a service in the VM releases its file cache at `min(kern.maxfilesperproc/2, kern.maxfiles/4)` (`launcher/vm/file-cache-service.ts`). The rest stays here as research.
 
 ## The answer in short
 

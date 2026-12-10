@@ -786,7 +786,7 @@
     "vm": {
       "type": "object",
       "additionalProperties": false,
-      "description": "The size of the sandbox VM, which every sandbox container shares, and whether pinata releases its file cache. An unset size keeps the size colima gave it. A launch with no other pi session running restarts the VM to this size; the disk only grows.",
+      "description": "The size of the sandbox VM, which every sandbox container shares. An unset size keeps the size colima gave it. A launch with no other pi session running restarts the VM to this size; the disk only grows.",
       "properties": {
         "cpus": {
           "type": "integer",
@@ -805,20 +805,6 @@
           "minimum": 20,
           "maximum": 2048,
           "description": "Disk of the VM, in GiB. A value below the current disk is reported and ignored."
-        },
-        "releaseFileCache": {
-          "type": "boolean",
-          "description": "While pi runs, drop the VM's file cache when the Mac process behind the VM holds as many open files as half the Mac's per-process limit or a quarter of its system-wide limit, whichever is lower, so a very large build does not exhaust the Mac's file descriptors. On by default."
-        }
-      }
-    },
-    "sessions": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "host": {
-          "type": "boolean",
-          "description": "Keep this repository's pi sessions in host pi's own session directory, so host pi lists them. On by default."
         }
       }
     },

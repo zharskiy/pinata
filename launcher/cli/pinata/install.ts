@@ -3,7 +3,6 @@ import { readJsonObject } from "../../shared/index.ts";
 import { acceptAll, initCommand, inTerminal, terminalOf } from "../commands/init.ts";
 import { type CliDeps, hostAgentDirOf, isTerminal, pathsOf } from "../core/deps.ts";
 import { requireJobPi } from "../core/host-pi.ts";
-import { raiseMaxFiles } from "../core/open-files.ts";
 import { type Steps, stepsOf, tilde } from "../core/steps.ts";
 import { BACK, Cancelled, isSet, promptsFor, type Ui } from "../prompt/index.ts";
 import { stepsFrontEnd } from "../setup/apply.ts";
@@ -148,8 +147,6 @@ export const install = async (deps: CliDeps, packageDir: string, flags: InstallF
   await setPathBlock(deps, steps, true);
 
   await setGitBlock(deps, steps, packageDir, true);
-
-  await raiseMaxFiles(deps, steps, flags.yes);
 
   const { code, asked } = await setup(deps, steps, flags);
 

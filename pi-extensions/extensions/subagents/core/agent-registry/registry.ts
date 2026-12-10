@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { RunManifest } from "../../../../../shared/common/session-prune/index.ts";
 import { errorMessage } from "../../../../../shared/helpers/index.ts";
+import { withSessionFolderRetry } from "../../../../platform/pi-adapter/index.ts";
 import { type AgentRecord, type AgentRegistry, isClosed, type NewAgent } from "../model/agent-record.ts";
 import type { Bus } from "../model/events.ts";
 import { repairLinks } from "../model/manifest.ts";
@@ -17,7 +18,7 @@ type RegistryOptions = {
 
 const randomAgentId = (agent: string) => `${agent}-${randomBytes(6).toString("hex")}`;
 
-const writeManifestFile = (record: AgentRecord) => {
+const writeManifestFile = withSessionFolderRetry((record: AgentRecord) => {
   mkdirSync(record.dir, { recursive: true });
 
   const manifest = {
@@ -49,7 +50,7 @@ const writeManifestFile = (record: AgentRecord) => {
   } satisfies RunManifest & Record<string, unknown>;
 
   writeFileSync(join(record.dir, MANIFEST_FILE), `${JSON.stringify(manifest, null, 2)}\n`);
-};
+});
 
 export const createRegistry = (options: RegistryOptions): AgentRegistry => {
   const newId = options.newId ?? randomAgentId;
