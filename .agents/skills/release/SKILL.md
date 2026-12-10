@@ -33,7 +33,7 @@ The user types `/release` on whatever branch they happen to be working, often wi
 These must hold, and none of them is visible in a clone. Check them on GitHub and npm when a maintainer is added or a workflow changes.
 
 - **`main`**: the `no main` ruleset requires a pull request and forbids force-push and deletion; the `release notes` ruleset requires the `release-notes` check. Neither has a bypass, the owner included.
-- **Publishing**: only npm trusted publishing from `release.yml`. The repository holds no secrets, so there is no npm token to leak, and the package on npm should refuse tokens ("Require two-factor authentication and disallow tokens").
+- **Publishing**: only npm trusted publishing from `release.yml`. The repository holds no secrets, so there is no npm token to leak, and the package on npm should refuse tokens ("Require two-factor authentication and disallow bypass 2fa tokens" under Publishing access).
 - **Accounts**: 2FA or a passkey on the GitHub and npm accounts of everyone who can publish.
 - **No second approval on the release PR**: there is one maintainer, and this session acts with that maintainer's rights, so a required review would be given by the same account that merges and would add no second person. Once a second person can publish, set the approval count of `no main` to 1 with code owner review and stop merging here before the approval.
 - **Why code owner review**: release-please needs the Actions token allowed to create pull requests, and that same repository setting lets the token approve them; such an approval does not count as a code owner's.
