@@ -76,7 +76,7 @@ PINATA_ROOT="$HOME/Projects" pinata install
 
 The VM stays up after pi exits until `pinata stop`.
 
-`pinata restart` also deletes your services' data, the sessions kept inside with `sessions.host` off, and the sandbox data of every other pinata install that shares the VM.
+`pinata restart` also deletes your services' data, the sessions kept inside when host pi uses a custom session dir or the sandbox's agent dir path, and the sandbox data of every other pinata install that shares the VM.
 
 ## What is different inside the sandbox
 
@@ -105,7 +105,7 @@ It does not protect:
 - **Use of your credentials.** The agent cannot read them but can use them, such as to push or publish.
 - **The workspace root.** The agent can change any file of any project there, including `.git/hooks` and packages your Mac runs.
 - **Data sent to allowed hosts.**
-- **Sessions.** With `sessions.host` on, the default, the agent can read and change every folder's sessions on your Mac. With it off, every folder's sessions live in the shared agent volume, where any session can read and change them.
+- **Sessions.** The agent can read and change every folder's sessions on your Mac.
 - **Your clipboard**, which the agent can write.
 
 The full model is in [THREAT-MODEL.md](THREAT-MODEL.md).

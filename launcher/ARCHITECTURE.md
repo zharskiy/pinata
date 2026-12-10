@@ -183,7 +183,7 @@ The Dockerfile is ordered for the engine's layer cache, from what changes least 
 
 ## Host sessions
 
-With `sessions.host` on, the container binds the whole sessions share, the one exception to never mounting under `~/.pi`; pi finds its folder by `PI_CODING_AGENT_SESSION_DIR`.
+The container binds the whole sessions share, the one exception to never mounting under `~/.pi`; pi finds its folder by `PI_CODING_AGENT_SESSION_DIR`.
 At the VM's open-file limit virtiofs loses the guest's nodes: a bind of a share's subfolder stays ENOENT, one of the share survives and paths in it return within a second, so the writer retries.
 The slug is pi's formula, copied because pinata may not import pi. A sandboxed pi's prune markers in `.pi-prune/sandbox/` are removed only by pinata, after the engine confirms that launch's containers gone; a launch that ends while the engine is down leaves them.
 

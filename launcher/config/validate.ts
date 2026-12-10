@@ -747,7 +747,6 @@ const CONFIG_SPEC: ObjectSpec = {
       memoryGiB: wholeWithin(VM_BOUNDS.memoryGiB.min, VM_BOUNDS.memoryGiB.max),
       diskGiB: wholeWithin(VM_BOUNDS.diskGiB.min, VM_BOUNDS.diskGiB.max),
     }),
-    sessions: shape({ host: flag }),
     terminal: shape({ clipboard: flag }),
     writeBack: WRITE_BACK,
     setup: { type: "array", items: ARGV },

@@ -178,18 +178,18 @@ describe("pinata config", () => {
   it("prints the effective config followed by the source of each key", async () => {
     const harness = await createHarness();
 
-    await harness.writeJson(harness.userConfigFile, { sessions: { host: false } });
+    await harness.writeJson(harness.userConfigFile, { terminal: { clipboard: false } });
 
     expect(await runPinata(["config"], harness.deps)).toBe(0);
 
     const output = harness.stdout();
     const json = output.slice(0, output.indexOf("\n\n"));
 
-    expect(JSON.parse(json).sessions.host).toBe(false);
+    expect(JSON.parse(json).terminal.clipboard).toBe(false);
     expect(output.slice(json.length).split("\n").slice(0, 3)).toEqual([
       "",
       "",
-      `${harness.userConfigFile} sets sessions.host, workspaceRoot; every other key has its default value.`,
+      `${harness.userConfigFile} sets terminal.clipboard, workspaceRoot; every other key has its default value.`,
     ]);
   });
 
@@ -225,7 +225,7 @@ describe("pinata config", () => {
   it("only shows the config and refuses any other option", async () => {
     const harness = await createHarness();
 
-    expect(await runPinata(["config", "set", "sessions.host", "false"], harness.deps)).toBe(1);
+    expect(await runPinata(["config", "set", "terminal.clipboard", "false"], harness.deps)).toBe(1);
     expect(harness.stderr()).toContain('pinata: unknown config option "set"\n');
     expect(harness.stderr()).toContain("  hint: pinata config\n");
   });

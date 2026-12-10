@@ -2,7 +2,7 @@
 
 <!-- @deprecated Remove after 2027-02-06: this file, its link in README.md and its entry in test/deprecations.test.ts. -->
 
-Steps for a Mac on pinata 1.6.0 or 1.7.0; on 1.7.0 only step 6 and the `vm.releaseFileCache` row apply.
+Steps for a Mac on pinata 1.6.0 or 1.7.0; on 1.7.0 only step 6 and the `vm.releaseFileCache` and `sessions.host` parts of step 3 apply.
 
 ## 1. Before you update
 
@@ -19,15 +19,16 @@ If it stops with `config: <key> was removed`, pinata is already updated: do step
 
 ## 3. Fix the config
 
-Run `pinata config`. A removed key stops it, and every launch, with a message naming the key and its replacement. It names one key at a time: fix it and run again until the config shows.
+Run `pinata config`. A removed key stops it, and every launch, naming the key and its replacement. It names one key at a time: fix it and run again until the config shows.
 
 | Remove | Write instead |
 | --- | --- |
 | `credentials.derive.enabled: true` | nothing |
 | `credentials.derive.enabled: false` | `credentials.derive.hosts: []` |
-| `resources.cpus` | nothing; `vm.cpus` sizes the VM, and the agent's container may use all of it |
+| `resources.cpus` | nothing; `vm.cpus` sizes the VM |
 | `resources.memoryGiB` | nothing; `vm.memoryGiB` sizes the VM |
 | `vm.releaseFileCache` | nothing; the release is always on |
+| `sessions.host` | nothing; sessions are on your Mac |
 | `"pointer": "/a/b"` in a rule's `secret` | `"key": "/a/b"`; `format` defaults to `json` |
 | `"urlPassword": true` in a rule's `secret` | `"url": "password"` |
 | `"urlUsername": true` in a rule's `secret` | `"url": "username"` |
@@ -35,12 +36,14 @@ Run `pinata config`. A removed key stops it, and every launch, with a message na
 Before and after:
 
 ```json
-{ "id": "corp", "host": "api.example.internal", "placeholder": "pinata-…", "secret": { "file": "~/.config/corp/token.json", "pointer": "/token" } }
-{ "id": "corp", "host": "api.example.internal", "placeholder": "pinata-…", "secret": { "file": "~/.config/corp/token.json", "key": "/token" } }
+{ "secret": { "file": "~/.config/corp/token.json", "pointer": "/token" } }
+{ "secret": { "file": "~/.config/corp/token.json", "key": "/token" } }
 
 { "secret": { "env": "CORP_URL", "urlPassword": true } }
 { "secret": { "env": "CORP_URL", "url": "password" } }
 ```
+
+Old `sessions.host: false` sessions leave `/resume` and stay in `~/.pi/agent/sessions/<slug>/` of volume `pinata-agent-<id>`, `pinata` VM.
 
 Then add the recipe for each host from step 1.1. `GITLAB_TOKEN` and `GITLAB_HOST` from your shell no longer reach the sandbox; the glab recipe sets the token. `credentials.derive.hosts` now limits only pi's own credentials, so a registry or GitLab host listed there gets nothing from it.
 

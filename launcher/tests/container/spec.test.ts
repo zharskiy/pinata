@@ -36,7 +36,7 @@ const specInput = (overrides: Partial<ContainerSpecInput> = {}): ContainerSpecIn
   workspaceRoot: "/work",
   servicePorts: [],
   renderDir: "/state/render",
-  hostSessions: { off: "sessions.host is off", notice: false },
+  hostSessions: { off: "host pi uses a custom session dir" },
   binds: [],
   timeZone: "Europe/Berlin",
   ...overrides,
@@ -57,7 +57,7 @@ describe("buildContainerSpec", () => {
       "pinata.repo-hash": repoHash,
       "pinata.launch-id": launchId,
       "pinata.image-digest": "sha256:abc",
-      "pinata.session-dir": "sessions.host is off",
+      "pinata.session-dir": "host pi uses a custom session dir",
     });
   });
 
@@ -459,12 +459,12 @@ describe("buildContainerSpec with host sessions", () => {
 
   it("keeps sessions in the volume with no bind or env when off, and labels the reason", () => {
     const spec = buildContainerSpec(
-      specInput({ hostSessions: { off: "sessions.host is off", notice: false } }),
+      specInput({ hostSessions: { off: "host pi uses a custom session dir" } }),
     );
 
     expect(spec.mounts.some((mount) => mount.target.includes("/sessions"))).toBe(false);
     expect(spec.env.PI_CODING_AGENT_SESSION_DIR).toBeUndefined();
-    expect(spec.labels["pinata.session-dir"]).toBe("sessions.host is off");
+    expect(spec.labels["pinata.session-dir"]).toBe("host pi uses a custom session dir");
   });
 });
 

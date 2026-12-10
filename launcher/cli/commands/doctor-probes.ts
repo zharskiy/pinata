@@ -492,6 +492,6 @@ export const checkSessionsShare = async (
   return (await probeHostSessions(target.backend, target.containerId, sessionDir))
     ? passed("writable at the host path", { brief: "writable from the sandbox" })
     : failed(`${sessionDir} is not writable from the sandbox`, {
-        hint: "set sessions.host: false or share it with the VM",
+        hint: "share it with the VM",
       });
 };

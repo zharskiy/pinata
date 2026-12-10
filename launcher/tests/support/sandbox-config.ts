@@ -14,7 +14,6 @@ export const sandboxConfig = ({ mounts, ...overrides }: ConfigOverrides = {}): S
   env: { allow: ["TERM", "LANG"], set: {} },
   resources: { pids: 4096 },
   vm: {},
-  sessions: { host: true },
   terminal: { clipboard: true },
   writeBack: { enabled: true, exclude: {}, add: {} },
   ...overrides,
