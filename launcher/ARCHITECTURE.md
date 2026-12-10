@@ -167,7 +167,7 @@ The Dockerfile is ordered for the engine's layer cache, from what changes least 
 ### Colima and Lima
 
 - Colima 0.9.0 or later, the first with `colima delete --data`. Colima cannot shrink a disk, so `vm.diskGiB` only grows.
-- virtiofs holds a host file descriptor per cached inode, purged by Apple only at 90% of `kern.maxfilesperproc`. So each launch installs a service in the VM that checks every second and runs `drop_caches` at a limit computed on the Mac; nothing on the Mac counts or releases. Pinata never raises `kern.maxfilesperproc`; that only delays a harder failure.
+- virtiofs holds a host file descriptor per cached inode, purged by Apple only at 90% of `kern.maxfilesperproc`. So each launch installs a service in the VM that checks every second and runs `drop_caches` at a quarter of the Mac's limit, since each open file holds a second descriptor and agents cache thousands of files between two checks; nothing on the Mac counts or releases. Pinata never raises `kern.maxfilesperproc`; that only delays a harder failure.
 
 ### pi
 

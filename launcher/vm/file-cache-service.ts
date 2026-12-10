@@ -28,7 +28,7 @@ export const fileLimitOf = (stdout: string) => {
     return undefined;
   }
 
-  return Math.min(Math.floor(perProcess / 2), Math.floor(total / 4));
+  return Math.floor(Math.min(perProcess, total) / 4);
 };
 
 export const readFileLimit = async (runner: CommandRunner) => {
@@ -47,10 +47,6 @@ count() {
 while :; do
   if [ "$(count)" -ge "$limit" ]; then
     sysctl -q -w vm.drop_caches=2
-    sleep 2
-    if [ "$(count)" -ge "$limit" ]; then
-      sleep 30
-    fi
   fi
   sleep 1
 done
