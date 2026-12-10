@@ -1,5 +1,5 @@
 import { chmod, mkdir, readdir, symlink, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { run } from "../../cli/index.ts";
 import { hostSessionsDir } from "../../workspace/index.ts";
@@ -9,7 +9,7 @@ import { createHarness, fakeHarness, isPiSession } from "./harness.ts";
 const header = (cwd: string) => `${JSON.stringify({ type: "session", id: "abc", cwd })}\n`;
 
 describe("pi launch with host sessions", () => {
-  it("binds the session dir at its own path and sweeps it before, during and after the run", async () => {
+  it("binds the sessions share at its own path and sweeps the session dir before, during and after the run", async () => {
     const box = { dir: "", repoRoot: "" };
     const { fake, harness } = await fakeHarness({
       fake: {
@@ -47,7 +47,12 @@ describe("pi launch with host sessions", () => {
     const spec = fake.created[0]?.spec;
     const names = (await readdir(dir)).sort();
 
-    expect(spec?.mounts).toContainEqual({ source: dir, target: dir, readOnly: false, kind: "bind" });
+    expect(spec?.mounts).toContainEqual({
+      source: dirname(dir),
+      target: dirname(dir),
+      readOnly: false,
+      kind: "bind",
+    });
     expect(spec?.env.PI_CODING_AGENT_SESSION_DIR).toBe(dir);
     expect(names.filter((name) => !name.startsWith("foreign.jsonl.rejected-"))).toEqual(["run", "run.jsonl"]);
     expect(names.some((name) => name.startsWith("foreign.jsonl.rejected-"))).toBe(true);

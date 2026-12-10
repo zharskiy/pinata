@@ -4,6 +4,7 @@ import { readdir, readFile, realpath } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { describe, expect, it, vi } from "vitest";
+import { pauseSync } from "../../../shared/helpers/index.ts";
 import type { LaunchContext } from "../../cli/core/context.ts";
 import { startUpdateCheck } from "../../cli/core/update-check.ts";
 import { launcherVersion } from "../../cli/core/versions.ts";
@@ -73,8 +74,6 @@ const settled = async (script: string, timeoutMs?: number) => {
   return started;
 };
 
-const pause = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-
 const isZombie = (pidFile: string) => {
   try {
     const pid = readFileSync(pidFile, "utf8");
@@ -90,7 +89,7 @@ const blockUntilZombie = (pidFile: string, deadline = Date.now() + 10_000): void
     return;
   }
 
-  pause(10);
+  pauseSync(10);
 
   blockUntilZombie(pidFile, deadline);
 };

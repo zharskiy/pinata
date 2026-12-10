@@ -1,4 +1,4 @@
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { isWithin } from "../../shared/helpers/index.ts";
 import { GUEST_PATHS, hostAgentDir, PI_SESSION_DIR_VARIABLE } from "../shared/index.ts";
 
@@ -21,6 +21,9 @@ export const sessionSlug = (path: string) =>
 
 export const hostSessionsDir = (agentDir: string, repoRoot: string) =>
   join(resolve(agentDir), "sessions", sessionSlug(repoRoot));
+
+export const hostSessionsRoot = (sessions: HostSessions) =>
+  "dir" in sessions ? dirname(sessions.dir) : undefined;
 
 export const hostSessionsChoice = (input: HostSessionsInput): HostSessions => {
   if (!input.enabled) {

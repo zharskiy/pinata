@@ -61,7 +61,7 @@ There are no profiles and no per-project config, so:
 | `vm.cpus`, `vm.memoryGiB`, `vm.diskGiB` | the VM's size at creation | the size of the VM all containers share |
 | `writeBack.enabled` | `true` | copy listed settings changed inside back to your Mac |
 | `writeBack.exclude`, `writeBack.add` | none | change that list |
-| `sessions.host` | `true` | keep sessions in host pi's folder; off, every folder's sessions go into the shared agent volume, where any session can read and change them, and `pinata restart` deletes them |
+| `sessions.host` | `true` | keep sessions in host pi's folder, which the sandbox sees whole, every folder's sessions included; off, every folder's sessions go into the shared agent volume, where any session can read and change them, and `pinata restart` deletes them |
 | `terminal.clipboard` | `true` | bridge copy, pasted image paths and Ctrl+V images |
 | `update.check` | none | host program that reports available updates |
 | `update.command` | none | host program `pinata update` runs instead of npm |

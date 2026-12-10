@@ -898,7 +898,7 @@ describe("pinata doctor", () => {
     expect(shared).toEqual([]);
   });
 
-  it("refuses a bind that holds this repository's linked host sessions folder, as the launch does", async () => {
+  it("refuses a bind that holds the linked host sessions folder, as the launch does", async () => {
     const { stdout } = await doctorWith({
       prepare: async (harness) => {
         const data = join(harness.root, "data");
@@ -920,7 +920,7 @@ describe("pinata doctor", () => {
     expect(check(stdout, "vm shares")).toMatchObject({
       status: "fail",
       detail: expect.stringMatching(
-        /^config: mounts\.binds\[0\]\.source: .*\/data overlaps .*\/data\/pi-sessions\/[^ ]+, which the sandbox already mounts$/,
+        /^config: mounts\.binds\[0\]\.source: .*\/data overlaps .*\/data\/pi-sessions, which the sandbox already mounts$/,
       ),
     });
   });

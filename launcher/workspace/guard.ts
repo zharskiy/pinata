@@ -106,8 +106,8 @@ export const assertHostSessionsDir = (dir: string, context: HostSessionsContext)
     throw refuseSessions(dir, "resolves outside pi's sessions directory");
   }
 
-  const overlap = protectedPiPaths(context).find(
-    ({ path, both }) => isWithin(path, real) || (both && isWithin(real, path)),
+  const overlap = protectedPiPaths(context).find(({ path, both }) =>
+    [realSessions, real].some((mounted) => isWithin(path, mounted) || (both && isWithin(mounted, path))),
   );
 
   if (overlap !== undefined) {

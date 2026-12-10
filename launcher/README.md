@@ -105,7 +105,7 @@ It does not protect:
 - **Use of your credentials.** The agent cannot read them but can use them, such as to push or publish.
 - **The workspace root.** The agent can change any file of any project there, including `.git/hooks` and packages your Mac runs.
 - **Data sent to allowed hosts.**
-- **Sessions.** With `sessions.host` on, the default, the agent reads this folder's earlier sessions on your Mac. With it off, every folder's sessions live in the shared agent volume, where any session can read and change them.
+- **Sessions.** With `sessions.host` on, the default, the agent can read and change every folder's sessions on your Mac. With it off, every folder's sessions live in the shared agent volume, where any session can read and change them.
 - **Your clipboard**, which the agent can write.
 
 The full model is in [THREAT-MODEL.md](THREAT-MODEL.md).

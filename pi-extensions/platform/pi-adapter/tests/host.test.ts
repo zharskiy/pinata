@@ -1386,7 +1386,7 @@ describe("session writes", () => {
     expect(host.appendUsage("test:kind", "acme/model-a", usage)).toBe(false);
     expect(notices).toEqual([
       {
-        text: `The session folder ${folder} is no longer reachable, so nothing in this session is being saved from now on. Exit and start pi again.`,
+        text: `The session folder ${folder} could not be reached, so entries written while it is unreachable are lost. If this keeps happening, exit and start pi again.`,
         level: "warning",
       },
     ]);

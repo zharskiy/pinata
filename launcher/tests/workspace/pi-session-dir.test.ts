@@ -178,4 +178,20 @@ describe("assertHostSessionsDir", () => {
       `resolves to a path that overlaps ${extensions}`,
     );
   });
+
+  it("refuses a symlinked sessions dir that holds pi's folder, as the sandbox mounts the whole sessions dir", async () => {
+    const { home, agentDir, repoRoot } = await createAgentDir();
+
+    await rm(join(agentDir, "sessions"), { recursive: true });
+
+    await mkdir(join(home, sessionSlug(repoRoot)), { recursive: true });
+
+    await symlink(home, join(agentDir, "sessions"));
+
+    const dir = hostSessionsDir(agentDir, repoRoot);
+
+    expect(() => assertHostSessionsDir(dir, { home, agentDir, repoRoot })).toThrow(
+      `resolves to a path that overlaps ${join(home, ".pi")}`,
+    );
+  });
 });

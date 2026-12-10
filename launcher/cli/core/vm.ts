@@ -4,7 +4,13 @@ import { isWithin, PRIVATE_DIR_MODE, pathsOverlap } from "../../../shared/helper
 import { defaultVmMemoryProblem, type SandboxConfig, VM_BOUNDS } from "../../config/index.ts";
 import { LauncherError, outermostPaths, realOrResolvedSync, stateLayout } from "../../shared/index.ts";
 import { VM_SHARE_RULES, type VmPath, type VmShare, type VmSpec, type VmTarget } from "../../vm/index.ts";
-import { type HostBind, type HostSessions, requiredRoot, sharedRootOf } from "../../workspace/index.ts";
+import {
+  type HostBind,
+  type HostSessions,
+  hostSessionsRoot,
+  requiredRoot,
+  sharedRootOf,
+} from "../../workspace/index.ts";
 import type { Backend } from "./backend.ts";
 import { vmSessions } from "./busy.ts";
 import type { LaunchContext } from "./context.ts";
@@ -18,10 +24,11 @@ export const forgetVm = (stateDir: string) => async () => {
   await Promise.all(records.map((path) => rm(path, { recursive: true, force: true })));
 };
 
-const writableMounts = (context: LaunchContext, sessions: HostSessions) => [
-  context.mountedRoot,
-  ...("dir" in sessions ? [sessions.dir] : []),
-];
+const writableMounts = (context: LaunchContext, sessions: HostSessions) => {
+  const sessionsRoot = hostSessionsRoot(sessions);
+
+  return sessionsRoot === undefined ? [context.mountedRoot] : [context.mountedRoot, sessionsRoot];
+};
 
 const vmPathsOf = (context: LaunchContext, sessions: HostSessions, binds: HostBind[]): VmPath[] =>
   [
