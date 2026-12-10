@@ -1,6 +1,7 @@
 ---
 name: release
-description: "Release the project end to end from the open release-please release PR: rewrite its generated changelog entry so that it reads well for people who use the project, merge the PR, and see the version through to the npm registry. Use whenever the user types /release or asks to release, publish, ship or cut a version, or to merge the release PR; this skill is the only way that PR gets merged, and CI blocks the merge until the notes are rewritten. Use it too, stopping before the merge, when the user only asks to prepare, polish, clean up or rewrite the changelog or release notes, complains that the changelog is a list of commit subjects, has duplicates or is hard to read, or asks what the next release contains in plain words, and when they ask to fix the wording of an already published changelog entry or GitHub release."
+description: "Release the project end to end from the open release-please release PR: rewrite its generated changelog entry so that it reads well for people who use the project, merge the PR, and see the version through to the npm registry. Only the user starts it, by typing the command (`/release` in Claude Code, `/skill:release` in pi); typed with a request for the notes only, it stops before the merge. It also rewords an already published changelog entry or GitHub release when the command asks for that."
+disable-model-invocation: true
 ---
 
 # Release
@@ -26,6 +27,17 @@ The user types `/release` on whatever branch they happen to be working, often wi
 - Everything is read from `origin/main`, the tags and GitHub, and written through the GitHub API. Never switch, check out, stash, pull, merge or commit locally, and leave the working tree exactly as it was found.
 - The working tree may be an old or unrelated branch, so do not read the project's files from it. Read a file as `main` has it: `git show origin/main:<path>`.
 - The same goes for this skill. After `git fetch origin main --tags`, if `git show origin/main:.agents/skills/release/SKILL.md` differs from the copy being followed, follow the one on `main`, and run its check script (step 5) the same way. A release is always made by the procedure on `main`, not by the one a stale branch carries.
+
+## What a release relies on outside the repo
+
+These must hold, and none of them is visible in a clone. Check them on GitHub and npm when a maintainer is added or a workflow changes.
+
+- **`main`**: the `no main` ruleset requires a pull request and forbids force-push and deletion; the `release notes` ruleset requires the `release-notes` check. Neither has a bypass, the owner included.
+- **Publishing**: only npm trusted publishing from `release.yml`. The repository holds no secrets, so there is no npm token to leak, and the package on npm should refuse tokens ("Require two-factor authentication and disallow bypass 2fa tokens" under Publishing access).
+- **Accounts**: 2FA or a passkey on the GitHub and npm accounts of everyone who can publish.
+- **No second approval on the release PR**: there is one maintainer, and this session acts with that maintainer's rights, so a required review would be given by the same account that merges and would add no second person. Once a second person can publish, set the approval count of `no main` to 1 with code owner review and stop merging here before the approval.
+- **Why code owner review**: release-please needs the Actions token allowed to create pull requests, and that same repository setting lets the token approve them; such an approval does not count as a code owner's.
+- **The human step** is typing the command: `/release` in Claude Code, `/skill:release` in pi. `disable-model-invocation` in the frontmatter keeps a model in either from picking this skill by itself. It is a habit, not a lock: any session holding the maintainer's `gh` login can still merge the release PR by hand, which `AGENTS.md` forbids.
 
 ## 1. Find the release PR and check that it is current
 
@@ -180,8 +192,8 @@ Two things it cannot check are yours:
 
 What the user asked for decides.
 
-- **Asked to release** (`/release`, "publish", "ship it", "merge the release PR"): that request is the word to publish. Go straight on to step 7 and give the report at the end. Do not stop to show the notes or to ask for a confirmation; the user chose not to be in the loop, and a line they dislike can be reworded after the release (see the last section).
-- **Asked only for the notes**: show them in full with the report below and stop. The PR stays open and nothing is published.
+- **The command alone, or with words that ask to release** ("publish", "ship it", "merge the release PR"): that is the word to publish. Go straight on to step 7 and give the report at the end. Do not stop to show the notes or to ask for a confirmation; the user chose not to be in the loop, and a line they dislike can be reworded after the release (see the last section).
+- **The command with a request for the notes only**: show them in full with the report below and stop. The PR stays open and nothing is published.
 
 Stop on the way to a release only for what the user must decide: the PR title announces a major version and nothing in the commits looks breaking to a user (or the reverse, a change that breaks users in a minor release), since a wrong version on npm cannot be taken back.
 
