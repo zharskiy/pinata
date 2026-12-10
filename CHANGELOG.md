@@ -1,5 +1,29 @@
 # Changelog
 
+## [1.7.2](https://github.com/zharskiy/pinata/compare/v1.7.1...v1.7.2) (2026-12-10)
+
+
+### ⚠ BREAKING CHANGES
+
+* **launcher:** a config that still contains `sessions.host` is refused at start; delete the key. Sessions that a `sessions.host: false` setup kept inside the sandbox volume are not moved and no longer appear in `/resume`.
+
+### Features
+
+* **launcher:** remove the sessions.host setting ([ac56da6](https://github.com/zharskiy/pinata/commit/ac56da6ed0fcefb0ff68a08b7b78d291f6629abf))
+
+
+### Bug Fixes
+
+* **launcher:** keep the session folder reachable when the Mac runs out of open files ([7f6e8d9](https://github.com/zharskiy/pinata/commit/7f6e8d9e9c4987e9cb0f01046e85216e14158f94))
+* **launcher:** keep the session folder reachable when the Mac runs out of open files ([7264e47](https://github.com/zharskiy/pinata/commit/7264e4777d6997b19f469ad9b60294d94eda8f0b))
+* **launcher:** release the VM file cache at every check, without a pause ([1fed125](https://github.com/zharskiy/pinata/commit/1fed1256227628462c5ecfb6b315ee7a556095c6))
+* **launcher:** release the VM file cache at every check, without a pause ([e0acee0](https://github.com/zharskiy/pinata/commit/e0acee0290569a8ed23fad95f4e00edd0e1902fe))
+
+
+### Miscellaneous Chores
+
+* release as 1.7.2 ([a0f4cf8](https://github.com/zharskiy/pinata/commit/a0f4cf8dcd49b5919a18b037a89235e1367a0cb7))
+
 ## [1.7.1](https://github.com/zharskiy/pinata/compare/v1.7.0...v1.7.1) (2026-12-09)
 
 Before you update, close running sessions and delete `vm.releaseFileCache` from your config if you set it. [MIGRATION.md](https://github.com/zharskiy/pinata/blob/main/MIGRATION.md) also tells how to remove the boot job an earlier `pinata install` left behind.
