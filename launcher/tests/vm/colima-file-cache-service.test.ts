@@ -13,7 +13,7 @@ import { createVm } from "../../vm/vm.ts";
 import { createFakeRunner } from "../support/fake-runner.ts";
 import { tempDir, writeText } from "../support/temp-dir.ts";
 
-const LIMIT = 32_767;
+const LIMIT = 16_383;
 
 const SERVICE = "pinata-file-cache.service";
 
@@ -54,44 +54,61 @@ const runInstall = async (root: string, limit: number) => {
   return logOf(root);
 };
 
-const runWatcher = async (activeInodes: number, release: { frees: boolean }) => {
-  const dir = tempDir("file-cache-watcher");
-  const slabinfo = join(dir, "slabinfo");
-  const script = join(dir, "watch.sh");
-  const stopAtThirdSleep = `if [ "$(grep -c '^sleep' "${join(dir, "log")}")" -ge 3 ]; then kill -KILL $PPID; fi\n`;
-  const freed = release.frees ? `printf '%s' '${slabinfoWith(900)}' > "${slabinfo}"\n` : "";
-  const env = await fakeCommands(dir, { sleep: stopAtThirdSleep, sysctl: freed });
+interface WatcherRun {
+  start: number;
+  laterCounts: number[];
+  dropsTo?: number;
+}
 
-  await writeText(slabinfo, slabinfoWith(activeInodes));
+const runWatcher = async (run: WatcherRun) => {
+  const dir = tempDir("file-cache-watcher");
+  const log = join(dir, "log");
+  const slabinfo = join(dir, "slabinfo");
+  const counts = join(dir, "counts");
+  const script = join(dir, "watch.sh");
+  const setCount = (value: string) => `printf 'fuse_inode %s 50000 896\\n' "${value}" > "${slabinfo}"\n`;
+  const nextCountOrStop = `next=$(head -n 1 "${counts}")
+if [ -z "$next" ]; then kill -KILL $PPID; exit; fi
+tail -n +2 "${counts}" > "${counts}.rest" && mv "${counts}.rest" "${counts}"
+${setCount("$next")}`;
+  const drop = run.dropsTo === undefined ? "" : setCount(String(run.dropsTo));
+  const env = await fakeCommands(dir, { sleep: nextCountOrStop, sysctl: drop });
+
+  await writeText(slabinfo, slabinfoWith(run.start));
+
+  await writeText(counts, run.laterCounts.map((count) => `${count}\n`).join(""));
 
   await writeText(script, watcherScript(LIMIT).replace("/proc/slabinfo", slabinfo));
 
-  spawnSync("sh", [script], { env, timeout: 10_000 });
+  spawnSync("sh", ["-c", `sh "${script}" >> "${log}"`], { env, timeout: 20_000 });
 
   return logOf(dir);
 };
 
+const DROP = "sysctl -q -w vm.drop_caches=2";
+
+const POLL = "sleep 1";
+
+const polls = (count: number, value: number) => Array.from({ length: count }, () => value);
+
 describe("the file cache watcher in the VM", () => {
-  it("counts again every second below the limit", async () => {
-    expect(await runWatcher(LIMIT - 1, { frees: false })).toEqual(["sleep 1", "sleep 1", "sleep 1"]);
+  it("counts again every second below the limit and drops nothing", async () => {
+    const run = { start: LIMIT - 1, laterCounts: polls(5, LIMIT - 1), dropsTo: 0 };
+
+    expect(await runWatcher(run)).toEqual(polls(6, 0).map(() => POLL));
   });
 
-  it("drops the cache at the limit and goes back to counting every second when that freed it", async () => {
-    expect(await runWatcher(LIMIT, { frees: true })).toEqual([
-      "sysctl -q -w vm.drop_caches=2",
-      "sleep 2",
-      "sleep 1",
-      "sleep 1",
-    ]);
+  it("drops the cache every second while a burst keeps the count above the limit, never resting", async () => {
+    const burst = Array.from({ length: 40 }, (_, poll) => LIMIT + 1000 * poll);
+    const lines = await runWatcher({ start: LIMIT, laterCounts: burst });
+
+    expect(lines).toEqual(polls(41, 0).flatMap(() => [DROP, POLL]));
   });
 
-  it("backs off when files held open keep the count at the limit after a drop", async () => {
-    expect(await runWatcher(LIMIT, { frees: false })).toEqual([
-      "sysctl -q -w vm.drop_caches=2",
-      "sleep 2",
-      "sleep 30",
-      "sleep 1",
-    ]);
+  it("goes by the next poll, not by a count read right after the drop that is higher than before", async () => {
+    const run = { start: LIMIT, laterCounts: [LIMIT - 1, LIMIT], dropsTo: LIMIT + 5000 };
+
+    expect(await runWatcher(run)).toEqual([DROP, POLL, POLL, DROP, POLL]);
   });
 });
 
@@ -123,8 +140,19 @@ describe("installing the file cache service in the VM", () => {
 
     await runInstall(root, LIMIT);
 
-    expect(await runInstall(root, 16_383)).toEqual(RESTARTED);
-    expect(await readFile(join(root, SCRIPT), "utf8")).toBe(watcherScript(16_383));
+    expect(await runInstall(root, 8191)).toEqual(RESTARTED);
+    expect(await readFile(join(root, SCRIPT), "utf8")).toBe(watcherScript(8191));
+  });
+
+  it("replaces and restarts the watcher an older release installed at the same limit", async () => {
+    const root = tempDir("file-cache-install");
+
+    await runInstall(root, LIMIT);
+
+    await writeText(join(root, SCRIPT), `#!/bin/sh\nlimit=${LIMIT}\nwhile :; do sleep 30; done\n`);
+
+    expect(await runInstall(root, LIMIT)).toEqual(RESTARTED);
+    expect(await readFile(join(root, SCRIPT), "utf8")).toBe(watcherScript(LIMIT));
   });
 
   it("leaves another launch's half-written copy alone and installs only its own whole one", async () => {
@@ -142,9 +170,10 @@ describe("installing the file cache service in the VM", () => {
 });
 
 describe("the file limit of the Mac", () => {
-  it("is half the per-process limit or a quarter of the system-wide limit, whichever is lower", () => {
-    expect(fileLimitOf("61440\n122880\n")).toBe(30_720);
-    expect(fileLimitOf("10240\n122880\n")).toBe(5120);
+  it("is a quarter of the per-process or the system-wide limit, whichever is lower", () => {
+    expect(fileLimitOf("61440\n122880\n")).toBe(15_360);
+    expect(fileLimitOf("65535\n262144\n")).toBe(16_383);
+    expect(fileLimitOf("10240\n122880\n")).toBe(2560);
     expect(fileLimitOf("61440\n40000\n")).toBe(10_000);
   });
 
