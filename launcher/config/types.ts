@@ -128,7 +128,6 @@ export interface SandboxConfig {
   env: EnvConfig;
   resources: ResourcesConfig;
   vm: VmConfig;
-  sessions: { host: boolean };
   terminal: { clipboard: boolean };
   writeBack: WriteBackConfig;
   setup: string[][];
@@ -149,7 +148,6 @@ export interface UserConfig {
   env?: Partial<SandboxConfig["env"]>;
   resources?: Partial<ResourcesConfig>;
   vm?: Partial<VmConfig>;
-  sessions?: Partial<SandboxConfig["sessions"]>;
   terminal?: Partial<SandboxConfig["terminal"]>;
   writeBack?: Partial<WriteBackConfig>;
   setup?: string[][];

@@ -15,7 +15,6 @@ export const defaultConfig = (): SandboxConfig => ({
   env: { allow: [], set: {} },
   resources: { pids: DEFAULT_PIDS },
   vm: {},
-  sessions: { host: true },
   terminal: { clipboard: true },
   writeBack: { enabled: true, exclude: {}, add: {} },
   setup: [],

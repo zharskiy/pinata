@@ -25,6 +25,14 @@ describe("removed config keys", () => {
         "config: vm.releaseFileCache was removed: delete it; the VM's file cache is now always released before your Mac runs out of open files",
       ],
       [
+        { sessions: { host: false } },
+        "config: sessions.host was removed: delete it; sessions now always stay in host pi's session folder",
+      ],
+      [
+        { sessions: { host: true } },
+        "config: sessions.host was removed: delete it; sessions now always stay in host pi's session folder",
+      ],
+      [
         ruleWith({ file: "~/a.json", pointer: "/a" }),
         'config: credentials.rules[0].secret.pointer was removed: use "key" with the same JSON pointer; "format" defaults to "json"',
       ],

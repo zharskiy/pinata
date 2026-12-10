@@ -12,6 +12,7 @@ const REMOVED_KEYS: Array<[string, string]> = [
     "vm.releaseFileCache",
     "delete it; the VM's file cache is now always released before your Mac runs out of open files",
   ],
+  ["sessions.host", "delete it; sessions now always stay in host pi's session folder"],
 ];
 
 const REMOVED_SECRET_KEYS: Array<[string, string]> = [

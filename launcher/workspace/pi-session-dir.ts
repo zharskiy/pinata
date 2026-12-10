@@ -1,11 +1,10 @@
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { isWithin } from "../../shared/helpers/index.ts";
 import { GUEST_PATHS, hostAgentDir, PI_SESSION_DIR_VARIABLE } from "../shared/index.ts";
 
-export type HostSessions = { dir: string } | { off: string; notice: boolean };
+export type HostSessions = { dir: string } | { off: string };
 
 interface HostSessionsInput {
-  enabled: boolean;
   home: string;
   env: NodeJS.ProcessEnv;
   settings?: Record<string, unknown>;
@@ -22,18 +21,17 @@ export const sessionSlug = (path: string) =>
 export const hostSessionsDir = (agentDir: string, repoRoot: string) =>
   join(resolve(agentDir), "sessions", sessionSlug(repoRoot));
 
-export const hostSessionsChoice = (input: HostSessionsInput): HostSessions => {
-  if (!input.enabled) {
-    return { off: "sessions.host is off", notice: false };
-  }
+export const hostSessionsRoot = (sessions: HostSessions) =>
+  "dir" in sessions ? dirname(sessions.dir) : undefined;
 
+export const hostSessionsChoice = (input: HostSessionsInput): HostSessions => {
   if (isSet(input.env[PI_SESSION_DIR_VARIABLE]) || isSet(input.settings?.sessionDir)) {
-    return { off: "host pi uses a custom session dir", notice: true };
+    return { off: "host pi uses a custom session dir" };
   }
 
   const dir = hostSessionsDir(hostAgentDir(input.home, input.env), input.repoRoot);
 
   return isWithin(dir, GUEST_PATHS.agentDir)
-    ? { off: "the host agent directory is the sandbox's own agent path", notice: true }
+    ? { off: "the host agent directory is the sandbox's own agent path" }
     : { dir };
 };

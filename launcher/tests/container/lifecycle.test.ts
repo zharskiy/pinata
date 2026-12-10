@@ -48,7 +48,7 @@ const specOf = (overrides: Partial<ContainerSpecInput> = {}) =>
     },
     servicePorts: [],
     renderDir: join(LOCK_STATE, "render"),
-    hostSessions: { off: "sessions.host is off", notice: false },
+    hostSessions: { off: "host pi uses a custom session dir" },
     binds: [],
     timeZone: "UTC",
     ...overrides,

@@ -367,7 +367,7 @@ describe("the session markers of an ended launch", () => {
   });
 
   it.each([
-    ["an off reason", () => "sessions.host is off"],
+    ["an off reason", () => "host pi uses a custom session dir"],
     ["a relative path", () => "sessions/--repo--"],
     ["the sessions folder itself", (dir: string) => join(dir, "..")],
     ["a folder two levels down", (dir: string) => join(dir, ".pi-prune")],

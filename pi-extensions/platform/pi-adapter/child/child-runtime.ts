@@ -25,6 +25,7 @@ import {
   toolCallCount,
 } from "../runtime/message-text.ts";
 import { promptRecordEntry, readSessionFile } from "../runtime/session-file.ts";
+import { keepSessionWrites } from "../runtime/session-write.ts";
 import { toPiTool } from "../tools/tool-bridge.ts";
 import { MCP_PREFIX } from "../tools/tool-source.ts";
 import type { CustomMessage, RoutedMessage, SkillInfo } from "../types/messages.ts";
@@ -196,6 +197,8 @@ export const createPiRuntime = (
     const sessionManager = SessionManager.create(spec.cwd, spec.sessionDir, {
       parentSession: spec.parentSessionFile,
     });
+
+    keepSessionWrites(sessionManager);
 
     const { session } = await childScope.run(scope, async () =>
       createAgentSession({

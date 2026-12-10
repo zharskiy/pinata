@@ -795,16 +795,6 @@
         }
       }
     },
-    "sessions": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "host": {
-          "type": "boolean",
-          "description": "Keep this repository's pi sessions in host pi's own session directory, so host pi lists them. On by default."
-        }
-      }
-    },
     "terminal": {
       "type": "object",
       "additionalProperties": false,

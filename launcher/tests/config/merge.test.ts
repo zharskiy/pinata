@@ -42,7 +42,6 @@ const COMPLETE_CONFIG: UserConfig = {
   env: { allow: ["EDITOR"], set: { CI: "1", EDITOR: "vi" } },
   resources: { pids: 8192, openFiles: 65536, shmMiB: 1024 },
   vm: { cpus: 4, memoryGiB: 8, diskGiB: 80 },
-  sessions: { host: false },
   terminal: { clipboard: false },
   writeBack: {
     enabled: false,
@@ -89,7 +88,7 @@ describe("mergeConfig with part of the keys", () => {
     const { config, sources } = merge({ egress: { allow: ["mine.test"] } });
 
     expect(config.egress).toEqual({ allow: ["mine.test"], deny: [], privateHosts: [], hostMcp: [] });
-    expect(config.sessions.host).toBe(true);
+    expect(config.terminal.clipboard).toBe(true);
     expect(sources).toMatchObject({ "egress.allow": "config", "egress.deny": "default" });
   });
 

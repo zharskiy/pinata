@@ -14,7 +14,7 @@ The agent is assumed hostile: it runs anything, writes whatever it can reach and
 
 Boundaries:
 
-- **Container**, one per launch: sees the workspace root read-write, the install's one agent volume, `mounts.volumes` read-write, binds read-only, this folder's host session dir read-write and the render dir read-only. Its only way out is the relay; it holds no proxy token.
+- **Container**, one per launch: sees the workspace root read-write, the install's one agent volume, `mounts.volumes` read-write, binds read-only, the host sessions dir `<agent dir>/sessions` (every folder's sessions) read-write and the render dir read-only. Its only way out is the relay; it holds no proxy token.
 - **Proxy**, one host process per state dir shared by all sessions: holds secrets in memory, decides every connection, terminates TLS only for credential-rule hosts. It trusts pinata, never the container.
 - **Host pi helper:** pi's managed install, else the `npm install -g` pi, run with the developer's rights. Nothing the sandbox can write may supply it; a git checkout elsewhere is fine, since Homebrew and nvm install npm inside one.
 - **Colima VM:** shares the root and `<agent dir>/sessions` writable, `<state>/vm` and bind folders read-only. Root in the VM reaches exactly those, so the VM is no boundary for shared files, nor between two installs on it.
@@ -64,7 +64,7 @@ MCP secret names (`isMcpSecretName`): split at camelCase and non-alphanumerics; 
 | A mount covers a credential store or a root-exec file | Targets may not cover system trees, `/home/pi`, `/tmp`, markers or `PRIVATE_HOME_PATHS`, nor nest. | `config/validate.ts` | `config/mounts.test.ts` |
 | Bind exposes a writable or protected path | Sources pass the root guard, overlap no writable mount or share, and are rechecked before create. | `workspace/binds.ts` | `workspace/binds.test.ts` |
 | Volume copy reads outside its source | Pinata archives it without following links in any path component. | `container/archive.ts` | `container/archive.test.ts` |
-| Session dir mount points elsewhere | Mounted only as a real slug dir directly under the real sessions dir. | `workspace/pi-session-dir.ts` | `workspace/pi-session-dir.test.ts` |
+| Session dir mount points elsewhere | Used only as a real slug dir directly under the real sessions dir, which may not overlap pi's other folders. | `workspace/pi-session-dir.ts` | `workspace/pi-session-dir.test.ts` |
 | Planted session misleads host pi | Outside-`cwd` sessions are renamed `.rejected-*`; links and special files are removed, not followed. | `provision/host-sessions.ts` | `provision/host-sessions.test.ts` |
 | Forged data makes host prune delete too much | Container-written data only keeps more ([safety](../shared/common/session-prune/ARCHITECTURE.md#safety)). | `cli/core/prune-sessions.ts` | `cli/prune-sessions.test.ts` |
 | Git dir outside the root | Refused before VM work. | `workspace/roots.ts` | `workspace/roots.test.ts` |
@@ -107,10 +107,11 @@ MCP secret names (`isMcpSecretName`): split at camelCase and non-alphanumerics; 
 - **Echo.** Response bodies are not scrubbed, so a rule host that echoes headers returns the secret; allow only rule hosts that do not echo.
 - **Exfiltration and domain fronting** through any allowed host, a CDN fronting sites behind it.
 - **Write-back ceiling is a deny list** of what host pi trusts today: a key a later pi or extension treats as a command, path or URL is not on it, and a loosely checked added key hands the agent that lever. An added `pi-*.json` is readable inside, and a write can race host pi.
-- **Shared agent volume.** A planted extension, package or setting loads in every later session of every folder. With `sessions.host: false` the volume also holds every folder's sessions, which any session can read and change.
+- **Shared agent volume.** A planted extension, package or setting loads in every later session of every folder. With a custom host session dir, or a host agent dir at the sandbox's own path, the volume also holds every folder's sessions, which any session can read and change.
 - **`mounts.volumes`** are each one volume, read-write in every session of every folder, so one repository's sandbox can plant a poisoned package or build output that another repository's sandbox then runs.
 - **Sessions share** one network (every port of every session and service), one proxy (latest egress rules, grants, denial log), volumes and service data.
-- **Host sessions.** The agent reads this folder's earlier sessions (old secrets included) and forges prune markers; the `cwd` check is lexical; a slug collision renames the other folder's sessions.
+- **Host sessions.** The agent reads and changes every folder's sessions (old secrets included) and forges prune markers. Pinata sweeps a folder's sessions only when it starts pi there, so host pi's `/resume` across folders can list a session the sandbox planted; the `cwd` check is lexical; a slug collision renames the other folder's sessions.
+- **Planted session folders.** The agent can swap any folder's session directory for a symlink: pinata then refuses to launch there, but pi started on the host follows the link. It then writes that folder's new sessions and prune markers at the target the agent chose. Host pi trusts the subagent run manifests it restores, so one planted in any folder sets the agent folder, session file, handoff path and worktree that host pi shows, and the agent view reads that session file.
 - **`egress.privateHosts`** names skip the private-address check, so a rebinding answer for them reaches an internal address; with a parent proxy, names local DNS cannot resolve are resolved by the parent.
 - **Service on an agent-shared volume** runs what the agent wrote there, with the service's `env`; keep secrets out of such a service's `env`.
 - **Relay traffic is clear text** on the VM bridge, where networked image builds have `NET_RAW`. Accepted: pinata starts builds, and their inputs are trusted as far as the config author.

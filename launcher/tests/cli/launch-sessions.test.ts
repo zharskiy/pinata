@@ -18,7 +18,7 @@ import { FAKE_NETWORK } from "../support/fake-backend.ts";
 import { exists, tempDir, writeText } from "../support/temp-dir.ts";
 import { createFakeBackend, createHarness, fakeHarness, piSessions, sweepNow } from "./harness.ts";
 
-const OFF: HostSessions = { off: "sessions.host is off", notice: false };
+const OFF: HostSessions = { off: "host pi uses a custom session dir" };
 
 const OTHER_LAUNCH = "00000000000000aa";
 

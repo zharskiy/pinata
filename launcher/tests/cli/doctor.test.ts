@@ -504,7 +504,10 @@ describe("pinata doctor", () => {
 
       return container === undefined || fake.execs.length === 0
         ? container
-        : { ...container, labels: { ...container.labels, [LABELS.sessionDir]: "sessions.host is off" } };
+        : {
+            ...container,
+            labels: { ...container.labels, [LABELS.sessionDir]: "host pi uses a custom session dir" },
+          };
     };
 
     const port = await healthServer(200);
@@ -520,7 +523,7 @@ describe("pinata doctor", () => {
     expect(check(harness.stdout(), "sessions share")).toMatchObject({
       status: "skip",
       detail:
-        "the running container keeps sessions in its sandbox volume, not on the host (sessions.host is off)",
+        "the running container keeps sessions in its sandbox volume, not on the host (host pi uses a custom session dir)",
     });
   });
 
@@ -898,7 +901,7 @@ describe("pinata doctor", () => {
     expect(shared).toEqual([]);
   });
 
-  it("refuses a bind that holds this repository's linked host sessions folder, as the launch does", async () => {
+  it("refuses a bind that holds the linked host sessions folder, as the launch does", async () => {
     const { stdout } = await doctorWith({
       prepare: async (harness) => {
         const data = join(harness.root, "data");
@@ -920,7 +923,7 @@ describe("pinata doctor", () => {
     expect(check(stdout, "vm shares")).toMatchObject({
       status: "fail",
       detail: expect.stringMatching(
-        /^config: mounts\.binds\[0\]\.source: .*\/data overlaps .*\/data\/pi-sessions\/[^ ]+, which the sandbox already mounts$/,
+        /^config: mounts\.binds\[0\]\.source: .*\/data overlaps .*\/data\/pi-sessions, which the sandbox already mounts$/,
       ),
     });
   });
@@ -1601,13 +1604,13 @@ describe("pinata doctor by default", () => {
   it("says where the running container keeps sessions when it is not the planned host dir", async () => {
     const stdout = await keptInVolume((labels) => ({
       ...labels,
-      [LABELS.sessionDir]: "sessions.host is off",
+      [LABELS.sessionDir]: "host pi uses a custom session dir",
     }));
 
     expect(check(stdout, "sessions share")).toMatchObject({
       status: "skip",
       detail:
-        "the running container keeps sessions in its sandbox volume, not on the host (sessions.host is off)",
+        "the running container keeps sessions in its sandbox volume, not on the host (host pi uses a custom session dir)",
     });
     expect(check(stdout, "sessions")).toBeUndefined();
     expect(stdout).not.toContain("writable from the sandbox");
@@ -1623,8 +1626,8 @@ describe("pinata doctor by default", () => {
     expect(stdout).not.toContain("writable from the sandbox");
   });
 
-  it("hides the in-volume sessions share when sessions.host is off, which the sessions line says", async () => {
-    const { stdout } = await plain({ userConfig: { sessions: { host: false } } });
+  it("hides the in-volume sessions share when host pi uses a custom session dir, which the sessions line says", async () => {
+    const { stdout } = await plain({ hostSettings: { sessionDir: "/elsewhere/sessions" } });
 
     expect(check(stdout, "sessions")?.status).toBe("skip");
     expect(check(stdout, "sessions share")).toBeUndefined();

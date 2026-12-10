@@ -21,7 +21,7 @@ import {
   realOrResolvedSync,
   repoHash,
 } from "../shared/index.ts";
-import type { HostSessions, Workspace } from "../workspace/index.ts";
+import { type HostSessions, hostSessionsRoot, type Workspace } from "../workspace/index.ts";
 import { containerName } from "./names.ts";
 import { mountedVolumes, type PlannedVolume, serviceVolumeNames, volumePlan } from "./volumes.ts";
 
@@ -117,9 +117,9 @@ const sessionsEnv = (input: ContainerSpecInput): Record<string, string> => {
 };
 
 const sessionsMounts = (input: MountTableInput) => {
-  const dir = hostSessionsDirOf(input);
+  const root = hostSessionsRoot(input.hostSessions);
 
-  return dir === undefined ? [] : [bind(realOrResolvedSync(dir), dir, false)];
+  return root === undefined ? [] : [bind(realOrResolvedSync(root), root, false)];
 };
 
 const sessionsLabel = (sessions: HostSessions) => ({

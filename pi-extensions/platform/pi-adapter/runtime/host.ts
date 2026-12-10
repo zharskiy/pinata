@@ -56,7 +56,7 @@ import {
 import { type PiCustom, piCustom, startQueued, toolCallCount } from "./message-text.ts";
 import { deltaEvent, initialPhase, type PhaseEvent, reducePhase } from "./phase.ts";
 import { readSessionEntries, readSessionId } from "./session-file.ts";
-import { writeToSession } from "./session-write.ts";
+import { keepSessionWrites, writeToSession } from "./session-write.ts";
 
 const onSubscription = ({ model, modelRegistry }: ExtensionContext) =>
   model !== undefined &&
@@ -302,6 +302,8 @@ export const createPiHost = (pi: ExtensionAPI, state: HostState): Host => {
 
   pi.on("session_start", async (event, ctx) => {
     capture(ctx);
+
+    keepSessionWrites(ctx.sessionManager);
     editor.sync(event.reason);
 
     const kept = event.reason === "new" ? claimKeptSelection(ctx) : undefined;

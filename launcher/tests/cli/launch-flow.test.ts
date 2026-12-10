@@ -499,9 +499,7 @@ describe("the VM shares", () => {
 
     expect(await run([], harness.deps)).toBe(0);
     expect(asked.existed).toBe(true);
-    expect(asked.shared?.map((need) => need.path)).toContain(
-      hostSessionsDir(harness.hostAgentDir, harness.repoRoot),
-    );
+    expect(asked.shared?.map((need) => need.path)).toContain(join(harness.hostAgentDir, "sessions"));
   });
 
   it("does not share the session dir when the host settings name their own session dir", async () => {
@@ -522,9 +520,7 @@ describe("the VM shares", () => {
     await harness.writeJson(join(harness.hostAgentDir, "settings.json"), { sessionDir: "/elsewhere" });
 
     expect(await run([], harness.deps)).toBe(0);
-    expect(asked.shared?.map((need) => need.path)).not.toContain(
-      hostSessionsDir(harness.hostAgentDir, harness.repoRoot),
-    );
+    expect(asked.shared?.map((need) => need.path)).not.toContain(join(harness.hostAgentDir, "sessions"));
   });
 });
 

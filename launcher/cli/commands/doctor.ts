@@ -378,14 +378,16 @@ const ruleChecks: Probe = (input) => {
   ).catch((error: unknown) => [{ id: "trust", result: failed(errorMessage(error)) }]);
 };
 
-const sessionsShareCheck = async (target: ProbeTarget, context: LaunchContext) => {
+const plannedOnHost = async (deps: CliDeps, context: LaunchContext) => {
+  const files = await readHostPiFiles(hostAgentDirOf(deps)).catch(() => undefined);
+
+  return "dir" in hostSessionsOf(deps, context, files?.settings);
+};
+
+const sessionsShareCheck = async (deps: CliDeps, context: LaunchContext, target: ProbeTarget) => {
   const container = await target.backend.inspectContainer(target.containerId);
 
-  return checkSessionsShare(
-    target,
-    container?.labels[LABELS.sessionDir],
-    context.effective.config.sessions.host,
-  );
+  return checkSessionsShare(target, container?.labels[LABELS.sessionDir], await plannedOnHost(deps, context));
 };
 
 const PROBES: Probe[] = [
@@ -402,7 +404,7 @@ const PROBES: Probe[] = [
     single("mcp-auth sweep", ({ target }) => checkMcpAuthSweep(target)),
     single("settings sweep", ({ target }) => checkSettingsSweep(target)),
   ),
-  single("sessions share", ({ target, context }) => sessionsShareCheck(target, context)),
+  single("sessions share", ({ deps, context, target }) => sessionsShareCheck(deps, context, target)),
   ruleChecks,
   single("vm size", ({ deps, context, sandbox }) => sizeCheck(deps, context, sandbox)),
 ];
