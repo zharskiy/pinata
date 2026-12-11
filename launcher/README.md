@@ -24,7 +24,7 @@ flowchart LR
 
 ## Install
 
-You need pi on the host, macOS 13 or newer (Colima's `vz` VM), Node 22.19 or newer with npm, git, and [Homebrew](https://brew.sh) when Colima 0.9.0 or newer is missing, which `pinata install` then installs.
+You need pi on the host, macOS 13 or newer (Colima's `vz` VM), Node 22.19 or newer with npm, git, and [Homebrew](https://brew.sh) when Colima 0.9.0 or newer or the `docker` CLI Colima needs is missing, which `pinata install` then installs (the `docker` formula, not Docker Desktop).
 
 ```bash
 npm install -g --legacy-peer-deps @zharskiy/pinata@<version>
