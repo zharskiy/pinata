@@ -185,6 +185,20 @@ describe("a launch starts the stopped sandbox VM", () => {
     expect(context.fake.containers.size).toBe(0);
   });
 
+  it("points at the docker CLI when colima's dependency check cannot find it", async () => {
+    const stderr =
+      "level=fatal msg=\"dependency check failed for docker: docker not found, run 'brew install docker' to install\"\n";
+    const context = await setupWith({ colima: { start: { code: 1, stderr } } });
+
+    expect(await run([], context.harness.deps)).toBe(1);
+    expect(context.harness.stderr()).toContain(
+      [
+        `pinata: could not start the sandbox VM: colima start failed: ${stderr.trim()}`,
+        "  hint: colima needs the docker CLI: run pinata install, or brew install --formula docker",
+      ].join("\n"),
+    );
+  });
+
   it("says the engine is unreachable when the VM started without it", async () => {
     const context = await setupWith({ colima: { staysDown: true } });
 

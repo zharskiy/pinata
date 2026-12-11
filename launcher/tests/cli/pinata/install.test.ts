@@ -104,6 +104,75 @@ describe("pinata install", () => {
     expect(pinata.harness.stdout()).toContain("Installed colima\n");
   });
 
+  it("leaves a docker CLI that is already on PATH alone", async () => {
+    const pinata = await createPinata({ vm: { inspect: async () => RUNNING } });
+
+    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(pinata.lines().filter((line) => /^(colima|docker|brew)/.test(line))).toEqual([
+      "colima version",
+      "docker --version",
+    ]);
+    expect(pinata.harness.stdout()).not.toContain("docker CLI");
+  });
+
+  it("installs the docker CLI formula with brew when docker is missing, with a pending line on a terminal", async () => {
+    const pinata = await createPinata({
+      vm: { inspect: async () => RUNNING },
+      answer: (call) =>
+        call.file === "docker"
+          ? { code: 127 }
+          : call.file === "brew" && call.args[0] === "install"
+            ? {}
+            : undefined,
+    });
+
+    Object.assign(pinata.harness.deps.stdout, { isTTY: true, columns: 120 });
+
+    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(pinata.lines().filter((line) => /^(colima|docker|brew)/.test(line))).toEqual([
+      "colima version",
+      "docker --version",
+      "brew install --formula docker",
+    ]);
+    expect(pinata.harness.stdout()).toContain("Installing the docker CLI for colima");
+    expect(pinata.harness.stdout()).toContain("Installed the docker CLI for colima\n");
+  });
+
+  it("shows brew's output and stops when installing the docker CLI fails", async () => {
+    const pinata = await createPinata({
+      answer: (call) =>
+        call.file === "docker"
+          ? { code: 127 }
+          : call.file === "brew" && call.args[0] === "install"
+            ? { code: 1, stderr: "Error: no network\n" }
+            : undefined,
+    });
+
+    expect(await pinata.run("install", "--yes")).toBe(1);
+    expect(pinata.harness.stdout()).toBe("");
+    expect(pinata.harness.stderr()).toBe(
+      [
+        "x Could not install the docker CLI for colima",
+        "  Error: no network",
+        "pinata: brew install --formula docker exited with code 1",
+        "",
+      ].join("\n"),
+    );
+    expect(await exists(pinata.shim)).toBe(false);
+  });
+
+  it("names the missing Homebrew when docker is missing", async () => {
+    const pinata = await createPinata({
+      answer: (call) => (call.file === "docker" ? { code: 127 } : undefined),
+    });
+
+    expect(await pinata.run("install", "--yes")).toBe(1);
+    expect(pinata.harness.stderr()).toBe(
+      ["x Could not install the docker CLI for colima", "pinata: brew: command not found", ""].join("\n"),
+    );
+    expect(await exists(pinata.shim)).toBe(false);
+  });
+
   it.each([
     ["colima version 0.8.4", "colima 0.8.4 is older than 0.9.0, run brew upgrade colima"],
     ["colima version v0.8.4", "colima 0.8.4 is older than 0.9.0, run brew upgrade colima"],
