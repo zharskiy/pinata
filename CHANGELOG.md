@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.7.3](https://github.com/zharskiy/pinata/compare/v1.7.2...v1.7.3) (2026-12-11)
+
+
+### Bug Fixes
+
+* **launcher:** install the docker CLI colima needs ([8e77841](https://github.com/zharskiy/pinata/commit/8e77841d64347c92c3c5f08f4f6ad212fc3e9174))
+* **launcher:** install the docker CLI colima needs ([d46f0c2](https://github.com/zharskiy/pinata/commit/d46f0c289b40afe4bf2059d8b067980fbe7c28e5))
+
 ## [1.7.2](https://github.com/zharskiy/pinata/compare/v1.7.1...v1.7.2) (2026-12-10)
 
 Before you update, delete `sessions.host` from your config if you set it. [MIGRATION.md](https://github.com/zharskiy/pinata/blob/main/MIGRATION.md) tells where the sessions of a `sessions.host: false` setup are now.
