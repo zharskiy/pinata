@@ -1,5 +1,6 @@
 {
   "pinata": "1.2.1",
   "pi": "1.7.0",
+  "extensions": "1.2.1",
   "required": false
 }

@@ -1,9 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { testedPiVersion } from "../../cli/core/versions.ts";
 import { run, runPinata } from "../../cli/index.ts";
-import { fakeHarness, isPiSession } from "./harness.ts";
+import { fakeHarness, HOST_PI_VERSION, isPiSession } from "./harness.ts";
 
 type Edit = (write: (name: string, value: unknown) => Promise<void>) => Promise<void>;
 
@@ -61,14 +60,18 @@ describe("writing sandbox settings back to the host", () => {
   it("prints nothing when the session changed nothing, and a second session builds on the first", async () => {
     const env = await setup();
 
-    await env.harness.writeJson(join(env.harness.hostAgentDir, "pi-style.json"), { style: "plain" });
+    await env.harness.writeJson(env.harness.userConfigFile, {
+      writeBack: { add: { "pi-tone.json": { style: { type: "json" } } } },
+    });
+
+    await env.harness.writeJson(join(env.harness.hostAgentDir, "pi-tone.json"), { style: "plain" });
 
     expect((await env.launchWith()).stderr).not.toContain("written to the host");
 
-    const second = await env.launchWith((write) => write("pi-style.json", { style: "terse" }));
+    const second = await env.launchWith((write) => write("pi-tone.json", { style: "terse" }));
 
-    expect(second.stderr).toContain("pinata: pi-style.json style: plain → terse written to the host");
-    expect(await env.host("pi-style.json")).toEqual({ style: "terse" });
+    expect(second.stderr).toContain("pinata: pi-tone.json style: plain → terse written to the host");
+    expect(await env.host("pi-tone.json")).toEqual({ style: "terse" });
   });
 
   it("recovers a change left in the volume by a killed session at the next launch", async () => {
@@ -224,7 +227,7 @@ describe("pi's changelog in the sandbox", () => {
   it("counts the running pi's changelog as seen when update.check is configured, and leaves the host's", async () => {
     const { env, seen, stderr } = await launchSeeing({ update: { check: [process.execPath, "-e", ""] } });
 
-    expect(seen.version).toBe(await testedPiVersion());
+    expect(seen.version).toBe(HOST_PI_VERSION);
     expect(stderr).not.toContain("lastChangelogVersion");
     expect(await env.host("settings.json")).toEqual({ lastChangelogVersion: "0.1.0" });
   });

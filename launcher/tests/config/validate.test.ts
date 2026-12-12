@@ -188,6 +188,45 @@ describe("validateConfig", () => {
     expect(configProblem({ env: { set: ["CI=1"] } })).toBe("config: env.set must be an object");
   });
 
+  it("takes agentFiles names of the agent folder and refuses paths, secrets, pinata's and pi's own entries", () => {
+    expect(configProblem({ agentFiles: ["agents", "team-notes.md", "_x"] })).toBeUndefined();
+    [".env", "../x", "a/b", "-a", ""].forEach((name) => {
+      expect(configProblem({ agentFiles: [name] })).toMatch(
+        /^config: agentFiles\[0\] .* must be one file or folder name/,
+      );
+    });
+    ["auth.json", "MCP.json", "sessions", "Pinata", "bin", "tools", "agents-skills"].forEach((name) => {
+      expect(configProblem({ agentFiles: [name] })).toBe(
+        `config: agentFiles[0] ${name} is never copied into the sandbox`,
+      );
+    });
+    ["credentials", "id_ed25519", "Secrets", "token.json", "server.pem", "api-key"].forEach((name) => {
+      expect(configProblem({ agentFiles: [name] })).toBe(
+        `config: agentFiles[0] ${name} looks like a secret and is never copied into the sandbox`,
+      );
+    });
+    ["settings.json", "pi-team.json"].forEach((name) => {
+      expect(configProblem({ agentFiles: [name] })).toBe(
+        `config: agentFiles[0] ${name} is a settings file; list it in writeBack.add`,
+      );
+    });
+    expect(configProblem({ agentFiles: ["Skills"] })).toBe(
+      "config: agentFiles[0] Skills is always copied into the sandbox",
+    );
+  });
+
+  it("takes a whole env.set value naming a variable pinata sets as a reference and refuses any other such name", () => {
+    expect(
+      configProblem({
+        env: { set: { NOTICE: "$PINATA_SESSION_NOTICE", ID: "$PINATA_LAUNCH_ID", IN: "$PINATA" } },
+      }),
+    ).toBeUndefined();
+    expect(configProblem({ env: { set: { A: "x$PINATA_LAUNCH_ID", B: "$HOME" } } })).toBeUndefined();
+    expect(configProblem({ env: { set: { CI: "$PINATA_STATUS" } } })).toBe(
+      'config: env.set["CI"] names PINATA_STATUS, which pinata does not set; use one of PINATA, PINATA_LAUNCH_ID, PINATA_SESSION_NOTICE',
+    );
+  });
+
   it("bounds the pids, open files and shm limits and takes whole numbers only", () => {
     expect(configProblem({ resources: { pids: 256, openFiles: 1048576, shmMiB: 1 } })).toBeUndefined();
     expect(configProblem({ resources: { pids: 255 } })).toBe("config: resources.pids must be at least 256");

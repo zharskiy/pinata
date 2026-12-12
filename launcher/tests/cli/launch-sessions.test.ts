@@ -13,12 +13,9 @@ import { run, runPinata } from "../../cli/index.ts";
 import { LABELS } from "../../engine/index.ts";
 import { liveLaunches, registerLaunch } from "../../launches/index.ts";
 import { processMark, sha256Hex, stateLayout } from "../../shared/index.ts";
-import type { HostSessions } from "../../workspace/index.ts";
 import { FAKE_NETWORK } from "../support/fake-backend.ts";
-import { exists, tempDir, writeText } from "../support/temp-dir.ts";
+import { exists } from "../support/temp-dir.ts";
 import { createFakeBackend, createHarness, fakeHarness, piSessions, sweepNow } from "./harness.ts";
-
-const OFF: HostSessions = { off: "host pi uses a custom session dir" };
 
 const OTHER_LAUNCH = "00000000000000aa";
 
@@ -186,7 +183,6 @@ describe("the cleanup at the end of a folder's last session", () => {
 
     const finished = finishLaunch(harness.deps, own.context, harness.deps.backend(), {
       launch,
-      sessions: OFF,
       signal: new AbortController().signal,
     });
 
@@ -229,7 +225,6 @@ describe("the cleanup at the end of a folder's last session", () => {
       ...launches.map((launch) =>
         finishLaunch(harness.deps, own.context, backend, {
           launch,
-          sessions: OFF,
           signal: new AbortController().signal,
         }),
       ),
@@ -265,7 +260,6 @@ describe("the cleanup at the end of a folder's last session", () => {
 
     const finished = finishLaunch(harness.deps, own.context, harness.deps.backend(), {
       launch,
-      sessions: OFF,
       signal: new AbortController().signal,
     });
 
@@ -465,84 +459,6 @@ describe("a failure right after the launch registered", () => {
   });
 });
 
-type FakeBackend = ReturnType<typeof createFakeBackend>["backend"];
-
-const SESSIONS_ON = (dir: string): HostSessions => ({ dir });
-
-const endWithMarkers = async (
-  engine: (backend: FakeBackend) => FakeBackend,
-  sessions: (dir: string) => HostSessions = SESSIONS_ON,
-) => {
-  const { fake, harness } = await fakeHarness();
-  const own = await openContext(harness.deps, "host");
-  const launch = await beginLaunch(harness.deps, own.context, () => undefined);
-  const dir = tempDir("launch-markers");
-  const sandbox = join(dir, ".pi-prune", "sandbox");
-  const host = join(dir, ".pi-prune", "host", "abc.1.json");
-
-  await writeText(join(sandbox, `${launch.launchId}.7.a.jsonl`), "");
-
-  await writeText(join(sandbox, "other-launch.8.b.jsonl"), "");
-
-  await writeText(host, "{}\n");
-
-  fake.addContainer({
-    name: "pinata-own",
-    labels: { [LABELS.managed]: "true", [LABELS.role]: "agent", [LABELS.launchId]: launch.launchId },
-    state: "running",
-    image: "x",
-  });
-
-  await finishLaunch(harness.deps, own.context, engine(fake.backend), {
-    launch,
-    sessions: sessions(dir),
-    signal: new AbortController().signal,
-  });
-
-  return {
-    markers: (await readdir(sandbox)).sort(),
-    host: await readFile(host, "utf8"),
-    own: `${launch.launchId}.7.a.jsonl`,
-    containers: fake.containers.size,
-  };
-};
-
-describe("the prune markers of a launch's sandboxed pi", () => {
-  it("are removed after the launch's container is, keeping other launches' and host pi's", async () => {
-    const ended = await endWithMarkers((backend) => backend);
-
-    expect(ended.containers).toBe(0);
-    expect(ended.markers).toEqual(["other-launch.8.b.jsonl"]);
-    expect(ended.host).toBe("{}\n");
-  });
-
-  it("stay when the container was not removed or the engine could not be asked", async () => {
-    const failed = await endWithMarkers((backend) => ({
-      ...backend,
-      removeContainer: async () => {
-        throw new Error("engine said no");
-      },
-    }));
-    const unreachable = await endWithMarkers((backend) => ({
-      ...backend,
-      detect: async () => ({ available: false }),
-    }));
-
-    expect(failed.markers).toEqual([failed.own, "other-launch.8.b.jsonl"].sort());
-    expect(unreachable.markers).toEqual([unreachable.own, "other-launch.8.b.jsonl"].sort());
-  });
-
-  it("stay when host sessions are off", async () => {
-    const ended = await endWithMarkers(
-      (backend) => backend,
-      () => OFF,
-    );
-
-    expect(ended.containers).toBe(0);
-    expect(ended.markers).toEqual([ended.own, "other-launch.8.b.jsonl"].sort());
-  });
-});
-
 describe("a container of an ended launch", () => {
   it("is reported at launch when the engine does not remove it", async () => {
     const fake = createFakeBackend();
@@ -568,7 +484,7 @@ describe("a container of an ended launch", () => {
 
     expect(await run([], harness.deps)).toBe(0);
     expect(harness.stderr()).toContain(
-      `pinata: warning: container pinata-repo-ended (${stuck.id}) of an ended launch was not removed, its session markers stay: engine busy`,
+      `pinata: warning: container pinata-repo-ended (${stuck.id}) of an ended launch was not removed: engine busy`,
     );
   });
 });

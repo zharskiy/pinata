@@ -4,20 +4,20 @@ import {
   type Removed,
   SETTINGS_FILE,
 } from "../../../../shared/common/session-prune/index.ts";
-import { counted, errorMessage, noun } from "../../../../shared/helpers/index.ts";
+import { counted, errorMessage } from "../../../../shared/helpers/index.ts";
 import { PAD, type RowLines } from "../../../platform/pi-adapter/index.ts";
 import { ELLIPSIS } from "../../../platform/shared/index.ts";
 import { MARKS } from "../../../platform/ui-kit/index.ts";
 
-export const NO_TERMINAL = `${NAMESPACE}: /prune needs the interactive terminal; days in ${SETTINGS_FILE} sets automatic pruning`;
+export const NO_TERMINAL = `${NAMESPACE}: /prune needs the interactive terminal; /prune sweep removes what days in ${SETTINGS_FILE} allows`;
+
+export const USAGE = `${NAMESPACE}: /prune takes no argument or sweep`;
 
 export const ALREADY_OPEN = `${NAMESPACE}: /prune is already open`;
 
 export const NOTHING_TEXT = `${NAMESPACE}: nothing to remove at any interval`;
 
 export const CONFIRM_TITLE = "Prune sessions?";
-
-export const FOREIGN_TITLE = "Remove sessions that may be open?";
 
 export const SCANNING = "Scanning sessions";
 
@@ -68,19 +68,9 @@ export const bytesText = (bytes: number) => {
 export const rowText = (removed: Removed) =>
   removed.bytes > 0 ? `${countsText(removed)}, ${bytesText(removed.bytes)}` : countsText(removed);
 
-export const foreignRowText = (count: number) => `${counted(count, "session")} kept, maybe open elsewhere`;
-
-export const foreignText = (count: number, days: number) =>
-  [
-    `${counted(count, "session")} not touched for ${daysText(days)} ${noun(count, "is", "are")} kept only because a pi this one cannot check marks ${noun(count, "it", "them")} open: one that runs apart from this one, with its own process ids.`,
-    "If that pi still runs, its session is lost.",
-    `Remove anyway, with ${noun(count, "its", "their")} agent runs and handoff dirs? This cannot be undone.`,
-  ].join(" ");
-
 export const confirmText = (removed: Removed, days: number, skippedRoot?: string) =>
   [
     `Remove ${countsText(removed)}${removed.bytes > 0 ? ` (${bytesText(removed.bytes)})` : ""} not touched for ${daysText(days)}?`,
-    "A session open in a pi without this extension may still be removed if it is old.",
     ...(skippedRoot ? [`Handoff dirs are skipped: ${skippedRoot} is open to other users.`] : []),
     "This cannot be undone.",
   ].join(" ");
@@ -111,6 +101,16 @@ export const outcomeText = (removed: Removed, expected: Removed, days: number) =
 export const abortedText = (reason: string) => `${NAMESPACE}: nothing removed, ${reason}`;
 
 export const failedText = (error: unknown) => `${NAMESPACE}: prune failed, ${errorMessage(error)}`;
+
+export const sweepLineText = (removed: Removed | undefined, days: number, broken: boolean, empties = 0) => {
+  if (removed) {
+    return removedText(removed, days, empties);
+  }
+
+  return broken
+    ? `${NAMESPACE}: nothing removed, ${SETTINGS_FILE} has an error`
+    : `${NAMESPACE}: nothing removed, automatic pruning is off`;
+};
 
 export const sweepFailedText = (error: unknown) => `${NAMESPACE}: sweep failed, ${errorMessage(error)}`;
 

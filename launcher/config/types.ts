@@ -130,9 +130,11 @@ export interface SandboxConfig {
   vm: VmConfig;
   terminal: { clipboard: boolean };
   writeBack: WriteBackConfig;
+  agentFiles: string[];
   setup: string[][];
   services: ServiceEntry[];
   update: UpdateConfig;
+  daily: string[][];
 }
 
 export interface UserConfig {
@@ -150,9 +152,11 @@ export interface UserConfig {
   vm?: Partial<VmConfig>;
   terminal?: Partial<SandboxConfig["terminal"]>;
   writeBack?: Partial<WriteBackConfig>;
+  agentFiles?: string[];
   setup?: string[][];
   services?: ServiceEntry[];
   update?: UpdateConfig;
+  daily?: string[][];
 }
 
 export interface EffectiveConfig {

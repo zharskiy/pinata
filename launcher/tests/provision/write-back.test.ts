@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUILT_IN_WRITE_BACK, type ValueSpec } from "../../config/index.ts";
+import type { ValueSpec } from "../../config/index.ts";
 import {
   allowlistChanged,
   allowlistHash,
@@ -13,8 +13,9 @@ import {
   syncedFilesOf,
   syncedValues,
 } from "../../provision/write-back.ts";
+import { TEST_WRITE_BACK } from "../support/write-back.ts";
 
-const SYNCED_FILES = syncedFilesOf(BUILT_IN_WRITE_BACK);
+const SYNCED_FILES = syncedFilesOf(TEST_WRITE_BACK);
 
 const fileNamed = (name: string) => {
   const found = SYNCED_FILES.find((file) => file.name === name);
@@ -30,7 +31,7 @@ const SETTINGS_FILE = fileNamed("settings.json");
 
 const EXTENSION_FILES = SYNCED_FILES.filter((file) => file.name !== "settings.json");
 
-const SUBAGENTS = fileNamed("pi-subagents.json");
+const TASKS = fileNamed("pi-tasks.json");
 
 describe("the write-back allowlist", () => {
   it("names plain settings.json preferences only, never code, paths, URLs or credentials", () => {
@@ -61,17 +62,15 @@ describe("the write-back allowlist", () => {
     expect(SETTINGS_FILE.keys).toContain("defaultModel");
   });
 
-  it("covers the six extension files, 64 KiB each, and keeps disabledPlugins and knowledgeTool on the host", () => {
+  it("gives each extension file 64 KiB", () => {
     expect(EXTENSION_FILES.map((file) => [file.name, file.maxBytes])).toEqual([
-      ["pi-subagents.json", 65_536],
-      ["pi-style.json", 65_536],
-      ["pi-notifications.json", 65_536],
-      ["pi-session-limits.json", 65_536],
-      ["pi-prune.json", 65_536],
-      ["pi-update-notice.json", 65_536],
+      ["pi-tasks.json", 65_536],
+      ["pi-tone.json", 65_536],
+      ["pi-alerts.json", 65_536],
+      ["pi-limits.json", 65_536],
+      ["pi-cleanup.json", 65_536],
+      ["pi-news.json", 65_536],
     ]);
-    expect(SUBAGENTS.keys).not.toContain("disabledPlugins");
-    expect(SUBAGENTS.keys).not.toContain("knowledgeTool");
   });
 
   it("picks the allowlisted keys of an object and nothing else", () => {
@@ -129,8 +128,8 @@ describe("mergeFile", () => {
     const changed = { maxDepth: 3, agents: { scout: { model: "p/m", skills: ["a", "b"] } } };
     const sides = (volume: object) => ({ baseline, volume, host: baseline }) as never;
 
-    expect(mergeFile(SUBAGENTS, sides(same)).changes).toEqual([]);
-    expect(mergeFile(SUBAGENTS, sides(changed)).changes).toEqual([
+    expect(mergeFile(TASKS, sides(same)).changes).toEqual([]);
+    expect(mergeFile(TASKS, sides(changed)).changes).toEqual([
       { key: "agents", from: baseline.agents, to: changed.agents },
     ]);
   });
@@ -189,7 +188,7 @@ describe("checking settings.json values from the sandbox", () => {
 
   it("leaves pi-*.json values to the extension's own schema", () => {
     expect(
-      mergeFile(SUBAGENTS, { baseline: {}, volume: { maxDepth: "deep" }, host: {} } as never).changes,
+      mergeFile(TASKS, { baseline: {}, volume: { maxDepth: "deep" }, host: {} } as never).changes,
     ).toEqual([{ key: "maxDepth", from: undefined, to: "deep" }]);
   });
 });
@@ -214,25 +213,25 @@ describe("parseVolumeText", () => {
   });
 
   it("skips a file that is not a JSON object with a notice", () => {
-    expect(parseVolumeText(SUBAGENTS, "[1, 2]")).toEqual({
-      notices: ["pi-subagents.json in the sandbox is not a JSON object; not written back"],
+    expect(parseVolumeText(TASKS, "[1, 2]")).toEqual({
+      notices: ["pi-tasks.json in the sandbox is not a JSON object; not written back"],
     });
-    expect(parseVolumeText(SUBAGENTS, "{ broken")).toEqual({
-      notices: ["pi-subagents.json in the sandbox is not a JSON object; not written back"],
+    expect(parseVolumeText(TASKS, "{ broken")).toEqual({
+      notices: ["pi-tasks.json in the sandbox is not a JSON object; not written back"],
     });
   });
 
   it("skips a file larger than its limit with a notice", () => {
     const text = JSON.stringify({ agents: { big: "x".repeat(70_000) } });
 
-    expect(parseVolumeText(SUBAGENTS, text)).toEqual({
-      notices: ["pi-subagents.json in the sandbox is larger than 64 KiB; not written back"],
+    expect(parseVolumeText(TASKS, text)).toEqual({
+      notices: ["pi-tasks.json in the sandbox is larger than 64 KiB; not written back"],
     });
   });
 });
 
 describe("parseBaseline", () => {
-  const HASH = allowlistHash(BUILT_IN_WRITE_BACK);
+  const HASH = allowlistHash(TEST_WRITE_BACK);
 
   it("round-trips a record of every synced file, keeping allowlisted keys only", () => {
     const files = Object.fromEntries(SYNCED_FILES.map((file) => [file.name, {}]));
@@ -252,7 +251,7 @@ describe("parseBaseline", () => {
   it("keeps the files a partial baseline holds and drops the rest", () => {
     expect(
       parseBaseline(
-        { allowlist: HASH, files: { "settings.json": { theme: "a" }, "pi-style.json": [1] } },
+        { allowlist: HASH, files: { "settings.json": { theme: "a" }, "pi-tone.json": [1] } },
         SYNCED_FILES,
         HASH,
       ),
@@ -261,7 +260,7 @@ describe("parseBaseline", () => {
 
   it("treats a baseline recorded under another allowlist, or under none, as none", () => {
     const files = Object.fromEntries(SYNCED_FILES.map((file) => [file.name, {}]));
-    const changed = allowlistHash({ ...BUILT_IN_WRITE_BACK, "pi-extra.json": { mode: { type: "json" } } });
+    const changed = allowlistHash({ ...TEST_WRITE_BACK, "pi-extra.json": { mode: { type: "json" } } });
 
     expect(changed).not.toBe(HASH);
     expect(parseBaseline({ files }, SYNCED_FILES, HASH)).toBeUndefined();
@@ -277,9 +276,9 @@ describe("parseBaseline", () => {
   });
 
   it("reads the files the last sync copied, and none from a record without that list", () => {
-    expect(copiedOf(baselineRecord({}, HASH, ["pi-footer.json", "pi-style.json"]))).toEqual([
+    expect(copiedOf(baselineRecord({}, HASH, ["pi-footer.json", "pi-tone.json"]))).toEqual([
       "pi-footer.json",
-      "pi-style.json",
+      "pi-tone.json",
     ]);
     expect(copiedOf({ copied: ["settings.json", "auth.json", "../x", 1, "pi-a.json"] })).toEqual([
       "pi-a.json",
@@ -301,9 +300,9 @@ describe("changeLine", () => {
   });
 
   it("truncates long values and replaces control characters", () => {
-    const line = changeLine(SUBAGENTS, { key: "agents", from: {}, to: { long: "y".repeat(100) } });
+    const line = changeLine(TASKS, { key: "agents", from: {}, to: { long: "y".repeat(100) } });
 
-    expect(line).toBe(`pi-subagents.json agents: {} → {"long":"${"y".repeat(50)}… written to the host`);
+    expect(line).toBe(`pi-tasks.json agents: {} → {"long":"${"y".repeat(50)}… written to the host`);
     expect(changeLine(SETTINGS_FILE, { key: "theme", from: "a", to: "\u001b[2Jx\u009b" })).toBe(
       "settings.json theme: a → \\u001B[2Jx\\u009B written to the host",
     );
@@ -312,8 +311,8 @@ describe("changeLine", () => {
   it("replaces bidi controls and line and paragraph separators", () => {
     const planted = "a\u202ab\u202ec\u2066d\u2069e\u2028f\u2029g";
 
-    expect(changeLine(SUBAGENTS, { key: "agents", from: undefined, to: planted })).toBe(
-      "pi-subagents.json agents: (unset) → a\\u202Ab\\u202Ec\\u2066d\\u2069e\\u2028f\\u2029g written to the host",
+    expect(changeLine(TASKS, { key: "agents", from: undefined, to: planted })).toBe(
+      "pi-tasks.json agents: (unset) → a\\u202Ab\\u202Ec\\u2066d\\u2069e\\u2028f\\u2029g written to the host",
     );
   });
 });
@@ -363,10 +362,10 @@ describe("compiling write-back value specs into checks", () => {
     expect(bad.map((value) => acceptedBy(spec, value))).toEqual(bad.map(() => false));
   });
 
-  it("writes back a prune interval the picker offers and refuses days under 7 or a non-number", () => {
-    const days = fileNamed("pi-prune.json").checks.days;
+  it("writes back an enum value the table lists and refuses one it does not", () => {
+    const days = fileNamed("pi-cleanup.json").checks.days;
 
-    expect([0, 7, 30, 365].map((value) => days?.(value))).toEqual([true, true, true, true]);
+    expect([0, 30, 365].map((value) => days?.(value))).toEqual([true, true, true]);
     expect([1, 6, 8, 400, -1, "30", null, 30.5].map((value) => days?.(value))).toEqual([
       false,
       false,
@@ -405,12 +404,12 @@ describe("compiling write-back value specs into checks", () => {
       },
       "auth.json": { token: { type: "json" } },
       "../pi-x.json": { a: { type: "json" } },
-      "pi-subagents.json": { disabledPlugins: { type: "json" }, maxDepth: { type: "json" } },
+      "pi-tasks.json": { maxDepth: { type: "json" } },
     });
 
     expect(files.map((file) => [file.name, file.keys])).toEqual([
       ["settings.json", ["theme"]],
-      ["pi-subagents.json", ["maxDepth"]],
+      ["pi-tasks.json", ["maxDepth"]],
     ]);
   });
 

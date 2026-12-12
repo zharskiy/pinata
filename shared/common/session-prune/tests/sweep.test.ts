@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { liveDir } from "../live-markers.ts";
+import type { Own } from "../own-session.ts";
 import { chainsOf } from "../session-chains.ts";
 import { type Plan, plan, totals, within } from "../sweep-plan.ts";
 import {
@@ -251,41 +251,48 @@ describe("session rules", () => {
     const forged = layout.session("victim", OLD);
     const handoff = layout.handoff("victim", RECENT);
 
-    expect(await layout.prune({ current: null })).toMatchObject({ sessions: 1, handoffs: 0 });
+    expect(await layout.prune()).toMatchObject({ sessions: 1, handoffs: 0 });
     expect([elsewhere, forged, handoff].map(existsSync)).toEqual([true, false, true]);
   });
 
-  it("keeps a session a live marker names and removes one whose process is gone", async () => {
+  it("keeps the session and parent the sweeping pi has open, by id and by path", async () => {
     const layout = fabricate();
-    const files = ["alive", "dead"].map((stem) => layout.session(stem, OLD));
-    const markers = ["alive", "dead"].map((id, index) => layout.marker(id, index + 1));
-
-    await layout.prune({ isAlive: (pid) => pid === 1 });
-
-    expect(files.map(existsSync)).toEqual([true, false]);
-    expect(markers.map(existsSync)).toEqual([true, false]);
-  });
-
-  it("keeps the files and parents a live marker names", async () => {
-    const layout = fabricate();
-    const file = layout.session("renamed", OLD);
+    const own = layout.session("own", OLD);
+    const renamed = layout.session("renamed", OLD);
     const parent = layout.session("parent", OLD);
+    const other = layout.session("other", OLD);
 
-    layout.marker("other-id", 1, { file, parentSession: parent });
+    await layout.prune({ current: { id: "own", file: renamed, parentSession: parent } });
 
-    await layout.prune({ isAlive: () => true });
-
-    expect([file, parent].map(existsSync)).toEqual([true, true]);
+    expect([own, renamed, parent, other].map(existsSync)).toEqual([true, true, true, false]);
   });
 
-  it("keeps the old parent a live pi names before its own session file exists", async () => {
+  it("keeps the old parent of the sweeping pi before its own session file exists", async () => {
     const layout = fabricate();
     const parent = layout.session("parent", OLD);
 
-    layout.marker("child", 7, { file: join(layout.slugDir, "child.jsonl"), parentSession: parent });
-
-    expect(await layout.prune({ isAlive: (pid) => pid === 7 })).toEqual(NOTHING);
+    expect(
+      await layout.prune({
+        current: { id: "child", file: join(layout.slugDir, "child.jsonl"), parentSession: parent },
+      }),
+    ).toEqual(NOTHING);
     expect(existsSync(parent)).toBe(true);
+  });
+
+  it("treats marker folders an earlier release left as neither sessions nor stems", async () => {
+    const layout = fabricate();
+    const marker = join(layout.slugDir, ".pi-prune", "host", "1.old.jsonl");
+    const central = join(layout.agentDir, "pi-prune", "live", "old.1.json");
+
+    layout.session("old", OLD);
+    mkdirSync(dirname(marker), { recursive: true });
+    writeFileSync(marker, "");
+    touch(marker, OLD);
+    mkdirSync(dirname(central), { recursive: true });
+    writeFileSync(central, "{}");
+
+    expect(await layout.prune()).toMatchObject({ sessions: 1, runs: 0 });
+    expect([marker, central].map(existsSync)).toEqual([true, true]);
   });
 
   it("never removes a session whose header cannot be read, nor its runs", async () => {
@@ -320,34 +327,6 @@ describe("session rules", () => {
     },
   );
 
-  it("aborts when the live markers folder is a symbolic link", async () => {
-    const layout = fabricate();
-    const elsewhere = join(layout.root, "elsewhere");
-
-    layout.session("old", OLD);
-    mkdirSync(elsewhere);
-    mkdirSync(join(layout.agentDir, "pi-prune"), { recursive: true });
-    symlinkSync(elsewhere, join(layout.agentDir, "pi-prune", "live"));
-
-    expect(await layout.aborted()).toMatch(/not a readable directory$/);
-  });
-
-  it.skipIf(process.getuid?.() === 0)("aborts when the live markers folder cannot be looked at", async () => {
-    const layout = fabricate();
-    const file = layout.session("resumed", OLD);
-    const parent = join(layout.agentDir, "pi-prune");
-
-    layout.marker("resumed", 7);
-    chmodSync(parent, 0o000);
-
-    const aborted = await layout.aborted({ isAlive: (pid) => pid === 7 });
-
-    chmodSync(parent, 0o755);
-
-    expect(aborted).toMatch(/not a readable directory$/);
-    expect(existsSync(file)).toBe(true);
-  });
-
   it("ignores symlinked session files and session directories", async () => {
     const layout = fabricate();
     const outside = layout.sessionIn(join(layout.root, "outside"), "linked", OLD);
@@ -375,7 +354,7 @@ describe("handoff and fallback rules", () => {
     expect([old, young].map(existsSync)).toEqual([false, true]);
   });
 
-  it("keeps the handoff and fallback dirs of kept and live sessions", async () => {
+  it("keeps the handoff and fallback dirs of kept and own sessions", async () => {
     const layout = fabricate();
 
     layout.session("kept", RECENT);
@@ -445,12 +424,8 @@ describe("empty handoff folders", () => {
       (layout: ReturnType<typeof fabricate>) => [layout.empty("young", daysAgo(0.5))],
     ],
     [
-      "an empty folder named after a live id",
-      (layout: ReturnType<typeof fabricate>) => {
-        layout.marker("live-one", 7);
-
-        return [layout.empty("live-one")];
-      },
+      "an empty folder named after the sweeping pi's id",
+      (layout: ReturnType<typeof fabricate>) => [layout.empty("current-id")],
     ],
     [
       "a symbolic link to an empty folder",
@@ -482,7 +457,7 @@ describe("empty handoff folders", () => {
     const empty = layout.empty("empty");
     const kept = arrange(layout);
 
-    expect(await layout.swept({ isAlive: (pid) => pid === 7 })).toEqual({ removed: NOTHING, empties: 1 });
+    expect(await layout.swept()).toEqual({ removed: NOTHING, empties: 1 });
     expect(existsSync(empty)).toBe(false);
     expect(kept.filter((path) => !existsSync(path))).toEqual([]);
   });
@@ -534,7 +509,7 @@ describe("session chains", () => {
     expect([...files, self].filter(existsSync)).toEqual([]);
   });
 
-  it("removes a cycle of old sessions and keeps it when a middle member is live", async () => {
+  it("removes a cycle of old sessions and keeps it when the sweeping pi has a middle member open", async () => {
     const layout = fabricate();
     const first = join(layout.slugDir, "c0.jsonl");
     const cycle = [
@@ -543,9 +518,7 @@ describe("session chains", () => {
       layout.session("c2", OLD, join(layout.slugDir, "c1.jsonl")),
     ];
 
-    layout.marker("c1", 7);
-
-    expect(await layout.prune({ isAlive: (pid) => pid === 7 })).toEqual(NOTHING);
+    expect(await layout.prune({ current: { id: "c1" } })).toEqual(NOTHING);
     expect(cycle.map(existsSync)).toEqual([true, true, true]);
     expect(await layout.prune()).toMatchObject({ sessions: 3, runs: 0, handoffs: 0 });
     expect(cycle.map(existsSync)).toEqual([false, false, false]);
@@ -597,51 +570,24 @@ describe("apply chains", () => {
   it.each([
     [
       "a member was touched after the plan",
-      (files: string[]) => {
+      (files: string[]): (() => Own) => {
         touch(files[2] ?? "", RECENT);
 
-        return () => false;
+        return () => ({ id: "other" });
       },
     ],
     [
-      "a member turned live after the plan",
-      (_files: string[], layout: ReturnType<typeof fabricate>) => {
-        layout.marker("s2", 7);
-
-        return (pid: number) => pid === 7;
-      },
-    ],
-    [
-      "the liveness check throws before removal starts",
-      (_files: string[], layout: ReturnType<typeof fabricate>) => {
-        layout.marker("dead", 9);
-
-        return () => {
-          throw new Error("isAlive failed");
-        };
-      },
-    ],
-    [
-      "the live folder became a symbolic link after the plan",
-      (_files: string[], layout: ReturnType<typeof fabricate>) => {
-        const target = join(layout.root, "elsewhere");
-
-        rmSync(liveDir(layout.agentDir), { recursive: true, force: true });
-        mkdirSync(dirname(liveDir(layout.agentDir)), { recursive: true });
-        mkdirSync(target);
-        symlinkSync(target, liveDir(layout.agentDir));
-
-        return () => false;
-      },
+      "the sweeping pi opened a member after the plan",
+      (files: string[]) => () => ({ id: "other", file: files[1] }),
     ],
   ])("keeps the whole chain when %s", async (_case, change) => {
     const layout = fabricate();
     const files = linked(layout, [OLD, OLD, OLD]);
     const kept = [...files, layout.run("s0", "scout-1", OLD), layout.handoff("s0", OLD)];
     const planned = await layout.planned();
-    const isAlive = change(files, layout);
+    const own = change(files);
 
-    expect(await layout.applied(planned, { isAlive })).toEqual(NOTHING);
+    expect(await layout.applied(planned, { own })).toEqual(NOTHING);
     expect(kept.filter((path) => !existsSync(path))).toEqual([]);
   });
 
@@ -677,6 +623,24 @@ describe("apply chains", () => {
 
     expect(await layout.applied(planned)).toMatchObject({ sessions: 1, runs: 0, handoffs: 0 });
     expect([first, last].map(existsSync)).toEqual([false, true]);
+  });
+});
+
+describe("apply orphans", () => {
+  it("keeps an orphan run or handoff folder that turned fresh after the plan", async () => {
+    const layout = fabricate();
+    const stemRun = layout.run("gone", "scout-1", OLD);
+    const fallbackRun = layout.fallbackRun("other", "scout-1", OLD);
+    const handoff = layout.handoff("other", OLD);
+    const planned = await layout.planned();
+
+    [stemRun, fallbackRun, handoff].forEach((dir) => {
+      touch(dir, RECENT);
+    });
+
+    expect([planned.orphans.runs.length, planned.orphans.handoffs.length]).toEqual([2, 1]);
+    expect(await layout.applied(planned)).toEqual(NOTHING);
+    expect([stemRun, fallbackRun, handoff].map(existsSync)).toEqual([true, true, true]);
   });
 });
 
@@ -843,14 +807,13 @@ describe("long chains", () => {
       mtime: index === count - 1 ? RECENT : OLD,
       bytes: 1,
       parent: index === 0 ? undefined : `/sessions/s${index - 1}.jsonl`,
-      live: false,
-      foreign: false,
+      kept: false,
     }));
     const chains = chainsOf(members);
 
     expect(chains).toHaveLength(1);
     expect(chains[0]?.members).toHaveLength(count);
     expect(chains[0]?.newest).toBe(RECENT);
-    expect(chains.filter((chain) => !chain.live && chain.newest < CUTOFF)).toEqual([]);
+    expect(chains.filter((chain) => !chain.kept && chain.newest < CUTOFF)).toEqual([]);
   });
 });

@@ -1,12 +1,11 @@
 import { lstat, rm, rmdir, unlink } from "node:fs/promises";
 import { dirname } from "node:path";
+import { hasErrorCode } from "../../helpers/index.ts";
 import { removeRun, SESSION_EXT } from "./agent-runs.ts";
-import { removeMarker } from "./folder-markers.ts";
-import { isLive } from "./live-markers.ts";
+import { heldOf, isHeld, type Own } from "./own-session.ts";
 import { pooled } from "./pool.ts";
-import type { Sized } from "./real-dirs.ts";
+import { type Aged, measure, type Sized } from "./real-dirs.ts";
 import type { Candidate, Plan, Removed } from "./sweep-plan.ts";
-import type { Lives } from "./sweep-scan.ts";
 
 const NOTHING: Removed = { sessions: 0, runs: 0, handoffs: 0, bytes: 0 };
 
@@ -39,10 +38,12 @@ const changed = async ({ file, mtime }: Candidate) => {
   return stat !== undefined && stat.mtimeMs !== mtime;
 };
 
-const untouched = async (chain: readonly Candidate[], lives: Lives, forced: boolean) => {
-  const live = await lives(chain.map(({ file }) => dirname(file)));
+type Owner = () => Own;
 
-  if (!live || chain.some((candidate) => isLive(live, candidate.id, candidate.file, forced))) {
+const untouched = async (chain: readonly Candidate[], own: Owner) => {
+  const held = heldOf(own());
+
+  if (chain.some((candidate) => isHeld(held, candidate.id, candidate.file))) {
     return false;
   }
 
@@ -51,12 +52,8 @@ const untouched = async (chain: readonly Candidate[], lives: Lives, forced: bool
   return !changes.includes(true);
 };
 
-const removeChain = async (
-  chain: readonly Candidate[],
-  lives: Lives,
-  forced: boolean,
-): Promise<Removed[]> => {
-  if (!(await untouched(chain, lives, forced).catch(() => false))) {
+const removeChain = async (chain: readonly Candidate[], own: Owner): Promise<Removed[]> => {
+  if (!(await untouched(chain, own).catch(() => false))) {
     return [];
   }
 
@@ -83,25 +80,36 @@ export const clearEmpties = async (empties: readonly string[]) => {
   return cleared.reduce((total, count) => total + count, 0);
 };
 
-const unheld = async (runs: readonly Sized[], lives: Lives) => {
-  const stems = runs.map(({ dir }) => dirname(dirname(dir)));
-  const live = await lives([...new Set(stems.map(dirname))]).catch(() => undefined);
+const absent = (file: string) =>
+  lstat(file).then(
+    () => false,
+    (error: unknown) => hasErrorCode(error, "ENOENT"),
+  );
 
-  return live ? runs.filter((_, index) => !isLive(live, undefined, `${stems[index]}${SESSION_EXT}`)) : [];
+const unheld = async (runs: readonly Aged[], own: Owner) => {
+  const held = heldOf(own());
+  const files = runs.map(({ dir }) => `${dirname(dirname(dir))}${SESSION_EXT}`);
+  const gone = await pooled(files, absent);
+
+  return runs.filter((_, index) => gone[index] && !isHeld(held, undefined, files[index]));
 };
 
-export const apply = async (plan: Plan, lives: Lives): Promise<Removed> => {
-  const chains = await pooled(plan.chains, (chain) =>
-    removeChain(
-      chain,
-      lives,
-      chain.every(({ foreign }) => foreign),
-    ),
+const unaged = async ({ dir, touched }: Aged) =>
+  measure(dir).then(
+    (measured) => measured.touched === touched,
+    () => false,
   );
-  const runs = await removeRuns(await unheld(plan.orphans.runs, lives));
-  const handoffs = await pooled(plan.orphans.handoffs, removeHandoff);
 
-  await pooled(plan.markers, async (marker) => removeMarker(marker));
+const stillOld = async (orphans: readonly Aged[]) => {
+  const old = await pooled(orphans, unaged);
+
+  return orphans.filter((_, index) => old[index]);
+};
+
+export const apply = async (plan: Plan, own: Owner): Promise<Removed> => {
+  const chains = await pooled(plan.chains, (chain) => removeChain(chain, own));
+  const runs = await removeRuns(await stillOld(await unheld(plan.orphans.runs, own)));
+  const handoffs = await pooled(await stillOld(plan.orphans.handoffs), removeHandoff);
 
   return added([...chains.flat(), runs, ...handoffs]);
 };

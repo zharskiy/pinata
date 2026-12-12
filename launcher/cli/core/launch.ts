@@ -1,6 +1,6 @@
 import { onSignals, settlesWithin, signalExitCode } from "../../../shared/helpers/index.ts";
 import {
-  CHANGELOG_SEEN,
+  copiedFilesOf,
   guestPathOf,
   type SandboxConfig,
   type WriteBackTable,
@@ -31,7 +31,7 @@ import {
   syncVolumeFiles,
 } from "../../provision/index.ts";
 import { type DenialRecord, preambleText } from "../../proxy/index.ts";
-import { launchSettings, noticeSettings } from "../../sandbox-contract/index.ts";
+import { launchSettings, noticeSettings, withReferences } from "../../sandbox-contract/index.ts";
 import { settleAll, stateLayout } from "../../shared/index.ts";
 import {
   confirmBinds,
@@ -234,6 +234,7 @@ interface VolumeSync {
   hostAgentDir: string;
   writeBack: boolean;
   allowlist: WriteBackTable;
+  copied: readonly string[];
   seenChangelog?: string;
   refreshPackages?: boolean;
   othersLive?: () => Promise<boolean>;
@@ -262,6 +263,7 @@ const syncAgentFiles = (input: PreparedInput, containerId: string) =>
     hostAgentDir: input.prepared.host.hostAgentDir,
     writeBack: !input.probe,
     allowlist: input.allowlist,
+    copied: copiedFilesOf(input.context.effective.config.writeBack),
     seenChangelog: seenChangelogOf(input.context, input.prepared.host.pi),
     refreshPackages: true,
     othersLive: input.othersLive,
@@ -330,6 +332,7 @@ const prepareFiles = async (input: PreparedInput) => {
       stateDir: context.stateDir,
       hostAgentDir: host.hostAgentDir,
       hostHome: deps.home,
+      agentFiles: context.effective.config.agentFiles,
       derived: host.derived,
       status: statusInput(context.effective.config),
       guard,
@@ -443,7 +446,10 @@ const setupContainer = (input: PreparedInput, containerId: string) => {
     backend,
     containerId,
     commands: context.effective.config.setup,
-    env: { ...input.forwarded.env, ...launchSettings(launch.launchId) },
+    env: {
+      ...input.forwarded.env,
+      ...withReferences(context.effective.config.env.set, launchSettings(launch.launchId)),
+    },
     workdir: context.workspace.repoRoot,
     stdout: deps.stdout,
     stderr: deps.stderr,
@@ -779,6 +785,7 @@ const sandboxSession = async (
       hostAgentDir: host.hostAgentDir,
       writeBack: !probe,
       allowlist,
+      copied: copiedFilesOf(context.effective.config.writeBack),
       seenChangelog: seenChangelogOf(context, host.pi),
     };
     ended.releasing = probe ? undefined : backend.vm.ensureFileCacheRelease().catch(() => undefined);
@@ -806,7 +813,7 @@ const sandboxSession = async (
         });
       }
 
-      await finishLaunch(deps, context, backend, { launch, sessions, signal: waits });
+      await finishLaunch(deps, context, backend, { launch, signal: waits });
     } finally {
       signals.finish();
     }
@@ -837,10 +844,6 @@ const startPi = (
   check: UpdateCheck,
   failure: string | undefined,
 ) => {
-  const seen =
-    writeBackTableOf(context.effective.config.writeBack)[CHANGELOG_SEEN.file]?.[CHANGELOG_SEEN.key] !==
-    undefined;
-
   writeNotices(
     deps,
     failure === undefined ? sandbox.forwarded.notices : [...sandbox.forwarded.notices, failure],
@@ -850,7 +853,13 @@ const startPi = (
     backend: sandbox.backend,
     containerId: sandbox.containerId,
     piArgs,
-    env: { ...sandbox.forwarded.env, ...noticeSettings(check.notice(seen)) },
+    env: {
+      ...sandbox.forwarded.env,
+      ...withReferences(context.effective.config.env.set, {
+        ...noticeSettings(check.notice(context.effective.config.writeBack.enabled)),
+        ...launchSettings(sandbox.launch.launchId),
+      }),
+    },
     launchId: sandbox.launch.launchId,
     workspace: context.workspace,
     terminal: deps.terminal,
@@ -889,7 +898,9 @@ export const launch = async (args: string[], deps: CliDeps) => {
         [shown].filter((line) => line !== undefined),
       );
 
-      return await runHostPi(deps, context, pi, piArgs, noticeSettings(check.notice(true)));
+      const env = withReferences(context.effective.config.env.set, noticeSettings(check.notice(true)));
+
+      return await runHostPi(deps, context, pi, piArgs, env);
     } finally {
       await endCheck(deps, check, shown);
     }

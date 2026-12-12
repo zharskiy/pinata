@@ -23,6 +23,7 @@ export interface RenderInput {
   stateDir: string;
   hostAgentDir: string;
   hostHome: string;
+  agentFiles: readonly string[];
   derived: DerivedSandboxPi;
   status: SandboxStatusInput;
   guard: HostLinkGuard;
@@ -39,6 +40,7 @@ export interface SyncInput {
   hostAgentDir: string;
   workspaceRoot: string;
   allowlist: WriteBackTable;
+  copied: readonly string[];
   hostHome?: string;
   seenChangelog?: string;
   refreshPackages?: boolean;

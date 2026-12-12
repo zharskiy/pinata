@@ -24,11 +24,11 @@ const installed = async (global: boolean, hostPi?: false) => {
 
   await writeFile(stateLayout(pinata.harness.stateDir).salt, "salt");
 
-  return { ...pinata, zshrc };
+  return { ...pinata, zshrc, own };
 };
 
 describe("pinata uninstall", () => {
-  it.each([false, true])("removes every part (global: %s)", async (global) => {
+  it.each([false, true])("removes every part and leaves pi's packages (global: %s)", async (global) => {
     const pinata = await installed(global);
 
     expect(await pinata.run("uninstall")).toBe(0);
@@ -37,7 +37,8 @@ describe("pinata uninstall", () => {
       pinata.harness.calls.filter((call) => call.file === "colima").map((call) => call.options.env),
     ).toEqual([{ COLIMA_HOME: join(pinata.home, ".colima") }]);
     expect(await exists(pinata.shim)).toBe(false);
-    expect(await pinata.packages()).toEqual(["npm:other"]);
+    expect(await pinata.packages()).toEqual([pinata.own, "npm:other"]);
+    expect(pinata.harness.calls.filter((call) => call.file.endsWith("/bin/pi"))).toEqual([]);
     expect(await exists(pinata.harness.stateDir)).toBe(false);
     expect(pinata.lines().at(-1) === "npm uninstall -g @zharskiy/pinata").toBe(global);
   });
@@ -107,7 +108,6 @@ describe("pinata uninstall", () => {
       [
         "ok Removed the sandbox VM and its data",
         "ok Removed pinata's pi command (~/.local/bin/pi)",
-        "ok Removed pinata's extensions from pi",
         "ok Removed pinata's block from ~/.zshrc",
         "ok Removed pinata's state",
         "",
@@ -121,7 +121,7 @@ describe("pinata uninstall", () => {
     expect(pinata.harness.stderr()).toBe("");
   });
 
-  it("finishes without a host pi and leaves pinata's extensions listed in pi's settings", async () => {
+  it("finishes the same way without a host pi", async () => {
     const pinata = await installed(false, false);
 
     expect(await pinata.run("uninstall")).toBe(0);
@@ -129,7 +129,6 @@ describe("pinata uninstall", () => {
       [
         "ok Removed the sandbox VM and its data",
         "ok Removed pinata's pi command (~/.local/bin/pi)",
-        "! pi is not installed, so pinata's extensions stay listed in pi's settings (~/.pi/agent/settings.json)",
         "ok Removed pinata's block from ~/.zshrc",
         "ok Removed pinata's state",
         "",

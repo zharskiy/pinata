@@ -1,14 +1,21 @@
 import { lstat, mkdir, readFile, realpath, rm, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { launcherVersion, testedPiVersion } from "../../cli/core/versions.ts";
+import { launcherVersion } from "../../cli/core/versions.ts";
 import { run } from "../../cli/index.ts";
 import { LABELS, type RelayRequest } from "../../engine/index.ts";
 import type { DenialRecord } from "../../proxy/index.ts";
 import { repoHash, sha256Hex, stateLayout, writeRepoRecord } from "../../shared/index.ts";
 import { expectNoLeak } from "../support/expect-no-leak.ts";
 import { exists, tempDir, writeExecutable, writeText } from "../support/temp-dir.ts";
-import { createFakeBackend, createHarness, fakeHarness, isPiSession, renderDirOf } from "./harness.ts";
+import {
+  createFakeBackend,
+  createHarness,
+  fakeHarness,
+  HOST_PI_VERSION,
+  isPiSession,
+  renderDirOf,
+} from "./harness.ts";
 
 const REAL_KEY = "real-secret-value-1234567890";
 
@@ -482,9 +489,30 @@ describe("the update check at launch", () => {
     expect(noticeOf(fake)).toBe("");
     expect(harness.calls.find((call) => call.interactive)?.options.env).toEqual({
       PINATA_SESSION_NOTICE: "",
-      PI_UPDATE_NOTICE_JSON: "",
     });
     expect(await exists(pidFile)).toBe(false);
+  });
+
+  it("copies a referenced variable into the env.set name wherever it is set, on the host too", async () => {
+    const references = { NOTICE: "$PINATA_SESSION_NOTICE", LAUNCH: "$PINATA_LAUNCH_ID" };
+    const { fake, harness } = await checkLaunch({
+      tty: false,
+      touch: true,
+      config: { env: { set: references } },
+    });
+
+    expect(await run([], harness.deps)).toBe(0);
+    expect(await run(["--no-sandbox"], harness.deps)).toBe(0);
+
+    const piEnv = fake.execs.find((exec) => isPiSession(exec.spec))?.spec.env ?? {};
+
+    expect([piEnv.NOTICE, piEnv.LAUNCH]).toEqual([piEnv.PINATA_SESSION_NOTICE, piEnv.PINATA_LAUNCH_ID]);
+    expect(piEnv.LAUNCH).toMatch(/^[0-9a-f]{16}$/);
+    expect(fake.created[0]?.spec?.env).toHaveProperty("PINATA", "1");
+    expect(fake.created[0]?.spec?.env).not.toHaveProperty("NOTICE");
+    expect(fake.created[0]?.spec?.env).not.toHaveProperty("LAUNCH");
+    expect(harness.calls.find((call) => call.interactive)?.options.env).toMatchObject({ NOTICE: "" });
+    expect(harness.calls.find((call) => call.interactive)?.options.env).not.toHaveProperty("LAUNCH");
   });
 
   it("prints a refusal before pi starts", async () => {
@@ -533,7 +561,7 @@ describe("the update check at launch", () => {
     expect(running.harness.stderr()).not.toContain("update.check failed");
   });
 
-  it("drops the changelog of the last result when the seen id cannot be written back", async () => {
+  it("drops the changelog of the last result when write-back is off, since its seen mark cannot come back", async () => {
     const result = { status: "available", changelog: { id: "1", markdown: "m" } };
     const kept = await checkLaunch();
     const dropped = await checkLaunch({ config: { writeBack: { enabled: false } } });
@@ -542,7 +570,7 @@ describe("the update check at launch", () => {
       [kept, dropped].map(async ({ harness }) =>
         harness.writeJson(stateLayout(harness.stateDir).update, {
           pinata: await launcherVersion(),
-          pi: await testedPiVersion(),
+          pi: HOST_PI_VERSION,
           result,
         }),
       ),

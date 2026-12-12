@@ -55,6 +55,7 @@ export {
   nonProxyHosts,
   PI_SESSION_DIR_VARIABLE,
   PROXY_VARIABLES,
+  referenceProblem,
 } from "./pi-env.ts";
 export {
   isPlaceholder,
@@ -73,7 +74,14 @@ export {
   repoRecordOf,
   writeRepoRecord,
 } from "./repo-state.ts";
-export { hasUrlUserinfo, isAuthLikeHeader, isSecretName, isSecretShapedValue } from "./secret-name.ts";
+export {
+  hasUrlUserinfo,
+  isAuthLikeHeader,
+  isSecretDirName,
+  isSecretFileName,
+  isSecretName,
+  isSecretShapedValue,
+} from "./secret-name.ts";
 export { settleAll } from "./settle.ts";
 export {
   ensureSalt,

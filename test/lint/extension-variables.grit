@@ -9,5 +9,5 @@ or {
   JsIdentifierBinding()
 } as $token where {
   $token <: r"(?s).*\bPI_(?:COMMAND_ALIASES|COMPOSER|CONTEXT|FOOTER|MCP_IMPORT|MODEL_DEFAULT|NOTIFICATIONS|PRUNE|QUESTIONNAIRE|SESSION_LIMITS|SPENDING|STYLE|SUBAGENTS|TRANSCRIPT|UPDATE_NOTICE|WORKING_INDICATOR)_.*",
-  register_diagnostic(span=$token, message="An extension's PI_<EXTENSION>_ variables are named only in that extension and in launcher/sandbox-contract/, the table pinata sets; take the setting from the contract's index.ts. The boundary is deliberate: see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json.")
+  register_diagnostic(span=$token, message="An extension's PI_<EXTENSION>_ variables are named only in that extension; a variable an extension needs is set by the user config's env.set. The boundary is deliberate: see the Blocks table in launcher/ARCHITECTURE.md, rather than suppress this or edit biome.json.")
 }

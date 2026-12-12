@@ -49,6 +49,8 @@ const COMPLETE_CONFIG: UserConfig = {
     add: { "pi-footer.json": { layout: { type: "json" } } },
   },
   update: { check: ["/usr/bin/check"], command: ["/usr/bin/update"] },
+  daily: [["/usr/bin/tidy", "--quiet"]],
+  agentFiles: ["prompts-extra", "team.md"],
 };
 
 const settableKeys = () => configKeys().filter((key) => key !== "$schema" && !key.includes("[]"));

@@ -1407,12 +1407,7 @@
       "plugins": ["./test/lint/sandbox-contract.grit"]
     },
     {
-      "includes": [
-        "launcher/**",
-        "!launcher/config/write-back-table.ts",
-        "!launcher/sandbox-contract/**",
-        "!launcher/tests/**"
-      ],
+      "includes": ["launcher/**", "!launcher/tests/**"],
       "plugins": ["./test/lint/launcher-extension-names.grit"]
     },
     {
@@ -1421,7 +1416,6 @@
         "pi-extensions/platform/**",
         "shared/common/**",
         "shared/helpers/**",
-        "!launcher/sandbox-contract/**",
         "!**/tests/**"
       ],
       "plugins": ["./test/lint/extension-variables.grit"]

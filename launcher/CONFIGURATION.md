@@ -61,9 +61,11 @@ There are no profiles and no per-project config, so:
 | `vm.cpus`, `vm.memoryGiB`, `vm.diskGiB` | the VM's size at creation | the size of the VM all containers share |
 | `writeBack.enabled` | `true` | copy listed settings changed inside back to your Mac |
 | `writeBack.exclude`, `writeBack.add` | none | change that list |
+| `agentFiles` | `[]` | more entries of pi's agent folder copied in read-only |
 | `terminal.clipboard` | `true` | bridge copy, pasted image paths and Ctrl+V images |
 | `update.check` | none | host program that reports available updates |
 | `update.command` | none | host program `pinata update` runs instead of npm |
+| `daily` | none | host commands run once a day |
 
 ## Network access
 
@@ -93,7 +95,7 @@ An MCP server on your Mac's `localhost`, such as an IDE's, is out of reach unles
 { "egress": { "hostMcp": ["jetbrains"] } }
 ```
 
-The server's url in `~/.pi/agent/mcp.json` must be plain `http` on loopback. Inside it reads `http://jetbrains.mcp.pinata.internal/<same path>`, and only that path is forwarded, without credential headers. A server disabled in `mcp.json` gets no route. Pi drops a stream that sends nothing for 5 minutes and opens it again; pi's `httpIdleTimeoutMs` setting lifts that. This lets the sandbox act on your Mac through that server; read [THREAT-MODEL.md](THREAT-MODEL.md) first.
+The server's url in `~/.pi/agent/mcp.json` must be plain `http` on loopback. Inside it reads `http://jetbrains.mcp.pinata.internal/<same path>`, and only that path is forwarded, without credential headers. A disabled server gets no route. Pi drops a stream that sends nothing for 5 minutes and opens it again; pi's `httpIdleTimeoutMs` setting lifts that. This lets the sandbox act on your Mac through that server; read [THREAT-MODEL.md](THREAT-MODEL.md) first.
 
 ### Grants
 
@@ -206,19 +208,23 @@ Raise `pids` for builds with many workers or JVM threads. Raise `shmMiB` for bro
 
 ### File cache
 
-The VM holds an open file on your Mac per file it cached, so a very large build can exhaust the Mac's limit. A small service in the VM drops that cache when the count nears a limit each launch computes from your Mac's limits; it goes away with the VM, and `pinata doctor` says whether it runs. Nothing turns it off.
+The VM holds an open file on your Mac per file it cached, so a very large build can exhaust the Mac's limit. A service in the VM drops that cache when the count nears a limit computed from your Mac's limits; it goes away with the VM, and `pinata doctor` says whether it runs. Nothing turns it off.
 
-Pinata never raises `kern.maxfiles` or `kern.maxfilesperproc`; macOS frees the VM's files only near `kern.maxfilesperproc`, so raising it only delays a harder failure.
+Pinata never raises `kern.maxfiles` or `kern.maxfilesperproc`: macOS frees the VM's files only near the latter, so raising it only delays a harder failure.
 
 ## Settings written back
 
-Listed settings pi changes inside are copied to your Mac when pi exits; your Mac wins a conflict. The built-in list holds the model, thinking level, theme and display preferences of `settings.json`, the settings of the subagents, style, notifications and session-limits extensions, `days` of `pi-prune.json` and `changelogSeen` of `pi-update-notice.json`.
+Listed settings pi changes inside are copied to your Mac when pi exits; your Mac wins a conflict. The built-in list holds the model, thinking level, theme and display preferences of `settings.json`. Each `pi-<name>.json` in `add` is copied whole into the sandbox at every launch, even with no keys or write-back off. [The kit's fragment](../examples/company/config.fragment.json) configures pinata's extensions.
 
 ```json
 { "writeBack": { "exclude": { "settings.json": ["theme"] }, "add": { "settings.json": { "editorPaddingX": { "type": "integer", "min": 0, "max": 8 } } } } }
 ```
 
-`exclude` stops built-in keys and `add` names keys with the check their value must pass (see the schema). An added `pi-<name>.json` is copied whole into the sandbox, so never add one that holds secrets. No config can add credentials, commands, paths or package keys, since your Mac would run or trust them; the agent can set an added key to anything its check allows, so give it the narrowest check.
+`exclude` stops built-in keys and `add` names keys with the check their value must pass. Never add a file that holds secrets. No config can add credentials, commands, paths or package keys, since your Mac would run or trust them; the agent can set an added key to anything its check allows, so give it the narrowest check.
+
+## Agent files
+
+`agentFiles` names entries of pi's agent folder copied in read-only at each launch like its prompts, skills, themes and extensions, minus secret-looking names. A secret-looking name, credential files, `sessions`, `bin` and pinata's folder are refused; settings files go in `writeBack.add`.
 
 ## Workspace root
 
@@ -226,7 +232,7 @@ Listed settings pi changes inside are copied to your Mac when pi exits; your Mac
 { "workspaceRoot": "~/work" }
 ```
 
-Required; `pinata init` sets it. Pi starts only inside it and refuses a repository whose git dir lies outside. The sandbox sees the whole root read-write, so keep only your own projects there. The VM shares the root, pi's session folder, a read-only pinata folder and bind sources, never your whole home, so the root may not be your home, hold it, or be a system or credential folder.
+Required; `pinata init` sets it. Pi starts only inside it and refuses a repository whose git dir lies outside. The sandbox sees the whole root read-write, so keep only your own projects there. The VM shares the root, never your whole home, so the root may not be your home, hold it, or be a system or credential folder.
 
 ## Variables passed into the sandbox
 
@@ -241,6 +247,8 @@ Inside, `PINATA=1` marks the sandbox, `PINATA_STATUS` names a JSON file of what 
 ```
 
 Values are taken as written and win over `env.allow`. The agent sees every value, so secrets belong in [credentials](#credentials).
+
+A whole value `$PINATA`, `$PINATA_LAUNCH_ID` or `$PINATA_SESSION_NOTICE` copies that variable wherever pinata sets it, the notice also for `pi --no-sandbox`; any other `$PINATA…` is refused.
 
 ## Git settings
 
@@ -285,7 +293,7 @@ Empty values, `true`, `false`, `yes`, `no`, `on`, `off` and numbers stay. Nothin
 
 ### MCP sign-in
 
-MCP servers sign in on your Mac: a launch runs `pi mcp login <name>` when a token is missing, and the proxy opens a browser sign-in when one expires. Ctrl-C at the sign-in's paste prompt skips the sign-in and the launch goes on without that server's token; a skipped or failed sign-in is not tried again at launch for 24 h. A server only in a project's `.pi/mcp.json` gets no token; add it with `pi mcp add`.
+MCP servers sign in on your Mac: a launch runs `pi mcp login <name>` when a token is missing, and the proxy opens a browser sign-in when one expires. Ctrl-C at the paste prompt skips it and the launch goes on without that token; a skipped or failed sign-in is not retried at launch for 24 h. A server only in a project's `.pi/mcp.json` gets no token; add it with `pi mcp add`.
 
 ## Corporate proxy and TLS inspection
 
@@ -299,7 +307,7 @@ The proxy forwards through `HTTPS_PROXY` and `NO_PROXY` of the shell that runs `
 { "tls": { "extraCa": [{ "sha256": "3F:A1:...:9C" }, { "file": "~/corp-ca.pem" }] } }
 ```
 
-`sha256` names a CA in the macOS System or login keychain and is the same on every Mac; elsewhere use `file`, a PEM. The proxy, image builds, the container, every JDK in the image and the VM's engine trust them. A CA is public, so trusting it leaks nothing. A self-signed v1 root without the CA flag is accepted, and a CA you remove stays trusted in containers of the old image until the rebuild ([THREAT-MODEL.md](THREAT-MODEL.md)).
+`sha256` names a CA in the macOS System or login keychain and is the same on every Mac; elsewhere use `file`, a PEM. The proxy, image builds, the container, every JDK in the image and the VM's engine trust them. A self-signed v1 root without the CA flag is accepted, and a CA you remove stays trusted in containers of the old image until the rebuild ([THREAT-MODEL.md](THREAT-MODEL.md)).
 
 Behind Zscaler or another inspecting proxy:
 
@@ -309,7 +317,7 @@ Behind Zscaler or another inspecting proxy:
 
 ## Databases and other services
 
-There is no container engine inside, so `docker compose` and Testcontainers do not work. Use [`services`](#services), or install the server with `image.packages` and run it inside with its output redirected.
+No container engine runs inside, so `docker compose` and Testcontainers fail. Use [`services`](#services), or install the server with `image.packages` and run it inside with its output redirected.
 
 ## Update
 
@@ -319,9 +327,21 @@ There is no container engine inside, so `docker compose` and Testcontainers do n
 { "status": "required", "message": "Run `pinata update`.", "changelog": { "id": "2026-11-20", "title": "Acme Changelog", "markdown": "- pinata 1.2.1" } }
 ```
 
-`status` is `current`, `available` or `required`. The [update-notice](../pi-extensions/extensions/update-notice/README.md) extension shows the answer, the changelog once per `id`. The check also runs on `pi --no-sandbox`, and one that has not answered when pi starts falls back to the last saved answer for the same pinata and pi versions. With `update.check` set, pi in the sandbox hides its own changelog block after a pi update; host pi still shows it once.
+`status` is `current`, `available` or `required`. Pinata hands it over in `PINATA_SESSION_NOTICE`; [update-notice](../pi-extensions/extensions/update-notice/README.md) shows it once `env.set` maps it, the changelog once per `id`. In the sandbox the changelog needs write-back on, and shows every launch unless `add` lists its seen key.
+
+The check also runs on `pi --no-sandbox`; one not answered when pi starts falls back to the last answer for the same pinata and pi versions. With `update.check` set, pi in the sandbox hides its own changelog block after a pi update; host pi still shows it once.
 
 `update.command` replaces `pinata update` and runs `pinata install` itself, which imports no MCP servers because pinata sets `PINATA_NO_MCP_IMPORT=1` for it. Give both programs an absolute path outside every folder a sandbox can write, so no sandbox can change them.
+
+## Daily commands
+
+```json
+{ "daily": [["$PINATA_PI", "--no-session", "-p", "/prune sweep"]] }
+```
+
+Run on your Mac once a day, started by the first launch, `pinata stop` or session end once the daily sweep is due and the engine is up. They run in order in the background, without a shell, from your home folder, with your shell's environment plus `PINATA_VERSION` and `PI_CODING_AGENT_DIR`. A first item `$PINATA_PI` runs pinata's host pi, not the sandboxing `pi` on your `PATH`; without one the command is skipped.
+
+One running over 5 minutes is killed; a failure does not stop the next. Up to 1 MiB of output a day goes to `daily/daily.log` in the state folder, and the next launch shows each failure once. Pinata skips, with a warning, a command with an absolute item in a folder a sandbox can write.
 
 ## Sharing one config across a team
 

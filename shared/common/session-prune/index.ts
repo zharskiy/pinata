@@ -1,5 +1,4 @@
-export { clearLaunchMarkers, type Side } from "./folder-markers.ts";
-export { claimMarkers, readLive, releaseMarkers } from "./live-markers.ts";
+export type { Own } from "./own-session.ts";
 export {
   fallbackStemsRoot,
   handoffRoot,
@@ -16,9 +15,8 @@ export {
   DEFAULT_DAYS,
   INTERVALS,
   NAMESPACE,
-  readDays,
   SETTINGS_FILE,
-  validDays,
+  sweptDays,
 } from "./settings.ts";
 export { itemsOf, type Plan, type Removed, totals } from "./sweep-plan.ts";
 export type { Sources } from "./sweep-scan.ts";

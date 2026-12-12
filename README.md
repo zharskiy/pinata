@@ -45,7 +45,7 @@ pi install ./pinata                                # from a local checkout; add 
 pi -e ./pinata/pi-extensions/extensions/<name>/index.ts          # one extension for a single run, from a checkout; git pull, then /reload in pi
 ```
 
-To run pi in the sandbox with them, install with `pinata` instead ([Sandbox](#sandbox)), and update with `pinata update`, which keeps pinata and the extensions on one version.
+To run pi in the sandbox with them, install `pinata` too ([Sandbox](#sandbox)); it runs whatever pi and packages your Mac has.
 
 The package installs two skills, `pinata-self-description` and `pinata-code-style` (the code style the [subagents](pi-extensions/extensions/subagents/README.md) implementer writes by, which pi lists for the main session too), and these extensions:
 
@@ -62,7 +62,7 @@ The package installs two skills, `pinata-self-description` and `pinata-code-styl
 - **[spending](pi-extensions/extensions/spending/README.md)**: the session's total spend in the footer, subagents at every depth included.
 - **[context](pi-extensions/extensions/context/README.md)**: `/context` shows what fills the context window, per category, with cache hit rates.
 - **[notifications](pi-extensions/extensions/notifications/README.md)**: one terminal notification when pi waits for your input or a dialog waits unanswered.
-- **[prune](pi-extensions/extensions/prune/README.md)**: removes sessions, agent runs and handoff folders untouched for 180 days (`days`), keeping every session whose chain (sessions linked by parent, either way) holds an open or recent one; `/prune` shows what each interval would remove and asks before it removes, or sets the automatic interval.
+- **[prune](pi-extensions/extensions/prune/README.md)**: removes sessions, agent runs and handoff folders untouched for 180 days (`days`), keeping every session whose chain (sessions linked by parent, either way) holds a recent one; `/prune` shows what each interval would remove and asks before it removes, or sets the automatic interval.
 - **[model-default](pi-extensions/extensions/model-default/README.md)**: the model and thinking level you last picked (Enter in the selector, `/model <name>`, cycling, Shift+Tab) become pi's saved defaults, as Ctrl+S does, and a model switch keeps your thinking level.
 - **[update-notice](pi-extensions/extensions/update-notice/README.md)**: under pinata, the company update check's "Update Available" or "Update Required" block and its team changelog, shown once per entry, at session start.
 
@@ -104,10 +104,13 @@ The container holds placeholders instead of credentials, and its only network ex
 
 ```bash
 npm install -g --legacy-peer-deps @zharskiy/pinata@<version>   # macOS with pi, Homebrew and Node 22.19 or newer
+pi install npm:@zharskiy/pinata@<version>                      # the extensions, if you want them in the sandbox too
 pinata install
 ```
 
-Pinata never installs, updates or removes pi itself. Install, update, uninstall and everyday use: the [pinata README](launcher/README.md). Settings: its [configuration reference](launcher/CONFIGURATION.md). What it guarantees: its [threat model](launcher/THREAT-MODEL.md).
+Pinata knows nothing of these extensions: without the [company kit](examples/company/README.md), merge `env`, `agentFiles`, `daily` and `writeBack` of its [config.fragment.json](examples/company/config.fragment.json) into `~/.pi/agent/pinata/config.json`, or their settings, agents and sandbox rules stay on your Mac and no daily prune runs there.
+
+Pinata never installs, updates or removes pi or its packages itself. Install, update, uninstall and everyday use: the [pinata README](launcher/README.md). Settings: its [configuration reference](launcher/CONFIGURATION.md). What it guarantees: its [threat model](launcher/THREAT-MODEL.md).
 
 Updating from pinata 1.6.0: follow [MIGRATION.md](MIGRATION.md) by hand.
 

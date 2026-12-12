@@ -19,7 +19,6 @@ import { type CliDeps, hostAgentDirOf } from "../core/deps.ts";
 import { providerHostsOf } from "../core/derive.ts";
 import { missingPi, resolveJobPi } from "../core/host-pi.ts";
 import { hostSessionsOf } from "../core/host-sessions.ts";
-import { isOlderVersion, testedPiVersion } from "../core/versions.ts";
 import { isCurrentShim, piLauncherOf, shimPath } from "../pinata/shim.ts";
 import {
   type CheckId,
@@ -50,15 +49,6 @@ const checkHostPi = async (deps: CliDeps, job: HostPi | undefined) => {
     const missing = missingPi(deps);
 
     return failed(missing.message, { reasons: [NOT_USED_PIS], hint: missing.hint });
-  }
-
-  const tested = await testedPiVersion();
-
-  if (isOlderVersion(job.version, tested)) {
-    return warned(
-      `pi ${job.version} (${job.location}) is older than ${tested}, the pi this pinata version is tested with`,
-      { hint: "run pi update" },
-    );
   }
 
   return passed(`${job.version} at ${job.location}; the sandbox runs the same version`);

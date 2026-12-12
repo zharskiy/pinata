@@ -4,7 +4,7 @@ import { parseJsonOrUndefined } from "../../helpers/index.ts";
 import { pathKey } from "./path-key.ts";
 import { fallbackStemsRoot, RUN_MANIFEST, runRules, runsDir, sessionStem } from "./paths.ts";
 import { pooled } from "./pool.ts";
-import { measure, type Sized, subdirsIn, unlinked } from "./real-dirs.ts";
+import { type Aged, measure, type Sized, subdirsIn, unlinked } from "./real-dirs.ts";
 
 export type Run = Sized & { id: string; touched: number; keep: boolean; links: string[] };
 
@@ -12,7 +12,12 @@ export const SESSION_EXT = ".jsonl";
 
 type Stem = { dir: string; listed: boolean };
 
-type Found = { files: readonly string[]; stems: readonly Stem[]; live: Set<string>; kept: Set<string> };
+type Found = {
+  files: readonly string[];
+  stems: readonly Stem[];
+  held: ReadonlySet<string>;
+  kept: Set<string>;
+};
 
 const unreadable = (dir: string): Run => ({
   id: basename(dir),
@@ -67,7 +72,7 @@ export const scanRuns = async (agentDir: string, found: Found) => {
     (dir) => !found.kept.has(basename(dir)),
   );
   const orphans = found.stems.filter(
-    ({ dir, listed }) => !listed && !found.live.has(pathKey(`${dir}${SESSION_EXT}`)),
+    ({ dir, listed }) => !listed && !found.held.has(pathKey(`${dir}${SESSION_EXT}`)),
   );
   const runs = await readRuns(reading.map(sessionStem));
   const fallbackRuns = await readRuns(fallbacks);
@@ -79,12 +84,12 @@ export const scanRuns = async (agentDir: string, found: Found) => {
   };
 };
 
-export const staleRuns = (found: readonly Run[], cutoff: number): Sized[] => {
+export const staleRuns = (found: readonly Run[], cutoff: number): Aged[] => {
   const runs = new Map(found.map((run) => [run.id, run]));
 
   return Array.from(runs.values())
     .filter((run) => expired(runs, run, cutoff))
-    .map(({ dir, bytes }) => ({ dir, bytes }));
+    .map(({ dir, bytes, touched }) => ({ dir, bytes, touched }));
 };
 
 const ignore = () => undefined;

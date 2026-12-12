@@ -1,7 +1,6 @@
 import { mkdirSync, readdirSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { MARKERS_DIR, type Side } from "../../folder-markers.ts";
-import { readLive } from "../../live-markers.ts";
+import type { Own } from "../../own-session.ts";
 import { fallbackStemsRoot, RUN_MANIFEST, runsDir } from "../../paths.ts";
 import { sweep } from "../../prune.ts";
 import { apply } from "../../sweep-apply.ts";
@@ -54,12 +53,9 @@ export const runFiles = (dir: string, id: string, touched: number, manifest: Man
 type Options = {
   days?: number;
   now?: number;
-  isAlive?: (pid: number) => boolean;
-  current?: { id?: string; file?: string; parentSession?: string } | null;
-  held?: string[];
-  side?: Side;
+  current?: Partial<Own>;
+  own?: () => Own;
   sessionDir?: string;
-  forced?: boolean;
 };
 
 export const fabricate = () => {
@@ -126,34 +122,14 @@ export const fabricate = () => {
     return dir;
   };
 
-  const marker = (sessionId: string, pid: number, data: Record<string, unknown> = {}) => {
-    const file = join(agentDir, "pi-prune", "live", `${sessionId}.${pid}.json`);
-
-    mkdirSync(join(file, ".."), { recursive: true });
-    writeFileSync(file, JSON.stringify({ id: sessionId, pid, file: null, parentSession: null, ...data }));
-
-    return file;
-  };
-
-  const folderMarker = (kind: "host" | "sandbox", name: string, dir = slugDir) => {
-    const file = join(dir, MARKERS_DIR, kind, name);
-
-    mkdirSync(join(file, ".."), { recursive: true });
-    writeFileSync(file, "");
-
-    return file;
-  };
-
   const input = (options: Options = {}) => {
-    const session = options.current === null ? undefined : { agentDir, id: "current-id", ...options.current };
-    const held = { session, folders: options.held ?? [] };
-    const liveness = { isAlive: options.isAlive ?? (() => false), side: options.side ?? {} };
+    const own = { id: "current-id", ...options.current };
 
     return {
       agentDir,
       sessionDir: options.sessionDir,
       handoffRoot,
-      live: (folders: readonly string[]) => readLive(agentDir, held, folders, liveness),
+      own: options.own ?? (() => own),
       days: options.days ?? 60,
       now: options.now ?? NOW,
     };
@@ -184,10 +160,10 @@ export const fabricate = () => {
   const planned = async (options: Options = {}) => {
     const sources = input(options);
 
-    return plan(await scanned(options), cutoffAt(sources.now, sources.days), options.forced);
+    return plan(await scanned(options), cutoffAt(sources.now, sources.days));
   };
 
-  const applied = (result: Plan, options: Options = {}) => apply(result, input(options).live);
+  const applied = (result: Plan, options: Options = {}) => apply(result, input(options).own);
 
   const prune = async (options: Options = {}) => applied(await planned(options), options);
 
@@ -211,8 +187,6 @@ export const fabricate = () => {
     fallbackRun,
     handoff,
     empty,
-    marker,
-    folderMarker,
     input,
     aborted,
     scanned,
