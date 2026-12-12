@@ -67,4 +67,18 @@ describe("main session prompt replacement", () => {
     expect(replaced.cwd).toBe(original.cwd);
     expect(replaced.other).toBe("<other>\nOther extension.\n</other>");
   });
+
+  it("keeps pi's model section", async () => {
+    const buildSystemPromptSections = await loadPiSections();
+    const model = { id: "model-a", name: "Model A", provider: "acme" };
+    const options = optionsWith({ model });
+    const original = buildSystemPromptSections(optionsWith({ model }));
+
+    replaceMainPrompt(options, "# Main session");
+
+    const replaced = buildSystemPromptSections(options);
+
+    expect(original.model).toBeDefined();
+    expect(replaced.model).toBe(original.model);
+  });
 });
