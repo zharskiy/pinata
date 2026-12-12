@@ -15,10 +15,8 @@ export {
   DEFAULT_DAYS,
   INTERVALS,
   NAMESPACE,
-  readDays,
   SETTINGS_FILE,
   sweptDays,
-  validDays,
 } from "./settings.ts";
 export { itemsOf, type Plan, type Removed, totals } from "./sweep-plan.ts";
 export type { Sources } from "./sweep-scan.ts";

@@ -251,7 +251,7 @@ describe("session rules", () => {
     const forged = layout.session("victim", OLD);
     const handoff = layout.handoff("victim", RECENT);
 
-    expect(await layout.prune({ current: null })).toMatchObject({ sessions: 1, handoffs: 0 });
+    expect(await layout.prune()).toMatchObject({ sessions: 1, handoffs: 0 });
     expect([elsewhere, forged, handoff].map(existsSync)).toEqual([true, false, true]);
   });
 
@@ -570,10 +570,10 @@ describe("apply chains", () => {
   it.each([
     [
       "a member was touched after the plan",
-      (files: string[]): (() => Own | undefined) => {
+      (files: string[]): (() => Own) => {
         touch(files[2] ?? "", RECENT);
 
-        return () => undefined;
+        return () => ({ id: "other" });
       },
     ],
     [

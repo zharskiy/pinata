@@ -53,8 +53,8 @@ export const runFiles = (dir: string, id: string, touched: number, manifest: Man
 type Options = {
   days?: number;
   now?: number;
-  current?: Own | null;
-  own?: () => Own | undefined;
+  current?: Partial<Own>;
+  own?: () => Own;
   sessionDir?: string;
 };
 
@@ -123,7 +123,7 @@ export const fabricate = () => {
   };
 
   const input = (options: Options = {}) => {
-    const own = options.current === null ? undefined : { id: "current-id", ...options.current };
+    const own = { id: "current-id", ...options.current };
 
     return {
       agentDir,

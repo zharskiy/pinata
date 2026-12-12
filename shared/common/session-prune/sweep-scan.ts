@@ -32,7 +32,7 @@ export type Sources = {
   agentDir: string;
   sessionDir?: string;
   handoffRoot: string;
-  own: () => Own | undefined;
+  own: () => Own;
 };
 
 type Session = { file: string; mtime: number; bytes: number; header?: SessionHeader };

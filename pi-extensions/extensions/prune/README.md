@@ -43,7 +43,7 @@ pi -e ./pinata/pi-extensions/extensions/prune/index.ts   # this extension alone,
 
 ## Settings
 
-`~/.pi/agent/pi-prune.json`, read only from your user file so a file committed to a repository cannot remove your sessions. A project `.pi/pi-prune.json` is a settings error, which turns the sweep at start off until you delete it; `Prune now` works either way. `/prune` → `Auto-prune` writes this file for you; in the sandbox pinata copies the choice back to the host, but only the listed intervals and `Off`.
+`~/.pi/agent/pi-prune.json`, read only from your user file so a file committed to a repository cannot remove your sessions. A project `.pi/pi-prune.json` is a settings error, which turns the sweep at start off until you delete it; `Prune now` works either way. `/prune` → `Auto-prune` writes this file for you; in the sandbox the choice reaches the host only when your pinata config writes `pi-prune.json` back (the company kit's does), and then only the listed intervals and `Off`.
 
 | Key | Default | Meaning |
 |---|---|---|

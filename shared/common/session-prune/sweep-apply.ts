@@ -38,7 +38,7 @@ const changed = async ({ file, mtime }: Candidate) => {
   return stat !== undefined && stat.mtimeMs !== mtime;
 };
 
-type Owner = () => Own | undefined;
+type Owner = () => Own;
 
 const untouched = async (chain: readonly Candidate[], own: Owner) => {
   const held = heldOf(own());

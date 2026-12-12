@@ -49,4 +49,4 @@ How the code keeps that rule:
 
 - `session-header.ts` restates pi's session header rule without pi: the first line of the file, within a byte limit, parsed as JSON, is a header when it is an object with `type` `"session"` and a string `id`. A change in pi's header format must be mirrored here.
 - Node has no removal relative to an open folder, so a level swapped for a link between `removeRun`'s check and `rm` is still followed; it is never above the run.
-- `paths.ts` owns the agent-run layout and manifest shape, which subagents builds its runs from. It copies the handoff layout of `pi-extensions/platform/shared`, since `common/` may not import it; `pi-extensions/test/session-prune.test.ts` pins that copy and ties `readDays` to the extension's settings loader.
+- `paths.ts` owns the agent-run layout and manifest shape, which subagents builds its runs from. It copies the handoff layout of `pi-extensions/platform/shared`, since `common/` may not import it; `pi-extensions/test/session-prune.test.ts` pins that copy.

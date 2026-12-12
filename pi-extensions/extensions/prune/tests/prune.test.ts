@@ -228,6 +228,7 @@ describe("prune sweep on session start", () => {
     await eventually(() => expect(existsSync(inRoot)).toBe(false));
 
     expect(existsSync(outside)).toBe(true);
+    expect(readdirSync(custom).sort()).toEqual(["current.jsonl", "outside.jsonl"]);
   });
 });
 
@@ -246,23 +247,6 @@ describe("prune of the session folder pi is told to use", () => {
     await eventually(() => expect([outside, old].map(existsSync)).toEqual([false, false]));
 
     expect(readdirSync(custom)).toEqual(["current.jsonl"]);
-  });
-
-  it("on the host, sweeps with a session outside the sessions root and leaves its folder alone", async () => {
-    const layout = fabricate();
-    const old = layout.session("old", OLD);
-    const custom = join(layout.root, "notes");
-    const file = layout.sessionIn(custom, "current", RECENT);
-    const other = layout.sessionIn(custom, "other", OLD);
-
-    layout.host.info = { ...layout.host.info, file };
-
-    boot(layout);
-
-    await eventually(() => expect(existsSync(old)).toBe(false));
-
-    expect(readdirSync(custom).sort()).toEqual(["current.jsonl", "other.jsonl"]);
-    expect(existsSync(other)).toBe(true);
   });
 });
 
