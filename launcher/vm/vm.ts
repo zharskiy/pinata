@@ -27,7 +27,7 @@ import {
   uncoveredPaths,
 } from "./shares.ts";
 import { coldStartSize, completeSize, shrinkNotice, statusSize } from "./size.ts";
-import { ENGINE_PROFILE } from "./tool.ts";
+import { ENGINE_PROFILE, VM_TOOL_CLIENT } from "./tool.ts";
 import type {
   Vm,
   VmApplied,
@@ -160,7 +160,7 @@ export const createVm = (options: ColimaVmOptions): Vm => {
     if (result.code !== 0) {
       throw new LauncherError(
         `${failure}: colima ${args[0]} failed: ${lastLine(result.stderr) || `exit ${result.code}`}`,
-        hint,
+        VM_TOOL_CLIENT.missing(result.stderr) ? VM_TOOL_CLIENT.hint : hint,
       );
     }
   };

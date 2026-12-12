@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { LauncherError, lstatOrUndefined, realOrResolved } from "../../shared/index.ts";
-import { busyText, VM_TOOL } from "../../vm/index.ts";
+import { busyText, VM_TOOL, VM_TOOL_CLIENT } from "../../vm/index.ts";
 import { vmSessions } from "../core/busy.ts";
 import { type CliDeps, pathsOf } from "../core/deps.ts";
 import { runQuietly, type Steps } from "../core/steps.ts";
@@ -20,6 +20,16 @@ export const refuseRoot = () => {
   }
 };
 
+const ensureVmToolClient = async (deps: CliDeps, steps: Steps) => {
+  const { probe, install } = VM_TOOL_CLIENT;
+
+  if ((await output(deps, probe.file, probe.args)) !== undefined) {
+    return;
+  }
+
+  await steps.task(install.task, () => runQuietly(deps, install.command));
+};
+
 export const preflight = async (deps: CliDeps, steps: Steps) => {
   refuseRoot();
 
@@ -37,6 +47,8 @@ export const preflight = async (deps: CliDeps, steps: Steps) => {
   if (installed === "unknown" || isOlderVersion(installed, version.minimum)) {
     throw new LauncherError(version.tooOld(installed));
   }
+
+  await ensureVmToolClient(deps, steps);
 };
 
 export const refuseBusy = async (deps: CliDeps) => {

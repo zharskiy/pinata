@@ -1,6 +1,6 @@
 # pinata architecture
 
-Pinata is the host side that runs pi in one container per launch on a Colima VM and keeps credentials and network access on the host. It ships two commands: `pi` and `pinata` (install, update, uninstall and the sandbox commands).
+Pinata is the host side that runs pi in one container per launch on a Colima VM and keeps credentials and network access on the host. It ships two commands: `pi` and `pinata`.
 
 Users read [README.md](README.md); keys are in [CONFIGURATION.md](CONFIGURATION.md), threats and accepted risks in [THREAT-MODEL.md](THREAT-MODEL.md).
 
@@ -106,7 +106,7 @@ sandbox-contract
 
 ### VM and Colima
 
-- Colima never starts without the share list, since colima with no mounts shares the home; no hint ever says a bare `colima start`, which would create the profile with colima's defaults (size, VM type, no mounts) that `pinata init` never revisits. Every `colima` command that touches the profile runs with `COLIMA_HOME` set to `~/.colima`; only the install's `colima version` and `brew install colima` run in the user's environment.
+- Colima never starts without the share list, since colima with no mounts shares the home; no hint ever says a bare `colima start`, which would create the profile with colima's defaults (size, VM type, no mounts) that `pinata init` never revisits. Every `colima` command that touches the profile runs with `COLIMA_HOME` set to `~/.colima`; only the install's `colima version`, `docker --version` (colima's docker runtime needs it on `PATH`) and their `brew install` run in the user's environment.
 - A share that colima mounts at another path in the VM counts as different from the list, so that VM is restarted to the list. A bind source whose VM share would hold an existing share is refused, since colima refuses nested shares.
 - A size-only restart passes no `--mount`, so the shares in `colima.yaml` stay. `vm.memoryGiB` is bounded by the host's memory less 2 GiB at launch, init and doctor, while the static validator keeps fixed bounds, since the same file may be valid on another Mac.
 - `tls.extraCa` certificates go into the VM trust store so the engine can pull through an inspecting proxy. That restarts `containerd` and `docker`, which ends every container in the VM, so it runs only when no other launch is live. Certificates and the marker reach the VM on stdin, never in a command line.
@@ -232,7 +232,7 @@ The slug is pi's formula, copied because pinata may not import pi.
 | `<agent dir>/settings.json` and `pi-*.json` the table names | allowlisted keys written back at launch start and end; a missing `pi-*.json` created only from the volume copy |
 | `<agent dir>/mcp.json` | `pinata install`, adding servers and repairing local SSE urls, unless `--no-mcp-import` |
 | `~/.colima/pinata/`, colima's `_lima` files and image cache `~/Library/Caches/colima/` (uninstall keeps it), Docker context `colima-pinata` while the VM runs | `pinata init` creates the profile; restarts for shares or size only when no other launch is live |
-| Homebrew's colima | `pinata install` runs `brew install colima` when `colima` is missing |
+| Homebrew's colima and docker | `pinata install` runs `brew install` of each when missing |
 | `~/.local/bin/` (created when missing), `~/.local/bin/pi` (0755 script), `~/.local/bin/pinata` (checkout only) | `pinata install`; removed by uninstall, which restores pi's link |
 | marked block in `~/.zshrc` (created when missing), `~/.bashrc` and `~/.bash_profile` (only when they exist) | `pinata install`; removed by uninstall |
 | git block at the start of the global git config | `pinata install`; cut from the other global git files; removed by uninstall |

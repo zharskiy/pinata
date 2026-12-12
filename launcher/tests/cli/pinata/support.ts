@@ -9,6 +9,7 @@ import { createFakeBackend, createHarness, type HarnessOptions } from "../harnes
 const ANSWERS: Record<string, string> = {
   "brew --version": "Homebrew 4.4.0",
   "colima version": "colima version 0.10.3",
+  "docker --version": "Docker version 29.1.0, build 0000000",
   "colima delete --profile pinata --force --data": "",
 };
 

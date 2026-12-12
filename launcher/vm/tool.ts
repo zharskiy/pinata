@@ -27,6 +27,25 @@ export const VM_TOOL = {
   }),
 };
 
+const CLIENT = "docker";
+
+const CLIENT_INSTALL = ["brew", "install", "--formula", CLIENT];
+
+export const VM_TOOL_CLIENT = {
+  name: CLIENT,
+  probe: { file: CLIENT, args: ["--version"] },
+  install: {
+    command: CLIENT_INSTALL,
+    task: {
+      pending: `Installing the ${CLIENT} CLI for ${NAME}`,
+      done: `Installed the ${CLIENT} CLI for ${NAME}`,
+      failed: `Could not install the ${CLIENT} CLI for ${NAME}`,
+    },
+  },
+  missing: (stderr: string) => stderr.includes(`dependency check failed for ${CLIENT}`),
+  hint: `${NAME} needs the ${CLIENT} CLI: run pinata install, or ${CLIENT_INSTALL.join(" ")}`,
+};
+
 export const VM_SHARE_RULES = {
   syntax: /[,:]/,
   syntaxRefusal: `holds "," or ":", which ${NAME}'s --mount cannot take`,
