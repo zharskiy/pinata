@@ -15,6 +15,8 @@ export const sessionStem = (file: string) => file.replace(/\.jsonl$/, "");
 
 export const runsDir = (stem: string) => join(stem, "agents");
 
+export const sessionlessStemsRoot = (agentDir: string) => join(agentDir, "pi-agent-runs");
+
 const keeps = (worktree: unknown) =>
   isPlainObject(worktree) ? worktree.cleanup !== "removed" : Boolean(worktree);
 

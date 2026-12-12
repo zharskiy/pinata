@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { sessionlessStemsRoot } from "../../../../platform/shared/index.ts";
 import type { Own } from "../../core/sweep/own-session.ts";
 import { chainsOf } from "../../core/sweep/session-chains.ts";
 import { type Plan, plan, totals, within } from "../../core/sweep/sweep-plan.ts";
@@ -231,18 +232,18 @@ describe("agent run rules", () => {
 });
 
 describe("session rules", () => {
-  it("removes an old session with its runs, handoff dir and sessionless runs", async () => {
+  it("removes an old session with its runs, handoff dir and fallback runs", async () => {
     const layout = fabricate();
     const file = layout.session("old", OLD);
     const run = layout.run("old", "scout-1", OLD);
     const handoff = layout.handoff("old", OLD);
 
-    layout.sessionlessRun("old", "scout-2", OLD);
+    layout.fallbackRun("old", "scout-2", OLD);
 
     expect(await layout.prune()).toMatchObject({ sessions: 1, runs: 2, handoffs: 1 });
     expect([file, run, handoff].map(existsSync)).toEqual([false, false, false]);
     expect(readdirSync(layout.slugDir)).toEqual([]);
-    expect(readdirSync(layout.runsRoot)).toEqual([]);
+    expect(readdirSync(sessionlessStemsRoot(layout.agentDir))).toEqual([]);
   });
 
   it("removes an old session whose id a fresh handoff dir carries but keeps that dir", async () => {
@@ -344,7 +345,7 @@ describe("session rules", () => {
   });
 });
 
-describe("handoff and sessionless run rules", () => {
+describe("handoff and fallback rules", () => {
   it("removes an orphan handoff dir older than the cutoff and keeps a younger one", async () => {
     const layout = fabricate();
     const old = layout.handoff("gone-old", daysAgo(61));
@@ -354,17 +355,17 @@ describe("handoff and sessionless run rules", () => {
     expect([old, young].map(existsSync)).toEqual([false, true]);
   });
 
-  it("keeps the handoff and sessionless run dirs of kept and own sessions", async () => {
+  it("keeps the handoff and fallback dirs of kept and own sessions", async () => {
     const layout = fabricate();
 
     layout.session("kept", RECENT);
 
     const handoffs = ["kept", "current-id"].map((id) => layout.handoff(id, OLD));
-    const sessionless = ["kept", "current-id"].map((id) => layout.sessionlessRun(id, "scout-1", OLD));
+    const fallbacks = ["kept", "current-id"].map((id) => layout.fallbackRun(id, "scout-1", OLD));
 
     await layout.prune();
 
-    expect([...handoffs, ...sessionless].map(existsSync)).toEqual([true, true, true, true]);
+    expect([...handoffs, ...fallbacks].map(existsSync)).toEqual([true, true, true, true]);
   });
 
   it.each([
@@ -401,62 +402,6 @@ describe("handoff and sessionless run rules", () => {
 
     await layout.prune({ current: { file: join(layout.slugDir, "current.jsonl") } });
 
-    expect(existsSync(run)).toBe(true);
-  });
-});
-
-describe("announced run roots", () => {
-  it("sweeps only a real folder directly in the agent dir", async () => {
-    const layout = fabricate();
-    const outside = join(layout.root, "outside");
-    const nested = join(layout.agentDir, "deep", "runs");
-    const linked = join(layout.agentDir, "linked");
-    const target = join(layout.root, "target");
-    const runs = [outside, nested, target].map((under) =>
-      layout.sessionlessRun("gone", "scout-1", OLD, under),
-    );
-
-    symlinkSync(target, linked);
-
-    const roots = [
-      outside,
-      nested,
-      linked,
-      join(layout.agentDir, "missing"),
-      `${layout.agentDir}/deep/../linked`,
-      `${layout.agentDir}/deep/..`,
-      "sessionless-runs",
-      layout.agentDir,
-    ];
-
-    expect(await layout.prune({ roots })).toEqual(NOTHING);
-    expect(runs.map(existsSync)).toEqual([true, true, true]);
-    expect(existsSync(linked)).toBe(true);
-  });
-
-  it("sweeps each announced root by the same rules, an id in two roots included", async () => {
-    const layout = fabricate();
-    const second = join(layout.agentDir, "other-runs");
-
-    layout.session("kept", RECENT);
-
-    const gone = [layout.runsRoot, second].map((under) =>
-      layout.sessionlessRun("gone", "scout-1", OLD, under),
-    );
-    const kept = [
-      layout.sessionlessRun("kept", "scout-1", OLD, second),
-      layout.sessionlessRun("fresh", "scout-1", RECENT, second),
-    ];
-
-    expect(await layout.prune({ roots: [layout.runsRoot, second, second] })).toMatchObject({ runs: 2 });
-    expect([...gone, ...kept].map(existsSync)).toEqual([false, false, true, true]);
-  });
-
-  it("sweeps no sessionless runs when nothing announced a root", async () => {
-    const layout = fabricate();
-    const run = layout.sessionlessRun("gone", "scout-1", OLD);
-
-    expect(await layout.prune({ roots: [] })).toEqual(NOTHING);
     expect(existsSync(run)).toBe(true);
   });
 });
@@ -686,17 +631,17 @@ describe("apply orphans", () => {
   it("keeps an orphan run or handoff folder that turned fresh after the plan", async () => {
     const layout = fabricate();
     const stemRun = layout.run("gone", "scout-1", OLD);
-    const rootRun = layout.sessionlessRun("other", "scout-1", OLD);
+    const fallbackRun = layout.fallbackRun("other", "scout-1", OLD);
     const handoff = layout.handoff("other", OLD);
     const planned = await layout.planned();
 
-    [stemRun, rootRun, handoff].forEach((dir) => {
+    [stemRun, fallbackRun, handoff].forEach((dir) => {
       touch(dir, RECENT);
     });
 
     expect([planned.orphans.runs.length, planned.orphans.handoffs.length]).toEqual([2, 1]);
     expect(await layout.applied(planned)).toEqual(NOTHING);
-    expect([stemRun, rootRun, handoff].map(existsSync)).toEqual([true, true, true]);
+    expect([stemRun, fallbackRun, handoff].map(existsSync)).toEqual([true, true, true]);
   });
 });
 
@@ -705,8 +650,8 @@ describe("one scan, many cutoffs", () => {
     const layout = fabricate();
 
     layout.session("fresh", RECENT);
-    layout.sessionlessRun("fresh", "scout-1", OLD);
-    layout.sessionlessRun("month", "scout-2", OLD);
+    layout.fallbackRun("fresh", "scout-1", OLD);
+    layout.fallbackRun("month", "scout-2", OLD);
     layout.handoff("fresh", OLD);
     layout.unreadable("headerless", `${JSON.stringify({ type: "message" })}\n`);
     layout.session("month", daysAgo(30));
@@ -812,7 +757,7 @@ describe("bytes", () => {
     touch(join(layout.handoffRoot, "large", "scout-1-handoff.md"), OLD);
     touch(join(layout.handoffRoot, "large"), OLD);
     layout.run("gone", "scout-1", OLD);
-    layout.sessionlessRun("nobody", "scout-1", OLD);
+    layout.fallbackRun("nobody", "scout-1", OLD);
     layout.handoff("lost", OLD);
     layout.session("fresh", RECENT);
     layout.run("fresh", "scout-1", OLD);

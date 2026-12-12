@@ -75,9 +75,9 @@ export {
   type RunManifest,
   runRules,
   runsDir,
+  sessionlessStemsRoot,
   sessionStem,
 } from "./runs/run-layout.ts";
-export { announceSessionlessRuns, sessionlessRunRoots } from "./runs/run-roots.ts";
 export {
   formatCost,
   formatMoney,

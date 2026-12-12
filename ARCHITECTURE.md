@@ -77,7 +77,7 @@ Extensions write under pi's agent dir (`~/.pi/agent` by default) or session dir 
 
 - settings files `<agentDir>/pi-<extension>.json`, and `<cwd>/.pi/pi-<extension>.json` in trusted projects;
 - pi's own `<agentDir>/settings.json`, through pi's `SettingsManager`: model-default writes `defaultProvider`, `defaultModel`, `enabledModels` and `defaultThinkingLevel` when the user picks a model or thinking level in the main session;
-- custom session entries named `<namespace>:<kind>`, and each session's agent runs (`<session stem>/agents/`, or `<agentDir>/pi-subagents/<id>/` without a session file);
+- custom session entries named `<namespace>:<kind>`, and each session's agent runs (`<session stem>/agents/`, or `<agentDir>/pi-agent-runs/<id>/` without a session file);
 - `<agentDir>/pi-prune.json`, which `/prune` writes when the user picks an `Auto-prune` interval.
 
 Outside them:

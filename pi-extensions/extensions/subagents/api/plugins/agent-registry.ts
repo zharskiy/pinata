@@ -1,18 +1,16 @@
 import type { SessionInfo } from "../../../../platform/pi-adapter/index.ts";
-import { announceSessionlessRuns, BUSY_CHANNEL } from "../../../../platform/shared/index.ts";
+import { BUSY_CHANNEL } from "../../../../platform/shared/index.ts";
 import { createRegistry } from "../../core/agent-registry/registry.ts";
 import { type AgentRegistry, isClosed } from "../../core/model/agent-record.ts";
 import { pastRecords } from "../../core/model/manifest.ts";
-import { agentsDirFor, fallbackStemsRoot, handoffPathFor, NAMESPACE } from "../../core/model/paths.ts";
+import { agentsDirFor, handoffPathFor, NAMESPACE } from "../../core/model/paths.ts";
 import type { Plugin } from "../../core/model/plugin.ts";
 
 const hasOpenAgents = (registry: AgentRegistry) => registry.list().some((record) => !isClosed(record.state));
 
 export const agentRegistryPlugin: Plugin = {
   id: "agent-registry",
-  enable: ({ host, bus, services, paths }) => {
-    announceSessionlessRuns(fallbackStemsRoot(paths.agentDir));
-
+  enable: ({ host, bus, services }) => {
     const registry = createRegistry({ bus, handoffPath: (id) => handoffPathFor(host.session(), id) });
     let busy = false;
 

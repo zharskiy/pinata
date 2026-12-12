@@ -1,6 +1,6 @@
 import { lstat } from "node:fs/promises";
 import { join, sep } from "node:path";
-import { SESSION_EXT, scanRuns, trustedRoots } from "./agent-runs.ts";
+import { SESSION_EXT, scanRuns } from "./agent-runs.ts";
 import { rootState, scanHandoffs } from "./handoff-scan.ts";
 import { type Held, heldOf, isHeld, type Own } from "./own-session.ts";
 import { pathKey } from "./path-key.ts";
@@ -30,7 +30,7 @@ const sessionFolders = async (agentDir: string, sessionDir: string | undefined) 
 
 export type Sources = {
   agentDir: string;
-  sessionlessRoots: readonly string[];
+  fallbackStemsRoot: string;
   sessionDir?: string;
   handoffRoot: string;
   own: () => Own;
@@ -114,7 +114,7 @@ export const scan = async (sources: Sources, latestCutoff: number, now: number):
         )
       : { owned: new Map(), orphans: [], empties: [] };
 
-  const runs = await scanRuns(trustedRoots(sources.agentDir, sources.sessionlessRoots), {
+  const runs = await scanRuns(sources.fallbackStemsRoot, {
     files: removable.flatMap((chain) => chain.members.map(({ file }) => file)),
     stems: slugs.flatMap((slug) => slug.stems),
     held: held.files,

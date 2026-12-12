@@ -24,7 +24,6 @@ The channel names and payload parsers live in `channels/host-channels.ts`. Two l
 - `pi:session-cost`: the session's cost for display, drawn as published without adding anything up.
 - `pi:context-budget`: where the main session's context should hand off. Each mark is `min(window × ratio, tokens)`, computed only by `budgetLimit`, so it follows the current window without a republish.
 - `pi:awaiting-input`: a source waiting for the user outside pi's own dialogs.
-- Sessionless run roots (`runs/run-roots.ts`) are announced at load and listed at sweep time; they live on `globalThis` because pi may load each extension with its own copy of this module, and the bus keeps nothing for a later listener.
 - `channels/status-keys.ts` holds status-key roles, never concrete keys: `hint:` statuses belong in a hint row and `mirror:` statuses repeat a figure that a status block draws itself, so it hides them.
 
 ## Non-obvious files

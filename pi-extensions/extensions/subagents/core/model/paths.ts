@@ -6,6 +6,7 @@ import {
   projectPath,
   RUN_MANIFEST,
   runsDir,
+  sessionlessStemsRoot,
   sessionStem,
 } from "../../../../platform/shared/index.ts";
 
@@ -13,10 +14,8 @@ export const NAMESPACE = "pi-subagents";
 
 export const MANIFEST_FILE = RUN_MANIFEST;
 
-export const fallbackStemsRoot = (agentDir: string) => join(agentDir, NAMESPACE);
-
 export const agentsDirFor = (info: Pick<SessionInfo, "agentDir" | "id" | "file">) =>
-  runsDir(info.file ? sessionStem(info.file) : join(fallbackStemsRoot(info.agentDir), info.id));
+  runsDir(info.file ? sessionStem(info.file) : join(sessionlessStemsRoot(info.agentDir), info.id));
 
 export const handoffPathFor = (info: SessionInfo, agentId: string) => handoffPath(info.id, { agentId });
 

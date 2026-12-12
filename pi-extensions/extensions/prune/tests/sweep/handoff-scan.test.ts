@@ -102,7 +102,7 @@ describe("handoff shortcuts", () => {
     const layout = fabricate();
     layout.session("fresh", RECENT);
     layout.handoff("fresh", OLD);
-    layout.sessionlessRun("fresh", "scout-1", OLD);
+    layout.fallbackRun("fresh", "scout-1", OLD);
     layout.session("month", daysAgo(30));
     layout.run("month", "scout-1", daysAgo(30));
     layout.handoff("month", daysAgo(30));
@@ -111,7 +111,7 @@ describe("handoff shortcuts", () => {
     layout.handoff("old", RECENT);
     layout.handoff("current-id", OLD);
     layout.run("gone", "scout-1", daysAgo(30));
-    layout.sessionlessRun("nobody", "scout-1", daysAgo(100));
+    layout.fallbackRun("nobody", "scout-1", daysAgo(100));
     layout.unreadable("headerless", `${JSON.stringify({ type: "message" })}\n`);
     layout.handoff("headerless", daysAgo(200));
     layout.handoff("edge", daysAgo(WEEK));

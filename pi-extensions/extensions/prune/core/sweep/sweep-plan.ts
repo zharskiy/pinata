@@ -10,7 +10,7 @@ export type Scan = {
   chains: Chain[];
   runs: Map<string, Run[]>;
   orphanRuns: Run[][];
-  sessionlessRuns: { id: string; runs: Run[] }[];
+  fallbackRuns: Map<string, Run[]>;
   latestCutoff: number;
   skipped: string | undefined;
   owned: Map<string, Aged>;
@@ -55,7 +55,7 @@ export const plan = (scanned: Scan, cutoff: number): Plan => {
   }
 
   const keptIds = keptIdsOf(scanned.chains, cutoff, scanned.held);
-  const sessionless = scanned.sessionlessRuns.flatMap(({ id, runs }) => (keptIds.has(id) ? [] : [runs]));
+  const fallbacks = [...scanned.fallbackRuns].flatMap(([id, runs]) => (keptIds.has(id) ? [] : [runs]));
   const handoffOf = (id: string) => {
     const owned = keptIds.has(id) ? undefined : scanned.owned.get(id);
 
@@ -76,7 +76,7 @@ export const plan = (scanned: Scan, cutoff: number): Plan => {
         })),
       ),
     orphans: {
-      runs: [...scanned.orphanRuns, ...sessionless].flatMap((runs) => staleRuns(runs, cutoff)),
+      runs: [...scanned.orphanRuns, ...fallbacks].flatMap((runs) => staleRuns(runs, cutoff)),
       handoffs: scanned.orphanHandoffs
         .filter(({ touched }) => touched < cutoff)
         .map(({ dir, bytes, touched }) => ({ dir, bytes, touched })),
