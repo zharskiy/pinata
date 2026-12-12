@@ -56,26 +56,24 @@ export const capturePiRenderers = (
 ): Record<string, ToolRenderers> =>
   Object.fromEntries(
     Object.entries(factories).flatMap(([name, factory]) => {
+      let captured: ToolRenderers | undefined;
+      const stub = {
+        registerTool: (definition: ToolRenderers) => {
+          captured = definition;
+        },
+      } as unknown as ExtensionAPI;
+
       try {
-        let captured: ToolRenderers | undefined;
-        const stub = {
-          registerTool: (definition: ToolRenderers) => {
-            captured = definition;
-          },
-        } as unknown as ExtensionAPI;
-
         Promise.resolve(factory()(stub)).catch(() => {});
+      } catch {}
 
-        if (!captured?.renderCall && !captured?.renderResult) {
-          return [];
-        }
-
-        const { renderShell, renderCall, renderResult } = captured;
-
-        return [[name, { renderShell, renderCall, renderResult }]];
-      } catch {
+      if (!captured?.renderCall && !captured?.renderResult) {
         return [];
       }
+
+      const { renderShell, renderCall, renderResult } = captured;
+
+      return [[name, { renderShell, renderCall, renderResult }]];
     }),
   );
 
