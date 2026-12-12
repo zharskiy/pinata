@@ -1,5 +1,6 @@
 import type { SessionInfo } from "../../../../platform/pi-adapter/index.ts";
 import { BUSY_CHANNEL } from "../../../../platform/shared/index.ts";
+import { moveOldSessionlessRuns } from "../../core/agent-registry/old-runs-folder.ts";
 import { createRegistry } from "../../core/agent-registry/registry.ts";
 import { type AgentRegistry, isClosed } from "../../core/model/agent-record.ts";
 import { pastRecords } from "../../core/model/manifest.ts";
@@ -10,7 +11,9 @@ const hasOpenAgents = (registry: AgentRegistry) => registry.list().some((record)
 
 export const agentRegistryPlugin: Plugin = {
   id: "agent-registry",
-  enable: ({ host, bus, services }) => {
+  enable: ({ host, bus, services, paths }) => {
+    moveOldSessionlessRuns(paths.agentDir);
+
     const registry = createRegistry({ bus, handoffPath: (id) => handoffPathFor(host.session(), id) });
     let busy = false;
 
