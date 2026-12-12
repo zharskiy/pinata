@@ -14,7 +14,7 @@ Pi keeps every session file forever, and the extensions in this package add agen
 
 ## What it removes and keeps
 
-A session is old when its file was last written more than `days` days ago. With an old session go its agent runs and, once old too, its handoff folder in `<OS temp dir>/pi-handoff/`. Old agent runs and handoff folders whose session is gone go too. The sweep at start also clears empty handoff folders older than a day.
+A session is old when its file was last written more than `days` days ago. With an old session go its agent runs and, once old too, its handoff folder in `<OS temp dir>/pi-handoff/`. Old agent runs and handoff folders whose session is gone go too. Runs made without a session file go only while the extension that made them is loaded; without it they stay on disk. The sweep at start also clears empty handoff folders older than a day.
 
 It keeps:
 

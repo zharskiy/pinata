@@ -2,7 +2,6 @@ import { mkdirSync, readdirSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { RUN_MANIFEST, runsDir } from "../../../../../platform/shared/index.ts";
 import { useTempDirs } from "../../../../../test/framework/index.ts";
-import { fallbackStemsRoot } from "../../../../subagents/index.ts";
 import type { Own } from "../../../core/sweep/own-session.ts";
 import { sweep } from "../../../core/sweep/prune.ts";
 import { apply } from "../../../core/sweep/sweep-apply.ts";
@@ -57,6 +56,7 @@ type Options = {
   current?: Partial<Own>;
   own?: () => Own;
   sessionDir?: string;
+  roots?: string[];
 };
 
 export const fabricate = () => {
@@ -65,6 +65,7 @@ export const fabricate = () => {
   const sessionsRoot = join(agentDir, "sessions");
   const slugDir = join(sessionsRoot, "--project--");
   const handoffRoot = join(root, "pi-handoff");
+  const runsRoot = join(agentDir, "sessionless-runs");
 
   mkdirSync(handoffRoot, { mode: 0o700 });
 
@@ -99,8 +100,8 @@ export const fabricate = () => {
   const run = (stem: string, id: string, touched = NOW, manifest: Manifest = {}) =>
     runFiles(join(agentsDir(stem), id), id, touched, manifest);
 
-  const fallbackRun = (sessionId: string, id: string, touched = NOW) =>
-    runFiles(join(runsDir(join(fallbackStemsRoot(agentDir), sessionId)), id), id, touched);
+  const sessionlessRun = (sessionId: string, id: string, touched = NOW, under = runsRoot) =>
+    runFiles(join(runsDir(join(under, sessionId)), id), id, touched);
 
   const handoff = (sessionId: string, touched = NOW) => {
     const dir = join(handoffRoot, sessionId);
@@ -128,7 +129,7 @@ export const fabricate = () => {
 
     return {
       agentDir,
-      fallbackStemsRoot: fallbackStemsRoot(agentDir),
+      sessionlessRoots: options.roots ?? [runsRoot],
       sessionDir: options.sessionDir,
       handoffRoot,
       own: options.own ?? (() => own),
@@ -181,12 +182,13 @@ export const fabricate = () => {
     sessionsRoot,
     slugDir,
     handoffRoot,
+    runsRoot,
     agentsDir,
     sessionIn,
     session,
     unreadable,
     run,
-    fallbackRun,
+    sessionlessRun,
     handoff,
     empty,
     input,

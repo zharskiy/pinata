@@ -1,6 +1,5 @@
 import type { SessionInfo } from "../../../platform/pi-adapter/index.ts";
-import type { Plugin } from "../../../platform/shared/index.ts";
-import { fallbackStemsRoot } from "../../subagents/index.ts";
+import { type Plugin, sessionlessRunRoots } from "../../../platform/shared/index.ts";
 import type { PruneSettings } from "../core/settings.ts";
 import type { Own } from "../core/sweep/own-session.ts";
 import { sweep } from "../core/sweep/prune.ts";
@@ -32,7 +31,7 @@ export const prunePlugin = (deps: PruneDeps): Plugin<never, never, PruneSettings
 
     const sources = (info: SessionInfo): Sources => ({
       agentDir: info.agentDir,
-      fallbackStemsRoot: fallbackStemsRoot(info.agentDir),
+      sessionlessRoots: sessionlessRunRoots(),
       sessionDir: deps.sessionDir,
       handoffRoot: deps.handoffRoot,
       own: () => (current ? ownOf(current) : ownOf(info)),

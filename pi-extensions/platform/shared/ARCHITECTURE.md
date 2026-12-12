@@ -9,7 +9,7 @@ Pi-free, theme-free, host-free helpers that more than one extension, or an exten
 - `writeSettingsFile` and `ensureProjectSubdir` are the only ways to write under `<cwd>/.pi/`; nothing checks this mechanically, so never build a `.pi` path by hand to write to. When either creates `.pi/` it writes `.pi/.gitignore` with `*`, which keeps pinata's files out of the user's repository.
 - `.pi/.gitignore` is never written over, and an existing `.pi/` is left alone, so a user who deletes that file to track `.pi/` does not get it back. `ensureProjectSubdir` with `ignored` also gives the folder its own `.gitignore`, which keeps it out of git even under a tracked `.pi/` (worktrees use it).
 - Settings are the user file `<agentDir>/<file>` overridden key by key by `<cwd>/.pi/<file>`, and the project file is read only in a trusted project. `settingsPath` is the single choice between the two paths, shared by the reader, the writer and every extension that builds a settings path itself. A setting that a committed project file must not set for everyone is read with the file scope `"user"`: the project file is then ignored and reported.
-- Formats that two extensions share live here because extensions never import each other's internals: the handoff document, prompt, tool and seam label, and the agent-run layout and manifest that subagents writes and prune reads and deletes by.
+- Formats that two extensions share live here because extensions never import each other: the handoff document, prompt, tool and seam label, and the agent-run layout and manifest that subagents writes and prune reads and deletes by.
 - `writeHandoffFile` recreates the folder and writes once more when the folder vanished between the two steps, because a session sweep may clear an empty handoff folder from another process.
 - `formatPercent` returns `""` (as `formatDuration` from `shared/helpers/index.ts` does), and `formatCost` returns `undefined`, for a value that is not a finite number, and every caller then leaves out that figure with its label, brackets or separator, so a missing figure never prints as `NaN` or a stray label.
 
@@ -24,6 +24,7 @@ The channel names and payload parsers live in `channels/host-channels.ts`. Two l
 - `pi:session-cost`: the session's cost for display, drawn as published without adding anything up.
 - `pi:context-budget`: where the main session's context should hand off. Each mark is `min(window × ratio, tokens)`, computed only by `budgetLimit`, so it follows the current window without a republish.
 - `pi:awaiting-input`: a source waiting for the user outside pi's own dialogs.
+- Sessionless run roots (`runs/run-roots.ts`) are announced at load and listed at sweep time; they live on `globalThis` because pi may load each extension with its own copy of this module, and the bus keeps nothing for a later listener.
 - `channels/status-keys.ts` holds status-key roles, never concrete keys: `hint:` statuses belong in a hint row and `mirror:` statuses repeat a figure that a status block draws itself, so it hides them.
 
 ## Non-obvious files

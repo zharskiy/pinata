@@ -1,5 +1,5 @@
 import { readFile, rm, rmdir } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { parseJsonOrUndefined } from "../../../../../shared/helpers/index.ts";
 import { RUN_MANIFEST, runRules, runsDir, sessionStem } from "../../../../platform/shared/index.ts";
 import { pathKey } from "./path-key.ts";
@@ -65,20 +65,27 @@ const readRuns = async (stems: readonly string[]) => {
   return dirs.map((group) => group.flatMap((dir) => byDir.get(dir) ?? []));
 };
 
-export const scanRuns = async (fallbackStemsRoot: string, found: Found) => {
+const isChildOf = (parent: string) => (dir: string) =>
+  isAbsolute(dir) && resolve(dir) === dir && pathKey(dirname(dir)) === pathKey(parent);
+
+export const trustedRoots = (agentDir: string, announced: readonly string[]) =>
+  Array.from(new Map(announced.filter(isChildOf(agentDir)).map((dir) => [pathKey(dir), dir])).values());
+
+export const scanRuns = async (roots: readonly string[], found: Found) => {
   const stemDirs = new Set(found.stems.map(({ dir }) => pathKey(dir)));
   const reading = found.files.filter((file) => stemDirs.has(pathKey(sessionStem(file))));
-  const fallbacks = (await subdirsIn(fallbackStemsRoot)).filter((dir) => !found.kept.has(basename(dir)));
+  const rootDirs = await pooled(roots, subdirsIn);
+  const sessionless = rootDirs.flat().filter((dir) => !found.kept.has(basename(dir)));
   const orphans = found.stems.filter(
     ({ dir, listed }) => !listed && !found.held.has(pathKey(`${dir}${SESSION_EXT}`)),
   );
   const runs = await readRuns(reading.map(sessionStem));
-  const fallbackRuns = await readRuns(fallbacks);
+  const sessionlessRuns = await readRuns(sessionless);
 
   return {
     runs: new Map(reading.map((file, index) => [file, runs[index]] as const)),
     orphanRuns: await readRuns(orphans.map(({ dir }) => dir)),
-    fallbackRuns: new Map(fallbacks.map((dir, index) => [basename(dir), fallbackRuns[index]] as const)),
+    sessionlessRuns: sessionless.map((dir, index) => ({ id: basename(dir), runs: sessionlessRuns[index] })),
   };
 };
 
