@@ -30,6 +30,7 @@ const sessionFolders = async (agentDir: string, sessionDir: string | undefined) 
 
 export type Sources = {
   agentDir: string;
+  fallbackStemsRoot: string;
   sessionDir?: string;
   handoffRoot: string;
   own: () => Own;
@@ -113,7 +114,7 @@ export const scan = async (sources: Sources, latestCutoff: number, now: number):
         )
       : { owned: new Map(), orphans: [], empties: [] };
 
-  const runs = await scanRuns(sources.agentDir, {
+  const runs = await scanRuns(sources.fallbackStemsRoot, {
     files: removable.flatMap((chain) => chain.members.map(({ file }) => file)),
     stems: slugs.flatMap((slug) => slug.stems),
     held: held.files,

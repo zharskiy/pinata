@@ -1,13 +1,9 @@
-import {
-  itemsOf,
-  NAMESPACE,
-  type Removed,
-  SETTINGS_FILE,
-} from "../../../../shared/common/session-prune/index.ts";
 import { counted, errorMessage } from "../../../../shared/helpers/index.ts";
 import { PAD, type RowLines } from "../../../platform/pi-adapter/index.ts";
 import { ELLIPSIS } from "../../../platform/shared/index.ts";
 import { MARKS } from "../../../platform/ui-kit/index.ts";
+import { NAMESPACE, SETTINGS_FILE } from "../core/sweep/settings.ts";
+import { itemsOf, type Removed } from "../core/sweep/sweep-plan.ts";
 
 export const NO_TERMINAL = `${NAMESPACE}: /prune needs the interactive terminal; /prune sweep removes what days in ${SETTINGS_FILE} allows`;
 

@@ -1,9 +1,12 @@
 import { isAbsolute, resolve } from "node:path";
-import { handoffRoot, NAMESPACE } from "../../../../shared/common/session-prune/index.ts";
 import { createManagedExtension } from "../../../platform/extension-manager/index.ts";
 import { globalRecord } from "../../../platform/pi-adapter/index.ts";
+import { handoffRoot } from "../../../platform/shared/index.ts";
 import { settingsSpec } from "../core/settings.ts";
+import { NAMESPACE } from "../core/sweep/settings.ts";
 import { type PruneDeps, prunePlugin } from "./plugin.ts";
+
+export { INTERVALS, SETTINGS_FILE } from "../core/sweep/settings.ts";
 
 export const pruneExtension = (deps: PruneDeps) =>
   createManagedExtension({

@@ -1,8 +1,8 @@
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { readHeader } from "../session-header.ts";
-import { useTempDirs } from "./temp.ts";
+import { useTempDirs } from "../../../../test/framework/index.ts";
+import { readHeader } from "../../core/sweep/session-header.ts";
 
 const temp = useTempDirs();
 

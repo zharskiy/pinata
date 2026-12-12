@@ -1,8 +1,8 @@
 import { readFile, rm, rmdir } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { parseJsonOrUndefined } from "../../helpers/index.ts";
+import { parseJsonOrUndefined } from "../../../../../shared/helpers/index.ts";
+import { RUN_MANIFEST, runRules, runsDir, sessionStem } from "../../../../platform/shared/index.ts";
 import { pathKey } from "./path-key.ts";
-import { fallbackStemsRoot, RUN_MANIFEST, runRules, runsDir, sessionStem } from "./paths.ts";
 import { pooled } from "./pool.ts";
 import { type Aged, measure, type Sized, subdirsIn, unlinked } from "./real-dirs.ts";
 
@@ -65,12 +65,10 @@ const readRuns = async (stems: readonly string[]) => {
   return dirs.map((group) => group.flatMap((dir) => byDir.get(dir) ?? []));
 };
 
-export const scanRuns = async (agentDir: string, found: Found) => {
+export const scanRuns = async (fallbackStemsRoot: string, found: Found) => {
   const stemDirs = new Set(found.stems.map(({ dir }) => pathKey(dir)));
   const reading = found.files.filter((file) => stemDirs.has(pathKey(sessionStem(file))));
-  const fallbacks = (await subdirsIn(fallbackStemsRoot(agentDir))).filter(
-    (dir) => !found.kept.has(basename(dir)),
-  );
+  const fallbacks = (await subdirsIn(fallbackStemsRoot)).filter((dir) => !found.kept.has(basename(dir)));
   const orphans = found.stems.filter(
     ({ dir, listed }) => !listed && !found.held.has(pathKey(`${dir}${SESSION_EXT}`)),
   );

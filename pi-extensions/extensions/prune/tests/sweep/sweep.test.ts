@@ -12,9 +12,9 @@ import {
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { Own } from "../own-session.ts";
-import { chainsOf } from "../session-chains.ts";
-import { type Plan, plan, totals, within } from "../sweep-plan.ts";
+import type { Own } from "../../core/sweep/own-session.ts";
+import { chainsOf } from "../../core/sweep/session-chains.ts";
+import { type Plan, plan, totals, within } from "../../core/sweep/sweep-plan.ts";
 import {
   CUTOFF,
   daysAgo,

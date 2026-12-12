@@ -1,6 +1,6 @@
 import { lstat, rm, rmdir, unlink } from "node:fs/promises";
 import { dirname } from "node:path";
-import { hasErrorCode } from "../../helpers/index.ts";
+import { hasErrorCode } from "../../../../../shared/helpers/index.ts";
 import { removeRun, SESSION_EXT } from "./agent-runs.ts";
 import { heldOf, isHeld, type Own } from "./own-session.ts";
 import { pooled } from "./pool.ts";

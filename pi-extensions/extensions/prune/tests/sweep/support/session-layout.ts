@@ -1,12 +1,13 @@
 import { mkdirSync, readdirSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Own } from "../../own-session.ts";
-import { fallbackStemsRoot, RUN_MANIFEST, runsDir } from "../../paths.ts";
-import { sweep } from "../../prune.ts";
-import { apply } from "../../sweep-apply.ts";
-import { cutoffAt, type Plan, plan } from "../../sweep-plan.ts";
-import { scan } from "../../sweep-scan.ts";
-import { useTempDirs } from "../temp.ts";
+import { RUN_MANIFEST, runsDir } from "../../../../../platform/shared/index.ts";
+import { useTempDirs } from "../../../../../test/framework/index.ts";
+import { fallbackStemsRoot } from "../../../../subagents/index.ts";
+import type { Own } from "../../../core/sweep/own-session.ts";
+import { sweep } from "../../../core/sweep/prune.ts";
+import { apply } from "../../../core/sweep/sweep-apply.ts";
+import { cutoffAt, type Plan, plan } from "../../../core/sweep/sweep-plan.ts";
+import { scan } from "../../../core/sweep/sweep-scan.ts";
 
 const DAY_MS = 86_400_000;
 
@@ -127,6 +128,7 @@ export const fabricate = () => {
 
     return {
       agentDir,
+      fallbackStemsRoot: fallbackStemsRoot(agentDir),
       sessionDir: options.sessionDir,
       handoffRoot,
       own: options.own ?? (() => own),

@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { copiedFilesOf, validateConfig, writeBackTableOf } from "../launcher/config/index.ts";
+import { INTERVALS, SETTINGS_FILE as PRUNE_FILE } from "../pi-extensions/extensions/prune/index.ts";
 import { SETTINGS_FILE as STYLE_FILE, styleSchema } from "../pi-extensions/extensions/style/index.ts";
 import {
   KNOWLEDGE_FILE,
@@ -15,7 +16,6 @@ import {
   startExtension,
   useTempDirs,
 } from "../pi-extensions/test/framework/index.ts";
-import { INTERVALS, SETTINGS_FILE as PRUNE_FILE } from "../shared/common/session-prune/index.ts";
 
 type Settings = {
   file?: string;
@@ -126,7 +126,7 @@ describe("the company kit's write-back rows against the extensions", () => {
     expect(tableKeys(file)).toEqual(keys);
   });
 
-  it("caps prune's days at the session-prune intervals and off", () => {
+  it("caps prune's days at prune's intervals and off", () => {
     expect(table[PRUNE_FILE]?.days).toEqual({ type: "enum", values: [0, ...INTERVALS] });
   });
 

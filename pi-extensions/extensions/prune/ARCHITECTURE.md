@@ -2,7 +2,7 @@
 
 The pi side of the session sweep: the sweep at session start and the `/prune` command. Entry: `api/plugin.ts`.
 
-The scan, plan and apply steps and every deletion-safety rule live in [`common/session-prune/`](../../../shared/common/session-prune/ARCHITECTURE.md); see its [Residual exposure](../../../shared/common/session-prune/ARCHITECTURE.md#residual-exposure) and [Safety](../../../shared/common/session-prune/ARCHITECTURE.md#safety). This file does not restate them.
+The scan, plan and apply steps and every deletion-safety rule live in [`core/sweep/`](core/sweep/ARCHITECTURE.md); see its [Residual exposure](core/sweep/ARCHITECTURE.md#residual-exposure) and [Safety](core/sweep/ARCHITECTURE.md#safety). This file does not restate them.
 
 ## How it fits
 

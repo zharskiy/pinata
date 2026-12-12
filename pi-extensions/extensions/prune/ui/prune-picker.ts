@@ -1,13 +1,9 @@
-import {
-  INTERVALS,
-  itemsOf,
-  type Removed,
-  SETTINGS_FILE,
-} from "../../../../shared/common/session-prune/index.ts";
 import type { FormFactory } from "../../../platform/pi-adapter/index.ts";
 import { ELLIPSIS } from "../../../platform/shared/index.ts";
 import { MARKS, type SelectOption, selectForm } from "../../../platform/ui-kit/index.ts";
 import { defaults } from "../core/settings.ts";
+import { INTERVALS, SETTINGS_FILE } from "../core/sweep/settings.ts";
+import { itemsOf, type Removed } from "../core/sweep/sweep-plan.ts";
 import { bytesText, daysText, rowText } from "./prune-report.ts";
 
 export type PickKind = "prune" | "auto";

@@ -1,14 +1,12 @@
-import {
-  itemsOf,
-  type Own,
-  type Removed,
-  type Sources,
-  sweep,
-  sweptDays,
-} from "../../../../shared/common/session-prune/index.ts";
 import type { SessionInfo } from "../../../platform/pi-adapter/index.ts";
 import type { Plugin } from "../../../platform/shared/index.ts";
+import { fallbackStemsRoot } from "../../subagents/index.ts";
 import type { PruneSettings } from "../core/settings.ts";
+import type { Own } from "../core/sweep/own-session.ts";
+import { sweep } from "../core/sweep/prune.ts";
+import { sweptDays } from "../core/sweep/settings.ts";
+import { itemsOf, type Removed } from "../core/sweep/sweep-plan.ts";
+import type { Sources } from "../core/sweep/sweep-scan.ts";
 import { abortedText, removedText, sweepFailedText } from "../ui/prune-report.ts";
 import { registerPrune } from "./prune-command.ts";
 
@@ -34,6 +32,7 @@ export const prunePlugin = (deps: PruneDeps): Plugin<never, never, PruneSettings
 
     const sources = (info: SessionInfo): Sources => ({
       agentDir: info.agentDir,
+      fallbackStemsRoot: fallbackStemsRoot(info.agentDir),
       sessionDir: deps.sessionDir,
       handoffRoot: deps.handoffRoot,
       own: () => (current ? ownOf(current) : ownOf(info)),

@@ -23,7 +23,7 @@ It keeps:
 - Agent runs with a recent chain or a worktree or branch, and every worktree and branch.
 - Session files without a readable header, and anything behind a symbolic link.
 
-Only `<agent dir>/sessions/` is swept. A custom session dir or `--session <path>` is never touched. When pi is handed a session folder in `PI_CODING_AGENT_SESSION_DIR`, as in pinata's sandbox, the sweep covers it too. When something cannot be read, it removes nothing and the warning says why. The full rules are in [session-prune's Safety](../../../shared/common/session-prune/ARCHITECTURE.md#safety).
+Only `<agent dir>/sessions/` is swept. A custom session dir or `--session <path>` is never touched. When pi is handed a session folder in `PI_CODING_AGENT_SESSION_DIR`, as in pinata's sandbox, the sweep covers it too. When something cannot be read, it removes nothing and the warning says why. The full rules are in [the sweep's Safety](core/sweep/ARCHITECTURE.md#safety).
 
 ## Quick start
 

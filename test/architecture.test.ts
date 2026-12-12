@@ -564,7 +564,7 @@ describe("architecture", () => {
       expect.arrayContaining([
         "launcher/image/Dockerfile",
         "launcher/cli/main.ts",
-        "shared/common/session-prune/index.ts",
+        "shared/common/mcp-migrate/index.ts",
         "pi-extensions/platform/shared/index.ts",
         "pi-extensions/extensions/update-notice/api/plugin.ts",
       ]),
