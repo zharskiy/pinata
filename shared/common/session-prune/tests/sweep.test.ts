@@ -354,7 +354,7 @@ describe("handoff and fallback rules", () => {
     expect([old, young].map(existsSync)).toEqual([false, true]);
   });
 
-  it("keeps the handoff and fallback dirs of kept and live sessions", async () => {
+  it("keeps the handoff and fallback dirs of kept and own sessions", async () => {
     const layout = fabricate();
 
     layout.session("kept", RECENT);

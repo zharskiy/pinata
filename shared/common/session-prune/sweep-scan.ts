@@ -1,16 +1,32 @@
 import { lstat } from "node:fs/promises";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { SESSION_EXT, scanRuns } from "./agent-runs.ts";
 import { rootState, scanHandoffs } from "./handoff-scan.ts";
 import { type Held, heldOf, isHeld, type Own } from "./own-session.ts";
+import { pathKey } from "./path-key.ts";
 import { pooled } from "./pool.ts";
-import { entriesIn } from "./real-dirs.ts";
+import { entriesIn, subdirsIn } from "./real-dirs.ts";
 import { chainsOf } from "./session-chains.ts";
 import { readHeader, type SessionHeader } from "./session-header.ts";
 import { keptIdsOf, removableAt, type Scan } from "./sweep-plan.ts";
-import { sessionFolders } from "./swept-folders.ts";
 
 const DAY_MS = 86_400_000;
+
+const sessionsRoot = (agentDir: string) => join(agentDir, "sessions");
+
+const sessionFolders = async (agentDir: string, sessionDir: string | undefined) => {
+  const root = sessionsRoot(agentDir);
+  const folders = await subdirsIn(root);
+
+  if (sessionDir === undefined) {
+    return folders;
+  }
+
+  const key = pathKey(sessionDir);
+  const inside = key === pathKey(root) || key.startsWith(pathKey(root) + sep);
+
+  return inside ? folders : [...folders, sessionDir];
+};
 
 export type Sources = {
   agentDir: string;

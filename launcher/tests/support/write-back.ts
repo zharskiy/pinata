@@ -8,7 +8,7 @@ const EXTENSION_WRITE_BACK: WriteBackTable = {
   "pi-tone.json": jsonKeys(["style"]),
   "pi-alerts.json": jsonKeys(["channel", "idleDelayMs", "dialogDelayMs"]),
   "pi-limits.json": jsonKeys(["softRatio", "hardRatio", "softTokens", "hardTokens"]),
-  "pi-cleanup.json": { days: { type: "enum", values: [0, 7, 30, 60, 90, 180, 365] } },
+  "pi-cleanup.json": { days: { type: "enum", values: [0, 30, 60, 90, 180, 365] } },
   "pi-news.json": { seenId: { type: "string" } },
 };
 

@@ -791,7 +791,7 @@ describe("extension independence", () => {
     const matches = (sample: string) => [...sample.matchAll(pattern)].length > 0;
 
     expect(
-      ['"PI_PRUNE_SIDE"', "env.PI_SUBAGENTS_USER_SCOPE", `\`\${x}PI_UPDATE_NOTICE_JSON\``].filter(
+      ['"PI_PRUNE_DAYS"', "env.PI_SUBAGENTS_USER_SCOPE", `\`\${x}PI_UPDATE_NOTICE_JSON\``].filter(
         (sample) => !matches(sample),
       ),
     ).toEqual([]);

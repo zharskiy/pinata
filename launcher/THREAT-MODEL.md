@@ -121,7 +121,7 @@ MCP secret names (`isMcpSecretName`): split at camelCase and non-alphanumerics; 
 - **No proxy connection rate limit**, so one sandbox can slow all; uncapped so parallel builds are not throttled.
 - **Leak gaps:** doctor skips `env.set`; a service `command` is shown; numeric MCP secrets are copied; gateway hostnames, JWT claims and `TZ` show.
 - **Registry passwords** are matched by key or index, so a mid-session host edit can misroute one; env-var tokens get no placeholder.
-- **Races:** a bind source swapped before create (read-only, already shared), a volume folder swapped during a copy, a prune folder swapped before removal.
+- **Races:** a bind source swapped before create (read-only, already shared), a volume folder swapped during a copy.
 - **Host `PATH`:** `colima`, `openssl`, `security` and `tar` run by name; a later `pi` runs unsandboxed.
 - **Git include** comes from pinata's package, so a checkout install in the root lets the sandbox change every host git.
 - **Clipboard:** the sandbox can always set it; paste triggers are matched without parsing.

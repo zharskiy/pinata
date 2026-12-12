@@ -362,10 +362,10 @@ describe("compiling write-back value specs into checks", () => {
     expect(bad.map((value) => acceptedBy(spec, value))).toEqual(bad.map(() => false));
   });
 
-  it("writes back a prune interval the picker offers and refuses days under 7 or a non-number", () => {
+  it("writes back an enum value the table lists and refuses one it does not", () => {
     const days = fileNamed("pi-cleanup.json").checks.days;
 
-    expect([0, 7, 30, 365].map((value) => days?.(value))).toEqual([true, true, true, true]);
+    expect([0, 30, 365].map((value) => days?.(value))).toEqual([true, true, true]);
     expect([1, 6, 8, 400, -1, "30", null, 30.5].map((value) => days?.(value))).toEqual([
       false,
       false,

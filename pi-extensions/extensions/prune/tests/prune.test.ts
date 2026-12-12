@@ -1,13 +1,4 @@
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { SETTINGS_FILE } from "../../../../shared/common/session-prune/index.ts";
@@ -35,14 +26,6 @@ const ESCAPE: KeyPress = key("escape");
 const DOWN: KeyPress = key("down");
 
 const eventually = (check: () => unknown) => vi.waitFor(check, { interval: 2 });
-
-const settled = async (rounds = 20): Promise<void> => {
-  await new Promise((done) => {
-    setImmediate(done);
-  });
-
-  return rounds > 1 ? settled(rounds - 1) : undefined;
-};
 
 type BootOptions = {
   days?: number;
@@ -143,23 +126,6 @@ describe("prune sweep on session start", () => {
     boot(layout, { days: 60 });
 
     await eventually(() => expect([parent, child, run].map(existsSync)).toEqual([false, false, false]));
-  });
-
-  it("leaves the times of the old session it opens and of its parent as they are", async () => {
-    const layout = fabricate();
-    const parent = layout.session("parent", daysAgo(200));
-    const file = layout.session("current", daysAgo(200), parent);
-
-    layout.host.info = { ...layout.host.info, id: "current", file, parentSession: parent };
-
-    const booted = boot(layout, { days: 0 });
-
-    await settled();
-    booted.host.start({ id: "current", file, parentSession: parent, reason: "resume" });
-    await pause(50);
-
-    expect([file, parent].map((path) => statSync(path).mtimeMs)).toEqual([daysAgo(200), daysAgo(200)]);
-    expect(booted.host.notices).toEqual([]);
   });
 
   it("sweeps once per process, not on later session starts", async () => {
@@ -307,7 +273,6 @@ describe("sessionDirOf", () => {
     );
     expect(sessionDirOf({ PI_CODING_AGENT_SESSION_DIR: "sessions" })).toBeUndefined();
     expect(sessionDirOf({ PI_CODING_AGENT_SESSION_DIR: "" })).toBeUndefined();
-    expect(sessionDirOf({ PI_PRUNE_SIDE: "sandbox" })).toBeUndefined();
   });
 });
 
@@ -556,7 +521,6 @@ describe("/prune now", () => {
     expect(line(rows, "1. 30 days")).toMatch(/2 sessions, \d+ B$/);
     expect(line(rows, "2. 60 days")).toMatch(/1 session, \d+ B$/);
     expect(line(rows, "5. 365 days")).toMatch(/nothing to remove$/);
-    expect(rows.join("\n")).not.toContain("7 days");
     expect(rows.join("\n")).not.toContain("✓");
 
     host.confirmAnswer = false;

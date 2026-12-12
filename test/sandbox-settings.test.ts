@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CONTAINER_SETTINGS,
   fixedSettings,
-  launchSettings,
   NOTICE_STATUSES,
   noticeSettings,
   withReferences,
@@ -91,21 +90,20 @@ afterEach(() => {
 });
 
 describe("prune under the sandbox contract's settings", () => {
-  it("sweeps the session folder pi is handed, keeps the open session and leaves no marker", async () => {
+  it("sweeps the session folder pi is handed and keeps the open session", async () => {
     const sessions = temp.make("pi-sandbox-sessions-");
     const host = freshHost();
     const open = sessionIn(sessions);
     const old = oldSessionIn(sessions);
 
     host.info = { ...host.info, file: open };
-    stub({ ...SANDBOXED, ...launchSettings("launch-a"), PI_CODING_AGENT_SESSION_DIR: sessions });
+    stub({ ...SANDBOXED, PI_CODING_AGENT_SESSION_DIR: sessions });
 
     await started("prune", host);
 
     await vi.waitFor(() => expect(existsSync(old)).toBe(false));
 
     expect(readdirSync(sessions)).toEqual(["current.jsonl"]);
-    expect(readdirSync(host.info.agentDir)).toEqual([]);
   });
 });
 
