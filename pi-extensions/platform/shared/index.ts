@@ -70,6 +70,15 @@ export {
 } from "./plugin/settings-files.ts";
 export { ensureProjectSubdir, projectPath } from "./project-dir.ts";
 export {
+  RUN_MANIFEST,
+  type RunCleanup,
+  type RunManifest,
+  runRules,
+  runsDir,
+  sessionlessStemsRoot,
+  sessionStem,
+} from "./runs/run-layout.ts";
+export {
   formatCost,
   formatMoney,
   formatPercent,

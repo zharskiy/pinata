@@ -24,7 +24,7 @@ const BUDGETS: Record<string, number> = {
   "pi-extensions/extensions/subagents/ARCHITECTURE.md": 11_000,
   "pi-extensions/platform/pi-adapter/ARCHITECTURE.md": 12_000,
   "pi-extensions/extensions/transcript/ARCHITECTURE.md": 7_000,
-  "shared/common/session-prune/ARCHITECTURE.md": 8_000,
+  "pi-extensions/extensions/prune/core/sweep/ARCHITECTURE.md": 8_000,
   "pi-extensions/extensions/subagents/README.md": 9_000,
   "launcher/ARCHITECTURE.md": 32_000,
   "launcher/THREAT-MODEL.md": 18_500,

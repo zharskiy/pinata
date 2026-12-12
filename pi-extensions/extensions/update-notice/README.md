@@ -10,7 +10,7 @@ Part of [pinata](../../../README.md) · [Quick start](#quick-start) · [Developm
 
 ## Why
 
-A company that pins pinata and pi wants developers to hear when the team moves to new versions, and to read what changed once they have updated. Pinata runs the company's `update.check` program in the background at each interactive launch and hands its answer to pi in `PI_UPDATE_NOTICE_JSON`.
+A company that pins pinata and pi wants developers to hear when the team moves to new versions, and to read what changed once they have updated. Pinata runs the company's `update.check` program in the background at each interactive launch and hands its answer to pi; the kit's pinata config maps it to `PI_UPDATE_NOTICE_JSON`.
 
 This extension shows that answer in the session: a block for an available or required update, a line below the editor (the message's first line) while an update is required, and the team changelog once per entry. Without pinata, or without an `update.check`, it shows nothing.
 

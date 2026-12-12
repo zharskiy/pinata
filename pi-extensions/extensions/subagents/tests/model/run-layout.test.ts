@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { type RunCleanup, runRules } from "../../../../../shared/common/session-prune/index.ts";
 import { createBus } from "../../../../platform/extension-manager/index.ts";
+import { type RunCleanup, runRules } from "../../../../platform/shared/index.ts";
 import { createRegistry } from "../../core/agent-registry/registry.ts";
 import { MAIN_CALLER } from "../../core/model/agent-record.ts";
 import type { BusEvents } from "../../core/model/events.ts";
@@ -22,8 +22,8 @@ const newAgent = (dir: string, predecessorId?: string) => ({
   predecessorId,
 });
 
-describe("run manifests against session-prune", () => {
-  it("writes manifests whose links and worktree cleanup session-prune reads", () => {
+describe("run manifests against the shared run rules", () => {
+  it("writes manifests whose links and worktree cleanup prune reads", () => {
     const dir = agentsDirFor({ agentDir: tempDir(), id: "s-1" });
     const registry = createRegistry({ bus: createBus<BusEvents>(), handoffPath: (id) => join(dir, id) });
     const first = registry.create(newAgent(dir));

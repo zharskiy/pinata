@@ -1,12 +1,12 @@
 import { type Run, staleRuns } from "./agent-runs.ts";
-import type { Live } from "./live-markers.ts";
+import type { Held } from "./own-session.ts";
 import type { Aged, Sized } from "./real-dirs.ts";
 import type { Chain } from "./session-chains.ts";
 
 const DAY_MS = 86_400_000;
 
 export type Scan = {
-  live: Live;
+  held: Held;
   chains: Chain[];
   runs: Map<string, Run[]>;
   orphanRuns: Run[][];
@@ -23,17 +23,14 @@ export type Candidate = {
   mtime: number;
   id: string;
   bytes: number;
-  foreign: boolean;
   runs: Sized[];
   handoff?: Sized;
 };
 
 export type Plan = {
   chains: Candidate[][];
-  orphans: { runs: Sized[]; handoffs: Sized[] };
-  markers: string[];
+  orphans: { runs: Aged[]; handoffs: Aged[] };
   skipped: string | undefined;
-  foreign: number;
 };
 
 export type Removed = { sessions: number; runs: number; handoffs: number; bytes: number };
@@ -42,23 +39,22 @@ export const itemsOf = (removed: Removed) => removed.sessions + removed.runs + r
 
 export const cutoffAt = (now: number, days: number) => now - days * DAY_MS;
 
-export const removableAt = (chain: Chain, cutoff: number, forced = false) =>
-  (!chain.live || (forced && chain.foreign)) && chain.newest < cutoff;
+export const removableAt = (chain: Chain, cutoff: number) => !chain.kept && chain.newest < cutoff;
 
-export const keptIdsOf = (chains: readonly Chain[], cutoff: number, live: Live, forced = false) =>
+export const keptIdsOf = (chains: readonly Chain[], cutoff: number, held: Held) =>
   new Set([
-    ...live.ids,
+    ...held.ids,
     ...chains
-      .filter((chain) => !removableAt(chain, cutoff, forced))
+      .filter((chain) => !removableAt(chain, cutoff))
       .flatMap((chain) => chain.members.flatMap(({ id }) => id ?? [])),
   ]);
 
-export const plan = (scanned: Scan, cutoff: number, forced = false): Plan => {
+export const plan = (scanned: Scan, cutoff: number): Plan => {
   if (cutoff > scanned.latestCutoff) {
     throw new Error("plan: cutoff after the scan's latest cutoff");
   }
 
-  const keptIds = keptIdsOf(scanned.chains, cutoff, scanned.live, forced);
+  const keptIds = keptIdsOf(scanned.chains, cutoff, scanned.held);
   const fallbacks = [...scanned.fallbackRuns].flatMap(([id, runs]) => (keptIds.has(id) ? [] : [runs]));
   const handoffOf = (id: string) => {
     const owned = keptIds.has(id) ? undefined : scanned.owned.get(id);
@@ -68,14 +64,13 @@ export const plan = (scanned: Scan, cutoff: number, forced = false): Plan => {
 
   return {
     chains: scanned.chains
-      .filter((chain) => removableAt(chain, cutoff, forced))
+      .filter((chain) => removableAt(chain, cutoff))
       .map((chain) =>
         chain.members.map(({ file, mtime, id = "", bytes }) => ({
           file,
           mtime,
           id,
           bytes,
-          foreign: chain.foreign,
           runs: staleRuns(scanned.runs.get(file) ?? [], cutoff),
           handoff: handoffOf(id),
         })),
@@ -84,13 +79,9 @@ export const plan = (scanned: Scan, cutoff: number, forced = false): Plan => {
       runs: [...scanned.orphanRuns, ...fallbacks].flatMap((runs) => staleRuns(runs, cutoff)),
       handoffs: scanned.orphanHandoffs
         .filter(({ touched }) => touched < cutoff)
-        .map(({ dir, bytes }) => ({ dir, bytes })),
+        .map(({ dir, bytes, touched }) => ({ dir, bytes, touched })),
     },
-    markers: scanned.live.dead,
     skipped: scanned.skipped,
-    foreign: scanned.chains
-      .filter((chain) => chain.foreign && chain.newest < cutoff)
-      .reduce((total, chain) => total + chain.members.length, 0),
   };
 };
 
@@ -121,10 +112,10 @@ export const totals = (plan: Plan): Removed => {
 export const within = (fresh: Plan, confirmed: Plan): Plan => {
   const kept = contents(confirmed);
   const mtimes = new Map(kept.sessions.map((session) => [session.file, session.mtime]));
-  const foreign = new Set(kept.sessions.flatMap((session) => (session.foreign ? [session.file] : [])));
   const runs = new Set(kept.runs.map(({ dir }) => dir));
   const handoffs = new Set(kept.handoffs.map(({ dir }) => dir));
-  const confirmedRuns = (found: readonly Sized[]) => found.filter(({ dir }) => runs.has(dir));
+  const confirmedRuns = <Run extends Sized>(found: readonly Run[]) =>
+    found.filter(({ dir }) => runs.has(dir));
 
   return {
     ...fresh,
@@ -133,7 +124,6 @@ export const within = (fresh: Plan, confirmed: Plan): Plan => {
       .map((chain) =>
         chain.map((session) => ({
           ...session,
-          foreign: foreign.has(session.file),
           runs: confirmedRuns(session.runs),
           handoff: session.handoff && handoffs.has(session.handoff.dir) ? session.handoff : undefined,
         })),

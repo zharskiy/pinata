@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -13,7 +14,31 @@ const git = (args) =>
     stdio: ["ignore", "pipe", "pipe"],
   });
 
-const installed = { pinata: process.env.PINATA_VERSION, pi: process.env.PINATA_PI_VERSION };
+const EXTENSIONS = "npm:@zharskiy/pinata@";
+
+const agentDir = (process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi", "agent")).replace(
+  /^~(?=\/|$)/,
+  homedir(),
+);
+
+const extensionsVersion = () => {
+  try {
+    const { packages = [] } = JSON.parse(readFileSync(join(agentDir, "settings.json"), "utf8"));
+    const source = packages
+      .map((entry) => (typeof entry === "string" ? entry : entry?.source))
+      .find((entry) => typeof entry === "string" && entry.startsWith(EXTENSIONS));
+
+    return source?.slice(EXTENSIONS.length);
+  } catch {
+    return undefined;
+  }
+};
+
+const installed = {
+  pinata: process.env.PINATA_VERSION,
+  pi: process.env.PINATA_PI_VERSION,
+  extensions: extensionsVersion(),
+};
 
 try {
   git(["fetch", "--quiet"]);
@@ -22,7 +47,7 @@ try {
 }
 
 const manifest = JSON.parse(git(["show", "@{upstream}:versions.json"]));
-const differing = ["pinata", "pi"].filter((name) => installed[name] !== manifest[name]);
+const differing = ["pinata", "pi", "extensions"].filter((name) => installed[name] !== manifest[name]);
 const status = differing.length === 0 ? "current" : manifest.required === true ? "required" : "available";
 
 const lines = differing.map((name) => `- ${name} ${installed[name] ?? "unknown"} → ${manifest[name]}`);

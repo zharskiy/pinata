@@ -1,6 +1,7 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { sessionlessStemsRoot } from "../../../../platform/shared/index.ts";
 import { createFakeHost } from "../../../../test/framework/index.ts";
 import { agentsDirFor, handoffPathFor } from "../../core/model/paths.ts";
 
@@ -9,7 +10,9 @@ describe("agentsDirFor", () => {
     const info = { ...createFakeHost().info, id: "s1", agentDir: "/agent" };
 
     expect(agentsDirFor({ ...info, file: "/sessions/s1.jsonl" })).toBe("/sessions/s1/agents");
-    expect(agentsDirFor({ ...info, file: undefined })).toBe("/agent/pi-subagents/s1/agents");
+    expect(agentsDirFor({ ...info, file: undefined })).toBe(
+      join(sessionlessStemsRoot("/agent"), "s1", "agents"),
+    );
   });
 });
 

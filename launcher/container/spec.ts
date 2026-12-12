@@ -9,7 +9,7 @@ import {
   type NetworkRef,
   SERVICES_ALIAS,
 } from "../engine/index.ts";
-import { CONTAINER_SETTINGS } from "../sandbox-contract/index.ts";
+import { CONTAINER_SETTINGS, fixedSettings, withReferences } from "../sandbox-contract/index.ts";
 import {
   GUEST_HOME,
   GUEST_PATHS,
@@ -142,7 +142,7 @@ const sandboxEnv = (input: ContainerSpecInput) => ({
   CARGO_HTTP_CAINFO: GUEST_CA_BUNDLE,
   GIT_SSL_CAINFO: GUEST_CA_BUNDLE,
   GIT_TERMINAL_PROMPT: "0",
-  ...CONTAINER_SETTINGS,
+  ...withReferences(input.config.env.set, CONTAINER_SETTINGS),
   PINATA_STATUS: GUEST_PATHS.statusFile,
   PI_SKIP_VERSION_CHECK: "1",
   PI_TELEMETRY: "0",
@@ -293,7 +293,7 @@ export const buildContainerSpec = (input: ContainerSpecInput): LauncherContainer
     env: {
       GIT_OPTIONAL_LOCKS: "0",
       ...timeZoneEnv(input.timeZone),
-      ...config.env.set,
+      ...fixedSettings(config.env.set),
       ...sandboxEnv(input),
       ...handoverEnv(ownedPaths),
       ...forwarderEnv(input.servicePorts),

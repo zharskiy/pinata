@@ -28,12 +28,13 @@ You need pi on the host, macOS 13 or newer (Colima's `vz` VM), Node 22.19 or new
 
 ```bash
 npm install -g --legacy-peer-deps @zharskiy/pinata@<version>
+pi install npm:@zharskiy/pinata@<version>
 pinata install [--yes] [--no-mcp-import]
 ```
 
-Pinata never installs, updates or removes pi. Install it with `curl -fsSL https://pi.dev/install.sh | sh` or `npm install -g @earendil-works/pi-coding-agent`. Pinata uses pi's managed install, else the `npm install -g` one, never a `pi` on `PATH` or in a project.
+Pinata never installs, updates or removes pi or its packages. Install it with `curl -fsSL https://pi.dev/install.sh | sh` or `npm install -g @earendil-works/pi-coding-agent`. Pinata uses pi's managed install, else the `npm install -g` one, never a `pi` on `PATH` or in a project.
 
-`pinata install` registers pinata's extensions with host pi, writes the `pi` script to `~/.local/bin`, adds marked blocks to your shell profile and global git config, and runs `pinata init`. Open a new terminal.
+`pinata install` writes the `pi` script to `~/.local/bin`, adds marked blocks to your shell profile and global git config, and runs `pinata init`. Open a new terminal.
 
 `pinata install` imports the user-scope MCP servers of Claude Code, Cursor and Codex into `~/.pi/agent/mcp.json` and moves a local `/sse` url to the `/mcp` or `/stream` one that answers. On a terminal it first asks which of the apps it found to import from; `--yes`, `CI` or no terminal imports from all. A server you remove from pi's `mcp.json` returns at the next import: set `"enabled": false`, untick its app, or pass `--no-mcp-import`.
 
@@ -74,7 +75,7 @@ PINATA_ROOT="$HOME/Projects" pinata install
 | `pinata restart` | delete the sandbox VM with everything in it and create it again, once no pi session runs; the next pi rebuilds the image and reinstalls your extensions |
 | `pinata doctor [--verbose]` | prepare the sandbox like pi and report what needs attention by area, with the fix for each problem; --verbose lists every check with its detail |
 
-The VM stays up after pi exits until `pinata stop`.
+The VM runs after pi exits until `pinata stop`.
 
 `pinata restart` also deletes your services' data, the sessions kept inside when host pi uses a custom session dir or the sandbox's agent dir path, and the sandbox data of every other pinata install that shares the VM.
 
@@ -82,15 +83,15 @@ The VM stays up after pi exits until `pinata stop`.
 
 - **Log in on the host.** Provider `/login` does not work inside; run `pi auth login <provider>` or `pi --no-sandbox`.
 - **Packages and MCP servers change on the host.** The sandbox picks up `pi install` and `pi mcp add` at its next launch, with your Mac's package versions.
-- **Skills come as copies.** Pi's skills, agents, prompts and themes are copied in at every launch, without secret-looking files or links into folders a sandbox can write.
+- **Skills come as copies.** Skills, prompts, themes and [`agentFiles`](CONFIGURATION.md#agent-files) are copied in each launch, minus secret-looking files and links into sandbox-writable folders.
 - **Private registries and glab need a recipe.** Your Mac's npm, pip and Maven settings give the sandbox nothing, and glab is absent; see [TOOL-CREDENTIALS.md](TOOL-CREDENTIALS.md).
 - **No Docker.** Declare a database in [`services`](CONFIGURATION.md#services) instead.
-- **Only HTTPS leaves.** Your Mac's `localhost` is out of reach, except MCP servers named in `egress.hostMcp`. Raw-socket tools such as `ping` do not work.
+- **Only HTTPS leaves.** Your Mac's `localhost` is out of reach, except MCP servers named in `egress.hostMcp`. Raw-socket tools like `ping` fail.
 - **Home lives in memory.** Keep caches in [`mounts.volumes`](CONFIGURATION.md#volumes); pi's own files live in one volume every folder shares.
 - **Build output is shared with your Mac** and built for Linux.
-- **Sessions are shared.** `/resume` on your Mac lists sandbox sessions, and a daily prune removes old ones by `/prune`'s days.
+- **Sessions are shared.** `/resume` on your Mac lists sandbox sessions, and prune removes old ones by `/prune`'s days.
 - **Clipboard and pasted images work.** Copy reaches the macOS clipboard, and pasted image paths and Ctrl+V images are copied in; `terminal.clipboard: false` turns this off.
-- **Some settings come back.** Model, theme and similar preferences changed inside are copied to your Mac when pi exits ([Settings written back](CONFIGURATION.md#settings-written-back)).
+- **Some settings come back.** Model, theme and other preferences changed inside reach your Mac when pi exits ([Settings written back](CONFIGURATION.md#settings-written-back)).
 
 ### Where pi can start
 
@@ -116,7 +117,7 @@ Your settings live in `~/.pi/agent/pinata/config.json`, one file for every folde
 
 ## Rolling out to a team
 
-[examples/company/](../examples/company/README.md) pins pinata and pi versions, installs and updates every machine, and merges company keys into each user's config. Set [`update.command`](CONFIGURATION.md#update) to run it from `pinata update`, and `update.check` to tell developers when the team moves.
+[examples/company/](../examples/company/README.md) pins versions, installs and updates every machine, and merges company keys into each user's config. Set [`update.command`](CONFIGURATION.md#update) to run it from `pinata update`, and `update.check` to tell developers when the team moves.
 
 ## Troubleshooting
 

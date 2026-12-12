@@ -6,11 +6,10 @@ export type Member = {
   id?: string;
   bytes: number;
   parent?: string;
-  live: boolean;
-  foreign: boolean;
+  kept: boolean;
 };
 
-export type Chain = { members: Member[]; newest: number; live: boolean; foreign: boolean };
+export type Chain = { members: Member[]; newest: number; kept: boolean };
 
 const disjoint = (count: number) => {
   const roots = Array.from({ length: count }, (_, node) => node);
@@ -81,8 +80,6 @@ export const chainsOf = (members: readonly Member[]): Chain[] => {
   return [...groups.values()].map((chained) => ({
     members: chained,
     newest: chained.reduce((newest, member) => Math.max(newest, member.mtime), -Infinity),
-    live: chained.some((member) => member.live),
-    foreign:
-      chained.some((member) => member.foreign) && chained.every((member) => !member.live || member.foreign),
+    kept: chained.some((member) => member.kept),
   }));
 };

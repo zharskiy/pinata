@@ -1,11 +1,12 @@
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CONTAINER_SETTINGS,
-  launchSettings,
+  fixedSettings,
   NOTICE_STATUSES,
   noticeSettings,
+  withReferences,
 } from "../launcher/sandbox-contract/index.ts";
 import {
   createFakeAgentRuntime,
@@ -16,6 +17,14 @@ import {
 } from "../pi-extensions/test/framework/index.ts";
 
 usePrivateTmpdir();
+
+const KIT_SET: Readonly<Record<string, string>> = JSON.parse(
+  readFileSync(join(import.meta.dirname, "..", "examples", "company", "config.fragment.json"), "utf8"),
+).env.set;
+
+const SANDBOXED = { ...fixedSettings(KIT_SET), ...withReferences(KIT_SET, CONTAINER_SETTINGS) };
+
+const kitNotice = (notice: string) => withReferences(KIT_SET, noticeSettings(notice));
 
 const temp = useTempDirs();
 
@@ -57,18 +66,17 @@ const sessionIn = (folder: string) => {
   return file;
 };
 
-const prunedHost = (sessions: (agentDir: string) => string) => {
-  const host = freshHost();
+const DAY_MS = 86_400_000;
 
-  writeFileSync(join(host.info.agentDir, "pi-prune.json"), JSON.stringify({ days: 0 }));
-  host.info = { ...host.info, file: sessionIn(sessions(host.info.agentDir)) };
+const oldSessionIn = (folder: string) => {
+  const file = join(folder, "old.jsonl");
+  const then = new Date(Date.now() - 400 * DAY_MS);
 
-  return host;
+  writeFileSync(file, `${JSON.stringify({ type: "session", version: 3, id: "old", cwd: "/x" })}\n`);
+  utimesSync(file, then, then);
+
+  return file;
 };
-
-const markersIn = (folder: string, side: string) => readdirSync(join(folder, ".pi-prune", side));
-
-const liveDirOf = (agentDir: string) => join(agentDir, "pi-prune", "live");
 
 const errorsOf = (host: ReturnType<typeof freshHost>) =>
   host.notices.filter((notice) => notice.level === "error").map((notice) => notice.message);
@@ -82,42 +90,30 @@ afterEach(() => {
 });
 
 describe("prune under the sandbox contract's settings", () => {
-  it("marks the session folder pinata hands it with the launch id, on the sandbox side only", async () => {
+  it("sweeps the session folder pi is handed and keeps the open session", async () => {
     const sessions = temp.make("pi-sandbox-sessions-");
+    const host = freshHost();
+    const open = sessionIn(sessions);
+    const old = oldSessionIn(sessions);
 
-    stub({ ...CONTAINER_SETTINGS, ...launchSettings("launch-a"), PI_CODING_AGENT_SESSION_DIR: sessions });
+    host.info = { ...host.info, file: open };
+    stub({ ...SANDBOXED, PI_CODING_AGENT_SESSION_DIR: sessions });
 
-    const host = await started(
-      "prune",
-      prunedHost(() => sessions),
-    );
+    await started("prune", host);
 
-    expect(markersIn(sessions, "sandbox")).toEqual([`launch-a.${process.pid}.current.jsonl`]);
-    expect(existsSync(liveDirOf(host.info.agentDir))).toBe(false);
-  });
+    await vi.waitFor(() => expect(existsSync(old)).toBe(false));
 
-  it("stays on the sandbox side with a random id when pi's exec carries no launch id", async () => {
-    stub(CONTAINER_SETTINGS);
-
-    const host = await started(
-      "prune",
-      prunedHost((agentDir) => join(agentDir, "sessions", "slug")),
-    );
-
-    expect(markersIn(join(host.info.agentDir, "sessions", "slug"), "sandbox")).toEqual([
-      expect.stringMatching(/^[0-9a-f]{16}\.\d+\.current\.jsonl$/),
-    ]);
-    expect(existsSync(liveDirOf(host.info.agentDir))).toBe(false);
+    expect(readdirSync(sessions)).toEqual(["current.jsonl"]);
   });
 });
 
-describe("subagents under the sandbox contract's settings", () => {
+describe("subagents under the company kit's sandbox settings", () => {
   it("refuses a user agent only with the settings", async () => {
     const host = await started("subagents");
 
     await host.runCommand("agents", "create reviewer-sql");
 
-    stub(CONTAINER_SETTINGS);
+    stub(SANDBOXED);
 
     const sandboxed = await started("subagents");
 
@@ -130,7 +126,7 @@ describe("subagents under the sandbox contract's settings", () => {
   });
 });
 
-describe("mcp-import under the sandbox contract's settings", () => {
+describe("mcp-import under the company kit's sandbox settings", () => {
   it("writes the user mcp.json only without the settings", async () => {
     writeFileSync(
       join(process.env.HOME ?? "", ".claude.json"),
@@ -141,7 +137,7 @@ describe("mcp-import under the sandbox contract's settings", () => {
 
     await host.runCommand("mcp-import", "claude apply");
 
-    stub(CONTAINER_SETTINGS);
+    stub(SANDBOXED);
 
     const sandboxed = await started("mcp-import");
 
@@ -164,13 +160,13 @@ const NOTICE_SHOWN: Readonly<Record<NoticeStatus, { banners: unknown[]; notice?:
   },
 };
 
-describe("update-notice under the sandbox contract's settings", () => {
+describe("update-notice under the company kit's mapping of the sandbox contract's notice", () => {
   it("knows what each status of the contract shows", () => {
     expect(Object.keys(NOTICE_SHOWN)).toEqual([...NOTICE_STATUSES]);
   });
 
   it.each(NOTICE_STATUSES)("shows the %s status", async (status) => {
-    stub(noticeSettings(JSON.stringify({ status, message: "m" })));
+    stub(kitNotice(JSON.stringify({ status, message: "m" })));
 
     const host = await started("update-notice");
 
@@ -181,7 +177,7 @@ describe("update-notice under the sandbox contract's settings", () => {
 
   it("shows a changelog under its title", async () => {
     stub(
-      noticeSettings(
+      kitNotice(
         JSON.stringify({ status: "current", changelog: { id: "c1", markdown: "- new", title: "Team News" } }),
       ),
     );

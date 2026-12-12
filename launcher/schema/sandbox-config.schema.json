@@ -498,6 +498,28 @@
         }
       }
     },
+    "agentFiles": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$",
+        "description": "One file or folder name directly in pi's agent folder."
+      },
+      "description": "Files and folders of pi's agent folder copied read-only into the sandbox at each launch, beyond the prompts, skills, themes, extensions, AGENTS.md, SYSTEM.md and keybindings.json it always gets. Secret-looking names inside are left out. Pinata refuses secret-looking names, the agent folder's credential and pinata files, sessions, bin, and settings files, which belong in writeBack.add."
+    },
+    "daily": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "string",
+          "pattern": "^[^\\u0000]*$"
+        },
+        "description": "One command as its argument list, run without a shell; the first entry names the command, and a first entry $PINATA_PI runs the pi pinata runs host jobs with."
+      },
+      "description": "Commands run on the host at most once a day, in order, in the background from the home folder, with the launching environment plus PINATA_VERSION and PI_CODING_AGENT_DIR; each for at most 5 minutes. Up to 1 MiB of output a day goes to the daily log; a failure is reported once and does not stop the others. Pinata skips, with a warning, a command with an absolute item in a folder a sandbox can write."
+    },
     "services": {
       "type": "array",
       "items": {
@@ -653,13 +675,8 @@
                     "CARGO_HTTP_CAINFO",
                     "GIT_SSL_CAINFO",
                     "PINATA",
-                    "PI_PRUNE_SIDE",
-                    "PI_SUBAGENTS_USER_SCOPE",
-                    "PI_MCP_IMPORT_USER_SCOPE",
                     "PINATA_LAUNCH_ID",
-                    "PI_PRUNE_LAUNCH",
                     "PINATA_SESSION_NOTICE",
-                    "PI_UPDATE_NOTICE_JSON",
                     "PINATA_AWAIT_HANDOVER",
                     "PINATA_SERVICE_PORTS",
                     "PINATA_SERVICES_HOST",
@@ -707,13 +724,8 @@
                     "CARGO_HTTP_CAINFO",
                     "GIT_SSL_CAINFO",
                     "PINATA",
-                    "PI_PRUNE_SIDE",
-                    "PI_SUBAGENTS_USER_SCOPE",
-                    "PI_MCP_IMPORT_USER_SCOPE",
                     "PINATA_LAUNCH_ID",
-                    "PI_PRUNE_LAUNCH",
                     "PINATA_SESSION_NOTICE",
-                    "PI_UPDATE_NOTICE_JSON",
                     "PINATA_AWAIT_HANDOVER",
                     "PINATA_SERVICE_PORTS",
                     "PINATA_SERVICES_HOST",
@@ -738,9 +750,10 @@
           },
           "additionalProperties": {
             "type": "string",
-            "pattern": "^[^\\u0000]*$"
+            "pattern": "^[^\\u0000]*$",
+            "not": { "pattern": "^\\$PINATA(?!$|_LAUNCH_ID$|_SESSION_NOTICE$)[A-Z0-9_]*$" }
           },
-          "description": "Environment variables set in the sandbox container for pi and everything it runs, name to literal value; nothing in a value is expanded. The names pinata sets itself (listed under env.allow, and the proxy variables in any case) are refused. A name that is also in env.allow takes this value, not the host's."
+          "description": "Environment variables set in the sandbox container for pi and everything it runs, name to literal value; nothing in a value is expanded, except that a whole value $PINATA, $PINATA_LAUNCH_ID or $PINATA_SESSION_NOTICE copies that variable wherever pinata sets it, including host pi of pi --no-sandbox, and sets nothing elsewhere. The names pinata sets itself (listed under env.allow, and the proxy variables in any case) are refused. A name that is also in env.allow takes this value, not the host's."
         }
       }
     },
@@ -849,21 +862,13 @@
       "properties": {
         "enabled": {
           "type": "boolean",
-          "description": "Write sandbox changes of the listed keys back to the host. On by default."
+          "description": "Write sandbox changes of the listed keys back to the host. On by default. Off, the files of add are still copied in, and the session notice keeps no changelog, since its seen mark could not come back."
         },
         "exclude": {
           "type": "object",
           "description": "Per built-in file, built-in keys to stop writing back. Pinata refuses a key that is not on the built-in list of that file.",
           "propertyNames": {
-            "enum": [
-              "settings.json",
-              "pi-subagents.json",
-              "pi-style.json",
-              "pi-notifications.json",
-              "pi-session-limits.json",
-              "pi-prune.json",
-              "pi-update-notice.json"
-            ]
+            "enum": ["settings.json"]
           },
           "additionalProperties": {
             "type": "array",
@@ -874,7 +879,7 @@
         },
         "add": {
           "type": "object",
-          "description": "Per file, keys to write back with the check their value must pass. A built-in key gets the new check; a new pi-<name>.json file is copied whole into the sandbox and written back.",
+          "description": "Per file, keys to write back with the check their value must pass. A built-in key gets the new check. Each pi-<name>.json named here is copied whole into the sandbox at every launch, even with no keys or with write-back off; never name one that holds secrets.",
           "propertyNames": {
             "type": "string",
             "pattern": "^(settings\\.json|pi-[a-z0-9-]+\\.json)$"
@@ -882,20 +887,6 @@
           "patternProperties": {
             "^settings\\.json$": {
               "$ref": "#/$defs/writeBackSettingsKeys"
-            },
-            "^pi-subagents\\.json$": {
-              "allOf": [
-                {
-                  "$ref": "#/$defs/writeBackKeys"
-                },
-                {
-                  "propertyNames": {
-                    "not": {
-                      "enum": ["disabledPlugins", "knowledgeTool"]
-                    }
-                  }
-                }
-              ]
             }
           },
           "additionalProperties": {

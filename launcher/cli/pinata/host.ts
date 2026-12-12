@@ -1,12 +1,10 @@
-import { join, resolve } from "node:path";
-import { isPlainObject } from "../../../shared/helpers/index.ts";
-import { LauncherError, lstatOrUndefined, readJsonObject, realOrResolved } from "../../shared/index.ts";
+import { join } from "node:path";
+import { LauncherError, lstatOrUndefined, realOrResolved } from "../../shared/index.ts";
 import { busyText, VM_TOOL, VM_TOOL_CLIENT } from "../../vm/index.ts";
 import { vmSessions } from "../core/busy.ts";
-import { type CliDeps, hostAgentDirOf, pathsOf } from "../core/deps.ts";
-import { ChildFailure, quietDeps, runQuietly, type Steps } from "../core/steps.ts";
+import { type CliDeps, pathsOf } from "../core/deps.ts";
+import { runQuietly, type Steps } from "../core/steps.ts";
 import { isOlderVersion, launcherVersion } from "../core/versions.ts";
-import { intercept } from "../intercept.ts";
 
 export const PACKAGE = "@zharskiy/pinata";
 
@@ -14,15 +12,6 @@ const output = async (deps: CliDeps, file: string, args: string[]) => {
   const result = await deps.runner.run(file, args, { cwd: deps.home }).catch(() => undefined);
 
   return result?.code === 0 ? result.stdout.trim() : undefined;
-};
-
-export const hostPiQuietly = async (deps: CliDeps, args: string[]) => {
-  const quiet = quietDeps(deps);
-  const code = await intercept(args, quiet.deps);
-
-  if (code !== 0) {
-    throw new ChildFailure(["pi", ...args], code ?? 1, quiet.output());
-  }
 };
 
 export const refuseRoot = () => {
@@ -93,14 +82,4 @@ export const isCheckout = async (deps: CliDeps, packageDir: string) => {
   }
 
   return false;
-};
-
-export const piSources = async (deps: CliDeps) => {
-  const agentDir = hostAgentDirOf(deps);
-  const packages = (await readJsonObject(join(agentDir, "settings.json")))?.packages;
-
-  return (Array.isArray(packages) ? packages : [])
-    .map((entry) => (isPlainObject(entry) ? entry.source : entry))
-    .filter((source): source is string => typeof source === "string")
-    .map((source) => (/^[a-z+]+:/.test(source) ? source : resolve(agentDir, source)));
 };

@@ -7,6 +7,8 @@ import type { HostLinkGuard } from "../../provision/types.ts";
 import { stateLayout } from "../../shared/index.ts";
 import { NO_STATUS, OPEN_GUARD, tempDir, writeText } from "./fixtures.ts";
 
+const AGENT_FILES = ["agents", "team-notes.md"];
+
 const derived = (
   key = "pinata-aaaaaaaaaaaaaaaaaaaaaaaa",
   gitIdentity: GitIdentity = {},
@@ -63,7 +65,7 @@ const hostAgentDir = async () => {
 
   await writeText(join(dir, "AGENTS.md"), "rules\n");
 
-  await writeText(join(dir, "pi-subagents-knowledge.md"), "Ask the wiki.\n");
+  await writeText(join(dir, "team-notes.md"), "Ask the wiki.\n");
 
   await writeText(join(dir, "auth.json"), '{"real":"SECRET"}');
 
@@ -80,6 +82,7 @@ describe("renderAgentDir", () => {
       stateDir,
       hostAgentDir: host,
       hostHome: host,
+      agentFiles: AGENT_FILES,
       derived: derived(),
       status: NO_STATUS,
       guard: OPEN_GUARD,
@@ -97,11 +100,11 @@ describe("renderAgentDir", () => {
       "keybindings.json",
       "mcp.json",
       "models.json",
-      "pi-subagents-knowledge.md",
       "skills/",
       "skills/deploy/",
       "skills/deploy/SKILL.md",
       "skills/deploy/run.sh",
+      "team-notes.md",
       "tools/",
       "tools/gitconfig",
       "tools/m2-settings.xml",
@@ -114,6 +117,57 @@ describe("renderAgentDir", () => {
     expect((await lstat(join(result.renderDir, "skills", "deploy", "run.sh"))).mode & 0o777).toBe(0o755);
   });
 
+  it("copies only the agent files the config lists beyond pi's own", async () => {
+    const host = await hostAgentDir();
+    const result = await renderAgentDir({
+      stateDir: tempDir("render-state"),
+      hostAgentDir: host,
+      hostHome: host,
+      agentFiles: ["team-notes.md", "absent"],
+      derived: derived(),
+      status: NO_STATUS,
+      guard: OPEN_GUARD,
+    });
+    const tree = await listTree(result.renderDir);
+
+    expect(tree).toContain("team-notes.md");
+    expect(tree.filter((path) => path.startsWith("agents") || path.startsWith("absent"))).toEqual([]);
+  });
+
+  it("leaves out a listed entry whose own name looks like a secret, and keeps pi's own entries whole", async () => {
+    const host = await hostAgentDir();
+    const listed = ["credentials", "secrets", "id_ed25519", "token.json", "server.pem"];
+
+    await Promise.all([
+      writeText(join(host, "credentials", "a.md"), "x\n"),
+      writeText(join(host, "secrets", "x"), "x\n"),
+      writeText(join(host, "id_ed25519"), "x\n"),
+      writeText(join(host, "token.json"), "{}"),
+      writeText(join(host, "server.pem"), "x\n"),
+    ]);
+
+    const result = await renderAgentDir({
+      stateDir: tempDir("render-state"),
+      hostAgentDir: host,
+      hostHome: host,
+      agentFiles: listed,
+      derived: derived(),
+      status: NO_STATUS,
+      guard: OPEN_GUARD,
+    });
+    const tree = await listTree(result.renderDir);
+
+    expect(tree.filter((path) => listed.some((name) => path.startsWith(name)))).toEqual([]);
+    expect(tree).toContain("keybindings.json");
+    expect(result.notices).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("credentials looks like a secrets directory"),
+        expect.stringContaining("secrets looks like a secrets directory"),
+        expect.stringContaining("id_ed25519 (secret-looking name)"),
+      ]),
+    );
+  });
+
   it("rewrites only the files whose content changed", async () => {
     const stateDir = tempDir("render-state");
     const host = await hostAgentDir();
@@ -122,6 +176,7 @@ describe("renderAgentDir", () => {
         stateDir,
         hostAgentDir: host,
         hostHome: host,
+        agentFiles: AGENT_FILES,
         derived: derived(key),
         status: NO_STATUS,
         guard: OPEN_GUARD,
@@ -153,6 +208,7 @@ describe("renderAgentDir", () => {
       stateDir,
       hostAgentDir: host,
       hostHome: host,
+      agentFiles: AGENT_FILES,
       derived: derived(),
       status: NO_STATUS,
       guard: OPEN_GUARD,
@@ -164,6 +220,7 @@ describe("renderAgentDir", () => {
       stateDir,
       hostAgentDir: host,
       hostHome: host,
+      agentFiles: AGENT_FILES,
       derived: derived(),
       status: NO_STATUS,
       guard: OPEN_GUARD,
@@ -180,6 +237,7 @@ describe("renderAgentDir", () => {
       stateDir,
       hostAgentDir: host,
       hostHome: host,
+      agentFiles: AGENT_FILES,
       derived: derived(),
       status: NO_STATUS,
       guard: OPEN_GUARD,
@@ -193,6 +251,7 @@ describe("renderAgentDir", () => {
       stateDir,
       hostAgentDir: host,
       hostHome: host,
+      agentFiles: AGENT_FILES,
       derived: derived(),
       status: NO_STATUS,
       guard: OPEN_GUARD,
@@ -209,6 +268,7 @@ describe("renderAgentDir", () => {
       stateDir,
       hostAgentDir: host,
       hostHome: host,
+      agentFiles: AGENT_FILES,
       derived: derived(),
       status: NO_STATUS,
       guard: OPEN_GUARD,
@@ -235,6 +295,7 @@ describe("renderAgentDir", () => {
       stateDir,
       hostAgentDir: host,
       hostHome: host,
+      agentFiles: AGENT_FILES,
       derived: derived(),
       status: NO_STATUS,
       guard: OPEN_GUARD,
@@ -257,6 +318,7 @@ describe("renderAgentDir", () => {
       stateDir,
       hostAgentDir: host,
       hostHome: host,
+      agentFiles: AGENT_FILES,
       derived: derived(undefined, { name: 'Max "Z"', email: "max@corp.test" }),
       status: NO_STATUS,
       guard: OPEN_GUARD,
@@ -323,6 +385,7 @@ describe("renderAgentDir", () => {
       stateDir,
       hostAgentDir: host,
       hostHome: host,
+      agentFiles: AGENT_FILES,
       derived: derived(),
       status: NO_STATUS,
       guard: OPEN_GUARD,
@@ -360,6 +423,7 @@ describe("renderAgentDir fix round", () => {
       stateDir,
       hostAgentDir: host,
       hostHome: host,
+      agentFiles: AGENT_FILES,
       derived: derived(),
       status: NO_STATUS,
       guard: OPEN_GUARD,
@@ -381,6 +445,7 @@ describe("renderAgentDir fix round", () => {
       stateDir,
       hostAgentDir: host,
       hostHome: host,
+      agentFiles: AGENT_FILES,
       derived: derived(),
       status: NO_STATUS,
       guard: OPEN_GUARD,
@@ -393,6 +458,7 @@ describe("renderAgentDir fix round", () => {
       stateDir,
       hostAgentDir: host,
       hostHome: host,
+      agentFiles: AGENT_FILES,
       derived: derived(),
       status: NO_STATUS,
       guard: OPEN_GUARD,
@@ -409,6 +475,7 @@ describe("renderAgentDir fix round", () => {
         stateDir,
         hostAgentDir: host,
         hostHome: host,
+        agentFiles: AGENT_FILES,
         derived: derived(`pinata-${String(index).repeat(24)}`),
         status: NO_STATUS,
         guard: OPEN_GUARD,
@@ -428,6 +495,7 @@ describe("renderAgentDir fix round", () => {
     const inputOf = (host: string, key: string, setup: string[][]) => ({
       hostAgentDir: host,
       hostHome: host,
+      agentFiles: AGENT_FILES,
       derived: derived(key),
       status: { ...NO_STATUS, setup },
       guard: OPEN_GUARD,
@@ -461,6 +529,7 @@ describe("the user skills of ~/.agents/skills", () => {
       stateDir: tempDir("render-state"),
       hostAgentDir: host,
       hostHome,
+      agentFiles: AGENT_FILES,
       derived: derived(),
       status: NO_STATUS,
       guard: OPEN_GUARD,
@@ -507,6 +576,7 @@ describe("symlinks in the rendered host entries", () => {
       stateDir: tempDir("render-state"),
       hostAgentDir: host,
       hostHome,
+      agentFiles: AGENT_FILES,
       derived: derived(),
       status: NO_STATUS,
       guard,
@@ -778,6 +848,7 @@ describe("symlinks in the rendered host entries", () => {
       stateDir,
       hostAgentDir: host,
       hostHome: host,
+      agentFiles: AGENT_FILES,
       derived: derived(),
       status,
       guard: OPEN_GUARD,

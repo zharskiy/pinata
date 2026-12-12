@@ -1,7 +1,7 @@
 import { readdir, realpath, stat } from "node:fs/promises";
 import { basename, dirname, extname, join, posix } from "node:path";
 import { isWithin, MIB } from "../../shared/helpers/index.ts";
-import { isSecretName, lstatOrUndefined, readRegularFile } from "../shared/index.ts";
+import { isSecretDirName, isSecretFileName, lstatOrUndefined, readRegularFile } from "../shared/index.ts";
 import { inPool } from "./pool.ts";
 import type { HostLinkGuard } from "./types.ts";
 
@@ -17,6 +17,7 @@ export interface HostSource {
   key: string;
   label: string;
   agentsSkillsRoot?: string;
+  screened?: boolean;
 }
 
 const MAX_FILE_BYTES = 8 * MIB;
@@ -27,41 +28,14 @@ const FILE_MODE = 0o644;
 
 const EXECUTABLE_MODE = 0o755;
 
-const KEY_MATERIAL = new Set([".pem", ".key", ".p12", ".pfx", ".jks", ".keystore"]);
-
-const SECRET_FILES = new Set([
-  "auth.json",
-  "mcp-auth.json",
-  ".npmrc",
-  ".netrc",
-  ".pypirc",
-  ".git-credentials",
-]);
-
 const SKIPPED_DIRS = new Set([".git"]);
-
-const SECRET_DIRS = new Set(["secrets", ".secrets", "credentials", ".credentials"]);
 
 const PACKAGE_DIR = "node_modules";
 
 const isSecretDir = (name: string, relative: string) =>
-  SECRET_DIRS.has(name.toLowerCase()) && !relative.split("/").includes(PACKAGE_DIR);
-
-const SOURCE_FILES = new Set([".ts", ".tsx", ".mts", ".cts", ".js", ".mjs", ".cjs", ".md", ".css", ".html"]);
+  isSecretDirName(name) && !relative.split("/").includes(PACKAGE_DIR);
 
 const PRIVATE_KEY = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/;
-
-const isExcludedName = (name: string) => {
-  const lower = name.toLowerCase();
-
-  return (
-    SECRET_FILES.has(lower) ||
-    lower.startsWith(".env") ||
-    lower.startsWith("id_") ||
-    KEY_MATERIAL.has(extname(lower)) ||
-    (!SOURCE_FILES.has(extname(lower)) && isSecretName(name))
-  );
-};
 
 const holdsPrivateKey = (name: string, data: Buffer) =>
   extname(name).toLowerCase() === ".crt" && PRIVATE_KEY.test(data.toString("latin1"));
@@ -135,7 +109,9 @@ const candidates = async (walk: Walk, path: string, rest: string, chain: string[
   const key = posix.join(walk.source.key, rest);
   const label = posix.join(walk.source.label, rest);
   const named = (test: (name: string) => boolean) =>
-    !topLevel && (test(basename(path)) || test(posix.basename(rest)));
+    topLevel
+      ? walk.source.screened === true && (test(basename(path)) || test(walk.source.key))
+      : test(basename(path)) || test(posix.basename(rest));
 
   if (info.isDirectory() && named((name) => SKIPPED_DIRS.has(name))) {
     return NOTHING;
@@ -163,7 +139,7 @@ const candidates = async (walk: Walk, path: string, rest: string, chain: string[
     return NOTHING;
   }
 
-  if (named(isExcludedName)) {
+  if (named(isSecretFileName)) {
     return { ...NOTHING, left: [`${label} (secret-looking name)`] };
   }
 

@@ -1,4 +1,14 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, dirname, join, posix, relative, resolve, sep } from "node:path";
 import { cruise, type ICruiseResult } from "dependency-cruiser";
 import { describe, expect, it } from "vitest";
@@ -8,9 +18,11 @@ import {
   CLI_SURFACE,
   CRUISE_OPTIONS,
   CRUISED,
+  EXTENSION_INDEPENDENCE,
   LAUNCHER_GRAPH,
   LAUNCHER_ROWS,
 } from "./import-rules.ts";
+import { TEMP_DIR_PREFIX } from "./setup/stale-temp-dirs.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const TEST = join(ROOT, "test");
@@ -564,7 +576,7 @@ describe("architecture", () => {
       expect.arrayContaining([
         "launcher/image/Dockerfile",
         "launcher/cli/main.ts",
-        "shared/common/session-prune/index.ts",
+        "shared/common/mcp-migrate/index.ts",
         "pi-extensions/platform/shared/index.ts",
         "pi-extensions/extensions/update-notice/api/plugin.ts",
       ]),
@@ -705,8 +717,6 @@ const nameHits = (files: string[], names: string[]) =>
     });
   });
 
-const LAUNCHER_EXTENSION_NAMES_FILE = "config/write-back-table.ts";
-
 const LAUNCHER_EXTENSION_KEYS = [/\bchangelogSeen\b/];
 
 const launcherNamePatterns = (names: string[]) => [
@@ -714,68 +724,107 @@ const launcherNamePatterns = (names: string[]) => [
   ...LAUNCHER_EXTENSION_KEYS,
 ];
 
-const launcherExtensionNameHits = (files: string[], names: string[]) => {
+const matchingLines = (text: string, matches: (line: string) => boolean) =>
+  text
+    .split("\n")
+    .map((line, index) => ({ line, at: index + 1 }))
+    .filter(({ line }) => matches(line))
+    .map(({ at }) => at);
+
+const launcherNameMatcher = (names: string[]) => {
   const patterns = launcherNamePatterns(names);
 
-  return files.flatMap((file) =>
-    readFileSync(file, "utf8")
-      .split("\n")
-      .map((line, index) => ({ line, at: index + 1 }))
-      .filter(({ line }) => patterns.some((pattern) => pattern.test(line)))
-      .map(({ at }) => `launcher/${launcherPathOf(file)}:${at}`),
-  );
+  return (line: string) => patterns.some((pattern) => pattern.test(line));
 };
 
-const launcherExtensionNameScanned = () =>
-  shippedLauncherTree(LAUNCHER).filter((file) => {
-    const path = launcherPathOf(file);
+const launcherExtensionNameHits = (files: string[], names: string[]) => {
+  const matches = launcherNameMatcher(names);
 
-    return (
-      path !== LAUNCHER_EXTENSION_NAMES_FILE &&
-      !LAUNCHER_SCHEMA.test(path) &&
-      !isInside(SANDBOX_CONTRACT)(file)
-    );
-  });
+  return files.flatMap((file) =>
+    matchingLines(readFileSync(file, "utf8"), matches).map((at) => `launcher/${launcherPathOf(file)}:${at}`),
+  );
+};
 
 const extensionVariablePattern = (names: string[]) =>
   new RegExp(`\\bPI_(?:${names.map(upperSnakeOf).join("|")})_`, "g");
 
-const extensionVariableHits = (files: string[], names: string[]) => {
+const extensionVariableMatcher = (names: string[]) => {
   const pattern = extensionVariablePattern(names);
 
+  return (line: string) => [...line.matchAll(pattern)].length > 0;
+};
+
+const extensionVariableHits = (files: string[], names: string[]) => {
+  const matches = extensionVariableMatcher(names);
+
   return files.flatMap((file) =>
-    readFileSync(file, "utf8")
-      .split("\n")
-      .map((line, index) => ({ line, at: index + 1 }))
-      .filter(({ line }) => [...line.matchAll(pattern)].length > 0)
-      .map(({ at }) => `${repoPathOf(file)}:${at}`),
+    matchingLines(readFileSync(file, "utf8"), matches).map((at) => `${repoPathOf(file)}:${at}`),
   );
 };
 
 const extensionVariableScanned = () => [
-  ...shippedLauncherTree(LAUNCHER).filter(
-    (file) => !LAUNCHER_SCHEMA.test(launcherPathOf(file)) && !isInside(SANDBOX_CONTRACT)(file),
-  ),
+  ...shippedLauncherTree(LAUNCHER),
   ...[PLATFORM, COMMON, HELPERS]
     .flatMap(sourceFiles)
-    .filter(
-      (file) => !relative(ROOT, file).split(sep).includes("tests") && !isInside(SANDBOX_CONTRACT)(file),
-    ),
+    .filter((file) => !relative(ROOT, file).split(sep).includes("tests")),
 ];
 
+const INDEPENDENCE_SAMPLES: Record<string, string> = {
+  "pi-extensions/extensions/beta/index.ts": 'export { b } from "./api/b.ts";',
+  "pi-extensions/extensions/beta/api/b.ts": "export const b = 1;",
+  "pi-extensions/platform/shared/index.ts": "export const s = 1;",
+  "pi-extensions/extensions/alpha/api/entry.ts": 'import { b } from "../../beta/index.ts";',
+  "pi-extensions/extensions/alpha/api/detour.ts": 'import { b } from "../../../extensions/beta/api/b.ts";',
+  "pi-extensions/extensions/alpha/tests/a.test.ts": 'import type { b } from "../../beta/index.ts";',
+  "pi-extensions/extensions/alpha/core/own.ts":
+    'import { s } from "../../../platform/shared/index.ts";\nimport { e } from "../api/entry.ts";',
+  "pi-extensions/test/both.test.ts": 'import { b } from "../extensions/beta/index.ts";',
+};
+
+const independenceViolations = async () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), `${TEMP_DIR_PREFIX}independence-`)));
+
+  try {
+    Object.entries(INDEPENDENCE_SAMPLES).forEach(([path, text]) => {
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      writeFileSync(join(dir, path), `${text}\n`);
+    });
+
+    const forbidden = (CRUISE_OPTIONS.ruleSet?.forbidden ?? []).filter(
+      (rule) => rule.name === EXTENSION_INDEPENDENCE,
+    );
+    const { output: sample } = (await cruise(["pi-extensions"], {
+      ...CRUISE_OPTIONS,
+      baseDir: dir,
+      ruleSet: { forbidden },
+    })) as { output: ICruiseResult };
+
+    return sample.summary.violations.map((violation) => `${violation.from} -> ${violation.to}`).sort();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+
 describe("extension independence", () => {
-  it("names an extension's PI_<EXTENSION>_ variables in launcher, platform and common code only in launcher/sandbox-contract/", () => {
+  it("names no extension's PI_<EXTENSION>_ variable in launcher, platform and common code", () => {
     const scanned = extensionVariableScanned();
 
     expect(scanned.map(repoPathOf)).toEqual(
       expect.arrayContaining([
         "launcher/cli/core/launch.ts",
         "launcher/image/entrypoint.sh",
+        "launcher/sandbox-contract/contract.ts",
+        "launcher/schema/sandbox-config.schema.json",
         "pi-extensions/platform/shared/index.ts",
       ]),
     );
     expect(extensionVariableHits(scanned, folderNames())).toEqual([]);
-    expect(extensionVariableHits(sourceFiles(SANDBOX_CONTRACT), folderNames())).not.toEqual([]);
+    expect(
+      matchingLines(
+        ["env.PI_PRUNE_DAYS = days;", "env.PI_CODING_AGENT_DIR = dir;"].join("\n"),
+        extensionVariableMatcher(folderNames()),
+      ),
+    ).toEqual([1]);
   });
 
   it("lists every extension, and only those, in the extension-variable lint plugin", () => {
@@ -790,11 +839,19 @@ describe("extension independence", () => {
     const matches = (sample: string) => [...sample.matchAll(pattern)].length > 0;
 
     expect(
-      ['"PI_PRUNE_SIDE"', "env.PI_SUBAGENTS_USER_SCOPE", `\`\${x}PI_UPDATE_NOTICE_JSON\``].filter(
+      ['"PI_PRUNE_DAYS"', "env.PI_SUBAGENTS_USER_SCOPE", `\`\${x}PI_UPDATE_NOTICE_JSON\``].filter(
         (sample) => !matches(sample),
       ),
     ).toEqual([]);
     expect(["PI_CODING_AGENT_SESSION_DIR", "PI_TELEMETRY", "PINATA_LAUNCH_ID"].filter(matches)).toEqual([]);
+  });
+
+  it("forbids an import from one extension into another, index.ts included, and allows root tests through index.ts", async () => {
+    expect(await independenceViolations()).toEqual([
+      "pi-extensions/extensions/alpha/api/detour.ts -> pi-extensions/extensions/beta/api/b.ts",
+      "pi-extensions/extensions/alpha/api/entry.ts -> pi-extensions/extensions/beta/index.ts",
+      "pi-extensions/extensions/alpha/tests/a.test.ts -> pi-extensions/extensions/beta/index.ts",
+    ]);
   });
 
   it("never lets an extension name another extension", () => {
@@ -824,16 +881,30 @@ describe("extension independence", () => {
     expect(channels.filter((channel) => !channel.startsWith("pi:"))).toEqual([]);
   });
 
-  it(`keeps extension names in shipped launcher code to the write-back allowlist launcher/${LAUNCHER_EXTENSION_NAMES_FILE} and the schema text it pins`, () => {
-    const scanned = launcherExtensionNameScanned();
+  it("names no extension and no extension key anywhere in shipped launcher code, schema and contract", () => {
+    const scanned = shippedLauncherTree(LAUNCHER);
 
     expect(scanned.map(launcherPathOf)).toEqual(
-      expect.arrayContaining(["provision/render.ts", "cli/core/launch.ts", "image/Dockerfile"]),
+      expect.arrayContaining([
+        "provision/render.ts",
+        "cli/core/launch.ts",
+        "image/Dockerfile",
+        "config/write-back-table.ts",
+        "sandbox-contract/contract.ts",
+        "schema/sandbox-config.schema.json",
+      ]),
     );
     expect(launcherExtensionNameHits(scanned, folderNames())).toEqual([]);
     expect(
-      launcherExtensionNameHits([join(LAUNCHER, LAUNCHER_EXTENSION_NAMES_FILE)], folderNames()),
-    ).not.toEqual([]);
+      matchingLines(
+        [
+          'const file = "pi-subagents.json";',
+          "const seen = { changelogSeen: true };",
+          'const file = "settings.json";',
+        ].join("\n"),
+        launcherNameMatcher(folderNames()),
+      ),
+    ).toEqual([1, 2]);
   });
 
   it("lists every extension, and only those, in each name alternation of the launcher extension-name lint plugin", () => {

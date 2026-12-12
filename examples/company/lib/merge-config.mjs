@@ -14,13 +14,15 @@ import { dirname } from "node:path";
 
 const isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 
+const isValueSpec = (value) => isObject(value) && typeof value.type === "string";
+
 const readJson = (path, fallback) => (existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : fallback);
 
 const identity = (item) =>
   isObject(item) && typeof item.id === "string" ? `id:${item.id}` : JSON.stringify(item);
 
 const merge = (user, company, key) => {
-  if (key !== "update" && isObject(user) && isObject(company)) {
+  if (key !== "update" && isObject(user) && isObject(company) && !isValueSpec(company)) {
     return {
       ...user,
       ...Object.fromEntries(
@@ -113,7 +115,10 @@ const write = (path, before, after, pinata) => {
 
 const apply = ([config, fragment, removedKeys, repo, node, pinata]) => {
   const before = readJson(config, {});
-  const kept = readJson(removedKeys, []).reduce((value, dotted) => without(value, dotted.split(".")), before);
+  const kept = readJson(removedKeys, []).reduce(
+    (value, path) => without(value, Array.isArray(path) ? path : path.split(".")),
+    before,
+  );
 
   write(config, before, merge(kept, filled(fragment, repo, node)), pinata);
 };

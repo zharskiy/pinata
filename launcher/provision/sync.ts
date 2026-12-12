@@ -6,7 +6,7 @@ import {
   PERMISSION_BITS,
   PRIVATE_FILE_MODE,
 } from "../../shared/helpers/index.ts";
-import { BUILT_IN_EXTENSION_FILES, SETTINGS_FILE_NAME } from "../config/index.ts";
+import { SETTINGS_FILE_NAME } from "../config/index.ts";
 import type { JsonObject } from "../hostpi/index.ts";
 import {
   parseJsonObject,
@@ -233,11 +233,8 @@ const syncExtensionFile = async (input: SyncInput, name: string): Promise<Copied
   return { name, value: host.value, notices: [] };
 };
 
-const copiedNames = (synced: readonly SyncedFile[]) => [
-  ...new Set([
-    ...BUILT_IN_EXTENSION_FILES,
-    ...synced.map((file) => file.name).filter((name) => name !== SETTINGS_FILE_NAME),
-  ]),
+const copiedNames = (copied: readonly string[], synced: readonly SyncedFile[]) => [
+  ...new Set([...copied, ...synced.map((file) => file.name).filter((name) => name !== SETTINGS_FILE_NAME)]),
 ];
 
 type Copy = PromiseSettledResult<CopiedFile>;
@@ -285,7 +282,7 @@ const recordBaseline = (path: string, record: unknown) =>
   });
 
 const syncIn = async (input: SyncInput, allowlist: Allowlist, prior: PriorSync): Promise<SyncedIn> => {
-  const names = copiedNames(allowlist.synced);
+  const names = copiedNames(input.copied, allowlist.synced);
   const settings = syncSettings(input);
   const [copies, [removal]] = await Promise.all([
     Promise.allSettled([settings, ...names.map((name) => syncExtensionFile(input, name))]),

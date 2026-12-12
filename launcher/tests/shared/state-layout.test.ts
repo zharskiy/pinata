@@ -50,6 +50,11 @@ describe("stateLayout", () => {
     );
     expect(layout.providerHosts("1.5.0")).toBe("/state/provider-hosts/1.5.0.json");
     expect(layout.gcRecord).toBe("/state/gc.json");
+    expect(layout.daily).toEqual({
+      log: "/state/daily/daily.log",
+      record: "/state/daily/last-run.json",
+      lock: "/state/locks/daily.lock",
+    });
     expect(layout.ca).toBe("/state/ca");
     expect(layout.caLock).toBe("/state/ca/ca.lock");
     expect(layout.caKey).toBe("/state/ca/ca-key.pem");

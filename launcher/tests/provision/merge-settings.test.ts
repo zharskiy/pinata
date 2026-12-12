@@ -1,10 +1,10 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { BUILT_IN_WRITE_BACK } from "../../config/index.ts";
 import { syncVolumeFiles } from "../../provision/index.ts";
 import { processMark, stateLayout } from "../../shared/index.ts";
 import { createFakeBackend } from "../support/fake-backend.ts";
+import { EXTENSION_FILES, TEST_WRITE_BACK } from "../support/write-back.ts";
 import { runningContainer, tempDir, writeText } from "./fixtures.ts";
 
 const volumeText = (value: unknown) => (typeof value === "string" ? value : JSON.stringify(value));
@@ -43,7 +43,8 @@ describe("syncVolumeFiles for settings.json", () => {
         stateDir,
         hostAgentDir,
         workspaceRoot: rootOf(repoRoot),
-        allowlist: BUILT_IN_WRITE_BACK,
+        allowlist: TEST_WRITE_BACK,
+        copied: EXTENSION_FILES,
         hostHome,
       });
     };

@@ -1,5 +1,5 @@
 import { open } from "node:fs/promises";
-import { isPlainObject, KIB, parseJsonOrUndefined } from "../../helpers/index.ts";
+import { isPlainObject, KIB, parseJsonOrUndefined } from "../../../../../shared/helpers/index.ts";
 
 export type SessionHeader = { id: string; parentSession?: string };
 

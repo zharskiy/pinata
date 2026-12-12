@@ -3,7 +3,6 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { pathsOf } from "../../cli/core/deps.ts";
 import { refuseSandboxWritable } from "../../cli/core/host-pi.ts";
-import { testedPiVersion } from "../../cli/core/versions.ts";
 import { run } from "../../cli/index.ts";
 import { repoHash, writeRepoRecord } from "../../shared/index.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
@@ -11,6 +10,7 @@ import {
   createFakeBackend,
   createHarness,
   fakeHarness,
+  HOST_PI_VERSION,
   holdLaunch,
   noHostPiLine,
   writeManagedPi,
@@ -66,7 +66,7 @@ describe("the host pi of host jobs", () => {
     expect(await run([], harness.deps)).toBe(0);
     const sandboxBuilds = fake.builds.filter((build) => build.tag.startsWith("pinata-sandbox:"));
 
-    expect(sandboxBuilds.map((build) => build.args?.PI_VERSION)).toEqual([await testedPiVersion(), "99.0.0"]);
+    expect(sandboxBuilds.map((build) => build.args?.PI_VERSION)).toEqual([HOST_PI_VERSION, "99.0.0"]);
     expect(harness.stderr()).not.toContain("provider host table unavailable");
   });
 

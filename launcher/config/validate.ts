@@ -9,10 +9,12 @@ import {
   LauncherError,
   PLACEHOLDER_PREFIX,
   printable,
+  referenceProblem,
   TOOL_CONFIG_FORMATS,
   type ToolConfigFormat,
   URL_PARTS,
 } from "../shared/index.ts";
+import { agentFileProblem } from "./agent-files.ts";
 import { DEFAULT_SERVICE_USER } from "./defaults.ts";
 import { MAX_PORT, parseHostEntry, SECRET_MARKER } from "./egress-entry.ts";
 import { removedKeyProblem } from "./removed-keys.ts";
@@ -99,6 +101,8 @@ const settableVariable: Check = (value) =>
   variable(value) ?? (isLauncherSetVariable(value) ? "is set by pinata and cannot be set" : undefined);
 
 const withoutNul: Check = (value) => (value.includes("\0") ? "must not contain a NUL character" : undefined);
+
+const settableValue: Check = (value) => withoutNul(value) ?? referenceProblem(value);
 
 const absolutePath: Check = (value) =>
   value.startsWith("/") || value === "~" || value.startsWith("~/")
@@ -731,7 +735,7 @@ const CONFIG_SPEC: ObjectSpec = {
       type: "object",
       properties: {
         allow: namedList(forwardableVariable),
-        set: { type: "map", key: settableVariable, value: text(withoutNul) },
+        set: { type: "map", key: settableVariable, value: text(settableValue) },
       },
     },
     resources: {
@@ -749,9 +753,11 @@ const CONFIG_SPEC: ObjectSpec = {
     }),
     terminal: shape({ clipboard: flag }),
     writeBack: WRITE_BACK,
+    agentFiles: namedList(agentFileProblem),
     setup: { type: "array", items: ARGV },
     services: { type: "array", items: SERVICE, check: servicesCheck },
     update: shape({ check: ARGV, command: ARGV }),
+    daily: { type: "array", items: ARGV },
   },
 };
 

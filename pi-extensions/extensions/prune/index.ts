@@ -1,2 +1,2 @@
 /** @public */
-export { default } from "./api/extension.ts";
+export { default, INTERVALS, SETTINGS_FILE } from "./api/extension.ts";

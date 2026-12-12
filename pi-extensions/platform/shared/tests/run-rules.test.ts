@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { runRules } from "../paths.ts";
+import { runRules } from "../runs/run-layout.ts";
 
 describe("runRules", () => {
   it.each([

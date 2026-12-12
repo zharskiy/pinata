@@ -1,6 +1,6 @@
 import { mkdirSync, readdirSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { RUN_MANIFEST, runsDir } from "../../../../../shared/common/session-prune/index.ts";
+import { RUN_MANIFEST, runsDir } from "../../../../platform/shared/index.ts";
 import { createFakeHost, useTempDirs } from "../../../../test/framework/index.ts";
 
 const DAY_MS = 86_400_000;
@@ -69,23 +69,5 @@ export const fabricate = () => {
     return dir;
   };
 
-  const marker = (sessionId: string, pid: number) => {
-    const file = join(agentDir, "pi-prune", "live", `${sessionId}.${pid}.json`);
-
-    mkdirSync(join(file, ".."), { recursive: true });
-    writeFileSync(file, JSON.stringify({ id: sessionId, pid, file: null, parentSession: null }));
-
-    return file;
-  };
-
-  const folderMarker = (kind: "host" | "sandbox", name: string) => {
-    const file = join(slugDir, ".pi-prune", kind, name);
-
-    mkdirSync(join(file, ".."), { recursive: true });
-    writeFileSync(file, "");
-
-    return file;
-  };
-
-  return { root, agentDir, slugDir, handoffRoot, host, sessionIn, session, run, empty, marker, folderMarker };
+  return { root, agentDir, slugDir, handoffRoot, host, sessionIn, session, run, empty };
 };

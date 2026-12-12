@@ -1,7 +1,7 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { BUSY_CHANNEL, handoffPath } from "../../../../../platform/shared/index.ts";
+import { BUSY_CHANNEL, handoffPath, sessionlessStemsRoot } from "../../../../../platform/shared/index.ts";
 import { createFakeHost, flushMicrotasks, usageTotals } from "../../../../../test/framework/index.ts";
 import { agentDefinitionsPlugin } from "../../../api/plugins/agent-definitions.ts";
 import { agentRegistryPlugin } from "../../../api/plugins/agent-registry.ts";
@@ -216,6 +216,20 @@ describe("reload", () => {
 
     expect(restored?.state).toBe("failed");
     expect(busySignals(next.host.published)).toEqual([{ source: "pi-subagents", busy: false }]);
+  });
+
+  it("finds a run an older release kept in the old folder for runs without a session file", async () => {
+    const harness = createHarness(plugins);
+    const info = { ...harness.host.info, file: undefined };
+    const first = startPlugins(createFakeHost(info), harness.runtime, plugins);
+    const [record] = await spawnAgents(first, 1);
+
+    await first.host.shutdown("reload");
+    renameSync(sessionlessStemsRoot(info.agentDir), join(info.agentDir, "pi-subagents"));
+
+    const next = startPlugins(createFakeHost(info), harness.runtime, plugins);
+
+    expect(next.services.require("registry").get(record.id)?.description).toBe(record.description);
   });
 
   it("lists nothing from a parent when the session has none", async () => {

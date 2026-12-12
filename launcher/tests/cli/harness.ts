@@ -5,7 +5,6 @@ import { basename, dirname, join } from "node:path";
 import { PassThrough, Writable } from "node:stream";
 import { pathsOf } from "../../cli/core/deps.ts";
 import { sweepOrphans } from "../../cli/core/sweep.ts";
-import { testedPiVersion } from "../../cli/core/versions.ts";
 import type { Backend, CliDeps } from "../../cli/index.ts";
 import { piLauncherOf, shimScript } from "../../cli/pinata/shim.ts";
 import type { ExecSpec } from "../../engine/index.ts";
@@ -40,6 +39,8 @@ export interface HarnessOptions {
   machine?: CliDeps["machine"];
   workspaceRoot?: false | string;
 }
+
+export const HOST_PI_VERSION = "1.8.0";
 
 export const unreachable = (backend: Backend): Backend => ({
   ...backend,
@@ -412,7 +413,7 @@ export const createHarness = async (options: HarnessOptions = {}) => {
   mkdirSync(cwd, { recursive: true });
 
   if (options.hostPi !== false) {
-    await writeManagedPi(hostAgentDir, await testedPiVersion());
+    await writeManagedPi(hostAgentDir, HOST_PI_VERSION);
   }
 
   const bin = join(root, "home", ".local", "bin");

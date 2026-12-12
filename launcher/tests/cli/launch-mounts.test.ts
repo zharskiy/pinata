@@ -260,9 +260,9 @@ describe("setup", () => {
     expect(setupExec?.workdir).toBe(harness.repoRoot);
     expect(setupExec?.user).toBeUndefined();
     expect(setupExec?.containerId).toBe(piExec?.containerId);
-    expect(
-      [...Object.keys(setupExec?.env ?? {}), "PINATA_SESSION_NOTICE", "PI_UPDATE_NOTICE_JSON"].sort(),
-    ).toEqual(Object.keys(piExec?.env ?? {}).sort());
+    expect([...Object.keys(setupExec?.env ?? {}), "PINATA_SESSION_NOTICE"].sort()).toEqual(
+      Object.keys(piExec?.env ?? {}).sort(),
+    );
     expect(fake.execs[first]?.tty).toBe(false);
     expect(harness.stderr()).toContain("pinata: setup: npm ci\n");
   });

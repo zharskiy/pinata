@@ -41,3 +41,5 @@ export const LAUNCHER_SET_VARIABLES: readonly string[] = [
 
 export const isLauncherSetVariable = (name: string) =>
   LAUNCHER_SET_VARIABLES.includes(name) || PROXY_VARIABLES.includes(name.toUpperCase());
+
+export { referenceProblem } from "../sandbox-contract/index.ts";

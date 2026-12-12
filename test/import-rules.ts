@@ -62,6 +62,8 @@ const PI_PACKAGE = "^node_modules/(?:@earendil-works/[^/]+|typebox)/";
 const VITEST = "^node_modules/vitest/";
 const TESTS = "(?:^|/)tests/";
 
+export const EXTENSION_INDEPENDENCE = "extension-independence";
+
 const alternation = (names: string[]) => `(?:${names.join("|")})`;
 
 const rule = (
@@ -159,6 +161,12 @@ const IMPORT_RULES: IRegularForbiddenRuleType[] = [
     "platform/shared/ is reached from outside only through its index.ts.",
     { pathNot: "^pi-extensions/platform/shared/" },
     { path: "^pi-extensions/platform/shared/(?!index\\.ts$)" },
+  ),
+  rule(
+    EXTENSION_INDEPENDENCE,
+    "Extensions never import each other, not even through index.ts, which is the entry point for pi and for tests.",
+    { path: "^pi-extensions/extensions/([^/]+)/" },
+    { path: "^pi-extensions/extensions/", pathNot: "^pi-extensions/extensions/$1/" },
   ),
   rule(
     "sandbox-contract",

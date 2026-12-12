@@ -1,10 +1,12 @@
 import { isAbsolute, resolve } from "node:path";
-import { handoffRoot, NAMESPACE } from "../../../../shared/common/session-prune/index.ts";
-import { isProcessAlive } from "../../../../shared/helpers/index.ts";
 import { createManagedExtension } from "../../../platform/extension-manager/index.ts";
 import { globalRecord } from "../../../platform/pi-adapter/index.ts";
+import { handoffRoot } from "../../../platform/shared/index.ts";
 import { settingsSpec } from "../core/settings.ts";
+import { NAMESPACE } from "../core/sweep/settings.ts";
 import { type PruneDeps, prunePlugin } from "./plugin.ts";
+
+export { INTERVALS, SETTINGS_FILE } from "../core/sweep/settings.ts";
 
 export const pruneExtension = (deps: PruneDeps) =>
   createManagedExtension({
@@ -14,23 +16,17 @@ export const pruneExtension = (deps: PruneDeps) =>
     settings: settingsSpec,
   });
 
-const LAUNCH_ID = /^[\w-]+$/;
+export const sessionDirOf = (env: NodeJS.ProcessEnv) => {
+  const dir = env.PI_CODING_AGENT_SESSION_DIR;
 
-export const sandboxOf = (env: NodeJS.ProcessEnv): PruneDeps["sandbox"] =>
-  env.PI_PRUNE_SIDE === "sandbox"
-    ? {
-        sessionDir:
-          env.PI_CODING_AGENT_SESSION_DIR && isAbsolute(env.PI_CODING_AGENT_SESSION_DIR)
-            ? env.PI_CODING_AGENT_SESSION_DIR
-            : undefined,
-        launchId:
-          env.PI_PRUNE_LAUNCH && LAUNCH_ID.test(env.PI_PRUNE_LAUNCH) ? env.PI_PRUNE_LAUNCH : undefined,
-      }
-    : undefined;
+  return dir && isAbsolute(dir) ? dir : undefined;
+};
 
 export default pruneExtension({
   handoffRoot: handoffRoot(),
-  isAlive: isProcessAlive,
-  sandbox: sandboxOf(process.env),
-  process: globalRecord("prune", () => ({ swept: false })),
+  sessionDir: sessionDirOf(process.env),
+  print: (line) => {
+    process.stderr.write(`${line}\n`);
+  },
+  process: globalRecord("prune", () => ({})),
 });

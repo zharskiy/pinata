@@ -11,6 +11,8 @@ export const sandboxConfig = ({ mounts, ...overrides }: ConfigOverrides = {}): S
   setup: [],
   services: [],
   update: {},
+  daily: [],
+  agentFiles: [],
   env: { allow: ["TERM", "LANG"], set: {} },
   resources: { pids: 4096 },
   vm: {},

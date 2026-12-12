@@ -1,7 +1,7 @@
 import { lstat, mkdir, readdir, readFile, realpath, rm, stat } from "node:fs/promises";
 import { join, posix } from "node:path";
 import { PERMISSION_BITS } from "../../shared/helpers/index.ts";
-import { SUBAGENTS_AGENTS_DIR, SUBAGENTS_KNOWLEDGE_FILE } from "../config/index.ts";
+import { PI_AGENT_ENTRIES } from "../config/index.ts";
 import { GUEST_PROXY_HOST, GUEST_PROXY_PORT } from "../engine/index.ts";
 import type { GitIdentity } from "../hostpi/index.ts";
 import {
@@ -15,18 +15,6 @@ import {
 import { statusFile } from "./status.ts";
 import { type HostSource, readHostEntries, type Tree } from "./tree.ts";
 import type { RenderInput, RenderResult } from "./types.ts";
-
-const RENDER_COPIED_ENTRIES = [
-  SUBAGENTS_AGENTS_DIR,
-  "prompts",
-  "skills",
-  "themes",
-  "extensions",
-  "AGENTS.md",
-  "SYSTEM.md",
-  "keybindings.json",
-  SUBAGENTS_KNOWLEDGE_FILE,
-] as const;
 
 const AGENTS_SKILLS_KEY = "agents-skills";
 
@@ -101,11 +89,17 @@ const hostSources = async (input: RenderInput): Promise<HostSource[]> => {
   const agentsSkillsRoot = await realDirectory(agentsSkills);
 
   return [
-    ...RENDER_COPIED_ENTRIES.map((name) => ({
+    ...PI_AGENT_ENTRIES.map((name) => ({
       path: join(input.hostAgentDir, name),
       key: name,
       label: name,
       agentsSkillsRoot: name === "skills" ? agentsSkillsRoot : undefined,
+    })),
+    ...input.agentFiles.map((name) => ({
+      path: join(input.hostAgentDir, name),
+      key: name,
+      label: name,
+      screened: true,
     })),
     { path: agentsSkills, key: AGENTS_SKILLS_KEY, label: AGENTS_SKILLS_LABEL },
   ];
