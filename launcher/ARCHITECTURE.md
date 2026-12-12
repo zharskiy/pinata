@@ -92,7 +92,7 @@ sandbox-contract
 - The entrypoint makes `auth.json` a 0444 copy because pi locks it through its resolved path, which would land in the read-only render dir. It places links by atomic rename with retries because containers of one install start concurrently.
 - Root execs send `ROOT_EXEC_ENV`, which empties the loader variables, because the engine merges the container's env (an `LD_PRELOAD` from `env.set`) into every exec.
 - The engine creates volume roots root:root 0755, so the agent container and the pod hand them to their users with `CHOWN`; without that a service with another user could not write. `PINATA_AWAIT_HANDOVER` makes the entrypoint wait for the hand-over, since it may link a tool file into a folder that holds a volume (`~/.m2/settings.xml` beside `~/.m2/repository`).
-- The sandbox environment is the table in `sandbox-contract/`: what every container gets, the launch id (16 hex) on pi's exec and the setup exec, and the update notice on pi's exec. An extension ignores a value it cannot use. Prune also reads `PI_CODING_AGENT_SESSION_DIR`, set when sessions stay on the host.
+- The sandbox environment is the table in `sandbox-contract/`: what every container gets, the launch id (16 hex) on pi's exec and the setup exec, and the update notice on pi's exec. An extension ignores a value it cannot use.
 - An extension reads `PINATA*` never; `env.set` copies `PINATA_LAUNCH_ID` or `PINATA_SESSION_NOTICE` into its own variable (`$NAME`), so pinata names no extension variable. Extensions of earlier releases also read the `PINATA_*` names directly.
 - Pinata never installs, updates or removes pi or its packages. The only host pis are pi's managed install, else the pi of `npm install -g`, never a `PATH` or `npm link`ed pi.
 - `pinata init` is the only writer of `config.json`, only on the user's command, only its owned keys, and it re-reads the file before writing.
@@ -190,7 +190,7 @@ The slug is pi's formula, copied because pinata may not import pi.
 ## Lifecycle and sweep
 
 - Any failure after registration ends a launch like a normal exit.
-- The last live launch of a repository removes that repository's agent containers and sweeps its host session folder under the preparation lock, re-counting inside it. When another launch holds that lock, the end waits unless another launch of the repository is registered, which then owns the cleanup.
+- The last live launch of a repository removes that repository's agent containers and checks its host session folder under the preparation lock, re-counting inside it. When another launch holds that lock, the end waits unless another launch of the repository is registered, which then owns the cleanup.
 - The install's network, relay, proxy, token and services stay after a launch; the ground teardown removes them only when no launch of the state dir is live, counted under the ground lock, then collects images. It runs even when the sweep of the repositories failed, so it is the only proxy stop `pinata stop` needs.
 - The Colima VM keeps running after the last session ends: a cold start is slow, so the next launch should not pay for it. Only `pinata stop`, `restart`, `uninstall` or a reboot stop it.
 - The proxy checks the registry every 30 s and exits after two empty checks.

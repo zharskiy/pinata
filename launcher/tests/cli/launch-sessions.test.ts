@@ -13,12 +13,9 @@ import { run, runPinata } from "../../cli/index.ts";
 import { LABELS } from "../../engine/index.ts";
 import { liveLaunches, registerLaunch } from "../../launches/index.ts";
 import { processMark, sha256Hex, stateLayout } from "../../shared/index.ts";
-import type { HostSessions } from "../../workspace/index.ts";
 import { FAKE_NETWORK } from "../support/fake-backend.ts";
 import { exists } from "../support/temp-dir.ts";
 import { createFakeBackend, createHarness, fakeHarness, piSessions, sweepNow } from "./harness.ts";
-
-const OFF: HostSessions = { off: "host pi uses a custom session dir" };
 
 const OTHER_LAUNCH = "00000000000000aa";
 
@@ -186,7 +183,6 @@ describe("the cleanup at the end of a folder's last session", () => {
 
     const finished = finishLaunch(harness.deps, own.context, harness.deps.backend(), {
       launch,
-      sessions: OFF,
       signal: new AbortController().signal,
     });
 
@@ -229,7 +225,6 @@ describe("the cleanup at the end of a folder's last session", () => {
       ...launches.map((launch) =>
         finishLaunch(harness.deps, own.context, backend, {
           launch,
-          sessions: OFF,
           signal: new AbortController().signal,
         }),
       ),
@@ -265,7 +260,6 @@ describe("the cleanup at the end of a folder's last session", () => {
 
     const finished = finishLaunch(harness.deps, own.context, harness.deps.backend(), {
       launch,
-      sessions: OFF,
       signal: new AbortController().signal,
     });
 

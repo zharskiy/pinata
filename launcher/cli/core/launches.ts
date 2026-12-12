@@ -1,7 +1,6 @@
 import { removeLaunchContainer } from "../../container/index.ts";
 import { endLaunch, type Launch, newLaunchId, othersLive, registerLaunch } from "../../launches/index.ts";
 import { processMark, writeRepoRecord } from "../../shared/index.ts";
-import type { HostSessions } from "../../workspace/index.ts";
 import { type Backend, reachableOrUndefined } from "./backend.ts";
 import type { LaunchContext } from "./context.ts";
 import { type CliDeps, warnFailure, writeLine } from "./deps.ts";
@@ -88,7 +87,7 @@ export const finishLaunch = async (
   deps: CliDeps,
   context: LaunchContext,
   backend: Backend,
-  ending: { launch: Launch; sessions: HostSessions; signal: AbortSignal },
+  ending: { launch: Launch; signal: AbortSignal },
 ) => {
   const { launch, signal } = ending;
   const engine = await reachableOrUndefined(backend);

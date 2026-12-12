@@ -813,7 +813,7 @@ const sandboxSession = async (
         });
       }
 
-      await finishLaunch(deps, context, backend, { launch, sessions, signal: waits });
+      await finishLaunch(deps, context, backend, { launch, signal: waits });
     } finally {
       signals.finish();
     }
