@@ -460,8 +460,8 @@
                     "message": "Import shared only through shared/index.ts."
                   },
                   {
-                    "group": ["../*/**", "!../../**", "!../*/index.ts"],
-                    "message": "Import another extension only through extensions/<name>/index.ts."
+                    "group": ["../*/**", "!../../**"],
+                    "message": "Extensions never import each other; index.ts is the entry point for pi and for tests."
                   },
                   {
                     "group": ["**/test/framework/**", "**/evals/**", "**/test/**"],
@@ -504,8 +504,8 @@
                     "message": "Import shared only through shared/index.ts."
                   },
                   {
-                    "group": ["../../*/**", "!../../../**", "!../../*/index.ts"],
-                    "message": "Import another extension only through extensions/<name>/index.ts."
+                    "group": ["../../*/**", "!../../../**"],
+                    "message": "Extensions never import each other; index.ts is the entry point for pi and for tests."
                   },
                   {
                     "group": ["**/test/framework/**", "**/evals/**", "**/test/**"],
@@ -548,8 +548,8 @@
                     "message": "Import shared only through shared/index.ts."
                   },
                   {
-                    "group": ["../../../*/**", "!../../../../**", "!../../../*/index.ts"],
-                    "message": "Import another extension only through extensions/<name>/index.ts."
+                    "group": ["../../../*/**", "!../../../../**"],
+                    "message": "Extensions never import each other; index.ts is the entry point for pi and for tests."
                   },
                   {
                     "group": ["**/test/framework/**", "**/evals/**", "**/test/**"],
@@ -592,8 +592,8 @@
                     "message": "Import shared only through shared/index.ts."
                   },
                   {
-                    "group": ["../../../../*/**", "!../../../../../**", "!../../../../*/index.ts"],
-                    "message": "Import another extension only through extensions/<name>/index.ts."
+                    "group": ["../../../../*/**", "!../../../../../**"],
+                    "message": "Extensions never import each other; index.ts is the entry point for pi and for tests."
                   },
                   {
                     "group": ["**/test/framework/**", "**/evals/**", "**/test/**"],
@@ -637,7 +637,7 @@
                   },
                   {
                     "group": ["../../*/**", "!../../../**"],
-                    "message": "core/ and ui/ never import another extension; only api/ may, through its index.ts."
+                    "message": "Extensions never import each other; index.ts is the entry point for pi and for tests."
                   },
                   {
                     "group": ["**/test/framework/**", "**/evals/**", "**/test/**"],
@@ -685,7 +685,7 @@
                   },
                   {
                     "group": ["../../../*/**", "!../../../../**"],
-                    "message": "core/ and ui/ never import another extension; only api/ may, through its index.ts."
+                    "message": "Extensions never import each other; index.ts is the entry point for pi and for tests."
                   },
                   {
                     "group": ["**/test/framework/**", "**/evals/**", "**/test/**"],
@@ -733,7 +733,7 @@
                   },
                   {
                     "group": ["../../../../*/**", "!../../../../../**"],
-                    "message": "core/ and ui/ never import another extension; only api/ may, through its index.ts."
+                    "message": "Extensions never import each other; index.ts is the entry point for pi and for tests."
                   },
                   {
                     "group": ["**/test/framework/**", "**/evals/**", "**/test/**"],
@@ -787,7 +787,7 @@
                   },
                   {
                     "group": ["../../*/**", "!../../../**"],
-                    "message": "core/ and ui/ never import another extension; only api/ may, through its index.ts."
+                    "message": "Extensions never import each other; index.ts is the entry point for pi and for tests."
                   },
                   {
                     "group": ["**/test/framework/**", "**/evals/**", "**/test/**"],
@@ -835,7 +835,7 @@
                   },
                   {
                     "group": ["../../../*/**", "!../../../../**"],
-                    "message": "core/ and ui/ never import another extension; only api/ may, through its index.ts."
+                    "message": "Extensions never import each other; index.ts is the entry point for pi and for tests."
                   },
                   {
                     "group": ["**/test/framework/**", "**/evals/**", "**/test/**"],
@@ -883,7 +883,7 @@
                   },
                   {
                     "group": ["../../../../*/**", "!../../../../../**"],
-                    "message": "core/ and ui/ never import another extension; only api/ may, through its index.ts."
+                    "message": "Extensions never import each other; index.ts is the entry point for pi and for tests."
                   },
                   {
                     "group": ["**/test/framework/**", "**/evals/**", "**/test/**"],
@@ -930,8 +930,8 @@
                     "message": "Import shared only through shared/index.ts."
                   },
                   {
-                    "group": ["../../*/**", "!../../../**", "!../../*/index.ts"],
-                    "message": "Import another extension only through extensions/<name>/index.ts."
+                    "group": ["../../*/**", "!../../../**"],
+                    "message": "Extensions never import each other; index.ts is the entry point for pi and for tests."
                   },
                   {
                     "group": ["**/evals/**"],
@@ -974,8 +974,8 @@
                     "message": "Import shared only through shared/index.ts."
                   },
                   {
-                    "group": ["../../../*/**", "!../../../../**", "!../../../*/index.ts"],
-                    "message": "Import another extension only through extensions/<name>/index.ts."
+                    "group": ["../../../*/**", "!../../../../**"],
+                    "message": "Extensions never import each other; index.ts is the entry point for pi and for tests."
                   },
                   {
                     "group": ["**/evals/**"],
@@ -1018,8 +1018,8 @@
                     "message": "Import shared only through shared/index.ts."
                   },
                   {
-                    "group": ["../../../../*/**", "!../../../../../**", "!../../../../*/index.ts"],
-                    "message": "Import another extension only through extensions/<name>/index.ts."
+                    "group": ["../../../../*/**", "!../../../../../**"],
+                    "message": "Extensions never import each other; index.ts is the entry point for pi and for tests."
                   },
                   {
                     "group": ["**/evals/**"],

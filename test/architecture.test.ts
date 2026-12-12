@@ -1,4 +1,14 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, dirname, join, posix, relative, resolve, sep } from "node:path";
 import { cruise, type ICruiseResult } from "dependency-cruiser";
 import { describe, expect, it } from "vitest";
@@ -8,9 +18,11 @@ import {
   CLI_SURFACE,
   CRUISE_OPTIONS,
   CRUISED,
+  EXTENSION_INDEPENDENCE,
   LAUNCHER_GRAPH,
   LAUNCHER_ROWS,
 } from "./import-rules.ts";
+import { TEMP_DIR_PREFIX } from "./setup/stale-temp-dirs.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const TEST = join(ROOT, "test");
@@ -757,6 +769,42 @@ const extensionVariableScanned = () => [
     .filter((file) => !relative(ROOT, file).split(sep).includes("tests")),
 ];
 
+const INDEPENDENCE_SAMPLES: Record<string, string> = {
+  "pi-extensions/extensions/beta/index.ts": 'export { b } from "./api/b.ts";',
+  "pi-extensions/extensions/beta/api/b.ts": "export const b = 1;",
+  "pi-extensions/platform/shared/index.ts": "export const s = 1;",
+  "pi-extensions/extensions/alpha/api/entry.ts": 'import { b } from "../../beta/index.ts";',
+  "pi-extensions/extensions/alpha/api/detour.ts": 'import { b } from "../../../extensions/beta/api/b.ts";',
+  "pi-extensions/extensions/alpha/tests/a.test.ts": 'import type { b } from "../../beta/index.ts";',
+  "pi-extensions/extensions/alpha/core/own.ts":
+    'import { s } from "../../../platform/shared/index.ts";\nimport { e } from "../api/entry.ts";',
+  "pi-extensions/test/both.test.ts": 'import { b } from "../extensions/beta/index.ts";',
+};
+
+const independenceViolations = async () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), `${TEMP_DIR_PREFIX}independence-`)));
+
+  try {
+    Object.entries(INDEPENDENCE_SAMPLES).forEach(([path, text]) => {
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      writeFileSync(join(dir, path), `${text}\n`);
+    });
+
+    const forbidden = (CRUISE_OPTIONS.ruleSet?.forbidden ?? []).filter(
+      (rule) => rule.name === EXTENSION_INDEPENDENCE,
+    );
+    const { output: sample } = (await cruise(["pi-extensions"], {
+      ...CRUISE_OPTIONS,
+      baseDir: dir,
+      ruleSet: { forbidden },
+    })) as { output: ICruiseResult };
+
+    return sample.summary.violations.map((violation) => `${violation.from} -> ${violation.to}`).sort();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+
 describe("extension independence", () => {
   it("names no extension's PI_<EXTENSION>_ variable in launcher, platform and common code", () => {
     const scanned = extensionVariableScanned();
@@ -796,6 +844,14 @@ describe("extension independence", () => {
       ),
     ).toEqual([]);
     expect(["PI_CODING_AGENT_SESSION_DIR", "PI_TELEMETRY", "PINATA_LAUNCH_ID"].filter(matches)).toEqual([]);
+  });
+
+  it("forbids an import from one extension into another, index.ts included, and allows root tests through index.ts", async () => {
+    expect(await independenceViolations()).toEqual([
+      "pi-extensions/extensions/alpha/api/detour.ts -> pi-extensions/extensions/beta/api/b.ts",
+      "pi-extensions/extensions/alpha/api/entry.ts -> pi-extensions/extensions/beta/index.ts",
+      "pi-extensions/extensions/alpha/tests/a.test.ts -> pi-extensions/extensions/beta/index.ts",
+    ]);
   });
 
   it("never lets an extension name another extension", () => {
