@@ -70,7 +70,7 @@ sudo rm -f /Library/LaunchDaemons/local.pinata.maxfiles.plist
 ## Changed, nothing to do
 
 - `env.allow` defaults to `[]`, and the terminal variables (`TERM`, `COLORTERM`…) are always passed in, listed or not.
-- Prune keeps sessions a running pi holds by their recent file times, not marker files; the `.pi-prune/` folders and `~/.pi/agent/pi-prune/live/` older releases wrote can be deleted. The sweep removes nothing younger than 7 days.
+- Prune uses no marker files; the `.pi-prune/` folders and `~/.pi/agent/pi-prune/live/` older releases wrote can be deleted. The sweep removes nothing younger than 30 days.
 - Counts group thousands: `1,500 lines`, not `1500`.
 - A clipboard image whose path holds a bidi control character is refused; Ctrl+V then sends a bare Ctrl+V.
 - A VM that skipped a certificate of a `tls.extraCa` bundle installs it at the first launch and restarts its engine once.

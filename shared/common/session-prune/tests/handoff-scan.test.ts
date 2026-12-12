@@ -142,7 +142,7 @@ describe("handoff shortcuts", () => {
       expect(check.same).toEqual(check.fresh);
       expect(check.handoffs).toEqual(check.naive);
     });
-    expect(checks.map((check) => check.handoffs.length)).toEqual([5, 4, 3, 3, 2, 1]);
+    expect(checks.map((check) => check.handoffs.length)).toEqual([4, 3, 3, 2, 1]);
   });
 
   it("throws for a cutoff after the scan's latest cutoff", async () => {

@@ -62,7 +62,7 @@ The package installs two skills, `pinata-self-description` and `pinata-code-styl
 - **[spending](pi-extensions/extensions/spending/README.md)**: the session's total spend in the footer, subagents at every depth included.
 - **[context](pi-extensions/extensions/context/README.md)**: `/context` shows what fills the context window, per category, with cache hit rates.
 - **[notifications](pi-extensions/extensions/notifications/README.md)**: one terminal notification when pi waits for your input or a dialog waits unanswered.
-- **[prune](pi-extensions/extensions/prune/README.md)**: removes sessions, agent runs and handoff folders untouched for 180 days (`days`), keeping every session whose chain (sessions linked by parent, either way) holds an open or recent one; `/prune` shows what each interval would remove and asks before it removes, or sets the automatic interval.
+- **[prune](pi-extensions/extensions/prune/README.md)**: removes sessions, agent runs and handoff folders untouched for 180 days (`days`), keeping every session whose chain (sessions linked by parent, either way) holds a recent one; `/prune` shows what each interval would remove and asks before it removes, or sets the automatic interval.
 - **[model-default](pi-extensions/extensions/model-default/README.md)**: the model and thinking level you last picked (Enter in the selector, `/model <name>`, cycling, Shift+Tab) become pi's saved defaults, as Ctrl+S does, and a model switch keeps your thinking level.
 - **[update-notice](pi-extensions/extensions/update-notice/README.md)**: under pinata, the company update check's "Update Available" or "Update Required" block and its team changelog, shown once per entry, at session start.
 

@@ -96,7 +96,7 @@
       "pi-prune.json": {
         "days": {
           "type": "enum",
-          "values": [0, 7, 30, 60, 90, 180, 365]
+          "values": [0, 30, 60, 90, 180, 365]
         }
       },
       "pi-update-notice.json": {

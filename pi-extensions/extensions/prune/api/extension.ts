@@ -25,5 +25,5 @@ export default pruneExtension({
   print: (line) => {
     process.stderr.write(`${line}\n`);
   },
-  process: globalRecord("prune", () => ({ warned: false })),
+  process: globalRecord("prune", () => ({})),
 });

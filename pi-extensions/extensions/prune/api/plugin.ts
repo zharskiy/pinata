@@ -1,20 +1,16 @@
 import {
   itemsOf,
-  keepFresh,
   type Own,
   type Removed,
   type Sources,
   sweep,
   sweptDays,
 } from "../../../../shared/common/session-prune/index.ts";
-import { timerSlot } from "../../../../shared/helpers/index.ts";
 import type { SessionInfo } from "../../../platform/pi-adapter/index.ts";
 import type { Plugin } from "../../../platform/shared/index.ts";
 import type { PruneSettings } from "../core/settings.ts";
-import { abortedText, freshFailedText, removedText, sweepFailedText } from "../ui/prune-report.ts";
+import { abortedText, removedText, sweepFailedText } from "../ui/prune-report.ts";
 import { registerPrune } from "./prune-command.ts";
-
-const HOUR_MS = 3_600_000;
 
 export type Swept = { removed: Removed; empties: number } | string;
 
@@ -22,7 +18,7 @@ export type PruneDeps = {
   handoffRoot: string;
   sessionDir: string | undefined;
   print: (line: string) => void;
-  process: { swept?: Promise<Swept | undefined>; warned: boolean };
+  process: { swept?: Promise<Swept | undefined> };
 };
 
 const ownOf = (info: SessionInfo): Own => ({
@@ -34,7 +30,6 @@ const ownOf = (info: SessionInfo): Own => ({
 export const prunePlugin = (deps: PruneDeps): Plugin<never, never, PruneSettings> => ({
   id: "prune",
   enable({ host, settings, settingsErrors }) {
-    const timer = timerSlot({ unref: true });
     let current: SessionInfo | undefined;
 
     const sources = (info: SessionInfo): Sources => ({
@@ -43,33 +38,6 @@ export const prunePlugin = (deps: PruneDeps): Plugin<never, never, PruneSettings
       handoffRoot: deps.handoffRoot,
       own: () => (current ? ownOf(current) : ownOf(info)),
     });
-
-    const freshen = async (info: SessionInfo) => {
-      const failure = await keepFresh(
-        {
-          agentDir: info.agentDir,
-          sessionDir: deps.sessionDir,
-          handoffRoot: deps.handoffRoot,
-          own: ownOf(info),
-        },
-        Date.now(),
-      ).catch((error: unknown) => String(error));
-
-      if (failure && !deps.process.warned) {
-        deps.process.warned = true;
-        host.ui.notify(freshFailedText(failure), "warning");
-      }
-    };
-
-    const tick = () => {
-      timer.arm(() => {
-        if (current) {
-          freshen(current).catch(() => undefined);
-        }
-
-        tick();
-      }, HOUR_MS);
-    };
 
     const sweepOnce = async (info: SessionInfo): Promise<Swept | undefined> => {
       if (settings.days === 0 || settingsErrors().length > 0) {
@@ -92,15 +60,12 @@ export const prunePlugin = (deps: PruneDeps): Plugin<never, never, PruneSettings
 
     host.onSessionStart((info) => {
       current = info;
-      tick();
-
-      const fresh = freshen(info).catch(() => undefined);
 
       if (deps.process.swept) {
         return;
       }
 
-      const started = fresh.then(() => sweepOnce(info));
+      const started = sweepOnce(info);
 
       deps.process.swept = started.catch(() => undefined);
       started
@@ -108,10 +73,6 @@ export const prunePlugin = (deps: PruneDeps): Plugin<never, never, PruneSettings
           host.ui.notify(sweepFailedText(error), "warning");
         })
         .catch(() => undefined);
-    });
-
-    host.onSessionShutdown(() => {
-      timer.clear();
     });
 
     registerPrune(host, {

@@ -59,7 +59,7 @@ const deps = (layout: Layout, options: BootOptions = {}) => {
     print: (text) => {
       printed.push(text);
     },
-    process: { swept: options.swept ? Promise.resolve(undefined) : undefined, warned: false },
+    process: { swept: options.swept ? Promise.resolve(undefined) : undefined },
   };
 
   return { printed, record };
@@ -134,97 +134,33 @@ describe("prune sweep on session start", () => {
     );
   });
 
-  it("moves the old session it opens to a day ago, keeping it ahead of what a sweep removes", async () => {
+  it("removes a whole old chain that this pi does not hold, its agent runs included", async () => {
     const layout = fabricate();
-    const file = layout.session("current", daysAgo(200));
+    const parent = layout.session("parent", daysAgo(200));
+    const child = layout.session("child", daysAgo(100), parent);
+    const run = layout.run("child", "scout-1", daysAgo(100));
 
-    layout.host.info = { ...layout.host.info, id: "current", file };
+    boot(layout, { days: 60 });
+
+    await eventually(() => expect([parent, child, run].map(existsSync)).toEqual([false, false, false]));
+  });
+
+  it("leaves the times of the old session it opens and of its parent as they are", async () => {
+    const layout = fabricate();
+    const parent = layout.session("parent", daysAgo(200));
+    const file = layout.session("current", daysAgo(200), parent);
+
+    layout.host.info = { ...layout.host.info, id: "current", file, parentSession: parent };
 
     const booted = boot(layout, { days: 0 });
 
-    await eventually(() => expect(statSync(file).mtimeMs).toBeGreaterThan(daysAgo(1.01)));
+    await settled();
+    booted.host.start({ id: "current", file, parentSession: parent, reason: "resume" });
+    await pause(50);
 
-    expect(statSync(file).mtimeMs).toBeLessThan(daysAgo(0.99));
+    expect([file, parent].map((path) => statSync(path).mtimeMs)).toEqual([daysAgo(200), daysAgo(200)]);
     expect(booted.host.notices).toEqual([]);
   });
-
-  it.each(["new", "fork", "resume"] as const)(
-    "on a switch by /%s moves the session it opens and its parent at once",
-    async (reason) => {
-      const layout = fabricate();
-      const parent = layout.session("parent", daysAgo(200));
-      const file = layout.session("next", daysAgo(200), parent);
-      const booted = boot(layout, { days: 0 });
-
-      await settled();
-      booted.host.start({ id: "next", file, parentSession: parent, reason });
-
-      await eventually(() =>
-        expect([file, parent].map((path) => statSync(path).mtimeMs > daysAgo(1.01))).toEqual([true, true]),
-      );
-    },
-  );
-
-  it("keeps the session fresh every hour while it stays open", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-
-    try {
-      const layout = fabricate();
-      const file = layout.session("current", RECENT);
-
-      layout.host.info = { ...layout.host.info, id: "current", file };
-
-      const booted = boot(layout, { days: 0 });
-      const mtime = async () => {
-        await settled();
-
-        return statSync(file).mtimeMs;
-      };
-
-      await settled();
-      touch(file, daysAgo(200));
-      vi.advanceTimersByTime(3_600_000);
-
-      expect(await mtime()).toBeGreaterThan(daysAgo(1.01));
-
-      await booted.host.shutdown("quit");
-      touch(file, daysAgo(200));
-      vi.advanceTimersByTime(3_600_000);
-
-      expect(await mtime()).toBe(daysAgo(200));
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it.skipIf(process.getuid?.() === 0)(
-    "warns once per process when it cannot keep the session fresh",
-    async () => {
-      const layout = fabricate();
-      const file = layout.session("current", daysAgo(200));
-
-      layout.host.info = { ...layout.host.info, id: "current", file };
-      chmodSync(file, 0o000);
-
-      const booted = boot(layout, { days: 0 });
-
-      await eventually(() => expect(booted.host.notices).toHaveLength(1));
-
-      booted.host.start({ id: "current", file });
-      booted.start(createFakeHost({ agentDir: layout.agentDir, file }));
-      await pause(50);
-      chmodSync(file, 0o644);
-
-      expect(booted.host.notices).toEqual([
-        {
-          message: expect.stringMatching(
-            /^pi-prune: cannot keep this session marked as recent, an old one may be pruned while open: .*EACCES/,
-          ),
-          level: "warning",
-        },
-      ]);
-    },
-  );
 
   it("sweeps once per process, not on later session starts", async () => {
     const layout = fabricate();
@@ -478,7 +414,7 @@ describe("/prune menu", () => {
     await pickRow(host, 2, ESCAPE);
     await pickRow(host, 3, DOWN, ENTER);
 
-    expect(line(await menuRows(host, 4), "1. 7 days")).toMatch(/at next start: 3 sessions, \d+ B$/);
+    expect(line(await menuRows(host, 4), "1. 30 days")).toMatch(/at next start: 2 sessions, \d+ B$/);
 
     await backOut(host, 4);
     await running;
@@ -541,18 +477,18 @@ describe("/prune sweep", () => {
     ]);
   });
 
-  it("sweeps at a week when days is under one", async () => {
+  it.each([1, 7, 29])("sweeps at 30 days when days is %s", async (days) => {
     const layout = fabricate();
-    const files = [layout.session("old", daysAgo(8)), layout.session("young", daysAgo(3))];
+    const files = [layout.session("old", daysAgo(31)), layout.session("young", daysAgo(29.9))];
 
     layout.host.info = { ...layout.host.info, mode: "print" };
 
-    const booted = boot(layout, { days: 1, swept: true });
+    const booted = boot(layout, { days, swept: true });
 
     await booted.host.runCommand("prune", "sweep");
 
     expect(files.map(existsSync)).toEqual([false, true]);
-    expect(booted.printed).toEqual([expect.stringMatching(/older than 7 days/)]);
+    expect(booted.printed).toEqual([expect.stringMatching(/older than 30 days/)]);
   });
 
   it("with days 0 prints that it removed nothing", async () => {
@@ -617,10 +553,10 @@ describe("/prune now", () => {
     const rows = await menuRows(host, 2);
 
     expect(rows.join("\n")).toContain("Remove sessions not touched for...");
-    expect(line(rows, "1. 7 days")).toMatch(/3 sessions, \d+ B$/);
-    expect(line(rows, "2. 30 days")).toMatch(/2 sessions, \d+ B$/);
-    expect(line(rows, "3. 60 days")).toMatch(/1 session, \d+ B$/);
-    expect(line(rows, "6. 365 days")).toMatch(/nothing to remove$/);
+    expect(line(rows, "1. 30 days")).toMatch(/2 sessions, \d+ B$/);
+    expect(line(rows, "2. 60 days")).toMatch(/1 session, \d+ B$/);
+    expect(line(rows, "5. 365 days")).toMatch(/nothing to remove$/);
+    expect(rows.join("\n")).not.toContain("7 days");
     expect(rows.join("\n")).not.toContain("✓");
 
     host.confirmAnswer = false;
@@ -658,7 +594,7 @@ describe("/prune now", () => {
       {
         title: "Prune sessions?",
         message: expect.stringMatching(
-          /^Remove 2 sessions, 1 agent run \(\d+ B\) not touched for 30 days\? A session open in a pi without this extension, or in one asleep for days, may still be removed if it is old\. This cannot be undone\.$/,
+          /^Remove 2 sessions, 1 agent run \(\d+ B\) not touched for 30 days\? This cannot be undone\.$/,
         ),
       },
     ]);
@@ -844,10 +780,10 @@ describe("/prune auto-prune", () => {
     const rows = await menuRows(host, 2);
 
     expect(rows.join("\n")).toContain("Auto-prune sessions not touched for...");
-    expect(line(rows, "1. 7 days")).toMatch(/at next start: 3 sessions, \d+ B$/);
-    expect(line(rows, "3. 60 days ✓")).toMatch(/at next start: 1 session, \d+ B$/);
-    expect(line(rows, "6. 365 days")).toMatch(/365 days$/);
-    expect(line(rows, "7. Off")).toMatch(/Off$/);
+    expect(line(rows, "1. 30 days")).toMatch(/at next start: 2 sessions, \d+ B$/);
+    expect(line(rows, "2. 60 days ✓")).toMatch(/at next start: 1 session, \d+ B$/);
+    expect(line(rows, "5. 365 days")).toMatch(/365 days$/);
+    expect(line(rows, "6. Off")).toMatch(/Off$/);
 
     host.form().press(ENTER);
     await running;
@@ -857,7 +793,7 @@ describe("/prune auto-prune", () => {
   });
 
   it.each([
-    [0, "7. Off ✓"],
+    [0, "6. Off ✓"],
     [45, undefined],
   ])("with days %s marks %s", async (days, marked) => {
     const layout = fabricate();
@@ -877,7 +813,7 @@ describe("/prune auto-prune", () => {
 
   it.each([
     ["90 days", [DOWN, ENTER], 90, "sessions not touched for 90 days are now removed when pi starts"],
-    ["Off", [char("7")], 0, "automatic pruning is off"],
+    ["Off", [char("6")], 0, "automatic pruning is off"],
   ])("choosing %s writes the file, removes nothing and says so", async (_label, keys, days, text) => {
     const layout = fabricate();
     const files = ages(layout);

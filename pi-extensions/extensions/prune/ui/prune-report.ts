@@ -71,7 +71,6 @@ export const rowText = (removed: Removed) =>
 export const confirmText = (removed: Removed, days: number, skippedRoot?: string) =>
   [
     `Remove ${countsText(removed)}${removed.bytes > 0 ? ` (${bytesText(removed.bytes)})` : ""} not touched for ${daysText(days)}?`,
-    "A session open in a pi without this extension, or in one asleep for days, may still be removed if it is old.",
     ...(skippedRoot ? [`Handoff dirs are skipped: ${skippedRoot} is open to other users.`] : []),
     "This cannot be undone.",
   ].join(" ");
@@ -112,9 +111,6 @@ export const sweepLineText = (removed: Removed | undefined, days: number, broken
     ? `${NAMESPACE}: nothing removed, ${SETTINGS_FILE} has an error`
     : `${NAMESPACE}: nothing removed, automatic pruning is off`;
 };
-
-export const freshFailedText = (failure: string) =>
-  `${NAMESPACE}: cannot keep this session marked as recent, an old one may be pruned while open: ${failure}`;
 
 export const sweepFailedText = (error: unknown) => `${NAMESPACE}: sweep failed, ${errorMessage(error)}`;
 

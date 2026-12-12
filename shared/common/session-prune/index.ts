@@ -1,4 +1,3 @@
-export { keepFresh } from "./freshness.ts";
 export type { Own } from "./own-session.ts";
 export {
   fallbackStemsRoot,

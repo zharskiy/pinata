@@ -1,5 +1,4 @@
-import { realpathSync } from "node:fs";
-import { dirname, isAbsolute, join, sep } from "node:path";
+import { join, sep } from "node:path";
 import { pathKey } from "./path-key.ts";
 import { subdirsIn } from "./real-dirs.ts";
 
@@ -17,25 +16,4 @@ export const sessionFolders = async (agentDir: string, sessionDir: string | unde
   const inside = key === pathKey(root) || key.startsWith(pathKey(root) + sep);
 
   return inside ? folders : [...folders, sessionDir];
-};
-
-const real = (path: string) => {
-  try {
-    return realpathSync(path);
-  } catch {
-    return undefined;
-  }
-};
-
-export const inSweptFolder = (file: string, agentDir: string, sessionDir: string | undefined) => {
-  const folder = isAbsolute(file) ? real(dirname(file)) : undefined;
-
-  if (folder === undefined) {
-    return false;
-  }
-
-  const root = real(sessionsRoot(agentDir));
-  const own = sessionDir === undefined ? undefined : real(sessionDir);
-
-  return (root !== undefined && dirname(folder) === root) || (own !== undefined && folder === own);
 };
