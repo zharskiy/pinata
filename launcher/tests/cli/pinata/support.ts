@@ -17,6 +17,7 @@ const GLOBAL_NPM = /^npm (install|uninstall) -g /;
 
 interface PinataOptions extends HarnessOptions {
   global?: boolean;
+  lockfile?: boolean;
   vm?: Partial<Vm>;
   answer?: (call: FakeCall) => FakeAnswer | undefined;
 }
@@ -51,7 +52,9 @@ export const createPinata = async (options: PinataOptions = {}) => {
   const prefix = join(harness.root, "npm");
   const packageDir = options.global
     ? join(prefix, "lib", "node_modules", "@zharskiy", "pinata")
-    : join(harness.root, "pinata");
+    : options.lockfile
+      ? join(harness.root, "company", "node_modules", "@zharskiy", "pinata")
+      : join(harness.root, "pinata");
   const packages = async (): Promise<string[]> =>
     JSON.parse(await readFile(join(harness.hostAgentDir, "settings.json"), "utf8").catch(() => "{}"))
       .packages ?? [];
@@ -63,7 +66,9 @@ export const createPinata = async (options: PinataOptions = {}) => {
       image: "x",
     });
 
-  await mkdir(options.global ? packageDir : join(packageDir, ".git"), { recursive: true });
+  await mkdir(options.global || options.lockfile ? packageDir : join(packageDir, ".git"), {
+    recursive: true,
+  });
 
   return {
     harness,

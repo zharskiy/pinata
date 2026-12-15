@@ -3,11 +3,12 @@ import { readJsonObject } from "../../shared/index.ts";
 import { applyWithoutAsking, initCommand } from "../commands/init.ts";
 import { type CliDeps, isTerminal, pathsOf } from "../core/deps.ts";
 import { requireJobPi } from "../core/host-pi.ts";
+import { installKindOf } from "../core/install-kind.ts";
 import { type Steps, stepsOf, tilde } from "../core/steps.ts";
 import { isSet } from "../prompt/index.ts";
 import { stepsFrontEnd } from "../setup/apply.ts";
 import { setGitBlock } from "./git-block.ts";
-import { isCheckout, preflight, refuseBusy } from "./host.ts";
+import { preflight, refuseBusy } from "./host.ts";
 import { setPathBlock } from "./path-block.ts";
 import {
   inspectPinataLink,
@@ -56,9 +57,9 @@ const close = (deps: CliDeps, steps: Steps, asked: boolean) => {
 };
 
 export const install = async (deps: CliDeps, packageDir: string) => {
-  await requireJobPi(deps, "install");
+  await requireJobPi(deps, "install", packageDir);
 
-  const checkout = await isCheckout(deps, packageDir);
+  const checkout = (await installKindOf(deps, packageDir)) === "checkout";
   const steps = stepsOf(deps);
 
   await preflight(deps, steps);

@@ -1,5 +1,5 @@
 import { basename, delimiter, dirname, isAbsolute, join, resolve } from "node:path";
-import { isPlainObject, isWithin, readTextOrUndefined } from "../../shared/helpers/index.ts";
+import { isDirectory, isPlainObject, isWithin, readTextOrUndefined } from "../../shared/helpers/index.ts";
 import { type CommandRunner, isSafeVersion, readJsonObject, realOrResolved } from "../shared/index.ts";
 import { findOnPath, isExecutable } from "./path-search.ts";
 import type { HostPi } from "./types.ts";
@@ -9,11 +9,13 @@ interface PiManifest {
   bin?: unknown;
 }
 
+type Accept = (path: string, real: string) => Promise<boolean>;
+
 interface NpmPiInput {
   runner: CommandRunner;
   env: Record<string, string | undefined>;
   home: string;
-  accept: (path: string, real: string) => Promise<boolean>;
+  accept: Accept;
 }
 
 const PI_PACKAGE = "@earendil-works/pi-coding-agent";
@@ -115,7 +117,31 @@ const npmGlobalRoot = async (input: NpmPiInput) => {
   return isAbsolute(root) && basename(root) === "node_modules" ? root : undefined;
 };
 
-const isAccepted = async (input: NpmPiInput, path: string) => input.accept(path, await realOrResolved(path));
+const isAccepted = async (accept: Accept, path: string) => accept(path, await realOrResolved(path));
+
+const isGuarded = async (packageDir: string, entry: string, accept: Accept) => {
+  const [realPackage, realEntry] = await Promise.all([packageDir, entry].map(realOrResolved));
+
+  if (!isWithin(realEntry, realPackage)) {
+    return false;
+  }
+
+  const accepted = await Promise.all([packageDir, entry].map((path) => isAccepted(accept, path)));
+
+  return accepted.every(Boolean);
+};
+
+const packagePiAt = async (packageDir: string, accept: Accept): Promise<HostPi | undefined> => {
+  const found = await piPackageAt(packageDir);
+
+  if (found === undefined || !(await isGuarded(packageDir, found.entry, accept))) {
+    return undefined;
+  }
+
+  const command = [process.execPath, found.entry];
+
+  return { command, hostJob: command, version: found.version, packageDir, location: packageDir };
+};
 
 export const locateNpmPi = async (input: NpmPiInput): Promise<HostPi | undefined> => {
   const root = await npmGlobalRoot(input);
@@ -125,27 +151,22 @@ export const locateNpmPi = async (input: NpmPiInput): Promise<HostPi | undefined
   }
 
   const packageDir = join(root, PI_PACKAGE);
-  const found = await piPackageAt(packageDir);
+  const [realRoot, realPackage] = await Promise.all([root, packageDir].map(realOrResolved));
 
-  if (found === undefined) {
-    return undefined;
-  }
+  return isWithin(realPackage, realRoot) ? packagePiAt(packageDir, input.accept) : undefined;
+};
 
-  const [realRoot, realPackage, realEntry] = await Promise.all(
-    [root, packageDir, found.entry].map(realOrResolved),
-  );
+const nodeModulesOf = (dir: string): string[] => {
+  const parent = dirname(dir);
+  const own = basename(dir) === "node_modules" ? [] : [join(dir, "node_modules")];
 
-  if (!isWithin(realPackage, realRoot) || !isWithin(realEntry, realPackage)) {
-    return undefined;
-  }
+  return parent === dir ? own : [...own, ...nodeModulesOf(parent)];
+};
 
-  const accepted = await Promise.all([packageDir, found.entry].map((path) => isAccepted(input, path)));
+export const locatePiBeside = async (packageDir: string, accept: Accept): Promise<HostPi | undefined> => {
+  const candidates = nodeModulesOf(await realOrResolved(packageDir)).map((dir) => join(dir, PI_PACKAGE));
+  const present = await Promise.all(candidates.map(isDirectory));
+  const piDir = candidates.find((_, index) => present[index]);
 
-  if (!accepted.every(Boolean)) {
-    return undefined;
-  }
-
-  const command = [process.execPath, found.entry];
-
-  return { command, hostJob: command, version: found.version, packageDir, location: packageDir };
+  return piDir === undefined ? undefined : packagePiAt(piDir, accept);
 };

@@ -326,6 +326,13 @@ describe("pinata install", () => {
       (shim: string) => writeFile(shim, shimScript("/old/launcher/bin/pi.js")),
     ],
     [
+      "its own script for this launcher with an older hint",
+      (shim: string, target: string) =>
+        writeFile(shim, shimScript(target).replace(" under the Node", " globally under the Node"), {
+          mode: 0o755,
+        }),
+    ],
+    [
       "its own script for this launcher that is not executable",
       (shim: string, target: string) => writeFile(shim, shimScript(target), { mode: 0o644 }),
     ],
@@ -366,8 +373,8 @@ describe("pinata install", () => {
       expect(await pinata.run(command, ...args)).toBe(1);
       expect(pinata.harness.stderr()).toBe(
         [
-          `pinata: pi is not installed on the host (no managed pi in ${agentDir} and no pi in the global packages of the active Node's npm), and pinata does not install it`,
-          `  hint: install pi with pi's own installer (curl -fsSL https://pi.dev/install.sh | sh) or with npm install -g @earendil-works/pi-coding-agent under the Node version you use now, then run pinata ${command} again`,
+          `pinata: pi is not installed on the host (no pi installed beside pinata, no managed pi in ${agentDir} and no pi in the global packages of the active Node's npm), and pinata does not install it`,
+          `  hint: install pi with pi's own installer (curl -fsSL https://pi.dev/install.sh | sh), with npm install -g @earendil-works/pi-coding-agent under the Node version you use now, or beside pinata as a dependency of the project that installs it, then run pinata ${command} again`,
           "",
         ].join("\n"),
       );
@@ -404,6 +411,16 @@ describe("pinata install", () => {
 
     expect(await pinata.run("install")).toBe(0);
     expect(await exists(link)).toBe(false);
+  });
+
+  it("installs a package installed from a lockfile as it does an npm install", async () => {
+    const pinata = await createPinata({ lockfile: true });
+
+    expect(await pinata.run("install")).toBe(0);
+    expect(await readFile(pinata.shim, "utf8")).toBe(
+      shimScript(join(pinata.packageDir, "launcher", "bin", "pi.js")),
+    );
+    expect(await exists(join(pinata.home, ".local", "bin", "pinata"))).toBe(false);
   });
 
   it("leaves npm's own pinata link alone on install and uninstall", async () => {

@@ -4,8 +4,8 @@ import { readTextOrUndefined } from "../../../shared/helpers/index.ts";
 import { isExecutable, locateManagedPi } from "../../hostpi/index.ts";
 import { LauncherError, lstatOrUndefined, realOrResolved, stateLayout } from "../../shared/index.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf } from "../core/deps.ts";
+import { hasGitDir, PACKAGE } from "../core/install-kind.ts";
 import { type Steps, tilde } from "../core/steps.ts";
-import { hasGitDir, PACKAGE } from "./host.ts";
 
 const linkPath = async (deps: CliDeps, name: string) =>
   join(await realOrResolved(join(deps.home, ".local", "bin")), name);
@@ -26,7 +26,7 @@ export const shimScript = (target: string) =>
     '  exec "$target" "$@"',
     "fi",
     `printf 'pinata: %s is gone, so pi did not start\\n' "$target" >&2`,
-    `printf '%s\\n' ${shellQuoted(`  hint: install ${PACKAGE} globally under the Node version you use now if it is not there yet, then run pinata install`)} >&2`,
+    `printf '%s\\n' ${shellQuoted(`  hint: install ${PACKAGE} under the Node version you use now if it is not there yet, then run pinata install`)} >&2`,
     "exit 127",
     "",
   ].join("\n");

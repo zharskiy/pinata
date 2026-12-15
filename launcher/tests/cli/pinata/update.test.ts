@@ -75,6 +75,31 @@ describe("pinata update", () => {
     expect(pinata.lines()).toEqual([]);
   });
 
+  it("refuses a package installed from a lockfile without update.command, and runs no npm", async () => {
+    const pinata = await createPinata({ lockfile: true });
+
+    expect(await pinata.run("update")).toBe(1);
+    expect(pinata.harness.stderr()).toBe(
+      [
+        `pinata: pinata in ${pinata.packageDir} was not installed with npm install -g, so pinata update cannot update it`,
+        "  hint: update it with the tool that installed it, or set update.command",
+        "",
+      ].join("\n"),
+    );
+    expect(pinata.lines()).toEqual(["npm prefix -g"]);
+  });
+
+  it("runs update.command for a package installed from a lockfile", async () => {
+    const pinata = await withCommand(["/opt/company/update"], {
+      global: false,
+      lockfile: true,
+      answer: (call) => (call.file === "/opt/company/update" ? { code: 5 } : undefined),
+    });
+
+    expect(await pinata.run("update")).toBe(5);
+    expect(pinata.lines()).toEqual(["npm prefix -g", "/opt/company/update"]);
+  });
+
   it("runs update.command in the home folder instead of npm and returns its exit code", async () => {
     const pinata = await withCommand(["/opt/company/update", "--now"], {
       answer: (call) => (call.file === "/opt/company/update" ? { code: 4 } : undefined),

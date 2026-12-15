@@ -1,11 +1,12 @@
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { loadEffectiveConfig, type SandboxConfig } from "../../config/index.ts";
-import { type HostPi, locateManagedPi, locateNpmPi } from "../../hostpi/index.ts";
-import { LauncherError } from "../../shared/index.ts";
+import { type HostPi, locateManagedPi, locateNpmPi, locatePiBeside } from "../../hostpi/index.ts";
+import { LauncherError, launcherRoot } from "../../shared/index.ts";
 import { sandboxWriteRootOf, sandboxWriteRoots } from "../../workspace/index.ts";
 import type { LaunchContext } from "./context.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf, warn } from "./deps.ts";
 import { sweepForHostPi } from "./host-sessions.ts";
+import { installKindOf } from "./install-kind.ts";
 import { PI_PACKAGE } from "./versions.ts";
 
 export const NO_SANDBOX = "--no-sandbox";
@@ -45,26 +46,44 @@ export const refuseSandboxWritable = async (
   }
 };
 
-export const resolveJobPi = async (deps: CliDeps): Promise<HostPi | undefined> => {
+const lockedPi = async (deps: CliDeps, packageDir: string, accept: ReturnType<typeof outsideRoots>) => {
+  const beside = await locatePiBeside(packageDir, accept);
+
+  if (beside === undefined) {
+    return undefined;
+  }
+
+  return (await installKindOf(deps, packageDir)) === "other" ? beside : undefined;
+};
+
+export const resolveJobPi = async (
+  deps: CliDeps,
+  packageDir = dirname(launcherRoot()),
+): Promise<HostPi | undefined> => {
+  const accept = outsideRoots(await sandboxWriteRoots(await sandboxReachOf(deps)));
+  const locked = await lockedPi(deps, packageDir, accept);
+
+  if (locked !== undefined) {
+    return locked;
+  }
+
   const managed = await locateManagedPi(hostAgentDirOf(deps));
 
   if (managed !== undefined) {
     return managed;
   }
 
-  const roots = await sandboxWriteRoots(await sandboxReachOf(deps));
-
-  return locateNpmPi({ runner: deps.runner, env: deps.env, home: deps.home, accept: outsideRoots(roots) });
+  return locateNpmPi({ runner: deps.runner, env: deps.env, home: deps.home, accept });
 };
 
 export const missingPi = (deps: CliDeps, command = "install") =>
   new LauncherError(
-    `pi is not installed on the host (no managed pi in ${hostAgentDirOf(deps)} and no pi in the global packages of the active Node's npm), and pinata does not install it`,
-    `install pi with pi's own installer (curl -fsSL https://pi.dev/install.sh | sh) or with npm install -g ${PI_PACKAGE} under the Node version you use now, then run pinata ${command} again`,
+    `pi is not installed on the host (no pi installed beside pinata, no managed pi in ${hostAgentDirOf(deps)} and no pi in the global packages of the active Node's npm), and pinata does not install it`,
+    `install pi with pi's own installer (curl -fsSL https://pi.dev/install.sh | sh), with npm install -g ${PI_PACKAGE} under the Node version you use now, or beside pinata as a dependency of the project that installs it, then run pinata ${command} again`,
   );
 
-export const requireJobPi = async (deps: CliDeps, command?: string) => {
-  const pi = await resolveJobPi(deps);
+export const requireJobPi = async (deps: CliDeps, command?: string, packageDir?: string) => {
+  const pi = await resolveJobPi(deps, packageDir);
 
   if (pi === undefined) {
     throw missingPi(deps, command);

@@ -43,6 +43,19 @@ describe("pinata uninstall", () => {
     expect(pinata.lines().at(-1) === "npm uninstall -g @zharskiy/pinata").toBe(global);
   });
 
+  it("leaves a package installed from a lockfile for its own tool to remove, and says so", async () => {
+    const pinata = await createPinata({ lockfile: true, vm: { inspect: async () => RUNNING } });
+
+    await writeFile(stateLayout(pinata.harness.stateDir).salt, "salt");
+
+    expect(await pinata.run("uninstall")).toBe(0);
+    expect(pinata.lines().filter((line) => line.startsWith("npm uninstall"))).toEqual([]);
+    expect(await exists(pinata.packageDir)).toBe(true);
+    expect(pinata.harness.stdout()).toContain(
+      `  pinata:       ${pinata.packageDir}, remove it with the tool that installed it\n`,
+    );
+  });
+
   it("removes only the sandbox with --sandbox, and install brings it back as a plain rerun", async () => {
     const pinata = await createPinata({ vm: { inspect: async () => RUNNING } });
     const zshrc = join(pinata.home, ".zshrc");
