@@ -108,7 +108,7 @@ $ pinata egress revoke git.example.com
 $ pinata egress list --denied
 ```
 
-A grant cannot override `egress.deny`. `list --denied` shows what the proxy blocked.
+`list --denied` shows what the proxy blocked.
 
 ### Blocked hosts
 
@@ -123,6 +123,8 @@ Debian bookworm with Node 24, git, ripgrep, curl, jq, python3 and your host pi's
 ```
 
 `image.lockfile` names a `pnpm-lock.yaml`: pnpm installs its folder's `package.json` and `pnpm-workspace.yaml`, scripts off, never reading `.npmrc`. Every package needs a sha512 integrity, pi must be locked at the host pi's version alone, and `packageManager` must read `pnpm@x.y.z+sha512.<hash>` for a self-contained pnpm such as pnpm 11. Not with `npmGlobal`.
+
+A pi package installed from that folder's `node_modules` loads in the sandbox from the image's copy, so pinata's extensions installed there stay locked.
 
 `image.dockerfile` names a file whose lines, without `FROM`, run as root after pinata's steps, so treat the file as code you run. The image is rebuilt when pi, these keys or the CAs change. Image builds reach the network from the VM directly, outside the allow-list.
 
@@ -154,7 +156,7 @@ With a `source`, a folder of your Mac, the volume gets a copy once, at the first
 { "mounts": { "binds": [{ "source": "~/reference/schemas", "target": "/etc/schemas" }] } }
 ```
 
-The source must exist, and may not be your home or above it, a credential folder, pinata's or pi's folders, or overlap the workspace root. A file source shares its parent folder with the VM read-only, sibling files included. A new source adds a VM share, which restarts the VM at a launch with no other session.
+The source must exist, and may not be your home or above it, a credential folder, pinata's or pi's folders, or overlap the workspace root. A file source shares its parent folder with the VM read-only, sibling files included.
 
 ### Mount targets
 
@@ -235,7 +237,7 @@ Listed settings pi changes inside are copied to your Mac when pi exits; your Mac
 { "workspaceRoot": "~/work" }
 ```
 
-Required; `pinata init` sets it. Pi starts only inside it and refuses a repository whose git dir lies outside. The sandbox sees the whole root read-write, so keep only your own projects there. The VM shares the root, never your whole home, so the root may not be your home, hold it, or be a system or credential folder.
+Pi starts only inside it and refuses a repository whose git dir lies outside. The sandbox sees the whole root read-write, so keep only your own projects there. The VM shares the root, never your whole home, so the root may not be your home, hold it, or be a system or credential folder.
 
 ## Variables passed into the sandbox
 

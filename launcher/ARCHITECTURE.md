@@ -74,7 +74,6 @@ sandbox-contract
 | `vm/vm-decision.ts` | the one VM decision shared by a launch and `pinata init` |
 | `workspace/sandbox-reach.ts` | `sandboxWriteRoots` and `hostLinkGuard` |
 | `hostpi/provider-hosts.mjs` | runs against the host pi's own packages; nothing imports it |
-| `shared/process-group.ts` | `signalGroup`, which signals a whole process group |
 | `shared/pi-env.ts` | pi variables pinata sets, refused in `env.allow` and `env.set` |
 
 ## Invariants
@@ -114,7 +113,7 @@ sandbox-contract
 
 ### Host pi lookup
 
-- `npm root --global` and `npm prefix -g` run from the home folder, so no project `.npmrc` sets the prefix. The install kind costs `npm prefix -g`, so a launch asks it only when a pi lies beside pinata. The check that the host pi lies outside the sandbox-writable roots runs at lookup, not again when the proxy reruns `HostPi.command`.
+- `npm root --global` and `npm prefix -g` run from the home folder, so no project `.npmrc` sets the prefix. The check that the host pi lies outside the sandbox-writable roots runs at lookup, not again when the proxy reruns `HostPi.command`.
 - Nothing records which pi was picked, only what it was used for (the image's pi version, the proxy input's pi command), so a host pi update rebuilds the image at the next launch and restarts the proxy only at the next launch that is alone in the repository.
 
 ### Proxy
@@ -150,6 +149,7 @@ The Dockerfile is ordered for the engine's layer cache, from what changes least 
 - Pi's own start-up install handles only missing packages and npm packages whose installed version does not satisfy the source, and never refreshes a git checkout. So the sync pins npm and git sources to the host's installed versions and removes outdated git checkouts.
 - A git source is pinned only to a commit that is the value of an `origin` ref or a tag, because the sandbox clones fresh; a host commit not on the remote leaves the source unpinned. Removal of a git checkout is deferred while another launch is live.
 - `pi list` shows the old version's folder as installed, so an npm package whose pin changed counts as missing. The install runs `pi --help`, whose start installs what is missing.
+- A local package inside `image.lockfile`'s `node_modules` maps to the image's copy of the same lockfile; pi loads a local package in place and never installs into it, so the root-owned copy serves.
 - Packages of a project's `.pi/settings.json` and installs a running pi makes on `/reload` or `pi install` take no pinata lock and are not covered.
 
 ### Seeding and clipboard

@@ -40,11 +40,11 @@ Pinata never installs, updates or removes pi or its packages. Install it with `c
 
 ### Install from a lockfile
 
-Install pinata and pi as dependencies of one project with your package manager (`pnpm install --frozen-lockfile`). Run `pinata install` from its `node_modules/.bin`, then `pi install <project>/node_modules/@zharskiy/pinata`, and point [`update.command`](CONFIGURATION.md#update) at your updater.
+Install pinata and pi as dependencies of one project (`pnpm install --frozen-lockfile`). Run `pinata install` from its `node_modules/.bin`, then `pi install <project>/node_modules/@zharskiy/pinata`, set [`image.lockfile`](CONFIGURATION.md#image) to its `pnpm-lock.yaml`, and point [`update.command`](CONFIGURATION.md#update) at your updater.
 
 ### Set up the sandbox
 
-`pinata init` asks which folder holds your projects, the VM size and whether settings changed inside come back to your Mac; nothing is saved until you choose Apply on the review. Run it again to change. `PINATA_PLAIN=1` asks plain numbered questions. Pinata asks only on a terminal with `CI` unset; elsewhere it applies the current settings and fails when no folder is known. `pinata install` also asks nothing when your config or `PINATA_ROOT` names the folder:
+`pinata init` asks which folder holds your projects, the VM size and whether settings changed inside come back to your Mac; nothing is saved until you choose Apply on the review. `PINATA_PLAIN=1` asks plain numbered questions. Pinata asks only on a terminal with `CI` unset; elsewhere it applies the current settings and fails when no folder is known. `pinata install` also asks nothing when your config or `PINATA_ROOT` names the folder:
 
 ```bash
 PINATA_ROOT="$HOME/Projects" pinata install
@@ -97,7 +97,7 @@ The VM runs after pi exits until `pinata stop`.
 
 ### Where pi can start
 
-Pi starts in a repository or plain folder inside the [workspace root](CONFIGURATION.md#workspace-root), and not while it is unset. Wherever it starts, the sandbox sees the whole root, read-write. A repository whose git data lies outside the root is refused, and so are your home, `/`, system folders and credential folders. If your home is a git repository, pi starts under it only inside a repository of its own.
+Pi starts in a repository or plain folder inside the [workspace root](CONFIGURATION.md#workspace-root). Wherever it starts, the sandbox sees the whole root, read-write. A repository whose git data lies outside the root is refused, and so are your home, `/`, system folders and credential folders. If your home is a git repository, pi starts under it only inside a repository of its own.
 
 ## What it protects and what it does not
 
