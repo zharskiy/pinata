@@ -23,11 +23,36 @@ RUN chmod 0755 /usr/local/share/ca-certificates/pinata \
 
 ARG NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt
 
+COPY lock/ /opt/pinata/lock/
+
 ARG PI_VERSION
 
 RUN test -n "${PI_VERSION}" || { echo "PI_VERSION build argument is required" >&2; exit 1; } \
- && npm install --global "@earendil-works/pi-coding-agent@${PI_VERSION}" \
- && npm cache clean --force
+ && if [ ! -e /opt/pinata/lock/pnpm-lock.yaml ]; then \
+      npm install --global "@earendil-works/pi-coding-agent@${PI_VERSION}" \
+   && npm cache clean --force; \
+    else \
+      pnpm_spec="$(node -p 'require("/opt/pinata/lock/package.json").packageManager')" \
+   && pnpm_version="${pnpm_spec#pnpm@}" \
+   && pnpm_version="${pnpm_version%%+*}" \
+   && pnpm_tarball="/tmp/pnpm/pnpm-${pnpm_version}.tgz" \
+   && mkdir /tmp/pnpm \
+   && npm pack --pack-destination /tmp/pnpm "pnpm@${pnpm_version}" \
+   && { echo "${pnpm_spec##*+sha512.}  ${pnpm_tarball}" | sha512sum --check --strict --quiet - \
+     || { echo "pnpm ${pnpm_version} from the registry does not match the sha512 in packageManager" >&2; exit 1; }; } \
+   && tar -xOzf "${pnpm_tarball}" package/package.json \
+    | node -e 'const manifest = JSON.parse(require("fs").readFileSync(0, "utf8")); if (Object.keys({ ...manifest.dependencies, ...manifest.optionalDependencies }).length > 0) { console.error(`pnpm ${process.argv[1]} fetches code that the sha512 in packageManager does not cover; pin a pnpm whose npm package holds all of it, such as pnpm 11`); process.exit(1); }' "${pnpm_version}" \
+   && npm install --global --ignore-scripts --offline "${pnpm_tarball}" \
+   && cd /opt/pinata/lock \
+   && pnpm install --frozen-lockfile --prod --ignore-scripts --store-dir /tmp/pnpm/store \
+   && pi_version="$(PI_SKIP_VERSION_CHECK=1 PI_TELEMETRY=0 /opt/pinata/lock/node_modules/.bin/pi --version)" \
+   && { [ "${pi_version}" = "${PI_VERSION}" ] \
+     || { echo "the locked pi prints version ${pi_version}, not ${PI_VERSION}" >&2; exit 1; }; } \
+   && rm -rf /tmp/pnpm /root/.cache/pnpm /root/.local/state/pnpm \
+   && npm cache clean --force; \
+    fi
+
+ENV PATH="${PATH}:/opt/pinata/lock/node_modules/.bin"
 
 RUN mkdir -p /opt/pinata/render \
  && install -d -o pi -g pi /home/pi/.pi /home/pi/.pi/agent \

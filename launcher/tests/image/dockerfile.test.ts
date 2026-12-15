@@ -1,9 +1,9 @@
 import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { imageAsset } from "../../image/context.ts";
 import { sandboxDockerfile, withUserSteps } from "../../image/dockerfile.ts";
-import { GUEST_PATHS, LauncherError } from "../../shared/index.ts";
+import { GUEST_PATHS, LauncherError, LOCKED_NODE_MODULES } from "../../shared/index.ts";
 import { tempDir } from "../support/temp-dir.ts";
 
 const MARKER = "# image.dockerfile";
@@ -69,6 +69,33 @@ describe("the sandbox Dockerfile", () => {
     expect(declared).toBeGreaterThan(0);
     expect(steps.slice(0, declared).some((step) => step.includes("PI_VERSION"))).toBe(false);
     expect(steps[declared + 1]).toMatch(/^RUN test -n "\$\{PI_VERSION\}"[\s\S]*npm install --global/);
+  });
+
+  it("copies the lock folder before the pi install and installs from it only when it holds a lockfile", async () => {
+    const steps = stepsOf(await staticDockerfile());
+    const declared = steps.indexOf("ARG PI_VERSION");
+    const install = steps[declared + 1] ?? "";
+    const [unlocked = "", locked = ""] = install.split(/\n {4}else \\\n/);
+
+    expect(steps[declared - 1]).toBe(`COPY lock/ ${dirname(LOCKED_NODE_MODULES)}/`);
+    expect(install).toContain(`if [ ! -e ${dirname(LOCKED_NODE_MODULES)}/pnpm-lock.yaml ]; then`);
+    expect(unlocked).toMatch(/npm install --global "@earendil-works\/pi-coding-agent@\$\{PI_VERSION\}"/);
+    expect(unlocked).not.toContain("--ignore-scripts");
+    expect(locked).toMatch(/npm pack --pack-destination \/tmp\/pnpm "pnpm@\$\{pnpm_version\}"/);
+    expect(locked).toContain("sha512sum --check --strict --quiet -");
+    expect(locked).toMatch(/npm install --global --ignore-scripts --offline "\$\{pnpm_tarball\}"/);
+    expect(locked).toContain("pnpm install --frozen-lockfile --prod --ignore-scripts");
+    expect(locked).toContain(
+      `PI_SKIP_VERSION_CHECK=1 PI_TELEMETRY=0 ${LOCKED_NODE_MODULES}/.bin/pi --version`,
+    );
+    expect(locked).toMatch(/\[ "\$\{pi_version\}" = "\$\{PI_VERSION\}" \]/);
+  });
+
+  it("puts the locked bins last on PATH, so the image's own pinata command wins", async () => {
+    const steps = stepsOf(await staticDockerfile());
+
+    expect(steps[stepIndex(steps, PI_INSTALL) + 1]).toBe(`ENV PATH="\${PATH}:${LOCKED_NODE_MODULES}/.bin"`);
+    expect(steps.filter((step) => step.includes("ENV PATH"))).toHaveLength(1);
   });
 
   it("sets the home and workdir before the marker, so packages and the user's lines run in /home/pi", async () => {

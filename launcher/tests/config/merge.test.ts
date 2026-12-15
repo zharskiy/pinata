@@ -13,6 +13,7 @@ const COMPLETE_CONFIG: UserConfig = {
     packages: ["chromium"],
     npmGlobal: ["tool@1.0.0"],
     dockerfile: "/etc/pinata/layer.Dockerfile",
+    lockfile: "/etc/pinata/pnpm-lock.yaml",
   },
   credentials: {
     rules: [

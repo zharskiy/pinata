@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { type Engine, type ImageInfo, installIdOf, LABELS } from "../engine/index.ts";
 import { launcherRoot } from "../shared/index.ts";
 import { buildProxy } from "./build-proxy.ts";
+import { LOCK_DIR } from "./lockfile.ts";
 import { CA_DIRS } from "./trust.ts";
 
 export interface BuildContextInput {
@@ -28,7 +29,7 @@ export const buildInContext = async (
   const proxy = buildProxy(input.env ?? {}, input.backend.hostAlias);
   const args = { ...proxy.args, ...build.args };
   const labels = { [LABELS.install]: installIdOf(input.stateDir) };
-  const context = { files: build.files, folders: CA_DIRS };
+  const context = { files: build.files, folders: [...CA_DIRS, LOCK_DIR] };
 
   const buildImage = (pull: boolean) =>
     input.backend.buildImage(context, build.tag, {

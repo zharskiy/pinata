@@ -33,6 +33,11 @@
           "type": "string",
           "pattern": "^(/|~$|~/)",
           "description": "Absolute path (or ~/ path) of a file with Dockerfile lines, without FROM, spliced into the sandbox image after pinata's own steps and run as root."
+        },
+        "lockfile": {
+          "type": "string",
+          "pattern": "^(/|~$|~/)",
+          "description": "Absolute path (or ~/ path) of a pnpm-lock.yaml whose packages, pi among them, the sandbox image installs; its package.json beside it needs packageManager pnpm@<x.y.z>+sha512.<hex>. Not with npmGlobal."
         }
       }
     },

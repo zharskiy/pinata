@@ -91,6 +91,7 @@ export {
   GUEST_PATHS,
   GUEST_TREES,
   guestReservedOver,
+  LOCKED_NODE_MODULES,
   RENDER_STATUS_FILE,
   rotatedLogOf,
   stateLayout,

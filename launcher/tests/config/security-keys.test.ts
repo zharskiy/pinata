@@ -50,6 +50,7 @@ const FULL_CONFIG = {
     packages: ["chromium", "libnss3=2:3.87-1"],
     npmGlobal: ["@scope/tool@1.2.3", "plain@0.1.0-beta.1"],
     dockerfile: "/etc/pinata/layer.Dockerfile",
+    lockfile: "/etc/pinata/pnpm-lock.yaml",
   },
 };
 
@@ -175,6 +176,10 @@ describe("validateConfig with the credential, egress, tls and image keys", () =>
       [
         { image: { dockerfile: "layer.Dockerfile" } },
         "image.dockerfile layer.Dockerfile must be an absolute path or start with ~/",
+      ],
+      [
+        { image: { lockfile: "pnpm-lock.yaml" } },
+        "image.lockfile pnpm-lock.yaml must be an absolute path or start with ~/",
       ],
       [{ image: { registry: { host: "r.test" } } }, "image.registry is not a known key"],
     ];
