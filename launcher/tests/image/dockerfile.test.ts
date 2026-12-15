@@ -65,7 +65,7 @@ describe("the sandbox Dockerfile", () => {
     const steps = stepsOf(await staticDockerfile());
     const declared = steps.indexOf("ARG PI_VERSION");
 
-    expect(steps[0]).toBe("FROM node:24-bookworm-slim");
+    expect(steps[0]).toMatch(/^FROM node:24-bookworm-slim@sha256:[0-9a-f]{64}$/);
     expect(declared).toBeGreaterThan(0);
     expect(steps.slice(0, declared).some((step) => step.includes("PI_VERSION"))).toBe(false);
     expect(steps[declared + 1]).toMatch(/^RUN test -n "\$\{PI_VERSION\}"[\s\S]*npm install --global/);
