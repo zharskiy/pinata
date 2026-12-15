@@ -59,7 +59,7 @@ sandbox-contract
 | Only `vm/` holds Colima knowledge, apart from `.colima` among the protected home folders; the rest prints what `vm/` exports | `test/architecture.test.ts`; lint in TS and JS, by `test/lint/launcher-vm.grit` |
 | Only `engine/` holds Docker Engine API names | `test/architecture.test.ts`; lint in TS and JS, by `test/lint/launcher-engine.grit` |
 | The sandbox variables are named only in `sandbox-contract/`, which no extension imports; an extension's `PI_<EXTENSION>_*` names appear only in that extension | `test/architecture.test.ts`, `test/sandbox-settings.test.ts`; lint by `test/lint/sandbox-contract.grit` in TS and JS and in `launcher/`, `pi-extensions/platform/` and `shared/` by `test/lint/extension-variables.grit` |
-| No extension name or key appears in launcher code or schema; the kit's `examples/company/config.fragment.json` declares them, matched to each extension's settings | `test/architecture.test.ts`, `test/write-back.test.ts`; lint in TS and JS, by `test/lint/launcher-extension-names.grit` |
+| No extension name or key appears in launcher code or schema; the user config declares them, as the rollout example's `examples/company/config.fragment.json` does, matched to each extension's settings | `test/architecture.test.ts`, `test/write-back.test.ts`; lint in TS and JS, by `test/lint/launcher-extension-names.grit` |
 
 ## Non-obvious files
 

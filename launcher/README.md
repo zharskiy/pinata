@@ -115,7 +115,7 @@ Your settings live in `~/.pi/agent/pinata/config.json`, one file for every folde
 
 ## Rolling out to a team
 
-[examples/company/](../examples/company/README.md) pins versions, installs and updates every machine, and merges company keys into each user's config. Set [`update.command`](CONFIGURATION.md#update) to run it from `pinata update`, and `update.check` to tell developers when the team moves.
+The [rollout example](../examples/company/README.md) pins versions, installs and updates every machine, and merges company keys into each user's config. Point [`update.command`](CONFIGURATION.md#update) at your copy to run it from `pinata update`, and `update.check` to tell developers when the team moves.
 
 ## Troubleshooting
 

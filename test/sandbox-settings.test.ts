@@ -107,7 +107,7 @@ describe("prune under the sandbox contract's settings", () => {
   });
 });
 
-describe("subagents under the company kit's sandbox settings", () => {
+describe("subagents under the rollout example's sandbox settings", () => {
   it("refuses a user agent only with the settings", async () => {
     const host = await started("subagents");
 
@@ -135,7 +135,7 @@ const NOTICE_SHOWN: Readonly<Record<NoticeStatus, { banners: unknown[]; notice?:
   },
 };
 
-describe("update-notice under the company kit's mapping of the sandbox contract's notice", () => {
+describe("update-notice under the rollout example's mapping of the sandbox contract's notice", () => {
   it("knows what each status of the contract shows", () => {
     expect(Object.keys(NOTICE_SHOWN)).toEqual([...NOTICE_STATUSES]);
   });

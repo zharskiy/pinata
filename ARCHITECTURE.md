@@ -55,7 +55,7 @@ Everything else:
 - [skills](pi-extensions/skills/): shipped skills: `pinata-self-description` points the user's pi at these docs, and `pinata-code-style` is granted to the implementer agent.
 - [test framework](pi-extensions/test/framework/): fakes, harnesses and real-pi helpers for tests and evals.
 - [evals](pi-extensions/test/evals/README.md): prompt-quality runs with real agents, local only.
-- [examples/company/](examples/company/README.md): a team's install, update and uninstall scripts for rolling pinata out.
+- [examples/company/](examples/company/README.md): an example of a team's install, update and uninstall scripts for rolling pinata out; not in the npm package.
 - `test/`: repo-wide checks and the unit-test setup.
 
 The package ships every extension's `README.md` and every `ARCHITECTURE.md` (the bare `ARCHITECTURE.md` entry in `package.json` `files` matches in every folder), so the self-description skill's paths resolve in an install.

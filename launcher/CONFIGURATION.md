@@ -214,7 +214,7 @@ Pinata never raises `kern.maxfiles` or `kern.maxfilesperproc`: macOS frees the V
 
 ## Settings written back
 
-Listed settings pi changes inside are copied to your Mac when pi exits; your Mac wins a conflict. The built-in list holds the model, thinking level, theme and display preferences of `settings.json`. Each `pi-<name>.json` in `add` is copied whole into the sandbox at every launch, even with no keys or write-back off. [The kit's fragment](../examples/company/config.fragment.json) configures pinata's extensions.
+Listed settings pi changes inside are copied to your Mac when pi exits; your Mac wins a conflict. The built-in list holds the model, thinking level, theme and display preferences of `settings.json`. Each `pi-<name>.json` in `add` is copied whole into the sandbox at every launch, even with no keys or write-back off. [The rollout example's fragment](../examples/company/config.fragment.json) configures pinata's extensions.
 
 ```json
 { "writeBack": { "exclude": { "settings.json": ["theme"] }, "add": { "settings.json": { "editorPaddingX": { "type": "integer", "min": 0, "max": 8 } } } } }
