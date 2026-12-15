@@ -126,31 +126,6 @@ describe("subagents under the company kit's sandbox settings", () => {
   });
 });
 
-describe("mcp-import under the company kit's sandbox settings", () => {
-  it("writes the user mcp.json only without the settings", async () => {
-    writeFileSync(
-      join(process.env.HOME ?? "", ".claude.json"),
-      JSON.stringify({ mcpServers: { github: { command: "gh" } } }),
-    );
-
-    const host = await started("mcp-import");
-
-    await host.runCommand("mcp-import", "claude apply");
-
-    stub(SANDBOXED);
-
-    const sandboxed = await started("mcp-import");
-
-    await sandboxed.runCommand("mcp-import", "claude apply");
-
-    expect(existsSync(join(host.info.agentDir, "mcp.json"))).toBe(true);
-    expect(existsSync(join(sandboxed.info.agentDir, "mcp.json"))).toBe(false);
-    expect(errorsOf(sandboxed)).toEqual([
-      "pi-mcp-import: user scope is read-only here; use /mcp-import <claude|cursor|codex> project.",
-    ]);
-  });
-});
-
 const NOTICE_SHOWN: Readonly<Record<NoticeStatus, { banners: unknown[]; notice?: string }>> = {
   current: { banners: [] },
   available: { banners: [{ tone: "warning", title: "Update Available", markdown: "m" }] },

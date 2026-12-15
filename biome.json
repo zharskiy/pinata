@@ -41,16 +41,6 @@
   },
   "overrides": [
     {
-      "includes": ["pi-extensions/extensions/mcp-import/tests/**", "shared/common/*/tests/**"],
-      "linter": {
-        "rules": {
-          "suspicious": {
-            "noTemplateCurlyInString": "off"
-          }
-        }
-      }
-    },
-    {
       "includes": ["pi-extensions/platform/pi-adapter/**"],
       "linter": {
         "rules": {

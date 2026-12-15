@@ -29,20 +29,18 @@ You need pi on the host, macOS 13 or newer (Colima's `vz` VM), Node 22.19 or new
 ```bash
 npm install -g --legacy-peer-deps @zharskiy/pinata@<version>
 pi install npm:@zharskiy/pinata@<version>
-pinata install [--yes] [--no-mcp-import]
+pinata install
 ```
 
 Pinata never installs, updates or removes pi or its packages. Install it with `curl -fsSL https://pi.dev/install.sh | sh` or `npm install -g @earendil-works/pi-coding-agent`. Pinata uses pi's managed install, else the `npm install -g` one, never a `pi` on `PATH` or in a project.
 
 `pinata install` writes the `pi` script to `~/.local/bin`, adds marked blocks to your shell profile and global git config, and runs `pinata init`. Open a new terminal.
 
-`pinata install` imports the user-scope MCP servers of Claude Code, Cursor and Codex into `~/.pi/agent/mcp.json` and moves a local `/sse` url to the `/mcp` or `/stream` one that answers. On a terminal it first asks which of the apps it found to import from; `--yes`, `CI` or no terminal imports from all. A server you remove from pi's `mcp.json` returns at the next import: set `"enabled": false`, untick its app, or pass `--no-mcp-import`.
-
-`pinata update` installs the latest pinata and runs its `pinata install` without the import.
+`pinata update` installs the latest pinata and runs its `pinata install`.
 
 ### Set up the sandbox
 
-`pinata init` asks which folder holds your projects, the VM size and whether settings changed inside come back to your Mac; nothing is saved until you choose Apply on the review. Run it again to change. `PINATA_PLAIN=1` asks plain numbered questions. In a script, name the folder with `PINATA_ROOT`:
+`pinata init` asks which folder holds your projects, the VM size and whether settings changed inside come back to your Mac; nothing is saved until you choose Apply on the review. Run it again to change. `PINATA_PLAIN=1` asks plain numbered questions. Pinata asks only on a terminal with `CI` unset; elsewhere it applies the current settings and fails when no folder is known. `pinata install` also asks nothing when your config or `PINATA_ROOT` names the folder:
 
 ```bash
 PINATA_ROOT="$HOME/Projects" pinata install
@@ -64,9 +62,9 @@ PINATA_ROOT="$HOME/Projects" pinata install
 | `pi --no-sandbox [args...]` | run host pi, outside the sandbox |
 | `pi install\|remove <source>`, `pi mcp add\|remove\|login\|logout ...`, `pi auth ...`, `pi update [target]`, `pi config`, `pi [command] --help`, `pi --list-models [search]`, `pi --export <file> [out]` | run host pi on your Mac |
 | `pi --version` | the pi version the sandbox runs, without starting a sandbox |
-| `pinata install [--yes] [--no-mcp-import]`, `pinata update`, `pinata uninstall [--sandbox]` | set up or repair the install, install the latest pinata, or remove it ([Uninstall](#uninstall)) |
+| `pinata install`, `pinata update`, `pinata uninstall [--sandbox]` | set up or repair the install, install the latest pinata, or remove it ([Uninstall](#uninstall)) |
 | `pinata --version`, `pinata help` | version and usage |
-| `pinata init [--yes]` | set up or change the folder that holds your projects, VM size and settings write-back, then apply them to the sandbox VM; --yes asks nothing and applies the current settings |
+| `pinata init` | set up or change the folder that holds your projects, VM size and settings write-back, then apply them to the sandbox VM; with CI set or no terminal it asks nothing and applies the current settings |
 | `pinata status`, `pinata list` | the sandbox, its sessions, grants and volumes |
 | `pinata config` | the effective config and whether each key comes from the config file or the default |
 | `pinata egress allow <host[:port]>`, `pinata egress revoke <host[:port]>` | allow a host for every session until revoked, or remove the grant |

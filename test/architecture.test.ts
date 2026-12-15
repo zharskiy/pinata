@@ -576,7 +576,6 @@ describe("architecture", () => {
       expect.arrayContaining([
         "launcher/image/Dockerfile",
         "launcher/cli/main.ts",
-        "shared/common/mcp-migrate/index.ts",
         "pi-extensions/platform/shared/index.ts",
         "pi-extensions/extensions/update-notice/api/plugin.ts",
       ]),
@@ -654,7 +653,7 @@ describe("architecture", () => {
     const entries = extensionDirs().map((extension) => `./${relative(ROOT, join(extension, "index.ts"))}`);
 
     expect([...manifestExtensions()].sort()).toEqual(entries.sort());
-    expect(entries).toHaveLength(16);
+    expect(entries).toHaveLength(15);
     expect(
       entries.filter((entry) => !/^\.\/pi-extensions\/extensions\/[a-z-]+\/index\.ts$/.test(entry)),
     ).toEqual([]);
@@ -694,13 +693,15 @@ const namePatterns = (name: string, end = "(?![a-z-])") => [
 ];
 
 const shippedFiles = (dir: string): string[] =>
-  entriesOf(dir).flatMap((path) => {
-    if (exists(path)) {
-      return basename(path) === "tests" ? [] : shippedFiles(path);
-    }
+  exists(dir)
+    ? entriesOf(dir).flatMap((path) => {
+        if (exists(path)) {
+          return basename(path) === "tests" ? [] : shippedFiles(path);
+        }
 
-    return DOCS.includes(basename(path)) ? [] : [path];
-  });
+        return DOCS.includes(basename(path)) ? [] : [path];
+      })
+    : [];
 
 const nameHits = (files: string[], names: string[]) =>
   files.flatMap((file) => {

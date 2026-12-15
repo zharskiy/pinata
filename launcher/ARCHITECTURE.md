@@ -82,7 +82,7 @@ sandbox-contract
 - No real secret enters the container: derivers and renderers take placeholders only (`pinata-` plus a salted hash, JWT-shaped for a JWT so claims still read), the proxy never substitutes in a query or body and scrubs secrets from response headers; `tests/support/expect-no-leak.ts` checks specs, argv, env, stdin and render files.
 - The container's only way out is the install's proxy through the relay, on an internal network with an isolated gateway; the SNI check and the private-range deny are always on.
 - `workspaceRoot` is never the home or above it, holds no protected path, and holds the git dir and common dir of every launch folder. It is mounted read-write whole, since a file bind is bypassed by letter case.
-- Host executables and inputs (host pi, git, the `update.check` and `daily` argvs, `mcp.json`, MCP import sources) must lie outside the sandbox-writable roots by path and by real path. A local `pi install` source inside them only gets a warning.
+- Host executables and inputs (host pi, git, the `update.check` and `daily` argvs, `mcp.json`) must lie outside the sandbox-writable roots by path and by real path. A local `pi install` source inside them only gets a warning.
 - Intercepted host jobs that load settings run in an empty `<state>/mcp-login-<random>/` folder, so a project's `.pi/settings.json` (`npmCommand`) never runs on the host. `pi list`, `mcp list`, `config -l` and `install -l` stay in the sandbox for the same reason.
 - Liveness is pid and process start time, never a timer, so a sleeping Mac or a stopped pinata keeps its sandbox. The start time is `ps -o lstart=` in UTC on macOS, so neither a clock step nor a time-zone change touches it.
 - Locks nest in one order: preparation, ground, registry, or preparation, agent, sync or render. The VM lock and the seed locks are leaves, and the ground teardown only tries the build lock; the registry lock holds nothing else except in the uninstall and restart, which take ground, registry, then VM around `colima delete` so no launch registers meanwhile.
@@ -211,7 +211,7 @@ The slug is pi's formula, copied because pinata may not import pi.
 
 | Path | When |
 | --- | --- |
-| `<agent dir>/pinata/config.json` | the user; `pinata init` on Apply or `--yes`, owned keys only |
+| `<agent dir>/pinata/config.json` | the user; `pinata init` on Apply or when it applies without asking, owned keys only |
 | `<state>/repos/<h>/repo.json` | every launch |
 | `<state>/launches/<id>.json` | launch start; removed at its end |
 | `<state>/vm/` | a launch or `pinata init`, when missing |
@@ -230,7 +230,6 @@ The slug is pi's formula, copied because pinata may not import pi.
 | `<agent dir>/sessions/` (0700) | a launch or `pinata init`, when missing |
 | `<agent dir>/sessions/<slug>/` | host sessions: creation, a share probe, the sweep's `.rejected-<random>` renames and its deletion of links and special files |
 | `<agent dir>/settings.json` and `pi-*.json` the table names | allowlisted keys written back at launch start and end; a missing `pi-*.json` created only from the volume copy |
-| `<agent dir>/mcp.json` | `pinata install`, adding servers and repairing local SSE urls, unless `--no-mcp-import` |
 | `~/.colima/pinata/`, colima's `_lima` files and image cache `~/Library/Caches/colima/` (uninstall keeps it), Docker context `colima-pinata` while the VM runs | `pinata init` creates the profile; restarts for shares or size only when no other launch is live |
 | Homebrew's colima and docker | `pinata install` runs `brew install` of each when missing |
 | `~/.local/bin/` (created when missing), `~/.local/bin/pi` (0755 script), `~/.local/bin/pinata` (checkout only) | `pinata install`; removed by uninstall, which restores pi's link |

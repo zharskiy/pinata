@@ -11,7 +11,7 @@ The theme-aware rendering pieces the extensions share: rows, marks, key hints, l
 - In a row title the duration drops first and the arguments are cut before the target; a path target is cut at its start so the file name stays.
 - Every extension that hands off registers the handoff request and seed renderers from `handoff-rows.ts` for the same custom types, so the rows are drawn whichever of them is on. With several on, the adapter keeps one registration, which draws the same thing.
 - Letter keys in the multi-select (`a`, `n`) match on `KeyPress.shortcut`, so they also work in a non-Latin keyboard layout.
-- `{ slots: true }` on the scrolled lists keeps the list at a fixed height whatever is hidden or filtered, for forms whose height must not jump.
+- The scrolled lists keep a fixed height whatever is hidden or filtered, a blank row standing in for a scroll count with nothing hidden, so a form's height never jumps.
 
 ## Non-obvious files
 

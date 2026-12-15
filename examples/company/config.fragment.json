@@ -5,7 +5,6 @@
   "env": {
     "set": {
       "PI_SUBAGENTS_USER_SCOPE": "read-only",
-      "PI_MCP_IMPORT_USER_SCOPE": "read-only",
       "PI_UPDATE_NOTICE_JSON": "$PINATA_SESSION_NOTICE"
     }
   },

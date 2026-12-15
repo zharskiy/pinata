@@ -18,17 +18,17 @@ const COMMANDS: Array<[string, string]> = [
   ["pi update [target]", "update host pi, its packages or its model catalogs, with host pi on the host"],
   ["pi config", "the user resource config, with host pi on the host (-l passes through into the sandbox)"],
   [
-    "pinata install [--yes] [--no-mcp-import]",
-    "set up pinata's package in host pi, the pi script, PATH, the git settings and the sandbox VM, and import the user-scope MCP servers of Claude Code, Cursor and Codex into pi's mcp.json, asking which of them on a terminal; needs pi installed on the host, --yes asks nothing and imports from all, --no-mcp-import skips the import",
+    "pinata install",
+    "set up pinata's package in host pi, the pi script, PATH, the git settings and the sandbox VM; needs pi installed on the host; runs the pinata init questions first, but only on a terminal with CI unset when neither the config nor PINATA_ROOT names the projects folder",
   ],
-  ["pinata update", "install the latest pinata with npm, then its pinata install --yes --no-mcp-import"],
+  ["pinata update", "install the latest pinata with npm, then its pinata install"],
   [
     "pinata uninstall [--sandbox]",
     `remove the sandbox VM, pinata's state, its links, its shell and git config blocks and its package in host pi; your config, sessions, pi and ${VM_TOOL.name} stay; --sandbox removes only the sandbox VM, the pi script and pinata's state, so pi runs host pi`,
   ],
   [
-    "pinata init [--yes]",
-    "set up or change the folder that holds your projects, VM size and settings write-back, then apply them to the sandbox VM; --yes asks nothing and applies the current settings",
+    "pinata init",
+    "set up or change the folder that holds your projects, VM size and settings write-back, then apply them to the sandbox VM; with CI set or no terminal it asks nothing and applies the current settings",
   ],
   ["pinata status", "runtime, services, container, proxy, image, launches, grants, volumes"],
   ["pinata list", "the sandbox VM and the pi sessions it runs, for every folder, without starting it"],

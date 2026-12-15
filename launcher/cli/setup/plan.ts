@@ -242,7 +242,7 @@ export const planOf = (
   };
 };
 
-const yesRoot = (document: ConfigDocument, facts: HostFacts, env: NodeJS.ProcessEnv) => {
+const rootWithoutAsking = (document: ConfigDocument, facts: HostFacts, env: NodeJS.ProcessEnv) => {
   const context = { home: facts.home, env };
   const configured = configuredRoot(document);
   const fromEnv = rootFromEnv(env, facts.cwd);
@@ -282,7 +282,7 @@ const yesRoot = (document: ConfigDocument, facts: HostFacts, env: NodeJS.Process
   return fromEnv;
 };
 
-export const answersForYes = (
+export const answersWithoutAsking = (
   document: ConfigDocument,
   facts: HostFacts,
   env: NodeJS.ProcessEnv,
@@ -290,7 +290,7 @@ export const answersForYes = (
   const configured = fileVm(document);
 
   return {
-    root: yesRoot(document, facts, env),
+    root: rootWithoutAsking(document, facts, env),
     vm: Object.keys(configured).length === 0 ? "automatic" : { kept: configured },
     writeBack: initialWriteBack(document),
   };

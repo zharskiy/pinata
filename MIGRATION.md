@@ -2,12 +2,12 @@
 
 <!-- @deprecated Remove after 2027-02-06: this file, its link in README.md and its entry in test/deprecations.test.ts. -->
 
-For a Mac on pinata 1.6.0 or 1.7; on 1.7 only steps 2 and 6, the rows `pinata config` names and the prune note apply.
+For a Mac on pinata 1.6.0 or 1.7; on 1.7 only steps 1.2, 2 and 6, the MCP note of step 5, the rows `pinata config` names and the prune note apply.
 
 ## 1. Before you update
 
 1. Write down every private registry and GitLab host the sandbox uses: an npm registry in `~/.npmrc`, a pip index, a server in `~/.m2/settings.xml`, glab. 1.6.0 read these on your Mac; now each answers 401, and glab is not installed, until you add its recipe from [TOOL-CREDENTIALS.md](launcher/TOOL-CREDENTIALS.md).
-2. If `update.command` is set and its script runs `pinata install`, set `PINATA_NO_MCP_IMPORT=1` for it, as [update.sh](examples/company/update.sh) does. Without it this update imports MCP servers again or asks which apps to import from.
+2. Drop `--yes` and `--no-mcp-import` from scripts: they are unknown options. Pinata asks only on a terminal without `CI`. A script's `pinata init` run from a terminal still asks via `/dev/tty`: set `CI=1`.
 
 ## 2. Update
 
@@ -15,7 +15,7 @@ For a Mac on pinata 1.6.0 or 1.7; on 1.7 only steps 2 and 6, the rows `pinata co
 pinata update
 ```
 
-If it stops with `config: <key> was removed`, pinata is updated: do step 3, then `pinata install`. This happens when the VM is missing or `workspaceRoot` is not set.
+Without `update.command` it ends with `unknown install option "--yes"`, which the old updater passes to the new `pinata install`. Pinata is updated: do step 3, then `pinata install`.
 
 Pinata no longer installs, updates or knows the extensions: run `pi install npm:@zharskiy/pinata@<version>` or `pi update`. Without the kit, merge `env`, `agentFiles`, `writeBack.add` and `daily` of [config.fragment.json](examples/company/config.fragment.json) into your config, or the sandbox loses the extensions' settings and write-back, subagents' user agents and user scope, and update notices, and your Mac the daily prune.
 
@@ -52,7 +52,7 @@ Agent files in `~/.pi/agent/agents/` and in each project's `.pi/agents/` are rea
 
 - `/agents setup <agent> model=…` saves nothing now. Run `/agents setup` alone for its form, or edit `agents` in `~/.pi/agent/pi-subagents.json`.
 - Start pi in a project that installs from a private registry. A 401 means its recipe is missing or the secret is not found on your Mac; when pi exits, pinata names the rule among the blocked hosts.
-- A `pinata install` you run by hand asks which apps to import MCP servers from ([how](launcher/README.md)).
+- `pinata install` imports no MCP servers and `/mcp-import` is gone; [import-mcp.mjs](examples/company/lib/import-mcp.mjs) is the opt-in replacement.
 
 ## 6. Remove the old boot job
 

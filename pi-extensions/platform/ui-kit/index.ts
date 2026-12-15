@@ -24,7 +24,6 @@ export {
   type MultiState,
   multiKey,
   multiLines,
-  multiSelectForm,
   scrolledLines,
 } from "./multi-select.ts";
 export {

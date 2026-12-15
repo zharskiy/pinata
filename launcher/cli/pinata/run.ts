@@ -5,17 +5,16 @@ import { doctorCommand } from "../commands/doctor.ts";
 import { VERBOSE_FLAG } from "../commands/doctor-checks.ts";
 import { egressCommand } from "../commands/egress.ts";
 import { helpCommand, isHelpFlag } from "../commands/help.ts";
-import { initCommand, YES_FLAG } from "../commands/init.ts";
+import { initCommand } from "../commands/init.ts";
 import { listCommand } from "../commands/list.ts";
-import { assertOptions, END_OF_OPTIONS } from "../commands/options.ts";
+import { assertOptions } from "../commands/options.ts";
 import { restartCommand } from "../commands/restart.ts";
 import { statusCommand } from "../commands/status.ts";
 import { stopCommand } from "../commands/stop.ts";
 import { type CliDeps, writeLine } from "../core/deps.ts";
 import { launcherVersion } from "../core/versions.ts";
-import { isSet } from "../prompt/index.ts";
 import { exitCodeOf } from "../run.ts";
-import { install, NO_MCP_IMPORT_FLAG, NO_MCP_IMPORT_VARIABLE } from "./install.ts";
+import { install } from "./install.ts";
 import { uninstall } from "./uninstall.ts";
 import { update } from "./update.ts";
 
@@ -26,12 +25,6 @@ interface Command {
 
 const SANDBOX_FLAG = "--sandbox";
 
-const installCommand = (deps: CliDeps, args: string[], packageDir: string) =>
-  install(deps, packageDir, {
-    yes: args.includes(YES_FLAG),
-    noMcpImport: args.includes(NO_MCP_IMPORT_FLAG) || isSet(deps.env[NO_MCP_IMPORT_VARIABLE]),
-  });
-
 const printVersion = async (deps: CliDeps) => {
   writeLine(deps.stdout, await launcherVersion());
 
@@ -41,13 +34,13 @@ const printVersion = async (deps: CliDeps) => {
 const help: Command = { run: helpCommand };
 
 const COMMANDS: Record<string, Command> = {
-  install: { run: installCommand, options: [YES_FLAG, NO_MCP_IMPORT_FLAG, END_OF_OPTIONS] },
-  update: { run: (deps, _args, packageDir) => update(deps, packageDir), options: [END_OF_OPTIONS] },
+  install: { run: (deps, _args, packageDir) => install(deps, packageDir), options: [] },
+  update: { run: (deps, _args, packageDir) => update(deps, packageDir), options: [] },
   uninstall: {
     run: (deps, args, packageDir) => uninstall(deps, packageDir, args.includes(SANDBOX_FLAG)),
     options: [SANDBOX_FLAG],
   },
-  init: { run: initCommand, options: [YES_FLAG] },
+  init: { run: initCommand, options: [] },
   status: { run: statusCommand, options: [] },
   list: { run: listCommand, options: [] },
   doctor: { run: doctorCommand, options: [VERBOSE_FLAG] },
