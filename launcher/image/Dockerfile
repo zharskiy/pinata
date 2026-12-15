@@ -44,7 +44,7 @@ RUN test -n "${PI_VERSION}" || { echo "PI_VERSION build argument is required" >&
     | node -e 'const manifest = JSON.parse(require("fs").readFileSync(0, "utf8")); if (Object.keys({ ...manifest.dependencies, ...manifest.optionalDependencies }).length > 0) { console.error(`pnpm ${process.argv[1]} fetches code that the sha512 in packageManager does not cover; pin a pnpm whose npm package holds all of it, such as pnpm 11`); process.exit(1); }' "${pnpm_version}" \
    && npm install --global --ignore-scripts --offline "${pnpm_tarball}" \
    && cd /opt/pinata/lock \
-   && pnpm install --frozen-lockfile --prod --ignore-scripts --store-dir /tmp/pnpm/store \
+   && pnpm install --frozen-lockfile --prod --ignore-scripts --ignore-pnpmfile --store-dir /tmp/pnpm/store \
    && pi_version="$(PI_SKIP_VERSION_CHECK=1 PI_TELEMETRY=0 /opt/pinata/lock/node_modules/.bin/pi --version)" \
    && { [ "${pi_version}" = "${PI_VERSION}" ] \
      || { echo "the locked pi prints version ${pi_version}, not ${PI_VERSION}" >&2; exit 1; }; } \
@@ -55,6 +55,7 @@ RUN test -n "${PI_VERSION}" || { echo "PI_VERSION build argument is required" >&
 ENV PATH="${PATH}:/opt/pinata/lock/node_modules/.bin"
 
 RUN mkdir -p /opt/pinata/render \
+ && printf '%s\n' 'PATH="${PATH}:/opt/pinata/lock/node_modules/.bin"' > /etc/profile.d/pinata-lock.sh \
  && install -d -o pi -g pi /home/pi/.pi /home/pi/.pi/agent \
  && printf '#!/bin/sh\necho "pi %s is managed by the sandbox and follows pinata"\n' "${PI_VERSION}" > /usr/local/bin/pinata-self-update \
  && printf '%s\n' '#!/bin/sh' 'echo "pinata commands run on the host; ask the user to run pinata $* there" >&2' 'exit 2' > /usr/local/bin/pinata \
