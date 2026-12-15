@@ -122,7 +122,7 @@ Debian bookworm with Node 24, git, ripgrep, curl, jq, python3 and your host pi's
 { "image": { "packages": ["openjdk-17-jdk-headless"], "npmGlobal": ["typescript@5.6.3"] } }
 ```
 
-`image.lockfile` names a single-document `pnpm-lock.yaml`, installed with the `package.json` and `pnpm-workspace.yaml` beside it, scripts off, no `.npmrc`. Every package needs a registry sha512, pi the host pi's version alone, `packageManager` the form `pnpm@x.y.z+sha512.<hash>`. Not with `npmGlobal`.
+`image.lockfile` names a `pnpm-lock.yaml`, installed with its `package.json` and `pnpm-workspace.yaml`, scripts off, no `.npmrc`. Each package needs a registry sha512, pi the host's version alone, `packageManager` the form `pnpm@x.y.z+sha512.<hash>` of a self-contained pnpm such as pnpm 11. Not with `npmGlobal`.
 
 `image.dockerfile` names a file whose lines, without `FROM`, run as root after pinata's steps, so treat the file as code you run. The image is rebuilt when pi, these keys or the CAs change. Image builds reach the network from the VM directly, outside the allow-list.
 

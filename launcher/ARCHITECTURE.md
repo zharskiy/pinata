@@ -138,7 +138,7 @@ The Dockerfile is ordered for the engine's layer cache, from what changes least 
 - `trust-jdk.sh` is copied before the user's `image.dockerfile` lines, so they can call it.
 - A parent proxy with credentials is never passed to the build, since build arguments would bake them into the image; a build re-pulls its base images and falls back to the local ones, so it still succeeds while the steps it reaches are cached. A loopback parent proxy host is rewritten to `host.lima.internal`.
 - `image.json` is written only after a build or reuse succeeds, so a failed build keeps the last image current.
-- `image.lockfile` is scanned before the build, since `pnpm install --frozen-lockfile` installs a package without integrity unchecked: one document, known top-level keys, plain `packages` lines, and each `resolution` exactly a sha512 `integrity` with at most an `https` tarball.
+- `image.lockfile` is scanned before the build, since `pnpm install --frozen-lockfile` installs a package without integrity unchecked: in each document known top-level keys, plain `packages` lines, and each `resolution` exactly a sha512 `integrity` with at most an `https` tarball.
 - The lockfile's pnpm comes from `npm pack`, so npm's registry and proxy apply; it must match `packageManager`'s sha512 and declare no dependencies, which that hash would not cover.
 
 ### Agent files sync

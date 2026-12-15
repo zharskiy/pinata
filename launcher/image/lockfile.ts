@@ -93,7 +93,7 @@ const unchecked = (path: string, entry: Entry) =>
 
 const unsupported = (path: string, version: string | undefined) =>
   new LauncherError(
-    `image.lockfile: ${path} has lockfileVersion ${version ?? "missing"} or more than one document, and pinata reads only a single-document lockfile of lockfileVersion 9`,
+    `image.lockfile: ${path} has a document of lockfileVersion ${version ?? "missing"}, and pinata reads only lockfileVersion 9`,
     REGENERATE_HINT,
   );
 
@@ -103,6 +103,16 @@ const closedEntry = (path: string, state: ScanState): ScanState => {
   }
 
   return { ...state, entry: undefined };
+};
+
+const finishedDocument = (path: string, state: ScanState): ScanState => {
+  const closed = closedEntry(path, state);
+
+  if (closed.version === undefined || !SUPPORTED_VERSION.test(closed.version)) {
+    throw unsupported(path, closed.version);
+  }
+
+  return { keys: new Set(), piVersions: closed.piVersions };
 };
 
 const topLevelLine = (path: string, state: ScanState, number: number, line: string): ScanState => {
@@ -160,7 +170,7 @@ const scannedLine = (path: string) => (state: ScanState, line: string, index: nu
   }
 
   if (line === "---") {
-    throw unsupported(path, state.version);
+    return index === 0 ? state : finishedDocument(path, state);
   }
 
   if (!line.startsWith(" ")) {
@@ -183,12 +193,7 @@ export const scanLockfile = (text: string, scan: LockScan) => {
   }
 
   const start: ScanState = { keys: new Set(), piVersions: new Set() };
-  const scanned = closedEntry(scan.path, text.split(/\r?\n/).reduce(scannedLine(scan.path), start));
-
-  if (scanned.version === undefined || !SUPPORTED_VERSION.test(scanned.version)) {
-    throw unsupported(scan.path, scanned.version);
-  }
-
+  const scanned = finishedDocument(scan.path, text.split(/\r?\n/).reduce(scannedLine(scan.path), start));
   const versions = [...scanned.piVersions].sort();
 
   if (versions.length !== 1 || versions[0] !== scan.piVersion) {
@@ -240,8 +245,9 @@ export const lockFiles = async (
   const folder = dirname(lockfile);
   const manifestPath = join(folder, MANIFEST);
 
-  const [lockText, manifestText, workspaceText] = await Promise.all([
-    readLockText(lockfile, readText),
+  const lockText = await readLockText(lockfile, readText);
+
+  const [manifestText, workspaceText] = await Promise.all([
     readLockText(manifestPath, readText),
     readLockText(join(folder, WORKSPACE), readTextIfExists),
   ]);

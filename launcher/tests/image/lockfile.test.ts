@@ -59,6 +59,34 @@ snapshots:
   ws@8.23.2: {}
 `;
 
+const ENV_DOCUMENT = `---
+lockfileVersion: '9.0'
+
+importers:
+
+  .:
+    configDependencies: {}
+    packageManagerDependencies:
+      pnpm:
+        specifier: 11.29.1
+        version: 11.29.1
+
+packages:
+
+  pnpm@11.29.1:
+    resolution: {integrity: sha512-wTrf2/a6mt25cUyk3JU4gZ1JwW7T8UL/HVCcJZ34JTePaISqbGc7DGfe1dCOfKXgUjk6TWOPcu85gUcpiYNscw==}
+    engines: {node: '>=22.13'}
+    hasBin: true
+
+snapshots:
+
+  pnpm@11.29.1: {}
+
+---
+`;
+
+const inEitherDocument = (text: string) => [text, `${ENV_DOCUMENT}${text}`, `---\n${text}---\n${LOCKFILE}`];
+
 const MANIFEST = `${JSON.stringify({ private: true, packageManager: `pnpm@10.34.10+sha512.${PNPM_HASH}` })}\n`;
 
 const scan = { path: "/locks/pnpm-lock.yaml", piVersion: "1.10.0" };
@@ -88,6 +116,10 @@ describe("scanLockfile", () => {
     expect(() => scanLockfile(LOCKFILE, scan)).not.toThrow();
   });
 
+  it("accepts the two documents pnpm 11 writes when it records its own version", () => {
+    expect(() => scanLockfile(`${ENV_DOCUMENT}${LOCKFILE}`, scan)).not.toThrow();
+  });
+
   it("accepts a tarball source with integrity", () => {
     const tarball = LOCKFILE.replace(
       `{integrity: ${WS_INTEGRITY}}`,
@@ -114,7 +146,7 @@ describe("scanLockfile", () => {
       LOCKFILE.replace(`{integrity: ${WS_INTEGRITY}}`, resolution),
     );
 
-    [...texts, missing, block].forEach((text) => {
+    [...texts, missing, block].flatMap(inEitherDocument).forEach((text) => {
       const error = scanError(text);
 
       expect(error.message).toBe(
@@ -124,26 +156,31 @@ describe("scanLockfile", () => {
     });
   });
 
-  it("refuses a lockfile version other than 9, a missing one, and a second document", () => {
-    const texts = [
-      LOCKFILE.replace("lockfileVersion: '9.0'", "lockfileVersion: '6.0'"),
-      LOCKFILE.replace("lockfileVersion: '9.0'\n", ""),
+  it("refuses a document of a lockfile version other than 9, or with none", () => {
+    const older = inEitherDocument(LOCKFILE.replace("lockfileVersion: '9.0'", "lockfileVersion: '6.0'"));
+    const missing = [
+      ...inEitherDocument(LOCKFILE.replace("lockfileVersion: '9.0'\n", "")),
       "",
-      `---\n${LOCKFILE}`,
+      `${LOCKFILE}---\n`,
+      `---\n---\n${LOCKFILE}`,
     ];
 
-    expect(texts.map((text) => scanError(text).message)).toEqual(
-      ["6.0", "missing", "missing", "missing"].map(
+    expect([...older, ...missing].map((text) => scanError(text).message)).toEqual(
+      [...older.map(() => "6.0"), ...missing.map(() => "missing")].map(
         (version) =>
-          `image.lockfile: /locks/pnpm-lock.yaml has lockfileVersion ${version} or more than one document, and pinata reads only a single-document lockfile of lockfileVersion 9`,
+          `image.lockfile: /locks/pnpm-lock.yaml has a document of lockfileVersion ${version}, and pinata reads only lockfileVersion 9`,
       ),
     );
   });
 
   it("refuses a carriage return that ends no line", () => {
-    expect(
-      scanError(LOCKFILE.replace("    hasBin: true\n", "    hasBin: true\r    resolution: {}\n")).message,
-    ).toBe("image.lockfile: /locks/pnpm-lock.yaml has a carriage return that ends no line");
+    inEitherDocument(
+      LOCKFILE.replace("    hasBin: true\n", "    hasBin: true\r    resolution: {}\n"),
+    ).forEach((text) => {
+      expect(scanError(text).message).toBe(
+        "image.lockfile: /locks/pnpm-lock.yaml has a carriage return that ends no line",
+      );
+    });
   });
 
   it("refuses pi missing, at a version other than the host's, or at two versions", () => {
@@ -186,9 +223,13 @@ describe("scanLockfile", () => {
     expect(scanError(unknownKey).hint).toBe(
       "use the pnpm-lock.yaml that pnpm writes, unedited; pinata reads lockfileVersion 9",
     );
-    [comment, flowEntry, tab, repeated, indented, quotedKey, twice].forEach((text) => {
-      expect(scanError(text).message).toMatch(/^image\.lockfile: line \d+ of .* is not a pnpm lockfile line/);
-    });
+    [comment, flowEntry, tab, repeated, indented, quotedKey, twice]
+      .flatMap(inEitherDocument)
+      .forEach((text) => {
+        expect(scanError(text).message).toMatch(
+          /^image\.lockfile: line \d+ of .* is not a pnpm lockfile line/,
+        );
+      });
   });
 });
 
