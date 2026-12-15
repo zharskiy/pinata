@@ -138,6 +138,8 @@ The Dockerfile is ordered for the engine's layer cache, from what changes least 
 - A parent proxy with credentials is never passed to the build, since build arguments would bake them into the image; a build re-pulls its base images and falls back to the local ones, so it still succeeds while the steps it reaches are cached. A loopback parent proxy host is rewritten to `host.lima.internal`.
 - `image.json` is written only after a build or reuse succeeds, so a failed build keeps the last image current.
 - The base image is pinned by its multi-arch index digest, so every host builds on the same Node and Debian; no bot bumps it, a person does.
+- `image.lockfile` is scanned before the build, failing closed on any line it does not know, because `pnpm install --frozen-lockfile` installs a package without integrity unchecked.
+- The lockfile's pnpm comes from `npm pack`, so npm's registry and proxy settings apply; its tarball must match the sha512 in `packageManager` and declare no dependencies, since pnpm 12 fetches a native binary that hash does not cover.
 
 ### Agent files sync
 
