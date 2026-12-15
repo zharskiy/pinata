@@ -4,13 +4,14 @@ import { fileURLToPath } from "node:url";
 import { isWithin } from "../../shared/helpers/index.ts";
 import { HOST_ONLY_SETTINGS } from "../config/index.ts";
 import type { JsonObject } from "../hostpi/index.ts";
-import { expandHome, GUEST_PATHS } from "../shared/index.ts";
+import { expandHome, GUEST_PATHS, LOCKED_NODE_MODULES } from "../shared/index.ts";
 import { sourceOfEntry, withoutSourceCredential, withSource } from "./package-source.ts";
 import { hostAgentsSkillsDir } from "./render.ts";
 
 export interface HostSettingsContext {
   hostAgentDir: string;
   mountRoots: string[];
+  lockedModules?: string;
   home?: string;
 }
 
@@ -45,6 +46,18 @@ const localPathOf = (source: string, context: HostSettingsContext) => {
 const isMounted = (path: string, context: HostSettingsContext) =>
   context.mountRoots.some((root) => isWithin(path, root));
 
+const lockedPathOf = (path: string, lockedModules: string | undefined) => {
+  if (lockedModules === undefined) {
+    return undefined;
+  }
+
+  const rest = relative(lockedModules, path);
+
+  return rest === "" || !isWithin(path, lockedModules)
+    ? undefined
+    : posix.join(LOCKED_NODE_MODULES, ...rest.split(sep));
+};
+
 const withoutCredential = (entry: unknown) => {
   const source = sourceOfEntry(entry);
   const stripped = source === undefined ? undefined : withoutSourceCredential(source);
@@ -70,12 +83,13 @@ const placedPackage = (
   }
 
   const path = localPathOf(source, context);
+  const placed = isMounted(path, context) ? path : lockedPathOf(path, context.lockedModules);
 
-  return isMounted(path, context)
-    ? { entry: withSource(entry, path) }
-    : {
+  return placed === undefined
+    ? {
         notice: `settings.json: package ${source} is a local path outside the sandbox mounts; skipped in the sandbox`,
-      };
+      }
+    : { entry: withSource(entry, placed) };
 };
 
 const hostPackage = (original: unknown, context: HostSettingsContext) => {

@@ -42,6 +42,7 @@ export interface SyncInput {
   allowlist: WriteBackTable;
   copied: readonly string[];
   hostHome?: string;
+  lockfile?: string;
   seenChangelog?: string;
   refreshPackages?: boolean;
   othersLive?: () => Promise<boolean>;

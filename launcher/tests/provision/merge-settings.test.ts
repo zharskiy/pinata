@@ -2,7 +2,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { syncVolumeFiles } from "../../provision/index.ts";
-import { processMark, stateLayout } from "../../shared/index.ts";
+import { LOCKED_NODE_MODULES, processMark, stateLayout } from "../../shared/index.ts";
 import { createFakeBackend } from "../support/fake-backend.ts";
 import { EXTENSION_FILES, TEST_WRITE_BACK } from "../support/write-back.ts";
 import { runningContainer, tempDir, writeText } from "./fixtures.ts";
@@ -34,7 +34,7 @@ describe("syncVolumeFiles for settings.json", () => {
     const hostHome = tempDir("sync-home");
     const hostAgentDir = join(hostHome, ".pi", "agent");
     const { fake, containerId, volume: volumeFile } = await volumeBackend(volume);
-    const sync = async (hostSettings: Record<string, unknown>) => {
+    const sync = async (hostSettings: Record<string, unknown>, lockfile?: string) => {
       await writeText(join(hostAgentDir, "settings.json"), JSON.stringify(hostSettings));
 
       return syncVolumeFiles({
@@ -46,6 +46,7 @@ describe("syncVolumeFiles for settings.json", () => {
         allowlist: TEST_WRITE_BACK,
         copied: EXTENSION_FILES,
         hostHome,
+        lockfile,
       });
     };
 
@@ -112,6 +113,68 @@ describe("syncVolumeFiles for settings.json", () => {
     expect(result.notices).toEqual([
       "settings.json: package file:///elsewhere/z is a local path outside the sandbox mounts; skipped in the sandbox",
     ]);
+  });
+
+  it("points local packages inside the lockfile's node_modules at the image's locked copy", async () => {
+    const env = await setup({});
+    const lockDir = tempDir("sync-lock");
+    const modules = join(lockDir, "node_modules");
+    const result = await env.sync(
+      {
+        packages: [
+          join(modules, "@acme", "tools"),
+          `file://${join(modules, "plain")}`,
+          relative(env.hostAgentDir, join(modules, "relative")),
+          { source: join(modules, "@acme", "filtered"), skills: [] },
+        ],
+      },
+      join(lockDir, "pnpm-lock.yaml"),
+    );
+
+    expect(await env.volume("settings.json")).toEqual({
+      packages: [
+        `${LOCKED_NODE_MODULES}/@acme/tools`,
+        `${LOCKED_NODE_MODULES}/plain`,
+        `${LOCKED_NODE_MODULES}/relative`,
+        { source: `${LOCKED_NODE_MODULES}/@acme/filtered`, skills: [] },
+      ],
+    });
+    expect(result.notices).toEqual([]);
+  });
+
+  it("expands ~ in the lockfile and in the package before it compares them", async () => {
+    const env = await setup({});
+    const result = await env.sync(
+      { packages: ["~/project/node_modules/@acme/tools"] },
+      "~/project/pnpm-lock.yaml",
+    );
+
+    expect(await env.volume("settings.json")).toEqual({ packages: [`${LOCKED_NODE_MODULES}/@acme/tools`] });
+    expect(result.notices).toEqual([]);
+  });
+
+  it("skips with a notice local packages beside the lockfile's node_modules, or all of it, or with no lockfile", async () => {
+    const env = await setup({});
+    const lockDir = tempDir("sync-lock");
+    const modules = join(lockDir, "node_modules");
+    const outside = [join(lockDir, "tools"), modules, `${modules}/../escaped`];
+    const locked = await env.sync({ packages: outside }, join(lockDir, "pnpm-lock.yaml"));
+    const unlocked = await env.sync({ packages: [join(modules, "tools")] });
+    const skipped = (source: string) =>
+      `settings.json: package ${source} is a local path outside the sandbox mounts; skipped in the sandbox`;
+
+    expect(locked.notices).toEqual(outside.map(skipped));
+    expect(unlocked.notices).toEqual([skipped(join(modules, "tools"))]);
+    expect(await env.volume("settings.json")).toEqual({ packages: [] });
+  });
+
+  it("keeps the host path of a locked package the workspace mount already carries", async () => {
+    const env = await setup({});
+    const tools = join(env.repoRoot, "node_modules", "tools");
+    const result = await env.sync({ packages: [tools] }, join(env.repoRoot, "pnpm-lock.yaml"));
+
+    expect(await env.volume("settings.json")).toEqual({ packages: [tools] });
+    expect(result.notices).toEqual([]);
   });
 
   it("drops resource entries outside the sandbox mounts and what it carries, with a notice", async () => {
