@@ -84,11 +84,7 @@ main() {
 
   node "$repo/lib/merge-config.mjs" apply "$config" "$repo/config.fragment.json" "$repo/config.removed-keys.json" "$repo" "$(node -p process.execPath)" "$pinata"
 
-  if [[ -n "$(workspace_root)" || -n "${PINATA_ROOT:-}" ]]; then
-    "$pinata" install --yes
-  else
-    "$pinata" install
-  fi
+  "$pinata" install
 
   node "$repo/lib/merge-config.mjs" defaults "$agent_dir/settings.json" "$repo/settings.fragment.json"
 

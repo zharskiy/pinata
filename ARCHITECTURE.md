@@ -18,20 +18,18 @@ An arrow points at what a layer may import, and always through the target's `ind
 - Extensions never import each other; `index.ts` is the entry point for pi and for tests. What two extensions share goes through `pi-extensions/platform/shared`.
 - Otherwise extensions talk over pi's event bus through capability contracts named `pi:<capability>` that no extension owns (`pi-extensions/platform/shared/channels/host-channels.ts`), through formats in platform `shared`, and through the records the adapter keeps on `globalThis`, which let one extension's tool rows and renderers show in transcript panes another draws.
 - `shared/helpers/` is the bottom layer: `node:*` and its own files only, product-free, and anything may import it through `shared/helpers/index.ts`. `test/lint/helpers.grit` bans the raw shapes it replaces.
-- `shared/common/<name>/` stands outside the chain: pi-free code shared by an extension and the launcher, reached only through its `index.ts`.
-- `launcher/` stands apart: `node:*`, its own files, `shared/common/<name>/index.ts` and `shared/helpers/index.ts` only, and nothing imports it. `launcher/hostpi/*.mjs` runs as a separate Node process against the host pi.
+- `launcher/` stands apart: `node:*`, its own files and `shared/helpers/index.ts` only, and nothing imports it. `launcher/hostpi/*.mjs` runs as a separate Node process against the host pi.
 - `pi-extensions/test/framework/` never imports an extension; `pi-extensions/test/evals/` is imported by nothing. Shipped code never imports `test/` or a `tests/` folder.
 - No import cycles, no `export *`, no dead code (biome and knip).
 
 ## Codemap
 
-Platform layers, under `pi-extensions/platform/`, and `shared/common/`:
+Platform layers, under `pi-extensions/platform/`:
 
 - [pi-adapter](pi-extensions/platform/pi-adapter/): the only shipped code that imports pi: the host, the child-session runtime and the UI bridge.
 - [shared](pi-extensions/platform/shared/): pi-free, theme-free, host-free helpers and cross-extension formats: settings files, the handoff document and prompt, the agent-run layout, bus channels, `.pi/` writes.
 - [ui-kit](pi-extensions/platform/ui-kit/): theme-aware components: rows, hints, lists, scroll windows, forms and tabs.
 - [extension-manager](pi-extensions/platform/extension-manager/): `createManagedExtension`, plugins, the bus and settings loading.
-- [mcp-migrate](shared/common/mcp-migrate/): imports MCP servers from other tools into a `mcp.json`, for `/mcp-import` and `pinata install`.
 
 Extensions, each a folder under `pi-extensions/extensions/` listed in `package.json` `pi.extensions`:
 
@@ -39,7 +37,6 @@ Extensions, each a folder under `pi-extensions/extensions/` listed in `package.j
 - [composer](pi-extensions/extensions/composer/): the input box between two rules.
 - [context](pi-extensions/extensions/context/): `/context`, what fills the context window.
 - [footer](pi-extensions/extensions/footer/): the status block below the editor.
-- [mcp-import](pi-extensions/extensions/mcp-import/): `/mcp-import`, copies MCP servers from other tools.
 - [model-default](pi-extensions/extensions/model-default/): the last picked model and thinking level become pi's defaults.
 - [notifications](pi-extensions/extensions/notifications/): a terminal notification when pi waits for input.
 - [prune](pi-extensions/extensions/prune/): removes old sessions; `/prune`.
@@ -58,7 +55,7 @@ Everything else:
 - [skills](pi-extensions/skills/): shipped skills: `pinata-self-description` points the user's pi at these docs, and `pinata-code-style` is granted to the implementer agent.
 - [test framework](pi-extensions/test/framework/): fakes, harnesses and real-pi helpers for tests and evals.
 - [evals](pi-extensions/test/evals/README.md): prompt-quality runs with real agents, local only.
-- [examples/company/](examples/company/README.md): a team's install, update and uninstall scripts for rolling pinata out.
+- [examples/company/](examples/company/README.md): an example of a team's install, update and uninstall scripts for rolling pinata out; not in the npm package.
 - `test/`: repo-wide checks and the unit-test setup.
 
 The package ships every extension's `README.md` and every `ARCHITECTURE.md` (the bare `ARCHITECTURE.md` entry in `package.json` `files` matches in every folder), so the self-description skill's paths resolve in an install.
@@ -84,7 +81,7 @@ Outside them:
 
 - handoff documents in the OS temp dir: `pi-handoff/<session id>/main-handoff.md` for the main session and `pi-handoff/<session id>/<agent id>-handoff.md` for agents;
 - `worktree: true` agents: a checkout under `<cwd>/.pi/worktrees/`, git's `pi-agents/<agent id>-<base36 time>` branch and its `.git/worktrees/` metadata, and `<cwd>/.pi/worktrees/.gitignore` containing `*`, written when missing even into an existing, tracked `.pi/` so checkouts never show in git;
-- two project files, written on the user's command in a trusted project: `.pi/pi-subagents.json` from `/agents setup`, whose write may follow a model tool call once the user confirms the form, and `.pi/mcp.json` from `/mcp-import … project apply` or the interactive `/mcp-import` picker;
+- one project file, written on the user's command in a trusted project: `.pi/pi-subagents.json` from `/agents setup`, whose write may follow a model tool call once the user confirms the form;
 - `<cwd>/.pi/.gitignore` containing `*`, written only when one of these writers creates `.pi/`. Every write under `<cwd>/.pi/` goes through `writeSettingsFile` or `ensureProjectSubdir` from `pi-extensions/platform/shared`, which own the `.pi` name, so a new `.pi/` stays out of git; an existing `.pi/` gets no `.gitignore` of its own, only the one inside `worktrees/`.
 
 `/agents create` writes nothing itself: it briefs the main session, whose write tool creates `.pi/agents/<name>.md` or the user agent file. Registries, ledgers and limit phases live in memory and are lost on reload.

@@ -25,7 +25,7 @@ pi install git:git.acme.internal/dev/acme-pi     # skills
 ./scripts/install-agents.sh                      # agents, rerun after each update
 ```
 
-Add the tracker MCP server to `~/.pi/agent/mcp.json` (or import it with `/mcp-import claude apply`), then `/reload` and check it with `/mcp`.
+Add the tracker MCP server to `~/.pi/agent/mcp.json`, then `/reload` and check it with `/mcp`.
 
 ## Use
 

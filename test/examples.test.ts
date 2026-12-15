@@ -1,12 +1,26 @@
-import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { execFile, execFileSync, spawnSync } from "node:child_process";
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { join, relative, resolve } from "node:path";
+import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { useTempDirs } from "../pi-extensions/test/framework/index.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const COMPANY = join(ROOT, "examples", "company");
 const MERGE = join(COMPANY, "lib", "merge-config.mjs");
+const IMPORT_MCP = join(COMPANY, "lib", "import-mcp.mjs");
 
 const filesUnder = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
@@ -25,6 +39,37 @@ const scratch = () => temp.make("pinata-example-");
 const writeJson = (path: string, value: unknown) => writeFileSync(path, JSON.stringify(value));
 
 const readJson = (path: string) => JSON.parse(readFileSync(path, "utf8"));
+
+const mcpHome = (claude?: unknown, cursor?: unknown) => {
+  const home = scratch();
+
+  if (claude !== undefined) {
+    writeFileSync(join(home, ".claude.json"), typeof claude === "string" ? claude : JSON.stringify(claude));
+  }
+
+  if (cursor !== undefined) {
+    mkdirSync(join(home, ".cursor"));
+
+    writeFileSync(
+      join(home, ".cursor", "mcp.json"),
+      typeof cursor === "string" ? cursor : JSON.stringify(cursor),
+    );
+  }
+
+  return home;
+};
+
+const targetOf = (home: string) => join(home, "agent", "mcp.json");
+
+const importMcp = (home: string, ...sources: string[]) =>
+  spawnSync(process.execPath, [IMPORT_MCP, targetOf(home), ...sources], {
+    encoding: "utf8",
+    env: { ...process.env, HOME: home },
+  });
+
+const CLAUDE = { mcpServers: { docs: { type: "http", url: "https://docs.example/mcp" } } };
+
+const CURSOR = { mcpServers: { files: { command: "npx", args: ["files-mcp"] } } };
 
 describe("examples/company", () => {
   it.each(scripts(".sh"))("%s is valid bash", (script) => {
@@ -110,6 +155,234 @@ describe("examples/company", () => {
       }),
     ).toThrow(/refused/);
     expect(readFileSync(config, "utf8")).toBe(JSON.stringify({ list: [1] }));
+  });
+
+  it.each([
+    [[], ["docs", "files"]],
+    [["claude"], ["docs"]],
+    [["cursor"], ["files"]],
+    [
+      ["cursor", "claude"],
+      ["docs", "files"],
+    ],
+  ])("imports MCP servers from %j", (sources, names) => {
+    const home = mcpHome(CLAUDE, CURSOR);
+    const run = importMcp(home, ...sources);
+
+    expect(run.status).toBe(0);
+    expect(Object.keys(readJson(targetOf(home)).mcpServers)).toEqual(names);
+    expect(readJson(targetOf(home)).mcpServers).toMatchObject({
+      ...(names.includes("docs") ? CLAUDE.mcpServers : {}),
+      ...(names.includes("files") ? CURSOR.mcpServers : {}),
+    });
+    expect(statSync(targetOf(home)).mode & 0o777).toBe(0o600);
+    expect(run.stdout).toContain(`Imported MCP servers ${names.join(", ")} from`);
+  });
+
+  it("refuses an unknown source", () => {
+    const home = mcpHome(CLAUDE);
+    const run = importMcp(home, "codex");
+
+    expect(run.status).toBe(2);
+    expect(run.stderr).toContain("usage: import-mcp.mjs");
+    expect(existsSync(targetOf(home))).toBe(false);
+  });
+
+  it("never changes a server pi already has and skips names pi counts as one", () => {
+    const home = mcpHome(
+      {
+        mcpServers: {
+          kept: { command: "claude-kept" },
+          "my-tool": { command: "x" },
+          "b-c": { command: "claude" },
+        },
+      },
+      { mcpServers: { "b-c": { command: "cursor" }, b_c: { command: "twin" }, added: { command: "y" } } },
+    );
+    const existing = { other: true, mcpServers: { kept: { command: "mine" }, my_tool: { command: "mine" } } };
+
+    mkdirSync(join(home, "agent"));
+
+    writeFileSync(targetOf(home), JSON.stringify(existing, null, 4));
+
+    const run = importMcp(home);
+
+    expect(run.status).toBe(0);
+    expect(readJson(targetOf(home))).toEqual({
+      other: true,
+      mcpServers: {
+        ...existing.mcpServers,
+        "b-c": { command: "claude" },
+        added: { command: "y" },
+      },
+    });
+    expect(readFileSync(targetOf(home), "utf8")).toContain('\n    "other": true');
+    expect(run.stdout).toContain(
+      "b-c from ~/.cursor/mcp.json: also defined in ~/.claude.json (user scope), which wins",
+    );
+    expect(run.stdout).toContain(
+      'b_c from ~/.cursor/mcp.json: pi treats it as the same server as "b-c", imported above',
+    );
+    expect(run.stdout).not.toContain("Skipped MCP server kept");
+  });
+
+  it("leaves the target byte-identical when there is nothing to add", () => {
+    const home = mcpHome(CLAUDE, CURSOR);
+    const text = `{"mcpServers":{"docs":{"command":"mine"},"files":{"command":"mine"}},"x":1}`;
+
+    mkdirSync(join(home, "agent"));
+
+    writeFileSync(targetOf(home), text);
+
+    const run = importMcp(home);
+
+    expect(run.status).toBe(0);
+    expect(run.stdout).toBe("");
+    expect(readFileSync(targetOf(home), "utf8")).toBe(text);
+  });
+
+  it("does nothing when no source file exists", () => {
+    const home = mcpHome();
+    const run = importMcp(home);
+
+    expect(run.status).toBe(0);
+    expect(`${run.stdout}${run.stderr}`).toBe("");
+    expect(existsSync(targetOf(home))).toBe(false);
+  });
+
+  it("reports a malformed source without quoting it and still imports the others", () => {
+    const home = mcpHome('{"mcpServers": {"x": "secret-value"', CURSOR);
+    const run = importMcp(home);
+
+    expect(run.status).toBe(0);
+    expect(run.stderr).toMatch(
+      /cannot read ~\/\.claude\.json: invalid JSON[^;]*; its MCP servers were not imported/,
+    );
+    expect(run.stderr).not.toContain("secret-value");
+    expect(readJson(targetOf(home)).mcpServers).toEqual(CURSOR.mcpServers);
+  });
+
+  it("skips a source that is or lies in a symbolic link and imports the other", () => {
+    const linkedFile = mcpHome(undefined, CURSOR);
+    const linkedFolder = mcpHome(CLAUDE);
+    const elsewhere = scratch();
+
+    writeJson(join(elsewhere, "claude.json"), CLAUDE);
+
+    symlinkSync(join(elsewhere, "claude.json"), join(linkedFile, ".claude.json"));
+
+    mkdirSync(join(elsewhere, "cursor"));
+
+    writeJson(join(elsewhere, "cursor", "mcp.json"), CURSOR);
+
+    symlinkSync(join(elsewhere, "cursor"), join(linkedFolder, ".cursor"));
+
+    const fileRun = importMcp(linkedFile);
+    const folderRun = importMcp(linkedFolder);
+
+    expect(fileRun.status).toBe(0);
+    expect(fileRun.stderr).toContain("~/.claude.json is a symbolic link");
+    expect(readJson(targetOf(linkedFile)).mcpServers).toEqual(CURSOR.mcpServers);
+    expect(folderRun.status).toBe(0);
+    expect(folderRun.stderr).toContain("~/.cursor is a symbolic link");
+    expect(readJson(targetOf(linkedFolder)).mcpServers).toEqual(CLAUDE.mcpServers);
+  });
+
+  it("skips a server whose url does not parse and imports the rest", () => {
+    const home = mcpHome(
+      { mcpServers: { ...CLAUDE.mcpServers, broken: { type: "sse", url: "not a url" } } },
+      CURSOR,
+    );
+    const run = importMcp(home);
+
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain(
+      "Skipped MCP server broken from ~/.claude.json (user scope): has a url that is not a valid URL",
+    );
+    expect(readJson(targetOf(home)).mcpServers).toEqual({ ...CLAUDE.mcpServers, ...CURSOR.mcpServers });
+  });
+
+  it("leaves no draft behind when the target cannot be written", () => {
+    const home = mcpHome(CLAUDE);
+    const agent = join(home, "agent");
+
+    mkdirSync(agent);
+
+    writeFileSync(targetOf(home), "{}");
+
+    chmodSync(agent, 0o500);
+
+    const run = importMcp(home);
+
+    chmodSync(agent, 0o700);
+
+    expect(run.status).toBe(0);
+    expect(run.stderr).toContain("no MCP servers imported");
+    expect(readdirSync(agent)).toEqual(["mcp.json"]);
+    expect(readFileSync(targetOf(home), "utf8")).toBe("{}");
+  });
+
+  it("leaves a malformed target alone and does not fail the install", () => {
+    const home = mcpHome(CLAUDE);
+
+    mkdirSync(join(home, "agent"));
+
+    writeFileSync(targetOf(home), "{oops");
+
+    const run = importMcp(home);
+
+    expect(run.status).toBe(0);
+    expect(run.stderr).toContain("~/agent/mcp.json: invalid JSON");
+    expect(run.stderr).toContain("no MCP servers imported");
+    expect(readFileSync(targetOf(home), "utf8")).toBe("{oops");
+  });
+
+  it("imports a local legacy SSE server at the sibling url that answers as an MCP server", async () => {
+    const server = createServer((request, response) => {
+      request.resume();
+
+      request.on("end", () => {
+        if (request.url !== "/stream") {
+          response.writeHead(404).end();
+
+          return;
+        }
+
+        response.writeHead(200, { "Content-Type": "application/json" });
+
+        response.end(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            result: { protocolVersion: "2025-03-26", serverInfo: {} },
+          }),
+        );
+      });
+    });
+
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+
+    const { port } = server.address() as AddressInfo;
+    const home = mcpHome({
+      mcpServers: {
+        ide: { type: "sse", url: `http://127.0.0.1:${port}/sse` },
+        far: { url: "https://far.example/sse" },
+      },
+    });
+
+    try {
+      const run = await promisify(execFile)(process.execPath, [IMPORT_MCP, targetOf(home)], {
+        encoding: "utf8",
+        env: { ...process.env, HOME: home },
+      });
+
+      expect(readJson(targetOf(home)).mcpServers).toEqual({
+        ide: { url: `http://127.0.0.1:${port}/stream` },
+      });
+      expect(run.stdout).toContain("far from ~/.claude.json (user scope): uses the legacy SSE transport");
+    } finally {
+      server.close();
+    }
   });
 
   it.each([

@@ -56,7 +56,7 @@ describe("pinata uninstall", () => {
         readFile(pinata.harness.userConfigFile, "utf8"),
       ]);
 
-    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
 
     await writeFile(stateLayout(pinata.harness.stateDir).salt, "salt");
 
@@ -88,7 +88,7 @@ describe("pinata uninstall", () => {
 
     const rerun = pinata.lines().length;
 
-    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
     expect(
       pinata
         .lines()
@@ -168,7 +168,7 @@ describe("pinata uninstall", () => {
 
     await symlink(managed, pinata.shim);
 
-    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
 
     await rm(pinata.shim);
 

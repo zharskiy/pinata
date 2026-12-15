@@ -194,7 +194,7 @@ const pickerLines = (
 
     return [
       headLine(theme, picker, options.length, total, width),
-      ...multiLines(theme, options, multi, width, height, { slots: true, empty }),
+      ...multiLines(theme, options, multi, width, height, empty),
       ...block(theme, detail ?? "", width, DETAIL_LINES),
     ];
   }
@@ -209,7 +209,7 @@ const pickerLines = (
 
   return [
     headLine(theme, picker, shown.length, total, width),
-    ...scrolledLines(theme, shown.length, picker.cursor, height, width, row, { slots: true, empty }),
+    ...scrolledLines(theme, shown.length, picker.cursor, height, width, row, empty),
   ];
 };
 

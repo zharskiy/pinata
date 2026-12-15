@@ -214,7 +214,7 @@ Pinata never raises `kern.maxfiles` or `kern.maxfilesperproc`: macOS frees the V
 
 ## Settings written back
 
-Listed settings pi changes inside are copied to your Mac when pi exits; your Mac wins a conflict. The built-in list holds the model, thinking level, theme and display preferences of `settings.json`. Each `pi-<name>.json` in `add` is copied whole into the sandbox at every launch, even with no keys or write-back off. [The kit's fragment](../examples/company/config.fragment.json) configures pinata's extensions.
+Listed settings pi changes inside are copied to your Mac when pi exits; your Mac wins a conflict. The built-in list holds the model, thinking level, theme and display preferences of `settings.json`. Each `pi-<name>.json` in `add` is copied whole into the sandbox at every launch, even with no keys or write-back off. [The rollout example's fragment](../examples/company/config.fragment.json) configures pinata's extensions.
 
 ```json
 { "writeBack": { "exclude": { "settings.json": ["theme"] }, "add": { "settings.json": { "editorPaddingX": { "type": "integer", "min": 0, "max": 8 } } } } }
@@ -331,7 +331,7 @@ No container engine runs inside, so `docker compose` and Testcontainers fail. Us
 
 The check also runs on `pi --no-sandbox`; one not answered when pi starts falls back to the last answer for the same pinata and pi versions. With `update.check` set, pi in the sandbox hides its own changelog block after a pi update; host pi still shows it once.
 
-`update.command` replaces `pinata update` and runs `pinata install` itself, which imports no MCP servers because pinata sets `PINATA_NO_MCP_IMPORT=1` for it. Give both programs an absolute path outside every folder a sandbox can write, so no sandbox can change them.
+`update.command` replaces `pinata update` and runs `pinata install` itself. Give both programs an absolute path outside every folder a sandbox can write, so no sandbox can change them.
 
 ## Daily commands
 
@@ -443,8 +443,7 @@ Add `chromium` with `image.packages`, keep a version manager's folder such as `~
 | `PINATA_USER_CONFIG` | path of the config file |
 | `PINATA_STATE_DIR` | state folder, default `pinata/state` in the agent folder |
 | `PI_CODING_AGENT_DIR` | host pi's agent folder; config and state follow it |
-| `PINATA_ROOT` | projects folder for `pinata init` |
+| `PINATA_ROOT` | projects folder when the config names none; `pinata install` then asks nothing |
 | `PINATA_PLAIN` | `pinata init` and `pinata install` ask plain numbered questions |
-| `PINATA_NO_MCP_IMPORT` | `pinata install` imports no MCP servers, as with `--no-mcp-import` |
-| `CI` | `pinata init` without `--yes` refuses |
+| `CI` | `pinata init` and `pinata install` ask nothing and apply the current settings |
 | `COLIMA_HOME` | ignored; pinata uses `~/.colima/pinata` |

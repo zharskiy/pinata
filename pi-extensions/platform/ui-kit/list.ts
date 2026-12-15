@@ -5,7 +5,7 @@ import type { KeyHint } from "./key-hints.ts";
 
 const DESCRIPTION_INDENT = "      ";
 
-export const MOVE_HINT: KeyHint = ["↑↓", "to select"];
+const MOVE_HINT: KeyHint = ["↑↓", "to select"];
 
 export const SELECT_HINTS: readonly KeyHint[] = [MOVE_HINT, ["1-9", "to pick"]];
 

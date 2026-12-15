@@ -39,12 +39,9 @@ const BUDGETS: Record<string, number> = {
   ".agents/skills/update-pi/SKILL.md": 12_400,
 };
 const CLASS_BUDGETS: [RegExp, number][] = [
+  [/^(?:pi-extensions\/(?:extensions|platform)\/[^/]+|pi-extensions\/test\/framework)\/README\.md$/, 5_000],
   [
-    /^(?:(?:pi-extensions\/(?:extensions|platform)|shared\/common)\/[^/]+|pi-extensions\/test\/framework)\/README\.md$/,
-    5_000,
-  ],
-  [
-    /^(?:(?:pi-extensions\/(?:extensions|platform)|shared\/common)\/[^/]+|pi-extensions\/test\/framework)\/ARCHITECTURE\.md$/,
+    /^(?:pi-extensions\/(?:extensions|platform)\/[^/]+|pi-extensions\/test\/framework)\/ARCHITECTURE\.md$/,
     6_000,
   ],
 ];

@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const SHIPPED = [
-  "examples",
   "launcher",
   "pi-extensions/extensions",
   "pi-extensions/platform",

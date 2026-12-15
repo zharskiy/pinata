@@ -1,9 +1,10 @@
 import { lstat, mkdir, readFile, readlink, symlink, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
 import { shimScript } from "../../../cli/pinata/shim.ts";
-import type { VmInspect } from "../../../vm/index.ts";
+import type { VmDesired, VmInspect } from "../../../vm/index.ts";
 import { exists } from "../../support/temp-dir.ts";
+import { fakeInput, fakeOutput, KEY } from "../prompt/fake-tty.ts";
 import { createPinata, writePackages } from "./support.ts";
 
 const BLOCK = (home: string) =>
@@ -13,18 +14,15 @@ const BROKEN = ["# pinata begin\n", `${"# pinata begin\nx\n# pinata end\n".repea
 
 const RUNNING: VmInspect = { state: "running", size: { cpus: 4, memoryGiB: 8, diskGiB: 60 }, shares: [] };
 
-const runLines = (pinata: Awaited<ReturnType<typeof createPinata>>) =>
-  pinata.lines().map((line) => line.replaceAll(dirname(pinata.home), "<root>"));
-
 describe("pinata install", () => {
   it("prints one line per step and a closing block, and a rerun says only that nothing changed", async () => {
     const pinata = await createPinata({ vm: { inspect: async () => RUNNING } });
 
-    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
 
     const printed = pinata.harness.stdout().length;
 
-    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
     expect(pinata.harness.stdout()).toBe(
       [
         "ok Made pi start in the sandbox (~/.local/bin/pi)",
@@ -58,7 +56,7 @@ describe("pinata install", () => {
             : undefined,
     });
 
-    expect(await pinata.run("install", "--yes")).toBe(1);
+    expect(await pinata.run("install")).toBe(1);
     expect(pinata.harness.calls.filter((call) => call.interactive)).toEqual([]);
     expect(pinata.harness.stdout()).toBe("");
     expect(pinata.harness.stderr()).toBe(
@@ -92,7 +90,7 @@ describe("pinata install", () => {
 
     Object.assign(pinata.harness.deps.stdout, { isTTY: true, columns: 120 });
 
-    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
     expect(pinata.lines().filter((line) => /^(colima|brew install)/.test(line))).toEqual([
       "colima version",
       "brew install colima",
@@ -105,7 +103,7 @@ describe("pinata install", () => {
   it("leaves a docker CLI that is already on PATH alone", async () => {
     const pinata = await createPinata({ vm: { inspect: async () => RUNNING } });
 
-    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
     expect(pinata.lines().filter((line) => /^(colima|docker|brew)/.test(line))).toEqual([
       "colima version",
       "docker --version",
@@ -126,7 +124,7 @@ describe("pinata install", () => {
 
     Object.assign(pinata.harness.deps.stdout, { isTTY: true, columns: 120 });
 
-    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
     expect(pinata.lines().filter((line) => /^(colima|docker|brew)/.test(line))).toEqual([
       "colima version",
       "docker --version",
@@ -146,7 +144,7 @@ describe("pinata install", () => {
             : undefined,
     });
 
-    expect(await pinata.run("install", "--yes")).toBe(1);
+    expect(await pinata.run("install")).toBe(1);
     expect(pinata.harness.stdout()).toBe("");
     expect(pinata.harness.stderr()).toBe(
       [
@@ -164,7 +162,7 @@ describe("pinata install", () => {
       answer: (call) => (call.file === "docker" ? { code: 127 } : undefined),
     });
 
-    expect(await pinata.run("install", "--yes")).toBe(1);
+    expect(await pinata.run("install")).toBe(1);
     expect(pinata.harness.stderr()).toBe(
       ["x Could not install the docker CLI for colima", "pinata: brew: command not found", ""].join("\n"),
     );
@@ -181,7 +179,7 @@ describe("pinata install", () => {
         call.file === "colima" && call.args[0] === "version" ? { stdout: `${version}\n` } : undefined,
     });
 
-    expect(await pinata.run("install", "--yes")).toBe(1);
+    expect(await pinata.run("install")).toBe(1);
     expect(pinata.harness.stderr()).toBe(`pinata: ${message}\n`);
     expect(await exists(pinata.shim)).toBe(false);
   });
@@ -200,7 +198,7 @@ describe("pinata install", () => {
 
       await writePackages(pinata.harness.hostAgentDir, ["npm:other"]);
 
-      expect(await pinata.run("install", "--yes")).toBe(0);
+      expect(await pinata.run("install")).toBe(0);
       expect(pinata.lines().filter((line) => / (install|remove) npm:/.test(line))).toEqual([]);
       expect(await pinata.packages()).toEqual(["npm:other"]);
       expect(await readFile(pinata.shim, "utf8")).toBe(
@@ -212,7 +210,7 @@ describe("pinata install", () => {
       const before = { calls: pinata.lines().length, shim: (await lstat(pinata.shim)).ino };
       const files = await Promise.all([zshrc, settings].map((file) => readFile(file, "latin1")));
 
-      expect(await pinata.run("install", "--yes")).toBe(0);
+      expect(await pinata.run("install")).toBe(0);
       expect(
         pinata
           .lines()
@@ -236,7 +234,7 @@ describe("pinata install", () => {
 
     await Promise.all(files.map((file) => writeFile(file, old)));
 
-    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
     expect(await Promise.all(files.map((file) => readFile(file, "utf8")))).toEqual(
       files.map(() => `alias ll=ls\n${BLOCK(pinata.home)}alias la=ls\n`),
     );
@@ -260,7 +258,7 @@ describe("pinata install", () => {
 
     await symlink(missing, bashrc);
 
-    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
     expect((await lstat(zshrc)).isSymbolicLink()).toBe(true);
     expect(await readFile(real, "utf8")).toBe(`alias ll=ls\n\n${BLOCK(pinata.home)}`);
     expect(await exists(missing)).toBe(false);
@@ -279,7 +277,7 @@ describe("pinata install", () => {
     pinata.harness.deps.home = home;
     pinata.harness.deps.env.PI_CODING_AGENT_DIR = pinata.harness.hostAgentDir;
 
-    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
     expect(await readFile(zshrc)).toEqual(Buffer.from(`\n${BLOCK(home)}`, "utf8"));
   });
 
@@ -293,7 +291,7 @@ describe("pinata install", () => {
 
     await put(pinata.shim);
 
-    expect(await pinata.run("install", "--yes")).toBe(1);
+    expect(await pinata.run("install")).toBe(1);
     expect(pinata.harness.stderr()).toContain("  hint: move it away and run this again");
     expect(pinata.lines().filter((line) => line.startsWith("npm"))).toEqual([]);
     expect(await pinata.packages()).toEqual([]);
@@ -309,7 +307,7 @@ describe("pinata install", () => {
 
     await symlink(managed, pinata.shim);
 
-    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
     expect(await readFile(pinata.shim, "utf8")).toBe(shimScript(target));
 
     await writeFile(join(pinata.harness.stateDir, "salt"), "salt");
@@ -339,7 +337,7 @@ describe("pinata install", () => {
 
     await put(pinata.shim, target);
 
-    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
     expect((await lstat(pinata.shim)).isFile()).toBe(true);
     expect((await lstat(pinata.shim)).mode & 0o111).not.toBe(0);
     expect(await readFile(pinata.shim, "utf8")).toBe(shimScript(target));
@@ -352,14 +350,14 @@ describe("pinata install", () => {
 
     await writeFile(zshrc, text);
 
-    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
     expect(await readFile(zshrc, "utf8")).toBe(text);
     expect(pinata.harness.stdout()).toContain(
       '! Left ~/.zshrc as it is: it has a "# pinata begin" or "# pinata end" line without its pair\n',
     );
   });
 
-  it.each([["install", "--yes"], ["update"]])(
+  it.each([["install"], ["update"]])(
     "refuses %s without a host pi before it changes anything",
     async (command, ...args) => {
       const pinata = await createPinata({ global: true, hostPi: false });
@@ -385,7 +383,7 @@ describe("pinata install", () => {
     const link = join(pinata.home, ".local", "bin", "pinata");
     const target = join(pinata.packageDir, "launcher", "bin", "pinata-dev.js");
 
-    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
     expect(await readlink(link)).toBe(target);
     expect(pinata.harness.stdout()).toContain("ok Linked pinata to this checkout (~/.local/bin/pinata)\n");
 
@@ -399,12 +397,12 @@ describe("pinata install", () => {
     const pinata = await createPinata({ global: true });
     const link = join(pinata.home, ".local", "bin", "pinata");
 
-    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
     expect(await exists(link)).toBe(false);
 
     await symlink("/elsewhere/launcher/bin/pinata-dev.js", link);
 
-    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
     expect(await exists(link)).toBe(false);
   });
 
@@ -417,7 +415,7 @@ describe("pinata install", () => {
 
     await symlink(npmLink, link);
 
-    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
     expect(await readlink(link)).toBe(npmLink);
 
     await writeFile(join(pinata.harness.stateDir, "salt"), "salt");
@@ -435,7 +433,7 @@ describe("pinata install", () => {
 
     await symlink(foreign, link);
 
-    expect(await pinata.run("install", "--yes")).toBe(global ? 0 : 1);
+    expect(await pinata.run("install")).toBe(global ? 0 : 1);
     expect(await readlink(link)).toBe(foreign);
 
     await mkdir(pinata.harness.stateDir, { recursive: true });
@@ -454,7 +452,7 @@ describe("pinata install", () => {
 
     await writeFile(link, "#!/bin/sh\necho mine\n");
 
-    expect(await pinata.run("install", "--yes")).toBe(1);
+    expect(await pinata.run("install")).toBe(1);
     expect(pinata.harness.stderr()).toBe(
       `pinata: ${link} is not pinata's link\n  hint: move it away and run this again\n`,
     );
@@ -474,11 +472,8 @@ describe("pinata install", () => {
     [["install", "--force"], 'pinata: unknown install option "--force"'],
     [["install", "--mcp"], 'pinata: unknown install option "--mcp"'],
     [["update", "1.0.0"], 'pinata: unknown update option "1.0.0"'],
-    [["update", "--yes"], 'pinata: unknown update option "--yes"'],
-    [["uninstall", "--yes"], 'pinata: unknown uninstall option "--yes"'],
-    [["install", "--", "--yes"], 'pinata: unknown install option "--yes"'],
-    [["install", "--", "--"], 'pinata: unknown install option "--"'],
-    [["update", "--", "1.0.0"], 'pinata: unknown update option "1.0.0"'],
+    [["install", "--"], 'pinata: unknown install option "--"'],
+    [["update", "--"], 'pinata: unknown update option "--"'],
     [["uninstall", "--"], 'pinata: unknown uninstall option "--"'],
   ])("refuses %j and names its usage", async (argv, message) => {
     const pinata = await createPinata();
@@ -488,18 +483,6 @@ describe("pinata install", () => {
       new RegExp(`^${message.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}.*\n  hint: pinata ${argv[0]}`),
     );
     expect(pinata.lines()).toEqual([]);
-  });
-
-  it("ends install's and update's options at a lone --", async () => {
-    const reference = await createPinata({ global: true });
-    const pinata = await createPinata({ global: true });
-
-    expect(await reference.run("install", "--yes")).toBe(0);
-    expect(await reference.run("update")).toBe(0);
-    expect(await pinata.run("install", "--yes", "--")).toBe(0);
-    expect(await pinata.run("update", "--")).toBe(0);
-    expect(runLines(pinata)).toEqual(runLines(reference));
-    expect(pinata.harness.stderr()).toBe("");
   });
 
   it("prints the full help for --help on install, update and uninstall", async () => {
@@ -512,5 +495,85 @@ describe("pinata install", () => {
     expect(await pinata.run("uninstall", "--help")).toBe(0);
     expect(pinata.harness.stdout()).toBe(reference.harness.stdout().repeat(3));
     expect(pinata.lines()).toEqual([]);
+  });
+});
+
+const NO_ROOT_ERROR = (file: string) =>
+  `pinata: ${file} has no workspaceRoot and PINATA_ROOT is not set, so there is no folder to share with the sandbox VM\n  hint: run pinata init in a terminal to choose the folder that holds your projects, or set PINATA_ROOT to it\n`;
+
+const onTerminal = (pinata: Awaited<ReturnType<typeof createPinata>>) => {
+  const input = fakeInput();
+  const output = fakeOutput(100, 60);
+
+  pinata.harness.deps.terminal = { ...pinata.harness.deps.terminal, stdin: input, stderr: output };
+
+  return { input, output };
+};
+
+describe("pinata install's setup questions", () => {
+  it("asks on a terminal with CI unset when neither the config nor PINATA_ROOT names the root", async () => {
+    const pinata = await createPinata({ global: true, workspaceRoot: false });
+    const { input, output } = onTerminal(pinata);
+    const exit = pinata.run("install");
+
+    await vi.waitFor(() => expect(input.isRaw && output.text().includes("step 1 of 3")).toBe(true), {
+      interval: 5,
+      timeout: 5000,
+    });
+
+    input.write(KEY.ctrlC);
+
+    expect(await exit).toBe(130);
+    expect(output.text()).toContain("Cancelled. Nothing was changed.");
+    expect(await exists(pinata.harness.userConfigFile)).toBe(false);
+  });
+
+  it("asks nothing on a terminal when PINATA_ROOT names the root, and applies it", async () => {
+    const pinata = await createPinata({ global: true, workspaceRoot: false, env: { PINATA_ROOT: "~/work" } });
+    const { output } = onTerminal(pinata);
+
+    await mkdir(join(pinata.home, "work"), { recursive: true });
+
+    expect(await pinata.run("install")).toBe(0);
+    expect(output.text()).toBe("");
+    expect(JSON.parse(await readFile(pinata.harness.userConfigFile, "utf8"))).toEqual({
+      workspaceRoot: "~/work",
+    });
+  });
+
+  it("asks nothing on a terminal with CI set, and fails clearly when no root is known", async () => {
+    const pinata = await createPinata({ global: true, workspaceRoot: false, env: { CI: "true" } });
+    const { output } = onTerminal(pinata);
+
+    expect(await pinata.run("install")).toBe(1);
+    expect(output.text()).toBe("");
+    expect(pinata.harness.stderr()).toBe(NO_ROOT_ERROR(pinata.harness.userConfigFile));
+  });
+
+  it("asks nothing on a terminal when the config names the root, even with the VM missing", async () => {
+    const applied: VmDesired[] = [];
+    const pinata = await createPinata({
+      global: true,
+      vm: {
+        apply: async (desired) => {
+          applied.push(desired);
+
+          return "created";
+        },
+      },
+    });
+    const { input, output } = onTerminal(pinata);
+
+    expect(await pinata.run("install")).toBe(0);
+    expect(input.isRaw).toBe(false);
+    expect(output.text()).toBe("");
+    expect(applied).toHaveLength(1);
+  });
+
+  it("asks nothing without a terminal, and fails clearly when no root is known", async () => {
+    const pinata = await createPinata({ global: true, workspaceRoot: false });
+
+    expect(await pinata.run("install")).toBe(1);
+    expect(pinata.harness.stderr()).toBe(NO_ROOT_ERROR(pinata.harness.userConfigFile));
   });
 });

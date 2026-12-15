@@ -49,58 +49,7 @@ describe("multiKey", () => {
 
 describe("multiLines", () => {
   const many = Array.from({ length: 12 }, (_, index) => ({ label: `skill-${index + 1}` }));
-
-  it("shows a scroll window around the pointer with counts of the rows above and below", () => {
-    const lines = multiLines(plainTheme, many, { ...initial(12), cursor: 6 }, 40, 4);
-
-    expect(lines).toEqual([
-      " ↑ 4 more",
-      "   [ ] skill-5",
-      "   [ ] skill-6",
-      " › [ ] skill-7",
-      "   [ ] skill-8",
-      " ↓ 4 more",
-    ]);
-  });
-
-  it("marks checked rows and shows descriptions beside the label", () => {
-    const options = [{ label: "alpha", description: "first" }, { label: "beta" }];
-
-    expect(multiLines(plainTheme, options, initial(2, [false, true]), 40)).toEqual([
-      " › [ ] alpha  first",
-      "   [x] beta",
-    ]);
-  });
-
-  it("cuts a description wider than the row to one line with an ellipsis", () => {
-    const options = [
-      { label: "review", description: "Reviews diffs for correctness, style and missing tests" },
-      { label: "plan", description: "short" },
-    ];
-    const lines = multiLines(plainTheme, options, initial(2), 30);
-
-    expect(lines).toEqual([" › [ ] review  Reviews diff...", "   [ ] plan  short"]);
-  });
-
-  it("still wraps a name that alone is wider than the row", () => {
-    const options = [{ label: "a-very-long-skill-name-indeed", description: "never shown" }];
-
-    expect(multiLines(plainTheme, options, initial(1), 20)).toEqual([
-      " › [ ] a-very-long-s",
-      "       kill-name-ind",
-      "       eed",
-    ]);
-  });
-
-  it("says when there is nothing to choose", () => {
-    expect(multiLines(plainTheme, [], initial(0), 40)).toEqual([" (none available)"]);
-  });
-});
-
-describe("multiLines with slots", () => {
-  const many = Array.from({ length: 12 }, (_, index) => ({ label: `skill-${index + 1}` }));
-  const slotted = (cursor: number) =>
-    multiLines(plainTheme, many, { ...initial(12), cursor }, 40, 4, { slots: true });
+  const slotted = (cursor: number) => multiLines(plainTheme, many, { ...initial(12), cursor }, 40, 4);
 
   it("always keeps a row for each scroll count, blank when nothing is hidden there", () => {
     expect(slotted(0)).toEqual([
@@ -129,10 +78,35 @@ describe("multiLines with slots", () => {
     ]);
   });
 
+  it("marks checked rows and shows descriptions beside the label", () => {
+    const options = [{ label: "alpha", description: "first" }, { label: "beta" }];
+
+    expect(multiLines(plainTheme, options, initial(2, [false, true]), 40, 2)).toEqual([
+      "",
+      " › [ ] alpha  first",
+      "   [x] beta",
+      "",
+    ]);
+  });
+
+  it("cuts a description wider than the row to one line with an ellipsis", () => {
+    const options = [
+      { label: "review", description: "Reviews diffs for correctness, style and missing tests" },
+      { label: "plan", description: "short" },
+    ];
+
+    expect(multiLines(plainTheme, options, initial(2), 30, 2)).toEqual([
+      "",
+      " › [ ] review  Reviews diff...",
+      "   [ ] plan  short",
+      "",
+    ]);
+  });
+
   it("pads a short list to the height and cuts a long name to one row", () => {
     const options = [{ label: "a-very-long-skill-name-indeed", description: "never shown" }];
 
-    expect(multiLines(plainTheme, options, initial(1), 20, 3, { slots: true })).toEqual([
+    expect(multiLines(plainTheme, options, initial(1), 20, 3)).toEqual([
       "",
       " › [ ] a-very-lon...",
       "",
@@ -142,33 +116,21 @@ describe("multiLines with slots", () => {
   });
 
   it("puts none available in the first option row", () => {
-    expect(multiLines(plainTheme, [], initial(0), 40, 2, { slots: true })).toEqual([
-      "",
-      " (none available)",
-      "",
-      "",
-    ]);
+    expect(multiLines(plainTheme, [], initial(0), 40, 2)).toEqual(["", " (none available)", "", ""]);
   });
 });
 
-describe("scrolledLines with slots", () => {
+describe("scrolledLines", () => {
   it("keeps the height when the rows fit without scrolling", () => {
     const row = (index: number) => [`row ${index}`];
 
-    expect(scrolledLines(plainTheme, 2, 0, 3, 40, row, { slots: true })).toEqual([
-      "",
-      "row 0",
-      "row 1",
-      "",
-      "",
-    ]);
-    expect(scrolledLines(plainTheme, 2, 0, 3, 40, row)).toEqual(["row 0", "row 1"]);
+    expect(scrolledLines(plainTheme, 2, 0, 3, 40, row)).toEqual(["", "row 0", "row 1", "", ""]);
   });
 });
 
 describe("scroll window", () => {
   const rows = (cursor: number, count = 12) =>
-    scrolledLines(plainTheme, count, cursor, 4, 40, (index) => [`row ${index}`], { slots: true });
+    scrolledLines(plainTheme, count, cursor, 4, 40, (index) => [`row ${index}`]);
 
   it("starts at the top, centres the pointer in the middle and stops at the bottom", () => {
     expect(rows(0).slice(1, 5)).toEqual(["row 0", "row 1", "row 2", "row 3"]);
@@ -179,9 +141,12 @@ describe("scroll window", () => {
 
   it("puts the given empty text in the first option row", () => {
     expect(rows(0, 0)).toEqual(["", " (none available)", "", "", "", ""]);
-    expect(
-      scrolledLines(plainTheme, 0, 0, 2, 40, () => [], { slots: true, empty: 'no skill matches "z"' }),
-    ).toEqual(["", ' no skill matches "z"', "", ""]);
+    expect(scrolledLines(plainTheme, 0, 0, 2, 40, () => [], 'no skill matches "z"')).toEqual([
+      "",
+      ' no skill matches "z"',
+      "",
+      "",
+    ]);
   });
 });
 

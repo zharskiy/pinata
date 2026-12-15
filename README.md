@@ -54,7 +54,6 @@ The package installs two skills, `pinata-self-description` and `pinata-code-styl
 - **[subagents](pi-extensions/extensions/subagents/README.md)**: background agents you run, watch, message and stop from the main session, optionally in their own git worktree, with MCP tools. A panel below the editor and an `/agents` overlay.
 - **[questionnaire](pi-extensions/extensions/questionnaire/README.md)**: a tool the model uses to ask you a batch of multiple-choice questions in one inline form.
 - **[style](pi-extensions/extensions/style/README.md)**: `/style concise` for short, result-first replies from the main session; `/style normal` turns it off.
-- **[mcp-import](pi-extensions/extensions/mcp-import/README.md)**: `/mcp-import <claude|cursor|codex>` copies MCP servers into pi's `mcp.json`. A dry run unless you add `apply`.
 
 **Session awareness**
 
@@ -91,7 +90,7 @@ Start pi and try:
 
 - **Skills:** nothing to do when they live in `.agents/skills`. Pi reads `~/.agents/skills` and `.agents/skills` as well as its own `~/.pi/agent/skills` and `.pi/skills`.
 - **Agent definitions and instruction files:** pi reads `AGENTS.md` and `CLAUDE.md` as they are. Rewrite agents by hand: `/agents create <name>` sets up a new agent (see [subagents](pi-extensions/extensions/subagents/README.md)), then copy the old prompt into its body.
-- **MCP servers:** `/mcp-import claude`, `/mcp-import cursor` or `/mcp-import codex` (add `project` for the project's servers) shows what it would copy; add `apply` to write it, then `/reload`. OAuth sign-ins do not transfer: sign in again with `/mcp`.
+- **MCP servers:** add them with `pi mcp add` or in `~/.pi/agent/mcp.json`, then `/reload`. OAuth sign-ins do not transfer: sign in again with `/mcp`.
 
 </details>
 
@@ -108,7 +107,7 @@ pi install npm:@zharskiy/pinata@<version>                      # the extensions,
 pinata install
 ```
 
-Pinata knows nothing of these extensions: without the [company kit](examples/company/README.md), merge `env`, `agentFiles`, `daily` and `writeBack` of its [config.fragment.json](examples/company/config.fragment.json) into `~/.pi/agent/pinata/config.json`, or their settings, agents and sandbox rules stay on your Mac and no daily prune runs there.
+Pinata knows nothing of these extensions: merge `env`, `agentFiles`, `daily` and `writeBack` of the [rollout example](examples/company/README.md)'s [config.fragment.json](examples/company/config.fragment.json) into `~/.pi/agent/pinata/config.json`, or their settings, agents and sandbox rules stay on your Mac and no daily prune runs there. That example is one to copy and adapt into your company's own repository; pinata does not maintain it or keep it compatible.
 
 Pinata never installs, updates or removes pi or its packages itself. Install, update, uninstall and everyday use: the [pinata README](launcher/README.md). Settings: its [configuration reference](launcher/CONFIGURATION.md). What it guarantees: its [threat model](launcher/THREAT-MODEL.md).
 

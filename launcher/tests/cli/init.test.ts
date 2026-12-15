@@ -12,9 +12,6 @@ import { createFakeBackend, fakeHarness, holdLaunch } from "./harness.ts";
 import { fakeInput, fakeOutput, KEY } from "./prompt/fake-tty.ts";
 import { AUTOMATIC_SIZE } from "./setup-fixtures.ts";
 
-const HINT =
-  "  hint: pass --yes to keep the current settings and apply them; PINATA_ROOT names the folder that holds your projects\n";
-
 const listed = async (dir: string): Promise<string[]> => {
   const entries = await readdir(dir, { withFileTypes: true, recursive: true });
 
@@ -89,25 +86,45 @@ const answered = (
     Promise.resolve(0),
   );
 
-describe("pinata init without a terminal", () => {
-  it("refuses without a terminal, and with CI set even on one, and changes nothing", async () => {
+const NO_ROOT_ERROR = (file: string) =>
+  `pinata: ${file} has no workspaceRoot and PINATA_ROOT is not set, so there is no folder to share with the sandbox VM\n  hint: run pinata init in a terminal to choose the folder that holds your projects, or set PINATA_ROOT to it\n`;
+
+describe("pinata init without a terminal or with CI set", () => {
+  it("applies the current settings without asking when there is no terminal", async () => {
     const harness = await initSetup();
-    const before = await listed(harness.root);
 
-    expect(await runPinata(["init"], harness.deps)).toBe(1);
-    expect(harness.stderr()).toBe(`pinata: pinata init asks questions and needs a terminal\n${HINT}`);
+    expect(await runPinata(["init"], harness.deps)).toBe(0);
+    expect(harness.applied).toHaveLength(1);
+    expect(harness.stdout()).toContain("The sandbox is ready.");
+  });
 
-    const ci = await initSetup({ env: { CI: "true" } });
+  it("applies the current settings without asking when CI is set, even on a terminal", async () => {
+    const harness = await initSetup({ env: { CI: "true" } });
+    const tty = withTty(harness.deps, { openTty: () => fakeTtyStreams() });
+
+    expect(await runPinata(["init"], tty.deps)).toBe(0);
+    expect(tty.output.text()).toBe("");
+    expect(harness.applied).toHaveLength(1);
+  });
+
+  it("fails with the no-root error and changes nothing when no root is known", async () => {
+    const plain = await initSetup({ workspaceRoot: false });
+    const before = await listed(plain.root);
+
+    expect(await runPinata(["init"], plain.deps)).toBe(1);
+    expect(plain.stderr()).toBe(NO_ROOT_ERROR(plain.userConfigFile));
+    expect(await listed(plain.root)).toEqual(before);
+
+    const ci = await initSetup({ workspaceRoot: false, env: { CI: "true" } });
     const tty = withTty(ci.deps, { openTty: () => fakeTtyStreams() });
 
     expect(await runPinata(["init"], tty.deps)).toBe(1);
-    expect(ci.stderr()).toBe(`pinata: pinata init asks questions, and CI is set\n${HINT}`);
+    expect(ci.stderr()).toBe(NO_ROOT_ERROR(ci.userConfigFile));
     expect(tty.output.text()).toBe("");
-    expect(await listed(harness.root)).toEqual(before);
   });
 
   it("takes an unopenable /dev/tty as no terminal", async () => {
-    const harness = await initSetup();
+    const harness = await initSetup({ workspaceRoot: false });
     const deps = {
       ...harness.deps,
       openTty: () => {
@@ -116,14 +133,17 @@ describe("pinata init without a terminal", () => {
     };
 
     expect(await runPinata(["init"], deps)).toBe(1);
-    expect(harness.stderr()).toContain("pinata init asks questions and needs a terminal");
+    expect(harness.stderr()).toBe(NO_ROOT_ERROR(harness.userConfigFile));
   });
 
   it("refuses other arguments and prints its usage", async () => {
     const harness = await initSetup();
 
     expect(await runPinata(["init", "extra"], harness.deps)).toBe(1);
-    expect(harness.stderr()).toBe('pinata: unknown init option "extra"\n  hint: pinata init [--yes]\n');
+    expect(harness.stderr()).toBe(
+      ['pinata: unknown init option "extra"', "  hint: pinata init", ""].join("\n"),
+    );
+    expect(harness.applied).toEqual([]);
     expect(await runPinata(["help"], harness.deps)).toBe(0);
     expect(
       harness
@@ -131,7 +151,7 @@ describe("pinata init without a terminal", () => {
         .split("\n")
         .filter((line) => line.startsWith("pinata init ")),
     ).toEqual([
-      "pinata init [--yes]                       set up or change the folder that holds your projects, VM size and settings write-back, then apply them to the sandbox VM; --yes asks nothing and applies the current settings",
+      "pinata init                         set up or change the folder that holds your projects, VM size and settings write-back, then apply them to the sandbox VM; with CI set or no terminal it asks nothing and applies the current settings",
     ]);
   });
 });
@@ -144,7 +164,7 @@ const fakeTtyStreams = (closed: string[] = []) => ({
   },
 });
 
-describe("pinata init --yes", () => {
+describe("pinata init applying the current settings", () => {
   it("plans the share of a bind source outside the roots, as a launch does", async () => {
     const harness = await initSetup();
     const work = join(harness.deps.home, "work");
@@ -162,7 +182,7 @@ describe("pinata init --yes", () => {
 
     await writeFile(harness.userConfigFile, JSON.stringify(config));
 
-    expect(await runPinata(["init", "--yes"], harness.deps)).toBe(0);
+    expect(await runPinata(["init"], harness.deps)).toBe(0);
     expect(harness.applied.map((desired) => desired.shares)).toEqual([
       [
         { location: work, writable: true },
@@ -181,7 +201,7 @@ describe("pinata init --yes", () => {
 
     const deps = { ...harness.deps, env: { ...harness.deps.env, PINATA_ROOT: "~/work/" } };
 
-    expect(await runPinata(["init", "--yes"], deps)).toBe(0);
+    expect(await runPinata(["init"], deps)).toBe(0);
     expect(JSON.parse(await readFile(harness.userConfigFile, "utf8"))).toEqual({ workspaceRoot: "~/work" });
     expect((await stat(harness.userConfigFile)).mode & 0o777).toBe(0o600);
     expect((await stat(dirname(harness.userConfigFile))).mode & 0o777).toBe(0o700);
@@ -222,7 +242,7 @@ describe("pinata init --yes", () => {
 
     await writeFile(layout.grants, "{}");
 
-    expect(await runPinata(["init", "--yes"], harness.deps)).toBe(0);
+    expect(await runPinata(["init"], harness.deps)).toBe(0);
     expect(await Promise.all([layout.render, layout.sync.directory, layout.imageRecord].map(exists))).toEqual(
       [false, false, false],
     );
@@ -234,7 +254,7 @@ describe("pinata init --yes", () => {
     const gone = join(harness.deps.home, "gone");
     const deps = { ...harness.deps, env: { ...harness.deps.env, PINATA_ROOT: gone } };
 
-    expect(await runPinata(["init", "--yes"], deps)).toBe(0);
+    expect(await runPinata(["init"], deps)).toBe(0);
     expect(JSON.parse(await readFile(harness.userConfigFile, "utf8"))).toEqual({ workspaceRoot: gone });
     expect(harness.stderr()).toBe(
       `pinata: workspaceRoot: ${gone} is missing, so it is not shared until it exists\n`,
@@ -244,7 +264,7 @@ describe("pinata init --yes", () => {
   it("resolves a relative PINATA_ROOT against the current folder", async () => {
     const harness = await initSetup({ env: { PINATA_ROOT: ".." }, workspaceRoot: false });
 
-    expect(await runPinata(["init", "--yes"], harness.deps)).toBe(0);
+    expect(await runPinata(["init"], harness.deps)).toBe(0);
     expect(JSON.parse(await readFile(harness.userConfigFile, "utf8"))).toEqual({
       workspaceRoot: harness.repoRoot,
     });
@@ -275,7 +295,7 @@ describe("pinata init --yes", () => {
       },
     });
 
-    expect(await runPinata(["init", "--yes"], { ...deps, backend: () => fake.backend })).toBe(0);
+    expect(await runPinata(["init"], { ...deps, backend: () => fake.backend })).toBe(0);
     expect(harness.stdout()).toBe(
       "Everything is set up: the file and the sandbox VM already match these settings.\n",
     );
@@ -296,7 +316,7 @@ describe("pinata init --yes", () => {
       env: { ...harness.deps.env, PINATA_ROOT: join(harness.root, "other") },
     };
 
-    expect(await runPinata(["init", "--yes"], deps)).toBe(1);
+    expect(await runPinata(["init"], deps)).toBe(1);
     expect(harness.stderr()).toBe(
       `pinata: ${harness.userConfigFile} has another workspaceRoot than PINATA_ROOT\n  hint: edit workspaceRoot in ${harness.userConfigFile}, or unset PINATA_ROOT\n`,
     );
@@ -307,19 +327,17 @@ describe("pinata init --yes", () => {
   it("refuses without workspaceRoot and PINATA_ROOT, and writes nothing", async () => {
     const harness = await initSetup({ workspaceRoot: false });
 
-    expect(await runPinata(["init", "--yes"], harness.deps)).toBe(1);
+    expect(await runPinata(["init"], harness.deps)).toBe(1);
     expect(await exists(harness.userConfigFile)).toBe(false);
     expect(harness.applied).toEqual([]);
-    expect(harness.stderr()).toBe(
-      `pinata: ${harness.userConfigFile} has no workspaceRoot and PINATA_ROOT is not set, so there is no folder to share with the sandbox VM\n  hint: run pinata init in a terminal to choose the folder that holds your projects, or set PINATA_ROOT to it\n`,
-    );
+    expect(harness.stderr()).toBe(NO_ROOT_ERROR(harness.userConfigFile));
   });
 
   it("refuses a PINATA_ROOT that is the home or holds it, and writes nothing", async () => {
     const outcomes = await Promise.all(
       ["~", "~/..", "/"].map(async (root) => {
         const harness = await initSetup({ env: { PINATA_ROOT: root }, workspaceRoot: false });
-        const code = await runPinata(["init", "--yes"], harness.deps);
+        const code = await runPinata(["init"], harness.deps);
 
         return {
           code,
@@ -348,7 +366,7 @@ describe("pinata init --yes", () => {
 
     await holdLaunch(harness);
 
-    expect(await runPinata(["init", "--yes"], harness.deps)).toBe(0);
+    expect(await runPinata(["init"], harness.deps)).toBe(0);
     expect(harness.stdout()).toBe(
       [
         "! Kept as it is: 1 pi session is running. The first pi you start after it exits restarts it with the new folders.",
@@ -367,7 +385,7 @@ describe("pinata init --yes", () => {
 
     await writeFile(harness.userConfigFile, "{ nope");
 
-    expect(await runPinata(["init", "--yes"], harness.deps)).toBe(1);
+    expect(await runPinata(["init"], harness.deps)).toBe(1);
     expect(harness.stderr()).toMatch(
       new RegExp(
         `^pinata: ${harness.userConfigFile} is not valid JSON: .+\n  hint: fix the file, or move it away to start over, then run pinata init again\n$`,
@@ -376,7 +394,7 @@ describe("pinata init --yes", () => {
 
     await writeFile(harness.userConfigFile, JSON.stringify({ egress: { allow: 3 } }));
 
-    expect(await runPinata(["init", "--yes"], harness.deps)).toBe(1);
+    expect(await runPinata(["init"], harness.deps)).toBe(1);
     expect(harness.stderr()).toContain(
       `pinata: ${harness.userConfigFile} has a problem this setup does not fix: config: egress.allow must be an array\n  hint: fix that key, then run pinata init again\n`,
     );
@@ -392,7 +410,7 @@ describe("pinata init --yes", () => {
     const text = await readFile(harness.userConfigFile, "utf8");
     const deps = { ...harness.deps, env: { ...harness.deps.env, PINATA_ROOT: harness.repoRoot } };
 
-    expect(await runPinata(["init", "--yes"], deps)).toBe(1);
+    expect(await runPinata(["init"], deps)).toBe(1);
     expect(harness.stderr()).toBe(
       `pinata: config: vm.cpus 12 is more than the 8 CPUs of this Mac\n  hint: lower it in ${harness.userConfigFile}, or run pinata init to choose a size\n`,
     );
@@ -409,7 +427,7 @@ describe("pinata init --yes", () => {
         await harness.writeJson(harness.userConfigFile, config);
 
         const text = await readFile(harness.userConfigFile, "utf8");
-        const code = await runPinata(["init", "--yes"], harness.deps);
+        const code = await runPinata(["init"], harness.deps);
         const kept = (await readFile(harness.userConfigFile, "utf8")) === text;
 
         return {
@@ -447,7 +465,7 @@ describe("pinata init --yes", () => {
       backend: () => fake.backend,
     };
 
-    expect(await runPinata(["init", "--yes"], deps)).toBe(0);
+    expect(await runPinata(["init"], deps)).toBe(0);
     expect(JSON.parse(await readFile(harness.userConfigFile, "utf8"))).toEqual({
       workspaceRoot: harness.repoRoot,
     });
@@ -481,7 +499,7 @@ describe("pinata init --yes", () => {
       backend: () => fake.backend,
     };
 
-    expect(await runPinata(["init", "--yes"], deps)).toBe(1);
+    expect(await runPinata(["init"], deps)).toBe(1);
     expect(await exists(harness.userConfigFile)).toBe(true);
     expect(harness.stderr()).toBe(
       [
@@ -509,7 +527,7 @@ describe("pinata init --yes", () => {
       backend: () => fake.backend,
     };
 
-    expect(await runPinata(["init", "--yes"], deps)).toBe(70);
+    expect(await runPinata(["init"], deps)).toBe(70);
     expect(await exists(harness.userConfigFile)).toBe(true);
     expect(harness.stderr()).toBe("pinata: unexpected error: EACCES: permission denied, mkdir\n");
   });
@@ -536,7 +554,7 @@ describe("pinata init --yes", () => {
     });
     const deps = { ...harness.deps, backend: () => fake.backend };
 
-    expect(await runPinata(["init", "--yes"], deps)).toBe(0);
+    expect(await runPinata(["init"], deps)).toBe(0);
     expect(harness.stdout()).toBe(
       [
         "ok Restarted the sandbox VM in 0s",

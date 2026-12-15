@@ -25,7 +25,6 @@
     "style",
     "context",
     "footer",
-    "mcp-import",
     "transcript",
     "model-default",
     "prune",
@@ -35,7 +34,6 @@
     "pinata": "launcher/bin/pinata.js"
   },
   "files": [
-    "examples",
     "launcher",
     "!launcher/bin/pi-dev.js",
     "!launcher/bin/pinata-dev.js",
@@ -70,7 +68,6 @@
       "./pi-extensions/extensions/style/index.ts",
       "./pi-extensions/extensions/context/index.ts",
       "./pi-extensions/extensions/footer/index.ts",
-      "./pi-extensions/extensions/mcp-import/index.ts",
       "./pi-extensions/extensions/transcript/index.ts",
       "./pi-extensions/extensions/model-default/index.ts",
       "./pi-extensions/extensions/prune/index.ts",
@@ -91,9 +88,6 @@
     "typecheck": "tsc --noEmit",
     "knip": "knip",
     "check": "npm run typecheck && npm run lint && npm run knip && npm run test"
-  },
-  "dependencies": {
-    "smol-toml": "^1.9.1"
   },
   "peerDependencies": {
     "@earendil-works/pi-ai": "*",

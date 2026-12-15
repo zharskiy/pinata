@@ -29,7 +29,7 @@ import { applyPlan, stepsFrontEnd } from "../setup/apply.ts";
 import { detectHost } from "../setup/detect.ts";
 import { readConfigText, readDocument, writeDocument } from "../setup/document.ts";
 import { runSetup, type SetupInput } from "../setup/flow.ts";
-import { answersForYes, configuredRoot, isFirstRun, NO_ROOT, planOf } from "../setup/plan.ts";
+import { answersWithoutAsking, configuredRoot, isFirstRun, NO_ROOT, planOf } from "../setup/plan.ts";
 import { invalidText, NOTHING_TO_DO, nextCommand } from "../setup/screens.ts";
 import type {
   Answers,
@@ -42,11 +42,6 @@ import type {
   SetupIo,
   SharePlan,
 } from "../setup/types.ts";
-
-export const YES_FLAG = "--yes";
-
-const SETUP_HINT =
-  "pass --yes to keep the current settings and apply them; PINATA_ROOT names the folder that holds your projects";
 
 interface SetupContext {
   backend: Backend;
@@ -170,7 +165,7 @@ export const planAll = async (deps: CliDeps, factsFor = (facts: HostFacts) => fa
   validateConfigFile(document.value, document.file);
 
   const facts = factsFor(await detectFor(deps, context)(document));
-  const answers = answersForYes(document, facts, deps.env);
+  const answers = answersWithoutAsking(document, facts, deps.env);
   const plan = planOf(document, answers, facts, sharePlanFor(deps, read)(answers.root));
 
   if (plan.problems.length > 0) {
@@ -196,7 +191,7 @@ export const applyAll = (deps: CliDeps, planned: Planned, frontOf: FrontOf) => {
   return applyPlan(front, effectsFor(deps, context), document, { plan, answers });
 };
 
-export const acceptAll = async (deps: CliDeps, frontOf: FrontOf) =>
+export const applyWithoutAsking = async (deps: CliDeps, frontOf: FrontOf) =>
   applyAll(deps, await planAll(deps), frontOf);
 
 const closingFrontEnd = (steps: Steps, facts: HostFacts, timers: Timers): ApplyFrontEnd => {
@@ -246,15 +241,9 @@ const signalExit = () => {
   return { exited, onSignal: (signal: NodeJS.Signals) => state.resolve?.(signalExitCode(signal)) };
 };
 
-export const inTerminal = <T>(deps: CliDeps, ui: Ui, run: () => Promise<T>) => {
-  const signal = signalExit();
-  const guards = { signals: deps.signals ?? process, exits: process, onSignal: signal.onSignal };
-
-  return withTerminal(ui, guards, () => Promise.race([run(), signal.exited]));
-};
-
 const ask = (deps: CliDeps, ui: Ui) => {
   const context = contextOf(deps);
+  const signal = signalExit();
 
   const setup = async () => {
     const read = await readConfig(context.configFile);
@@ -271,10 +260,12 @@ const ask = (deps: CliDeps, ui: Ui) => {
     return runSetup(ioOf(ui), input, effectsFor(deps, context));
   };
 
-  return inTerminal(deps, ui, setup);
+  const guards = { signals: deps.signals ?? process, exits: process, onSignal: signal.onSignal };
+
+  return withTerminal(ui, guards, () => Promise.race([setup(), signal.exited]));
 };
 
-export const terminalOf = (deps: CliDeps) =>
+const terminalOf = (deps: CliDeps) =>
   findTerminal({
     stdin: deps.terminal.stdin,
     stderr: deps.terminal.stderr,
@@ -283,22 +274,14 @@ export const terminalOf = (deps: CliDeps) =>
     openTty: deps.openTty,
   });
 
-export const initCommand = async (deps: CliDeps, args: string[]) => {
-  if (args.includes(YES_FLAG)) {
-    const steps = stepsOf(deps);
+export const initCommand = async (deps: CliDeps) => {
+  const ui = isSet(deps.env.CI) ? undefined : terminalOf(deps);
 
-    return acceptAll(deps, (facts, timers) => closingFrontEnd(steps, facts, timers));
+  if (ui !== undefined) {
+    return ask(deps, ui);
   }
 
-  if (isSet(deps.env.CI)) {
-    throw new LauncherError("pinata init asks questions, and CI is set", SETUP_HINT);
-  }
+  const steps = stepsOf(deps);
 
-  const ui = terminalOf(deps);
-
-  if (ui === undefined) {
-    throw new LauncherError("pinata init asks questions and needs a terminal", SETUP_HINT);
-  }
-
-  return ask(deps, ui);
+  return applyWithoutAsking(deps, (facts, timers) => closingFrontEnd(steps, facts, timers));
 };

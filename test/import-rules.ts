@@ -60,7 +60,6 @@ const BUILT_ENTRY =
   "^(?:launcher/cli/main\\.ts|launcher/dist/launcher/cli/main\\.js|\\.\\./dist/launcher/cli/main\\.js)$";
 const PI_PACKAGE = "^node_modules/(?:@earendil-works/[^/]+|typebox)/";
 const VITEST = "^node_modules/vitest/";
-const TESTS = "(?:^|/)tests/";
 
 export const EXTENSION_INDEPENDENCE = "extension-independence";
 
@@ -127,30 +126,6 @@ const IMPORT_RULES: IRegularForbiddenRuleType[] = [
     { path: "^shared/helpers/(?!index\\.ts$)" },
   ),
   rule(
-    "common-own-unit",
-    "A shared/common/ unit imports only node:*, package dependencies, its own files and shared/helpers/index.ts, vitest in its tests.",
-    { path: "^shared/common/([^/]+)/" },
-    { dependencyTypes: ["local"], pathNot: "^(?:shared/common/$1/|shared/helpers/index\\.ts$)" },
-  ),
-  rule(
-    "common-packages",
-    "A shared/common/ unit imports only node:*, package dependencies, its own files and shared/helpers/index.ts, vitest in its tests.",
-    { path: "^shared/common/", pathNot: TESTS },
-    { dependencyTypesNot: ["core", "local", "npm"] },
-  ),
-  rule(
-    "common-test-packages",
-    "A shared/common/ unit imports only node:*, package dependencies, its own files and shared/helpers/index.ts, vitest in its tests.",
-    { path: `^shared/common/.*${TESTS}` },
-    { dependencyTypesNot: ["core", "local", "npm"], pathNot: VITEST },
-  ),
-  rule(
-    "common-index",
-    "A shared/common/ unit is reached from outside only through its index.ts.",
-    { pathNot: "^shared/common/" },
-    { path: "^shared/common/[^/]+/(?!index\\.ts$)" },
-  ),
-  rule(
     "pi-adapter-alone",
     "platform/pi-adapter/ imports no other platform/ layer.",
     { path: "^pi-extensions/platform/pi-adapter/" },
@@ -194,11 +169,11 @@ const IMPORT_RULES: IRegularForbiddenRuleType[] = [
   ),
   rule(
     "launcher-relative",
-    "launcher/ imports only node:*, launcher files, shared/common/<name>/index.ts and shared/helpers/index.ts.",
+    "launcher/ imports only node:*, launcher files and shared/helpers/index.ts.",
     { path: "^launcher/(?!tests/)" },
     {
       dependencyTypes: ["local"],
-      pathNot: "^(?:launcher/|shared/helpers/index\\.ts$|shared/common/[^/]+/index\\.ts$)",
+      pathNot: "^(?:launcher/|shared/helpers/index\\.ts$)",
     },
   ),
   rule(

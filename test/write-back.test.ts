@@ -79,7 +79,7 @@ const seenFileWritten = () => {
   return { file, keys: Object.keys(JSON.parse(readFileSync(join(host.info.agentDir, file), "utf8"))).sort() };
 };
 
-describe("the company kit's write-back rows against the extensions", () => {
+describe("the rollout example's write-back rows against the extensions", () => {
   it.each(BY_SETTINGS)(
     "names the settings file and every key that %s exports in its settings",
     async (folder) => {

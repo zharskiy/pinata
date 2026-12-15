@@ -35,7 +35,6 @@ const EXTENSIONS = join(PI_EXTENSIONS, "extensions");
 const PLATFORM = join(PI_EXTENSIONS, "platform");
 const LAYERS = ["pi-adapter", "shared", "ui-kit", "extension-manager"].map((name) => join(PLATFORM, name));
 const LAUNCHER = join(ROOT, "launcher");
-const COMMON = join(ROOT, "shared", "common");
 const HELPERS = join(ROOT, "shared", "helpers");
 const HELPERS_INDEX = join(HELPERS, "index.ts");
 const LAUNCHER_BUILD = "dist";
@@ -43,7 +42,7 @@ const PI_PACKAGE_REFERENCE =
   /(?:from\s*|import\s*\(\s*|import\s+|require\s*\(\s*|\.resolve\s*\(\s*)["'`](?:@earendil-works\/|typebox["'`/])/;
 const LAUNCHER_PI_ASSET = /^hostpi\/[^/]+\.mjs$/;
 const LAUNCHER_TESTS = "tests";
-const CODE_ROOTS = [...LAYERS, EXTENSIONS, TEST, PI_TEST, LAUNCHER, COMMON, HELPERS];
+const CODE_ROOTS = [...LAYERS, EXTENSIONS, TEST, PI_TEST, LAUNCHER, HELPERS];
 const EXTENSION_ENTRIES = [
   "index.ts",
   "api",
@@ -146,7 +145,7 @@ const isNormalised = (specifier: string) => {
 };
 
 const PACKAGE_ROOT = /^(?:@[^/]+\/)?[^/]+$/;
-const STANDALONE = /^(?:launcher|shared\/common|shared\/helpers)\//;
+const STANDALONE = /^(?:launcher|shared\/helpers)\//;
 
 const launcherFiles = sourceFiles;
 
@@ -259,7 +258,7 @@ const vmKnowledgeScanned = () => [
   ...shippedLauncherTree(LAUNCHER).filter(
     (file) => launcherFolderOf(file) !== VM_FOLDER && !LAUNCHER_SCHEMA.test(launcherPathOf(file)),
   ),
-  ...[COMMON, PLATFORM, EXTENSIONS, HELPERS].flatMap(shippedFiles),
+  ...[PLATFORM, EXTENSIONS, HELPERS].flatMap(shippedFiles),
 ];
 
 const withoutAllowedToken = (path: string, line: string) =>
@@ -305,7 +304,7 @@ const sandboxContractScanned = () => [
   ...shippedLauncherTree(LAUNCHER).filter(
     (file) => !LAUNCHER_SCHEMA.test(launcherPathOf(file)) && !isInside(SANDBOX_CONTRACT)(file),
   ),
-  ...[PLATFORM, EXTENSIONS, COMMON, HELPERS]
+  ...[PLATFORM, EXTENSIONS, HELPERS]
     .flatMap(sourceFiles)
     .filter(
       (file) => !relative(ROOT, file).split(sep).includes("tests") && !isInside(SANDBOX_CONTRACT)(file),
@@ -439,7 +438,7 @@ describe("architecture", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("imports a built-in in launcher/, shared/common/ and shared/helpers/ with node:, and a package by its bare name outside launcher/hostpi/*.mjs", () => {
+  it("imports a built-in in launcher/ and shared/helpers/ with node:, and a package by its bare name outside launcher/hostpi/*.mjs", () => {
     const offenders = imports
       .filter((edge) => STANDALONE.test(edge.from))
       .filter((edge) =>
@@ -576,7 +575,6 @@ describe("architecture", () => {
       expect.arrayContaining([
         "launcher/image/Dockerfile",
         "launcher/cli/main.ts",
-        "shared/common/mcp-migrate/index.ts",
         "pi-extensions/platform/shared/index.ts",
         "pi-extensions/extensions/update-notice/api/plugin.ts",
       ]),
@@ -654,7 +652,7 @@ describe("architecture", () => {
     const entries = extensionDirs().map((extension) => `./${relative(ROOT, join(extension, "index.ts"))}`);
 
     expect([...manifestExtensions()].sort()).toEqual(entries.sort());
-    expect(entries).toHaveLength(16);
+    expect(entries).toHaveLength(15);
     expect(
       entries.filter((entry) => !/^\.\/pi-extensions\/extensions\/[a-z-]+\/index\.ts$/.test(entry)),
     ).toEqual([]);
@@ -764,7 +762,7 @@ const extensionVariableHits = (files: string[], names: string[]) => {
 
 const extensionVariableScanned = () => [
   ...shippedLauncherTree(LAUNCHER),
-  ...[PLATFORM, COMMON, HELPERS]
+  ...[PLATFORM, HELPERS]
     .flatMap(sourceFiles)
     .filter((file) => !relative(ROOT, file).split(sep).includes("tests")),
 ];
@@ -806,7 +804,7 @@ const independenceViolations = async () => {
 };
 
 describe("extension independence", () => {
-  it("names no extension's PI_<EXTENSION>_ variable in launcher, platform and common code", () => {
+  it("names no extension's PI_<EXTENSION>_ variable in launcher, platform and helpers code", () => {
     const scanned = extensionVariableScanned();
 
     expect(scanned.map(repoPathOf)).toEqual(

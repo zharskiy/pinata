@@ -101,7 +101,7 @@ describe("pinata's git settings", () => {
 
     const others = present.filter((path) => path !== target);
 
-    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
     expect(await readFile(at(target), "utf8")).toBe(blockOf(pinata.packageDir));
     expect(pinata.harness.stdout()).toContain(`ok Added pinata's git settings to ~/${target}\n`);
     expect(await Promise.all(others.map((path) => readFile(at(path), "utf8")))).toEqual(others.map(() => ""));
@@ -122,7 +122,7 @@ describe("pinata's git settings", () => {
       pinata.harness.deps.env.GIT_CONFIG_GLOBAL = global;
     }
 
-    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
     expect(pinata.harness.stdout()).toContain(
       `! Left git's global settings alone: ${global ?? "~/.gitconfig"} is not a regular file\n`,
     );
@@ -141,10 +141,10 @@ describe("pinata's git settings", () => {
 
     await writeFile(file, text, "latin1");
 
-    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
     expect(await readFile(file, "latin1")).toBe(`${blockOf(pinata.packageDir)}${text}`);
 
-    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
     expect(await readFile(file, "latin1")).toBe(`${blockOf(pinata.packageDir)}${text}`);
     expect(await uninstall(pinata)).toBe(0);
     expect(await readFile(file, "latin1")).toBe(text);
@@ -157,12 +157,12 @@ describe("pinata's git settings", () => {
 
     await writeFile(file, "[user]\n\tname = me\n# pinata begin\nold\n# pinata end\n");
 
-    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
     expect(await readFile(file, "utf8")).toBe(`[user]\n\tname = me\n${blockOf(pinata.packageDir)}`);
 
     await writeFile(file, broken);
 
-    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
     expect(await readFile(file, "utf8")).toBe(broken);
     expect(pinata.harness.stdout()).toContain(
       '! Left ~/.gitconfig as it is: it has a "# pinata begin" or "# pinata end" line without its pair\n',
@@ -174,7 +174,7 @@ describe("pinata's git settings", () => {
     const file = join(pinata.home, ".gitconfig");
     const repo = await shippedSettings(pinata);
 
-    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
     expect([gitRead(repo, file, "core.checkStat"), gitRead(repo, file, "core.trustctime")]).toEqual([
       "minimal",
       "false",
@@ -201,7 +201,7 @@ describe("pinata's git settings", () => {
 
     await writeFile(home, `${blockOf(pinata.packageDir)}[user]\n\tname = me\n`);
 
-    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
     expect(await readFile(xdg, "utf8")).toBe(`${blockOf(pinata.packageDir)}${own}`);
     expect(await readFile(home, "utf8")).toBe("[user]\n\tname = me\n");
     expect([
@@ -226,13 +226,13 @@ describe("pinata's git settings", () => {
 
     await writeFile(file, text);
 
-    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
     expect(await readFile(file, "utf8")).toBe(`\uFEFF${blockOf(pinata.packageDir)}[user]\n\tname = me\n`);
     expect([gitRead(repo, file, "core.checkStat"), gitRead(repo, file, "user.name")]).toEqual([
       "minimal",
       "me",
     ]);
-    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
     expect(await readFile(file, "utf8")).toBe(`\uFEFF${blockOf(pinata.packageDir)}[user]\n\tname = me\n`);
     expect(await uninstall(pinata)).toBe(0);
     expect(await readFile(file, "utf8")).toBe(text);
@@ -245,7 +245,7 @@ describe("pinata's git settings", () => {
 
     await writeFile(file, `# pinata begin\r\nold\r\n# pinata end\r\n${own}`);
 
-    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
     expect(await readFile(file, "utf8")).toBe(`${blockOf(pinata.packageDir)}${own}`);
 
     await writeFile(file, `# pinata begin\r\nold\r\n# pinata end\r\n${own}`);
@@ -258,7 +258,7 @@ describe("pinata's git settings", () => {
     const pinata = await createPinata();
     const file = join(pinata.home, ".gitconfig");
 
-    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
     expect(await uninstall(pinata)).toBe(0);
     expect(await readFile(file, "utf8")).toBe("");
   });
@@ -274,7 +274,7 @@ describe("pinata's git settings", () => {
 
     await symlink(real, file);
 
-    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
     expect((await lstat(file)).isSymbolicLink()).toBe(true);
     expect(await readFile(real, "utf8")).toBe(`${blockOf(pinata.packageDir)}[user]\n\tname = me\n`);
     expect((await stat(real)).mode & 0o777).toBe(0o600);
@@ -291,7 +291,7 @@ describe("pinata's git settings", () => {
 
     await symlink(real, file);
 
-    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
     expect(await exists(real)).toBe(false);
     expect(pinata.harness.stdout()).toContain(
       "! Left ~/.gitconfig alone: it is a link to a file that does not exist\n",
@@ -304,7 +304,7 @@ describe("pinata's git settings", () => {
 
     pinata.harness.deps.env.GIT_CONFIG_GLOBAL = file;
 
-    expect(await pinata.run("install", "--yes")).toBe(0);
+    expect(await pinata.run("install")).toBe(0);
     expect(pinata.harness.stdout()).toContain(`! Left ${file} as it is: writing it failed (ENOENT`);
     expect(pinata.harness.stdout()).toContain("Pinata is installed.");
     expect(await exists(dirname(file))).toBe(false);
@@ -325,7 +325,7 @@ describe("pinata's git settings", () => {
     await chmod(store, 0o555);
 
     try {
-      expect(await pinata.run("install", "--yes")).toBe(0);
+      expect(await pinata.run("install")).toBe(0);
       expect(pinata.harness.stdout()).toContain("! Left ~/.gitconfig as it is: writing it failed (EACCES");
       expect(pinata.harness.stdout()).toContain("Pinata is installed.");
       expect(await readFile(real, "utf8")).toBe("[user]\n\tname = me\n");
