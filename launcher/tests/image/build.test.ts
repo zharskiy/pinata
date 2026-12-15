@@ -78,7 +78,7 @@ describe("sandboxInputs", () => {
     expect(inputs.files["forwarder.mjs"]).toContain("node:net");
   });
 
-  it("puts the lockfile and its package.json under lock/, which the context holds even when image.lockfile is not set", async () => {
+  it("puts the lockfile and its package.json under lock/, and nothing there when image.lockfile is not set", async () => {
     const inputs = await inputsWith({ lockfile: await lockfileWith(LOCKFILE) });
 
     expect(Object.keys(inputs.files).filter((name) => name.startsWith("lock/"))).toEqual([

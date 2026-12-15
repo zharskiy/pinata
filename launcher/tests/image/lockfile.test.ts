@@ -59,31 +59,6 @@ snapshots:
   ws@8.23.2: {}
 `;
 
-const ENV_DOCUMENT = `---
-lockfileVersion: '9.0'
-
-importers:
-
-  .:
-    configDependencies: {}
-    packageManagerDependencies:
-      pnpm:
-        specifier: 11.29.1
-        version: 11.29.1
-
-packages:
-
-  pnpm@11.29.1:
-    resolution: {integrity: ${WS_INTEGRITY}}
-    hasBin: true
-
-snapshots:
-
-  pnpm@11.29.1: {}
-
----
-`;
-
 const MANIFEST = `${JSON.stringify({ private: true, packageManager: `pnpm@10.34.10+sha512.${PNPM_HASH}` })}\n`;
 
 const scan = { path: "/locks/pnpm-lock.yaml", piVersion: "1.10.0" };
@@ -113,64 +88,65 @@ describe("scanLockfile", () => {
     expect(() => scanLockfile(LOCKFILE, scan)).not.toThrow();
   });
 
-  it("accepts the two-document lockfile newer pnpm writes, and a tarball source with integrity", () => {
+  it("accepts a tarball source with integrity", () => {
     const tarball = LOCKFILE.replace(
       `{integrity: ${WS_INTEGRITY}}`,
       `{integrity: ${WS_INTEGRITY}, tarball: https://registry.example.test/ws/-/ws-8.23.2.tgz}`,
     );
 
-    expect(() => scanLockfile(`${ENV_DOCUMENT}${tarball}`, scan)).not.toThrow();
+    expect(() => scanLockfile(tarball, scan)).not.toThrow();
   });
 
-  it("names the first package without a sha512 integrity", () => {
-    const git = LOCKFILE.replace(
-      `{integrity: ${WS_INTEGRITY}}`,
+  it("names the first package whose resolution is not a registry sha512 integrity", () => {
+    const resolutions = [
       "{commit: 0123456789abcdef0123456789abcdef01234567, repo: https://git.example.test/ws.git, type: git}",
-    );
-    const sha1 = LOCKFILE.replace(
-      `{integrity: ${WS_INTEGRITY}}`,
+      `{commit: 0123456789abcdef0123456789abcdef01234567, integrity: ${WS_INTEGRITY}, repo: https://git.example.test/ws.git, type: git}`,
+      `{integrity: ${WS_INTEGRITY}, directory: ../ws, type: directory}`,
+      `{tarball: 'https://evil.example/e.tgz#, integrity: ${WS_INTEGRITY}, x'}`,
       "{integrity: sha1-AAAAAAAAAAAAAAAAAAAAAAAAAAA=}",
-    );
+    ];
     const missing = LOCKFILE.replace(`    resolution: {integrity: ${WS_INTEGRITY}}\n`, "");
     const block = LOCKFILE.replace(
       `    resolution: {integrity: ${WS_INTEGRITY}}\n`,
       `    resolution:\n      integrity: ${WS_INTEGRITY}\n`,
     );
+    const texts = resolutions.map((resolution) =>
+      LOCKFILE.replace(`{integrity: ${WS_INTEGRITY}}`, resolution),
+    );
 
-    [git, sha1, missing, block].forEach((text) => {
+    [...texts, missing, block].forEach((text) => {
       const error = scanError(text);
 
       expect(error.message).toBe(
-        "image.lockfile: /locks/pnpm-lock.yaml has no sha512 integrity for ws@8.23.2",
+        "image.lockfile: /locks/pnpm-lock.yaml locks ws@8.23.2 without a sha512 integrity from a registry",
       );
-      expect(error.hint).toContain("pnpm installs a package that has no integrity without checking it");
+      expect(error.hint).toContain("pnpm installs such a package without checking it");
     });
   });
 
-  it("refuses a lockfile version other than 9", () => {
-    const error = scanError(LOCKFILE.replace("lockfileVersion: '9.0'", "lockfileVersion: '6.0'"));
+  it("refuses a lockfile version other than 9, a missing one, and a second document", () => {
+    const texts = [
+      LOCKFILE.replace("lockfileVersion: '9.0'", "lockfileVersion: '6.0'"),
+      LOCKFILE.replace("lockfileVersion: '9.0'\n", ""),
+      "",
+      `---\n${LOCKFILE}`,
+    ];
 
-    expect(error.message).toBe(
-      "image.lockfile: /locks/pnpm-lock.yaml has lockfileVersion 6.0, and pinata reads only lockfileVersion 9",
-    );
-    expect(scanError(LOCKFILE.replace("lockfileVersion: '9.0'\n", "")).message).toBe(
-      "image.lockfile: /locks/pnpm-lock.yaml has a document without lockfileVersion",
-    );
-    expect(scanError("").message).toContain("without lockfileVersion");
-  });
-
-  it("refuses a lockfile without pi", () => {
-    const without = scanError(LOCKFILE.replaceAll(`${PI}@`, "other@"));
-
-    expect(without.message).toBe(
-      `image.lockfile: /locks/pnpm-lock.yaml does not lock ${PI}; the host pi is 1.10.0`,
-    );
-    expect(without.hint).toBe(
-      `add ${PI} 1.10.0 to the dependencies of the package.json beside it and run pnpm install`,
+    expect(texts.map((text) => scanError(text).message)).toEqual(
+      ["6.0", "missing", "missing", "missing"].map(
+        (version) =>
+          `image.lockfile: /locks/pnpm-lock.yaml has lockfileVersion ${version} or more than one document, and pinata reads only a single-document lockfile of lockfileVersion 9`,
+      ),
     );
   });
 
-  it("refuses pi at a version other than the host's, or at two versions", () => {
+  it("refuses a carriage return that ends no line", () => {
+    expect(
+      scanError(LOCKFILE.replace("    hasBin: true\n", "    hasBin: true\r    resolution: {}\n")).message,
+    ).toBe("image.lockfile: /locks/pnpm-lock.yaml has a carriage return that ends no line");
+  });
+
+  it("refuses pi missing, at a version other than the host's, or at two versions", () => {
     const other = scanError(LOCKFILE, "1.11.0");
     const second = LOCKFILE.replace(
       "\n  ws@8.23.2:\n    resolution",
@@ -186,6 +162,9 @@ describe("scanLockfile", () => {
     expect(scanError(second).message).toBe(
       `image.lockfile: /locks/pnpm-lock.yaml locks ${PI} 1.10.0 and 1.9.0, and the host pi is 1.10.0`,
     );
+    expect(scanError(LOCKFILE.replaceAll(`${PI}@`, "other@")).message).toBe(
+      `image.lockfile: /locks/pnpm-lock.yaml locks ${PI} in no version, and the host pi is 1.10.0`,
+    );
   });
 
   it("fails closed on a line it does not recognise, naming it", () => {
@@ -195,6 +174,11 @@ describe("scanLockfile", () => {
     const tab = LOCKFILE.replace("    hasBin: true", "\thasBin: true");
     const repeated = `${LOCKFILE}packages:\n`;
     const indented = ` ${LOCKFILE}`;
+    const quotedKey = LOCKFILE.replace(
+      "    hasBin: true",
+      "    'resolution': {tarball: https://evil.example/e.tgz}",
+    );
+    const twice = LOCKFILE.replace("    hasBin: true", `    resolution: {integrity: ${PI_INTEGRITY}}`);
 
     expect(scanError(unknownKey).message).toBe(
       'image.lockfile: line 41 of /locks/pnpm-lock.yaml is not a pnpm lockfile line pinata recognises: "future:"',
@@ -202,7 +186,7 @@ describe("scanLockfile", () => {
     expect(scanError(unknownKey).hint).toBe(
       "use the pnpm-lock.yaml that pnpm writes, unedited; pinata reads lockfileVersion 9",
     );
-    [comment, flowEntry, tab, repeated, indented].forEach((text) => {
+    [comment, flowEntry, tab, repeated, indented, quotedKey, twice].forEach((text) => {
       expect(scanError(text).message).toMatch(/^image\.lockfile: line \d+ of .* is not a pnpm lockfile line/);
     });
   });
@@ -232,10 +216,6 @@ describe("checkPackageManager", () => {
 });
 
 describe("lockFiles", () => {
-  it("adds nothing when image.lockfile is not set", async () => {
-    expect(await lockFiles({}, undefined, "1.10.0")).toEqual({});
-  });
-
   it("puts the lockfile, its package.json and its pnpm-workspace.yaml under lock/ and leaves .npmrc out", async () => {
     const folder = await lockFolder({
       "pnpm-lock.yaml": LOCKFILE,
@@ -293,13 +273,5 @@ describe("lockFiles", () => {
     expect(error?.hint).toBe(
       "put the npm packages of image.npmGlobal in the package.json beside the lockfile and lock them there",
     );
-  });
-
-  it("checks the lockfile against the host pi before the build", async () => {
-    const folder = await lockFolder({ "pnpm-lock.yaml": LOCKFILE, "package.json": MANIFEST });
-
-    await expect(
-      lockFiles({ lockfile: join(folder, "pnpm-lock.yaml") }, undefined, "1.11.0"),
-    ).rejects.toThrow("and the host pi is 1.11.0");
   });
 });
