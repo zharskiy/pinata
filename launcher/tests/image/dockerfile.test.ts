@@ -81,7 +81,7 @@ describe("the sandbox Dockerfile", () => {
     expect(install).toContain(`if [ ! -e ${dirname(LOCKED_NODE_MODULES)}/pnpm-lock.yaml ]; then`);
     expect(unlocked).toMatch(/npm install --global "@earendil-works\/pi-coding-agent@\$\{PI_VERSION\}"/);
     expect(unlocked).not.toContain("--ignore-scripts");
-    expect(locked).toMatch(/npm pack --pack-destination \/tmp\/pnpm "pnpm@\$\{pnpm_version\}"/);
+    expect(locked).toMatch(/npm pack --loglevel=warn --pack-destination \/tmp\/pnpm "pnpm@\$\{pnpm_version\}"/);
     expect(locked).toContain("sha512sum --check --strict --quiet -");
     expect(locked).toMatch(/npm install --global --ignore-scripts --offline "\$\{pnpm_tarball\}"/);
     expect(locked).toContain("pnpm install --frozen-lockfile --prod --ignore-scripts");

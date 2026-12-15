@@ -37,7 +37,7 @@ RUN test -n "${PI_VERSION}" || { echo "PI_VERSION build argument is required" >&
    && pnpm_version="${pnpm_version%%+*}" \
    && pnpm_tarball="/tmp/pnpm/pnpm-${pnpm_version}.tgz" \
    && mkdir /tmp/pnpm \
-   && npm pack --pack-destination /tmp/pnpm "pnpm@${pnpm_version}" \
+   && npm pack --loglevel=warn --pack-destination /tmp/pnpm "pnpm@${pnpm_version}" \
    && { echo "${pnpm_spec##*+sha512.}  ${pnpm_tarball}" | sha512sum --check --strict --quiet - \
      || { echo "pnpm ${pnpm_version} from the registry does not match the sha512 in packageManager" >&2; exit 1; }; } \
    && tar -xOzf "${pnpm_tarball}" package/package.json \
