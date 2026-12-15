@@ -16,7 +16,7 @@ Boundaries:
 
 - **Container**, one per launch: sees the workspace root read-write, the install's one agent volume, `mounts.volumes` read-write, binds read-only, `<agent dir>/sessions` (every folder's sessions) read-write and the render dir read-only. Its only way out is the relay; it holds no proxy token.
 - **Proxy**, one host process per state dir shared by all sessions: holds secrets in memory, decides every connection, terminates TLS only for credential-rule hosts. It trusts pinata, never the container.
-- **Host pi helper:** the pi beside a pinata installed from a lockfile, else pi's managed install, else the `npm install -g` pi, run with the developer's rights. Nothing the sandbox can write may supply it; a git checkout elsewhere is fine, since Homebrew and nvm install npm inside one.
+- **Host pi helper:** a project install's own pi, else pi's managed install, else the `npm install -g` pi, run with the developer's rights. Nothing the sandbox can write may supply it; a git checkout elsewhere is fine, since Homebrew and nvm install npm inside one.
 - **Colima VM:** shares the root and `<agent dir>/sessions` writable, `<state>/vm` and bind folders read-only. Root in the VM reaches exactly those, so the VM is no boundary for shared files, nor between two installs on it.
 
 ## Threats and mitigations
@@ -114,7 +114,7 @@ MCP secret names (`isMcpSecretName`): split at camelCase and non-alphanumerics; 
 - **`egress.privateHosts`** names skip the private-address check, so a rebinding answer for them reaches an internal address; with a parent proxy, names local DNS cannot resolve are resolved by the parent.
 - **Service on an agent-shared volume** runs what the agent wrote there, with the service's `env`; keep secrets out of such a service's `env`.
 - **Relay traffic is clear text** on the VM bridge, where networked image builds have `NET_RAW`. Accepted: pinata starts builds, and their inputs are trusted as far as the config author.
-- **Image builds and service pulls bypass the proxy**; `FROM` is pinned by tag.
+- **Image builds and service pulls bypass the proxy**; `FROM` is pinned by digest.
 - **Proxy port takeover:** if the proxy dies, a process binding its port gets the token.
 - **Late changes:** credential changes wait for the last session, egress changes for the next launch.
 - **No proxy connection rate limit**, so one sandbox can slow all; uncapped so parallel builds are not throttled.
@@ -123,6 +123,7 @@ MCP secret names (`isMcpSecretName`): split at camelCase and non-alphanumerics; 
 - **Races:** a bind source swapped before create (read-only, already shared), a volume folder swapped during a copy.
 - **Host `PATH`:** `colima`, `openssl`, `security` and `tar` run by name; a later `pi` runs unsandboxed.
 - **Git include** comes from pinata's package, so a checkout install in the root lets the sandbox change every host git.
+- **Project install:** its pi in a sandbox-writable folder is refused. Files beside `image.lockfile` are trusted config; a sandbox-writable lockfile picks the next image's packages.
 - **Clipboard:** the sandbox can always set it; paste triggers are matched without parsing.
 - **Presence-only loader variables** reach root execs; none loads code. `env.set` stays open because tools need `LD_LIBRARY_PATH`.
 - **Mount targets** are checked as text; an image symlink redirects a mount; only the user's config and image add those.

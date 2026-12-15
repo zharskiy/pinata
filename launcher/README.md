@@ -32,7 +32,7 @@ pi install npm:@zharskiy/pinata@<version>
 pinata install
 ```
 
-Pinata never installs, updates or removes pi or its packages. Install it with `curl -fsSL https://pi.dev/install.sh | sh` or `npm install -g @earendil-works/pi-coding-agent`. Pinata uses a pi installed beside it from a lockfile, else pi's managed install, else the `npm install -g` one, never a `pi` on `PATH`.
+Pinata never installs, updates or removes pi or its packages. Install it with `curl -fsSL https://pi.dev/install.sh | sh` or `npm install -g @earendil-works/pi-coding-agent`. Pinata uses the pi beside a project install, else pi's managed install, else the `npm install -g` one, never a `pi` on `PATH`.
 
 `pinata install` writes the `pi` script to `~/.local/bin`, adds marked blocks to your shell profile and global git config, and runs `pinata init`. Open a new terminal.
 
@@ -40,11 +40,11 @@ Pinata never installs, updates or removes pi or its packages. Install it with `c
 
 ### Install from a lockfile
 
-Install pinata and pi as dependencies of one project (`pnpm install --frozen-lockfile`). Run `pinata install` from its `node_modules/.bin`, then `pi install <project>/node_modules/@zharskiy/pinata`, set [`image.lockfile`](CONFIGURATION.md#image) to its `pnpm-lock.yaml`, and point [`update.command`](CONFIGURATION.md#update) at your updater.
+Install pinata and pi in a project, run its `node_modules/.bin/pinata install`, linking `pinata` and `pi` to `<project>/node_modules/@zharskiy/pinata`, so a bump needs no rerun. `pi install` it, set [`image.lockfile`](CONFIGURATION.md#image) to its lockfile and point [`update.command`](CONFIGURATION.md#update) at your updater.
 
 ### Set up the sandbox
 
-`pinata init` asks which folder holds your projects, the VM size and whether settings changed inside come back to your Mac; nothing is saved until you choose Apply on the review. `PINATA_PLAIN=1` asks plain numbered questions. Pinata asks only on a terminal with `CI` unset; elsewhere it applies the current settings and fails when no folder is known. `pinata install` also asks nothing when your config or `PINATA_ROOT` names the folder:
+`pinata init` asks which folder holds your projects, the VM size and whether settings changed inside come back to your Mac; nothing is saved until you choose Apply on the review. Run it again to change. `PINATA_PLAIN=1` asks plain numbered questions. Pinata asks only on a terminal with `CI` unset; elsewhere it applies the current settings and fails when no folder is known. `pinata install` also asks nothing when your config or `PINATA_ROOT` names the folder:
 
 ```bash
 PINATA_ROOT="$HOME/Projects" pinata install

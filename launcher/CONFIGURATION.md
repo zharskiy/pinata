@@ -46,7 +46,7 @@ There are no profiles and no per-project config, so:
 | `image.packages` | none | Debian packages added to the image |
 | `image.npmGlobal` | none | global npm packages, `name@version` |
 | `image.dockerfile` | none | a file of Dockerfile lines, run as root |
-| `image.lockfile` | none | a `pnpm-lock.yaml` the image installs, pi included |
+| `image.lockfile` | none | a `pnpm-lock.yaml` the image installs |
 | `credentials.derive.hosts` | every host | derive credentials from host pi files only for these hosts; `[]` for none |
 | `credentials.rules` | `[]` | credentials you define |
 | `tls.extraCa` | `[]` | extra CA certificates to trust |
@@ -96,7 +96,7 @@ An MCP server on your Mac's `localhost`, such as an IDE's, is out of reach unles
 { "egress": { "hostMcp": ["jetbrains"] } }
 ```
 
-The server's url in `~/.pi/agent/mcp.json` must be plain `http` on loopback. Inside it reads `http://jetbrains.mcp.pinata.internal/<same path>`, and only that path is forwarded, without credential headers. Pi drops a stream that sends nothing for 5 minutes and opens it again; pi's `httpIdleTimeoutMs` setting lifts that. This lets the sandbox act on your Mac through that server; read [THREAT-MODEL.md](THREAT-MODEL.md) first.
+The server's url in `~/.pi/agent/mcp.json` must be plain `http` on loopback. Inside it reads `http://jetbrains.mcp.pinata.internal/<same path>`, and only that path is forwarded, without credential headers. A disabled server gets no route. Pi drops a stream that sends nothing for 5 minutes and opens it again; pi's `httpIdleTimeoutMs` setting lifts that. This lets the sandbox act on your Mac through that server; read [THREAT-MODEL.md](THREAT-MODEL.md) first.
 
 ### Grants
 
@@ -122,9 +122,7 @@ Debian bookworm with Node 24, git, ripgrep, curl, jq, python3 and your host pi's
 { "image": { "packages": ["openjdk-17-jdk-headless"], "npmGlobal": ["typescript@5.6.3"] } }
 ```
 
-`image.lockfile` names a `pnpm-lock.yaml`: pnpm installs its folder's `package.json` and `pnpm-workspace.yaml`, scripts off, never reading `.npmrc`. Every package needs a sha512 integrity, pi must be locked at the host pi's version alone, and `packageManager` must read `pnpm@x.y.z+sha512.<hash>` for a self-contained pnpm such as pnpm 11. Not with `npmGlobal`.
-
-A pi package installed from that folder's `node_modules` loads in the sandbox from the image's copy, so pinata's extensions installed there stay locked.
+`image.lockfile` names a single-document `pnpm-lock.yaml`, installed with the `package.json` and `pnpm-workspace.yaml` beside it, scripts off, no `.npmrc`. Every package needs a registry sha512, pi the host pi's version alone, `packageManager` the form `pnpm@x.y.z+sha512.<hash>`. Not with `npmGlobal`.
 
 `image.dockerfile` names a file whose lines, without `FROM`, run as root after pinata's steps, so treat the file as code you run. The image is rebuilt when pi, these keys or the CAs change. Image builds reach the network from the VM directly, outside the allow-list.
 
@@ -144,7 +142,7 @@ Your home inside lives in memory. `mounts.volumes` keeps chosen folders in volum
 
 `~/` is the sandbox home. Name `~/.m2/repository`, not `~/.m2`, so `settings.xml` and its credentials stay on your Mac. A `name` equal to a [service volume](#services) mounts that volume. Every sandbox can write every volume, so use them for caches.
 
-A volume stays when you drop its entry, so it keeps its files if you add the entry back. `pinata doctor` lists the volumes that no container uses and the config no longer names with the command that removes them.
+A volume stays when you drop its entry, so it keeps its files if you add the entry back. `pinata doctor` lists the volumes that no container uses and the config no longer names, with their size, the entry each was created for where known, and the command that removes them.
 
 #### Copy a folder into a volume
 
@@ -168,7 +166,7 @@ Targets are absolute or start with `~/`. The schema lists the refused ones: the 
 { "setup": [["npm", "ci", "--prefer-offline"], ["sh", "-c", "test -e .venv/.done || (uv sync && touch .venv/.done)"]] }
 ```
 
-Commands run in order at every launch, before pi, in the repository root, without a shell; a non-zero exit stops the launch. A background process holding the output keeps the launch waiting, so start servers as [services](#services).
+Commands run in order at every launch, before pi, in the repository root, without a shell; a non-zero exit stops the launch. Make each fast when there is nothing to do: check a marker first, write it last. A background process holding the output keeps the launch waiting, so start servers as [services](#services).
 
 ## Services
 
@@ -354,7 +352,7 @@ Copy the same file to each Mac. Start from [examples/config.json](examples/confi
 
 ## Recipes
 
-npm, pip, Maven and glab are in [TOOL-CREDENTIALS.md](TOOL-CREDENTIALS.md).
+Merge each with the keys you already have. npm, pip, Maven and glab are in [TOOL-CREDENTIALS.md](TOOL-CREDENTIALS.md).
 
 ### The GitHub CLI
 
