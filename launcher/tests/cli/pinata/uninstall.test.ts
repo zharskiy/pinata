@@ -52,7 +52,7 @@ describe("pinata uninstall", () => {
     expect(pinata.lines().filter((line) => line.startsWith("npm uninstall"))).toEqual([]);
     expect(await exists(pinata.packageDir)).toBe(true);
     expect(pinata.harness.stdout()).toContain(
-      `  pinata:       ${pinata.packageDir}, remove it with the tool that installed it\n`,
+      `  pinata:       ${pinata.stableDir}, remove it with the tool that installed it\n`,
     );
   });
 

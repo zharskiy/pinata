@@ -44,7 +44,7 @@ describe("pinata's pi script", () => {
     expect(result.stderr).toBe(
       [
         `pinata: ${target} is gone, so pi did not start`,
-        "  hint: install @zharskiy/pinata under the Node version you use now if it is not there yet, then run pinata install",
+        "  hint: install @zharskiy/pinata globally under the Node version you use now if it is not there yet, then run pinata install",
         "",
       ].join("\n"),
     );

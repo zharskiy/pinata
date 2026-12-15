@@ -26,7 +26,7 @@ export const shimScript = (target: string) =>
     '  exec "$target" "$@"',
     "fi",
     `printf 'pinata: %s is gone, so pi did not start\\n' "$target" >&2`,
-    `printf '%s\\n' ${shellQuoted(`  hint: install ${PACKAGE} under the Node version you use now if it is not there yet, then run pinata install`)} >&2`,
+    `printf '%s\\n' ${shellQuoted(`  hint: install ${PACKAGE} globally under the Node version you use now if it is not there yet, then run pinata install`)} >&2`,
     "exit 127",
     "",
   ].join("\n");
@@ -44,7 +44,7 @@ const recordOf = (deps: CliDeps) => stateLayout(pathsOf(deps).stateDir).replaced
 
 const PI_ENTRY_LINK = /\/launcher\/bin\/pi(-dev)?\.js$/;
 
-const PINATA_ENTRY_LINK = /\/launcher\/bin\/pinata-dev\.js$/;
+const PINATA_ENTRY_LINK = /^\/.*\/launcher\/bin\/pinata(-dev)?\.js$/;
 
 const isOurs = async (path: string) => {
   const target = await readlink(path).catch(() => undefined);
@@ -159,7 +159,7 @@ export const installPinataLink = async (deps: CliDeps, steps: Steps, target: str
 
   await symlink(target, path);
 
-  steps.done(`Linked pinata to this checkout (${tilde(deps, path)})`);
+  steps.done(`Linked the pinata command (${tilde(deps, path)})`);
 };
 
 export const removePinataLink = async (deps: CliDeps, steps: Steps) => {

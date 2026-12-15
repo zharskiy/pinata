@@ -26,7 +26,7 @@ describe("pinata install", () => {
     expect(pinata.harness.stdout()).toBe(
       [
         "ok Made pi start in the sandbox (~/.local/bin/pi)",
-        "ok Linked pinata to this checkout (~/.local/bin/pinata)",
+        "ok Linked the pinata command (~/.local/bin/pinata)",
         "ok Added ~/.local/bin to PATH and GIT_OPTIONAL_LOCKS=0 to ~/.zshrc",
         "ok Added pinata's git settings to ~/.gitconfig",
         "",
@@ -326,13 +326,6 @@ describe("pinata install", () => {
       (shim: string) => writeFile(shim, shimScript("/old/launcher/bin/pi.js")),
     ],
     [
-      "its own script for this launcher with an older hint",
-      (shim: string, target: string) =>
-        writeFile(shim, shimScript(target).replace(" under the Node", " globally under the Node"), {
-          mode: 0o755,
-        }),
-    ],
-    [
       "its own script for this launcher that is not executable",
       (shim: string, target: string) => writeFile(shim, shimScript(target), { mode: 0o644 }),
     ],
@@ -392,7 +385,7 @@ describe("pinata install", () => {
 
     expect(await pinata.run("install")).toBe(0);
     expect(await readlink(link)).toBe(target);
-    expect(pinata.harness.stdout()).toContain("ok Linked pinata to this checkout (~/.local/bin/pinata)\n");
+    expect(pinata.harness.stdout()).toContain("ok Linked the pinata command (~/.local/bin/pinata)\n");
 
     await writeFile(join(pinata.harness.stateDir, "salt"), "salt");
 
@@ -413,14 +406,16 @@ describe("pinata install", () => {
     expect(await exists(link)).toBe(false);
   });
 
-  it("installs a package installed from a lockfile as it does an npm install", async () => {
+  it("points a project install's pi script, pinata link and git settings at the project's stable path", async () => {
     const pinata = await createPinata({ lockfile: true });
+    const bin = join(pinata.stableDir, "launcher", "bin");
 
     expect(await pinata.run("install")).toBe(0);
-    expect(await readFile(pinata.shim, "utf8")).toBe(
-      shimScript(join(pinata.packageDir, "launcher", "bin", "pi.js")),
+    expect(await readFile(pinata.shim, "utf8")).toBe(shimScript(join(bin, "pi.js")));
+    expect(await readlink(join(pinata.home, ".local", "bin", "pinata"))).toBe(join(bin, "pinata.js"));
+    expect(await readFile(join(pinata.home, ".gitconfig"), "utf8")).toContain(
+      `path = "${join(pinata.stableDir, "launcher", "cli", "pinata", "gitconfig")}"`,
     );
-    expect(await exists(join(pinata.home, ".local", "bin", "pinata"))).toBe(false);
   });
 
   it("leaves npm's own pinata link alone on install and uninstall", async () => {

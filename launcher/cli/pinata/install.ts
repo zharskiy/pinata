@@ -3,7 +3,7 @@ import { readJsonObject } from "../../shared/index.ts";
 import { applyWithoutAsking, initCommand } from "../commands/init.ts";
 import { type CliDeps, isTerminal, pathsOf } from "../core/deps.ts";
 import { requireJobPi } from "../core/host-pi.ts";
-import { installKindOf } from "../core/install-kind.ts";
+import { type Install, installOf } from "../core/install-kind.ts";
 import { type Steps, stepsOf, tilde } from "../core/steps.ts";
 import { isSet } from "../prompt/index.ts";
 import { stepsFrontEnd } from "../setup/apply.ts";
@@ -39,10 +39,12 @@ const setup = async (deps: CliDeps, steps: Steps) => {
   };
 };
 
-const linkPinata = (deps: CliDeps, steps: Steps, packageDir: string, checkout: boolean) =>
-  checkout
-    ? installPinataLink(deps, steps, join(packageDir, "launcher", "bin", "pinata-dev.js"))
-    : removePinataLink(deps, steps);
+const PINATA_ENTRY = { checkout: "pinata-dev.js", project: "pinata.js" };
+
+const linkPinata = (deps: CliDeps, steps: Steps, installed: Install) =>
+  installed.kind === "npm-global"
+    ? removePinataLink(deps, steps)
+    : installPinataLink(deps, steps, join(installed.dir, "launcher", "bin", PINATA_ENTRY[installed.kind]));
 
 const close = (deps: CliDeps, steps: Steps, asked: boolean) => {
   if (!steps.changed() && !asked) {
@@ -59,7 +61,7 @@ const close = (deps: CliDeps, steps: Steps, asked: boolean) => {
 export const install = async (deps: CliDeps, packageDir: string) => {
   await requireJobPi(deps, "install", packageDir);
 
-  const checkout = (await installKindOf(deps, packageDir)) === "checkout";
+  const installed = await installOf(packageDir);
   const steps = stepsOf(deps);
 
   await preflight(deps, steps);
@@ -68,17 +70,17 @@ export const install = async (deps: CliDeps, packageDir: string) => {
 
   const shim = await inspectShim(deps);
 
-  if (checkout) {
+  if (installed.kind !== "npm-global") {
     await inspectPinataLink(deps);
   }
 
-  await installShim(deps, steps, shim, await piLauncherOf(packageDir));
+  await installShim(deps, steps, shim, await piLauncherOf(installed.dir));
 
-  await linkPinata(deps, steps, packageDir, checkout);
+  await linkPinata(deps, steps, installed);
 
   await setPathBlock(deps, steps, true);
 
-  await setGitBlock(deps, steps, packageDir, true);
+  await setGitBlock(deps, steps, installed.dir, true);
 
   const { code, asked } = await setup(deps, steps);
 

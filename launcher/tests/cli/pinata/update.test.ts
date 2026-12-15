@@ -81,12 +81,12 @@ describe("pinata update", () => {
     expect(await pinata.run("update")).toBe(1);
     expect(pinata.harness.stderr()).toBe(
       [
-        `pinata: pinata in ${pinata.packageDir} was not installed with npm install -g, so pinata update cannot update it`,
+        `pinata: pinata in ${pinata.stableDir} was not installed with npm install -g, so pinata update cannot update it`,
         "  hint: update it with the tool that installed it, or set update.command",
         "",
       ].join("\n"),
     );
-    expect(pinata.lines()).toEqual(["npm prefix -g"]);
+    expect(pinata.lines()).toEqual([]);
   });
 
   it("runs update.command for a package installed from a lockfile", async () => {
@@ -97,7 +97,7 @@ describe("pinata update", () => {
     });
 
     expect(await pinata.run("update")).toBe(5);
-    expect(pinata.lines()).toEqual(["npm prefix -g", "/opt/company/update"]);
+    expect(pinata.lines()).toEqual(["/opt/company/update"]);
   });
 
   it("runs update.command in the home folder instead of npm and returns its exit code", async () => {

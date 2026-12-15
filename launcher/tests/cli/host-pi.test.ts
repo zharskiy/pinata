@@ -476,6 +476,8 @@ const flatProject = async (dir: string) => {
 
   await mkdir(pinata, { recursive: true });
 
+  await writeFile(join(dir, "package.json"), "{}");
+
   await writePiPackage(pi);
 
   return { pinata, pi };
@@ -490,6 +492,8 @@ const pnpmProject = async (dir: string) => {
 
   await mkdir(join(pinataEntry, ...PINATA_DIR), { recursive: true });
 
+  await writeFile(join(dir, "package.json"), "{}");
+
   await writePiPackage(realPi);
 
   await mkdir(join(pi, ".."), { recursive: true });
@@ -503,68 +507,32 @@ const pnpmProject = async (dir: string) => {
   return { pinata, pi };
 };
 
-const prefixHarness = async (options: { hostPi?: false } = {}) => {
-  const prefix = { dir: "/nowhere" };
-  const harness = await createHarness({
-    ...options,
-    respond: (call) =>
-      call.file === "npm" && call.args.join(" ") === "prefix -g" ? { stdout: `${prefix.dir}\n` } : undefined,
-  });
-
-  return { harness, prefix };
-};
-
-const prefixCalls = (harness: Awaited<ReturnType<typeof createHarness>>) =>
-  harness.calls.filter((call) => call.file === "npm");
-
 describe("pi installed beside pinata", () => {
   it.each([
     ["a flat", flatProject],
     ["a pnpm", pnpmProject],
-  ])("wins over the managed install for a package from %s layout, with one npm call", async (_, layout) => {
-    const { harness } = await prefixHarness();
+  ])("wins over the managed install for a package from %s layout, without any command", async (_, layout) => {
+    const harness = await createHarness();
     const project = await layout(join(harness.root, "company"));
 
     const pi = await resolveJobPi(harness.deps, project.pinata);
 
     expect(pi?.packageDir).toBe(project.pi);
     expect(pi?.command).toEqual([process.execPath, join(project.pi, "dist", "cli.js")]);
-    expect(prefixCalls(harness)).toHaveLength(1);
+    expect(harness.calls).toEqual([]);
   });
 
-  it("is the host pi when nothing else is installed", async () => {
-    const { harness } = await prefixHarness({ hostPi: false });
-    const project = await pnpmProject(join(harness.root, "company"));
-
-    expect((await resolveJobPi(harness.deps, project.pinata))?.packageDir).toBe(project.pi);
-  });
-
-  it("is not used inside a folder a sandbox can write, and the managed install is", async () => {
-    const { harness } = await prefixHarness();
+  it("is refused inside a folder a sandbox can write, instead of falling back to another pi", async () => {
+    const harness = await createHarness();
     const project = await flatProject(join(harness.root, "repo", "tools"));
 
-    expect((await resolveJobPi(harness.deps, project.pinata))?.location).toBe(
-      join(harness.hostAgentDir, "bin", "pi"),
+    await expect(resolveJobPi(harness.deps, project.pinata)).rejects.toThrow(
+      `the pi installed beside pinata in ${project.pi} is inside a folder a sandbox can write, or its entry links out of its package, so pinata does not run it`,
     );
   });
 
-  it("is not used when its pi entry is a link out of the package", async () => {
-    const { harness } = await prefixHarness({ hostPi: false });
-    const project = await flatProject(join(harness.root, "company"));
-    const entry = join(project.pi, "dist", "cli.js");
-    const elsewhere = join(harness.root, "elsewhere.js");
-
-    await writeFile(elsewhere, "");
-
-    await rm(entry);
-
-    await symlink(elsewhere, entry);
-
-    expect(await resolveJobPi(harness.deps, project.pinata)).toBeUndefined();
-  });
-
-  it("is ignored for a checkout, without asking npm", async () => {
-    const { harness } = await prefixHarness();
+  it("is ignored for a checkout", async () => {
+    const harness = await createHarness();
     const project = await flatProject(join(harness.root, "company"));
 
     await mkdir(join(project.pinata, ".git"));
@@ -572,26 +540,28 @@ describe("pi installed beside pinata", () => {
     expect((await resolveJobPi(harness.deps, project.pinata))?.location).toBe(
       join(harness.hostAgentDir, "bin", "pi"),
     );
-    expect(prefixCalls(harness)).toEqual([]);
   });
 
-  it("is ignored for the npm install -g of pinata, whose global pi gives way to the managed install", async () => {
-    const { harness, prefix } = await prefixHarness();
+  it("is ignored for a global install, whose pi gives way to the managed install", async () => {
+    const harness = await createHarness();
+    const pinata = join(harness.root, "npm", "lib", "node_modules", ...PINATA_DIR);
 
-    prefix.dir = join(harness.root, "npm");
+    await mkdir(pinata, { recursive: true });
 
-    const project = await flatProject(join(prefix.dir, "lib"));
+    await writePiPackage(join(harness.root, "npm", "lib", "node_modules", ...PI_DIR));
 
-    expect((await resolveJobPi(harness.deps, project.pinata))?.location).toBe(
+    expect((await resolveJobPi(harness.deps, pinata))?.location).toBe(
       join(harness.hostAgentDir, "bin", "pi"),
     );
   });
 
-  it("is looked for without any command when pinata has no pi beside it", async () => {
-    const { harness } = await prefixHarness();
+  it("falls back to the managed install when a project install has no pi beside it", async () => {
+    const harness = await createHarness();
     const pinata = join(harness.root, "company", "node_modules", ...PINATA_DIR);
 
     await mkdir(pinata, { recursive: true });
+
+    await writeFile(join(harness.root, "company", "package.json"), "{}");
 
     expect((await resolveJobPi(harness.deps, pinata))?.location).toBe(
       join(harness.hostAgentDir, "bin", "pi"),

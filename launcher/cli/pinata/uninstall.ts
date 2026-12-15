@@ -11,7 +11,7 @@ import {
 import { busyText, VM_TOOL } from "../../vm/index.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf } from "../core/deps.ts";
 import { removeGround } from "../core/ground.ts";
-import { installKindOf, PACKAGE } from "../core/install-kind.ts";
+import { installOf, PACKAGE } from "../core/install-kind.ts";
 import { releaseRepos, withInstallReleased } from "../core/release.ts";
 import { runQuietly, type Steps, stepsOf, tilde } from "../core/steps.ts";
 import { setGitBlock } from "./git-block.ts";
@@ -145,16 +145,14 @@ export const uninstall = async (deps: CliDeps, packageDir: string, sandboxOnly: 
 
   await removeState(deps, steps);
 
-  const kind = await installKindOf(deps, packageDir);
+  const { kind, dir } = await installOf(packageDir);
 
   if (kind === "npm-global") {
     await steps.task(COMMAND, () => runQuietly(deps, ["npm", "uninstall", "-g", PACKAGE]));
   }
 
   const packageRow: [string, string][] =
-    kind === "other"
-      ? [["pinata", `${tilde(deps, packageDir)}, remove it with the tool that installed it`]]
-      : [];
+    kind === "project" ? [["pinata", `${tilde(deps, dir)}, remove it with the tool that installed it`]] : [];
 
   steps.close("Pinata is uninstalled. Kept on purpose:", [
     ...packageRow,

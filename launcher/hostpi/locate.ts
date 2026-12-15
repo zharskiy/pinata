@@ -163,10 +163,10 @@ const nodeModulesOf = (dir: string): string[] => {
   return parent === dir ? own : [...own, ...nodeModulesOf(parent)];
 };
 
-export const locatePiBeside = async (packageDir: string, accept: Accept): Promise<HostPi | undefined> => {
+export const locatePiBeside = async (packageDir: string, accept: Accept) => {
   const candidates = nodeModulesOf(await realOrResolved(packageDir)).map((dir) => join(dir, PI_PACKAGE));
   const present = await Promise.all(candidates.map(isDirectory));
   const piDir = candidates.find((_, index) => present[index]);
 
-  return piDir === undefined ? undefined : packagePiAt(piDir, accept);
+  return piDir === undefined ? undefined : { piDir, pi: await packagePiAt(piDir, accept) };
 };

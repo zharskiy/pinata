@@ -6,7 +6,7 @@ import { sandboxWriteRootOf, sandboxWriteRoots } from "../../workspace/index.ts"
 import type { LaunchContext } from "./context.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf, warn } from "./deps.ts";
 import { sweepForHostPi } from "./host-sessions.ts";
-import { installKindOf } from "./install-kind.ts";
+import { installOf } from "./install-kind.ts";
 import { PI_PACKAGE } from "./versions.ts";
 
 export const NO_SANDBOX = "--no-sandbox";
@@ -46,14 +46,21 @@ export const refuseSandboxWritable = async (
   }
 };
 
-const lockedPi = async (deps: CliDeps, packageDir: string, accept: ReturnType<typeof outsideRoots>) => {
-  const beside = await locatePiBeside(packageDir, accept);
-
-  if (beside === undefined) {
+const lockedPi = async (packageDir: string, accept: ReturnType<typeof outsideRoots>) => {
+  if ((await installOf(packageDir)).kind !== "project") {
     return undefined;
   }
 
-  return (await installKindOf(deps, packageDir)) === "other" ? beside : undefined;
+  const beside = await locatePiBeside(packageDir, accept);
+
+  if (beside !== undefined && beside.pi === undefined) {
+    throw new LauncherError(
+      `the pi installed beside pinata in ${beside.piDir} is inside a folder a sandbox can write, or its entry links out of its package, so pinata does not run it`,
+      "install the project that holds pinata and pi outside the workspace root and every folder a sandbox can write, then run this again",
+    );
+  }
+
+  return beside?.pi;
 };
 
 export const resolveJobPi = async (
@@ -61,7 +68,7 @@ export const resolveJobPi = async (
   packageDir = dirname(launcherRoot()),
 ): Promise<HostPi | undefined> => {
   const accept = outsideRoots(await sandboxWriteRoots(await sandboxReachOf(deps)));
-  const locked = await lockedPi(deps, packageDir, accept);
+  const locked = await lockedPi(packageDir, accept);
 
   if (locked !== undefined) {
     return locked;

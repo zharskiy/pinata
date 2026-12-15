@@ -1,26 +1,47 @@
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { lstatOrUndefined, realOrResolved } from "../../shared/index.ts";
-import type { CliDeps } from "./deps.ts";
 
 export const PACKAGE = "@zharskiy/pinata";
 
-export type InstallKind = "checkout" | "npm-global" | "other";
+type InstallKind = "checkout" | "npm-global" | "project";
+
+export interface Install {
+  kind: InstallKind;
+  dir: string;
+}
 
 export const hasGitDir = async (packageDir: string) =>
   (await lstatOrUndefined(join(packageDir, ".git"))) !== undefined;
 
-const npmGlobalPrefix = async (deps: CliDeps) => {
-  const result = await deps.runner.run("npm", ["prefix", "-g"], { cwd: deps.home }).catch(() => undefined);
+const ancestorsOf = (dir: string): string[] => {
+  const parent = dirname(dir);
 
-  return result?.code === 0 ? result.stdout.trim() : "/";
+  return parent === dir ? [] : [parent, ...ancestorsOf(parent)];
 };
 
-export const installKindOf = async (deps: CliDeps, packageDir: string): Promise<InstallKind> => {
+const projectRootOf = async (packageDir: string) => {
+  const roots = ancestorsOf(await realOrResolved(packageDir))
+    .filter((dir) => basename(dir) === "node_modules")
+    .map(dirname);
+  const manifests = await Promise.all(roots.map((root) => lstatOrUndefined(join(root, "package.json"))));
+
+  return roots.find((_, index) => manifests[index] !== undefined);
+};
+
+const stableDirOf = async (packageDir: string, root: string) => {
+  const stable = join(root, "node_modules", PACKAGE);
+
+  return (await realOrResolved(stable)) === (await realOrResolved(packageDir)) ? stable : packageDir;
+};
+
+export const installOf = async (packageDir: string): Promise<Install> => {
   if (await hasGitDir(packageDir)) {
-    return "checkout";
+    return { kind: "checkout", dir: packageDir };
   }
 
-  const installed = join(await npmGlobalPrefix(deps), "lib", "node_modules", PACKAGE);
+  const root = await projectRootOf(packageDir);
 
-  return (await realOrResolved(installed)) === (await realOrResolved(packageDir)) ? "npm-global" : "other";
+  return root === undefined
+    ? { kind: "npm-global", dir: packageDir }
+    : { kind: "project", dir: await stableDirOf(packageDir, root) };
 };
