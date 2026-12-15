@@ -16,7 +16,6 @@ export default defineConfig({
         test: {
           name: "unit",
           include: [
-            "shared/common/*/tests/**/*.test.ts",
             "shared/helpers/tests/**/*.test.ts",
             "launcher/tests/**/*.test.ts",
             "pi-extensions/platform/*/tests/**/*.test.ts",

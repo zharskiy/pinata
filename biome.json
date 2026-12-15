@@ -62,7 +62,7 @@
                     "message": "pi-adapter imports nothing from the repo (R3)."
                   },
                   {
-                    "group": ["**/shared/**", "!**/shared/helpers/index.ts", "!**/shared/common/*/index.ts"],
+                    "group": ["**/shared/**", "!**/shared/helpers/index.ts"],
                     "message": "pi-adapter imports nothing from the repo (R3)."
                   },
                   {
@@ -102,7 +102,7 @@
                     "message": "pi-adapter imports nothing from the repo (R3)."
                   },
                   {
-                    "group": ["**/shared/**", "!**/shared/helpers/index.ts", "!**/shared/common/*/index.ts"],
+                    "group": ["**/shared/**", "!**/shared/helpers/index.ts"],
                     "message": "pi-adapter imports nothing from the repo (R3)."
                   },
                   {
@@ -146,7 +146,7 @@
                     "message": "Adapter tests use test/framework and the adapter only."
                   },
                   {
-                    "group": ["**/shared/**", "!**/shared/helpers/index.ts", "!**/shared/common/*/index.ts"],
+                    "group": ["**/shared/**", "!**/shared/helpers/index.ts"],
                     "message": "Adapter tests use test/framework and the adapter only."
                   },
                   {
@@ -258,12 +258,7 @@
                     "message": "Import pi-adapter only through pi-adapter/index.ts."
                   },
                   {
-                    "group": [
-                      "**/shared/**",
-                      "!**/shared/index.ts",
-                      "!**/shared/helpers/index.ts",
-                      "!**/shared/common/*/index.ts"
-                    ],
+                    "group": ["**/shared/**", "!**/shared/index.ts", "!**/shared/helpers/index.ts"],
                     "message": "Import shared only through shared/index.ts."
                   },
                   {
@@ -303,12 +298,7 @@
                     "message": "Import pi-adapter only through pi-adapter/index.ts."
                   },
                   {
-                    "group": [
-                      "**/shared/**",
-                      "!**/shared/index.ts",
-                      "!**/shared/helpers/index.ts",
-                      "!**/shared/common/*/index.ts"
-                    ],
+                    "group": ["**/shared/**", "!**/shared/index.ts", "!**/shared/helpers/index.ts"],
                     "message": "Import shared only through shared/index.ts."
                   },
                   {
@@ -348,12 +338,7 @@
                     "message": "Import pi-adapter only through pi-adapter/index.ts."
                   },
                   {
-                    "group": [
-                      "**/shared/**",
-                      "!**/shared/index.ts",
-                      "!**/shared/helpers/index.ts",
-                      "!**/shared/common/*/index.ts"
-                    ],
+                    "group": ["**/shared/**", "!**/shared/index.ts", "!**/shared/helpers/index.ts"],
                     "message": "Import shared only through shared/index.ts."
                   },
                   {
@@ -393,12 +378,7 @@
                     "message": "Import pi-adapter only through pi-adapter/index.ts."
                   },
                   {
-                    "group": [
-                      "**/shared/**",
-                      "!**/shared/index.ts",
-                      "!**/shared/helpers/index.ts",
-                      "!**/shared/common/*/index.ts"
-                    ],
+                    "group": ["**/shared/**", "!**/shared/index.ts", "!**/shared/helpers/index.ts"],
                     "message": "Import shared only through shared/index.ts."
                   },
                   {
@@ -1252,42 +1232,6 @@
       }
     },
     {
-      "includes": ["shared/common/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": ["**/platform/**"],
-                    "message": "shared/common/ is pi-free and imports no platform/ layer."
-                  },
-                  {
-                    "group": ["**/extensions/**"],
-                    "message": "shared/common/ never imports extensions/."
-                  },
-                  {
-                    "group": ["**/launcher/**"],
-                    "message": "shared/common/ never imports launcher/."
-                  },
-                  {
-                    "group": ["**/test/**", "**/evals/**"],
-                    "message": "shared/common/ never imports test/."
-                  },
-                  {
-                    "group": ["**/helpers/**", "!**/helpers/index.ts"],
-                    "message": "Import shared/helpers/ only through shared/helpers/index.ts."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
       "includes": ["shared/helpers/**"],
       "linter": {
         "rules": {
@@ -1354,10 +1298,6 @@
                     "message": "launcher/ never imports test/."
                   },
                   {
-                    "group": ["**/common/**", "!**/common/*/index.ts"],
-                    "message": "launcher/ imports shared/common/ only through shared/common/<name>/index.ts."
-                  },
-                  {
                     "group": ["**/helpers/**", "!**/helpers/index.ts"],
                     "message": "Import shared/helpers/ only through shared/helpers/index.ts."
                   }
@@ -1371,7 +1311,6 @@
     {
       "includes": [
         "launcher/**",
-        "shared/common/**",
         "pi-extensions/platform/**",
         "pi-extensions/extensions/**",
         "shared/helpers/**",
@@ -1389,7 +1328,6 @@
         "launcher/**",
         "pi-extensions/platform/**",
         "pi-extensions/extensions/**",
-        "shared/common/**",
         "shared/helpers/**",
         "!launcher/sandbox-contract/**",
         "!**/tests/**"
@@ -1401,19 +1339,12 @@
       "plugins": ["./test/lint/launcher-extension-names.grit"]
     },
     {
-      "includes": [
-        "launcher/**",
-        "pi-extensions/platform/**",
-        "shared/common/**",
-        "shared/helpers/**",
-        "!**/tests/**"
-      ],
+      "includes": ["launcher/**", "pi-extensions/platform/**", "shared/helpers/**", "!**/tests/**"],
       "plugins": ["./test/lint/extension-variables.grit"]
     },
     {
       "includes": [
         "launcher/**",
-        "shared/common/**",
         "pi-extensions/platform/**",
         "pi-extensions/extensions/**",
         "!**/tests/**",

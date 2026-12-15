@@ -18,8 +18,7 @@ An arrow points at what a layer may import, and always through the target's `ind
 - Extensions never import each other; `index.ts` is the entry point for pi and for tests. What two extensions share goes through `pi-extensions/platform/shared`.
 - Otherwise extensions talk over pi's event bus through capability contracts named `pi:<capability>` that no extension owns (`pi-extensions/platform/shared/channels/host-channels.ts`), through formats in platform `shared`, and through the records the adapter keeps on `globalThis`, which let one extension's tool rows and renderers show in transcript panes another draws.
 - `shared/helpers/` is the bottom layer: `node:*` and its own files only, product-free, and anything may import it through `shared/helpers/index.ts`. `test/lint/helpers.grit` bans the raw shapes it replaces.
-- `shared/common/<name>/` stands outside the chain: pi-free code shared by an extension and the launcher, reached only through its `index.ts`.
-- `launcher/` stands apart: `node:*`, its own files, `shared/common/<name>/index.ts` and `shared/helpers/index.ts` only, and nothing imports it. `launcher/hostpi/*.mjs` runs as a separate Node process against the host pi.
+- `launcher/` stands apart: `node:*`, its own files and `shared/helpers/index.ts` only, and nothing imports it. `launcher/hostpi/*.mjs` runs as a separate Node process against the host pi.
 - `pi-extensions/test/framework/` never imports an extension; `pi-extensions/test/evals/` is imported by nothing. Shipped code never imports `test/` or a `tests/` folder.
 - No import cycles, no `export *`, no dead code (biome and knip).
 

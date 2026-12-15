@@ -14,9 +14,8 @@ Layers (enforced by biome and by the dependency-cruiser rules in `test/import-ru
 
 - Only `pi-extensions/platform/pi-adapter/`, `pi-extensions/test/framework/pi/` and `launcher/hostpi/*.mjs` reference pi packages; everything else reaches pi through `pi-extensions/platform/pi-adapter/index.ts`. Shipped code never imports `test/` or a `tests/` folder.
 - `shared/helpers/` is the bottom layer: it imports only `node:*` and its own files, holds no product words or locations, and everyone reaches it through `shared/helpers/index.ts`. Use a helper instead of its raw shape, and never shadow a helper name.
-- `shared/common/<name>/` is pi-free: it imports only `node:*`, package dependencies, `shared/helpers/index.ts` and its own files, and others reach it only through its `index.ts`.
 - Extensions never import each other; pi and tests use `index.ts`.
-- `launcher/` (pinata's host side) imports only `node:*`, its own files, `shared/common/<name>/index.ts` and `shared/helpers/index.ts`, never `pi-extensions/platform/`; its folder graph is fixed by `LAUNCHER_GRAPH` in `test/import-rules.ts`.
+- `launcher/` (pinata's host side) imports only `node:*`, its own files and `shared/helpers/index.ts`, never `pi-extensions/platform/`; its folder graph is fixed by `LAUNCHER_GRAPH` in `test/import-rules.ts`.
 - Where launcher code goes is the Blocks table in [launcher/ARCHITECTURE.md](launcher/ARCHITECTURE.md#blocks): Colima stays in `launcher/vm/`, the Docker Engine API in `launcher/engine/`, the sandbox variables in `launcher/sandbox-contract/`; no extension name goes in `launcher/`, the user config declares them (`examples/company/config.fragment.json`).
 - A lint or test error at one of these boundaries means the code is in the wrong place: move it. Never suppress the rule or loosen `biome.json`, `test/lint/`, `test/import-rules.ts` or the test to get past it.
 
