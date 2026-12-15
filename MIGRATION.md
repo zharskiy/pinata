@@ -52,7 +52,7 @@ Agent files in `~/.pi/agent/agents/` and in each project's `.pi/agents/` are rea
 
 - `/agents setup <agent> model=…` saves nothing now. Run `/agents setup` alone for its form, or edit `agents` in `~/.pi/agent/pi-subagents.json`.
 - Start pi in a project that installs from a private registry. A 401 means its recipe is missing or the secret is not found on your Mac; when pi exits, pinata names the rule among the blocked hosts.
-- `pinata install` imports no MCP servers and `/mcp-import` is gone; [import-mcp.mjs](examples/company/lib/import-mcp.mjs) is the opt-in replacement.
+- `pinata install` imports no MCP servers and `/mcp-import` is gone; [import-mcp.mjs](examples/company/lib/import-mcp.mjs) is an example to copy.
 
 ## 6. Remove the old boot job
 
