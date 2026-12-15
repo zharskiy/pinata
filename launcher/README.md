@@ -32,11 +32,15 @@ pi install npm:@zharskiy/pinata@<version>
 pinata install
 ```
 
-Pinata never installs, updates or removes pi or its packages. Install it with `curl -fsSL https://pi.dev/install.sh | sh` or `npm install -g @earendil-works/pi-coding-agent`. Pinata uses pi's managed install, else the `npm install -g` one, never a `pi` on `PATH` or in a project.
+Pinata never installs, updates or removes pi or its packages. Install it with `curl -fsSL https://pi.dev/install.sh | sh` or `npm install -g @earendil-works/pi-coding-agent`. Pinata uses a pi installed beside it from a lockfile, else pi's managed install, else the `npm install -g` one, never a `pi` on `PATH`.
 
 `pinata install` writes the `pi` script to `~/.local/bin`, adds marked blocks to your shell profile and global git config, and runs `pinata init`. Open a new terminal.
 
 `pinata update` installs the latest pinata and runs its `pinata install`.
+
+### Install from a lockfile
+
+Install pinata and pi as dependencies of one project with your package manager (`pnpm install --frozen-lockfile`). Run `pinata install` from its `node_modules/.bin`, then `pi install <project>/node_modules/@zharskiy/pinata`, and point [`update.command`](CONFIGURATION.md#update) at your updater.
 
 ### Set up the sandbox
 
@@ -142,7 +146,7 @@ Start with `pinata doctor`.
 
 ## Uninstall
 
-Exit every pi session, then run `pinata uninstall`. It removes the VM, pinata's state, the `pi` script, the shell and git blocks and the package; your repositories, sessions, config, pi and Colima stay. `pinata uninstall --sandbox` removes only the sandbox, so `pi` runs host pi until the next `pinata install`.
+Exit every pi session, then run `pinata uninstall`. It removes the VM, pinata's state, the `pi` script, the shell and git blocks and an `npm install -g` package; your repositories, sessions, config, pi and Colima stay. `pinata uninstall --sandbox` removes only the sandbox, so `pi` runs host pi until the next `pinata install`.
 
 ## Development
 

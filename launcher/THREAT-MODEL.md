@@ -16,7 +16,7 @@ Boundaries:
 
 - **Container**, one per launch: sees the workspace root read-write, the install's one agent volume, `mounts.volumes` read-write, binds read-only, `<agent dir>/sessions` (every folder's sessions) read-write and the render dir read-only. Its only way out is the relay; it holds no proxy token.
 - **Proxy**, one host process per state dir shared by all sessions: holds secrets in memory, decides every connection, terminates TLS only for credential-rule hosts. It trusts pinata, never the container.
-- **Host pi helper:** pi's managed install, else the `npm install -g` pi, run with the developer's rights. Nothing the sandbox can write may supply it; a git checkout elsewhere is fine, since Homebrew and nvm install npm inside one.
+- **Host pi helper:** the pi beside a pinata installed from a lockfile, else pi's managed install, else the `npm install -g` pi, run with the developer's rights. Nothing the sandbox can write may supply it; a git checkout elsewhere is fine, since Homebrew and nvm install npm inside one.
 - **Colima VM:** shares the root and `<agent dir>/sessions` writable, `<state>/vm` and bind folders read-only. Root in the VM reaches exactly those, so the VM is no boundary for shared files, nor between two installs on it.
 
 ## Threats and mitigations

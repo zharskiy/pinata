@@ -43,7 +43,7 @@ sandbox-contract
 | `vm/` | anything Colima or Lima | the VM's start, shares, size, trust store and file cache, the profile, every Colima command and sentence | the engine API; it may name the engine's socket and services inside the VM |
 | `engine/` | a Docker Engine API call over a socket it is handed | the engine client, its calls for containers, exec, images, networks and volumes, the relay, labels, the install id and the network, relay and services-alias names | Colima |
 | `workspace/` | which host paths enter the sandbox | launch folder discovery, `workspaceRoot`, the sandbox-writable roots, the mount guard of host paths | the engine API, though it guards the user's `DOCKER_HOST` socket as a host path; of `vm/` it uses only the share rules |
-| `hostpi/` | how host pi files become placeholders and rules | finding the managed or npm host pi, the derivers, the git identity | `vm/`, the engine |
+| `hostpi/` | how host pi files become placeholders and rules | finding the host pi beside pinata, managed or from npm, the derivers, the git identity | `vm/`, the engine |
 | `image/` | the sandbox image | the Dockerfile and its context, build, image trust and prune | `vm/` |
 | `container/` | one agent container and the pi run in it | spec, creating and seeding the volumes, services, clipboard bridges, the pi exec | `vm/` |
 | `provision/` | that the render dir and the agent volume match the host | render, the files inside the agent volume, write-back, package pinning and install | `vm/` |
@@ -94,7 +94,7 @@ sandbox-contract
 - The engine creates volume roots root:root 0755, so the agent container and the pod hand them to their users with `CHOWN`; without that a service with another user could not write. `PINATA_AWAIT_HANDOVER` makes the entrypoint wait for the hand-over, since it may link a tool file into a folder that holds a volume (`~/.m2/settings.xml` beside `~/.m2/repository`).
 - The sandbox environment is the table in `sandbox-contract/`: what every container gets, the launch id (16 hex) on pi's exec and the setup exec, and the update notice on pi's exec. An extension ignores a value it cannot use.
 - An extension reads `PINATA*` never; `env.set` copies `PINATA_LAUNCH_ID` or `PINATA_SESSION_NOTICE` into its own variable (`$NAME`), so pinata names no extension variable. Extensions of earlier releases also read the `PINATA_*` names directly.
-- Pinata never installs, updates or removes pi or its packages. The only host pis are pi's managed install, else the pi of `npm install -g`, never a `PATH` or `npm link`ed pi.
+- Pinata never installs, updates or removes pi or its packages. When pinata is neither a checkout nor its `npm install -g` (installed from a lockfile), the host pi is the one Node resolves from pinata's real package folder, so another pi on the machine never replaces the locked one; otherwise, or without it, pi's managed install, else the pi of `npm install -g`. Never a `PATH` or `npm link`ed pi, nor the pi in a checkout's own `node_modules`.
 - `pinata init` is the only writer of `config.json`, only on the user's command, only its owned keys, and it re-reads the file before writing.
 - A pod is never restarted while a service may use it, since removing it ends every service's network namespace.
 - With `update.check` set, each sync writes the host pi version as `lastChangelogVersion` into the volume's `settings.json`, so pi in the sandbox does not show its changelog at every launch.
@@ -114,7 +114,7 @@ sandbox-contract
 
 ### Host pi lookup
 
-- `npm root --global` runs from the home folder, so no project `.npmrc` sets the prefix. The check that the host pi lies outside the sandbox-writable roots runs at lookup, not again when the proxy reruns `HostPi.command`.
+- `npm root --global` and `npm prefix -g` run from the home folder, so no project `.npmrc` sets the prefix. The install kind costs `npm prefix -g`, so a launch asks it only when a pi lies beside pinata. The check that the host pi lies outside the sandbox-writable roots runs at lookup, not again when the proxy reruns `HostPi.command`.
 - Nothing records which pi was picked, only what it was used for (the image's pi version, the proxy input's pi command), so a host pi update rebuilds the image at the next launch and restarts the proxy only at the next launch that is alone in the repository.
 
 ### Proxy
