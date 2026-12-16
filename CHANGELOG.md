@@ -1,5 +1,45 @@
 # Changelog
 
+## [1.7.3](https://github.com/zharskiy/pinata/compare/v1.7.2...v1.7.3) (2026-12-16)
+
+
+### ⚠ BREAKING CHANGES
+
+* --yes and --no-mcp-import are unknown options, and /mcp-import is removed. pinata update from 1.7 or older ends with `unknown install option "--yes"` after the package is replaced; run pinata install afterwards.
+* **subagents:** runs without a session now live in <agentDir>/pi-agent-runs. An existing <agentDir>/pi-subagents/ folder is no longer swept and can be deleted by hand.
+
+### Features
+
+* **launcher:** install pinata, pi and the sandbox image from a pnpm lockfile ([f03f98a](https://github.com/zharskiy/pinata/commit/f03f98a2af98b057dbf20db39109737141f554fa))
+* **launcher:** install sandbox packages from a pnpm lockfile ([b104ecc](https://github.com/zharskiy/pinata/commit/b104ecc72ae73a1d6cf892e03bbfcf0c47303ed6))
+* **launcher:** load host packages from the image's locked node_modules ([d284ce0](https://github.com/zharskiy/pinata/commit/d284ce08f8096af00a1cd55d2ab9f35c5aa99ff2))
+* **launcher:** run pinata and pi installed from a lockfile ([a15d86f](https://github.com/zharskiy/pinata/commit/a15d86fd89bb17656a587419a1eb9716b5ee3336))
+* **prune:** stop keeping open sessions fresh and sweep nothing younger than 30 days ([7ddac40](https://github.com/zharskiy/pinata/commit/7ddac4048ec9ea74ee5fe076e5cd6309af765f08))
+* remove --yes and the MCP import, and ship the import as a company example ([90443f2](https://github.com/zharskiy/pinata/commit/90443f29bec3b7d6aee95075c0d9d31d28971fa6))
+* **subagents:** move runs an older release left in the old folder ([206b374](https://github.com/zharskiy/pinata/commit/206b37429b79b54ddc3a42b28976e57a58242deb))
+
+
+### Bug Fixes
+
+* **launcher:** accept a lockfile that also locks another pi version ([ec7557a](https://github.com/zharskiy/pinata/commit/ec7557a57e63a4807172b8cb1c0611b565bfb3ce))
+* **launcher:** accept only a registry sha512 resolution in image.lockfile ([c28596d](https://github.com/zharskiy/pinata/commit/c28596d3f6594ef63732ace5298b4331929a1f98))
+* **launcher:** accept the two-document lockfile pnpm 11 writes ([23c4999](https://github.com/zharskiy/pinata/commit/23c4999d0fb0708b0cc99f6adebeb4e978587025))
+* **launcher:** install the docker CLI colima needs ([8e77841](https://github.com/zharskiy/pinata/commit/8e77841d64347c92c3c5f08f4f6ad212fc3e9174))
+* **launcher:** install the docker CLI colima needs ([d46f0c2](https://github.com/zharskiy/pinata/commit/d46f0c289b40afe4bf2059d8b067980fbe7c28e5))
+* **launcher:** keep locked bins on PATH in login shells ([b698d36](https://github.com/zharskiy/pinata/commit/b698d365fd9d4f9b1349484e9489549397aba67e))
+* **launcher:** tell a project install apart by its files, not npm ([35d902c](https://github.com/zharskiy/pinata/commit/35d902c30a4c8f817679abdb05018c0f3be350ba))
+* **transcript:** keep pi's codemode look on pi 1.9 and newer ([9c867d9](https://github.com/zharskiy/pinata/commit/9c867d9ffacf5e086635c70fc4013f98b9ab45b6))
+
+
+### Miscellaneous Chores
+
+* release the untied launcher as a patch ([ec51447](https://github.com/zharskiy/pinata/commit/ec51447477387c282a56e0220bd724979054b9c1))
+
+
+### Code Refactoring
+
+* **subagents:** keep runs without a session in a folder prune knows without a registry ([62540a1](https://github.com/zharskiy/pinata/commit/62540a1c5b2b4234078a1e12f0ffe725a32083ea))
+
 ## [1.7.2](https://github.com/zharskiy/pinata/compare/v1.7.1...v1.7.2) (2026-12-10)
 
 Before you update, delete `sessions.host` from your config if you set it. [MIGRATION.md](https://github.com/zharskiy/pinata/blob/main/MIGRATION.md) tells where the sessions of a `sessions.host: false` setup are now.
