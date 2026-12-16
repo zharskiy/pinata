@@ -183,22 +183,25 @@ describe("scanLockfile", () => {
     });
   });
 
-  it("refuses pi missing, at a version other than the host's, or at two versions", () => {
-    const other = scanError(LOCKFILE, "1.11.0");
+  it("accepts pi at the host version beside another pi version", () => {
     const second = LOCKFILE.replace(
       "\n  ws@8.23.2:\n    resolution",
       `\n  '${PI}@1.9.0':\n    resolution: {integrity: ${PI_INTEGRITY}}\n\n  ws@8.23.2:\n    resolution`,
     );
 
+    expect(() => scanLockfile(second, scan)).not.toThrow();
+    expect(scanError(second, "1.11.0").message).toBe(
+      `image.lockfile: /locks/pnpm-lock.yaml locks ${PI} 1.10.0 and 1.9.0, and the host pi is 1.11.0`,
+    );
+  });
+
+  it("refuses pi missing or only at versions other than the host's", () => {
+    const other = scanError(LOCKFILE, "1.11.0");
+
     expect(other.message).toBe(
       `image.lockfile: /locks/pnpm-lock.yaml locks ${PI} 1.10.0, and the host pi is 1.11.0`,
     );
-    expect(other.hint).toBe(
-      "lock exactly 1.11.0, the host pi, and only that version, or install the locked pi on the host",
-    );
-    expect(scanError(second).message).toBe(
-      `image.lockfile: /locks/pnpm-lock.yaml locks ${PI} 1.10.0 and 1.9.0, and the host pi is 1.10.0`,
-    );
+    expect(other.hint).toBe("lock 1.11.0, the host pi, or install the locked pi on the host");
     expect(scanError(LOCKFILE.replaceAll(`${PI}@`, "other@")).message).toBe(
       `image.lockfile: /locks/pnpm-lock.yaml locks ${PI} in no version, and the host pi is 1.10.0`,
     );
@@ -312,7 +315,7 @@ describe("lockFiles", () => {
 
     expect(error?.message).toBe("image.lockfile and image.npmGlobal cannot be combined");
     expect(error?.hint).toBe(
-      "put the npm packages of image.npmGlobal in the package.json beside the lockfile and lock them there",
+      "put the npm packages of image.npmGlobal in the package.json beside the lockfile and lock them there; pnpm itself comes from packageManager",
     );
   });
 });

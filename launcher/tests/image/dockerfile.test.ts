@@ -71,7 +71,7 @@ describe("the sandbox Dockerfile", () => {
     expect(steps[declared + 1]).toMatch(/^RUN test -n "\$\{PI_VERSION\}"[\s\S]*npm install --global/);
   });
 
-  it("copies the lock folder before the pi install and installs pnpm only after checking its hash", async () => {
+  it("copies the lock folder before the pi install and installs pnpm only after checking its hash, keeping it", async () => {
     const steps = stepsOf(await staticDockerfile());
     const declared = steps.indexOf("ARG PI_VERSION");
     const locked = (steps[declared + 1] ?? "").split(/\n {4}else \\\n/)[1] ?? "";
@@ -80,6 +80,14 @@ describe("the sandbox Dockerfile", () => {
     expect(locked.indexOf("sha512sum --check")).toBeGreaterThan(0);
     expect(locked.indexOf("sha512sum --check")).toBeLessThan(locked.indexOf("npm install --global"));
     expect(locked).toContain("pnpm install --frozen-lockfile --prod --ignore-scripts --ignore-pnpmfile");
+    expect(locked).not.toContain("uninstall");
+    expect(
+      locked
+        .match(/rm -rf [^\\]*/g)
+        ?.join(" ")
+        .split(" ")
+        .filter((word) => word.startsWith("/")),
+    ).toEqual(["/tmp/pnpm", "/root/.cache/pnpm", "/root/.local/state/pnpm"]);
   });
 
   it("puts the locked bins last on PATH, also for login shells, so the image's own pinata command wins", async () => {

@@ -194,12 +194,13 @@ export const scanLockfile = (text: string, scan: LockScan) => {
 
   const start: ScanState = { keys: new Set(), piVersions: new Set() };
   const scanned = finishedDocument(scan.path, text.split(/\r?\n/).reduce(scannedLine(scan.path), start));
-  const versions = [...scanned.piVersions].sort();
 
-  if (versions.length !== 1 || versions[0] !== scan.piVersion) {
+  if (!scanned.piVersions.has(scan.piVersion)) {
+    const versions = [...scanned.piVersions].sort().join(" and ") || "in no version";
+
     throw new LauncherError(
-      `image.lockfile: ${scan.path} locks ${PI_PACKAGE} ${versions.join(" and ") || "in no version"}, and the host pi is ${scan.piVersion}`,
-      `lock exactly ${scan.piVersion}, the host pi, and only that version, or install the locked pi on the host`,
+      `image.lockfile: ${scan.path} locks ${PI_PACKAGE} ${versions}, and the host pi is ${scan.piVersion}`,
+      `lock ${scan.piVersion}, the host pi, or install the locked pi on the host`,
     );
   }
 };
@@ -237,7 +238,7 @@ export const lockFiles = async (
   if (image.npmGlobal !== undefined) {
     throw new LauncherError(
       "image.lockfile and image.npmGlobal cannot be combined",
-      "put the npm packages of image.npmGlobal in the package.json beside the lockfile and lock them there",
+      "put the npm packages of image.npmGlobal in the package.json beside the lockfile and lock them there; pnpm itself comes from packageManager",
     );
   }
 
