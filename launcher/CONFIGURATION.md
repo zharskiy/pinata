@@ -1,6 +1,6 @@
 # pinata configuration
 
-Every setting of the sandbox. For installing and everyday use, see [README.md](README.md); for what each setting weakens, [THREAT-MODEL.md](THREAT-MODEL.md). The full reference is [schema/sandbox-config.schema.json](schema/sandbox-config.schema.json).
+Every setting of the sandbox. For installing and everyday use, see [README.md](README.md); for what each setting weakens, [THREAT-MODEL.md](THREAT-MODEL.md). The full reference, with bounds and validation rules, is [schema/sandbox-config.schema.json](schema/sandbox-config.schema.json).
 
 ## Where the config lives
 
@@ -108,7 +108,7 @@ $ pinata egress revoke git.example.com
 $ pinata egress list --denied
 ```
 
-`list --denied` shows what the proxy blocked.
+A grant cannot override `egress.deny`. `list --denied` shows what the proxy blocked.
 
 ### Blocked hosts
 
@@ -122,7 +122,7 @@ Debian bookworm with Node 24, git, ripgrep, curl, jq, python3 and your host pi's
 { "image": { "packages": ["openjdk-17-jdk-headless"], "npmGlobal": ["typescript@5.6.3"] } }
 ```
 
-`image.lockfile` names a `pnpm-lock.yaml` of registry sha512 packages locking the host's pi, installed with its `package.json` and `pnpm-workspace.yaml`, no scripts or `.npmrc`. `packageManager` must be `pnpm@x.y.z+sha512.<hash>` of a self-contained pnpm; that pnpm stays on `PATH`, and `npmGlobal` is refused.
+`image.lockfile` names a `pnpm-lock.yaml` of registry sha512 packages locking the host's pi, installed with its `package.json` and `pnpm-workspace.yaml`, no scripts or `.npmrc`. `packageManager` must be `pnpm@x.y.z+sha512.<hash>` of a self-contained pnpm such as pnpm 11; that pnpm stays on `PATH`, and `npmGlobal` is refused.
 
 `image.dockerfile` names a file whose lines, without `FROM`, run as root after pinata's steps, so treat the file as code you run. The image is rebuilt when pi, these keys or the CAs change. Image builds reach the network from the VM directly, outside the allow-list.
 
@@ -154,7 +154,7 @@ With a `source`, a folder of your Mac, the volume gets a copy once, at the first
 { "mounts": { "binds": [{ "source": "~/reference/schemas", "target": "/etc/schemas" }] } }
 ```
 
-The source must exist, and may not be your home or above it, a credential folder, pinata's or pi's folders, or overlap the workspace root. A file source shares its parent folder with the VM read-only, sibling files included.
+The source must exist, and may not be your home or above it, a credential folder, pinata's or pi's folders, or overlap the workspace root. A file source shares its parent folder with the VM read-only, sibling files included. A new source adds a VM share, which restarts the VM at a launch with no other session.
 
 ### Mount targets
 
@@ -235,11 +235,11 @@ Listed settings pi changes inside are copied to your Mac when pi exits; your Mac
 { "workspaceRoot": "~/work" }
 ```
 
-Pi starts only inside it and refuses a repository whose git dir lies outside. The sandbox sees the whole root read-write, so keep only your own projects there. The VM shares the root, never your whole home, so the root may not be your home, hold it, or be a system or credential folder.
+Required; `pinata init` sets it. Pi starts only inside it and refuses a repository whose git dir lies outside. The sandbox sees the whole root read-write, so keep only your own projects there. The VM shares the root, never your whole home, so the root may not be your home, hold it, or be a system or credential folder.
 
 ## Variables passed into the sandbox
 
-`TERM`, `COLORTERM`, `TERM_PROGRAM`, `TERM_PROGRAM_VERSION`, `LC_TERMINAL`, `LC_TERMINAL_VERSION`, `COLORFGBG` and `TMUX` are always passed in, and `env.allow` adds shell variables to them. Names that look like secrets, proxy variables and names pinata sets are refused, and a value that looks like a credential stays on your Mac.
+`TERM`, `COLORTERM`, `TERM_PROGRAM`, `TERM_PROGRAM_VERSION`, `LC_TERMINAL`, `LC_TERMINAL_VERSION`, `COLORFGBG` and `TMUX` are always passed in, and `env.allow` adds shell variables to them. Names that look like secrets, proxy variables and names pinata sets are refused, and a value that looks like a credential stays on your Mac. The image's only locale is `C.UTF-8`, so a forwarded `LANG` needs its locale generated in `image.dockerfile`.
 
 Inside, `PINATA=1` marks the sandbox, `PINATA_STATUS` names a JSON file of what the config gives the agent, without tokens or host paths, the proxy variables point at `http://pinata-proxy:3128` with `localhost` excluded, and `TZ` is your Mac's.
 

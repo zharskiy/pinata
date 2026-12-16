@@ -28,7 +28,7 @@ const BUDGETS: Record<string, number> = {
   "pi-extensions/extensions/subagents/README.md": 9_000,
   "launcher/ARCHITECTURE.md": 32_000,
   "launcher/THREAT-MODEL.md": 18_500,
-  "launcher/CONFIGURATION.md": 27_500,
+  "launcher/CONFIGURATION.md": 28_000,
   "launcher/README.md": 11_000,
   "launcher/TOOL-CREDENTIALS.md": 7_500,
   "pi-extensions/test/evals/README.md": 3_400,
