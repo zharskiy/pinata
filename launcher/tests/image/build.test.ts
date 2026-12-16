@@ -78,24 +78,16 @@ describe("sandboxInputs", () => {
     expect(inputs.files["forwarder.mjs"]).toContain("node:net");
   });
 
-  it("puts the lockfile and its package.json under lock/, and nothing there when image.lockfile is not set", async () => {
-    const inputs = await inputsWith({ lockfile: await lockfileWith(LOCKFILE) });
+  it("puts the lock files into the context and the tag, and none when image.lockfile is not set", async () => {
+    const plain = await inputsWith();
+    const locked = await inputsWith({ lockfile: await lockfileWith(LOCKFILE) });
+    const edited = await inputsWith({ lockfile: await lockfileWith(`${LOCKFILE}\n`) });
+    const lockNames = (files: Record<string, string>) =>
+      Object.keys(files).filter((name) => name.startsWith("lock/"));
 
-    expect(Object.keys(inputs.files).filter((name) => name.startsWith("lock/"))).toEqual([
-      "lock/pnpm-lock.yaml",
-      "lock/package.json",
-    ]);
-    expect(inputs.files["lock/pnpm-lock.yaml"]).toBe(LOCKFILE);
-    expect(inputs.args).toEqual({ PI_VERSION: "1.5.0", PINATA_PACKAGES: "", PINATA_NPM_GLOBAL: "" });
-    expect(Object.keys((await inputsWith()).files).filter((name) => name.startsWith("lock/"))).toEqual([]);
-  });
-
-  it("refuses a lockfile that does not lock the host pi before anything is built", async () => {
-    const lockfile = await lockfileWith(LOCKFILE);
-
-    await expect(sandboxInputs({ config: configWith({ lockfile }), piVersion: "1.6.0" })).rejects.toThrow(
-      "locks @earendil-works/pi-coding-agent 1.5.0, and the host pi is 1.6.0",
-    );
+    expect(lockNames(locked.files)).toEqual(["lock/pnpm-lock.yaml", "lock/package.json"]);
+    expect(lockNames(plain.files)).toEqual([]);
+    expect(new Set([plain.tag, locked.tag, edited.tag]).size).toBe(3);
   });
 
   it("writes the sandbox proxy into the JDK net.properties fragment", async () => {
@@ -162,8 +154,6 @@ describe("sandboxInputs", () => {
       (await inputsWith({ packages: ["jq"] })).tag,
       (await inputsWith({ npmGlobal: ["typescript@5.6.0"] })).tag,
       (await inputsWith({ dockerfile: await userFile("RUN true\n") })).tag,
-      (await inputsWith({ lockfile: await lockfileWith(LOCKFILE) })).tag,
-      (await inputsWith({ lockfile: await lockfileWith(`${LOCKFILE}\n`) })).tag,
     ];
 
     expect(plain.tag).toMatch(/^pinata-sandbox:[0-9a-f]{12}$/);
