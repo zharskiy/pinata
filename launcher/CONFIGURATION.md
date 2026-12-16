@@ -46,6 +46,7 @@ There are no profiles and no per-project config, so:
 | `image.packages` | none | Debian packages added to the image |
 | `image.npmGlobal` | none | global npm packages, `name@version` |
 | `image.dockerfile` | none | a file of Dockerfile lines, run as root |
+| `image.lockfile` | none | a `pnpm-lock.yaml` the image installs |
 | `credentials.derive.hosts` | every host | derive credentials from host pi files only for these hosts; `[]` for none |
 | `credentials.rules` | `[]` | credentials you define |
 | `tls.extraCa` | `[]` | extra CA certificates to trust |
@@ -120,6 +121,8 @@ Debian bookworm with Node 24, git, ripgrep, curl, jq, python3 and your host pi's
 ```json
 { "image": { "packages": ["openjdk-17-jdk-headless"], "npmGlobal": ["typescript@5.6.3"] } }
 ```
+
+`image.lockfile` names a `pnpm-lock.yaml` of registry sha512 packages locking the host's pi, installed with its `package.json` and `pnpm-workspace.yaml`, no scripts or `.npmrc`. `packageManager` must be `pnpm@x.y.z+sha512.<hash>` of a self-contained pnpm such as pnpm 11; that pnpm stays on `PATH`, and `npmGlobal` is refused.
 
 `image.dockerfile` names a file whose lines, without `FROM`, run as root after pinata's steps, so treat the file as code you run. The image is rebuilt when pi, these keys or the CAs change. Image builds reach the network from the VM directly, outside the allow-list.
 

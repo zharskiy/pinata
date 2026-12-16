@@ -26,7 +26,7 @@ describe("pinata install", () => {
     expect(pinata.harness.stdout()).toBe(
       [
         "ok Made pi start in the sandbox (~/.local/bin/pi)",
-        "ok Linked pinata to this checkout (~/.local/bin/pinata)",
+        "ok Linked the pinata command (~/.local/bin/pinata)",
         "ok Added ~/.local/bin to PATH and GIT_OPTIONAL_LOCKS=0 to ~/.zshrc",
         "ok Added pinata's git settings to ~/.gitconfig",
         "",
@@ -366,8 +366,8 @@ describe("pinata install", () => {
       expect(await pinata.run(command, ...args)).toBe(1);
       expect(pinata.harness.stderr()).toBe(
         [
-          `pinata: pi is not installed on the host (no managed pi in ${agentDir} and no pi in the global packages of the active Node's npm), and pinata does not install it`,
-          `  hint: install pi with pi's own installer (curl -fsSL https://pi.dev/install.sh | sh) or with npm install -g @earendil-works/pi-coding-agent under the Node version you use now, then run pinata ${command} again`,
+          `pinata: pi is not installed on the host (no pi installed beside pinata, no managed pi in ${agentDir} and no pi in the global packages of the active Node's npm), and pinata does not install it`,
+          `  hint: install pi with pi's own installer (curl -fsSL https://pi.dev/install.sh | sh), with npm install -g @earendil-works/pi-coding-agent under the Node version you use now, or beside pinata as a dependency of the project that installs it, then run pinata ${command} again`,
           "",
         ].join("\n"),
       );
@@ -385,7 +385,7 @@ describe("pinata install", () => {
 
     expect(await pinata.run("install")).toBe(0);
     expect(await readlink(link)).toBe(target);
-    expect(pinata.harness.stdout()).toContain("ok Linked pinata to this checkout (~/.local/bin/pinata)\n");
+    expect(pinata.harness.stdout()).toContain("ok Linked the pinata command (~/.local/bin/pinata)\n");
 
     await writeFile(join(pinata.harness.stateDir, "salt"), "salt");
 
@@ -404,6 +404,18 @@ describe("pinata install", () => {
 
     expect(await pinata.run("install")).toBe(0);
     expect(await exists(link)).toBe(false);
+  });
+
+  it("points a project install's pi script, pinata link and git settings at the project's stable path", async () => {
+    const pinata = await createPinata({ lockfile: true });
+    const bin = join(pinata.stableDir, "launcher", "bin");
+
+    expect(await pinata.run("install")).toBe(0);
+    expect(await readFile(pinata.shim, "utf8")).toBe(shimScript(join(bin, "pi.js")));
+    expect(await readlink(join(pinata.home, ".local", "bin", "pinata"))).toBe(join(bin, "pinata.js"));
+    expect(await readFile(join(pinata.home, ".gitconfig"), "utf8")).toContain(
+      `path = "${join(pinata.stableDir, "launcher", "cli", "pinata", "gitconfig")}"`,
+    );
   });
 
   it("leaves npm's own pinata link alone on install and uninstall", async () => {

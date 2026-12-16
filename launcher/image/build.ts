@@ -4,6 +4,7 @@ import type { SandboxConfig } from "../config/index.ts";
 import { isSafeVersion, LauncherError, shortHash, stableHash } from "../shared/index.ts";
 import { type BuildContextInput, buildInContext, type ContextBuild, imageAsset } from "./context.ts";
 import { sandboxDockerfile } from "./dockerfile.ts";
+import { lockFiles, PI_PACKAGE } from "./lockfile.ts";
 import { caFiles, JDK_NET_PROPERTIES, jdkNetProperties, TRUST_SCRIPT } from "./trust.ts";
 
 interface InputsSource {
@@ -13,8 +14,6 @@ interface InputsSource {
   trustPem?: string;
   proxyCaPem?: string;
 }
-
-const PI_PACKAGE = "@earendil-works/pi-coding-agent";
 
 const TAG_PREFIX = "pinata-sandbox:";
 
@@ -38,16 +37,18 @@ const assetFiles = async () => {
 
 export const sandboxInputs = async (source: InputsSource): Promise<ContextBuild> => {
   const { image } = source.config;
+  const home = source.env?.HOME || undefined;
   const args = {
     PI_VERSION: checkedPiVersion(source.piVersion),
     PINATA_PACKAGES: sortedUnique(image.packages).join(" "),
     PINATA_NPM_GLOBAL: sortedUnique(image.npmGlobal).join(" "),
   };
   const files = {
-    Dockerfile: await sandboxDockerfile(image.dockerfile, source.env?.HOME || undefined),
+    Dockerfile: await sandboxDockerfile(image.dockerfile, home),
     ...(await assetFiles()),
     [JDK_NET_PROPERTIES]: jdkNetProperties(),
     ...(await caFiles({ proxyCaPem: source.proxyCaPem, extraPem: source.trustPem })),
+    ...(await lockFiles(image, home, args.PI_VERSION)),
   };
 
   return { tag: `${TAG_PREFIX}${shortHash(stableHash({ args, files }))}`, args, files };

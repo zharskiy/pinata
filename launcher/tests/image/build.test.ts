@@ -37,6 +37,30 @@ const userFile = async (text: string) => {
   return path;
 };
 
+const PNPM_HASH = "ab".repeat(64);
+
+const LOCKFILE = [
+  "lockfileVersion: '9.0'",
+  "",
+  "packages:",
+  "",
+  "  '@earendil-works/pi-coding-agent@1.5.0':",
+  `    resolution: {integrity: sha512-${"A".repeat(86)}==}`,
+  "",
+].join("\n");
+
+const lockfileWith = async (text: string) => {
+  const folder = tempDir("build-lock");
+
+  await writeText(
+    join(folder, "package.json"),
+    JSON.stringify({ packageManager: `pnpm@10.0.0+sha512.${PNPM_HASH}` }),
+  );
+  await writeText(join(folder, "pnpm-lock.yaml"), text);
+
+  return join(folder, "pnpm-lock.yaml");
+};
+
 describe("sandboxInputs", () => {
   it("puts the Dockerfile, the sandbox scripts and the JDK net.properties into the context", async () => {
     const inputs = await inputsWith();
@@ -52,6 +76,18 @@ describe("sandboxInputs", () => {
     expect(inputs.files["entrypoint.sh"]).toContain("sleep infinity");
     expect(inputs.files["bash-env.sh"]).toContain("command_not_found_handle");
     expect(inputs.files["forwarder.mjs"]).toContain("node:net");
+  });
+
+  it("puts the lock files into the context and the tag, and none when image.lockfile is not set", async () => {
+    const plain = await inputsWith();
+    const locked = await inputsWith({ lockfile: await lockfileWith(LOCKFILE) });
+    const edited = await inputsWith({ lockfile: await lockfileWith(`${LOCKFILE}\n`) });
+    const lockNames = (files: Record<string, string>) =>
+      Object.keys(files).filter((name) => name.startsWith("lock/"));
+
+    expect(lockNames(locked.files)).toEqual(["lock/pnpm-lock.yaml", "lock/package.json"]);
+    expect(lockNames(plain.files)).toEqual([]);
+    expect(new Set([plain.tag, locked.tag, edited.tag]).size).toBe(3);
   });
 
   it("writes the sandbox proxy into the JDK net.properties fragment", async () => {
@@ -162,13 +198,13 @@ describe("buildSandboxImage", () => {
     expect(fake.builds[0]?.labels).toEqual({ "pinata.install": installIdOf(stateDir) });
   });
 
-  it("gives the context the CA folders the Dockerfile copies, empty when there is no CA", async () => {
+  it("gives the context the CA and lock folders the Dockerfile copies, empty when there is no CA or lockfile", async () => {
     const fake = createFakeBackend();
     const inputs = await inputsWith();
 
     await buildSandboxImage({ backend: fake.backend, stateDir: tempDir("build-state") }, inputs);
 
-    expect(fake.builds[0]?.folders).toEqual(["extra-ca", "proxy-ca"]);
+    expect(fake.builds[0]?.folders).toEqual(["extra-ca", "proxy-ca", "lock"]);
     expect(Object.keys(inputs.files).filter((name) => name.includes("-ca/"))).toEqual([]);
   });
 

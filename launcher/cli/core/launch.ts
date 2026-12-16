@@ -246,6 +246,7 @@ const syncVolume = async (deps: CliDeps, context: LaunchContext, backend: Backen
     stateDir: context.stateDir,
     workspaceRoot: context.mountedRoot,
     hostHome: deps.home,
+    lockfile: context.effective.config.image.lockfile,
     ...sync,
   });
 

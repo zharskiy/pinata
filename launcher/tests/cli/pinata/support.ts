@@ -1,5 +1,5 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { runPinata } from "../../../cli/pinata/run.ts";
 import { LABELS } from "../../../engine/index.ts";
 import type { Vm } from "../../../vm/index.ts";
@@ -13,10 +13,13 @@ const ANSWERS: Record<string, string> = {
   "colima delete --profile pinata --force --data": "",
 };
 
+const LOCKED_PINATA = ["node_modules", "@zharskiy", "pinata"];
+
 const GLOBAL_NPM = /^npm (install|uninstall) -g /;
 
 interface PinataOptions extends HarnessOptions {
   global?: boolean;
+  lockfile?: boolean;
   vm?: Partial<Vm>;
   answer?: (call: FakeCall) => FakeAnswer | undefined;
 }
@@ -51,7 +54,10 @@ export const createPinata = async (options: PinataOptions = {}) => {
   const prefix = join(harness.root, "npm");
   const packageDir = options.global
     ? join(prefix, "lib", "node_modules", "@zharskiy", "pinata")
-    : join(harness.root, "pinata");
+    : options.lockfile
+      ? join(harness.root, "company", "node_modules", ".pnpm", "@zharskiy+pinata@1.0.0", ...LOCKED_PINATA)
+      : join(harness.root, "pinata");
+  const stableDir = options.lockfile ? join(harness.root, "company", ...LOCKED_PINATA) : packageDir;
   const packages = async (): Promise<string[]> =>
     JSON.parse(await readFile(join(harness.hostAgentDir, "settings.json"), "utf8").catch(() => "{}"))
       .packages ?? [];
@@ -63,12 +69,23 @@ export const createPinata = async (options: PinataOptions = {}) => {
       image: "x",
     });
 
-  await mkdir(options.global ? packageDir : join(packageDir, ".git"), { recursive: true });
+  await mkdir(options.global || options.lockfile ? packageDir : join(packageDir, ".git"), {
+    recursive: true,
+  });
+
+  if (options.lockfile) {
+    await writeFile(join(harness.root, "company", "package.json"), "{}");
+
+    await mkdir(dirname(stableDir), { recursive: true });
+
+    await symlink(packageDir, stableDir);
+  }
 
   return {
     harness,
     fake,
     packageDir,
+    stableDir,
     packages,
     busy,
     home: join(harness.root, "home"),

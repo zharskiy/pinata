@@ -4,8 +4,8 @@ import { readTextOrUndefined } from "../../../shared/helpers/index.ts";
 import { isExecutable, locateManagedPi } from "../../hostpi/index.ts";
 import { LauncherError, lstatOrUndefined, realOrResolved, stateLayout } from "../../shared/index.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf } from "../core/deps.ts";
+import { hasGitDir, PACKAGE } from "../core/install-kind.ts";
 import { type Steps, tilde } from "../core/steps.ts";
-import { hasGitDir, PACKAGE } from "./host.ts";
 
 const linkPath = async (deps: CliDeps, name: string) =>
   join(await realOrResolved(join(deps.home, ".local", "bin")), name);
@@ -44,7 +44,7 @@ const recordOf = (deps: CliDeps) => stateLayout(pathsOf(deps).stateDir).replaced
 
 const PI_ENTRY_LINK = /\/launcher\/bin\/pi(-dev)?\.js$/;
 
-const PINATA_ENTRY_LINK = /\/launcher\/bin\/pinata-dev\.js$/;
+const PINATA_ENTRY_LINK = /^\/.*\/launcher\/bin\/pinata(-dev)?\.js$/;
 
 const isOurs = async (path: string) => {
   const target = await readlink(path).catch(() => undefined);
@@ -159,7 +159,7 @@ export const installPinataLink = async (deps: CliDeps, steps: Steps, target: str
 
   await symlink(target, path);
 
-  steps.done(`Linked pinata to this checkout (${tilde(deps, path)})`);
+  steps.done(`Linked the pinata command (${tilde(deps, path)})`);
 };
 
 export const removePinataLink = async (deps: CliDeps, steps: Steps) => {

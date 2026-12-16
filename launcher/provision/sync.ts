@@ -1,5 +1,5 @@
 import { readFile, realpath, rm, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import {
   errorMessage,
   hasErrorCode,
@@ -9,6 +9,7 @@ import {
 import { SETTINGS_FILE_NAME } from "../config/index.ts";
 import type { JsonObject } from "../hostpi/index.ts";
 import {
+  expandHome,
   parseJsonObject,
   readJsonObject,
   stateLayout,
@@ -165,11 +166,17 @@ const beforeVolume = <T>(work: Promise<T>) =>
     throw error instanceof VolumeUnchangedError ? error : new VolumeUnchangedError(errorMessage(error));
   });
 
+const lockedModulesOf = (input: SyncInput) =>
+  input.lockfile === undefined
+    ? undefined
+    : join(dirname(expandHome(input.lockfile, input.hostHome)), "node_modules");
+
 const settingsFor = async (input: SyncInput) => {
   const host = await readHostFile(input.hostAgentDir, SETTINGS_FILE_NAME);
   const prepared = prepareHostSettings(host.value ?? {}, {
     hostAgentDir: input.hostAgentDir,
     mountRoots: [input.workspaceRoot],
+    lockedModules: lockedModulesOf(input),
     home: input.hostHome,
   });
   const pinned = Array.isArray(prepared.settings.packages)

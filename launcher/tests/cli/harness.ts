@@ -151,7 +151,7 @@ export const holdLaunch = async (harness: HarnessPaths) => {
 };
 
 export const noHostPiLine = (agentDir: string) =>
-  `pi is not installed on the host (no managed pi in ${agentDir} and no pi in the global packages of the active Node's npm), and pinata does not install it\n  hint: install pi with pi's own installer (curl -fsSL https://pi.dev/install.sh | sh) or with npm install -g @earendil-works/pi-coding-agent under the Node version you use now, then run pinata install again`;
+  `pi is not installed on the host (no pi installed beside pinata, no managed pi in ${agentDir} and no pi in the global packages of the active Node's npm), and pinata does not install it\n  hint: install pi with pi's own installer (curl -fsSL https://pi.dev/install.sh | sh), with npm install -g @earendil-works/pi-coding-agent under the Node version you use now, or beside pinata as a dependency of the project that installs it, then run pinata install again`;
 
 export interface DoctorCheck {
   section: string;

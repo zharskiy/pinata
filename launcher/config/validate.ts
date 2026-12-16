@@ -707,6 +707,7 @@ const CONFIG_SPEC: ObjectSpec = {
       packages: namedList(aptPackage),
       npmGlobal: list(npmPackage),
       dockerfile: namedText(absolutePath),
+      lockfile: namedText(absolutePath),
     }),
     credentials: shape({
       rules: { type: "array", items: CREDENTIAL_RULE, check: uniqueIds },

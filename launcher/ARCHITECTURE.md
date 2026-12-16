@@ -43,7 +43,7 @@ sandbox-contract
 | `vm/` | anything Colima or Lima | the VM's start, shares, size, trust store and file cache, the profile, every Colima command and sentence | the engine API; it may name the engine's socket and services inside the VM |
 | `engine/` | a Docker Engine API call over a socket it is handed | the engine client, its calls for containers, exec, images, networks and volumes, the relay, labels, the install id and the network, relay and services-alias names | Colima |
 | `workspace/` | which host paths enter the sandbox | launch folder discovery, `workspaceRoot`, the sandbox-writable roots, the mount guard of host paths | the engine API, though it guards the user's `DOCKER_HOST` socket as a host path; of `vm/` it uses only the share rules |
-| `hostpi/` | how host pi files become placeholders and rules | finding the managed or npm host pi, the derivers, the git identity | `vm/`, the engine |
+| `hostpi/` | how host pi files become placeholders and rules | finding the host pi, the derivers, the git identity | `vm/`, the engine |
 | `image/` | the sandbox image | the Dockerfile and its context, build, image trust and prune | `vm/` |
 | `container/` | one agent container and the pi run in it | spec, creating and seeding the volumes, services, clipboard bridges, the pi exec | `vm/` |
 | `provision/` | that the render dir and the agent volume match the host | render, the files inside the agent volume, write-back, package pinning and install | `vm/` |
@@ -94,7 +94,8 @@ sandbox-contract
 - The engine creates volume roots root:root 0755, so the agent container and the pod hand them to their users with `CHOWN`; without that a service with another user could not write. `PINATA_AWAIT_HANDOVER` makes the entrypoint wait for the hand-over, since it may link a tool file into a folder that holds a volume (`~/.m2/settings.xml` beside `~/.m2/repository`).
 - The sandbox environment is the table in `sandbox-contract/`: what every container gets, the launch id (16 hex) on pi's exec and the setup exec, and the update notice on pi's exec. An extension ignores a value it cannot use.
 - An extension reads `PINATA*` never; `env.set` copies `PINATA_LAUNCH_ID` or `PINATA_SESSION_NOTICE` into its own variable (`$NAME`), so pinata names no extension variable. Extensions of earlier releases also read the `PINATA_*` names directly.
-- Pinata never installs, updates or removes pi or its packages. The only host pis are pi's managed install, else the pi of `npm install -g`, never a `PATH` or `npm link`ed pi.
+- Pinata never installs, updates or removes pi or its packages. The install kind is a file check: a checkout holds `.git`, a project install lies under a `node_modules` beside a `package.json`, else `npm install -g`. A project install runs the pi Node resolves from its real folder, so no other pi replaces it, and a refused one stops the launch; otherwise pi's managed install, else the `npm install -g` pi. Never a `PATH` or `npm link`ed pi, nor a checkout's own.
+- A project install's `pi` script, `pinata` link and git include use `<project>/node_modules/@zharskiy/pinata`: pnpm deletes the real, versioned folder at the next bump.
 - `pinata init` is the only writer of `config.json`, only on the user's command, only its owned keys, and it re-reads the file before writing.
 - A pod is never restarted while a service may use it, since removing it ends every service's network namespace.
 - With `update.check` set, each sync writes the host pi version as `lastChangelogVersion` into the volume's `settings.json`, so pi in the sandbox does not show its changelog at every launch.
@@ -137,6 +138,8 @@ The Dockerfile is ordered for the engine's layer cache, from what changes least 
 - `trust-jdk.sh` is copied before the user's `image.dockerfile` lines, so they can call it.
 - A parent proxy with credentials is never passed to the build, since build arguments would bake them into the image; a build re-pulls its base images and falls back to the local ones, so it still succeeds while the steps it reaches are cached. A loopback parent proxy host is rewritten to `host.lima.internal`.
 - `image.json` is written only after a build or reuse succeeds, so a failed build keeps the last image current.
+- `image.lockfile` is scanned before the build, since `pnpm install --frozen-lockfile` installs a package without integrity unchecked: in each document known top-level keys, plain `packages` lines, and each `resolution` exactly a sha512 `integrity` with at most an `https` tarball.
+- The lockfile's pnpm comes from `npm pack`, so npm's registry and proxy apply; it must match `packageManager`'s sha512 and declare no dependencies, which that hash would not cover.
 
 ### Agent files sync
 
@@ -147,6 +150,7 @@ The Dockerfile is ordered for the engine's layer cache, from what changes least 
 - Pi's own start-up install handles only missing packages and npm packages whose installed version does not satisfy the source, and never refreshes a git checkout. So the sync pins npm and git sources to the host's installed versions and removes outdated git checkouts.
 - A git source is pinned only to a commit that is the value of an `origin` ref or a tag, because the sandbox clones fresh; a host commit not on the remote leaves the source unpinned. Removal of a git checkout is deferred while another launch is live.
 - `pi list` shows the old version's folder as installed, so an npm package whose pin changed counts as missing. The install runs `pi --help`, whose start installs what is missing.
+- A local package in `image.lockfile`'s `node_modules` maps to the image's copy; pi loads it in place, never installing into it.
 - Packages of a project's `.pi/settings.json` and installs a running pi makes on `/reload` or `pi install` take no pinata lock and are not covered.
 
 ### Seeding and clipboard

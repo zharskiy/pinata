@@ -48,6 +48,7 @@ interface ImageConfig {
   packages?: string[];
   npmGlobal?: string[];
   dockerfile?: string;
+  lockfile?: string;
 }
 
 interface VmConfig {

@@ -9,6 +9,8 @@ export const GUEST_HOME = "/home/pi";
 
 const RENDER_DIR = "/opt/pinata/render";
 
+export const LOCKED_NODE_MODULES = "/opt/pinata/lock/node_modules";
+
 export const RENDER_STATUS_FILE = "tools/status.json";
 
 export const GUEST_PATHS = {

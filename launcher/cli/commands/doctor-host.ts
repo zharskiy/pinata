@@ -19,6 +19,7 @@ import { type CliDeps, hostAgentDirOf } from "../core/deps.ts";
 import { providerHostsOf } from "../core/derive.ts";
 import { missingPi, resolveJobPi } from "../core/host-pi.ts";
 import { hostSessionsOf } from "../core/host-sessions.ts";
+import { installOf } from "../core/install-kind.ts";
 import { isCurrentShim, piLauncherOf, shimPath } from "../pinata/shim.ts";
 import {
   type CheckId,
@@ -56,7 +57,7 @@ const checkHostPi = async (deps: CliDeps, job: HostPi | undefined) => {
 
 const checkPiCommand = async (deps: CliDeps, packageDir: string) => {
   const path = await shimPath(deps);
-  const target = await piLauncherOf(packageDir);
+  const target = await piLauncherOf((await installOf(packageDir)).dir);
 
   if (!(await isCurrentShim(path, target))) {
     return failed(

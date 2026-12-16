@@ -2,7 +2,7 @@ import { lstat, mkdir, readdir, rm, symlink, writeFile } from "node:fs/promises"
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { pathsOf } from "../../cli/core/deps.ts";
-import { refuseSandboxWritable } from "../../cli/core/host-pi.ts";
+import { refuseSandboxWritable, resolveJobPi } from "../../cli/core/host-pi.ts";
 import { run } from "../../cli/index.ts";
 import { repoHash, writeRepoRecord } from "../../shared/index.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
@@ -452,5 +452,120 @@ describe("pi installed with npm install -g", () => {
     expect(await run(["--no-sandbox"], harness.deps)).toBe(1);
     expect(interactiveCall(harness)).toBeUndefined();
     expect(npmCalls(harness)).toEqual([]);
+  });
+});
+
+const PI_DIR = ["@earendil-works", "pi-coding-agent"];
+
+const PINATA_DIR = ["@zharskiy", "pinata"];
+
+const writePiPackage = async (packageDir: string) => {
+  await mkdir(join(packageDir, "dist"), { recursive: true });
+
+  await writeFile(join(packageDir, "dist", "cli.js"), "");
+
+  await writeFile(
+    join(packageDir, "package.json"),
+    JSON.stringify({ name: PI_DIR.join("/"), version: "1.6.0", bin: { pi: "dist/cli.js" } }),
+  );
+};
+
+const flatProject = async (dir: string) => {
+  const pinata = join(dir, "node_modules", ...PINATA_DIR);
+  const pi = join(dir, "node_modules", ...PI_DIR);
+
+  await mkdir(pinata, { recursive: true });
+
+  await writeFile(join(dir, "package.json"), "{}");
+
+  await writePiPackage(pi);
+
+  return { pinata, pi };
+};
+
+const pnpmProject = async (dir: string) => {
+  const store = join(dir, "node_modules", ".pnpm");
+  const pinataEntry = join(store, "@zharskiy+pinata@1.7.2", "node_modules");
+  const realPi = join(store, "@earendil-works+pi-coding-agent@1.6.0", "node_modules", ...PI_DIR);
+  const pi = join(pinataEntry, ...PI_DIR);
+  const pinata = join(dir, "node_modules", ...PINATA_DIR);
+
+  await mkdir(join(pinataEntry, ...PINATA_DIR), { recursive: true });
+
+  await writeFile(join(dir, "package.json"), "{}");
+
+  await writePiPackage(realPi);
+
+  await mkdir(join(pi, ".."), { recursive: true });
+
+  await symlink(realPi, pi);
+
+  await mkdir(join(pinata, ".."), { recursive: true });
+
+  await symlink(join(pinataEntry, ...PINATA_DIR), pinata);
+
+  return { pinata, pi };
+};
+
+describe("pi installed beside pinata", () => {
+  it.each([
+    ["a flat", flatProject],
+    ["a pnpm", pnpmProject],
+  ])("wins over the managed install for a package from %s layout, without any command", async (_, layout) => {
+    const harness = await createHarness();
+    const project = await layout(join(harness.root, "company"));
+
+    const pi = await resolveJobPi(harness.deps, project.pinata);
+
+    expect(pi?.packageDir).toBe(project.pi);
+    expect(pi?.command).toEqual([process.execPath, join(project.pi, "dist", "cli.js")]);
+    expect(harness.calls).toEqual([]);
+  });
+
+  it("is refused inside a folder a sandbox can write, instead of falling back to another pi", async () => {
+    const harness = await createHarness();
+    const project = await flatProject(join(harness.root, "repo", "tools"));
+
+    await expect(resolveJobPi(harness.deps, project.pinata)).rejects.toThrow(
+      `the pi installed beside pinata in ${project.pi} is inside a folder a sandbox can write, or its entry links out of its package, so pinata does not run it`,
+    );
+  });
+
+  it("is ignored for a checkout", async () => {
+    const harness = await createHarness();
+    const project = await flatProject(join(harness.root, "company"));
+
+    await mkdir(join(project.pinata, ".git"));
+
+    expect((await resolveJobPi(harness.deps, project.pinata))?.location).toBe(
+      join(harness.hostAgentDir, "bin", "pi"),
+    );
+  });
+
+  it("is ignored for a global install, whose pi gives way to the managed install", async () => {
+    const harness = await createHarness();
+    const pinata = join(harness.root, "npm", "lib", "node_modules", ...PINATA_DIR);
+
+    await mkdir(pinata, { recursive: true });
+
+    await writePiPackage(join(harness.root, "npm", "lib", "node_modules", ...PI_DIR));
+
+    expect((await resolveJobPi(harness.deps, pinata))?.location).toBe(
+      join(harness.hostAgentDir, "bin", "pi"),
+    );
+  });
+
+  it("falls back to the managed install when a project install has no pi beside it", async () => {
+    const harness = await createHarness();
+    const pinata = join(harness.root, "company", "node_modules", ...PINATA_DIR);
+
+    await mkdir(pinata, { recursive: true });
+
+    await writeFile(join(harness.root, "company", "package.json"), "{}");
+
+    expect((await resolveJobPi(harness.deps, pinata))?.location).toBe(
+      join(harness.hostAgentDir, "bin", "pi"),
+    );
+    expect(harness.calls).toEqual([]);
   });
 });

@@ -11,10 +11,11 @@ import {
 import { busyText, VM_TOOL } from "../../vm/index.ts";
 import { type CliDeps, hostAgentDirOf, pathsOf } from "../core/deps.ts";
 import { removeGround } from "../core/ground.ts";
+import { installOf, PACKAGE } from "../core/install-kind.ts";
 import { releaseRepos, withInstallReleased } from "../core/release.ts";
 import { runQuietly, type Steps, stepsOf, tilde } from "../core/steps.ts";
 import { setGitBlock } from "./git-block.ts";
-import { hasGitDir, PACKAGE, refuseBusy } from "./host.ts";
+import { refuseBusy } from "./host.ts";
 import { setPathBlock } from "./path-block.ts";
 import { removePinataLink, removeShim } from "./shim.ts";
 
@@ -144,11 +145,17 @@ export const uninstall = async (deps: CliDeps, packageDir: string, sandboxOnly: 
 
   await removeState(deps, steps);
 
-  if (!(await hasGitDir(packageDir))) {
+  const { kind, dir } = await installOf(packageDir);
+
+  if (kind === "npm-global") {
     await steps.task(COMMAND, () => runQuietly(deps, ["npm", "uninstall", "-g", PACKAGE]));
   }
 
+  const packageRow: [string, string][] =
+    kind === "project" ? [["pinata", `${tilde(deps, dir)}, remove it with the tool that installed it`]] : [];
+
   steps.close("Pinata is uninstalled. Kept on purpose:", [
+    ...packageRow,
     ["Settings", tilde(deps, pathsOf(deps).userConfigFile)],
     ["pi sessions", tilde(deps, join(hostAgentDirOf(deps), "sessions"))],
     [`pi, ${VM_TOOL.name}`, "remove them yourself if you no longer need them"],
