@@ -77,7 +77,6 @@ export const watchAgents = (bus: Bus, watch: AgentWatch): (() => void) => {
   };
 
   const tick = () => {
-    slot.clear();
     armedMs = undefined;
     (watch.onTick ?? watch.onChange)();
     arm();

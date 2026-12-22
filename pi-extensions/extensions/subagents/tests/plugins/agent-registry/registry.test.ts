@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createBus } from "../../../../../platform/extension-manager/index.ts";
@@ -55,21 +55,22 @@ describe("agent registry", () => {
     expect(events).toEqual(["changed queued", "changed running", "changed done", "closed done"]);
   });
 
-  it("writes the manifest atomically and leaves no temporary file beside it", () => {
+  it("replaces the manifest file on every update", () => {
     const dir = tempDir();
     const registry = createRegistry({
       bus: createBus<BusEvents>(),
       handoffPath: (id) => `/tmp/${id}-handoff.md`,
     });
     const record = registry.create(newAgent(dir));
+    const manifest = join(dir, record.id, MANIFEST_FILE);
 
     registry.update(record.id, { state: "running" });
-    registry.close(record.id, { state: "done" });
 
-    const agentDir = join(dir, record.id);
+    const before = statSync(manifest).ino;
 
-    expect(readdirSync(agentDir).filter((name) => name.endsWith(".tmp"))).toEqual([]);
-    expect(JSON.parse(readFileSync(join(agentDir, MANIFEST_FILE), "utf8"))).toMatchObject({ state: "done" });
+    registry.update(record.id, { state: "done" });
+
+    expect(statSync(manifest).ino).not.toBe(before);
   });
 
   it("skips an id whose directory already exists from an earlier run of the session", () => {

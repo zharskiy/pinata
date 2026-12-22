@@ -283,9 +283,6 @@ const modelPatch = (context: SetupContext, state: SetupState, model: string): Pa
   return accepted ? { model } : { model, thinking: undefined };
 };
 
-const listStep = (key: KeyPress, cursor: number, count: number, page = count) =>
-  cursorKey(key, cursor, count, page);
-
 const chooseFromList = (
   context: SetupContext,
   state: SetupState,
@@ -307,7 +304,7 @@ const chooseFromList = (
     );
   }
 
-  const cursor = listStep(key, picker.cursor, shown.length, listHeight(BLOCK_ROWS, picker.field));
+  const cursor = cursorKey(key, picker.cursor, shown.length, listHeight(BLOCK_ROWS, picker.field));
 
   return cursor === undefined ? state : { ...state, picker: { ...picker, cursor } };
 };
@@ -357,7 +354,8 @@ const submitKey = (context: SetupContext, state: SetupState, key: KeyPress): Set
     return { state, done: "save" };
   }
 
-  const scope = listStep(key, state.scope, scopeOptions(context).length);
+  const count = scopeOptions(context).length;
+  const scope = cursorKey(key, state.scope, count, count);
 
   return { state: scope === undefined ? state : { ...state, scope } };
 };
@@ -376,7 +374,7 @@ const agentKey = (context: SetupContext, state: SetupState, key: KeyPress): Setu
     return isPreset(row) ? applyPreset(context, state, row) : openPicker(context, state);
   }
 
-  const field = listStep(key, state.field, rows.length);
+  const field = cursorKey(key, state.field, rows.length, rows.length);
 
   return field === undefined ? state : { ...state, field };
 };

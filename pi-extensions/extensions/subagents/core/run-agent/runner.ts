@@ -570,11 +570,7 @@ export const createRunner = (deps: RunnerDeps): Runner => {
     deps.registry.close(record.id, { state: "done", ...result, statusLine });
   };
 
-  const clearGrace = (live: Live | undefined) => {
-    if (live) {
-      live.graceTimer.clear();
-    }
-  };
+  const clearGrace = (live: Live | undefined) => live?.graceTimer.clear();
 
   const closeStopped = (record: AgentRecord, error: string) => {
     const live = lives.get(record.id);

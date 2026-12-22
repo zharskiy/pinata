@@ -1,5 +1,5 @@
 import type { EditorKeyHandler, KeyPress } from "../../../../platform/pi-adapter/index.ts";
-import { cursorKey } from "../../../../platform/ui-kit/index.ts";
+import { clampIndex } from "../../../../platform/ui-kit/index.ts";
 import { type PanelState, panelView, reconcile, selectedIndex } from "../../core/agent-panel/panel-state.ts";
 import type { TreeRow } from "../../core/components/tree.ts";
 import { isClosed } from "../../core/model/agent-record.ts";
@@ -29,7 +29,7 @@ const move = ({ actions, rows, index }: Press, key: "up" | "down"): Outcome => {
     return "consumed";
   }
 
-  actions.state.selectedId = rows[cursorKey({ name: key }, index, rows.length) ?? index].record.id;
+  actions.state.selectedId = rows[clampIndex(index + (key === "up" ? -1 : 1), rows.length)].record.id;
   actions.refresh();
 
   return "consumed";
