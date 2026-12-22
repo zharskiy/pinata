@@ -135,6 +135,48 @@ describe("deriveSandboxPi API key prefix", () => {
   });
 });
 
+describe("deriveSandboxPi login token prefix", () => {
+  const OAT = "sk-ant-oat01-FAKE-TOKEN-NOT-REAL";
+
+  const derivedFrom = (auth: Record<string, unknown>, env: Record<string, string> = {}) => {
+    const { files, rules } = deriveSandboxPi(
+      input({ files: { agentDir: AGENT_DIR, auth, models: {}, mcp: {} }, env }),
+    );
+
+    return { auth: files["auth.json"], rules };
+  };
+
+  it("keeps sk-ant-oat on the access placeholder of an opaque OAuth login", () => {
+    const { auth, rules } = derivedFrom({
+      opaque: { type: "oauth", access: OAT, refresh: "fake-refresh", expires: 1 },
+    });
+    const access = `sk-ant-oat-${P("auth:opaque:access")}`;
+
+    expect(auth.opaque).toMatchObject({ access, refresh: P("auth:opaque:refresh") });
+    expect(rulesOf(rules, "derived:auth:opaque:access")[0]).toMatchObject({
+      placeholder: access,
+      secret: { piAuth: "opaque", bearer: true },
+    });
+    expect(JSON.stringify(auth)).not.toContain("FAKE-TOKEN");
+  });
+
+  it("keeps sk-ant-oat on an OAuth token that comes from an environment variable", () => {
+    const { auth, rules } = derivedFrom({}, { ENVONLY_API_KEY: OAT });
+    const key = `sk-ant-oat-${P("auth:envOnly:key")}`;
+
+    expect(auth.envOnly).toEqual({ type: "api_key", key });
+    expect(rulesOf(rules, "derived:auth:envOnly:key")[0]).toMatchObject({ placeholder: key });
+    expect(JSON.stringify(auth)).not.toContain("FAKE-TOKEN");
+  });
+
+  it("leaves a JWT access placeholder unchanged", () => {
+    const { auth } = derivedFrom({ jwt: { type: "oauth", access: JWT_ACCESS, refresh: "r", expires: 1 } });
+
+    expect(auth.jwt).toMatchObject({ access: jwtShapedPlaceholder(JWT_ACCESS, SALT, "auth:jwt:access") });
+    expect(String((auth.jwt as { access: string }).access).startsWith("sk-")).toBe(false);
+  });
+});
+
 describe("deriveSandboxPi models.json", () => {
   const custom = () => {
     const providers = deriveSandboxPi(input()).files["models.json"].providers as Record<

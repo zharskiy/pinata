@@ -41,11 +41,11 @@ Read every entry from the version above the old one down to the new one, not onl
 Sort every entry into one of three buckets. Be generous with the first two: an entry that looks unrelated often renames something the adapter imports.
 
 - **May break us.** Anything under Changed, Removed, Deprecated or Breaking, plus any Fixed entry about behaviour we rely on.
-  Check the named imports in `pi-extensions/platform/pi-adapter/**` and `pi-extensions/test/framework/pi/**` (grep for each symbol the entry mentions, including inside multi-line `import {` blocks).
+  Check the named imports in `pi-extensions/platform/pi-adapter/**` and `pi-extensions/test/framework/pi/**` (grep each symbol it mentions, also in multi-line `import {` blocks).
   Then check the extensions and shared code for what breaks without a type error: event payloads, tool names and results, settings keys, session and agent-dir files, usage figures, keybindings, theme tokens, the extension lifecycle, and workarounds for pi bugs that are now fixed.
   New or changed CLI flags and subcommands belong here: pinata runs only the command lines `launcher/cli/host-routes.ts` recognises with host pi and starts a sandbox for everything else, so a new command that starts no session silently costs a sandbox launch, and a changed one may no longer match.
   New fields of `models.json` or `auth.json` that can hold a secret under an ordinary name belong here: `launcher/hostpi/derive-*.ts` masks unknown fields only by a secret-like name or value.
-  So do new checks on a token's text in `pi-ai/dist` (`grep -rnE 'sk-|(apiKey|token)\.(startsWith|includes|match|split)\('`): a placeholder keeps only a leading `sk-` and JWT claims.
+  So do new checks on a token's text in `pi-ai/dist` (`grep -rnE 'sk-|(apiKey|token)\.(startsWith|includes|match|split)\('`): a placeholder keeps only the literal prefix `sk-ant-oat` or `sk-` and JWT claims.
 - **May replace something we built.** New Features and Added entries that overlap with a unit's job. Step 5 decides on them.
 - **Irrelevant.** Everything else, each named in the report with one word.
 

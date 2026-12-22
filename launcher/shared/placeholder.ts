@@ -3,11 +3,16 @@ import { type JsonObject, parseJsonObject } from "./json-file.ts";
 
 const PLACEHOLDER_PREFIX = "pinata-";
 
-const API_KEY_PREFIX = "sk-";
+const TOKEN_PREFIXES = [
+  { token: "sk-ant-oat", kept: "sk-ant-oat-" },
+  { token: "sk-", kept: "sk-" },
+];
 
 const HEX_LENGTH = 24;
 
-const OPAQUE = new RegExp(`^(?:${API_KEY_PREFIX})?${PLACEHOLDER_PREFIX}[0-9a-f]{${HEX_LENGTH}}$`);
+const OPAQUE = new RegExp(
+  `^(?:${TOKEN_PREFIXES.map(({ kept }) => kept).join("|")})?${PLACEHOLDER_PREFIX}[0-9a-f]{${HEX_LENGTH}}$`,
+);
 
 const JWT = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*$/;
 
@@ -21,8 +26,11 @@ const encodeSegment = (value: unknown) => Buffer.from(JSON.stringify(value)).toS
 
 const isJsonText = (text: string) => parseJsonObject(text) !== undefined;
 
-export const placeholderFor = (salt: string, identity: string, apiKey?: unknown) => {
-  const prefix = typeof apiKey === "string" && apiKey.startsWith(API_KEY_PREFIX) ? API_KEY_PREFIX : "";
+export const placeholderFor = (salt: string, identity: string, token?: unknown) => {
+  const prefix =
+    typeof token === "string"
+      ? (TOKEN_PREFIXES.find((entry) => token.startsWith(entry.token))?.kept ?? "")
+      : "";
 
   return `${prefix}${PLACEHOLDER_PREFIX}${shortHash(sha256Hex(salt + identity), HEX_LENGTH)}`;
 };
@@ -41,11 +49,11 @@ const lastingClaims = (payload: JsonObject) =>
   Object.fromEntries(Object.entries(payload).filter(([claim]) => !CHANGING_CLAIMS.has(claim)));
 
 export const jwtShapedPlaceholder = (token: string, salt: string, identity: string) => {
-  const opaque = placeholderFor(salt, identity);
-
   if (!looksLikeJwt(token)) {
-    return opaque;
+    return placeholderFor(salt, identity, token);
   }
+
+  const opaque = placeholderFor(salt, identity);
 
   const payload = parseJsonObject(decodeSegment(token.split(".")[1] ?? "")) ?? {};
 

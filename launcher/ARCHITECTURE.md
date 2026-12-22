@@ -79,7 +79,7 @@ sandbox-contract
 
 ## Invariants
 
-- No real secret enters the container: derivers and renderers take placeholders only (`pinata-` plus a salted hash; keeps `sk-` and JWT claims, which pi reads), the proxy never substitutes in a query or body and scrubs secrets from response headers; `tests/support/expect-no-leak.ts` checks specs, argv, env, stdin and render files.
+- No real secret enters the container: derivers and renderers take placeholders (`pinata-` plus a salted hash; keeps `sk-ant-oat` or `sk-` and JWT claims pi reads), the proxy never substitutes in a query or body, scrubs secrets from response headers; `tests/support/expect-no-leak.ts` checks specs, argv, env, stdin and render files.
 - The container's only way out is the install's proxy through the relay, on an internal network with an isolated gateway; the SNI check and the private-range deny are always on.
 - `workspaceRoot` is never the home or above it, holds no protected path, and holds the git dir and common dir of every launch folder. It is mounted read-write whole, since a file bind is bypassed by letter case.
 - Host executables and inputs (host pi, git, the `update.check` and `daily` argvs, `mcp.json`) must lie outside the sandbox-writable roots by path and by real path. A local `pi install` source inside them only gets a warning.
