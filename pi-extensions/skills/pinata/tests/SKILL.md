@@ -40,6 +40,11 @@ A fake at a real boundary records what it was given and never makes the decision
 - Asserting a constant equals itself or that something is defined; instead assert behaviour that uses it.
 - Identity assertions; instead assert the output or the state left behind.
 
+## New or changed behaviour
+
+Leave every behaviour you add or change with a test that fails when it breaks, even when the task never says "test": rows in the deciding unit's table, and one wiring case in each caller that handles the new branch.
+Update the tests your change makes stale; a behaviour change that leaves old expectations behind breaks the suite.
+
 ## Bug fixes
 
 First find out why the existing test passed: a missing row, a missing assertion, a fake that covered for the code. Fix that test or row when it should have caught the bug; add a test only for a scenario none covers.
