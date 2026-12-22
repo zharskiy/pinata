@@ -7,7 +7,7 @@ import {
   sessionEntryToContextMessages,
 } from "@earendil-works/pi-coding-agent";
 import { KIB } from "../../../../shared/helpers/index.ts";
-import type { PromptTool, SessionRecord } from "../types/messages.ts";
+import type { SessionRecord } from "../types/messages.ts";
 import type { SessionHeader } from "../types/session.ts";
 import type { TranscriptItem } from "../types/view.ts";
 import { messageText } from "./message-text.ts";
@@ -20,9 +20,6 @@ type RawMessage = {
   role?: string;
   toolCallId?: string;
   content?: string | ContentPart[];
-  sections?: Record<string, string | null>;
-  toolsAdded?: PromptTool[];
-  toolsRemoved?: { name: string }[];
 };
 
 type RawEntry = {
@@ -40,49 +37,6 @@ type RawEntry = {
 };
 
 type PromptRecordData = { providerPayload?: unknown };
-
-export const promptToolOf = (tool: {
-  name: string;
-  description?: string;
-  parameters: PromptTool["parameters"];
-}): PromptTool => ({
-  name: tool.name,
-  description: tool.description ?? "",
-  parameters: tool.parameters,
-});
-
-export type Replay = { sections: Map<string, string>; tools: Map<string, PromptTool> };
-
-const replaySystemMessage = (replay: Replay, message: RawMessage) => {
-  Object.entries(message.sections ?? {}).forEach(([name, text]) => {
-    if (text === null) {
-      replay.sections.delete(name);
-      return;
-    }
-
-    replay.sections.set(name, text);
-  });
-
-  (message.toolsRemoved ?? []).forEach((tool) => {
-    replay.tools.delete(tool.name);
-  });
-
-  (message.toolsAdded ?? []).forEach((tool) => {
-    replay.tools.set(tool.name, promptToolOf(tool));
-  });
-};
-
-export const replaySystemMessages = (messages: readonly unknown[]): Replay => {
-  const replay: Replay = { sections: new Map(), tools: new Map() };
-
-  (messages as RawMessage[])
-    .filter((message) => message.role === "system")
-    .forEach((message) => {
-      replaySystemMessage(replay, message);
-    });
-
-  return replay;
-};
 
 const transcriptItem = (entry: RawEntry): TranscriptItem | undefined => {
   if (entry.type === "custom_message") {

@@ -4,6 +4,7 @@ import { createRequire, findPackageJSON } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { stripVTControlCharacters } from "node:util";
+import * as ai from "@earendil-works/pi-ai";
 import {
   fauxAssistantMessage,
   fauxProvider,
@@ -210,7 +211,10 @@ describe("pi adapter conformance", () => {
       "wrapTextWithAnsi",
     ];
 
+    const requiredAi = ["getCurrentSystemMessage", "getSupportedThinkingLevels"];
+
     expect(required.filter((name) => !(name in pi))).toEqual([]);
+    expect(requiredAi.filter((name) => !(name in ai))).toEqual([]);
     expect(requiredTui.filter((name) => !(name in tui))).toEqual([]);
   });
 

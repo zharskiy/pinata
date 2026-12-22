@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { useTempDirs } from "../../../test/framework/index.ts";
 import { namedTool, offlineModel } from "../../../test/framework/pi/index.ts";
 import { contextHost } from "../context/context-facts.ts";
+import { promptFacts } from "../context/context-prompt.ts";
 import type { HostState } from "../ui/tui-context.ts";
 
 const temp = useTempDirs();
@@ -152,6 +153,42 @@ describe("contextFacts", () => {
     ]);
     expect(facts?.tools).toEqual([{ name: "mine", source: "extension", onDemand: false, chars: 52 }]);
     expect(facts?.messages).toEqual([{ role: "user", tokens: 2, blocks: [] }]);
+  });
+
+  it("applies added and removed sections and tools in order, in system messages without content or time", () => {
+    const messages = [
+      {
+        role: "system",
+        sections: { preamble: "You are explorer.", cwd: "Current directory: /repo" },
+        toolsAdded: [
+          { name: "read", description: "Read a file.", parameters: {} },
+          { name: "ls", description: "List a directory.", parameters: {} },
+        ],
+      },
+      { role: "user", sections: { ignored: "x" } },
+      { role: "system", sections: { cwd: null }, toolsRemoved: [{ name: "ls" }] },
+    ];
+
+    const { sections, tools } = promptFacts(fakeApi(), messages, () => "ignored");
+
+    expect(sections).toEqual([{ name: "preamble", text: "You are explorer." }]);
+    expect(tools).toEqual([
+      {
+        name: "read",
+        source: "extension",
+        onDemand: false,
+        chars: JSON.stringify({ name: "read", description: "Read a file.", parameters: {} }).length,
+      },
+    ]);
+  });
+
+  it("replays sections alone from a system message without content or time", () => {
+    const messages = [{ role: "system", sections: { preamble: "You are explorer." } }];
+
+    expect(promptFacts(fakeApi(), messages, () => "ignored")).toEqual({
+      sections: [{ name: "preamble", text: "You are explorer." }],
+      tools: [],
+    });
   });
 
   it("estimates every conversation message and each assistant block, skipping system messages", () => {

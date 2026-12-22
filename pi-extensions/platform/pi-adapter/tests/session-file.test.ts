@@ -2,12 +2,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { useTempDirs } from "../../../test/framework/index.ts";
-import {
-  parseSessionLines,
-  readSessionEntries,
-  readSessionId,
-  replaySystemMessages,
-} from "../runtime/session-file.ts";
+import { parseSessionLines, readSessionEntries, readSessionId } from "../runtime/session-file.ts";
 
 const temp = useTempDirs();
 
@@ -85,29 +80,7 @@ describe("session file entries", () => {
   });
 });
 
-describe("system message replay", () => {
-  it("applies added and removed sections and tools in order", () => {
-    const messages = [
-      {
-        role: "system",
-        sections: { preamble: "You are explorer.", cwd: "Current directory: /repo" },
-        toolsAdded: [
-          { name: "read", description: "Read a file.", parameters: {} },
-          { name: "ls", description: "List a directory.", parameters: {} },
-        ],
-      },
-      { role: "user", sections: { ignored: "x" } },
-      { role: "system", sections: { cwd: null }, toolsRemoved: [{ name: "ls" }] },
-    ];
-
-    const replay = replaySystemMessages(messages);
-
-    expect([...replay.sections]).toEqual([["preamble", "You are explorer."]]);
-    expect([...replay.tools.values()]).toEqual([
-      { name: "read", description: "Read a file.", parameters: {} },
-    ]);
-  });
-
+describe("session id", () => {
   it("reads the session id from the header and nothing from a missing or headerless file", () => {
     const dir = temp.make("pi-session-id-");
     const named = join(dir, "renamed.jsonl");
