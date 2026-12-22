@@ -42,7 +42,6 @@ import { agentsDirFor } from "../model/paths.ts";
 import type { Settings } from "../model/settings.ts";
 import { resolutionError } from "./model-text.ts";
 import { createOutbox, type Outbox, wakeMessage } from "./outbox.ts";
-import { createPlacer } from "./placement.ts";
 import { batchMessage, pickResult, storeResult } from "./result.ts";
 import { createSemaphore } from "./semaphore.ts";
 import { composeTask, successorSeed } from "./task.ts";
@@ -97,7 +96,6 @@ type LaunchSlot = {
 
 type Live = {
   child?: ChildSession;
-  placing?: Promise<unknown>;
   spawning?: Promise<ChildSession | undefined>;
   lastStopReason?: StopReason;
   lastToolCalls: number;
@@ -128,14 +126,12 @@ const newBatchId = () => `b-${randomBytes(3).toString("hex")}`;
 const unique = (names: string[]) => [...new Set(names)];
 
 export const createRunner = (deps: RunnerDeps): Runner => {
-  const { place, release } = createPlacer(deps.registry);
   const semaphore = createSemaphore(() => deps.settings.maxConcurrent);
   const batches = new Map<string, Batch>();
   const lives = new Map<string, Live>();
   const launches = new Map<string, LaunchSlot>();
   const spawned = new Map<string, number>();
   const userStopped = new Set<string>();
-  const releasing = new Set<string>();
   const teardowns = new Map<string, Promise<void>>();
   let shuttingDown = false;
 
@@ -165,7 +161,7 @@ export const createRunner = (deps: RunnerDeps): Runner => {
     batch.ids
       .map((id) => deps.registry.get(id))
       .filter((entry) => entry !== undefined)
-      .every((entry) => isClosed(entry.state) && !releasing.has(entry.id));
+      .every((entry) => isClosed(entry.state));
 
   const checkBatch = (record: AgentRecord) => {
     const batch = batches.get(record.batchId);
@@ -227,10 +223,6 @@ export const createRunner = (deps: RunnerDeps): Runner => {
   };
 
   const onClosed = (record: AgentRecord) => {
-    if (record.worktree && !record.successorId) {
-      releasing.add(record.id);
-    }
-
     checkBatch(record);
     launches.delete(record.id);
     userStopped.delete(record.id);
@@ -334,15 +326,19 @@ export const createRunner = (deps: RunnerDeps): Runner => {
     deps.bus.emit("agent:usage", { id, usage, model: child.modelRef() });
   };
 
-  const disposeLive = async (id: string, live: Live) => {
+  const disposeLive = async (id: string) => {
+    const live = lives.get(id);
+
+    if (!live) {
+      return;
+    }
+
     live.unsubscribe?.();
     live.turn = "idle";
     live.outbox?.clear();
     releaseSlot(live);
 
     lives.delete(id);
-
-    await live.placing;
 
     const child = await live.spawning;
 
@@ -357,24 +353,8 @@ export const createRunner = (deps: RunnerDeps): Runner => {
     }
   };
 
-  const teardown = async (id: string) => {
-    const live = lives.get(id);
-
-    if (live) {
-      await disposeLive(id, live);
-    }
-
-    const record = deps.registry.get(id);
-
-    if (record?.worktree && releasing.has(id)) {
-      await release(record, record.worktree);
-      releasing.delete(id);
-      checkBatch(record);
-    }
-  };
-
   const releaseLive = (id: string) => {
-    const running = teardowns.get(id) ?? teardown(id).finally(() => teardowns.delete(id));
+    const running = teardowns.get(id) ?? disposeLive(id).finally(() => teardowns.delete(id));
 
     teardowns.set(id, running);
 
@@ -492,7 +472,6 @@ export const createRunner = (deps: RunnerDeps): Runner => {
       skills: record.skills,
       chainIndex: record.chainIndex + 1,
       predecessorId: record.id,
-      worktree: record.worktree,
     });
 
     const link = { id: record.id, link: successor.chainIndex };
@@ -744,25 +723,10 @@ export const createRunner = (deps: RunnerDeps): Runner => {
     const session = deps.session();
     const definition = slot.definition;
 
-    const placing = place(record, definition, session.cwd);
-
-    live.placing = placing.catch(() => undefined);
-
-    const placement = await placing;
-
-    if ("error" in placement) {
-      deps.registry.close(record.id, { state: "failed", error: placement.error });
-      return releaseLive(record.id);
-    }
-
-    if (!isOpen(record.id) || shuttingDown) {
-      return releaseLive(record.id);
-    }
-
     live.spawning = deps.runtime
       .spawn({
         id: record.id,
-        cwd: placement.cwd,
+        cwd: session.cwd,
         sessionDir: record.dir,
         parentSessionFile: session.file,
         model: slot.plan.model,
@@ -1142,8 +1106,6 @@ export const createRunner = (deps: RunnerDeps): Runner => {
         await releaseLive(record.id);
       }),
     );
-
-    await Promise.all(Array.from(releasing, releaseLive));
   };
 
   return {

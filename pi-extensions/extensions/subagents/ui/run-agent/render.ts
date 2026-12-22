@@ -15,7 +15,6 @@ import {
 import {
   agentReceipt,
   firstLine,
-  plainReceipt,
   type ReceiptSegment,
   receipt,
   singleLine,
@@ -25,7 +24,6 @@ import {
   type AgentRegistry,
   chainLinks,
   chainTerminal,
-  cleanupText,
   isClosed,
   MAIN_CALLER,
 } from "../../core/model/agent-record.ts";
@@ -73,12 +71,6 @@ const nounPhrase = (agents: { agent?: string }[]) => {
   return kind ? `${kind} ${label}` : label;
 };
 
-const worktreeCleanup = (record: AgentRecord) => {
-  const cleanup = isClosed(record.state) && record.worktree ? cleanupText(record.worktree) : undefined;
-
-  return cleanup ? `worktree ${cleanup}` : undefined;
-};
-
 type Entry = RunAgentDetails["agents"][number];
 
 const agentLine = (
@@ -99,22 +91,6 @@ const agentLine = (
   return `${name}  ${theme.fg("muted", theme.truncate(description, room))}${model}`;
 };
 
-const withCleanup = (
-  segments: ReceiptSegment[],
-  cleanup: string | undefined,
-  cols: number,
-  theme: ThemeLike,
-) => {
-  const suffix = cleanup ? `${DOT}${cleanup}` : "";
-  const whole = theme.width(plainReceipt(segments)) + theme.width(suffix);
-
-  if (!suffix || whole > cols) {
-    return receiptText(segments, cols, theme);
-  }
-
-  return `${receiptText(segments, cols, theme)}${theme.fg("muted", suffix)}`;
-};
-
 const reasonLeads = (reason: string, totals: AgentRecord, cols: number, theme: ThemeLike) => {
   const time = agentReceipt(totals, 0, { live: false }).find((part) => part.kind === "time");
   const lead = `${reason}${time ? `${DOT}${time.text}` : ""}`;
@@ -130,10 +106,9 @@ const failureLines = (
 ): string[] => {
   const { theme, state, hints } = input;
   const reason = (terminal.error ?? "unknown error").trim();
-  const cleanup = worktreeCleanup(terminal);
 
   if (reasonLeads(reason, totals, cols, theme)) {
-    return [withCleanup(agentReceipt(totals, 0, { live: false, reason }), cleanup, cols, theme)];
+    return [receiptText(agentReceipt(totals, 0, { live: false, reason }), cols, theme)];
   }
 
   const wrapped = reason.split("\n").flatMap((line) => theme.wrap(line, Math.max(1, cols)));
@@ -143,7 +118,7 @@ const failureLines = (
     hidden > 0 ? [countLine({ hidden, end: "more", noun: "line", key: hints.expandKey() }, cols, theme)] : [];
 
   return [
-    withCleanup(agentReceipt(totals, 0, { live: false }), cleanup, cols, theme),
+    receiptText(agentReceipt(totals, 0, { live: false }), cols, theme),
     ...shown.map((line) => theme.fg("error", line)),
     ...count,
   ];
@@ -156,9 +131,7 @@ const statusLines = (terminal: AgentRecord, totals: AgentRecord, input: BlockInp
     return failureLines(terminal, totals, cols, input);
   }
 
-  const segments = agentReceipt(totals, 0, { live: false });
-
-  return [withCleanup(segments, worktreeCleanup(terminal), cols, theme)];
+  return [receiptText(agentReceipt(totals, 0, { live: false }), cols, theme)];
 };
 
 const unavailableRow = (entry: Entry, input: BlockInput, cols: number): MarkedRow => {

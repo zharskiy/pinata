@@ -6,7 +6,6 @@ limit: 150000
 tools: all
 skills: all
 subagents: [scout, fetch, shell, image]
-worktree: false
 mcp: true
 ---
 You handle one task that no specialised agent fits.

@@ -10,7 +10,7 @@ import {
   singleLine,
 } from "../components/receipt.ts";
 import { isTerminal } from "../components/tree.ts";
-import { type AgentRecord, chainLinks, chainText, handoffText, worktreeText } from "../model/agent-record.ts";
+import { type AgentRecord, chainLinks, chainText, handoffText } from "../model/agent-record.ts";
 
 const SUMMARIZED: readonly AgentRecord["state"][] = ["done", "handoff", "stopped"];
 
@@ -122,10 +122,6 @@ const resultEntry = (record: AgentRecord, inlineLimit: number, links: AgentRecor
   }
 
   lines.push(finishSummary(chained ? chainTotals(links) : record));
-
-  if (record.worktree) {
-    lines.push(`Worktree: ${worktreeText(record.worktree)}`);
-  }
 
   if (record.state === "handoff") {
     lines.push(`Handoff file: ${handoffText(record)}`);

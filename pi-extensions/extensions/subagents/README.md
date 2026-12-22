@@ -25,7 +25,7 @@ Every change goes to the `reviewer` once; fixes after that review are not review
      ✗ worker  Fix the login redirect · model-a:low
        tests failed twice · 2m 10s · 31 calls · 52.4k tokens · $0.21
      ⊘ reviewer  Review the diff of PR 5 · model-b:high
-       Stopped · 3s · 0 calls · worktree removed
+       Stopped · 3s · 0 calls
 ```
 
 A panel below the editor lists running agents; `↓` selects one, `←` opens the full list.
@@ -61,7 +61,6 @@ Agent files are Markdown with YAML frontmatter; quote a value that contains `: `
 | `tools` | required | Tool names, `[]` or `all`: the tools active in the main session when the agent starts. Any tool also brings `codemode` and `tool_search`; `fetch` must be named. |
 | `skills` | required | Skill names, `[]` or `all`: every skill of the agent's caller. An unavailable name warns and is skipped. |
 | `subagents` | required | Agent names it may start, `[]` or `all`: every other agent, never itself. |
-| `worktree` | `false` | `true` runs the agent in its own git worktree under `.pi/worktrees/`. |
 | `mcp` | `true` | `false` keeps MCP servers and tools out of the agent. |
 
 The file body is the agent's role prompt, appended after `prompts/base-system-prompt.md`, which owns the result contract (`Status:` and its sections). Write the role, its rules and its sections in the body, and no output format of its own.
@@ -73,7 +72,6 @@ Shipped agents name specific models. Without credentials for them, pick one of y
 - Agents never ask you anything: dialogs are denied and an agent that needs a decision says so in its result.
 - An agent's handoff chain looks like one agent to its caller: one result, and any id of the chain reaches its live link.
 - An agent that hands off while its own helpers run waits for them; its successor starts with their results.
-- A worktree is removed without force, and its branch is deleted only when it has no new commits, so work is never thrown away. The agent's row says what became of it.
 - Results that arrive after session-limits asked for a handoff go into the new session's seed.
 - A save in `/agents setup` reaches agents started afterwards; running agents keep their settings.
 - The list keeps finished agents across `/reload` and resume, and a session started by a handoff, `/fork` or `/clone` also lists the previous session's agents. With [prune](../prune/README.md) on, old runs are removed with their sessions.

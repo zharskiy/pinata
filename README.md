@@ -51,7 +51,7 @@ The package installs two skills, `pinata-self-description` and `pinata-code-styl
 
 **Agents and tools**
 
-- **[subagents](pi-extensions/extensions/subagents/README.md)**: background agents you run, watch, message and stop from the main session, optionally in their own git worktree, with MCP tools. A panel below the editor and an `/agents` overlay.
+- **[subagents](pi-extensions/extensions/subagents/README.md)**: background agents you run, watch, message and stop from the main session, with MCP tools. A panel below the editor and an `/agents` overlay.
 - **[questionnaire](pi-extensions/extensions/questionnaire/README.md)**: a tool the model uses to ask you a batch of multiple-choice questions in one inline form.
 - **[style](pi-extensions/extensions/style/README.md)**: `/style concise` for short, result-first replies from the main session; `/style normal` turns it off.
 

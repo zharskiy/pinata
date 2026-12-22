@@ -68,12 +68,11 @@ export {
   settingsPath,
   writeSettingsFile,
 } from "./plugin/settings-files.ts";
-export { ensureProjectSubdir, projectPath } from "./project-dir.ts";
+export { projectPath } from "./project-dir.ts";
 export {
   RUN_MANIFEST,
-  type RunCleanup,
   type RunManifest,
-  runRules,
+  runLinks,
   runsDir,
   sessionlessStemsRoot,
   sessionStem,

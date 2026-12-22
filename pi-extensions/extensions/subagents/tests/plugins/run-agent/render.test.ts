@@ -219,7 +219,6 @@ const SAMPLE_CLOSED: Spec[] = [
     state: "stopped",
     start: 239_000,
     end: 242_000,
-    values: { worktree: { path: "/w", branch: "pi-agents/r-1", base: "abc", cwd: "/w", cleanup: "removed" } },
   },
 ];
 
@@ -253,7 +252,7 @@ describe("run_agent block samples", () => {
       "    ✗ worker  Fix the login redirect · model-a:low",
       "      tests failed twice · 2m 10s · 31 calls · 52.4k tokens · $0.21",
       "    ⊘ reviewer  Review the diff of PR 5 · model-b:high",
-      "      Stopped · 3s · 0 calls · worktree removed",
+      "      Stopped · 3s · 0 calls",
     ]);
   });
 
@@ -293,25 +292,6 @@ describe("run_agent block samples", () => {
 });
 
 describe("run_agent block rows", () => {
-  it("appends the worktree outcome to closed rows", () => {
-    const worktree = { path: "/w", branch: "pi-agents/x-1", base: "abc", cwd: "/w" };
-    const status = (cleanup: "removed" | "branch kept" | "kept", state: AgentState = "done") =>
-      batch([
-        {
-          agent: "scout",
-          description: "a",
-          state,
-          end: 1_000,
-          values: { worktree: { ...worktree, cleanup } },
-        },
-      ]).draw()[2];
-
-    expect(status("branch kept", "handoff")).toBe(
-      "      Handed off · 1s · worktree removed; branch pi-agents/x-1 kept",
-    );
-    expect(status("kept")).toBe("      1s · worktree kept");
-  });
-
   it("renders a chain as one row with #n and summed figures", async () => {
     const harness = withWorker();
     const result = await launched(harness, [THREE[0]]);

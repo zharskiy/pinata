@@ -373,6 +373,29 @@ describe("run_agent batches", () => {
     expect(runtime.children.every((child) => child.aborted && child.disposed)).toBe(true);
     expect(hiddenMessageTexts(host)).toEqual([]);
   });
+
+  it("disposes a child whose spawn was still running at shutdown", async () => {
+    const { run, runtime, host, registry } = setup();
+    const spawn = runtime.spawn;
+    let finishSpawn = () => {};
+
+    runtime.spawn = async (spec) => {
+      await new Promise<void>((resolve) => {
+        finishSpawn = resolve;
+      });
+
+      return spawn(spec);
+    };
+
+    await run(tasks(1));
+
+    const shutdown = host.shutdown("quit");
+
+    finishSpawn();
+    await shutdown;
+
+    expect(runtime.child(registry.list()[0].id).disposed).toBe(true);
+  });
 });
 
 describe("allowed subagents", () => {

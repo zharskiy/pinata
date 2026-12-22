@@ -65,7 +65,7 @@ The package ships every extension's `README.md` and every `ARCHITECTURE.md` (the
 - **No provider knowledge.** No code or prompt names a model provider or a model id; pi resolves providers, credentials and models, the harness passes `provider/id[:thinking]` strings through, and cost is pi's own usage figure. Only the shipped agent files name their `model`; unit-test fixtures use invented names. This keeps pinata working with whatever providers the user's pi has.
 - **User-facing failures are data, not exceptions.** A failed agent is a closed record with its error, also when its launch or settle step throws; tool misuse returns an error result; bad settings or agent files become warnings and are skipped. A throw would take down the user's session or leave a batch that never settles.
 - **Write locations.** Extensions write only where [Files written](#files-written) says, so a user can find, back up or delete everything pinata leaves behind.
-- **Deletion.** Only prune deletes, within the rules in [prune's sweep](pi-extensions/extensions/prune/core/sweep/ARCHITECTURE.md#safety); subagents may also remove a `worktree: true` agent's checkout and branch. A user's sessions are not recoverable once gone.
+- **Deletion.** Only prune deletes, within the rules in [prune's sweep](pi-extensions/extensions/prune/core/sweep/ARCHITECTURE.md#safety). A user's sessions are not recoverable once gone.
 - **Private by convention.** Class members outside a unit's API are `private` or `#`; no tool checks it.
 
 ## Files written
@@ -80,9 +80,8 @@ Extensions write under pi's agent dir (`~/.pi/agent` by default) or session dir 
 Outside them:
 
 - handoff documents in the OS temp dir: `pi-handoff/<session id>/main-handoff.md` for the main session and `pi-handoff/<session id>/<agent id>-handoff.md` for agents;
-- `worktree: true` agents: a checkout under `<cwd>/.pi/worktrees/`, git's `pi-agents/<agent id>-<base36 time>` branch and its `.git/worktrees/` metadata, and `<cwd>/.pi/worktrees/.gitignore` containing `*`, written when missing even into an existing, tracked `.pi/` so checkouts never show in git;
 - one project file, written on the user's command in a trusted project: `.pi/pi-subagents.json` from `/agents setup`, whose write may follow a model tool call once the user confirms the form;
-- `<cwd>/.pi/.gitignore` containing `*`, written only when one of these writers creates `.pi/`. Every write under `<cwd>/.pi/` goes through `writeSettingsFile` or `ensureProjectSubdir` from `pi-extensions/platform/shared`, which own the `.pi` name, so a new `.pi/` stays out of git; an existing `.pi/` gets no `.gitignore` of its own, only the one inside `worktrees/`.
+- `<cwd>/.pi/.gitignore` containing `*`, written only when that write creates `.pi/`. Every write under `<cwd>/.pi/` goes through `writeSettingsFile` from `pi-extensions/platform/shared`, which owns the `.pi` name, so a new `.pi/` stays out of git; an existing `.pi/` gets no `.gitignore` of its own.
 
 `/agents create` writes nothing itself: it briefs the main session, whose write tool creates `.pi/agents/<name>.md` or the user agent file. Registries, ledgers and limit phases live in memory and are lost on reload.
 

@@ -69,22 +69,6 @@ describe("agent run rules", () => {
     expect([file, old].map(existsSync)).toEqual([true, true]);
   });
 
-  it("spares a run whose worktree checkout or branch was kept or never released", async () => {
-    const layout = fabricate();
-    const worktree = { path: "/repo/.pi/worktrees/w", branch: "pi-agents/w", base: "abc", cwd: "/repo" };
-    const spared = ["kept", "branch kept", undefined].map((cleanup, index) =>
-      layout.run("s1", `worker-${index}`, OLD, { worktree: { ...worktree, cleanup } }),
-    );
-    const removed = layout.run("s1", "worker-removed", OLD, {
-      worktree: { ...worktree, cleanup: "removed" },
-    });
-
-    await layout.prune();
-
-    expect(spared.map(existsSync)).toEqual([true, true, true]);
-    expect(existsSync(removed)).toBe(false);
-  });
-
   it("prunes a chain only when every link is past the cutoff", async () => {
     const layout = fabricate();
     const chain = (prefix: string, times: number[]) =>
@@ -129,17 +113,6 @@ describe("agent run rules", () => {
     await layout.prune();
 
     expect(existsSync(first)).toBe(true);
-  });
-
-  it("keeps a whole chain when one link spares its worktree", async () => {
-    const layout = fabricate();
-    const worktree = { path: "/w", branch: "pi-agents/w", base: "abc", cwd: "/w", cleanup: "kept" };
-    const first = layout.run("s1", "worker-1", OLD, { successorId: "worker-2" });
-    const second = layout.run("s1", "worker-2", OLD, { predecessorId: "worker-1", worktree });
-
-    await layout.prune();
-
-    expect([first, second].map(existsSync)).toEqual([true, true]);
   });
 
   it("ends a chain at a missing link and survives a cycle", async () => {

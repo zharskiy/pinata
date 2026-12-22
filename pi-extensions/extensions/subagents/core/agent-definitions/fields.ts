@@ -52,7 +52,6 @@ const RULES: { [K in FieldKey]: FieldRule } = {
     namesMeaning: "agent names it may start",
     allMeaning: "every other agent",
   },
-  worktree: { kind: "switch", required: false },
   mcp: { kind: "switch", required: false },
 };
 

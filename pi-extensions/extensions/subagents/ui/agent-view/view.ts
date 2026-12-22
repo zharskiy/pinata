@@ -21,13 +21,7 @@ import {
 import type { ViewData } from "../../core/agent-view/source.ts";
 import { agentReceipt, type ReceiptSegment, singleLine } from "../../core/components/receipt.ts";
 import { tickFor } from "../../core/components/refresh.ts";
-import {
-  type AgentRecord,
-  chainText,
-  handoffText,
-  isClosed,
-  worktreeText,
-} from "../../core/model/agent-record.ts";
+import { type AgentRecord, chainText, handoffText, isClosed } from "../../core/model/agent-record.ts";
 import { type ContextUse, contextUse } from "../../core/model/context-limit.ts";
 import { agentName } from "../components/agent-row.ts";
 import { alignRight, innerWidth, padLine, receiptText, truncatePainted } from "../components/format.ts";
@@ -137,7 +131,6 @@ export const headerLines = (
     ...errorLines(record, theme, inner),
     ...(chain.length > 1 ? [dim(chainLine)] : []),
     ...handoffLines(record, theme, inner),
-    ...(record.worktree ? [dim(`Worktree ${worktreeText(record.worktree)}`)] : []),
     theme.fg("dim", "─".repeat(Math.max(0, width))),
   ];
 };

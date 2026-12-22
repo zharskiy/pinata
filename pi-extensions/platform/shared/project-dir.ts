@@ -27,24 +27,12 @@ const ensureProjectDir = (cwd: string) => {
 
 export const projectPath = (cwd: string, relativePath = "") => join(cwd, PROJECT_DIR, relativePath);
 
-export const ensureProjectSubdir = (cwd: string, relativePath: string, { ignored = false } = {}) => {
-  const dir = projectPath(cwd, relativePath);
-
-  ensureProjectDir(cwd);
-
-  mkdirSync(dir, { recursive: true });
-
-  if (ignored) {
-    ignoreFromGit(dir);
-  }
-
-  return dir;
-};
-
 export const writeProjectFile = (cwd: string, relativePath: string, text: string) => {
   const path = projectPath(cwd, relativePath);
 
-  ensureProjectSubdir(cwd, dirname(relativePath));
+  ensureProjectDir(cwd);
+
+  mkdirSync(dirname(path), { recursive: true });
 
   writeFileSync(path, text);
 
