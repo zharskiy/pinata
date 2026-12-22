@@ -2,27 +2,20 @@
 
 ## [1.8.0](https://github.com/zharskiy/pinata/compare/v1.7.3...v1.8.0) (2026-12-22)
 
-
 ### Features
 
-* **launcher:** name the stdio MCP servers that will likely fail in the sandbox ([22486ce](https://github.com/zharskiy/pinata/commit/22486ce198f5ea5d3c154c00f624db8290160782))
-
+* **launcher:** A launch names each stdio MCP server that will likely fail in the sandbox because no credential rule covers its masked values ([22486ce](https://github.com/zharskiy/pinata/commit/22486ce198f5ea5d3c154c00f624db8290160782))
 
 ### Bug Fixes
 
-* **launcher:** accept an sk- placeholder in credentials.rules ([8623a0f](https://github.com/zharskiy/pinata/commit/8623a0fc5df0b43dcdbe2580689c81bc497a8153))
-* **launcher:** accept comments and trailing commas only in models.json ([f1002b6](https://github.com/zharskiy/pinata/commit/f1002b64415e12e2066741ca1464696c9ef28b2a))
-* **launcher:** derive header rules only for headers pi sends ([ff7c2ea](https://github.com/zharskiy/pinata/commit/ff7c2ea27680ad573da3251439a720a9ffa3ed97))
-* **launcher:** give image and classifier providers their API host ([e8169df](https://github.com/zharskiy/pinata/commit/e8169dfdf49ca58d2ccee1bd24ec662c1e6f66c0))
-* **launcher:** keep provider hosts when one key lookup throws ([fe73c51](https://github.com/zharskiy/pinata/commit/fe73c518445e98060f08fa5b2b2db361013baf55))
-* **launcher:** keep the login token prefix pi checks in placeholders ([a658b6b](https://github.com/zharskiy/pinata/commit/a658b6b9b236b8509961b0e13914d4bc47dcb3aa))
-* **launcher:** keep the sk- of an API key in its placeholder ([2472524](https://github.com/zharskiy/pinata/commit/247252432e61b9d7258117f3d55b32e2b129d43e))
-* **launcher:** mask header secrets in pi 1.11 image and classifier model overrides ([8d88cc0](https://github.com/zharskiy/pinata/commit/8d88cc07e750ec427e28c537567a10b7f1ca9f64))
-* **launcher:** mask secrets in unknown host pi fields ([45f87a0](https://github.com/zharskiy/pinata/commit/45f87a0be87734c33e1c2324bdff4a30be29cf16))
-* **launcher:** read host pi files with a BOM, comments or trailing commas ([f79c407](https://github.com/zharskiy/pinata/commit/f79c4077f590152995dbea44443e80f1c575c564))
-* **pi-adapter:** name a skill read by the path as written ([6ae594a](https://github.com/zharskiy/pinata/commit/6ae594aac6a2aa5ed567ecdb050cea4af745d590))
-* **pi-adapter:** wait for the children's credential writes at session shutdown ([3c952f5](https://github.com/zharskiy/pinata/commit/3c952f51f66f01de90a8f2c1664b2829b9575fa0))
-* **subagents:** write the agent manifest atomically ([6ba7847](https://github.com/zharskiy/pinata/commit/6ba784794b34f9373e1bcbfb8b5d46817e097713))
+* **launcher:** Secret-looking values in more fields of `models.json`, `mcp.json` and `auth.json`, such as headers of image and classifier model overrides, are now masked in the sandbox ([45f87a0](https://github.com/zharskiy/pinata/commit/45f87a0be87734c33e1c2324bdff4a30be29cf16), [8d88cc0](https://github.com/zharskiy/pinata/commit/8d88cc07e750ec427e28c537567a10b7f1ca9f64), [ff7c2ea](https://github.com/zharskiy/pinata/commit/ff7c2ea27680ad573da3251439a720a9ffa3ed97))
+* **launcher:** An Anthropic subscription login is no longer sent as an API key from the sandbox ([a658b6b](https://github.com/zharskiy/pinata/commit/a658b6b9b236b8509961b0e13914d4bc47dcb3aa))
+* **launcher:** Requests with an OpenAI API key no longer lose their output limit, temperature and prompt cache options in the sandbox ([2472524](https://github.com/zharskiy/pinata/commit/247252432e61b9d7258117f3d55b32e2b129d43e), [8623a0f](https://github.com/zharskiy/pinata/commit/8623a0fc5df0b43dcdbe2580689c81bc497a8153))
+* **launcher:** Image and classifier providers can now reach their API from the sandbox ([e8169df](https://github.com/zharskiy/pinata/commit/e8169dfdf49ca58d2ccee1bd24ec662c1e6f66c0), [fe73c51](https://github.com/zharskiy/pinata/commit/fe73c518445e98060f08fa5b2b2db361013baf55))
+* **launcher:** A `models.json` with comments or trailing commas, or a pi config file that starts with a byte order mark, is no longer ignored ([f79c407](https://github.com/zharskiy/pinata/commit/f79c4077f590152995dbea44443e80f1c575c564), [f1002b6](https://github.com/zharskiy/pinata/commit/f1002b64415e12e2066741ca1464696c9ef28b2a))
+* **pi-adapter:** Quitting pi while a subagent's sign-in is being refreshed no longer loses the login ([3c952f5](https://github.com/zharskiy/pinata/commit/3c952f51f66f01de90a8f2c1664b2829b9575fa0))
+* **pi-adapter:** On pi 1.11, the row for a skill read names the skill pi actually read when the path has a leading `@` or Unicode spaces ([6ae594a](https://github.com/zharskiy/pinata/commit/6ae594aac6a2aa5ed567ecdb050cea4af745d590))
+* **subagents:** A crash while an agent's record is being saved no longer drops the agent from the list ([6ba7847](https://github.com/zharskiy/pinata/commit/6ba784794b34f9373e1bcbfb8b5d46817e097713))
 
 ## [1.7.3](https://github.com/zharskiy/pinata/compare/v1.7.2...v1.7.3) (2026-12-16)
 
