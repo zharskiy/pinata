@@ -81,7 +81,7 @@ Outside them:
 
 - handoff documents in the OS temp dir: `pi-handoff/<session id>/main-handoff.md` for the main session and `pi-handoff/<session id>/<agent id>-handoff.md` for agents;
 - one project file, written on the user's command in a trusted project: `.pi/pi-subagents.json` from `/agents setup`, whose write may follow a model tool call once the user confirms the form;
-- `<cwd>/.pi/.gitignore` containing `*`, written only when one of these writers creates `.pi/`. Every write under `<cwd>/.pi/` goes through `writeSettingsFile` from `pi-extensions/platform/shared`, which owns the `.pi` name, so a new `.pi/` stays out of git; an existing `.pi/` gets no `.gitignore` of its own.
+- `<cwd>/.pi/.gitignore` containing `*`, written only when that write creates `.pi/`. Every write under `<cwd>/.pi/` goes through `writeSettingsFile` from `pi-extensions/platform/shared`, which owns the `.pi` name, so a new `.pi/` stays out of git; an existing `.pi/` gets no `.gitignore` of its own.
 
 `/agents create` writes nothing itself: it briefs the main session, whose write tool creates `.pi/agents/<name>.md` or the user agent file. Registries, ledgers and limit phases live in memory and are lost on reload.
 

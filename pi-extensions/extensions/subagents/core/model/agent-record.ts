@@ -149,7 +149,7 @@ export type AgentRegistry = {
   get(id: string): AgentRecord | undefined;
   list(): AgentRecord[];
   batch(batchId: string): AgentRecord[];
-  update(id: string, patch: Partial<AgentRecord>): AgentRecord;
+  update(id: string, patch: Partial<AgentRecord>): void;
   close(id: string, patch: Partial<AgentRecord> & { state: AgentState }): AgentRecord;
 };
 

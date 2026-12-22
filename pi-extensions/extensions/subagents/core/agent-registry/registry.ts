@@ -119,8 +119,6 @@ export const createRegistry = (options: RegistryOptions): AgentRegistry => {
     }
 
     options.bus.emit("agent:changed", record);
-
-    return record;
   };
 
   const close = (id: string, patch: Partial<AgentRecord> & { state: AgentRecord["state"] }) => {

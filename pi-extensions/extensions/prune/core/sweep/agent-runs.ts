@@ -1,12 +1,12 @@
 import { readFile, rm, rmdir } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { parseJsonOrUndefined } from "../../../../../shared/helpers/index.ts";
-import { RUN_MANIFEST, runRules, runsDir, sessionStem } from "../../../../platform/shared/index.ts";
+import { RUN_MANIFEST, runLinks, runsDir, sessionStem } from "../../../../platform/shared/index.ts";
 import { pathKey } from "./path-key.ts";
 import { pooled } from "./pool.ts";
 import { type Aged, measure, type Sized, subdirsIn, unlinked } from "./real-dirs.ts";
 
-export type Run = Sized & { id: string; touched: number; keep: boolean; links: string[] };
+export type Run = Sized & { id: string; touched: number; links: string[] };
 
 export const SESSION_EXT = ".jsonl";
 
@@ -24,16 +24,15 @@ const unreadable = (dir: string): Run => ({
   dir,
   touched: Number.POSITIVE_INFINITY,
   bytes: 0,
-  keep: true,
   links: [],
 });
 
 const readRun = async (dir: string): Promise<Run> => {
   try {
-    const rules = runRules(parseJsonOrUndefined(await readFile(join(dir, RUN_MANIFEST), "utf8")));
+    const links = runLinks(parseJsonOrUndefined(await readFile(join(dir, RUN_MANIFEST), "utf8")));
     const { touched, bytes } = await measure(dir);
 
-    return { id: basename(dir), dir, touched, bytes, keep: false, ...rules };
+    return { id: basename(dir), dir, touched, bytes, links };
   } catch {
     return unreadable(dir);
   }
@@ -55,7 +54,7 @@ const gather = (runs: Map<string, Run>, id: string, chain: Set<Run>) => {
 };
 
 const expired = (runs: Map<string, Run>, run: Run, cutoff: number) =>
-  Array.from(gather(runs, run.id, new Set())).every((link) => link.touched < cutoff && !link.keep);
+  Array.from(gather(runs, run.id, new Set())).every((link) => link.touched < cutoff);
 
 const readRuns = async (stems: readonly string[]) => {
   const dirs = await pooled(stems, (stem) => subdirsIn(runsDir(stem)));

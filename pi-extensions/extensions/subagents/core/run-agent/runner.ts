@@ -326,7 +326,13 @@ export const createRunner = (deps: RunnerDeps): Runner => {
     deps.bus.emit("agent:usage", { id, usage, model: child.modelRef() });
   };
 
-  const disposeLive = async (id: string, live: Live) => {
+  const disposeLive = async (id: string) => {
+    const live = lives.get(id);
+
+    if (!live) {
+      return;
+    }
+
     live.unsubscribe?.();
     live.turn = "idle";
     live.outbox?.clear();
@@ -347,16 +353,8 @@ export const createRunner = (deps: RunnerDeps): Runner => {
     }
   };
 
-  const teardown = async (id: string) => {
-    const live = lives.get(id);
-
-    if (live) {
-      await disposeLive(id, live);
-    }
-  };
-
   const releaseLive = (id: string) => {
-    const running = teardowns.get(id) ?? teardown(id).finally(() => teardowns.delete(id));
+    const running = teardowns.get(id) ?? disposeLive(id).finally(() => teardowns.delete(id));
 
     teardowns.set(id, running);
 

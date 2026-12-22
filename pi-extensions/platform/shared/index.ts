@@ -72,7 +72,7 @@ export { projectPath } from "./project-dir.ts";
 export {
   RUN_MANIFEST,
   type RunManifest,
-  runRules,
+  runLinks,
   runsDir,
   sessionlessStemsRoot,
   sessionStem,

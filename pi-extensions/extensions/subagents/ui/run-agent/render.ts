@@ -106,6 +106,7 @@ const failureLines = (
 ): string[] => {
   const { theme, state, hints } = input;
   const reason = (terminal.error ?? "unknown error").trim();
+
   if (reasonLeads(reason, totals, cols, theme)) {
     return [receiptText(agentReceipt(totals, 0, { live: false, reason }), cols, theme)];
   }

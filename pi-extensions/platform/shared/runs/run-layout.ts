@@ -14,10 +14,8 @@ export const runsDir = (stem: string) => join(stem, "agents");
 
 export const sessionlessStemsRoot = (agentDir: string) => join(agentDir, "pi-agent-runs");
 
-export const runRules = (manifest: unknown) => {
+export const runLinks = (manifest: unknown) => {
   const run = isPlainObject(manifest) ? manifest : {};
 
-  return {
-    links: [run.predecessorId, run.successorId].filter((id): id is string => typeof id === "string"),
-  };
+  return [run.predecessorId, run.successorId].filter((id): id is string => typeof id === "string");
 };
