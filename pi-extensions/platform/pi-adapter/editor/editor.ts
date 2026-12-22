@@ -42,6 +42,7 @@ type EmptyKey = "emptyLeft" | "emptyDown";
 class HostEditor extends CustomEditor {
   private readonly keys: KeybindingsManager;
   private readonly hooks: SharedEditor;
+  private readonly inputs: EditorHistory;
   private bottomBorder = "";
   private scrolled = false;
 
@@ -50,12 +51,19 @@ class HostEditor extends CustomEditor {
     theme: EditorTheme,
     keybindings: KeybindingsManager,
     hooks: SharedEditor,
-    history: EditorHistory,
+    inputs: EditorHistory,
   ) {
     super(tui, theme, keybindings, { embedWorkingStatus: true });
     this.keys = keybindings;
     this.hooks = hooks;
-    history.attach(this);
+    this.inputs = inputs;
+
+    inputs.replay((text) => this.addToHistory(text));
+  }
+
+  addToHistory(text: string) {
+    this.inputs.record(text);
+    super.addToHistory(text);
   }
 
   protected renderTopBorder(width: number, hidden: number): string {
@@ -194,9 +202,9 @@ export const createEditorHooks = (tuiCtx: () => ExtensionContext | undefined): E
     }
 
     if (!active) {
-      const history = takeHistory(hooks);
+      const inputs = takeHistory(hooks);
 
-      hooks.installed = (tui, theme, keybindings) => new HostEditor(tui, theme, keybindings, hooks, history);
+      hooks.installed = (tui, theme, keybindings) => new HostEditor(tui, theme, keybindings, hooks, inputs);
       ctx.ui.setEditorComponent(hooks.installed);
     }
   };
