@@ -1,9 +1,11 @@
 import { closeSync, openSync, readFileSync, readSync } from "node:fs";
 import {
   buildContextEntries,
+  type FileEntry,
   migrateSessionEntries,
   parseSessionEntries,
   type SessionEntry,
+  SessionManager,
   sessionEntryToContextMessages,
 } from "@earendil-works/pi-coding-agent";
 import { KIB } from "../../../../shared/helpers/index.ts";
@@ -25,7 +27,6 @@ type RawMessage = {
 type RawEntry = {
   id?: string;
   parentSession?: string;
-  parentId?: string | null;
   type?: string;
   customType?: string;
   data?: unknown;
@@ -168,38 +169,23 @@ const branchItems = (entry: RawEntry): TranscriptItem[] => {
 
 type SessionBranch = { items: TranscriptItem[]; custom: { customType: string; data: unknown }[] };
 
-const leafOf = (entries: RawEntry[], byId: Map<string | undefined, RawEntry>, leafId: string | null) => {
+const leafPath = (entries: FileEntry[], leafId: string | null) => {
   if (leafId === null) {
-    return undefined;
+    return [];
   }
 
-  return byId.get(leafId) ?? entries.at(-1);
-};
+  const session = SessionManager.inMemory(undefined, undefined, entries);
 
-const leafPath = (entries: RawEntry[], leafId: string | null) => {
-  const byId = new Map(entries.map((entry) => [entry.id, entry]));
-  const parentOf = (entry: RawEntry) => (entry.parentId ? byId.get(entry.parentId) : undefined);
-
-  const step = ({ at, path }: { at?: RawEntry; path: RawEntry[] }) => {
-    if (!at) {
-      return { path };
-    }
-
-    path.push(at);
-
-    return { at: parentOf(at), path };
-  };
-
-  return entries.reduce(step, { at: leafOf(entries, byId, leafId), path: [] }).path.reverse();
+  return session.getBranch(session.getEntry(leafId) ? leafId : undefined);
 };
 
 export const readSessionBranch = (file: string, leafId: string | null): SessionBranch => {
   const entries = parseEntries(readFileSync(file, "utf8"));
   const branch = buildContextEntries(entries as SessionEntry[], leafId) as RawEntry[];
 
-  const custom = leafPath(entries, leafId)
+  const custom = leafPath(entries as FileEntry[], leafId)
     .filter((entry) => entry.type === "custom")
-    .map((entry) => ({ customType: entry.customType ?? "", data: entry.data }));
+    .map(({ customType, data }) => ({ customType: customType ?? "", data }));
 
   return { items: branch.flatMap(branchItems), custom };
 };

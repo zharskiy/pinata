@@ -2,7 +2,12 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { useTempDirs } from "../../../test/framework/index.ts";
-import { parseSessionLines, readSessionEntries, readSessionId } from "../runtime/session-file.ts";
+import {
+  parseSessionLines,
+  readSessionBranch,
+  readSessionEntries,
+  readSessionId,
+} from "../runtime/session-file.ts";
 
 const temp = useTempDirs();
 
@@ -77,6 +82,79 @@ describe("session file entries", () => {
     expect(hook?.message?.role).toBe("custom");
     expect(compaction?.firstKeptEntryId).toBe(kept?.id);
     expect(compaction?.firstKeptEntryIndex).toBeUndefined();
+  });
+});
+
+describe("session branch", () => {
+  const custom = (id: string, parentId: string | null) => ({
+    type: "custom",
+    id,
+    parentId,
+    customType: "note",
+    data: id,
+  });
+
+  const message = (id: string, parentId: string | null, text: string) => ({
+    type: "message",
+    id,
+    parentId,
+    message: { role: "user", content: text },
+  });
+
+  const entries = [
+    { type: "session", version: 3, id: "s", cwd: "/repo" },
+    custom("c1", null),
+    message("m1", "c1", "first"),
+    message("m2", "m1", "abandoned"),
+    custom("c2", "m2"),
+    message("m3", "m1", "kept"),
+    {
+      type: "compaction",
+      id: "k",
+      parentId: "m3",
+      summary: "earlier",
+      firstKeptEntryId: "m3",
+      tokensBefore: 1,
+    },
+    custom("c3", "k"),
+  ];
+
+  const branchOf = (leafId: string | null, lines: object[] = entries) => {
+    const file = join(temp.make("pi-session-branch-"), "session.jsonl");
+
+    writeFileSync(file, lines.map((line) => JSON.stringify(line)).join("\n"));
+
+    const { items, custom } = readSessionBranch(file, leafId);
+
+    return {
+      items: items.map((item) => (item.kind === "user" ? item.text : item.kind)),
+      custom: custom.map((entry) => entry.data),
+    };
+  };
+
+  it("follows the leaf's own branch", () => {
+    expect(branchOf("c2")).toEqual({ items: ["entry", "first", "abandoned", "entry"], custom: ["c1", "c2"] });
+  });
+
+  it("keeps the custom entries a compaction dropped from the transcript", () => {
+    expect(branchOf("c3")).toEqual({ items: ["summary", "kept", "entry"], custom: ["c1", "c3"] });
+  });
+
+  it("falls back to the last entry for an unknown leaf and is empty for none", () => {
+    expect(branchOf("gone")).toEqual(branchOf("c3"));
+    expect(branchOf(null)).toEqual({ items: [], custom: [] });
+  });
+
+  it("reads a file without a header as an old, unbranched one", () => {
+    expect(branchOf("m1", entries.slice(1))).toEqual({
+      items: ["summary", "entry"],
+      custom: ["c1", "c2", "c3"],
+    });
+  });
+
+  it("is empty for a file without entries", () => {
+    expect(branchOf("m1", entries.slice(0, 1))).toEqual({ items: [], custom: [] });
+    expect(branchOf("m1", [])).toEqual({ items: [], custom: [] });
   });
 });
 
