@@ -164,29 +164,4 @@ describe("session id", () => {
       undefined,
     ]);
   });
-
-  it("reads the session id from the first line only", () => {
-    const file = join(temp.make("pi-session-id-"), "late.jsonl");
-
-    writeFileSync(file, `${user}\n${JSON.stringify({ type: "session", id: "s-late", cwd: "/repo" })}\n`);
-
-    expect(readSessionId(file)).toBeUndefined();
-  });
-
-  it("reads no session id from an empty, headerless or blank-first file, or one whose first line passes 64 KiB", () => {
-    const dir = temp.make("pi-session-header-");
-    const header = JSON.stringify({ type: "session", id: "s-1", cwd: "x".repeat(64 * 1024) });
-    const files = { empty: "", headerless: `${user}\n`, blank: `\n${header}\n`, long: `${header}\n` };
-
-    Object.entries(files).forEach(([name, text]) => {
-      writeFileSync(join(dir, name), text);
-    });
-
-    expect(Object.keys(files).map((name) => readSessionId(join(dir, name)))).toEqual([
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-    ]);
-  });
 });

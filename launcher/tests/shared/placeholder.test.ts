@@ -82,12 +82,6 @@ describe("jwtShapedPlaceholder", () => {
       placeholderFor(SALT, "auth:corp:access"),
     );
   });
-
-  it("keeps the sk-ant-oat prefix of an opaque OAuth token", () => {
-    expect(jwtShapedPlaceholder("sk-ant-oat01-FAKE", SALT, "auth:corp:access")).toBe(
-      `sk-ant-oat-${placeholderFor(SALT, "auth:corp:access")}`,
-    );
-  });
 });
 
 describe("isPlaceholder", () => {

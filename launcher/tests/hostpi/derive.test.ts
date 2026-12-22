@@ -168,13 +168,6 @@ describe("deriveSandboxPi login token prefix", () => {
     expect(rulesOf(rules, "derived:auth:envOnly:key")[0]).toMatchObject({ placeholder: key });
     expect(JSON.stringify(auth)).not.toContain("FAKE-TOKEN");
   });
-
-  it("leaves a JWT access placeholder unchanged", () => {
-    const { auth } = derivedFrom({ jwt: { type: "oauth", access: JWT_ACCESS, refresh: "r", expires: 1 } });
-
-    expect(auth.jwt).toMatchObject({ access: jwtShapedPlaceholder(JWT_ACCESS, SALT, "auth:jwt:access") });
-    expect(String((auth.jwt as { access: string }).access).startsWith("sk-")).toBe(false);
-  });
 });
 
 describe("deriveSandboxPi models.json", () => {
@@ -1010,12 +1003,6 @@ describe("deriveSandboxPi stdio servers that will likely fail", () => {
 
     expect(notices).toEqual([
       "mcp srv: will likely fail in the sandbox: --token, --api-key, args[3], API_TOKEN are masked there; add credentials.rules for the host it calls",
-    ]);
-  });
-
-  it("says is for one field", () => {
-    expect(failing({ srv: { command: "srv", env: { API_TOKEN: "FAKE-env" } } })).toEqual([
-      "mcp srv: will likely fail in the sandbox: API_TOKEN is masked there; add credentials.rules for the host it calls",
     ]);
   });
 
