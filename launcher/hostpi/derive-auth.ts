@@ -11,6 +11,7 @@ import {
   rulesFor,
   type Section,
 } from "./rules.ts";
+import { isSecretValue } from "./secret-fields.ts";
 import type { JsonObject, ProviderHosts } from "./types.ts";
 
 export interface AuthSources {
@@ -95,7 +96,11 @@ const oauthEntry = (
   const access = typeof entry.access === "string" ? entry.access : "";
   const placeholder = jwtShapedPlaceholder(access, context.salt, identity);
   const kept = Object.entries(entry).filter(
-    ([key, value]) => isPrimitive(value) && !OAUTH_SECRET_FIELDS.has(key) && !isSecretName(key),
+    ([key, value]) =>
+      isPrimitive(value) &&
+      !OAUTH_SECRET_FIELDS.has(key) &&
+      !isSecretName(key) &&
+      !isSecretValue(String(value)),
   );
   const rendered = {
     ...Object.fromEntries(kept),

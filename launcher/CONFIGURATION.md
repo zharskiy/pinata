@@ -294,6 +294,8 @@ A stdio server's env values and flag values become placeholders when:
 
 Empty values, `true`, `false`, `yes`, `no`, `on`, `off` and numbers stay. Nothing fills these placeholders until a credential rule covers the host the server calls.
 
+The other fields of `models.json` and `mcp.json` follow the same name and value rules; a header anywhere in a provider also gets a rule.
+
 ### MCP sign-in
 
 MCP servers sign in on your Mac: a launch runs `pi mcp login <name>` when a token is missing, and the proxy opens a browser sign-in when one expires. Ctrl-C at the paste prompt skips it and the launch goes on without that token; a skipped or failed sign-in is not retried at launch for 24 h. A server only in a project's `.pi/mcp.json` gets no token; add it with `pi mcp add`.

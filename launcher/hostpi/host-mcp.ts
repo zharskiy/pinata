@@ -1,6 +1,7 @@
-import { isPlainObject, parsedUrl } from "../../shared/helpers/index.ts";
+import { parsedUrl } from "../../shared/helpers/index.ts";
 import { HOST_MCP_TARGETS, type HostMcpRoute, hostMcpName } from "../shared/index.ts";
-import { isDisabledServer } from "./mcp-auth.ts";
+import { objectOr } from "./json.ts";
+import { isDisabledServer, isHttpServer } from "./mcp-auth.ts";
 import type { JsonObject } from "./types.ts";
 
 export type HostMcpResult = { url: string; route: HostMcpRoute } | { notice: string };
@@ -40,12 +41,10 @@ export const hostMcpRoute = (name: string, server: JsonObject): HostMcpResult =>
   return { url: `http://${route.host}${url.pathname}${url.search}`, route };
 };
 
-const hasUrl = (server: unknown) => isPlainObject(server) && typeof server.url === "string";
-
 export const routedNames = (servers: JsonObject, opted: string[], mcpFile: string) => {
   const names = [...new Set(opted)];
   const present = names.filter((name) => Object.hasOwn(servers, name));
-  const urlServers = present.filter((name) => hasUrl(servers[name]));
+  const urlServers = present.filter((name) => isHttpServer(objectOr(servers[name])));
   const firstOf = (name: string) =>
     urlServers.find((other) => hostMcpName(other) === hostMcpName(name)) ?? name;
   const routed = urlServers.filter((name) => firstOf(name) === name);

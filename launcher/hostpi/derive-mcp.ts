@@ -6,17 +6,21 @@ import { type Endpoint, endpointOf, hasQueryCredential, strippedUrl } from "./en
 import { deriveHeaders } from "./headers.ts";
 import { hostMcpRoute, routedNames } from "./host-mcp.ts";
 import { objectOr } from "./json.ts";
-import { isDisabledServer, oauthTarget, providerAuthOf } from "./mcp-auth.ts";
-import { type DeriveContext, mergeSections, placeholderOf, rulesFor, type Section } from "./rules.ts";
+import { isDisabledServer, isHttpServer, oauthTarget, providerAuthOf } from "./mcp-auth.ts";
+import {
+  type DeriveContext,
+  mergeSections,
+  noticeOnly,
+  placeholderOf,
+  rulesFor,
+  type Section,
+} from "./rules.ts";
+import { isInertValue, isSecretFieldName, maskFields, placeholderNotice } from "./secret-fields.ts";
 import type { JsonObject } from "./types.ts";
 
 type ServerSection = Section<[string, unknown]> & { dropped?: boolean; route?: HostMcpRoute };
 
 export type McpSection = Section<JsonObject> & { routes: HostMcpRoute[] };
-
-const isHttpServer = (server: JsonObject) => typeof server.url === "string";
-
-const isStdioServer = (server: JsonObject) => typeof server.command === "string";
 
 const oauthSection = (
   context: DeriveContext,
@@ -84,7 +88,7 @@ const httpServer = (
   const url = String(stripped.value);
   const result = endpointOf(url);
   const endpoints = "endpoint" in result ? [result.endpoint] : [];
-  const { oauth: _oauth, headers: _headers, ...original } = server;
+  const { headers: _headers, ...original } = server;
   const rest = { ...original, url };
   const headers = deriveHeaders(
     context,
@@ -146,77 +150,13 @@ const httpServer = (
   };
 };
 
-const SECRET_WORDS = [
-  "token",
-  "tokens",
-  "secret",
-  "secrets",
-  "password",
-  "passwd",
-  "passphrase",
-  "authorization",
-  "cookie",
-  "credential",
-  "credentials",
-  "apikey",
-  "privatekey",
-];
-
-const SHORT_SECRET_SEGMENTS = new Set(["pass", "pat", "jwt", "dsn"]);
-
-const isSecretSegment = (segment: string) =>
-  SHORT_SECRET_SEGMENTS.has(segment) || SECRET_WORDS.some((word) => segment.endsWith(word));
-
-const QUALIFIERS = new Set([
-  "no",
-  "max",
-  "min",
-  "count",
-  "limit",
-  "size",
-  "length",
-  "file",
-  "dir",
-  "path",
-  "mode",
-  "url",
-  "timeout",
-  "ttl",
-  "type",
-  "name",
-  "header",
-  "env",
-  "var",
-]);
-
-const INERT_WORDS = new Set(["", "true", "false", "yes", "no", "on", "off"]);
-
-const segmentsOf = (name: string) =>
-  name
-    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((segment) => segment !== "");
-
-const isMcpSecretName = (name: string) => {
-  const segments = segmentsOf(name);
-  const first = segments[0] ?? "";
-  const last = segments.at(-1) ?? "";
-
-  if (segments.length === 0 || QUALIFIERS.has(first) || QUALIFIERS.has(last)) {
-    return false;
-  }
-
-  return segments.some(isSecretSegment) || last.endsWith("key");
-};
-
-const isInertValue = (value: string) =>
-  INERT_WORDS.has(value.trim().toLowerCase()) || /^-?\d+(\.\d+)?$/.test(value.trim());
-
 const isSecretEnvValue = (variable: string, value: unknown) =>
   typeof value === "string" &&
   !isInertValue(value) &&
-  (value.includes("${") || value.startsWith("!") || isMcpSecretName(variable) || isSecretShapedValue(value));
+  (value.includes("${") ||
+    value.startsWith("!") ||
+    isSecretFieldName(variable) ||
+    isSecretShapedValue(value));
 
 const FLAG_WITH_VALUE = /^(--?[A-Za-z0-9][A-Za-z0-9_.-]*)=(.*)$/s;
 
@@ -225,11 +165,8 @@ const BARE_FLAG = /^--?([A-Za-z0-9][A-Za-z0-9_.-]*)$/;
 const isSecretFlag = (arg: unknown) => {
   const name = typeof arg === "string" ? BARE_FLAG.exec(arg)?.[1] : undefined;
 
-  return name !== undefined && isMcpSecretName(name);
+  return name !== undefined && isSecretFieldName(name);
 };
-
-const placeholderNotice = (name: string, label: string) =>
-  `mcp ${name}: ${label} is a placeholder in the sandbox; add credentials.rules for the host it calls`;
 
 const stdioArg = (context: DeriveContext, name: string, args: unknown[], index: number) => {
   const arg = args[index];
@@ -241,41 +178,74 @@ const stdioArg = (context: DeriveContext, name: string, args: unknown[], index: 
   const placeholder = placeholderOf(context, `mcp:${name}:arg:${index}`);
 
   if (index > 0 && isSecretFlag(args[index - 1]) && !arg.startsWith("-") && !isInertValue(arg)) {
-    return { value: placeholder, notices: [placeholderNotice(name, `args[${index}]`)] };
+    return { value: placeholder, notices: [placeholderNotice(`mcp ${name}`, `args[${index}]`)] };
   }
 
   const flag = FLAG_WITH_VALUE.exec(arg);
   const flagName = flag?.[1] ?? "";
   const flagValue = flag?.[2] ?? "";
 
-  if (flag !== null && isMcpSecretName(flagName.replace(/^-+/, "")) && !isInertValue(flagValue)) {
-    return { value: `${flagName}=${placeholder}`, notices: [placeholderNotice(name, flagName)] };
+  if (flag !== null && isSecretFieldName(flagName.replace(/^-+/, "")) && !isInertValue(flagValue)) {
+    return { value: `${flagName}=${placeholder}`, notices: [placeholderNotice(`mcp ${name}`, flagName)] };
   }
 
   return isSecretShapedValue(flag === null ? arg : flagValue)
     ? {
         value: flag === null ? placeholder : `${flagName}=${placeholder}`,
-        notices: [placeholderNotice(name, `args[${index}]`)],
+        notices: [placeholderNotice(`mcp ${name}`, `args[${index}]`)],
       }
     : { value: arg, notices: [] };
 };
 
-const stdioArgs = (
-  context: DeriveContext,
-  name: string,
-  server: JsonObject,
-): { server: JsonObject; notices: string[] } => {
-  if (!Array.isArray(server.args)) {
-    return { server, notices: [] };
+const serverArgs = (context: DeriveContext, name: string, args: unknown): Section<JsonObject> => {
+  if (!Array.isArray(args)) {
+    return noticeOnly({});
   }
 
-  const list: unknown[] = server.args;
-  const args = list.map((_, index) => stdioArg(context, name, list, index));
+  const masked = args.map((_, index) => stdioArg(context, name, args, index));
 
-  return {
-    server: { ...server, args: args.map((arg) => arg.value) },
-    notices: args.flatMap((arg) => arg.notices),
-  };
+  return noticeOnly({ args: masked.map((arg) => arg.value) }, ...masked.flatMap((arg) => arg.notices));
+};
+
+const serverEnv = (context: DeriveContext, name: string, env: unknown): Section<JsonObject> => {
+  if (!isPlainObject(env)) {
+    return noticeOnly({});
+  }
+
+  const entries = Object.entries(env);
+  const secret = entries
+    .filter(([variable, value]) => isSecretEnvValue(variable, value))
+    .map(([variable]) => variable);
+  const masked = entries.map(([variable, value]) => [
+    variable,
+    secret.includes(variable) ? placeholderOf(context, `mcp:${name}:env:${variable}`) : value,
+  ]);
+
+  return noticeOnly(
+    { env: Object.fromEntries(masked) },
+    ...secret.map((variable) => placeholderNotice(`mcp ${name}`, variable)),
+  );
+};
+
+const maskedServer = (context: DeriveContext, name: string, server: JsonObject): Section<JsonObject> => {
+  const { args, env, ...fields } = server;
+  const { values, ...rest } = mergeSections([
+    maskFields(
+      context,
+      {
+        label: `mcp ${name}`,
+        identity: `mcp:${name}`,
+        file: join(context.agentDir, "mcp.json"),
+        pointer: ["mcpServers", name],
+        endpoints: [],
+      },
+      fields,
+    ),
+    serverArgs(context, name, args),
+    serverEnv(context, name, env),
+  ]);
+
+  return { ...rest, value: Object.assign({}, ...values) };
 };
 
 const hostPathNotices = (name: string, server: JsonObject) =>
@@ -286,33 +256,6 @@ const hostPathNotices = (name: string, server: JsonObject) =>
       ? [`mcp ${name}: ${field} ${value} is a host path, which the sandbox may not have`]
       : [];
   });
-
-const stdioServer = (context: DeriveContext, name: string, original: JsonObject): ServerSection => {
-  const stdio = stdioArgs(context, name, original);
-  const { server } = stdio;
-  const argNotices = [...hostPathNotices(name, server), ...stdio.notices];
-
-  if (!isPlainObject(server.env)) {
-    return { value: [name, server], rules: [], notices: argNotices };
-  }
-
-  const entries = Object.entries(server.env);
-  const secret = entries
-    .filter(([variable, value]) => isSecretEnvValue(variable, value))
-    .map(([variable]) => variable);
-  const env = Object.fromEntries(
-    entries.map(([variable, value]) => [
-      variable,
-      secret.includes(variable) ? placeholderOf(context, `mcp:${name}:env:${variable}`) : value,
-    ]),
-  );
-
-  return {
-    value: [name, { ...server, env }],
-    rules: [],
-    notices: [...argNotices, ...secret.map((variable) => placeholderNotice(name, variable))],
-  };
-};
 
 const serverSection = (
   context: DeriveContext,
@@ -335,12 +278,26 @@ const serverSection = (
   }
 
   if (isHttpServer(server)) {
-    return httpServer(context, name, server, credentials, routed.has(name));
+    const { url, headers, oauth: _oauth, ...fields } = server;
+    const masked = maskedServer(context, name, fields);
+    const section = httpServer(
+      context,
+      name,
+      { ...masked.value, url, headers },
+      credentials,
+      routed.has(name),
+    );
+
+    return { ...section, notices: [...section.notices, ...masked.notices] };
   }
 
-  return isStdioServer(server)
-    ? stdioServer(context, name, server)
-    : { value: [name, server], rules: [], notices: [] };
+  const masked = maskedServer(context, name, server);
+
+  return {
+    value: [name, masked.value],
+    rules: [],
+    notices: [...hostPathNotices(name, server), ...masked.notices],
+  };
 };
 
 export const deriveMcp = (
@@ -350,16 +307,24 @@ export const deriveMcp = (
   hostMcp: string[],
 ): McpSection => {
   const servers = objectOr(mcp.mcpServers);
-  const opted = routedNames(servers, hostMcp, join(context.agentDir, "mcp.json"));
+  const file = join(context.agentDir, "mcp.json");
+  const opted = routedNames(servers, hostMcp, file);
   const sections = Object.entries(servers).map(([name, server]) =>
     serverSection(context, name, server, credentials, opted.routed),
   );
   const kept = sections.filter((section) => section.dropped !== true);
   const merged = mergeSections(kept);
 
+  const { mcpServers: _servers, ...fields } = mcp;
+  const masked = maskFields(
+    context,
+    { label: "mcp.json", identity: "mcp.json", file, pointer: [], endpoints: [] },
+    fields,
+  );
+
   return {
-    value: { ...mcp, mcpServers: Object.fromEntries(merged.values) },
-    notices: [...opted.notices, ...sections.flatMap((section) => section.notices)],
+    value: { ...masked.value, mcpServers: Object.fromEntries(merged.values) },
+    notices: [...masked.notices, ...opted.notices, ...sections.flatMap((section) => section.notices)],
     rules: merged.rules,
     routes: kept.flatMap((section) => (section.route === undefined ? [] : [section.route])),
   };

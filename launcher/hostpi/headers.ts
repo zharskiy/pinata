@@ -17,7 +17,6 @@ export interface HeaderTarget {
   file: string;
   pointer: Array<string | number>;
   endpoints: Endpoint[];
-  literalSecret?: (name: string) => SecretRef;
 }
 
 const CREDENTIAL_WORDS = /auth|cookie|session[-_]?id/i;
@@ -159,10 +158,7 @@ const headerSection = (
 ): Section<[string, unknown]> => {
   const identity = `${target.identity}:header:${name.toLowerCase()}`;
   const placeholder = placeholderOf(context, identity);
-  const literal = target.literalSecret?.(name) ?? {
-    file: target.file,
-    key: jsonPointer([...target.pointer, name]),
-  };
+  const literal = { file: target.file, key: jsonPointer([...target.pointer, name]) };
   const binding = bindingOf(name, value, literal);
 
   if (binding.kind === "keep") {

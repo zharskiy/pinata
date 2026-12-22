@@ -152,7 +152,7 @@ describe("deriveSandboxPi models.json", () => {
     const resolve = async () => {
       const secret = rules[0]?.secret;
 
-      return secret !== undefined && "format" in secret
+      return secret !== undefined && "file" in secret
         ? toolConfigValue(await readFile(secret.file, "utf8"), secret)
         : undefined;
     };
@@ -220,7 +220,7 @@ describe("deriveSandboxPi models.json override maps", () => {
     return { result, headers: providers.custom?.[map]["model-x"].headers };
   };
 
-  it.each(["modelOverrides", "imageModelOverrides", "classifierModelOverrides"])(
+  it.each(["modelOverrides", "imageModelOverrides", "classifierModelOverrides", "futureModelOverrides"])(
     "masks a header secret in %s",
     (map) => {
       const { result, headers } = overrideHeaders(map);
@@ -233,6 +233,75 @@ describe("deriveSandboxPi models.json override maps", () => {
       expect(result.rules.map((rule) => rule.host)).toContain("llm.custom.example");
     },
   );
+});
+
+describe("deriveSandboxPi unknown fields", () => {
+  it("masks secret-looking names and values at any depth of models.json, with a notice", () => {
+    const models = {
+      relayPassword: "LEAK-TOP",
+      providers: {
+        custom: {
+          baseUrl: "https://llm.custom.example/v1",
+          clientSecret: "LEAK-NAME",
+          relay: "https://relay.example?api-key=LEAK-QUERY",
+          models: [{ id: "a", samplingParams: { extra: [{ note: "Bearer LEAK-VALUE" }] } }],
+        },
+      },
+    };
+    const result = deriveSandboxPi(input({ files: { agentDir: AGENT_DIR, models } }));
+
+    expect(JSON.stringify(result)).not.toContain("LEAK-");
+    expect(result.files["models.json"]).toMatchObject({
+      providers: { custom: { clientSecret: P("models:custom:field:clientSecret") } },
+    });
+    expect(result.notices).toContain(
+      "models custom: samplingParams.extra.0.note is a placeholder in the sandbox; add credentials.rules for the host it calls",
+    );
+  });
+
+  it("leaves pi's own settings with secret-like names alone", () => {
+    const custom = {
+      baseUrl: "https://llm.custom.example/v1",
+      compat: {
+        maxTokensField: "max_completion_tokens",
+        thinkingTokenBudgetField: "thinking_token_budget",
+        promptCacheKeyMode: "enabled",
+      },
+      models: [{ id: "a", name: "Basic model", maxTokens: 1024 }],
+    };
+    const server = { command: "npx", description: "Token counter", toolExposure: { get_token: "hidden" } };
+    const files = {
+      agentDir: AGENT_DIR,
+      models: { providers: { custom } },
+      mcp: { mcpServers: { srv: server } },
+    };
+    const result = deriveSandboxPi(input({ files }));
+
+    expect(result.files["models.json"]).toEqual(files.models);
+    expect(result.files["mcp.json"]).toEqual(files.mcp);
+  });
+
+  const LEAKY = {
+    args: ["--token=LEAK-ARG"],
+    env: { API_KEY: "LEAK-ENV" },
+    headers: { "X-Auth": "LEAK-HEADER" },
+    oauth: { clientSecret: "LEAK-OAUTH" },
+    relayToken: "LEAK-UNKNOWN",
+  };
+
+  it.each([
+    ["http with stdio fields", { url: "https://a.example/mcp", command: "npx" }, ["a.example"]],
+    ["stdio with http fields", { command: "npx" }, []],
+    ["stdio by type", { type: "stdio", command: "npx", url: "https://a.example/mcp?token=LEAK-URL" }, []],
+    ["a type pi rejects", { type: "sse", url: "https://a.example/mcp" }, []],
+    ["neither url nor command", {}, []],
+  ])("leaks nothing from an mcp.json entry that is %s", (_kind, entry, hosts) => {
+    const mcp = { sharedSecret: "LEAK-TOP", mcpServers: { srv: { ...entry, ...LEAKY } } };
+    const result = deriveSandboxPi(input({ files: { agentDir: AGENT_DIR, mcp }, env: {} }));
+
+    expect(JSON.stringify(result)).not.toContain("LEAK-");
+    expect(result.rules.map((rule) => rule.host)).toEqual(hosts);
+  });
 });
 
 describe("deriveSandboxPi models.json query credentials", () => {
@@ -735,6 +804,7 @@ describe("deriveSandboxPi fix round", () => {
         refresh: SECRETS.refresh,
         expires: 1,
         accountId: "account-7",
+        session: `Bearer ${SECRETS.idToken}`,
         extra: { id_token: SECRETS.idToken },
         list: [SECRETS.idToken],
       },

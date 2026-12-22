@@ -1,11 +1,10 @@
 import { join } from "node:path";
 import { isPlainObject } from "../../shared/helpers/index.ts";
-import type { SecretRef } from "../config/index.ts";
 import { type Endpoint, endpointOf, hasQueryCredential, httpsEndpoint, strippedUrl } from "./endpoints.ts";
-import { deriveHeaders, type HeaderTarget } from "./headers.ts";
-import { jsonPointer, objectOr } from "./json.ts";
+import { objectOr } from "./json.ts";
 import { noHostNotice, providerEndpoints } from "./provider-endpoints.ts";
 import { type DeriveContext, mergeSections, placeholderOf, rulesFor, type Section } from "./rules.ts";
+import { maskFields } from "./secret-fields.ts";
 import type { JsonObject, ProviderHosts } from "./types.ts";
 
 interface ProviderScope {
@@ -14,35 +13,6 @@ interface ProviderScope {
   file: string;
   endpoints: Endpoint[];
 }
-
-const withHeaders = (
-  scope: ProviderScope,
-  object: JsonObject,
-  target: Omit<HeaderTarget, "label" | "file">,
-): Section<JsonObject> => {
-  if (object.headers === undefined) {
-    return { value: object, rules: [], notices: [] };
-  }
-
-  const section = deriveHeaders(
-    scope.context,
-    { ...target, label: `models ${scope.id}`, file: scope.file },
-    object.headers,
-  );
-  const { headers: _dropped, ...rest } = object;
-
-  return {
-    value: section.value === undefined ? rest : { ...rest, headers: section.value },
-    rules: section.rules,
-    notices: section.notices,
-  };
-};
-
-const modelSecret = (scope: ProviderScope, id: string, name: string): SecretRef => ({
-  file: scope.file,
-  format: "json",
-  key: jsonPointer(["providers", scope.id, "models", `[id=${id}]`, "headers", name]),
-});
 
 const modelEndpoints = (scope: ProviderScope, model: JsonObject) =>
   model.baseUrl === undefined ? scope.endpoints : httpsEndpoint(model.baseUrl);
@@ -69,42 +39,25 @@ const modelSection = (scope: ProviderScope, model: unknown, index: number): Sect
   const ownId = typeof model.id === "string" ? model.id : undefined;
   const modelId = ownId ?? String(index);
   const stripped = strippedUrl(`models ${scope.id}`, key, model.baseUrl);
-  const headed = withHeaders(scope, model, {
-    identity: `models:${scope.id}:model:${modelId}`,
-    pointer: ["providers", scope.id, "models", index, "headers"],
-    endpoints: modelEndpoints(scope, model),
-    ...(ownId === undefined ? {} : { literalSecret: (name: string) => modelSecret(scope, ownId, name) }),
-  });
-  const value = model.baseUrl === undefined ? headed.value : { ...headed.value, baseUrl: stripped.value };
+  const { baseUrl, ...fields } = model;
+  const masked = maskFields(
+    scope.context,
+    {
+      label: `models ${scope.id}`,
+      identity: `models:${scope.id}:model:${modelId}`,
+      file: scope.file,
+      pointer: ["providers", scope.id, "models", ownId === undefined ? index : `[id=${ownId}]`],
+      endpoints: modelEndpoints(scope, model),
+    },
+    fields,
+  );
+  const value = baseUrl === undefined ? masked.value : { ...masked.value, baseUrl: stripped.value };
 
   return {
     value: [value],
-    rules: headed.rules,
-    notices: [...stripped.notices, ...headed.notices],
+    rules: masked.rules,
+    notices: [...stripped.notices, ...masked.notices],
   };
-};
-
-const OVERRIDE_MAPS = ["modelOverrides", "imageModelOverrides", "classifierModelOverrides"] as const;
-
-type OverrideMap = (typeof OVERRIDE_MAPS)[number];
-
-const overrideSection = (
-  scope: ProviderScope,
-  map: OverrideMap,
-  modelId: string,
-  override: unknown,
-): Section<[string, unknown]> => {
-  if (!isPlainObject(override)) {
-    return { value: [modelId, override], rules: [], notices: [] };
-  }
-
-  const section = withHeaders(scope, override, {
-    identity: `models:${scope.id}:${map === "modelOverrides" ? "override" : map}:${modelId}`,
-    pointer: ["providers", scope.id, map, modelId, "headers"],
-    endpoints: scope.endpoints,
-  });
-
-  return { ...section, value: [modelId, section.value] };
 };
 
 const localNotices = (id: string, provider: JsonObject) => {
@@ -121,14 +74,14 @@ const localNotices = (id: string, provider: JsonObject) => {
 
 const apiKeySection = (scope: ProviderScope, provider: JsonObject): Section<JsonObject> => {
   if (typeof provider.apiKey !== "string") {
-    return { value: provider, rules: [], notices: [] };
+    return { value: {}, rules: [], notices: [] };
   }
 
   const identity = `models:${scope.id}:apiKey`;
   const placeholder = placeholderOf(scope.context, identity);
 
   return {
-    value: { ...provider, apiKey: placeholder },
+    value: { apiKey: placeholder },
     rules: rulesFor(identity, scope.endpoints, { placeholder, secret: { piAuth: scope.id } }),
     notices: [],
   };
@@ -145,51 +98,40 @@ const providerSection = (scope: ProviderScope, provider: JsonObject): Section<Ar
   }
 
   const keyed = apiKeySection(scope, provider);
-  const headed = withHeaders(scope, keyed.value, {
-    identity: `models:${scope.id}`,
-    pointer: ["providers", scope.id, "headers"],
-    endpoints: scope.endpoints,
-  });
-  const models = Array.isArray(provider.models)
-    ? mergeSections(provider.models.map((model, index) => modelSection(scope, model, index)))
+  const { apiKey: _apiKey, baseUrl, models: listed, ...fields } = provider;
+  const masked = maskFields(
+    scope.context,
+    {
+      label: `models ${scope.id}`,
+      identity: `models:${scope.id}`,
+      file: scope.file,
+      pointer: ["providers", scope.id],
+      endpoints: scope.endpoints,
+    },
+    fields,
+  );
+  const models = Array.isArray(listed)
+    ? mergeSections(listed.map((model, index) => modelSection(scope, model, index)))
     : undefined;
-  const overrideMaps = OVERRIDE_MAPS.flatMap((map) => {
-    const entries = provider[map];
-
-    if (!isPlainObject(entries)) {
-      return [];
-    }
-
-    const section = mergeSections(
-      Object.entries(entries).map(([modelId, value]) => overrideSection(scope, map, modelId, value)),
-    );
-
-    return [{ map, section }];
-  });
-  const overrides = {
-    rules: overrideMaps.flatMap(({ section }) => section.rules),
-    notices: overrideMaps.flatMap(({ section }) => section.notices),
-  };
   const stripped = strippedUrl(`models ${scope.id}`, key, provider.baseUrl);
   const rendered = {
-    ...headed.value,
-    ...(provider.baseUrl === undefined ? {} : { baseUrl: stripped.value }),
+    ...masked.value,
+    ...keyed.value,
+    ...(baseUrl === undefined ? {} : { baseUrl: stripped.value }),
     ...(models === undefined ? {} : { models: models.values.flat() }),
-    ...Object.fromEntries(overrideMaps.map(({ map, section }) => [map, Object.fromEntries(section.values)])),
   };
   const hostless =
     scope.endpoints.length === 0 && needsHost(provider) ? [noHostNotice(`models ${scope.id}`)] : [];
 
   return {
     value: [[scope.id, rendered]],
-    rules: [...keyed.rules, ...headed.rules, ...(models?.rules ?? []), ...overrides.rules],
+    rules: [...keyed.rules, ...masked.rules, ...(models?.rules ?? [])],
     notices: [
       ...stripped.notices,
       ...localNotices(scope.id, provider),
       ...hostless,
-      ...headed.notices,
+      ...masked.notices,
       ...(models?.notices ?? []),
-      ...overrides.notices,
     ],
   };
 };
@@ -213,9 +155,16 @@ export const deriveModels = (
     }),
   );
 
+  const { providers: _providers, ...fields } = models;
+  const masked = maskFields(
+    context,
+    { label: "models.json", identity: "models.json", file, pointer: [], endpoints: [] },
+    fields,
+  );
+
   return {
-    value: { ...models, providers: Object.fromEntries(merged.values.flat()) },
+    value: { ...masked.value, providers: Object.fromEntries(merged.values.flat()) },
     rules: merged.rules,
-    notices: merged.notices,
+    notices: [...masked.notices, ...merged.notices],
   };
 };
