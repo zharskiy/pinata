@@ -199,10 +199,23 @@ export type RouteResult =
   | { ok: true; delivery: "steer" | "followUp" | "held" }
   | { ok: false; error: string };
 
-type StartItem = { agent: string; task: string; description?: string; tools?: AnyToolSpec[] };
+export type BatchItem = {
+  agent: string;
+  task: string;
+  files?: string[];
+  description?: string;
+  model?: string;
+  skills?: string[];
+  /** Custom tools added to the agent's own, kept by its handoff successors. */
+  tools?: AnyToolSpec[];
+};
+
+type BatchOptions = { callerId: string };
+
+type StartedBatch = { batchId: string; records: AgentRecord[] };
 
 export type AgentRunner = {
-  startBatch(items: StartItem[], options: { callerId: string }): { batchId: string; records: AgentRecord[] };
+  startBatch(items: BatchItem[], options: BatchOptions): StartedBatch;
   stop(id: string): Promise<boolean>;
   route(id: string, message: AgentMessage): Promise<RouteResult>;
   abort(id: string, reason: string): Promise<void>;

@@ -1,13 +1,8 @@
 import { errorMessage } from "../../../../../shared/helpers/index.ts";
 import type { SessionInfo } from "../../../../platform/pi-adapter/index.ts";
 import { AWAITING_INPUT_CHANNEL, type SettingsScope } from "../../../../platform/shared/index.ts";
-import {
-  autosetupBrief,
-  candidateSkills,
-  projectListing,
-  proposalTool,
-} from "../../core/agent-setup/autosetup.ts";
-import { type Proposal, proposalUnchanged } from "../../core/agent-setup/proposal.ts";
+import { autosetupBrief, candidateSkills, projectListing } from "../../core/agent-setup/autosetup.ts";
+import { type Proposal, proposalTool, proposalUnchanged } from "../../core/agent-setup/proposal.ts";
 import type { SetupChange } from "../../core/agent-setup/scope.ts";
 import {
   overriddenFields,
@@ -71,7 +66,6 @@ export const agentSetupPlugin: Plugin = {
     const autosetupPrompt = readPrompt(paths.root, "autosetup-skills.md");
 
     let suggestion: PendingSuggestion | undefined;
-    let stopped = false;
 
     const notify = (message: string, level: "info" | "warning" | "error") =>
       host.ui.notify(`${NAMESPACE}: ${message}`, level);
@@ -163,29 +157,31 @@ export const agentSetupPlugin: Plugin = {
       project: proposal?.project,
     });
 
+    const awaitingInput = (waiting: boolean) =>
+      host.publish(AWAITING_INPUT_CHANNEL, { source: NAMESPACE, waiting, title: "agent skills" });
+
+    const openForm = async (proposal?: Proposal) => {
+      const info = host.session();
+
+      if (proposal) {
+        awaitingInput(true);
+      }
+
+      try {
+        apply(await host.ui.showForm(setupForm(context(info, proposal), settingsPaths(info))));
+      } finally {
+        if (proposal) {
+          awaitingInput(false);
+        }
+      }
+    };
+
     const runSetup = async () => {
       if (outsideTerminal("setup")) {
         return;
       }
 
-      const info = host.session();
-
-      apply(await host.ui.showForm(setupForm(context(info), settingsPaths(info))));
-    };
-
-    const awaitingInput = (waiting: boolean) =>
-      host.publish(AWAITING_INPUT_CHANNEL, { source: NAMESPACE, waiting, title: "agent skills" });
-
-    const reviewProposal = async (proposal: Proposal) => {
-      const info = host.session();
-
-      awaitingInput(true);
-
-      try {
-        return await host.ui.showForm(setupForm(context(info, proposal), settingsPaths(info)));
-      } finally {
-        awaitingInput(false);
-      }
+      await openForm();
     };
 
     const finishSuggestion = async (record: AgentRecord, proposal: Proposal | undefined) => {
@@ -204,7 +200,7 @@ export const agentSetupPlugin: Plugin = {
         return;
       }
 
-      apply(await reviewProposal(proposal));
+      await openForm(proposal);
     };
 
     const settleSuggestion = (batchId: string) => {
@@ -212,7 +208,7 @@ export const agentSetupPlugin: Plugin = {
       const registry = services.require("registry");
       const first = pending && registry.get(pending.recordId);
 
-      if (stopped || !pending || pending.batchId !== batchId || !first) {
+      if (!pending || pending.batchId !== batchId || !first) {
         return;
       }
 
@@ -223,7 +219,11 @@ export const agentSetupPlugin: Plugin = {
       );
     };
 
-    const offSettled = bus.on("batch:settled", ({ batchId }) => settleSuggestion(batchId));
+    const offSettled = bus.on("batch:settled", ({ batchId, shutdown }) => {
+      if (!shutdown) {
+        settleSuggestion(batchId);
+      }
+    });
 
     const suggest = async () => {
       if (outsideTerminal("suggest")) {
@@ -338,9 +338,6 @@ export const agentSetupPlugin: Plugin = {
       },
     });
 
-    return () => {
-      stopped = true;
-      offSettled();
-    };
+    return offSettled;
   },
 };

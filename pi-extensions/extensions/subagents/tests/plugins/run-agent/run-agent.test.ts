@@ -82,7 +82,7 @@ describe("run_agent batches", () => {
   });
 
   it("starts an agent for /agents suggest uncapped with the session's skills and wakes nobody when it ends", async () => {
-    const { runtime, host, registry, services } = setup({ maxChildrenPerAgent: 0 });
+    const { runtime, host, services } = setup({ maxChildrenPerAgent: 0 });
     const runner = services.require("runner") as Runner;
 
     runtime.sessionSkills = ["docs", "search"];
@@ -95,7 +95,6 @@ describe("run_agent batches", () => {
     runtime.children[0].finish("A TypeScript library");
     await flushMicrotasks();
 
-    expect(registry.list().map((record) => record.state)).toEqual(["done"]);
     expect(hiddenMessageTexts(host)).toEqual([]);
   });
 

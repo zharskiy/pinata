@@ -12,8 +12,8 @@ import {
   type AgentRecord,
   type AgentRegistry,
   chainTerminal,
+  MAIN_CALLER,
   rootCallerId,
-  SETUP_CALLER,
 } from "../../core/model/agent-record.ts";
 import { recordLimit } from "../../core/model/context-limit.ts";
 import type { Plugin } from "../../core/model/plugin.ts";
@@ -30,7 +30,7 @@ const description = (listed: string) =>
   `Report state, model, elapsed time, tokens, context use, last output line and result path for one or several agents in one call. Omit ids to list ${listed}. Does not wake or disturb agents. You are woken when a batch you started is done; do not call this in a loop.`;
 
 const visible = ({ registry, callerId }: StatusScope, record: AgentRecord) =>
-  callerId !== undefined || rootCallerId(registry, record) !== SETUP_CALLER;
+  callerId !== undefined || rootCallerId(registry, record) === MAIN_CALLER;
 
 const defaultIds = (scope: StatusScope) =>
   scope.registry

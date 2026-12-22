@@ -1,19 +1,11 @@
 import { readdirSync } from "node:fs";
 import { basename } from "node:path";
 import { errorMessage } from "../../../../../shared/helpers/index.ts";
-import { parseFrontmatter, type SkillInfo, type ToolSpec } from "../../../../platform/pi-adapter/index.ts";
+import { parseFrontmatter, type SkillInfo } from "../../../../platform/pi-adapter/index.ts";
 import { readText } from "../../../../platform/shared/index.ts";
 import { cutChars } from "../components/receipt.ts";
 import { type AgentDefinition, grantOrNone } from "../model/agent-record.ts";
 import { AGENT_SCOPE_ALL, ALL_SKILLS_TEXT } from "../model/agent-schema.ts";
-import {
-  checkProposal,
-  type Known,
-  type Proposal,
-  type ProposalParams,
-  proposalDefinition,
-  RECORDED,
-} from "./proposal.ts";
 import { fillTemplate } from "./template.ts";
 
 const INTERACTIVE_TERMS = [
@@ -101,21 +93,3 @@ export const autosetupBrief = ({ template, cwd, listing, leads, candidates }: Br
 
   return fillTemplate(template, values);
 };
-
-export const proposalTool = (
-  known: Known,
-  record: (proposal: Proposal) => void,
-): ToolSpec<ProposalParams> => ({
-  ...proposalDefinition,
-  execute: async (params) => {
-    const checked = checkProposal(params, known);
-
-    if ("error" in checked) {
-      return { text: checked.error, isError: true };
-    }
-
-    record(checked);
-
-    return { text: RECORDED };
-  },
-});

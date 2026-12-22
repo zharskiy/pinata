@@ -134,14 +134,8 @@ export const agentViewPlugin: Plugin = {
     const subcommands = (prefix: string) => {
       const service = setup();
 
-      return SUBCOMMANDS.filter((word) => word.startsWith(prefix)).flatMap(
-        (word): { value: string; label: string }[] => {
-          if (word === "view") {
-            return [{ value: word, label: `${word}${DOT}${SUBCOMMAND_TEXT[word]}` }];
-          }
-
-          return service ? [{ value: word, label: `${word}${DOT}${SUBCOMMAND_TEXT[word]}` }] : [];
-        },
+      return SUBCOMMANDS.filter((word) => word.startsWith(prefix) && (service || word === "view")).map(
+        (word) => ({ value: word, label: `${word}${DOT}${SUBCOMMAND_TEXT[word]}` }),
       );
     };
 

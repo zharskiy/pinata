@@ -2,6 +2,7 @@ import type { AnyToolSpec, ToolSpec } from "../../../../platform/pi-adapter/inde
 import {
   type AgentInternals,
   type AgentRegistry,
+  type BatchItem,
   canNest,
   chainTerminal,
   grantText,
@@ -9,7 +10,7 @@ import {
   MAIN_CALLER,
 } from "../model/agent-record.ts";
 import { AGENT_SCOPE_ALL, type AgentFrontmatter } from "../model/agent-schema.ts";
-import type { BatchItem, Runner } from "./runner.ts";
+import type { Runner } from "./runner.ts";
 import { REPLY_RULE } from "./task.ts";
 
 export type RunAgentParams = { agents: Omit<BatchItem, "tools">[] };

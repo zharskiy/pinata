@@ -27,6 +27,7 @@ import {
   type AgentRegistry,
   type AgentRunner,
   allowlist,
+  type BatchItem,
   canNest,
   chainLinks,
   chainTerminal,
@@ -60,25 +61,9 @@ type RunnerDeps = {
   toolsFor: (record: AgentRecord) => AnyToolSpec[];
 };
 
-export type BatchItem = {
-  agent: string;
-  task: string;
-  files?: string[];
-  description?: string;
-  model?: string;
-  skills?: string[];
-  /** Custom tools added to the agent's own, kept by its handoff successors. */
-  tools?: AnyToolSpec[];
-};
-
-type BatchOptions = { callerId: string };
-
-type StartedBatch = { batchId: string; records: AgentRecord[] };
-
 type StopOptions = { immediate?: boolean; reason?: string };
 
-export type Runner = Omit<AgentRunner, "startBatch"> & {
-  startBatch(items: BatchItem[], options: BatchOptions): StartedBatch;
+export type Runner = AgentRunner & {
   stop(id: string, options?: StopOptions): Promise<boolean>;
   shutdown(reason: string): Promise<void>;
 };
@@ -174,7 +159,7 @@ export const createRunner = (deps: RunnerDeps): Runner => {
     }
 
     batches.delete(batch.id);
-    deps.bus.emit("batch:settled", { batchId: batch.id });
+    deps.bus.emit("batch:settled", { batchId: batch.id, shutdown: shuttingDown });
 
     if (shuttingDown) {
       return;

@@ -106,7 +106,7 @@ describe("agent_status", () => {
     vi.useRealTimers();
   });
 
-  it("hides the /agents suggest agent and the agents it started from the main session, listed or by id", async () => {
+  it("hides the /agents suggest agent, the agents it started and agents whose caller is unknown from the main session, listed or by id", async () => {
     const harness = setup();
     const runner = harness.services.require("runner");
 
@@ -119,13 +119,15 @@ describe("agent_status", () => {
 
     const helper = runner.startBatch([{ agent: "scout", task: "look" }], { callerId: suggestion.id })
       .records[0];
-    const [mine] = harness.services.require("registry").list();
+    const registry = harness.services.require("registry");
+    const [mine] = registry.list();
+    const orphan = registry.create({ ...mine, callerId: "lost-0000", batchId: "batch-lost" });
 
     const listed = await harness.status.execute({}, {});
-    const asked = await harness.status.execute({ ids: [suggestion.id, helper.id] }, {});
+    const asked = await harness.status.execute({ ids: [suggestion.id, helper.id, orphan.id] }, {});
 
     expect(listed.details?.agents.map((agent) => agent.id)).toEqual([mine.id]);
-    expect(asked.details).toEqual({ agents: [], unknown: [suggestion.id, helper.id] });
+    expect(asked.details).toEqual({ agents: [], unknown: [suggestion.id, helper.id, orphan.id] });
 
     await harness.host.shutdown("quit");
   });

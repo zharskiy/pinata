@@ -6,7 +6,7 @@ export const PROPOSAL_TOOL = "agent_skills_proposal";
 
 const MAX_SKILLS = 5;
 
-export const RECORDED = "Recorded; the user reviews it in a form. Now answer in one line.";
+const RECORDED = "Recorded; the user reviews it in a form. Now answer in one line.";
 
 export type ProposalParams = {
   project: string;
@@ -16,7 +16,7 @@ export type ProposalParams = {
 
 export type Proposal = { project: string; lists: Record<string, string[]>; notes: Record<string, string> };
 
-export type Known = { agents: string[]; leads: string[]; skills: string[]; interactive: string[] };
+type Known = { agents: string[]; leads: string[]; skills: string[]; interactive: string[] };
 
 type Assignment = ProposalParams["assignments"][number];
 
@@ -50,18 +50,6 @@ const PARAMETERS = {
   },
   required: ["project", "assignments", "reasons"],
   additionalProperties: false,
-};
-
-export const proposalDefinition: Pick<
-  ToolSpec<ProposalParams>,
-  "name" | "label" | "description" | "parameters" | "executionMode" | "modelOnly"
-> = {
-  name: PROPOSAL_TOOL,
-  label: "Agent skills proposal",
-  description: `Answer the skills brief: the project kind and up to ${MAX_SKILLS} skills per lead agent, most useful first. Call once, then answer in one line.`,
-  parameters: PARAMETERS,
-  executionMode: "sequential",
-  modelOnly: true,
 };
 
 const skillProblem = (skill: string, known: Known) =>
@@ -128,3 +116,26 @@ export const proposalUnchanged = (proposal: Proposal, current: (lead: string) =>
 
     return grant !== undefined && sameGrant(grant, list);
   });
+
+export const proposalTool = (
+  known: Known,
+  record: (proposal: Proposal) => void,
+): ToolSpec<ProposalParams> => ({
+  name: PROPOSAL_TOOL,
+  label: "Agent skills proposal",
+  description: `Answer the skills brief: the project kind and up to ${MAX_SKILLS} skills per lead agent, most useful first. Call once, then answer in one line.`,
+  parameters: PARAMETERS,
+  executionMode: "sequential",
+  modelOnly: true,
+  execute: async (params) => {
+    const checked = checkProposal(params, known);
+
+    if ("error" in checked) {
+      return { text: checked.error, isError: true };
+    }
+
+    record(checked);
+
+    return { text: RECORDED };
+  },
+});

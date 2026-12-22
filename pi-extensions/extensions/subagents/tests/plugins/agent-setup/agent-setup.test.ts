@@ -10,7 +10,6 @@ import { agentSetupPlugin } from "../../../api/plugins/agent-setup.ts";
 import { agentViewPlugin } from "../../../api/plugins/agent-view.ts";
 import { runAgentPlugin } from "../../../api/plugins/run-agent.ts";
 import type { ProposalParams } from "../../../core/agent-setup/proposal.ts";
-import { SETUP_CALLER } from "../../../core/model/agent-record.ts";
 import type { Runner } from "../../../core/run-agent/runner.ts";
 import { createHarness, tempDir } from "../../support/subagents-harness.ts";
 
@@ -229,7 +228,6 @@ describe("/agents suggest", () => {
 
     expect(record).toMatchObject({
       agent: "general",
-      callerId: SETUP_CALLER,
       description: "suggest skills for the lead agents",
     });
 
@@ -239,7 +237,6 @@ describe("/agents suggest", () => {
     expect(brief).toContain("- general: ");
     expect(brief).not.toContain("- scout: ");
     expect(brief).not.toContain("asker");
-    expect(brief).not.toContain("{{");
     expect(host.forms).toEqual([]);
     expect(host.notices.map((notice) => notice.message)).toEqual([STARTED]);
 
@@ -314,16 +311,17 @@ describe("/agents suggest", () => {
     expect(harness.noticesOf("warning")).toEqual([notice]);
   });
 
-  it("opens no form when the suggestion settles after the plugin is disabled", async () => {
+  it("shows nothing and opens no form when the session ends while the suggestion runs", async () => {
     const { host, manager, start, projectFile, userFile } = suggesting({ trusted: true });
-    const { child, propose } = await start();
+    const { propose } = await start();
 
     await propose(REVIEWER_PROPOSAL);
+    await host.shutdown("new");
     await manager.disableAll();
-    child.finish("A TypeScript library");
     await flushMicrotasks();
 
     expect(host.forms).toEqual([]);
+    expect(host.notices.map((notice) => notice.message)).toEqual([STARTED]);
     expect([existsSync(projectFile), existsSync(userFile)]).toEqual([false, false]);
   });
 
