@@ -201,6 +201,40 @@ describe("deriveSandboxPi models.json", () => {
   });
 });
 
+describe("deriveSandboxPi models.json override maps", () => {
+  const overrideHeaders = (map: string) => {
+    const models = {
+      providers: {
+        custom: {
+          baseUrl: "https://llm.custom.example/v1",
+          [map]: { "model-x": { name: "X", headers: { "X-Api-Key": `${map}-SECRET`, "X-Trace": "plain" } } },
+        },
+      },
+    };
+    const result = deriveSandboxPi(input({ files: { agentDir: AGENT_DIR, models } }));
+    const providers = result.files["models.json"].providers as Record<
+      string,
+      Record<string, Record<string, { headers: Record<string, string> }>>
+    >;
+
+    return { result, headers: providers.custom?.[map]["model-x"].headers };
+  };
+
+  it.each(["modelOverrides", "imageModelOverrides", "classifierModelOverrides"])(
+    "masks a header secret in %s",
+    (map) => {
+      const { result, headers } = overrideHeaders(map);
+
+      expect(headers["X-Api-Key"]).toBe(
+        P(`models:custom:${map === "modelOverrides" ? "override" : map}:model-x:header:x-api-key`),
+      );
+      expect(headers["X-Trace"]).toBe("plain");
+      expect(JSON.stringify(result)).not.toContain(`${map}-SECRET`);
+      expect(result.rules.map((rule) => rule.host)).toContain("llm.custom.example");
+    },
+  );
+});
+
 describe("deriveSandboxPi models.json query credentials", () => {
   it("drops a provider or a model whose baseUrl carries a credential in its query string", () => {
     const models = {

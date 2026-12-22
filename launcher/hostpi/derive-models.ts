@@ -84,8 +84,13 @@ const modelSection = (scope: ProviderScope, model: unknown, index: number): Sect
   };
 };
 
+const OVERRIDE_MAPS = ["modelOverrides", "imageModelOverrides", "classifierModelOverrides"] as const;
+
+type OverrideMap = (typeof OVERRIDE_MAPS)[number];
+
 const overrideSection = (
   scope: ProviderScope,
+  map: OverrideMap,
   modelId: string,
   override: unknown,
 ): Section<[string, unknown]> => {
@@ -94,8 +99,8 @@ const overrideSection = (
   }
 
   const section = withHeaders(scope, override, {
-    identity: `models:${scope.id}:override:${modelId}`,
-    pointer: ["providers", scope.id, "modelOverrides", modelId, "headers"],
+    identity: `models:${scope.id}:${map === "modelOverrides" ? "override" : map}:${modelId}`,
+    pointer: ["providers", scope.id, map, modelId, "headers"],
     endpoints: scope.endpoints,
   });
 
@@ -148,33 +153,43 @@ const providerSection = (scope: ProviderScope, provider: JsonObject): Section<Ar
   const models = Array.isArray(provider.models)
     ? mergeSections(provider.models.map((model, index) => modelSection(scope, model, index)))
     : undefined;
-  const overrides = isPlainObject(provider.modelOverrides)
-    ? mergeSections(
-        Object.entries(provider.modelOverrides).map(([modelId, value]) =>
-          overrideSection(scope, modelId, value),
-        ),
-      )
-    : undefined;
+  const overrideMaps = OVERRIDE_MAPS.flatMap((map) => {
+    const entries = provider[map];
+
+    if (!isPlainObject(entries)) {
+      return [];
+    }
+
+    const section = mergeSections(
+      Object.entries(entries).map(([modelId, value]) => overrideSection(scope, map, modelId, value)),
+    );
+
+    return [{ map, section }];
+  });
+  const overrides = {
+    rules: overrideMaps.flatMap(({ section }) => section.rules),
+    notices: overrideMaps.flatMap(({ section }) => section.notices),
+  };
   const stripped = strippedUrl(`models ${scope.id}`, key, provider.baseUrl);
   const rendered = {
     ...headed.value,
     ...(provider.baseUrl === undefined ? {} : { baseUrl: stripped.value }),
     ...(models === undefined ? {} : { models: models.values.flat() }),
-    ...(overrides === undefined ? {} : { modelOverrides: Object.fromEntries(overrides.values) }),
+    ...Object.fromEntries(overrideMaps.map(({ map, section }) => [map, Object.fromEntries(section.values)])),
   };
   const hostless =
     scope.endpoints.length === 0 && needsHost(provider) ? [noHostNotice(`models ${scope.id}`)] : [];
 
   return {
     value: [[scope.id, rendered]],
-    rules: [...keyed.rules, ...headed.rules, ...(models?.rules ?? []), ...(overrides?.rules ?? [])],
+    rules: [...keyed.rules, ...headed.rules, ...(models?.rules ?? []), ...overrides.rules],
     notices: [
       ...stripped.notices,
       ...localNotices(scope.id, provider),
       ...hostless,
       ...headed.notices,
       ...(models?.notices ?? []),
-      ...(overrides?.notices ?? []),
+      ...overrides.notices,
     ],
   };
 };
