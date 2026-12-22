@@ -6,7 +6,7 @@ import { defaultSettings, disabledPlugins, reloadSettings } from "../core/model/
 import { plugins } from "./plugins.ts";
 
 export { userAgentsDir } from "../core/model/paths.ts";
-export { KNOWLEDGE_FILE, SETTINGS_FILE } from "../core/model/settings.ts";
+export { DEFAULTS_FILE, KNOWLEDGE_FILE, SETTINGS_FILE } from "../core/model/settings.ts";
 
 const root = resolve(import.meta.dirname, "..");
 

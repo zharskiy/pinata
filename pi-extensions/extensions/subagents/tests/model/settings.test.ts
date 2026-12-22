@@ -26,6 +26,7 @@ const dirs = () => {
     cwd,
     userFile: join(agentDir, "pi-subagents.json"),
     projectFile: join(cwd, ".pi", "pi-subagents.json"),
+    defaultsFile: join(agentDir, "pi-subagents-defaults.json"),
   };
 };
 
@@ -156,9 +157,12 @@ describe("subagents settings", () => {
     ]);
   });
 
-  it("merges agent overrides per agent and field, the trusted project last", () => {
-    const { agentDir, cwd, userFile, projectFile } = dirs();
+  it("merges agent defaults and overrides per agent and field, the trusted project last", () => {
+    const { agentDir, cwd, userFile, projectFile, defaultsFile } = dirs();
 
+    writeJson(defaultsFile, {
+      agents: { scout: { model: "acme/d", thinking: "minimal" }, planner: { model: "acme/d" } },
+    });
     writeJson(userFile, {
       agents: { scout: { model: "acme/u", skills: ["docs"] }, planner: { thinking: "low" } },
     });
@@ -166,9 +170,25 @@ describe("subagents settings", () => {
 
     expect(loadSettings({ agentDir, cwd, projectTrusted: true }).settings.agents).toEqual({
       scout: { model: "acme/p", thinking: "high", skills: ["docs"] },
-      planner: { thinking: "low" },
+      planner: { model: "acme/d", thinking: "low" },
       reviewer: { skills: [] },
     });
+  });
+
+  it("reads agent defaults from the user dir only and refuses skills", () => {
+    const { agentDir, cwd, defaultsFile } = dirs();
+    const projectDefaults = join(cwd, ".pi", "pi-subagents-defaults.json");
+
+    writeJson(defaultsFile, { agents: { scout: { model: "acme/d", skills: ["docs"] } } });
+    writeJson(projectDefaults, { agents: { planner: { model: "acme/p" } } });
+
+    const loaded = loadSettings({ agentDir, cwd, projectTrusted: true });
+
+    expect(loaded.settings.agents).toEqual({ scout: { model: "acme/d" } });
+    expect(loaded.errors).toEqual([
+      `${defaultsFile}: agents.scout.skills cannot be overridden (only model, thinking); create an own agent instead`,
+      `${projectDefaults}: ignored, pi-subagents-defaults.json is read only from ${defaultsFile}`,
+    ]);
   });
 
   it("reads disabledPlugins from the user file only and warns when the project file sets it", () => {
