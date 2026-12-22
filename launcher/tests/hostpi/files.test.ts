@@ -23,7 +23,7 @@ describe("readHostPiFiles", () => {
     });
   });
 
-  it("reads files with a BOM, comments and trailing commas, as pi does", async () => {
+  it("reads a BOM in any file, and comments and trailing commas in models.json, as pi does", async () => {
     const agentDir = tempDir("host-files");
 
     await writeText(join(agentDir, "auth.json"), '\uFEFF{ "a": {} }');
@@ -43,15 +43,19 @@ describe("readHostPiFiles", () => {
   it("turns invalid JSON into a notice that carries no file content", async () => {
     const agentDir = tempDir("host-files");
 
+    await writeText(join(agentDir, "auth.json"), '{ "a": {}, } // note');
+
     await writeText(join(agentDir, "models.json"), '{ "apiKey": "SECRET-IN-BROKEN-FILE"');
 
     await writeJson(join(agentDir, "mcp.json"), ["not", "an", "object"]);
 
     const files = await readHostPiFiles(agentDir);
 
+    expect(files.auth).toBeUndefined();
     expect(files.models).toBeUndefined();
     expect(files.mcp).toBeUndefined();
     expect(files.notices).toEqual([
+      `${join(agentDir, "auth.json")}: invalid JSON object, ignored`,
       `${join(agentDir, "models.json")}: invalid JSON object, ignored`,
       `${join(agentDir, "mcp.json")}: invalid JSON object, ignored`,
     ]);
