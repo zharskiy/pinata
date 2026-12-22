@@ -225,7 +225,7 @@ export const SETUP_WORDS = ["setup", "suggest", "reset-models", "reset-skills"] 
 export type SetupWord = (typeof SETUP_WORDS)[number];
 
 type AgentSetupService = {
-  run: Record<SetupWord, (args: string) => Promise<void>>;
+  run: Record<SetupWord, () => Promise<void>>;
 };
 
 export type ServiceMap = {

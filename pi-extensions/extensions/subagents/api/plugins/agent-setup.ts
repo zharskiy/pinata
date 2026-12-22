@@ -76,14 +76,6 @@ export const agentSetupPlugin: Plugin = {
     const notify = (message: string, level: "info" | "warning" | "error") =>
       host.ui.notify(`${NAMESPACE}: ${message}`, level);
 
-    const takesArgs = (word: SetupWord, args: string) => {
-      if (args.trim()) {
-        notify(`/agents ${word} takes no arguments; run it alone`, "error");
-      }
-
-      return Boolean(args.trim());
-    };
-
     const outsideTerminal = (word: SetupWord) => {
       const info = host.session();
 
@@ -171,8 +163,8 @@ export const agentSetupPlugin: Plugin = {
       project: proposal?.project,
     });
 
-    const runSetup = async (args: string) => {
-      if (takesArgs("setup", args) || outsideTerminal("setup")) {
+    const runSetup = async () => {
+      if (outsideTerminal("setup")) {
         return;
       }
 
@@ -233,8 +225,8 @@ export const agentSetupPlugin: Plugin = {
 
     const offSettled = bus.on("batch:settled", ({ batchId }) => settleSuggestion(batchId));
 
-    const suggest = async (args: string) => {
-      if (takesArgs("suggest", args) || outsideTerminal("suggest")) {
+    const suggest = async () => {
+      if (outsideTerminal("suggest")) {
         return;
       }
 
@@ -291,11 +283,7 @@ export const agentSetupPlugin: Plugin = {
       notify(SUGGEST_STARTED, "info");
     };
 
-    const reset = (word: ResetWord) => async (args: string) => {
-      if (takesArgs(word, args)) {
-        return;
-      }
-
+    const reset = (word: ResetWord) => async () => {
       const { fields, title, removes, after } = RESETS[word];
       const info = host.session();
       const files = settingsPaths(info);

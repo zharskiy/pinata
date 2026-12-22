@@ -117,7 +117,7 @@ describe("subagents settings", () => {
 
     expect(loaded.settings.agents).toEqual({ scout: { skills: [] }, reviewer: { thinking: "max" } });
     expect(loaded.errors).toEqual([
-      `${userFile}: agents.scout.tools cannot be overridden (only model, thinking, skills); create an own agent instead`,
+      `${userFile}: agents.scout.tools cannot be overridden (only model, thinking, skills); write your own agent file instead`,
       `${userFile}: agents.scout.model must be [provider/]id[:thinking] or inherit[:thinking], without spaces`,
       `${userFile}: agents.scout.thinking must be one of off, minimal, low, medium, high, xhigh, max`,
       `${userFile}: agents.scout.skills entries must be names without commas, whitespace or control characters, got: bad name!`,
@@ -186,7 +186,7 @@ describe("subagents settings", () => {
 
     expect(loaded.settings.agents).toEqual({ scout: { model: "acme/d" } });
     expect(loaded.errors).toEqual([
-      `${defaultsFile}: agents.scout.skills cannot be overridden (only model, thinking); create an own agent instead`,
+      `${defaultsFile}: agents.scout.skills cannot be overridden (only model, thinking); write your own agent file instead`,
       `${projectDefaults}: ignored, pi-subagents-defaults.json is read only from ${defaultsFile}`,
     ]);
   });

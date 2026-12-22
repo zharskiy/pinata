@@ -150,7 +150,6 @@ export type FakeAgentRuntime = AgentRuntime & {
   failNextSpawn?: string;
   skills: string[];
   sessionSkills?: string[];
-  skillDescriptions: Record<string, string>;
   skillPaths: Record<string, string>;
   workerRequests: number[];
   codemodeShortfall: CodemodeShortfall | undefined;
@@ -179,12 +178,11 @@ export const createFakeAgentRuntime = (extraModels: CatalogModel[] = []): FakeAg
         .sort((left, right) => left.ref.localeCompare(right.ref)),
     defaultThinking: () => "medium",
     skills: ["pinata-code-style"],
-    skillDescriptions: {},
     skillPaths: {},
     skillCatalog: () =>
       runtime.skills.map((name) => ({
         name,
-        description: runtime.skillDescriptions[name] ?? "",
+        description: "",
         scope: "user",
         path: runtime.skillPaths[name] ?? `/skills/${name}/SKILL.md`,
       })),

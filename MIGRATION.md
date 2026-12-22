@@ -17,7 +17,7 @@ pinata update
 
 Without `update.command` it ends with `unknown install option "--yes"`, which the old updater passes to the new `pinata install`. Pinata is updated: do step 3, then `pinata install`.
 
-Pinata no longer installs, updates or knows the extensions: run `pi install npm:@zharskiy/pinata@<version>` or `pi update`. Merge `env`, `agentFiles`, `writeBack.add` and `daily` of [config.fragment.json](examples/company/config.fragment.json) into your config, or the sandbox loses the extensions' settings and write-back, subagents' user agents and user scope, and update notices, and your Mac the daily prune.
+Pinata no longer installs, updates or knows the extensions: run `pi install npm:@zharskiy/pinata@<version>` or `pi update`. Merge `env`, `agentFiles`, `writeBack.add` and `daily` of [config.fragment.json](examples/company/config.fragment.json) into your config, or the sandbox loses the extensions' settings and write-back, subagents' user agents, and update notices, and your Mac the daily prune.
 
 ## 3. Fix the config
 

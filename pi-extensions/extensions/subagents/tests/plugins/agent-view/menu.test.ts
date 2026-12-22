@@ -47,6 +47,17 @@ describe("/agents menu", () => {
     expect(harness.host.overlays).toHaveLength(1);
   });
 
+  it("refuses arguments after a setup word and opens no form", async () => {
+    const { host } = setup();
+
+    await host.runCommand("agents", "setup model=x");
+
+    expect(host.forms).toHaveLength(0);
+    expect(host.notices).toEqual([
+      { message: "pi-subagents: /agents setup takes no arguments; run it alone", level: "error" },
+    ]);
+  });
+
   it("opens the list with /agents view and with ← on an empty prompt, without a menu", async () => {
     const { host } = setup();
 

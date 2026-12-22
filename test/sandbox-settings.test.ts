@@ -1,12 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  CONTAINER_SETTINGS,
-  fixedSettings,
-  noticeSettings,
-  withReferences,
-} from "../launcher/sandbox-contract/index.ts";
+import { CONTAINER_SETTINGS, noticeSettings, withReferences } from "../launcher/sandbox-contract/index.ts";
 import {
   createFakeAgentRuntime,
   createFakeHost,
@@ -21,7 +16,7 @@ const KIT_SET: Readonly<Record<string, string>> = JSON.parse(
   readFileSync(join(import.meta.dirname, "..", "examples", "company", "config.fragment.json"), "utf8"),
 ).env.set;
 
-const SANDBOXED = { ...fixedSettings(KIT_SET), ...withReferences(KIT_SET, CONTAINER_SETTINGS) };
+const SANDBOXED = withReferences(KIT_SET, CONTAINER_SETTINGS);
 
 const kitNotice = (notice: string) => withReferences(KIT_SET, noticeSettings(notice));
 
@@ -41,7 +36,7 @@ const freshHost = () => {
   mkdirSync(agentDir, { recursive: true });
   mkdirSync(cwd, { recursive: true });
 
-  return createFakeHost({ mode: "tui", agentDir, cwd, projectTrusted: true });
+  return createFakeHost({ mode: "tui", agentDir, cwd });
 };
 
 const started = async (folder: string, host = freshHost()) => {
