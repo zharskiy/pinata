@@ -182,7 +182,7 @@ afterEach(async () => {
   await Promise.all(cleanups.splice(0).map((cleanup) => cleanup()));
 });
 
-const parentProxy = async (answer: "tunnel" | "502" = "tunnel"): Promise<ParentProxy> => {
+const parentProxy = async (): Promise<ParentProxy> => {
   const connects: ParentProxy["connects"] = [];
   const sockets = new Set<Socket>();
   const server = createServer();
@@ -191,12 +191,6 @@ const parentProxy = async (answer: "tunnel" | "502" = "tunnel"): Promise<ParentP
     sockets.add(client);
 
     connects.push({ target: request.url ?? "", authorization: request.headers["proxy-authorization"] });
-
-    if (answer === "502") {
-      client.end("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n");
-
-      return;
-    }
 
     const upstream = connect({ host: "127.0.0.1", port: state.tlsPort }, () => {
       client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
@@ -260,13 +254,11 @@ const KEYCHAINS = ["/Library/Keychains/System.keychain", "login.keychain"];
 
 interface InspectedOptions {
   keychain?: { system?: string; login?: string };
-  lockedLogin?: boolean;
   extras?: boolean;
-  answer?: "tunnel" | "502";
 }
 
 const doctorThroughInspection = async (options: InspectedOptions = {}) => {
-  const proxy = await parentProxy(options.answer);
+  const proxy = await parentProxy();
   const asked: FakeCall[] = [];
   const harness = await createHarness({
     env: { HTTPS_PROXY: proxy.url },
@@ -282,10 +274,6 @@ const doctorThroughInspection = async (options: InspectedOptions = {}) => {
 
         const [system, login] = KEYCHAINS;
         const keychain = call.args.at(-1);
-
-        if (keychain === login && options.lockedLogin === true) {
-          return { code: 51, stdout: "" };
-        }
 
         const text =
           keychain === system ? options.keychain?.system : keychain === login ? options.keychain?.login : "";
@@ -323,11 +311,7 @@ const doctorWithProbe = async (chain: string[], verdict: string, system = "") =>
 
   await runPinata(["doctor", "--verbose"], harness.deps);
 
-  return {
-    harness,
-    found: doctorCheck(harness.stdout(), "tls inspection"),
-    security: harness.calls.filter((call) => call.file === "security"),
-  };
+  return { harness, found: doctorCheck(harness.stdout(), "tls inspection") };
 };
 
 describe("pinata doctor tls inspection", () => {
@@ -391,46 +375,6 @@ describe("pinata doctor tls inspection", () => {
     expect(code).toBe(1);
   });
 
-  it("finds the root in the login keychain too", async () => {
-    const { found } = await doctorThroughInspection({
-      keychain: { login: chainOf().root },
-    });
-
-    expect(found?.detail).toContain(`(sha256 ${fingerprintOf(chainOf().root)})`);
-  });
-
-  it("names the issuer to ask IT for when no keychain certificate is the root above the chain", async () => {
-    const { found, harness } = await doctorThroughInspection({
-      keychain: { system: chainOf().stranger },
-    });
-
-    expect(found).toMatchObject({
-      status: "fail",
-      detail: 'TLS to pi.dev is signed by "Inspecting Proxy Root CA", which the sandbox does not trust',
-      reasons: [
-        "no certificate in the macOS System or login keychain is the root CA above it (issuer O=Inspecting Proxy Inc., CN=Inspecting Proxy Root CA)",
-      ],
-      hint: `ask your IT for the root CA certificate of "Inspecting Proxy Root CA" as PEM and add { "file": "<path to the PEM>" } to tls.extraCa in ${harness.userConfigFile}`,
-    });
-    expect(found?.detail).not.toContain("sha256");
-  });
-
-  it("says a keychain could not be read instead of calling the root missing", async () => {
-    const { found, harness } = await doctorThroughInspection({
-      keychain: { system: chainOf().stranger },
-      lockedLogin: true,
-    });
-
-    expect(found).toMatchObject({
-      status: "fail",
-      detail: 'TLS to pi.dev is signed by "Inspecting Proxy Root CA", which the sandbox does not trust',
-      reasons: [
-        "the root CA above it (issuer O=Inspecting Proxy Inc., CN=Inspecting Proxy Root CA) is in no keychain pinata could read: security find-certificate could not read login.keychain",
-      ],
-      hint: `unlock login.keychain and run pinata doctor again, or ask your IT for the root CA certificate of "Inspecting Proxy Root CA" as PEM and add { "file": "<path to the PEM>" } to tls.extraCa in ${harness.userConfigFile}`,
-    });
-  });
-
   it("asks IT for the PEM when the chain carries its own root but no keychain holds it", async () => {
     const { leaf, intermediate, root, stranger } = chainOf();
     const { found, harness } = await doctorWithProbe(
@@ -458,21 +402,6 @@ describe("pinata doctor tls inspection", () => {
     expect(found?.hint).toContain(`add { "sha256": "${fingerprintOf(root)}" }`);
   });
 
-  it.each(["CERT_HAS_EXPIRED", "ERR_TLS_CERT_ALTNAME_INVALID"])(
-    "reports %s as the verdict, not as inspection",
-    async (verdict) => {
-      const { leaf, intermediate } = chainOf();
-      const { found, security } = await doctorWithProbe([leaf.cert, intermediate.cert], verdict);
-
-      expect(found).toMatchObject({
-        status: "fail",
-        detail: `TLS to pi.dev does not verify: ${verdict}`,
-        reasons: ["the error is not about an unknown issuer, so it is not TLS inspection"],
-      });
-      expect(security).toEqual([]);
-    },
-  );
-
   it("runs the container's probe command for real through HTTPS_PROXY with the container's NODE_EXTRA_CA_CERTS", async () => {
     const { root, leaf, intermediate } = chainOf();
     const proxy = await parentProxy();
@@ -491,12 +420,5 @@ describe("pinata doctor tls inspection", () => {
     expect(proxy.connects).toEqual([
       { target: "pi.dev:443", authorization: `Basic ${Buffer.from("corp:p@ss").toString("base64")}` },
     ]);
-  });
-
-  it("reports a network failure as an unreachable host, not as inspection", async () => {
-    const { found, asked } = await doctorThroughInspection({ answer: "502" });
-
-    expect(found).toMatchObject({ status: "fail", detail: "pi.dev:443: the proxy answered 502" });
-    expect(asked.filter((call) => call.file === "security")).toEqual([]);
   });
 });

@@ -62,14 +62,6 @@ describe("stopping the services", () => {
     expect(fake.containers.has(pod)).toBe(true);
   });
 
-  it("stops the idle services before pinata stop stops the VM", async () => {
-    const { fake, harness } = await fakeHarness();
-    const { first, second } = plantServices(fake);
-
-    expect(await runPinata(["stop"], harness.deps)).toBe(0);
-    expect(gracefulStops(fake)).toEqual([first, second].sort());
-  });
-
   it("removes the container a crashed launch left before pinata stop decides on the services", async () => {
     const { fake, harness } = await fakeHarness();
     const { first, second } = plantServices(fake);

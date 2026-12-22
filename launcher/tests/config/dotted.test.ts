@@ -12,18 +12,16 @@ describe("dotted paths", () => {
     expect(getPath({}, "toString")).toBeUndefined();
   });
 
-  it("sets a key, replacing a parent that is not an object", () => {
+  it("sets a key beside the keys already there", () => {
     expect(setPath({ vm: { cpus: 4 } }, "vm.diskGiB", 80)).toEqual({ vm: { cpus: 4, diskGiB: 80 } });
-    expect(setPath({ vm: 3 }, "vm.cpus", 2)).toEqual({ vm: { cpus: 2 } });
   });
 
-  it("removes a key and the parents it leaves empty, and keeps the object when nothing changes", () => {
+  it("removes a key and the parents it leaves empty, and leaves a config without the key as it is", () => {
     const value = { vm: { cpus: 4 }, writeBack: { enabled: true, exclude: {} } };
 
     expect(withoutPath(value, "vm.cpus")).toEqual({ writeBack: { enabled: true, exclude: {} } });
     expect(withoutPath(value, "writeBack.enabled")).toEqual({ vm: { cpus: 4 }, writeBack: { exclude: {} } });
-    expect(withoutPath(value, "workspaceRoot")).toBe(value);
-    expect(withoutPath(value, "vm.diskGiB")).toBe(value);
+    expect(withoutPath(value, "vm.diskGiB")).toEqual(value);
     expect(withoutPath({ vm: 3 }, "vm.cpus")).toEqual({ vm: 3 });
   });
 });

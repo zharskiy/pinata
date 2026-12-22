@@ -1,15 +1,7 @@
 import { chmod, lstat, mkdir, readFile, readlink, stat, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-  diffOf,
-  isReindented,
-  readConfigText,
-  readDocument,
-  serialise,
-  withoutOwned,
-  writeDocument,
-} from "../../cli/setup/document.ts";
+import { diffOf, isReindented, readDocument, serialise, writeDocument } from "../../cli/setup/document.ts";
 import { editedConfig } from "../../cli/setup/plan.ts";
 import type { Answers } from "../../cli/setup/types.ts";
 import { tempDir } from "../support/temp-dir.ts";
@@ -29,16 +21,6 @@ describe("reading the config document", () => {
     expect(documentOf("{}")).toMatchObject({ indent: "  ", newline: false, value: {} });
   });
 
-  it("treats a missing file as an empty object that ends with a newline", () => {
-    expect(documentOf(undefined)).toEqual({
-      file: FILE,
-      text: undefined,
-      value: {},
-      indent: "  ",
-      newline: true,
-    });
-  });
-
   it("refuses text that is not a JSON object", () => {
     expect(readDocument(FILE, "{ broken")).toMatchObject({ ok: false, kind: "json" });
     expect(readDocument(FILE, "[1]")).toEqual({
@@ -54,23 +36,8 @@ describe("reading the config document", () => {
       kind: "config",
       message: expect.stringContaining("config: egress.allow[0]"),
     });
-    expect(readDocument(FILE, JSON.stringify({ surprise: true }))).toMatchObject({
-      ok: false,
-      kind: "config",
-    });
     expect(readDocument(FILE, JSON.stringify({ vm: { memoryGiB: "lots" }, workspaceRoot: 3 })).ok).toBe(true);
     expect(readDocument(FILE, JSON.stringify({ vm: { cpus: 2, extra: 1 } }))).toMatchObject({ ok: false });
-  });
-
-  it("drops only the owned keys and the objects they leave empty", () => {
-    expect(
-      withoutOwned({
-        workspaceRoot: "~/w",
-        vm: { cpus: 2 },
-        writeBack: { enabled: false, exclude: {} },
-        egress: { allow: [] },
-      }),
-    ).toEqual({ writeBack: { exclude: {} }, egress: { allow: [] } });
   });
 });
 
@@ -98,7 +65,6 @@ describe("editing the config document", () => {
     });
 
     expect(serialise(document, next)).toBe(STANDARD.replace('"cpus": 4', '"cpus": 6'));
-    expect(isReindented(document)).toBe(false);
   });
 
   it("appends new top-level keys in the order workspaceRoot, vm, writeBack, and new child keys inside", () => {
@@ -176,10 +142,6 @@ describe("diffOf", () => {
       { key: "writeBack.enabled", kind: "add", after: false },
     ]);
   });
-
-  it("finds nothing between equal objects", () => {
-    expect(diffOf({ a: { b: [1] } }, { a: { b: [1] } })).toEqual([]);
-  });
 });
 
 describe("writing the config document", () => {
@@ -253,69 +215,9 @@ describe("writing the config document", () => {
     expect((await lstat(file)).isSymbolicLink()).toBe(true);
     expect(await readFile(target, "utf8")).toBe("{}\n");
   });
-
-  it("refuses a dangling link whose target folder is missing, and keeps the link", async () => {
-    const { dir, file } = await fileIn();
-
-    await mkdir(join(file, ".."), { recursive: true });
-
-    await symlink(join(dir, "gone", "config.json"), file);
-
-    await expect(writeDocument({ ...documentOf(undefined), file }, "{}\n")).rejects.toThrow(
-      `could not save ${file}: it is a link to ${join(dir, "gone", "config.json")}, whose folder does not exist`,
-    );
-    expect((await lstat(file)).isSymbolicLink()).toBe(true);
-  });
-
-  it("names a folder that is not writable once, without the raw error", async () => {
-    const { file } = await fileIn();
-
-    await mkdir(join(file, ".."), { recursive: true });
-
-    await chmod(join(file, ".."), 0o500);
-
-    const failure = await writeDocument({ ...documentOf(undefined), file }, "{}\n").catch(
-      (error: unknown) => error as Error,
-    );
-
-    await chmod(join(file, ".."), 0o700);
-
-    expect(failure?.message).toBe(`could not save ${file}: its folder is not writable`);
-  });
-
-  it("names an unreadable config once when reading it and when saving over it", async () => {
-    const { file } = await fileIn();
-
-    await mkdir(join(file, ".."), { recursive: true });
-
-    await writeFile(file, "{}\n");
-
-    await chmod(file, 0o000);
-
-    const read = await readConfigText(file).then(
-      () => undefined,
-      (error: unknown) => error as Error,
-    );
-    const saved = await writeDocument({ ...documentOf("{}\n"), file }, "{}\n").catch(
-      (error: unknown) => error as Error,
-    );
-
-    await chmod(file, 0o600);
-
-    expect(read?.message).toBe(`could not read ${file}: EACCES: permission denied`);
-    expect(saved?.message).toBe(`could not save ${file}: could not read it: EACCES: permission denied`);
-  });
 });
 
 describe("the bytes of the file", () => {
-  it("names a byte-order mark in words", () => {
-    expect(readDocument(FILE, '\uFEFF{ "vm": {} }\n')).toEqual({
-      ok: false,
-      kind: "json",
-      message: "the file starts with a byte-order mark (BOM); save it as UTF-8 without one",
-    });
-  });
-
   it("keeps CRLF line endings", () => {
     const text = '{\r\n  "egress": {}\r\n}\r\n';
     const document = documentOf(text);

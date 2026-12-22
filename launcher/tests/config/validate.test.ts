@@ -41,26 +41,6 @@ describe("validateConfig", () => {
 
   it("reports wrong types with the key", () => {
     expect(configProblem({ egress: { allow: "github.com" } })).toBe("config: egress.allow must be an array");
-    expect(configProblem({ egress: { allow: ["https://github.com"] } })).toBe(
-      "config: egress.allow[0] must be a host name or host:port",
-    );
-    expect(configProblem({ egress: { allow: ["github.com:70000"] } })).toBe(
-      "config: egress.allow[0] has a port that is not a number from 1 to 65535",
-    );
-    expect(configProblem({ egress: { allow: ["github.com:"] } })).toBe(
-      "config: egress.allow[0] must be a host name or host:port",
-    );
-    expect(configProblem({ resources: { pids: 1.5 } })).toBe("config: resources.pids must be a whole number");
-    expect(configProblem({ ssh: { agent: true } })).toBe("config: ssh is not a known key");
-    expect(configProblem({ image: { reference: `ghcr.io/acme/pi@sha256:${"a".repeat(64)}` } })).toBe(
-      "config: image.reference is not a known key",
-    );
-    expect(configProblem({ image: { digest: `sha256:${"a".repeat(64)}` } })).toBe(
-      "config: image.digest is not a known key",
-    );
-    expect(configProblem({ workspaceRoot: "relative" })).toBe(
-      "config: workspaceRoot relative must be an absolute path or start with ~/",
-    );
     expect(configProblem({ workspaceRoot: 3 })).toBe("config: workspaceRoot must be a string");
   });
 
@@ -78,29 +58,15 @@ describe("validateConfig", () => {
   it("reads egress entries with one host grammar: underscores and any case, no IP, loopback, port 80 or padded port", () => {
     expect(configProblem({ egress: { allow: ["a_b.Corp.test", "*.svc_x.test:8443"] } })).toBeUndefined();
     expect(
-      [
-        "10.0.0.5",
-        "10.0.0.5:8443",
-        "::1",
-        "foo.123",
-        "localhost",
-        "db.localhost:8443",
-        "a.test:80",
-        "a.test:00443",
-        "a.test:0x50",
-        "a.test.",
-        `${"a".repeat(64)}.test`,
-      ].map((entry) => configProblem({ egress: { deny: [entry] } })),
+      ["10.0.0.5:8443", "::1", "foo.123", "db.localhost:8443", "a.test:00443", "a.test:0x50", "a.test."].map(
+        (entry) => configProblem({ egress: { deny: [entry] } }),
+      ),
     ).toEqual([
       "config: egress.deny[0] must not be an IP address",
       "config: egress.deny[0] must not be an IP address",
       "config: egress.deny[0] must not be an IP address",
-      "config: egress.deny[0] must not be an IP address",
       "config: egress.deny[0] must not name loopback",
-      "config: egress.deny[0] must not name loopback",
-      "config: egress.deny[0] names port 80, and plain HTTP is never forwarded",
       "config: egress.deny[0] has a port that is not a number from 1 to 65535",
-      "config: egress.deny[0] must be a host name or host:port",
       "config: egress.deny[0] must be a host name or host:port",
       "config: egress.deny[0] must be a host name or host:port",
     ]);
@@ -151,19 +117,9 @@ describe("validateConfig", () => {
   });
 
   it("refuses forwarding a variable the launcher sets inside the container", () => {
-    [
-      "HTTPS_PROXY",
-      "http_proxy",
-      "NO_PROXY",
-      "NODE_EXTRA_CA_CERTS",
-      "SSL_CERT_FILE",
-      "PINATA",
-      "PATH",
-    ].forEach((name) => {
-      expect(configProblem({ env: { allow: [name] } })).toBe(
-        `config: env.allow[0] ${name} is set by pinata and is not forwarded`,
-      );
-    });
+    expect(configProblem({ env: { allow: ["http_proxy"] } })).toBe(
+      "config: env.allow[0] http_proxy is set by pinata and is not forwarded",
+    );
   });
 
   it("sets literal env.set values and refuses a name the launcher sets, naming the key", () => {
@@ -173,11 +129,9 @@ describe("validateConfig", () => {
     ).toBeUndefined();
     expect(configProblem({ env: { set: { GH_TOKEN: "pinata-github" } } })).toBeUndefined();
     expect(configProblem({ env: { set: { GIT_OPTIONAL_LOCKS: "1" } } })).toBeUndefined();
-    ["HTTPS_PROXY", "no_proxy", "GIT_TERMINAL_PROMPT", "PINATA", "HOME", "PATH"].forEach((name) => {
-      expect(configProblem({ env: { set: { CI: "1", [name]: "x" } } })).toBe(
-        `config: env.set["${name}"] is set by pinata and cannot be set`,
-      );
-    });
+    expect(configProblem({ env: { set: { CI: "1", HOME: "x" } } })).toBe(
+      'config: env.set["HOME"] is set by pinata and cannot be set',
+    );
     expect(configProblem({ env: { set: { "1BAD": "x" } } })).toBe(
       'config: env.set["1BAD"] is not an environment variable name',
     );

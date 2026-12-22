@@ -1,10 +1,7 @@
-import { realpath, writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { CliDeps } from "../../cli/core/deps.ts";
 import { run } from "../../cli/index.ts";
 import type { ExecIo } from "../../engine/index.ts";
-import { tempDir } from "../support/temp-dir.ts";
 import { fakeHarness, isPiSession } from "./harness.ts";
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -90,36 +87,6 @@ describe("Ctrl+V image paste at launch", () => {
       { path: expect.stringMatching(/^\/tmp\/pi-paste\/[0-9a-f-]{36}\.png$/), data: PNG },
     ]);
     expect(launched.piInput).toBe(`\x1b[200~${launched.imports[0]?.path}\x1b[201~`);
-  });
-
-  it("forwards Ctrl+V when the clipboard holds no PNG", async () => {
-    const launched = await launchWithCtrlV({ read: { code: 1, stdout: "" } });
-
-    expect(launched.piInput).toBe("\x16");
-    expect(launched.imports).toEqual([]);
-  });
-
-  it("imports a single copied image file", async () => {
-    const dir = await realpath(tempDir("ctrlv"));
-    const file = join(dir, "copied shot.png");
-
-    await writeFile(file, PNG);
-
-    const launched = await launchWithCtrlV({ read: { code: 0, stdout: `${file}\n` } });
-
-    expect(launched.imports).toEqual([
-      { path: expect.stringMatching(/^\/tmp\/pi-paste\/[0-9a-f-]{36}\.png$/), data: PNG },
-    ]);
-    expect(launched.piInput).toBe(`\x1b[200~${launched.imports[0]?.path}\x1b[201~`);
-  });
-
-  it("forwards Ctrl+V without a notice when the script refuses several copied files", async () => {
-    const launched = await launchWithCtrlV({ read: { code: 1, stdout: "" } });
-
-    expect(launched.reads[0]?.args).toContain('if (count of refs) > 1 then error "files"');
-    expect(launched.piInput).toBe("\x16");
-    expect(launched.imports).toEqual([]);
-    expect(launched.shown).not.toContain("\x1b]9;");
   });
 
   it("never reads the clipboard off macOS or with terminal.clipboard off", async () => {

@@ -114,7 +114,8 @@ describe("extension manager", () => {
     expect(manager.services.has("counter")).toBe(true);
   });
 
-  it("names the missing service and isolates disable errors", async () => {
+  it("keeps disabling the other plugins when one disable callback throws", async () => {
+    const log: string[] = [];
     const failing: TestPlugin = {
       id: "failing",
       enable: () => () => {
@@ -122,12 +123,11 @@ describe("extension manager", () => {
       },
     };
 
-    const { manager, errors } = managerOf([failing]);
-
-    expect(() => manager.services.require("counter")).toThrow(/service "counter" is not provided/);
+    const { manager, errors } = managerOf([stub("first", [], log), failing]);
 
     await manager.disableAll();
 
+    expect(log).toEqual(["enable first", "disable first"]);
     expect(errors).toHaveLength(1);
   });
 });

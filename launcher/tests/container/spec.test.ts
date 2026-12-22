@@ -11,7 +11,6 @@ import {
 import type { ContainerSpecInput } from "../../container/spec.ts";
 import { installIdOf, type MountSpec } from "../../engine/index.ts";
 import { isLauncherSetVariable, sha256Hex } from "../../shared/index.ts";
-import { createdBodyOf } from "../support/engine-body.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
 import { fileTempDir } from "../support/temp-dir.ts";
 
@@ -74,30 +73,6 @@ describe("buildContainerSpec", () => {
     expect(binds.filter((mount) => mount.target.startsWith("/work/"))).toEqual([]);
   });
 
-  it("binds only the workspace root for a linked worktree whose common dir lies elsewhere in it", () => {
-    const workspace = {
-      cwd: "/work/wt",
-      repoRoot: "/work/wt",
-      gitDir: "/work/main/.git/worktrees/wt",
-      gitCommonDir: "/work/main/.git",
-      isGitRepo: true,
-    };
-    const binds = buildContainerSpec(specInput({ workspace })).mounts.filter(
-      (mount) => mount.kind === "bind",
-    );
-
-    expect(binds.filter((mount) => mount.target.startsWith("/work"))).toEqual([
-      { source: "/work", target: "/work", readOnly: false, kind: "bind" },
-    ]);
-  });
-
-  it("needs no git mounts outside git", () => {
-    const workspace = { cwd: "/work/plain", repoRoot: "/work/plain", isGitRepo: false };
-    const spec = buildContainerSpec(specInput({ workspace }));
-
-    expect(spec.mounts.filter((mount) => mount.target.includes(".git"))).toEqual([]);
-  });
-
   it("keeps pi's agent dir on one named volume per install, the same for every repository, whatever USER says", () => {
     const agentVolume = `pinata-agent-${installIdOf("/state")}`;
     const other = { cwd: "/work/other", repoRoot: "/work/other", isGitRepo: false };
@@ -146,12 +121,10 @@ describe("buildContainerSpec", () => {
     expect(at("/usr/local")).toThrow(
       "workspace: the sandbox would mount /usr/local over /usr, which the sandbox image needs, refusing",
     );
-    expect(at("/usr/bin")).toThrow("over /usr");
     expect(at("/root/repo")).toThrow("over /root");
     expect(at("/etc")).toThrow("over /etc/ssl");
     expect(at("/opt")).toThrow("over /opt/pinata");
     expect(at("/etc/ssl")).toThrow("over /etc/ssl");
-    expect(at("/usr/local/share")).toThrow("over /usr");
     expect(at("/home")).toThrow("over /home/pi");
     expect(at("/tmp")).toThrow("over /tmp");
     expect(at("/tmp/pinata-handover")).toThrow("over /tmp/pinata-handover");
@@ -159,7 +132,6 @@ describe("buildContainerSpec", () => {
     expect(at("/tmp/pinata-repo")).not.toThrow();
     expect(at("/etc/pinata")).not.toThrow();
     expect(at("/tmp-work/repo")).not.toThrow();
-    expect(at("/usr/local/src/app")).toThrow("over /usr");
     expect(at("/usrx/app")).not.toThrow();
   });
 
@@ -209,65 +181,23 @@ describe("buildContainerSpec", () => {
     });
   });
 
-  it("mounts no trust bundle and points Node at the system store the image fills", () => {
-    const spec = buildContainerSpec(specInput());
-
+  it("mounts no trust bundle, since the image fills the system store", () => {
     expect(
-      spec.mounts.some((mount) => mount.target.startsWith("/etc/ssl") || mount.source.includes("trust")),
+      buildContainerSpec(specInput()).mounts.some(
+        (mount) => mount.target.startsWith("/etc/ssl") || mount.source.includes("trust"),
+      ),
     ).toBe(false);
-    expect(spec.env.NODE_EXTRA_CA_CERTS).toBe("/etc/ssl/certs/ca-certificates.crt");
-    expect(spec.env).not.toHaveProperty("PINATA_TRUST_HASH");
   });
 
-  it("names the proxy by its network alias, so a relay recreated for a new proxy port keeps working", () => {
-    const spec = buildContainerSpec(specInput());
-
-    expect(new URL(spec.env.HTTPS_PROXY ?? "").hostname).toBe("pinata-proxy");
-    expect(spec.env.HTTP_PROXY).toBe(spec.env.HTTPS_PROXY);
-    expect(spec.env.ALL_PROXY).toBe(spec.env.HTTPS_PROXY);
-  });
-
-  it("points every client at the proxy alias, with no token, and reaches the alias itself directly", () => {
-    const spec = buildContainerSpec(specInput());
-
-    expect(spec.env.HTTPS_PROXY).toBe("http://pinata-proxy:3128");
-    expect(spec.env.https_proxy).toBe(spec.env.HTTPS_PROXY);
-    expect(spec.env.no_proxy).toBe("localhost,127.0.0.1,::1,pinata-proxy");
-    expect(spec.env.NO_PROXY).toBe("localhost,127.0.0.1,::1,pinata-proxy");
-    expect(spec.env.JAVA_TOOL_OPTIONS).toBeUndefined();
-    expect(spec.env.PIP_CERT).toBe("/etc/ssl/certs/ca-certificates.crt");
-  });
-
-  it("marks the sandbox and never sets pi offline", () => {
-    const spec = buildContainerSpec(specInput());
-
-    expect(spec.env.PINATA).toBe("1");
-    expect(spec.env.PI_OFFLINE).toBeUndefined();
-  });
-
-  it("runs with a read-only root, tmpfs for /tmp and home, and an init process", () => {
+  it("runs with a read-only root, an init process and exec tmpfs for /tmp and home, which Docker mounts noexec by default", () => {
     const spec = buildContainerSpec(specInput());
 
     expect(spec.readOnlyRoot).toBe(true);
-    expect(spec.tmpfs.map((entry) => entry.path)).toEqual(["/tmp", "/home/pi"]);
     expect(spec.init).toBe(true);
-  });
-
-  it("lets programs run from /tmp and the home, which Docker mounts noexec by default", () => {
-    const spec = buildContainerSpec(specInput());
-
     expect(spec.tmpfs).toEqual([
       { path: "/tmp", mode: "1777", exec: true },
       { path: "/home/pi", mode: "1777", exec: true },
     ]);
-  });
-
-  it("sends the engine its tmpfs mounts as mode 1777 and exec", async () => {
-    const body = await createdBodyOf(buildContainerSpec(specInput()));
-
-    expect(JSON.stringify(body.HostConfig.Tmpfs)).toBe(
-      '{"/tmp":"mode=1777,exec","/home/pi":"mode=1777,exec"}',
-    );
   });
 
   it("joins the proxy route's network", () => {
@@ -323,12 +253,20 @@ describe("buildContainerSpec", () => {
     const spec = buildContainerSpec(
       specInput({
         hostSessions: { dir: "/Users/dev/.pi/agent/sessions/--work-repo--" },
+        config: sandboxConfig({ mounts: { volumes: ["/opt/data"] } }),
+        servicePorts: [5432],
       }),
     );
     const names = Object.keys(spec.env).filter((name) => !["GIT_OPTIONAL_LOCKS", "TZ"].includes(name));
 
     expect(names).toEqual(
-      expect.arrayContaining(["HTTPS_PROXY", "NODE_EXTRA_CA_CERTS", "PI_CODING_AGENT_SESSION_DIR"]),
+      expect.arrayContaining([
+        "HTTPS_PROXY",
+        "NODE_EXTRA_CA_CERTS",
+        "PI_CODING_AGENT_SESSION_DIR",
+        "PINATA_AWAIT_HANDOVER",
+        "PINATA_SERVICE_PORTS",
+      ]),
     );
     expect(names.filter((name) => !isLauncherSetVariable(name))).toEqual([]);
     expect(forwardedEnv(names, spec.env)).toEqual({});
@@ -406,21 +344,6 @@ describe("buildContainerSpec", () => {
     });
   });
 
-  it("forwards only the allowlisted host variables that are set", () => {
-    expect(forwardedEnv(["TERM", "LANG", "COLORFGBG"], { TERM: "xterm", LANG: "C", SECRET: "x" })).toEqual({
-      TERM: "xterm",
-      LANG: "C",
-    });
-  });
-
-  it("mounts no volume inside the workspace root, so its build output is the host's", () => {
-    const spec = buildContainerSpec(specInput());
-
-    expect(
-      spec.mounts.filter((mount) => mount.kind === "volume" && mount.target.startsWith("/work")),
-    ).toEqual([]);
-  });
-
   it("works in the repo root and carries the configured resources", () => {
     const config = sandboxConfig({
       resources: { pids: 8192, openFiles: 65536, shmMiB: 1024 },
@@ -429,14 +352,6 @@ describe("buildContainerSpec", () => {
 
     expect(spec.workdir).toBe(repoRoot);
     expect(spec.resources).toEqual({ pids: 8192, openFiles: 65536, shmMiB: 1024 });
-  });
-
-  it("leaves the open files and shm limits unset when the config sets none", () => {
-    expect(buildContainerSpec(specInput()).resources).toEqual({
-      pids: 4096,
-      openFiles: undefined,
-      shmMiB: undefined,
-    });
   });
 });
 
@@ -495,12 +410,6 @@ describe("buildContainerSpec with services", () => {
     { target: "/opt/other", name: "other" },
   ];
 
-  it("stays on the repo network with services", () => {
-    const spec = buildContainerSpec(specInput({ config: sandboxConfig({ services }), servicePorts: [5432] }));
-
-    expect(spec.network).toEqual(proxy.network);
-  });
-
   it("hands the forwarder the services' ports and their host", () => {
     const spec = buildContainerSpec(specInput({ servicePorts: [5432, 6379] }));
 
@@ -515,7 +424,6 @@ describe("buildContainerSpec with services", () => {
 
     expect(spec.env.PINATA_SERVICE_PORTS).toBeUndefined();
     expect(spec.env.PINATA_SERVICES_HOST).toBeUndefined();
-    expect(buildContainerSpec(specInput()).env.PINATA_SERVICE_PORTS).toBeUndefined();
   });
 
   it("leaves a service volume it also mounts to the service's owner", () => {

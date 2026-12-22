@@ -87,16 +87,6 @@ describe("saving the chosen model as pi's default", () => {
     session.dispose();
   });
 
-  it("writes the model reached by cycling", async () => {
-    const { session, agentDir } = await startSession({ defaultProvider: "fake", defaultModel: "alpha" });
-
-    await session.cycleModel("forward");
-
-    expect(readSettings(agentDir)).toMatchObject({ defaultProvider: "fake", defaultModel: "beta" });
-
-    session.dispose();
-  });
-
   it("adds the model to a model scope it is outside of, as Ctrl+S does", async () => {
     const { session, agentDir, model } = await startSession(
       { enabledModels: ["fake/alpha", "fake/beta"] },
@@ -108,23 +98,6 @@ describe("saving the chosen model as pi's default", () => {
     expect(readSettings(agentDir)).toMatchObject({
       defaultModel: "gamma",
       enabledModels: ["fake/alpha", "fake/beta", "fake/gamma"],
-    });
-
-    session.dispose();
-  });
-
-  it("leaves a scope that already holds the model alone", async () => {
-    const { session, agentDir, model } = await startSession(
-      { enabledModels: ["fake/alpha", "fake/beta"] },
-      { scoped: ["alpha", "beta"] },
-    );
-
-    await session.setModel(model("beta"));
-
-    expect(readSettings(agentDir)).toEqual({
-      enabledModels: ["fake/alpha", "fake/beta"],
-      defaultProvider: "fake",
-      defaultModel: "beta",
     });
 
     session.dispose();
@@ -207,18 +180,6 @@ describe("saving the chosen thinking level as pi's default", () => {
     session.dispose();
   });
 
-  it("writes the level reached by cycling", async () => {
-    const { session, agentDir } = await startSession({ defaultThinkingLevel: "low" });
-
-    const level = session.cycleThinkingLevel();
-
-    expect(level).toBe("medium");
-
-    await vi.waitFor(() => expect(readSettings(agentDir)).toEqual({ defaultThinkingLevel: "medium" }));
-
-    session.dispose();
-  });
-
   it("does not report the level a model switch resets to", async () => {
     const { session, agentDir, model } = await startSession({ defaultThinkingLevel: "high" });
 
@@ -236,21 +197,6 @@ describe("saving the chosen thinking level as pi's default", () => {
       defaultProvider: "fake",
       defaultModel: "beta",
     });
-
-    session.dispose();
-  });
-
-  it("never changes the default from a subagent session", async () => {
-    const settings = { defaultThinkingLevel: "high" };
-    const { session, agentDir, inScope } = await startSession(settings, { child: true });
-
-    await inScope(async () => {
-      session.setThinkingLevel("low");
-      session.cycleThinkingLevel();
-    });
-    await settle();
-
-    expect(readSettings(agentDir)).toEqual(settings);
 
     session.dispose();
   });

@@ -284,7 +284,7 @@ const EXTRA_CA: Spec = {
 
 const WRITE_BACK_KEY = /^[A-Za-z][A-Za-z0-9_-]*$/;
 
-export const MAX_KEY_CHARS = 100;
+const MAX_KEY_CHARS = 100;
 
 const anyNumber: Spec = { type: "number" };
 
@@ -311,7 +311,7 @@ const scalarProblem = (value: unknown, path: string): Problem | undefined => {
 const typed = (properties: Record<string, Spec>, required: readonly string[] = []) =>
   shape({ type: text(), ...properties }, ["type", ...required]);
 
-export const MAX_ANY_OF_DEPTH = 4;
+const MAX_ANY_OF_DEPTH = 4;
 
 const VALUE_SPECS: Record<Exclude<ValueType, "anyOf">, ObjectSpec> = {
   string: typed({ maxLength: { type: "number", minimum: 1, maximum: MAX_WRITE_BACK_CHARS, integer: true } }),
@@ -510,7 +510,7 @@ const wholeWithin = (minimum: number, maximum: number): Spec => ({
   integer: true,
 });
 
-export const RESOURCE_BOUNDS = {
+const RESOURCE_BOUNDS = {
   pids: { min: 256, max: 4194304 },
   openFiles: { min: 1024, max: 1048576 },
   shmMiB: { min: 1, max: VM_BOUNDS.memoryGiB.max * 1024 },
@@ -574,7 +574,7 @@ const SERVICE_NAME = /^[a-z][a-z0-9-]{0,30}$/;
 
 const SERVICE_USER = /^[1-9][0-9]{0,9}:[1-9][0-9]{0,9}$/;
 
-export const MAX_READY_SECONDS = 3600;
+const MAX_READY_SECONDS = 3600;
 
 const serviceName: Check = (value) =>
   SERVICE_NAME.test(value)

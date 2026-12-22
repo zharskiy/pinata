@@ -16,13 +16,4 @@ describe("parseFrontmatter", () => {
       error: expect.stringMatching(/^frontmatter is not valid YAML: .+/),
     });
   });
-
-  it("refuses frontmatter that is not a map", () => {
-    expect(parseFrontmatter(file("- a", "- b"))).toEqual({
-      error: "frontmatter must be a map of keys to values",
-    });
-    expect(parseFrontmatter(file("just a string"))).toEqual({
-      error: "frontmatter must be a map of keys to values",
-    });
-  });
 });

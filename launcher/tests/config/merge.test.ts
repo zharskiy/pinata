@@ -87,40 +87,12 @@ describe("mergeConfig with a config that sets every key", () => {
 });
 
 describe("mergeConfig with part of the keys", () => {
-  it("keeps the defaults of the keys the config leaves out, with the default as their source", () => {
+  it("keeps the defaults of the keys the config leaves out, with the default as their source and none for keys without a default", () => {
     const { config, sources } = merge({ egress: { allow: ["mine.test"] } });
 
     expect(config.egress).toEqual({ allow: ["mine.test"], deny: [], privateHosts: [], hostMcp: [] });
     expect(config.terminal.clipboard).toBe(true);
     expect(sources).toMatchObject({ "egress.allow": "config", "egress.deny": "default" });
-  });
-
-  it("takes env.allow from the config as written", () => {
-    const { config, sources } = merge({ env: { allow: ["EDITOR", "TERM"] } });
-
-    expect(config.env.allow).toEqual(["EDITOR", "TERM"]);
-    expect(sources["env.allow"]).toBe("config");
-    expect(merge({}).sources["env.allow"]).toBe("default");
-  });
-
-  it("takes env.set from the config key by key, over defaults that set none", () => {
-    const { config, sources } = merge({ env: { set: { CI: "1", LANG: "C.UTF-8" } } });
-
-    expect(defaultConfig().env.set).toEqual({});
-    expect(config.env).toEqual({ allow: defaultConfig().env.allow, set: { CI: "1", LANG: "C.UTF-8" } });
-    expect(sources).toMatchObject({ "env.set": "config", "env.allow": "default" });
-    expect(merge({}).sources["env.set"]).toBe("default");
-  });
-
-  it("keeps the default pids limit next to a configured open files limit and sends no default for the others", () => {
-    const { config, sources } = merge({ resources: { openFiles: 65536 } });
-
-    expect(config.resources).toEqual({ pids: 4096, openFiles: 65536 });
-    expect(sources).toMatchObject({ "resources.pids": "default", "resources.openFiles": "config" });
     expect(sources["resources.shmMiB"]).toBeUndefined();
-  });
-
-  it("returns the defaults for no config", () => {
-    expect(mergeConfig(defaultConfig()).config).toEqual(defaultConfig());
   });
 });

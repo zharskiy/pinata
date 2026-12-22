@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createBus } from "../../../../../platform/extension-manager/index.ts";
@@ -11,7 +11,6 @@ import {
   MAIN_CALLER,
 } from "../../../core/model/agent-record.ts";
 import type { BusEvents } from "../../../core/model/events.ts";
-import { pastRecords } from "../../../core/model/manifest.ts";
 import { MANIFEST_FILE } from "../../../core/model/paths.ts";
 import { agentRecord } from "../../support/agent-records.ts";
 import { tempDir } from "../../support/subagents-harness.ts";
@@ -88,16 +87,6 @@ describe("agent registry", () => {
     expect(registry.create(newAgent(dir)).id).toBe("scout-bbbb");
   });
 
-  it("draws agent ids from six random bytes", () => {
-    const registry = createRegistry({
-      bus: createBus<BusEvents>(),
-      handoffPath: (id) => `/tmp/${id}-handoff.md`,
-      writeManifest: () => {},
-    });
-
-    expect(registry.create(newAgent(tempDir())).id).toMatch(/^scout-[0-9a-f]{12}$/);
-  });
-
   it("writes the final turns, tool calls, tokens and context to the manifest on close", () => {
     const registry = createRegistry({
       bus: createBus<BusEvents>(),
@@ -114,43 +103,6 @@ describe("agent registry", () => {
     const manifest = JSON.parse(readFileSync(join(record.dir, MANIFEST_FILE), "utf8"));
 
     expect(manifest).toMatchObject({ turns: 3, toolCalls: 4, tokens: 12_300, context, state: "done" });
-  });
-
-  it("writes the manifest without creating the handoff folder", () => {
-    const handoffDir = join(tempDir(), "pi-handoff");
-    const registry = createRegistry({
-      bus: createBus<BusEvents>(),
-      handoffPath: (id) => join(handoffDir, `${id}-handoff.md`),
-    });
-    const record = registry.create(newAgent(tempDir()));
-
-    registry.update(record.id, { state: "running" });
-    registry.close(record.id, { state: "done" });
-
-    expect(existsSync(join(record.dir, MANIFEST_FILE))).toBe(true);
-    expect(existsSync(handoffDir)).toBe(false);
-  });
-
-  it("keeps each turn's context in the manifest, so a restore after a hard kill has the latest figure", () => {
-    const registry = createRegistry({
-      bus: createBus<BusEvents>(),
-      handoffPath: (id) => `/tmp/${id}-handoff.md`,
-    });
-    const agentsDir = tempDir();
-    const record = registry.create(newAgent(agentsDir));
-    const latest = { tokens: 64_000, window: 200_000, percent: 32 };
-
-    registry.update(record.id, { state: "running" });
-    registry.update(record.id, { context: { tokens: 21_000, window: 200_000, percent: 10.5 } });
-    registry.update(record.id, { context: latest });
-
-    const restored = pastRecords(agentsDir, (dir) => ({
-      dir,
-      handoffPath: "/tmp/handoff.md",
-      contextLimit: 100_000,
-    }));
-
-    expect(restored.find((past) => past.id === record.id)?.context).toEqual(latest);
   });
 
   describe("restoring damaged chain links", () => {
@@ -193,19 +145,6 @@ describe("agent registry", () => {
       expect(links(registry, "c")).toEqual({ predecessorId: "d", successorId: undefined });
       expect(links(registry, "d")).toEqual({ predecessorId: undefined, successorId: "c" });
       expect(listedIds(registry)).toEqual(["c", "d", "k", "x", "y"]);
-    });
-
-    it("pairs a one-sided link and drops one that the other end contradicts", () => {
-      const registry = restored([
-        done("old", 1),
-        done("new", 2, { predecessorId: "old" }),
-        done("taken", 3, { predecessorId: "old" }),
-      ]);
-
-      expect(links(registry, "old")).toEqual({ predecessorId: undefined, successorId: "new" });
-      expect(links(registry, "new")).toEqual({ predecessorId: "old", successorId: undefined });
-      expect(links(registry, "taken")).toEqual({ predecessorId: undefined, successorId: undefined });
-      expect(listedIds(registry)).toEqual(["new", "old", "taken"]);
     });
 
     it("drops the caller link that closes a caller cycle and hides no child", () => {

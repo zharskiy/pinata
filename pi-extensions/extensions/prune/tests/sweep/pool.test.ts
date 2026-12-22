@@ -1,12 +1,8 @@
 import { setTimeout as pause } from "node:timers/promises";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { pooled } from "../../core/sweep/pool.ts";
 
 const later = <T>(value: T, ms: number) => pause(ms).then(() => value);
-
-async function* countingTo(count: number) {
-  yield* Array.from({ length: count }, (_, index) => index);
-}
 
 describe("pooled", () => {
   it("keeps source order with out-of-order completion", async () => {
@@ -28,52 +24,6 @@ describe("pooled", () => {
     );
 
     expect(counts.most).toBe(3);
-  });
-
-  it("drains an async iterable", async () => {
-    expect(await pooled(countingTo(5), async (index) => index * 2, 2)).toEqual([0, 2, 4, 6, 8]);
-  });
-
-  it("stops pulling after a step rejects and rethrows once every running step settled", async () => {
-    const pulled: number[] = [];
-    const settled: number[] = [];
-
-    const step = async (index: number) => {
-      pulled.push(index);
-
-      if (index === 1) {
-        throw new Error("step failed");
-      }
-
-      await pause(20);
-      settled.push(index);
-    };
-
-    await expect(pooled([0, 1, 2, 3, 4, 5], step, 2)).rejects.toThrow("step failed");
-    expect(pulled).toEqual([0, 1]);
-    expect(settled).toEqual([0]);
-  });
-
-  it("closes the iterator when a step rejects", async () => {
-    const source = countingTo(10);
-    const closed = vi.spyOn(source, "return");
-
-    await expect(
-      pooled(
-        source,
-        async (index) => {
-          if (index === 2) {
-            throw new Error("step failed");
-          }
-        },
-        2,
-      ),
-    ).rejects.toThrow("step failed");
-    expect(closed).toHaveBeenCalledTimes(1);
-  });
-
-  it("returns an empty array for an empty source", async () => {
-    expect(await pooled([], async () => 1, 4)).toEqual([]);
   });
 
   it("handles more items than workers times a thousand without a stack overflow", async () => {

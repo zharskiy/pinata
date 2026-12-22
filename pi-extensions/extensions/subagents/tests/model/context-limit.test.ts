@@ -10,7 +10,6 @@ describe("effective context limit", () => {
   it("uses the declared limit unless the model window minus the reserve is smaller", () => {
     expect(effectiveContextLimit(100_000, 400_000, 16_384)).toBe(100_000);
     expect(effectiveContextLimit(100_000, 64_000, 16_384)).toBe(47_616);
-    expect(effectiveContextLimit(300_000, 200_000, 16_000)).toBe(184_000);
   });
 
   it("keeps the declared limit when the model window is unknown", () => {
@@ -26,10 +25,6 @@ describe("agent limit", () => {
 
     expect(limit).toMatchObject({ request: 100_000, warn: 80_000 });
     expect(limit.ceiling).toBeCloseTo(115_000);
-  });
-
-  it("caps the request by the window minus the reserve", () => {
-    expect(agentLimit(300_000, 200_000, settings).request).toBe(184_000);
   });
 });
 
@@ -47,8 +42,6 @@ const requestedFor = (turnsSinceRequest: number) => ({ requested: true, turnsSin
 
 describe("limit step before the request", () => {
   it("requests at the request line and does nothing below it, soft level included", () => {
-    expect(limitStep(79_999, agent, fresh)).toBe("none");
-    expect(limitStep(85_000, agent, fresh)).toBe("none");
     expect(limitStep(99_999, agent, fresh)).toBe("none");
     expect(limitStep(100_000, agent, fresh)).toBe("request");
   });
@@ -56,7 +49,6 @@ describe("limit step before the request", () => {
 
 describe("limit step after the request", () => {
   it("waits out the grace turns before the ceiling aborts", () => {
-    expect(limitStep(150_000, agent, requestedFor(0))).toBe("none");
     expect(limitStep(150_000, agent, requestedFor(1))).toBe("none");
     expect(limitStep(115_000, agent, requestedFor(2))).toBe("abort");
   });

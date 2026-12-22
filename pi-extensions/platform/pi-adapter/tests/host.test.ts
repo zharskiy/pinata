@@ -8,7 +8,6 @@ import { useTempDirs } from "../../../test/framework/index.ts";
 import { initPiRenderTheme } from "../../../test/framework/pi/index.ts";
 import { createPiExtension, mcpBuiltinLoaded } from "../runtime/extension.ts";
 import { createPiHost } from "../runtime/host.ts";
-import { sharedPad } from "../tools/row-component.ts";
 import type { NewSessionOptions } from "../types/session.ts";
 
 type Handler = (event: unknown, ctx: unknown) => unknown;
@@ -134,50 +133,6 @@ describe("pi adapter", () => {
     expect(records).toEqual([{ kind: "test:kind", provider: "acme", model: "org/model-a", usage }]);
   });
 
-  it("takes the output pad for entries from pi's settings at a tui session start", async () => {
-    const { pi, fire } = fakePi();
-    const settings: { outputPad?: number } = { outputPad: 0 };
-
-    createPiHost({ ...pi, getSettings: () => settings } as never, { tools: new Map() });
-
-    await fire("session_start", fakeCtx("tui"));
-
-    expect(sharedPad()).toBe(0);
-
-    settings.outputPad = undefined;
-    await fire("session_start", fakeCtx("tui"));
-
-    expect(sharedPad()).toBe(1);
-  });
-
-  it("reserves the notice slot under the editor at a tui session start, before the extension's handlers", async () => {
-    const { pi, fire } = fakePi();
-    const host = createPiHost(pi, { tools: new Map() });
-    const widgets: string[] = [];
-    const ctxOf = (mode: string) => {
-      const ctx = fakeCtx(mode);
-
-      return {
-        ...ctx,
-        ui: {
-          ...ctx.ui,
-          setWidget: (key: string, _factory: unknown, options?: { placement?: string }) =>
-            widgets.push(`${key} ${options?.placement}`),
-        },
-      };
-    };
-
-    host.onSessionStart(() => widgets.push("start handler"));
-
-    await fire("session_start", ctxOf("rpc"));
-
-    expect(widgets).toEqual(["start handler"]);
-
-    await fire("session_start", ctxOf("tui"));
-
-    expect(widgets).toEqual(["start handler", "pi-notices belowEditor", "start handler"]);
-  });
-
   it("tells idle handlers whether the settled run was aborted", async () => {
     const { pi, fire } = fakePi();
     const host = createPiHost(pi, { tools: new Map() });
@@ -284,111 +239,6 @@ describe("pi adapter", () => {
     expect(seen).toEqual(["start", false, false, false, false, false, true]);
   });
 
-  it("shares a queued follow-up between hosts and takes it once when it starts", async () => {
-    const { pi, fire } = fakePi();
-    const sender = createPiHost(pi, { tools: new Map() });
-    const reader = createPiHost(pi, { tools: new Map() });
-    const seen: boolean[] = [];
-    const ctx = fakeCtx("tui", false);
-    const reply = () => ({ message: { role: "assistant", stopReason: "stop", content: [] } });
-
-    reader.onAssistantEnd((info) => seen.push(info.final));
-
-    await fire("session_start", ctx);
-    await fire("agent_start", ctx);
-
-    sender.sendHiddenMessage({ customType: "wake", text: "first" });
-    sender.sendHiddenMessage({ customType: "wake", text: "second" });
-
-    await fire("message_end", ctx, reply());
-    await fire("message_start", ctx, { message: { role: "custom", customType: "wake" } });
-    await fire("message_end", ctx, reply());
-    await fire("message_start", ctx, { message: { role: "custom", customType: "wake" } });
-    await fire("message_end", ctx, reply());
-    await fire("agent_settled", ctx, { aborted: false });
-
-    expect(seen).toEqual([false, false, true]);
-  });
-
-  it("forgets a queued follow-up when the session shuts down", async () => {
-    const { pi, fire } = fakePi();
-    const host = createPiHost(pi, { tools: new Map() });
-    const seen: boolean[] = [];
-    const ctx = fakeCtx("tui", false);
-
-    host.onAssistantEnd((info) => seen.push(info.final));
-
-    await fire("session_start", ctx);
-    await fire("agent_start", ctx);
-
-    host.sendHiddenMessage({ customType: "wake", text: "results" });
-
-    await fire("session_shutdown", ctx, { reason: "quit" });
-    await fire("session_start", ctx);
-    await fire("message_end", ctx, { message: { role: "assistant", stopReason: "stop", content: [] } });
-
-    expect(seen).toEqual([true]);
-  });
-
-  it("forgets a queued follow-up when the run settles", async () => {
-    const { pi, fire } = fakePi();
-    const host = createPiHost(pi, { tools: new Map() });
-    const seen: boolean[] = [];
-    const ctx = fakeCtx("tui", false);
-    const reply = { message: { role: "assistant", stopReason: "stop", content: [] } };
-
-    host.onAssistantEnd((info) => seen.push(info.final));
-
-    await fire("session_start", ctx);
-    await fire("agent_start", ctx);
-
-    host.sendHiddenMessage({ customType: "wake", text: "results" });
-
-    await fire("agent_settled", ctx, { aborted: true });
-    await fire("agent_start", ctx);
-    await fire("message_end", ctx, reply);
-
-    expect(seen).toEqual([true]);
-  });
-
-  it("stays in the tool phase until the last parallel tool ends", async () => {
-    const { pi, fire } = fakePi();
-    const host = createPiHost(pi, { tools: new Map() });
-    const seen: string[] = [];
-    const ctx = fakeCtx("tui");
-
-    host.onPhase((phase) => seen.push(phase));
-
-    await fire("session_start", ctx);
-    await fire("agent_start", ctx);
-    await fire("tool_execution_start", ctx, { toolCallId: "a", toolName: "bash" });
-    await fire("tool_execution_start", ctx, { toolCallId: "b", toolName: "grep" });
-    await fire("tool_execution_end", ctx, { toolCallId: "a", toolName: "bash" });
-    await fire("tool_execution_end", ctx, { toolCallId: "b", toolName: "grep" });
-
-    expect(seen).toEqual(["waiting", "tool", "waiting"]);
-  });
-
-  it("resets the phase on shutdown without emitting", async () => {
-    const { pi, fire } = fakePi();
-    const host = createPiHost(pi, { tools: new Map() });
-    const seen: string[] = [];
-    const ctx = fakeCtx("tui");
-
-    host.onPhase((phase) => seen.push(phase));
-    host.onSessionShutdown(() => {
-      seen.push("shutdown");
-    });
-
-    await fire("session_start", ctx);
-    await fire("agent_start", ctx);
-    await fire("session_shutdown", ctx, { reason: "quit" });
-    await fire("session_start", ctx);
-    await fire("agent_start", ctx);
-
-    expect(seen).toEqual(["waiting", "shutdown", "waiting"]);
-  });
-
   it("exposes the header's parent session on the session info for every start reason", async () => {
     const { pi, fire } = fakePi();
     const host = createPiHost(pi, { tools: new Map() });
@@ -437,34 +287,6 @@ describe("pi adapter", () => {
       [false, false, "startup"],
       [false, false, "reload"],
     ]);
-  });
-
-  it("throws when asked for the session before session_start", () => {
-    const { pi } = fakePi();
-    const host = createPiHost(pi, { tools: new Map() });
-
-    expect(() => host.session()).toThrow("no live pi session");
-  });
-
-  it("takes the subscription flag from pi's OAuth check and the provider's subscription mark", async () => {
-    const { pi, fire } = fakePi();
-    const host = createPiHost(pi, { tools: new Map() });
-    const registry = (isSubscription?: boolean) => ({
-      isUsingOAuth: () => true,
-      getProvider: () => ({ auth: { oauth: { isSubscription } } }),
-    });
-
-    await fire("session_start", { ...fakeCtx("tui"), modelRegistry: registry(true) });
-
-    expect(host.session().subscription).toBe(true);
-
-    await fire("session_start", { ...fakeCtx("tui"), modelRegistry: registry() });
-
-    expect(host.session().subscription).toBe(false);
-
-    await fire("session_start", { ...fakeCtx("tui"), model: undefined });
-
-    expect(host.session().subscription).toBe(false);
   });
 
   it("queues commands as follow-ups while busy", async () => {
@@ -675,17 +497,6 @@ describe("pi adapter", () => {
     ]);
   });
 
-  it("prefills the new session's editor before the seed", async () => {
-    const calls = await filledSession({
-      fill: () => ({ seed: { customType: "t", text: "hello" }, editorText: "next" }),
-    });
-
-    expect(calls).toMatchObject([
-      { call: "setEditorText", text: "next" },
-      { call: "sendMessage", message: { content: "hello" }, options: { triggerTurn: false } },
-    ]);
-  });
-
   it("composes the fill only when the new session is ready", async () => {
     const typed: string[] = [];
     const calls = await filledSession(
@@ -750,24 +561,6 @@ describe("pi adapter", () => {
     ]);
   });
 
-  it("sends a displayed message during a run as a follow-up that triggers a turn", async () => {
-    const { pi, fire, calls } = fakePi();
-    const host = createPiHost(pi, { tools: new Map() });
-
-    await fire("session_start", fakeCtx("tui", false));
-    await fire("agent_start", fakeCtx("tui", false));
-
-    host.sendMessage({ customType: "req", text: "later", details: { n: 1 } });
-
-    expect(calls).toEqual([
-      {
-        call: "sendMessage",
-        message: { customType: "req", content: "later", display: true, details: { n: 1 } },
-        options: { deliverAs: "followUp", triggerTurn: true },
-      },
-    ]);
-  });
-
   it("starts a run with a displayed message when idle", async () => {
     const { pi, fire, calls } = fakePi();
     const host = createPiHost(pi, { tools: new Map() });
@@ -805,34 +598,6 @@ describe("pi adapter", () => {
         options: { triggerTurn: true },
       },
     ]);
-  });
-
-  it("starts one run for several held messages, the first one triggering it", async () => {
-    vi.useFakeTimers();
-
-    try {
-      const { pi, fire, calls } = fakePi();
-      const host = createPiHost(pi, { tools: new Map() });
-      let idle = false;
-      const ctx = { ...fakeCtx("tui"), isIdle: () => idle };
-
-      await fire("session_start", ctx);
-
-      host.sendHiddenMessage({ customType: "wake", text: "first" });
-      host.sendHiddenMessage({ customType: "wake", text: "second" });
-
-      idle = true;
-      await vi.advanceTimersByTimeAsync(500);
-
-      expect(
-        calls.map((call) => [call.call, (call.message as { content: string }).content, call.options]),
-      ).toEqual([
-        ["sendMessage", "second", { deliverAs: "nextTurn" }],
-        ["sendMessage", "first", { triggerTurn: true }],
-      ]);
-    } finally {
-      vi.useRealTimers();
-    }
   });
 
   it("sends two hidden messages from one idle pass as one run", async () => {
@@ -1085,45 +850,6 @@ describe("pi adapter", () => {
 
       expect(await run(style)).toEqual({});
     });
-
-    it("keeps a copy's section when another copy shuts down", async () => {
-      const { style, agents, styleHost, run } = await copies();
-
-      styleHost.setPromptSection("output_style", "Be brief.");
-      await agents.fire("session_shutdown", fakeCtx("tui"), { reason: "quit" });
-
-      expect((await run(style, agents)).output_style).toBe("Be brief.");
-    });
-  });
-
-  it("registers each entry renderer with pi once", () => {
-    const { pi, renderers } = fakePi();
-    const host = createPiHost(pi, { tools: new Map() });
-
-    host.registerEntryRenderer("x:entry", () => ["line"]);
-
-    expect(renderers).toEqual(["pi-adapter:banner", "pi-adapter:previous-session", "x:entry"]);
-  });
-
-  it("runs shutdown handlers one after another in registration order", async () => {
-    const { pi, fire } = fakePi();
-    const host = createPiHost(pi, { tools: new Map() });
-    const seen: string[] = [];
-
-    host.onSessionShutdown(async () => {
-      seen.push("first start");
-      await new Promise((resolve) => setTimeout(resolve, 5));
-      seen.push("first end");
-    });
-
-    host.onSessionShutdown(() => {
-      seen.push("second");
-    });
-
-    await fire("session_start", fakeCtx("tui"));
-    await fire("session_shutdown", fakeCtx("tui"), { reason: "quit" });
-
-    expect(seen).toEqual(["first start", "first end", "second"]);
   });
 
   it("runs every shutdown handler and goes stale even when one throws, then rethrows the error", async () => {
@@ -1204,59 +930,51 @@ describe("editor hooks boot order", () => {
     delete (globalThis as Record<symbol, unknown>)[Symbol.for("pinata.editor-hooks")];
   });
 
-  it.each([
-    ["left", "\x1b[D"],
-    ["down", "\x1b[B"],
-  ] as const)(
-    "installs an empty-%s hook registered while the extension loads once the session starts",
-    async (key, data) => {
-      const { pi, fire } = fakePi();
-      let factory: ((tui: TUI, theme: EditorTheme, keys: KeybindingsManager) => unknown) | undefined;
-      let fired = 0;
+  it("installs an empty-left hook registered while the extension loads once the session starts", async () => {
+    const { pi, fire } = fakePi();
+    let factory: ((tui: TUI, theme: EditorTheme, keys: KeybindingsManager) => unknown) | undefined;
+    let fired = 0;
 
-      createPiExtension(
-        (host) => {
-          const hook = key === "left" ? host.ui.onEmptyEditorLeft : host.ui.onEmptyEditorDown;
+    createPiExtension(
+      (host) => {
+        host.ui.onEmptyEditorLeft(() => {
+          fired += 1;
+        });
+      },
+      { root: "/ext", namespace: "test" },
+    )(pi);
 
-          hook(() => {
-            fired += 1;
-          });
+    const ctx = fakeCtx("tui");
+    const tuiCtx = {
+      ...ctx,
+      ui: {
+        ...ctx.ui,
+        getEditorComponent: () => factory,
+        setEditorComponent: (next: typeof factory) => {
+          factory = next;
         },
-        { root: "/ext", namespace: "test" },
-      )(pi);
+      },
+    };
 
-      const ctx = fakeCtx("tui");
-      const tuiCtx = {
-        ...ctx,
-        ui: {
-          ...ctx.ui,
-          getEditorComponent: () => factory,
-          setEditorComponent: (next: typeof factory) => {
-            factory = next;
-          },
-        },
-      };
+    expect(factory).toBeUndefined();
 
-      expect(factory).toBeUndefined();
+    await fire("session_start", tuiCtx, { reason: "startup" });
 
-      await fire("session_start", tuiCtx, { reason: "startup" });
+    const tui = { terminal: { rows: 40 }, requestRender: () => {} } as unknown as TUI;
+    const theme = { borderColor: (text: string) => text, selectList: {} } as unknown as EditorTheme;
+    const editor = factory?.(tui, theme, new KeybindingsManager(TUI_KEYBINDINGS)) as
+      | { handleInput(data: string): void }
+      | undefined;
 
-      const tui = { terminal: { rows: 40 }, requestRender: () => {} } as unknown as TUI;
-      const theme = { borderColor: (text: string) => text, selectList: {} } as unknown as EditorTheme;
-      const editor = factory?.(tui, theme, new KeybindingsManager(TUI_KEYBINDINGS)) as
-        | { handleInput(data: string): void }
-        | undefined;
+    editor?.handleInput("\x1b[D");
 
-      editor?.handleInput(data);
+    expect(editor).toBeDefined();
+    expect(fired).toBe(1);
 
-      expect(editor).toBeDefined();
-      expect(fired).toBe(1);
+    await fire("session_shutdown", tuiCtx, { reason: "reload" });
 
-      await fire("session_shutdown", tuiCtx, { reason: "reload" });
-
-      expect(factory).toBeUndefined();
-    },
-  );
+    expect(factory).toBeUndefined();
+  });
 });
 
 describe("main session MCP", () => {

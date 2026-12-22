@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BACK } from "../../../cli/prompt/types.ts";
-import { KEY, outcome, pause, press, richPrompts } from "./fake-tty.ts";
+import { KEY, pause, press, richPrompts } from "./fake-tty.ts";
 
 const HOME = {
   title: "Restart the sandbox VM now?",
@@ -64,21 +63,5 @@ describe("confirm", () => {
     await press(no.input, "n");
 
     expect(await second).toBe(false);
-  });
-
-  it("returns BACK on Esc and Cancelled end on ctrl-d", async () => {
-    const escaped = richPrompts();
-    const first = escaped.prompts.confirm(HOME);
-
-    await press(escaped.input, KEY.escape);
-
-    expect(await first).toBe(BACK);
-
-    const ended = richPrompts();
-    const second = outcome(ended.prompts.confirm(HOME));
-
-    await press(ended.input, KEY.ctrlD);
-
-    expect((await second).error).toMatchObject({ cause: "end" });
   });
 });

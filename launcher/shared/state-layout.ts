@@ -59,11 +59,11 @@ const ETC_ENTRIES = [
   "resolv.conf",
 ];
 
-export const GUEST_TREES = [...SYSTEM_TREES, ...ETC_ENTRIES.map((entry) => `/etc/${entry}`)];
+const GUEST_TREES = [...SYSTEM_TREES, ...ETC_ENTRIES.map((entry) => `/etc/${entry}`)];
 
-export const GUEST_MOUNT_POINTS = [GUEST_HOME, "/tmp"];
+const GUEST_MOUNT_POINTS = [GUEST_HOME, "/tmp"];
 
-export const GUEST_MARKERS = [GUEST_PATHS.handover, GUEST_PATHS.ready, GUEST_PATHS.forwardStatus];
+const GUEST_MARKERS = [GUEST_PATHS.handover, GUEST_PATHS.ready, GUEST_PATHS.forwardStatus];
 
 export const guestReservedOver = (target: string) =>
   GUEST_TREES.find((tree) => pathsOverlap(tree, target)) ??

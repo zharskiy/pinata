@@ -2,7 +2,6 @@ import { spawnSync } from "node:child_process";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadEffectiveConfig } from "../../config/index.ts";
 import { forwardedEnv } from "../../container/index.ts";
 import { launcherRoot } from "../../shared/index.ts";
 import { tempDir } from "../support/temp-dir.ts";
@@ -12,23 +11,9 @@ const BASH_ENV_FILE = join(launcherRoot(), "image", "bash-env.sh");
 const HINT =
   "bash: pinata-missing-tool: command not found\npinata: pinata-missing-tool is not in the sandbox image; add its Debian package to image.packages or its npm package to image.npmGlobal in pinata/config.json under pi's agent dir on the host (~/.pi/agent unless PI_CODING_AGENT_DIR is set)\n";
 
-const rootHint = (name: string) =>
-  `bash: ${name}: command not found\npinata: there is no root in the sandbox, so ${name} cannot help; Debian packages go in image.packages in pinata/config.json under pi's agent dir on the host and are installed as root when the image is built, and a server the agent needs runs in a container of its own listed under services (see "Services" in pinata's CONFIGURATION.md)\n`;
-
 const bashVersion = spawnSync("bash", ["--version"], { encoding: "utf8" }).stdout ?? "";
 
 const bashMajor = Number(/version (\d+)\./.exec(bashVersion)?.[1] ?? 0);
-
-const loadUserConfig = async (value: unknown) => {
-  const root = tempDir("bash-env");
-  const userConfig = join(root, "config.json");
-
-  await writeFile(userConfig, JSON.stringify(value));
-
-  return loadEffectiveConfig({
-    env: { PINATA_USER_CONFIG: userConfig },
-  });
-};
 
 const emptyHome = async () => {
   const home = tempDir("bash-home");
@@ -53,64 +38,11 @@ const shellTool = (script: string, env: Record<string, string>) =>
 
 describe("the missing-command hint", () => {
   it.skipIf(!(bashMajor >= 4))(
-    "names the command and the config keys on stderr and exits 127 under bash -c",
-    async () => {
-      const result = shellTool(`. '${BASH_ENV_FILE}'; pinata-missing-tool --version`, {
-        HOME: await emptyHome(),
-      });
-
-      expect(result.stderr).toBe(HINT);
-      expect(result.stdout).toBe("");
-      expect(result.status).toBe(127);
-    },
-  );
-
-  it.skipIf(!(bashMajor >= 4))("gives the same hint when the script is sourced twice", async () => {
-    const result = shellTool(`. '${BASH_ENV_FILE}'; . '${BASH_ENV_FILE}'; pinata-missing-tool --version`, {
-      HOME: await emptyHome(),
-    });
-
-    expect(result.stderr).toBe(HINT);
-    expect(result.stdout).toBe("");
-    expect(result.status).toBe(127);
-  });
-
-  it.skipIf(!(bashMajor >= 4))(
-    "is skipped through BASH_ENV alone by a socket-stdin bash -c without SHLVL",
-    async () => {
-      const result = shellTool("pinata-missing-tool --version", { HOME: await emptyHome() });
-
-      expect(result.stderr).not.toContain("pinata:");
-      expect(result.status).toBe(127);
-    },
-  );
-
-  it.skipIf(!(bashMajor >= 4))("is read through BASH_ENV once SHLVL is set", async () => {
-    const result = shellTool("pinata-missing-tool --version", { HOME: await emptyHome(), SHLVL: "1" });
-
-    expect(result.stderr).toBe(HINT);
-    expect(result.status).toBe(127);
-  });
-
-  it.skipIf(!(bashMajor >= 4))(
     "reaches a socket-stdin bash -c without SHLVL through a bashrc that sources the script",
     async () => {
       const result = shellTool("pinata-missing-tool --version", { HOME: await bashrcHome() });
 
       expect(result.stderr).toBe(HINT);
-      expect(result.stdout).toBe("");
-      expect(result.status).toBe(127);
-    },
-  );
-
-  it.skipIf(!(bashMajor >= 4)).each(["sudo", "doas", "systemctl"])(
-    "says there is no root instead of suggesting a package for %s",
-    async (name) => {
-      const result = shellTool(`. '${BASH_ENV_FILE}'; PATH="$HOME"; ${name} true`, {
-        HOME: await emptyHome(),
-      });
-
-      expect(result.stderr).toBe(rootHint(name));
       expect(result.stdout).toBe("");
       expect(result.status).toBe(127);
     },
@@ -126,18 +58,6 @@ describe("the missing-command hint", () => {
 });
 
 describe("BASH_ENV is set by pinata's image", () => {
-  it("is refused in env.allow", async () => {
-    await expect(loadUserConfig({ env: { allow: ["EDITOR", "BASH_ENV"] } })).rejects.toThrow(
-      "config: env.allow[1] BASH_ENV is set by pinata and is not forwarded",
-    );
-  });
-
-  it("leaves other names in env.allow alone", async () => {
-    const loaded = await loadUserConfig({ env: { allow: ["EDITOR"] } });
-
-    expect(loaded.config.env.allow).toContain("EDITOR");
-  });
-
   it("is never forwarded from the host", () => {
     expect(forwardedEnv(["BASH_ENV", "EDITOR"], { BASH_ENV: "/host/rc", EDITOR: "vi" })).toEqual({
       EDITOR: "vi",

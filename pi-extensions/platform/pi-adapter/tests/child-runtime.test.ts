@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushMicrotasks } from "../../../test/framework/index.ts";
 import type { ParentSource } from "../child/child-extension.ts";
-import { childToolNames, createPiRuntime } from "../child/child-runtime.ts";
-import type { ChildSession, SkillInfo, SpawnSpec } from "../index.ts";
+import { createPiRuntime } from "../child/child-runtime.ts";
+import type { SkillInfo, SpawnSpec } from "../index.ts";
 
 type InlineEntry = {
   name: string;
@@ -133,7 +133,6 @@ describe("child session MCP", () => {
 
     expect(factories.map((entry) => entry.name)).toEqual(["test-ext-child", ...MCP_BUILTINS]);
     expect(factories.slice(1).every((entry) => entry.builtin && entry.replaceable)).toBe(true);
-    expect(factories.every((entry) => typeof entry.factory === "function")).toBe(true);
     expect(captured.sessionOptions[0].tools).toEqual(["read", "grep", ...EVERY_MCP]);
   });
 
@@ -191,71 +190,20 @@ describe("child session MCP", () => {
     expect(options.customTools?.map((tool) => tool.name)).toEqual(["handoff"]);
   });
 
-  it("ignores relative exclude entries instead of resolving them against the working directory", async () => {
-    const withRelative = runtimeWith(
-      {
-        activeTools: () => [
-          { name: "read", path: "builtin:read" },
-          { name: "run_agent", path: join(process.cwd(), "own", "src", "index.ts") },
-        ],
-      },
-      [join("own", "src")],
-    );
-
-    await withRelative.spawn(spec({}));
-
-    expect(captured.sessionOptions[0].tools).toEqual(["read", "run_agent", ...EVERY_MCP]);
-  });
-
   it("keeps codemode and tool search but no MCP built-in or MCP tool names for mcp: false", async () => {
     await runtime.spawn(spec({ tools: ["read"], mcp: false }));
-    await runtime.spawn(spec({ id: "a2", tools: [], mcp: false }));
 
     expect(factoriesOf(0).map((entry) => entry.name)).toEqual(["test-ext-child", "codemode", "tool-search"]);
-    expect(factoriesOf(1).map((entry) => entry.name)).toEqual(["test-ext-child"]);
     expect(captured.sessionOptions[0].tools).toEqual(["read", "codemode", "tool_search"]);
-    expect(captured.sessionOptions[1].tools).toEqual([]);
   });
 
   it("leaves out pi's MCP built-in but keeps codemode and tool search when the main session has MCP off", async () => {
     const withoutMcp = runtimeWith({ mcpDisabled: () => true });
 
     await withoutMcp.spawn(spec({ tools: ["read"] }));
-    await withoutMcp.spawn(spec({ id: "a2", tools: [] }));
 
     expect(factoriesOf(0).map((entry) => entry.name)).toEqual(["test-ext-child", "codemode", "tool-search"]);
-    expect(factoriesOf(1).map((entry) => entry.name)).toEqual(["test-ext-child"]);
     expect(captured.sessionOptions[0].tools).toEqual(["read", ...EVERY_MCP]);
-  });
-});
-
-describe("child tool names", () => {
-  it("appends every MCP tool and then the custom tools, without duplicates", () => {
-    expect(childToolNames({ tools: ["read", "codemode"], customNames: ["run_agent"] }, () => [])).toEqual([
-      "read",
-      ...EVERY_MCP,
-      "run_agent",
-    ]);
-    expect(childToolNames({ tools: undefined, customNames: ["run_agent"] }, () => ["read"])).toEqual([
-      "read",
-      ...EVERY_MCP,
-      "run_agent",
-    ]);
-  });
-
-  it("appends only codemode and tool search without MCP", () => {
-    expect(childToolNames({ tools: ["read"], customNames: ["run_agent"], mcp: false }, () => [])).toEqual([
-      "read",
-      "codemode",
-      "tool_search",
-      "run_agent",
-    ]);
-    expect(childToolNames({ tools: [], customNames: [], mcp: false }, () => ["read"])).toEqual([]);
-  });
-
-  it("keeps only the custom tools for []", () => {
-    expect(childToolNames({ tools: [], customNames: [] }, () => ["read"])).toEqual([]);
-    expect(childToolNames({ tools: [], customNames: ["run_agent"] }, () => ["read"])).toEqual(["run_agent"]);
   });
 });
 
@@ -281,17 +229,11 @@ describe("child skills", () => {
   });
 
   it("gives a child the named inventory skill files instead of its own discovery", async () => {
-    await withSkills.spawn(spec({ skills: ["docs", "git", "style"] }));
-    await withSkills.spawn(spec({ id: "a2", skills: ["docs", "style", "missing"] }));
-    await withSkills.spawn(spec({ id: "a3", skills: [] }));
+    await withSkills.spawn(spec({ skills: ["docs", "style", "missing"] }));
+    await withSkills.spawn(spec({ id: "a2", skills: [] }));
 
-    const [every, named, none] = captured.loaderOptions;
+    const [named, none] = captured.loaderOptions;
 
-    expect(every).toMatchObject({
-      noSkills: true,
-      additionalSkillPaths: ["/skills/docs/SKILL.md", "/skills/git/SKILL.md", "/skills/style/SKILL.md"],
-    });
-    expect(keptNames(every)).toEqual(["docs", "git", "style"]);
     expect(named).toMatchObject({
       noSkills: true,
       additionalSkillPaths: ["/skills/docs/SKILL.md", "/skills/style/SKILL.md"],
@@ -299,11 +241,6 @@ describe("child skills", () => {
     expect(keptNames(named)).toEqual(["docs", "style"]);
     expect(none).toMatchObject({ noSkills: true, additionalSkillPaths: [] });
     expect(keptNames(none)).toEqual([]);
-  });
-
-  it("lists the inventory's skills with their descriptions, scopes and paths, and their names alone", () => {
-    expect(withSkills.skillCatalog()).toEqual(inventory());
-    expect(withSkills.skillNames()).toEqual(["docs", "git", "style"]);
   });
 });
 
@@ -313,9 +250,7 @@ const scriptedSession = () => {
   const calls: string[] = [];
   let listener: SessionListener = () => {};
   let promptError: Error | undefined;
-  let bindError: Error | undefined;
   const queued: string[] = [];
-  const agentQueue: string[] = [];
   const bindings: unknown[] = [];
   const appended: string[] = [];
   const entries: unknown[] = [];
@@ -326,10 +261,6 @@ const scriptedSession = () => {
     sessionManager: { getEntries: () => entries },
     bindExtensions: async (options: unknown) => {
       bindings.push(options);
-
-      if (bindError) {
-        throw bindError;
-      }
     },
     subscribe: (next: SessionListener) => {
       listener = next;
@@ -369,10 +300,6 @@ const scriptedSession = () => {
         throw error;
       }
 
-      if (mode === "steer" || mode === "followUp") {
-        agentQueue.push(`${message.customType} ${message.content}`);
-      }
-
       if (mode === "append") {
         appended.push(message.customType);
       }
@@ -380,11 +307,7 @@ const scriptedSession = () => {
     get pendingMessageCount() {
       return queued.length;
     },
-    clearQueue: () => {
-      agentQueue.length = 0;
-
-      return { steering: queued.splice(0), followUp: [] };
-    },
+    clearQueue: () => ({ steering: queued.splice(0), followUp: [] }),
     extensionRunner: {
       emit: async (event: { type: string }) => {
         calls.push(`emit ${event.type}`);
@@ -403,7 +326,6 @@ const scriptedSession = () => {
     settleAborted: () => listener({ type: "agent_settled", aborted: true }),
     seen: (customType: string, content: string) =>
       listener({ type: "message_start", message: { role: "custom", customType, content } }),
-    agentQueue,
     appended,
     record: (...added: unknown[]) => {
       entries.push(...added);
@@ -413,9 +335,6 @@ const scriptedSession = () => {
     },
     failNextRun: (error: Error) => {
       promptError = error;
-    },
-    failBind: (error: Error) => {
-      bindError = error;
     },
   };
 };
@@ -454,20 +373,6 @@ describe("child prompting", () => {
       expect.stringMatching(/^steer .*hi/s),
       "custom pi-subagents:wake nextTurn more (hidden)",
     ]);
-  });
-
-  it("takes the hidden option only with a custom message", async () => {
-    const sent: unknown[][] = [];
-
-    const send: ChildSession["send"] = async (...args: unknown[]) => {
-      sent.push(args);
-    };
-
-    await send(wake("more"), "followUp", { hidden: true });
-    // @ts-expect-error
-    await send({ sender: "main", text: "hi" }, "steer", { hidden: true });
-
-    expect(sent).toHaveLength(2);
   });
 
   it("wakes an idle child with a hidden custom message that starts a run", async () => {
@@ -586,56 +491,6 @@ describe("child prompting", () => {
 
   const request = { customType: "pi-handoff-request", text: "hand off", details: { reason: "limit" } };
 
-  it("sends a custom message to a running child as a displayed custom message, without a sender prefix", async () => {
-    const { child, calls, session } = await spawnScripted();
-
-    child.start("task");
-    session.isStreaming = true;
-    await child.send(request, "steer");
-
-    expect(calls.at(-1)).toBe("custom pi-handoff-request steer hand off");
-  });
-
-  it("queues a custom message sent before pi reports streaming for the starting run instead of starting a second one", async () => {
-    const { child, calls, settle, seen } = await spawnScripted();
-
-    child.start("task");
-    await child.send(request, "steer");
-
-    expect(calls.at(-1)).toBe("custom pi-handoff-request nextTurn hand off");
-    expect(calls.some((call) => call.includes("trigger"))).toBe(false);
-
-    seen("pi-handoff-request", "hand off");
-    settle();
-
-    expect(calls.some((call) => call.includes("trigger"))).toBe(false);
-  });
-
-  it("starts a run with a custom message sent to an idle child", async () => {
-    const { child, calls, settle, events } = await spawnScripted();
-
-    child.start("task");
-    settle();
-    await child.send(request, "steer");
-    settle();
-
-    expect(calls.at(-1)).toBe("custom pi-handoff-request trigger hand off");
-    expect(events).toEqual(["settled", "settled"]);
-  });
-
-  it("runs the queued text and the queued custom message together when the run settles", async () => {
-    const { child, calls, events, settle, leaveQueued, agentQueue } = await spawnScripted();
-
-    child.start("task");
-    leaveQueued("late");
-    await child.send(request, "steer");
-    settle();
-
-    expect(agentQueue).toEqual([]);
-    expect(calls.slice(-2)).toEqual(["custom pi-handoff-request nextTurn hand off", "prompt late"]);
-    expect(events).toEqual([]);
-  });
-
   it("re-queues a hidden message, still hidden, ahead of the text left in pi's queue at settle", async () => {
     const { child, calls, events, settle, leaveQueued, session } = await spawnScripted();
 
@@ -651,17 +506,6 @@ describe("child prompting", () => {
       "custom pi-subagents:wake nextTurn results (hidden)",
       "prompt late",
     ]);
-    expect(events).toEqual([]);
-  });
-
-  it("starts the next run with a custom message that is the only thing pending at settle", async () => {
-    const { child, calls, events, settle } = await spawnScripted();
-
-    child.start("task");
-    await child.send(request, "steer");
-    settle();
-
-    expect(calls.at(-1)).toBe("custom pi-handoff-request trigger hand off");
     expect(events).toEqual([]);
   });
 
@@ -745,17 +589,6 @@ describe("child prompting", () => {
     const { bindings } = await spawnScripted();
 
     expect(bindings).toEqual([{ mode: "print" }]);
-    expect(bindings[0]).not.toHaveProperty("uiContext");
-  });
-
-  it("shuts down and disposes the session when binding its extensions fails", async () => {
-    const scripted = scriptedSession();
-
-    scripted.failBind(new Error("bind failed"));
-    captured.session = scripted.session;
-
-    await expect(runtime.spawn(spec({ tools: [] }))).rejects.toThrow("bind failed");
-    expect(scripted.calls).toEqual(["emit session_shutdown", "dispose"]);
   });
 });
 
@@ -781,12 +614,6 @@ describe("child model runtime", () => {
 
   afterEach(() => {
     captured.createModelRuntime = async () => ({});
-  });
-
-  it("creates nothing to dispose when no child ever ran", async () => {
-    await runtimeWith().disposeModelRuntime();
-
-    expect(events).toEqual([]);
   });
 
   it("waits for the shared runtime's dispose", async () => {

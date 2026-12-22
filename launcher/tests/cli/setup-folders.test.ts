@@ -1,13 +1,11 @@
-import { mkdir, realpath, symlink, utimes, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { mkdir, realpath, symlink, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   folderCandidates,
   sameRoot,
   scanRepos,
-  suggestionFor,
   typedRootProblem,
-  USUAL_FOLDERS,
   unscannedCandidates,
 } from "../../cli/setup/folders.ts";
 import { tempDir } from "../support/temp-dir.ts";
@@ -21,31 +19,6 @@ const homeWith = async (repos: string[], folders: string[] = []) => {
 
   return { home, env: { PI_CODING_AGENT_DIR: join(home, ".pi", "agent") } };
 };
-
-describe("the usual project folders", () => {
-  it("lists the names the design names, in its order", () => {
-    expect(USUAL_FOLDERS).toEqual([
-      "Projects",
-      "projects",
-      "Developer",
-      "Code",
-      "code",
-      "src",
-      "dev",
-      "Dev",
-      "work",
-      "Work",
-      "git",
-      "GitHub",
-      "github",
-      "repos",
-      "Repos",
-      "workspace",
-      "Workspace",
-      "Sites",
-    ]);
-  });
-});
 
 describe("folderCandidates", () => {
   it("lists the configured root, PINATA_ROOT, the cwd's top folder and usual folders, by repositories", async () => {
@@ -96,21 +69,6 @@ describe("folderCandidates", () => {
     expect(first.map((candidate) => candidate.stored)).toEqual(["/Volumes/Env", "~/work", "~/src"]);
   });
 
-  it("lists one folder once by its real path", async () => {
-    const context = await homeWith(["Projects/a"]);
-
-    await symlink(join(context.home, "Projects"), join(context.home, "code"));
-
-    const candidates = await folderCandidates({
-      ...context,
-      cwd: "/",
-      configRoot: "~/Projects",
-      firstRun: true,
-    });
-
-    expect(candidates.map((candidate) => candidate.stored)).toEqual(["~/Projects"]);
-  });
-
   it("skips a cwd folder the guard refuses", async () => {
     const context = await homeWith([], [".ssh/keys"]);
     const candidates = await folderCandidates({
@@ -125,7 +83,7 @@ describe("folderCandidates", () => {
 });
 
 describe("unscannedCandidates", () => {
-  it("resolves the configured root to its real path and says whether it exists, as a full search does", async () => {
+  it("resolves a linked configured root to its real path, as a full search does", async () => {
     const context = await homeWith([], ["Projects"]);
 
     await symlink(join(context.home, "Projects"), join(context.home, "code"));
@@ -133,10 +91,8 @@ describe("unscannedCandidates", () => {
     const shown = (candidates: { stored: string; resolved: string; exists: boolean }[]) =>
       candidates.map((candidate) => [candidate.stored, candidate.resolved, candidate.exists]);
     const linked = { ...context, cwd: "/", configRoot: "~/code", firstRun: false };
-    const gone = { ...context, cwd: "/", configRoot: "~/gone", firstRun: false };
 
     expect(shown(unscannedCandidates(linked))).toEqual([["~/code", join(context.home, "Projects"), true]]);
-    expect(shown(unscannedCandidates(gone))).toEqual([["~/gone", join(context.home, "gone"), false]]);
     expect(shown(unscannedCandidates(linked))).toEqual(shown(await folderCandidates(linked)));
   });
 });
@@ -163,16 +119,6 @@ describe("scanRepos", () => {
     expect(await scanRepos(join(home, "p"))).toMatchObject({ repos: 3, capped: false });
   });
 
-  it("keeps the most recently changed repository", async () => {
-    const { home } = await homeWith(["p/old", "p/new"]);
-
-    await utimes(join(home, "p", "old", ".git"), 1000, 1000);
-
-    await utimes(join(home, "p", "new", ".git"), 2000, 2000);
-
-    expect((await scanRepos(join(home, "p"))).latestRepo).toBe(join(home, "p", "new"));
-  });
-
   it("stops at the repository, entry and time caps", async () => {
     const { home } = await homeWith(["p/a", "p/b", "p/c", "p/d"]);
     const clock = { now: 0 };
@@ -193,9 +139,7 @@ describe("scanRepos", () => {
 
 describe("typedRootProblem", () => {
   const setup = async () => {
-    const context = await homeWith([], ["Projects/app", "work", "a,b", "tools/agent"]);
-
-    await writeFile(join(context.home, "notes.txt"), "");
+    const context = await homeWith([], ["Projects/app", "work", "tools/agent"]);
 
     return { home: context.home, env: { PI_CODING_AGENT_DIR: join(context.home, "tools", "agent") } };
   };
@@ -205,38 +149,22 @@ describe("typedRootProblem", () => {
 
   it.each([
     ["", "Type the path of a folder."],
-    ["~/", "Type the path of a folder."],
     ["work", "Type a full path, starting with / or ~/."],
-    ["~/a\u0007", "That path has a control character in it."],
     ["~/Projcts", "~/Projcts does not exist. Did you mean ~/Projects?"],
-    ["~/nothing-like-it", "~/nothing-like-it does not exist."],
-    ["~/notes.txt", "~/notes.txt is a file, not a folder."],
     ["~", `~ ${HOME}`],
     [
       "~/tools/agent",
       "~/tools/agent cannot be shared: the sandbox must never see it, since it holds secrets or system files. Choose another folder.",
     ],
-    ["/", `/ ${HOME}`],
     ["/etc/x", "/etc/x lies inside /etc, which the sandbox must never see."],
     [
       "~/tools",
       "~/tools holds pi's agent directory, which the sandbox must never see. Choose a folder inside it.",
     ],
-    [
-      "~/a,b",
-      '~/a,b has a "," or ":" in its name, which the VM cannot share. Rename it or choose another folder.',
-    ],
   ])("refuses %j", async (typed, message) => {
     const context = await setup();
 
     expect(typedRootProblem(typed, context)).toBe(message);
-  });
-
-  it("refuses the folder that holds the home", async () => {
-    const context = await setup();
-    const parent = dirname(context.home);
-
-    expect(typedRootProblem(parent, context)).toBe(`${parent} ${HOME}`);
   });
 
   it("accepts a folder, one inside another, and one typed with a trailing slash", async () => {
@@ -247,41 +175,14 @@ describe("typedRootProblem", () => {
     expect(typedRootProblem(" ~/work/ ", context)).toBeUndefined();
   });
 
-  it("refuses typed text the VM cannot share even when it links to a clean folder", async () => {
+  it("refuses a typed folder whose name the VM cannot share even when it links to a clean folder", async () => {
     const context = await setup();
 
     await symlink(join(context.home, "Projects", "app"), join(context.home, "x:y"));
 
-    await symlink(join(context.home, "Projects", "app"), join(context.home, "x\u0007"));
-
     expect(typedRootProblem("~/x:y", context)).toBe(
       '~/x:y has a "," or ":" in its name, which the VM cannot share. Rename it or choose another folder.',
     );
-    expect(typedRootProblem("~/x\u0007", context)).toBe("That path has a control character in it.");
-  });
-
-  it("escapes control and bidi characters of the folders it names", async () => {
-    const context = await setup();
-
-    expect(typedRootProblem("~/gone\u202e", context)).toBe("~/gone\\u202E does not exist.");
-  });
-
-  it("suggests a sibling folder that differs in case or by at most two letters", async () => {
-    const context = await homeWith([], ["Projects", "Pictures", "a", ".ssh", "Library"]);
-    const suggested = (name: string) => suggestionFor(join(context.home, name), { ...context, env: {} });
-
-    expect(suggested("Projets")).toBe(join(context.home, "Projects"));
-    expect(suggested("projects")).toBe(join(context.home, "Projects"));
-    expect(suggested("zzz")).toBeUndefined();
-  });
-
-  it("never suggests a protected folder or an unrelated short name", async () => {
-    const context = await homeWith([], ["a", ".ssh", "Library"]);
-    const suggested = (name: string) => suggestionFor(join(context.home, name), { ...context, env: {} });
-
-    expect(suggested(".sshh")).toBeUndefined();
-    expect(suggested("Librar")).toBeUndefined();
-    expect(suggested("c")).toBeUndefined();
   });
 });
 

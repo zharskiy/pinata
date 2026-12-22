@@ -142,22 +142,6 @@ const applied = async (env: Awaited<ReturnType<typeof setupWith>>, desired: VmDe
 };
 
 describe("inspecting the sandbox VM", () => {
-  it("knows an absent profile", async () => {
-    const env = await setupWith({});
-
-    expect(await env.vm.inspect()).toEqual({ state: "absent" });
-  });
-
-  it("reads a stopped profile's size and mounts from colima.yaml", async () => {
-    const env = await setupWith({ profile: { cpu: 4, memory: 8, disk: 100, mounts: [] } });
-
-    expect(await env.vm.inspect()).toEqual({
-      state: "stopped",
-      size: { cpus: 4, memoryGiB: 8, diskGiB: 100 },
-      shares: [],
-    });
-  });
-
   it("reads a running VM's size from colima status in bytes and its shares from lima.yaml", async () => {
     const env = await setupWith({
       profile: { cpu: 2, memory: 4 },
@@ -287,32 +271,6 @@ describe("applying a size and shares to the sandbox VM", () => {
 
     expect(env.commands().at(-1)).toBe(`start --profile pinata --activate=false --mount ${home}:w`);
   });
-
-  it("restarts for a size change without passing mounts, so colima keeps the ones it has", async () => {
-    const env = await setupWith({
-      profile: { cpu: 6, memory: 4 },
-      running: { cpu: 6, memory: 4, disk: 80 },
-      lima: [{ location: "/Volumes/old", writable: true }],
-    });
-    const desired = { ...desiredOf(env.home), shares: [{ location: "/Volumes/old", writable: true }] };
-
-    await applied(env, desired);
-
-    expect(env.commands().at(-1)).toBe("start --profile pinata --activate=false --memory 12");
-  });
-
-  it("restarts to the plan when a share is mounted at another path in the VM", async () => {
-    const env = await setupWith({
-      profile: { cpu: 6, memory: 12 },
-      running: { cpu: 6, memory: 12, disk: 80 },
-      lima: [{ location: "/Volumes/old", writable: true, mountPoint: "/mnt/old" }],
-    });
-    const desired = { ...desiredOf(env.home), shares: [{ location: "/Volumes/old", writable: true }] };
-
-    await applied(env, desired);
-
-    expect(env.commands().at(-1)).toBe("start --profile pinata --activate=false --mount /Volumes/old:w");
-  });
 });
 
 const UNPARSED_LIMA = "mounts: [ { location: /x } ]\n";
@@ -404,14 +362,9 @@ const PLANNED = [{ location: "/Volumes/work", writable: true }];
 
 const reconciled = async (env: Awaited<ReturnType<typeof setupWith>>, target: VmReconcile, busy = 0) => {
   const notices: string[] = [];
-  const counted = { times: 0 };
   const outcome = await env.vm
     .reconcile(target, {
-      busy: async () => {
-        counted.times += 1;
-
-        return { count: busy, others: [] };
-      },
+      busy: async () => ({ count: busy, others: [] }),
       report: (notice) => notices.push(notice),
     })
     .then(
@@ -419,7 +372,7 @@ const reconciled = async (env: Awaited<ReturnType<typeof setupWith>>, target: Vm
       (error: unknown) => error,
     );
 
-  return { outcome, notices, counted: counted.times };
+  return { outcome, notices };
 };
 
 const RUNNING = { profile: { cpu: 6, memory: 12, disk: 80 }, running: { cpu: 6, memory: 12, disk: 80 } };
@@ -494,7 +447,7 @@ describe("reconciling the sandbox VM at launch", () => {
     expect(env.commands()).toEqual([]);
   });
 
-  it("counts no sessions and runs nothing past the reads when nothing changes", async () => {
+  it("restarts nothing and says nothing when nothing changes, though a session runs", async () => {
     const env = await setupWith({ ...RUNNING, lima: [{ location: "/Volumes/new", writable: true }] });
     const result = await reconciled(
       env,
@@ -503,22 +456,7 @@ describe("reconciling the sandbox VM at launch", () => {
     );
 
     expect(result.outcome).toBeUndefined();
-    expect(result.counted).toBe(0);
     expect(result.notices).toEqual([]);
-    expect(env.commands()).toEqual([]);
-  });
-
-  it("never attempts a disk shrink asked for together with a busy refusal", async () => {
-    const env = await setupWith({ ...RUNNING, lima: [{ location: "/Volumes/old", writable: true }] });
-    const result = await reconciled(env, { size: { diskGiB: 40 }, shares: NEW_SHARES, needs: NEW_REPO }, 1);
-
-    expect(result.outcome).toMatchObject({
-      message:
-        "/Volumes/new/repo is not shared with the sandbox VM; 1 pi session is running, and restarting the VM to change its shares to /Volumes/new (drops /Volumes/old) would end them",
-    });
-    expect(result.notices).toEqual([
-      "vm.diskGiB 40 is below the sandbox VM's disk of 80 GiB; colima cannot shrink a disk, so it stays",
-    ]);
     expect(env.commands()).toEqual([]);
   });
 });

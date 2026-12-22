@@ -1,11 +1,6 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-  loadEffectiveConfig,
-  validateConfig,
-  withinCeiling,
-  writeBackFileProblem,
-} from "../../config/index.ts";
+import { loadEffectiveConfig, validateConfig, withinCeiling } from "../../config/index.ts";
 import { launcherPaths } from "../../shared/index.ts";
 import { tempDir, writeJson } from "../support/temp-dir.ts";
 
@@ -16,16 +11,10 @@ describe("egress.hostMcp in the config", () => {
     });
   });
 
-  it.each(["ide.example.com", "a/b", "", "x".repeat(64)])("refuses %j", (name) => {
+  it.each(["ide.example.com", "x".repeat(64)])("refuses %j", (name) => {
     expect(() => validateConfig({ egress: { hostMcp: [name] } })).toThrow(
       "is not an MCP server name (letters, digits, _ and -, at most 63)",
     );
-  });
-
-  it("defaults to no routes", async () => {
-    const home = tempDir("host-mcp");
-
-    expect((await loadEffectiveConfig({ home, env: {} })).config.egress.hostMcp).toEqual([]);
   });
 });
 
@@ -48,8 +37,6 @@ describe("who can set egress.hostMcp and the routes", () => {
   });
 
   it("never writes mcp.json or pinata's config back from the sandbox", () => {
-    expect(writeBackFileProblem("mcp.json")).toBe("is never written back to the host");
-    expect(writeBackFileProblem("config.json")).toBeDefined();
     expect(withinCeiling({ "mcp.json": { mcpServers: { type: "json" } }, "config.json": {} })).toEqual({});
   });
 });

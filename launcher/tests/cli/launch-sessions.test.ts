@@ -4,9 +4,7 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { describe, expect, it } from "vitest";
 import { openContext } from "../../cli/core/context.ts";
-import { CLEANUP_WAITING, withGroundLock } from "../../cli/core/ground.ts";
-import { requireJobPi } from "../../cli/core/host-pi.ts";
-import { withSandbox } from "../../cli/core/launch.ts";
+import { CLEANUP_WAITING } from "../../cli/core/ground.ts";
 import { beginLaunch, finishLaunch } from "../../cli/core/launches.ts";
 import { withPrepareLock } from "../../cli/core/prepare.ts";
 import { run, runPinata } from "../../cli/index.ts";
@@ -89,41 +87,6 @@ describe("the end of a session", () => {
     expect(harness.proxyStops()).toBe(0);
   });
 
-  it("removes its own container first, then the relay and the network", async () => {
-    const fake = createFakeBackend();
-    const order: string[] = [];
-    const backend = {
-      ...fake.backend,
-      removeContainer: async (id: string) => {
-        order.push(`remove ${id.split("-")[0]}`);
-
-        await fake.backend.removeContainer(id);
-      },
-      removeNetwork: async () => {
-        order.push("network");
-
-        return fake.backend.removeNetwork();
-      },
-    };
-    const harness = await createHarness({ backend: () => backend });
-
-    expect(await run([], harness.deps)).toBe(0);
-    expect(order).toEqual(["remove container", "remove relay", "network"]);
-  });
-
-  it("tolerates a container the engine already removed or is still removing", async () => {
-    const fake = createFakeBackend();
-    const backend = {
-      ...fake.backend,
-      removeContainer: async () => undefined,
-    };
-    const harness = await createHarness({ backend: () => backend });
-
-    expect(await run([], harness.deps)).toBe(0);
-    expect(harness.stderr()).not.toContain("warning");
-    expect(fake.networks.size).toBe(0);
-  });
-
   it("releases the proxy when the engine is gone at the end, and the next sweep removes the container", async () => {
     const fake = createFakeBackend();
     const engine = { up: true };
@@ -202,40 +165,6 @@ describe("the cleanup at the end of a folder's last session", () => {
     expect((await liveLaunches(harness.stateDir)).map((entry) => entry.repoHash)).toEqual([
       other.context.repoHash,
     ]);
-  });
-
-  it("cleans the folder and the install ground when the folder's two last sessions end together while both locks are held", async () => {
-    const { fake, harness } = await fakeHarness();
-    const own = await openContext(harness.deps, "host");
-
-    await fake.backend.prepareRelay({ hostPort: 3128, imageId: "relay", preamble: "PINATA test" });
-
-    const launches = [
-      await beginLaunch(harness.deps, own.context, () => undefined),
-      await beginLaunch(harness.deps, own.context, () => undefined),
-    ];
-    const backend = harness.deps.backend();
-    const lock = { stateDir: harness.stateDir, repoHash: own.context.repoHash, progress: () => undefined };
-    const preparing = withPrepareLock(lock, () => sleep(300));
-    const grounding = withGroundLock(lock, () => sleep(600));
-
-    await sleep(20);
-
-    await Promise.all([
-      ...launches.map((launch) =>
-        finishLaunch(harness.deps, own.context, backend, {
-          launch,
-          signal: new AbortController().signal,
-        }),
-      ),
-      preparing,
-      grounding,
-    ]);
-
-    expect(await liveLaunches(harness.stateDir)).toEqual([]);
-    expect(fake.relays.size).toBe(0);
-    expect(fake.networks.has(FAKE_NETWORK)).toBe(false);
-    expect(harness.proxyStops()).toBeGreaterThan(0);
   });
 
   it("waits for a host pi job's sweep holding the folder's prepare lock, says so, then cleans the folder", async () => {
@@ -377,32 +306,6 @@ describe("a config change while other sessions of the repository are live", () =
 });
 
 describe("a signal while the sandbox is being prepared", () => {
-  it("lets the container start finish, never runs pi, then ends the session, stops the container and exits 128 plus the signal number", async () => {
-    const signals = new EventEmitter();
-    const fake = createFakeBackend();
-    const backend = {
-      ...fake.backend,
-      startContainer: async (id: string) => {
-        signals.emit("SIGTERM");
-
-        await sleep(50);
-
-        await fake.backend.startContainer(id);
-      },
-    };
-    const harness = await createHarness({ backend: () => backend });
-
-    harness.deps.signals = signals;
-
-    expect(await run([], harness.deps)).toBe(143);
-    expect(fake.created).toHaveLength(1);
-    expect(fake.containers.size).toBe(0);
-    expect(fake.stops.map((stop) => stop.id)).toContain(fake.created[0]?.summary.id);
-    expect(await launchesShown(harness)).toBe("  Launches:    none");
-    expect(signals.listenerCount("SIGINT")).toBe(0);
-    expect(piSessions(fake)).toEqual([]);
-  });
-
   it("creates no container when Ctrl-C arrives during the image build, and ends the session only after the build", async () => {
     const signals = new EventEmitter();
     const fake = createFakeBackend();
@@ -428,63 +331,5 @@ describe("a signal while the sandbox is being prepared", () => {
     expect(sessionsWhenBuilt).toEqual([1]);
     expect(fake.containers.size).toBe(0);
     expect(await launchesShown(harness)).toBe("  Launches:    none");
-  });
-});
-
-describe("a failure right after the launch registered", () => {
-  it("ends the launch, so no session stays registered", async () => {
-    const { harness } = await fakeHarness();
-    const { context, backend } = await openContext(harness.deps, "sandbox");
-    const config = context.effective.config;
-    const failing = {
-      ...context,
-      effective: {
-        ...context.effective,
-        config: {
-          ...config,
-          get writeBack(): typeof config.writeBack {
-            throw new Error("write-back table failed");
-          },
-        },
-      },
-    };
-
-    const pi = await requireJobPi(harness.deps);
-
-    await expect(
-      withSandbox(harness.deps, failing, backend, pi, async () => 0, { mode: "launch" }),
-    ).rejects.toThrow("write-back table failed");
-
-    expect(await liveLaunches(harness.stateDir)).toEqual([]);
-  });
-});
-
-describe("a container of an ended launch", () => {
-  it("is reported at launch when the engine does not remove it", async () => {
-    const fake = createFakeBackend();
-    const stuck = { id: "" };
-    const backend = {
-      ...fake.backend,
-      removeContainer: async (id: string) =>
-        id === stuck.id ? Promise.reject(new Error("engine busy")) : fake.backend.removeContainer(id),
-    };
-    const harness = await createHarness({ backend: () => backend });
-
-    stuck.id = fake.addContainer({
-      name: "pinata-repo-ended",
-      labels: {
-        [LABELS.managed]: "true",
-        [LABELS.role]: "agent",
-        [LABELS.repoHash]: sha256Hex(harness.repoRoot),
-        [LABELS.launchId]: OTHER_LAUNCH,
-      },
-      state: "running",
-      image: "x",
-    });
-
-    expect(await run([], harness.deps)).toBe(0);
-    expect(harness.stderr()).toContain(
-      `pinata: warning: container pinata-repo-ended (${stuck.id}) of an ended launch was not removed: engine busy`,
-    );
   });
 });

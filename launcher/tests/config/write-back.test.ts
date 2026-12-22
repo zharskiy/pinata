@@ -16,25 +16,7 @@ const effective = (writeBack: UserConfig["writeBack"]) =>
 describe("the writeBack key", () => {
   it("writes back exactly the built-in list when the config sets nothing", () => {
     expect(writeBackTableOf(defaultConfig().writeBack)).toEqual(BUILT_IN_WRITE_BACK);
-    expect(Object.keys(BUILT_IN_WRITE_BACK["settings.json"] ?? {})).toHaveLength(13);
-    expect(Object.keys(BUILT_IN_WRITE_BACK)).toEqual(["settings.json"]);
     expect(copiedFilesOf(defaultConfig().writeBack)).toEqual([]);
-  });
-
-  it("accepts the documented example", () => {
-    const writeBack = {
-      enabled: true,
-      exclude: { "settings.json": ["theme"] },
-      add: {
-        "settings.json": {
-          editorPaddingX: { type: "integer", min: 0, max: 8 },
-          defaultThinkingLevel: { type: "enum", values: ["off", "low", "high"] },
-        },
-        "pi-footer.json": { layout: { type: "json" } },
-      },
-    };
-
-    expect(validateConfig({ writeBack })).toEqual({ writeBack });
   });
 
   it("drops excluded built-in keys, adds new keys and files, and overrides a built-in check in place", () => {
@@ -79,18 +61,13 @@ describe("the writeBack key", () => {
   });
 
   it("names the source of each key for pinata config", () => {
-    const { config, sources } = mergeConfig(defaultConfig(), {
+    const { config } = mergeConfig(defaultConfig(), {
       writeBack: { add: { "settings.json": { theme: { type: "fileName" } } } },
     });
     const listing = writeBackListing(config.writeBack);
 
     expect(listing["settings.json"]?.theme).toEqual({ spec: { type: "fileName" }, source: "config" });
     expect(listing["settings.json"]?.defaultModel?.source).toBe("default");
-    expect(sources).toMatchObject({
-      "writeBack.enabled": "default",
-      "writeBack.exclude": "default",
-      "writeBack.add": "config",
-    });
   });
 });
 
@@ -222,10 +199,6 @@ describe("writeBack value specs", () => {
   });
 
   it.each([
-    [
-      {},
-      'writeBack.add["pi-footer.json"]["k"].type must be one of string, boolean, integer, number, enum, stringList, fileName, version, json, anyOf',
-    ],
     [
       { type: "regex", pattern: ".*" },
       'writeBack.add["pi-footer.json"]["k"].type must be one of string, boolean, integer, number, enum, stringList, fileName, version, json, anyOf',

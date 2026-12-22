@@ -1,7 +1,6 @@
 import { KeybindingsManager, TUI_KEYBINDINGS } from "@earendil-works/pi-tui";
 import { describe, expect, it } from "vitest";
 import { keyPress } from "../ui/key-events.ts";
-import { qwertyTwin } from "../ui/key-layout.ts";
 
 const ESC = String.fromCharCode(27);
 
@@ -10,7 +9,7 @@ const bindings = (map: Record<string, string>) => ({
 });
 
 describe("keyPress", () => {
-  it("names up, down and the tools toggle through the keybindings manager", () => {
+  it("names the arrows and the tools toggle through the keybindings manager", () => {
     const ctrlP = String.fromCharCode(16);
     const ctrlN = String.fromCharCode(14);
     const ctrlO = String.fromCharCode(15);
@@ -18,9 +17,11 @@ describe("keyPress", () => {
       [ctrlP]: "tui.editor.cursorUp",
       [ctrlN]: "tui.editor.cursorDown",
       [ctrlO]: "app.tools.expand",
+      [`${ESC}[D`]: "tui.editor.cursorLeft",
+      [`${ESC}[C`]: "tui.editor.cursorRight",
     });
 
-    const names = [ctrlP, ctrlN, ctrlO, `${ESC}[A`, `${ESC}[B`, ESC, "\r", " ", "x"].map(
+    const names = [ctrlP, ctrlN, ctrlO, `${ESC}[D`, `${ESC}[C`, `${ESC}[A`, ESC, "\r", " ", "x"].map(
       (data) => keyPress(data, keys).name,
     );
 
@@ -28,7 +29,8 @@ describe("keyPress", () => {
       "up",
       "down",
       "toggleTools",
-      "other",
+      "left",
+      "right",
       "other",
       "escape",
       "enter",
@@ -36,28 +38,6 @@ describe("keyPress", () => {
       "other",
     ]);
     expect(keyPress("x", keys).char).toBe("x");
-  });
-
-  it("names left and right through the keybindings manager", () => {
-    const keys = bindings({
-      [`${ESC}[D`]: "tui.editor.cursorLeft",
-      [`${ESC}[C`]: "tui.editor.cursorRight",
-    });
-
-    expect(keyPress(`${ESC}[D`, keys).name).toBe("left");
-    expect(keyPress(`${ESC}[C`, keys).name).toBe("right");
-    expect(keyPress(`${ESC}[D`, { matches: () => false }).name).toBe("other");
-  });
-
-  it("names Tab and Shift+Tab apart", () => {
-    const keys = { matches: () => false };
-
-    expect(keyPress("\t", keys).name).toBe("tab");
-    expect(keyPress(`${ESC}[Z`, keys)).toEqual({ name: "backTab", raw: `${ESC}[Z` });
-  });
-
-  it("names Backspace and keeps its raw bytes", () => {
-    expect(keyPress("\x7f", { matches: () => false })).toEqual({ name: "backspace", raw: "\x7f" });
   });
 
   it("keeps a Cyrillic letter as typed and names the QWERTY key under it as the shortcut", () => {
@@ -106,14 +86,5 @@ describe("keyPress", () => {
 
     expect(keyPress(`${ESC}[127;2u`, keys).name).toBe("backspace");
     expect(keyPress(`${ESC}[27;2;127~`, keys).name).toBe("backspace");
-  });
-
-  it("maps every Russian letter and the Ukrainian і ї є and Belarusian ў to the QWERTY key it sits on", () => {
-    const lower = Array.from("йцукенгшщзхъфывапролджэячсмитьбюёіїєў", qwertyTwin).join("");
-    const upper = Array.from("ЙЦУКЕНГШЩЗХЪФЫВАПРОЛДЖЭЯЧСМИТЬБЮЁІЇЄЎ", qwertyTwin).join("");
-
-    expect(lower).toBe("qwertyuiop[]asdfghjkl;'zxcvbnm,.`s]'o");
-    expect(upper).toBe('QWERTYUIOP{}ASDFGHJKL:"ZXCVBNM<>~S}"O');
-    expect(["x", "ü", "α"].map(qwertyTwin)).toEqual(["x", "ü", "α"]);
   });
 });

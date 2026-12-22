@@ -17,7 +17,7 @@ const userDockerfile = async (path: string | undefined, home: string | undefined
   return text.trimEnd();
 };
 
-export const withUserSteps = (dockerfile: { path: string; text: string }, custom: string | undefined) => {
+const withUserSteps = (dockerfile: { path: string; text: string }, custom: string | undefined) => {
   const parts = dockerfile.text.split(USER_STEPS);
 
   if (parts.length !== 2) {

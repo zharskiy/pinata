@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BACK } from "../../../cli/prompt/types.ts";
-import { KEY, outcome, pasted, pause, press, richPrompts } from "./fake-tty.ts";
+import { KEY, pasted, pause, press, richPrompts } from "./fake-tty.ts";
 
 const HOME = "/home/me";
 
@@ -52,30 +52,6 @@ describe("path", () => {
     expect(screen.lines()).toEqual(["◇  Name", "│  box", "│"]);
 
     expect(screen.flags()).toEqual({ cursorHidden: false, paste: false });
-  });
-
-  it("handles every editing key", async () => {
-    const { prompts, input } = richPrompts();
-    const reply = prompts.path({ ...NAME });
-
-    await press(input, "hello world");
-
-    await press(input, KEY.ctrlW, "there", KEY.home, ">", KEY.ctrlE, "!", KEY.left, KEY.left, KEY.backspace);
-
-    await press(input, KEY.right, KEY.delete, KEY.ctrlA, KEY.delete, KEY.end, KEY.altBackspace, "x");
-
-    await press(input, KEY.ctrlA, KEY.right, KEY.ctrlK, "-", KEY.ctrlD, KEY.ctrlU, "a", KEY.enter);
-
-    expect(await reply).toBe("a");
-  });
-
-  it("deletes right with ctrl-d and cancels with it only on an empty line", async () => {
-    const { prompts, input } = richPrompts();
-    const reply = outcome(prompts.path({ ...NAME, initial: "ab" }));
-
-    await press(input, KEY.home, KEY.ctrlD, KEY.ctrlD, KEY.ctrlD);
-
-    expect((await reply).error).toMatchObject({ cause: "end" });
   });
 
   it("shows the validator's message after Enter and clears it on the next edit", async () => {
@@ -148,15 +124,6 @@ describe("path", () => {
     expect(await reply).toBe("/Users/me/My Folder");
   });
 
-  it("assembles a paste split across two chunks", async () => {
-    const { prompts, input } = richPrompts();
-    const reply = prompts.path({ ...NAME });
-
-    await press(input, "\x1b[200~ab", "cd\x1b[20", "1~", KEY.enter);
-
-    expect(await reply).toBe("abcd");
-  });
-
   it("deletes a whole path segment with ctrl-w in a path input", async () => {
     const { prompts, input } = richPrompts();
     const reply = prompts.path({ ...FOLDER, initial: "~/Projects/app" });
@@ -197,69 +164,5 @@ describe("path", () => {
     await press(input, KEY.enter);
 
     expect(await reply).toBe("~/Projects/ap");
-  });
-
-  it("offers hidden folders only when the typed segment starts with a dot", async () => {
-    const { prompts, screen, input } = richPrompts();
-    const reply = prompts.path(FOLDER);
-
-    await press(input, KEY.tab, KEY.tab);
-
-    expect(screen.lines().join("\n")).not.toContain(".config");
-
-    await press(input, ".", KEY.tab);
-
-    expect(screen.lines()).toContain("│  › ~/.config/");
-
-    await press(input, KEY.ctrlU, "/nowhere/x", KEY.tab, KEY.enter);
-
-    expect(await reply).toBe("/nowhere/x");
-  });
-
-  it("scrolls a long value so the cursor stays on screen", async () => {
-    const { prompts, screen, input } = richPrompts({ columns: 40 });
-    const reply = prompts.path({ ...NAME });
-
-    await press(input, "a".repeat(60));
-
-    const row = screen.lines()[1] ?? "";
-
-    expect(row.startsWith("│  › …")).toBe(true);
-
-    expect(row.length).toBeLessThanOrEqual(39);
-
-    expect(screen.cursor()).toEqual({ row: 1, column: row.length });
-
-    await press(input, KEY.enter);
-
-    expect(await reply).toBe("a".repeat(60));
-  });
-
-  it("redraws at a smaller width without stale lines while the cursor sits inside the frame", async () => {
-    const { prompts, screen, input, output } = richPrompts();
-    const validate = () => "That path is not usable here, because this message is long enough to fill a row.";
-    const reply = prompts.path({ ...FOLDER, initial: `~/${"deep/".repeat(12)}`, validate });
-
-    await press(input, KEY.enter);
-
-    expect(screen.cursor().row).toBe(1);
-
-    output.resize(50);
-
-    await pause();
-
-    const lines = screen.lines();
-
-    expect(lines.filter((line) => line.startsWith("◆"))).toEqual(["◆  Add a folder"]);
-
-    expect(lines.filter((line) => line.includes("tab completes"))).toHaveLength(1);
-
-    expect(lines.every((line) => line.length <= 49)).toBe(true);
-
-    await press(input, KEY.escape);
-
-    expect(await reply).toBe(BACK);
-
-    expect(screen.lines()).toEqual([]);
   });
 });

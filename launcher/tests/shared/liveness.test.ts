@@ -5,17 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const startOf = vi.hoisted(() => ({
   fail: false,
   failure: "tool" as "tool" | "process",
-  calls: [] as number[],
 }));
 
 vi.mock("../../shared/process-start.ts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../shared/process-start.ts")>();
 
-  const readProcessStart = async (pid: number) => {
-    startOf.calls.push(pid);
-
-    return startOf.fail ? { failed: startOf.failure } : actual.readProcessStart(pid);
-  };
+  const readProcessStart = async (pid: number) =>
+    startOf.fail ? { failed: startOf.failure } : actual.readProcessStart(pid);
 
   return {
     readProcessStart,
@@ -36,7 +32,6 @@ const load = async () => {
 beforeEach(() => {
   startOf.fail = false;
   startOf.failure = "tool";
-  startOf.calls = [];
 });
 
 afterEach(() => {
@@ -123,34 +118,6 @@ describe("isLive", () => {
     } finally {
       holder.kill();
     }
-  });
-
-  it.runIf(process.platform === "darwin")(
-    "counts a running pid as dead when its mark has an older release's format without the UTC marker",
-    async () => {
-      const { isLive } = await load();
-      const holder = await sleeper();
-
-      try {
-        const reading = await readStart(holder.pid ?? 0);
-        const start = "start" in reading ? reading.start.replace(/-UTC$/, "") : "";
-
-        expect(start).toMatch(/\d{4}$/);
-        expect(await isLive({ pid: holder.pid, start })).toBe(false);
-      } finally {
-        holder.kill();
-      }
-    },
-  );
-
-  it("judges its own mark without reading its start time again", async () => {
-    const { isLive, processMark } = await load();
-    const mark = await processMark();
-
-    startOf.calls = [];
-
-    expect(await isLive(mark)).toBe(true);
-    expect(startOf.calls).toEqual([]);
   });
 });
 

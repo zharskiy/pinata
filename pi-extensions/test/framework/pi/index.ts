@@ -21,7 +21,6 @@ export {
 export {
   piEditDiff,
   piRenderContext,
-  renderEditDiff,
   renderPaneEditDiff,
   renderPaneToolRows,
   renderToolRows,

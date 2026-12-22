@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { plainText, plainTheme } from "../../../test/framework/index.ts";
+import { plainTheme } from "../../../test/framework/index.ts";
 import {
+  initPiRenderTheme,
   piEditDiff,
-  renderEditDiff,
   renderPaneEditDiff,
   renderPaneToolRows,
   renderToolRows,
@@ -11,8 +11,6 @@ import { parseDiff } from "../ui/diff.ts";
 import { numbered, rows } from "./support/transcript-rows.ts";
 
 const diff = "  1 keep\n- 2 let total = 1;\n+ 2 let total = 2;\n+ 3 log(total);\n    ...\n 30 tail";
-
-const ESC = String.fromCharCode(27);
 
 describe("diff rows through pi", () => {
   it("parses the diff pi's edit tool returns", async () => {
@@ -25,77 +23,9 @@ describe("diff rows through pi", () => {
     expect(parseDiff(edited)?.map((line) => line.kind)).toContain("gap");
   });
 
-  it("hangs the drawn diff at column 4 after pi's output pad, under the ↳ summary", () => {
-    const shown = (outputPad: number) =>
-      renderEditDiff(rows, { diff, outputPad, width: 40 }).map((line) => plainText(line).trimEnd());
-
-    expect(shown(1)).toEqual([
-      "   ↳ Added 2 lines, removed 1 line",
-      "       1 keep",
-      "     - 2 let total = 1;",
-      "     + 2 let total = 2;",
-      "     + 3 log(total);",
-      "     ...",
-      "      30 tail",
-    ]);
-    expect(shown(0).slice(0, 2)).toEqual(["  ↳ Added 2 lines, removed 1 line", "      1 keep"]);
-  });
-
-  it("fills every changed row to the width on pi's dark theme without dropping the background early", () => {
-    const changed = renderEditDiff(rows, { diff, outputPad: 1, width: 40 }).slice(2, 5);
-
-    changed.forEach((line) => {
-      const gaps = line.split(`${ESC}[49m`).slice(1, -1);
-
-      expect(plainTheme.width(line)).toBe(40);
-      expect(gaps.every((rest) => rest.startsWith(`${ESC}[48;`))).toBe(true);
-    });
-  });
-
-  it("wraps a long changed line on pi's dark theme with the background on every row", () => {
-    const long =
-      "- 1 let total = sum(values[1:]) if values else 0\n+ 1 let total = sum(values) if values else 0";
-    const drawn = renderEditDiff(rows, { diff: long, outputPad: 1, width: 40 }).slice(1);
-
-    expect(drawn.map((line) => plainText(line).trimEnd())).toEqual([
-      "     -1 let total = sum(values[1:]) if",
-      "        values else 0",
-      "     +1 let total = sum(values) if",
-      "        values else 0",
-    ]);
-    drawn.forEach((line) => {
-      expect(plainTheme.width(line)).toBe(40);
-      expect(line.slice(line.indexOf(ESC))).toMatch(new RegExp(`^${ESC}\\[48;`));
-    });
-  });
-
-  it("falls back to pi's foreground diff look on a theme without panels", () => {
-    const long =
-      "- 1 let total = sum(values[1:]) if values else 0\n+ 1 let total = sum(values) if values else 0";
-    const { painted, lines } = renderToolRows(rows, {
-      name: "edit",
-      args: { path: "/repo/a.ts" },
-      result: "ok",
-      details: { diff: long },
-      expanded: true,
-      width: 40,
-    });
-
-    expect(lines.map((line) => line.trimEnd())).toEqual([
-      " ✓ edit a.ts",
-      "   ↳ Added 1 line, removed 1 line",
-      "     -1 let total = sum(values[1:]) if",
-      "        values else 0",
-      "     +1 let total = sum(values) if",
-      "        values else 0",
-    ]);
-    painted.slice(2).forEach((line) => {
-      expect(line).not.toContain(`${ESC}[48;`);
-      expect(line).toContain(`${ESC}[38;`);
-    });
-  });
-
   it("draws an expanded edit in the agent view's transcript", () => {
+    initPiRenderTheme();
+
     const text = renderPaneEditDiff(rows, "-1 old line\n+1 new line", 60).join("\n");
 
     expect(text).toContain(" ✓ edit a.ts\n   ↳ Added 1 line, removed 1 line\n     -1 old line");

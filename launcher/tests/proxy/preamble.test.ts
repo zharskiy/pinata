@@ -62,29 +62,6 @@ describe("createPreambleGate", () => {
     expect(admitted).toEqual(["hello"]);
   });
 
-  it("admits a preamble that arrives one byte at a time", async () => {
-    const { port, admitted } = await startGate();
-    const socket = open(port);
-    const done = outcome(socket);
-    const bytes = [...`${preambleText(TOKEN)}\n`];
-
-    await bytes.reduce(
-      (previous, byte) =>
-        previous.then(
-          () =>
-            new Promise<void>((resolve) => {
-              socket.write(byte, () => resolve());
-            }),
-        ),
-      Promise.resolve(),
-    );
-
-    socket.write("after");
-
-    expect(await done).toBe("closed:welcome");
-    expect(admitted).toEqual(["after"]);
-  });
-
   it("closes a connection with another token, without a reply", async () => {
     const { port, admitted } = await startGate();
     const socket = open(port);

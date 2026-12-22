@@ -1,8 +1,7 @@
 import { EventEmitter } from "node:events";
-import { chmod, mkdir, writeFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { openContext } from "../../cli/core/context.ts";
 import { type Backend, run } from "../../cli/index.ts";
 import { LABELS } from "../../engine/index.ts";
 import { LauncherError } from "../../shared/index.ts";
@@ -13,27 +12,14 @@ import {
   fakeHarness,
   holdLaunch,
   isPiSession,
-  piArgsOf,
   piSession,
   piSessions,
   unreachable,
 } from "./harness.ts";
 
-type Harness = Awaited<ReturnType<typeof createHarness>>;
-
 const PREPARING = "preparing the sandbox, one time";
 
 const occurrences = (text: string, line: string) => text.split("\n").filter((entry) => entry === line).length;
-
-const writeScript = async (dir: string, body: string) => {
-  await mkdir(dir, { recursive: true });
-
-  await writeFile(join(dir, "pi"), `#!/bin/sh\n${body}\n`);
-
-  await chmod(join(dir, "pi"), 0o755);
-
-  return join(dir, "pi");
-};
 
 describe("pi [args]", () => {
   it("prepares once on the cold path, streaming the build steps, then starts again without image work", async () => {
@@ -101,38 +87,6 @@ describe("pi [args]", () => {
       );
       expect(screenOf(stderr).filter((line) => line.includes("pinata: build:"))).toEqual([]);
     });
-
-    it("erases the step line when the build fails, so the error starts on its own line", async () => {
-      const { code, stderr } = await terminalLaunch(async (report) => {
-        report("Step 1/3");
-
-        throw new LauncherError("the build broke");
-      });
-
-      expect(code).toBe(1);
-      expect(stderr).toContain(`${ERASE}pinata: build: Step 1/3${ERASE}`);
-      expect(screenOf(stderr)).toContain("pinata: the build broke");
-      expect(screenOf(stderr).filter((line) => line.includes("pinata: build:"))).toEqual([]);
-    });
-
-    it("prints the stop line on its own line above the step line on Ctrl-C during the build", async () => {
-      const { code, stderr } = await terminalLaunch(async (report, signals) => {
-        report("Step 1/3");
-
-        signals.emit("SIGINT");
-
-        report("Step 2/3");
-      });
-
-      expect(code).toBe(130);
-      expect(stderr).toContain(
-        `${ERASE}pinata: build: Step 1/3${ERASE}pinata: stopping; a step that cannot be interrupted finishes first\n${ERASE}pinata: build: Step 1/3${ERASE}pinata: build: Step 2/3`,
-      );
-      expect(screenOf(stderr)).toContain(
-        "pinata: stopping; a step that cannot be interrupted finishes first",
-      );
-      expect(screenOf(stderr).filter((line) => line.includes("pinata: build:"))).toEqual([]);
-    });
   });
 
   it("mounts the repository at its host path, routes through the proxy and trusts the launcher CA without a credential rule, for the denial page", async () => {
@@ -165,6 +119,9 @@ describe("pi [args]", () => {
     expect(container?.spec?.env.HTTPS_PROXY).toBe("http://pinata-proxy:3128");
     expect(container?.spec?.env.HTTP_PROXY).toBe(container?.spec?.env.HTTPS_PROXY);
     expect(container?.spec?.env.NODE_EXTRA_CA_CERTS).toBe("/etc/ssl/certs/ca-certificates.crt");
+    expect(
+      Object.keys(fake.builds.at(-1)?.files ?? {}).filter((name) => name.startsWith("proxy-ca/proxy-")),
+    ).toHaveLength(1);
   });
 
   it("passes the terminal variables to pi's exec, not the container, and gives each launch its own container", async () => {
@@ -205,29 +162,6 @@ describe("pi [args]", () => {
     expect(fake.containers.size).toBe(0);
   });
 
-  it("bakes the proxy CA into the sandbox image and mounts no trust bundle when a credential rule is configured", async () => {
-    const { fake, harness } = await fakeHarness();
-
-    await harness.writeJson(harness.userConfigFile, {
-      credentials: {
-        rules: [
-          { id: "llm", host: "llm.example.com", placeholder: "pinata-llm", secret: { env: "LLM_KEY" } },
-        ],
-      },
-    });
-
-    await run([], harness.deps);
-
-    const [container] = fake.created;
-
-    const contextFiles = Object.keys(fake.builds.at(-1)?.files ?? {});
-
-    expect(container?.spec?.env.NODE_EXTRA_CA_CERTS).toBe("/etc/ssl/certs/ca-certificates.crt");
-    expect(container?.spec?.env).not.toHaveProperty("PINATA_TRUST_HASH");
-    expect(container?.spec?.mounts.some((mount) => mount.source.includes("trust"))).toBe(false);
-    expect(contextFiles.filter((name) => name.startsWith("proxy-ca/proxy-"))).toHaveLength(1);
-  });
-
   it("creates the container from the built image id", async () => {
     const { fake, harness } = await fakeHarness();
 
@@ -236,35 +170,6 @@ describe("pi [args]", () => {
     const [container] = fake.created;
 
     expect(container?.spec?.image).toBe("sha256:image-built-1");
-  });
-
-  it("refuses a repository rooted at the home directory before touching the backend", async () => {
-    const { fake, harness } = await fakeHarness({
-      respond: (call) =>
-        call.file === "git" && call.args.includes("--show-toplevel")
-          ? { stdout: `${harness.deps.home}\n${harness.deps.home}/.git\n` }
-          : undefined,
-    });
-
-    await mkdir(join(harness.deps.home, ".git"), { recursive: true });
-
-    harness.deps.cwd = harness.deps.home;
-
-    expect(await run([], harness.deps)).toBe(1);
-    expect(harness.stderr()).toContain(
-      `pinata: pi may not start in ${harness.deps.home}, a protected folder`,
-    );
-    expect(harness.stderr()).toContain("  hint: run pi inside a project directory");
-    expect(fake.containers.size).toBe(0);
-    expect(fake.builds).toHaveLength(0);
-  });
-
-  it("passes pi list through to pi inside", async () => {
-    const { fake, harness } = await fakeHarness();
-
-    await run(["list"], harness.deps);
-
-    expect(piArgsOf(piSession(fake))).toEqual(["list"]);
   });
 
   it("refuses when no backend is available", async () => {
@@ -327,39 +232,11 @@ describe("pi [args]", () => {
     expect(harness.calls.filter((call) => call.interactive)).toEqual([]);
   });
 
-  it.each([
-    ["a sandbox launch", []],
-    ["a host launch", ["--no-sandbox"]],
-  ])("refuses %s under a workspace root that does not exist, saying so", async (_name, args) => {
-    const { fake, harness } = await fakeHarness();
-    const gone = join(harness.root, "gone");
-
-    await harness.writeJson(harness.userConfigFile, { workspaceRoot: gone });
-
-    expect(await run(args, harness.deps)).toBe(1);
-    expect(harness.stderr()).toContain(
-      [
-        `pinata: config: workspaceRoot: ${gone} does not exist`,
-        "  hint: create the folder, mount the volume it lives on, or point workspaceRoot at a folder that holds your projects",
-      ].join("\n"),
-    );
-    expect(harness.calls.filter((call) => call.file === "colima" || call.interactive)).toEqual([]);
-    expect(fake.execs).toHaveLength(0);
-  });
-
   it("runs a host launch while workspaceRoot is not set, as no VM is involved", async () => {
     const harness = await createHarness({ workspaceRoot: false });
 
     expect(await run(["--no-sandbox", "-p", "hi"], harness.deps)).toBe(0);
     expect(harness.calls.find((entry) => entry.interactive)?.args).toEqual(["-p", "hi"]);
-  });
-
-  it("runs a host launch under a workspace root that holds the home dir, as no VM shares it", async () => {
-    const harness = await createHarness();
-
-    await harness.writeJson(harness.userConfigFile, { workspaceRoot: harness.root });
-
-    expect(await run(["--no-sandbox"], harness.deps)).toBe(0);
   });
 
   it("refuses a sandbox launch while workspaceRoot is not set, before any VM work", async () => {
@@ -376,12 +253,9 @@ describe("pi [args]", () => {
     expect(fake.execs).toHaveLength(0);
   });
 
-  it.each([
-    ["the home dir", (harness: Harness) => harness.deps.home],
-    ["a folder that holds the home dir", (harness: Harness) => harness.root],
-  ])("refuses %s as the workspace root at launch, before any VM work", async (_name, rootOf) => {
+  it("refuses the home dir as the workspace root at launch, before any VM work", async () => {
     const { fake, harness } = await fakeHarness();
-    const root = rootOf(harness);
+    const root = harness.deps.home;
 
     await harness.writeJson(harness.userConfigFile, { workspaceRoot: root });
 
@@ -396,51 +270,12 @@ describe("pi [args]", () => {
     expect(fake.execs).toHaveLength(0);
   });
 
-  it("refuses ~ as the workspace root when it reads the config", async () => {
-    const { fake, harness } = await fakeHarness();
-
-    await harness.writeJson(harness.userConfigFile, { workspaceRoot: "~" });
-
-    expect(await run([], harness.deps)).toBe(1);
-    expect(harness.stderr()).toContain(
-      "pinata: config: workspaceRoot ~ is the home dir, which would share all of it with the sandbox VM",
-    );
-    expect(harness.calls.filter((call) => call.file === "colima")).toEqual([]);
-    expect(fake.execs).toHaveLength(0);
-  });
-
-  it("does not walk the home folder for a host command started there", async () => {
+  it("warns that --no-sandbox runs pi on the host, outside the sandbox", async () => {
     const harness = await createHarness();
 
-    await mkdir(join(harness.deps.home, "project", ".git"), { recursive: true });
-
-    harness.deps.cwd = harness.deps.home;
-
-    const { context } = await openContext(harness.deps, "host");
-
-    expect(context.workspace).toMatchObject({
-      cwd: harness.deps.home,
-      repoRoot: harness.deps.home,
-      isGitRepo: false,
-    });
-  });
-
-  it("runs the managed pi for --no-sandbox, never a pi on PATH, and says so", async () => {
-    const harness = await createHarness();
-    const hostDir = join(harness.root, "host-bin");
-
-    await writeScript(hostDir, "echo host pi");
-
-    harness.deps.env.PATH = hostDir;
-
-    expect(await run(["--no-sandbox", "-p", "hi"], harness.deps)).toBe(0);
-
-    const call = harness.calls.find((entry) => entry.interactive);
-
-    expect(call?.file).toBe(join(harness.hostAgentDir, "bin", "pi"));
-    expect(call?.args).toEqual(["-p", "hi"]);
+    expect(await run(["--no-sandbox"], harness.deps)).toBe(0);
     expect(harness.stderr()).toContain(
-      `pinata: warning: running ${call?.file} on the host, outside the sandbox`,
+      `pinata: warning: running ${join(harness.hostAgentDir, "bin", "pi")} on the host, outside the sandbox`,
     );
   });
 });

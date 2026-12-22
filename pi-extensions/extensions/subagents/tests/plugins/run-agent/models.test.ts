@@ -1,12 +1,10 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { catalogModel, flushMicrotasks } from "../../../../../test/framework/index.ts";
+import { flushMicrotasks } from "../../../../../test/framework/index.ts";
 import { agentDefinitionsPlugin } from "../../../api/plugins/agent-definitions.ts";
 import { agentRegistryPlugin } from "../../../api/plugins/agent-registry.ts";
 import { runAgentPlugin } from "../../../api/plugins/run-agent.ts";
 import type { RunAgentDetails, RunAgentParams } from "../../../core/run-agent/tools.ts";
-import { agentFile, createHarness, writeUserAgent } from "../../support/subagents-harness.ts";
+import { createHarness, writeUserAgent } from "../../support/subagents-harness.ts";
 
 const setup = () => {
   const harness = createHarness([agentRegistryPlugin, agentDefinitionsPlugin, runAgentPlugin]);
@@ -32,13 +30,10 @@ describe("per-call model override", () => {
     expect(runtime.children[0].spec).toMatchObject({ model: "acme/lyra-5-5", thinking: "low" });
     expect(record.model).toBe("acme/lyra-5-5:low");
     expect(result.text).toContain(`- ${record.id} (reviewer, acme/lyra-5-5:low)`);
-    expect(JSON.parse(readFileSync(join(record.dir, "manifest.json"), "utf8")).model).toBe(
-      "acme/lyra-5-5:low",
-    );
   });
 
   it("keeps the agent's own model and thinking without an override, and changes only thinking with :level", async () => {
-    const { run, runtime, registry, services } = setup();
+    const { run, runtime, services } = setup();
     const own = services.require("definitions").get("reviewer")?.model;
 
     await run([
@@ -52,11 +47,6 @@ describe("per-call model override", () => {
       [own, "low"],
       ["acme/lyra-5-5", "high"],
     ]);
-    expect(registry.list().map((record) => record.model)).toEqual([
-      `${own}:high`,
-      `${own}:low`,
-      "acme/lyra-5-5:high",
-    ]);
   });
 
   it("runs an agent file without a model line on the main session's model and thinking", async () => {
@@ -68,24 +58,6 @@ describe("per-call model override", () => {
     await run([{ agent: "plain", task: "a" }]);
 
     expect(runtime.children[0].spec).toMatchObject({ model: "fake/model", thinking: "medium" });
-  });
-
-  it("takes the thinking level from a provider/id:level in the frontmatter or the per-call model override", async () => {
-    const { run, runtime, host } = setup();
-
-    runtime.catalog.push(catalogModel("acme/model-a"));
-    writeUserAgent(host, "tuned", agentFile("tuned", { model: "acme/model-a:minimal" }));
-    host.start();
-
-    await run([
-      { agent: "tuned", task: "a" },
-      { agent: "tuned", task: "b", model: "acme/model-a:xhigh" },
-    ]);
-
-    expect(runtime.children.map((child) => [child.spec.model, child.spec.thinking])).toEqual([
-      ["acme/model-a", "minimal"],
-      ["acme/model-a", "xhigh"],
-    ]);
   });
 
   it("starts nothing and lists the candidates when one item's model is ambiguous", async () => {
@@ -103,54 +75,18 @@ describe("per-call model override", () => {
     );
 
     await expect(attempt).rejects.toThrow(/reviewer: model "nova-6": matches several models \(/);
-    await expect(attempt).rejects.toThrow(
-      /- beta\/nova-6.1-sol \(context 200.0k, \$1\/\$5 per Mtok in\/out\)/,
-    );
     await expect(attempt).rejects.toThrow(/Nothing was started\.$/);
     expect(runtime.children).toEqual([]);
     expect(registry.list()).toEqual([]);
   });
 
-  it("reports models whose provider has no credentials and an invalid thinking level", async () => {
+  it("starts nothing on an invalid thinking level in the override", async () => {
     const { runtime, host } = setup();
     const runAgent = host.tool<RunAgentParams, RunAgentDetails>("run_agent");
 
-    runtime.catalog = runtime.catalog.filter((model) => model.provider !== "acme");
-
-    await expect(
-      runAgent.execute({ agents: [{ agent: "reviewer", task: "b", model: "lyra" }] }, {}),
-    ).rejects.toThrow(/matches only models without credentials \(locked\//);
     await expect(
       runAgent.execute({ agents: [{ agent: "reviewer", task: "b", model: "luna:hgih" }] }, {}),
     ).rejects.toThrow(/invalid thinking level "hgih"/);
-    await expect(
-      runAgent.execute({ agents: [{ agent: "reviewer", task: "b", model: "locked/lyra-9-0" }] }, {}),
-    ).rejects.toThrow(/provider "locked" has no credentials/);
     expect(runtime.children).toEqual([]);
-  });
-
-  it("rejects an agent file whose model provider has no credentials before spawning", async () => {
-    const { runtime, host } = setup();
-
-    writeUserAgent(host, "locked", agentFile("locked", { model: "locked/lyra-9-0" }));
-    host.start();
-
-    await expect(
-      host
-        .tool<RunAgentParams, RunAgentDetails>("run_agent")
-        .execute({ agents: [{ agent: "locked", task: "x" }] }, {}),
-    ).rejects.toThrow(/locked: model "locked\/lyra-9-0": provider "locked" has no credentials/);
-    expect(runtime.children).toEqual([]);
-  });
-
-  it("picks the preferred provider when several providers share an id", async () => {
-    const { run, runtime } = setup();
-
-    runtime.catalog.push(catalogModel("zeta/nova-6-luna"));
-    runtime.preferences = { sessionProvider: "fake", defaultProvider: "zeta" };
-
-    await run([{ agent: "scout", task: "a", model: "nova-6-luna" }]);
-
-    expect(runtime.children[0].spec.model).toBe("zeta/nova-6-luna");
   });
 });

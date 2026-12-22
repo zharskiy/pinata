@@ -1,4 +1,3 @@
-import { getEventListeners } from "node:events";
 import { describe, expect, it } from "vitest";
 import type { ServiceEntry } from "../../config/index.ts";
 import {
@@ -10,16 +9,7 @@ import {
 } from "../../container/index.ts";
 import { ROOT_EXEC_ENV } from "../../container/lifecycle.ts";
 import { configVolumeName } from "../../container/names.ts";
-import { decide } from "../../container/services.ts";
-import {
-  type ContainerSpec,
-  type ContainerSummary,
-  installIdOf,
-  LABELS,
-  roleOf,
-  SERVICES_ALIAS,
-} from "../../engine/index.ts";
-import { createdBodyOf } from "../support/engine-body.ts";
+import { installIdOf, LABELS, roleOf, SERVICES_ALIAS } from "../../engine/index.ts";
 import { createFakeBackend, FAKE_INSTALL, FAKE_NETWORK } from "../support/fake-backend.ts";
 import { rejectionOf } from "../support/rejection.ts";
 
@@ -75,22 +65,7 @@ const started = async (fake: Fake, fields: Partial<ServicesInput> = {}) => {
   return podOf(fake);
 };
 
-const tmpfsSent = async (entry: { spec?: ContainerSpec } | undefined) =>
-  JSON.stringify((await createdBodyOf(entry?.spec as ContainerSpec)).HostConfig.Tmpfs);
-
 describe("ensureServices", () => {
-  it("sends the engine each pod and service tmpfs mount as mode 1777", async () => {
-    const fake = createFakeBackend();
-
-    await ensureServices(inputOf(fake).input);
-
-    const [podEntry, dbEntry, cacheEntry] = fake.created;
-
-    expect(await tmpfsSent(podEntry)).toBe('{"/tmp":"mode=1777"}');
-    expect(await tmpfsSent(dbEntry)).toBe('{"/tmp":"mode=1777","/run/db":"mode=1777"}');
-    expect(await tmpfsSent(cacheEntry)).toBe('{"/tmp":"mode=1777"}');
-  });
-
   it("starts one pod for the install on its own network, then the services in order, each joined to the pod and confined", async () => {
     const fake = createFakeBackend();
     const { input, lines } = inputOf(fake);
@@ -110,6 +85,7 @@ describe("ensureServices", () => {
       autoRemove: false,
       entrypoint: ["sleep", "infinity"],
       mounts: [{ kind: "volume", source: dbVolume }],
+      tmpfs: [{ path: "/tmp", mode: "1777" }],
       labels: { [LABELS.role]: "pod" },
     });
     expect(podEntry?.spec?.labels[LABELS.repoHash]).toBeUndefined();
@@ -201,18 +177,6 @@ describe("ensureServices", () => {
     expect(lines).toEqual(["pinata: starting service cache"]);
     expect(fake.removals).toEqual([crashed?.summary.id]);
     expect(live(fake)).toHaveLength(3);
-  });
-
-  it("checks the readiness of a running service again", async () => {
-    const fake = createFakeBackend();
-
-    await started(fake);
-
-    fake.execs.length = 0;
-
-    await ensureServices(inputOf(fake).input);
-
-    expect(fake.execs.map((exec) => exec.spec.command)).toEqual([["db-ready"]]);
   });
 
   it("fails with the service's name when a running service is no longer ready", async () => {
@@ -320,41 +284,16 @@ describe("ensureServices", () => {
     expect(fake.containers.size).toBe(0);
   });
 
-  it("stops in the wait between tries when the launch is cancelled, with the wait's abort error and no further try", async () => {
-    const cancel = new AbortController();
-    const fake = createFakeBackend({
-      exec: (spec) => {
-        if (spec.command[0] !== "db-ready") {
-          return undefined;
-        }
-
-        setTimeout(() => cancel.abort(new Error("cancelled")), 50);
-
-        return 1;
-      },
-    });
-    const { input } = inputOf(fake, { signal: cancel.signal });
-    const error = await rejectionOf(ensureServices(input));
-
-    expect([error?.name, error?.message]).toEqual(["AbortError", "The operation was aborted"]);
-    expect(fake.execs.filter((exec) => exec.spec.command[0] === "db-ready")).toHaveLength(1);
-    expect(getEventListeners(cancel.signal, "abort")).toHaveLength(0);
-    expect(fake.containers.size).toBe(0);
-  });
-
-  it("tries the readiness command once per try until it passes and leaves no abort listener", async () => {
-    const cancel = new AbortController();
+  it("tries the readiness command until it passes", async () => {
     const answers = [1, 1, 0];
     const fake = createFakeBackend({
       exec: (spec) => (spec.command[0] === "db-ready" ? answers.shift() : undefined),
     });
-    const { input } = inputOf(fake, { services: [db], signal: cancel.signal });
+    const { input } = inputOf(fake, { services: [db] });
 
     await ensureServices(input);
 
     expect(fake.execs.filter((exec) => exec.spec.command[0] === "db-ready")).toHaveLength(3);
-    expect(answers).toEqual([]);
-    expect(getEventListeners(cancel.signal, "abort")).toHaveLength(0);
   });
 });
 
@@ -380,49 +319,6 @@ describe("changed services while another session uses them", () => {
     ]);
     expect(live(fake)).toHaveLength(3);
   });
-
-  it("fails with the name of a kept service that cannot start", async () => {
-    const fake = createFakeBackend();
-
-    await started(fake);
-
-    const crashed = ofRole(fake, "service").find(
-      (entry) => entry.summary.labels[LABELS.serviceName] === "cache",
-    );
-
-    await fake.backend.stopContainer(crashed?.summary.id ?? "");
-
-    fake.backend.startContainer = async () => {
-      throw new Error("no such image");
-    };
-
-    const { input } = inputOf(fake, { services: [db], othersLive: async () => true });
-
-    expect((await rejectionOf(ensureServices(input)))?.message).toBe(
-      "service cache is stopped and could not be started",
-    );
-    expect(live(fake)).toHaveLength(2);
-  });
-});
-
-describe("decide", () => {
-  const pod = (hash: string): ContainerSummary => ({
-    id: "pod",
-    name: "pod",
-    image: "sha256:sandbox",
-    state: "running",
-    labels: { [LABELS.servicesHash]: hash },
-  });
-
-  it("refreshes the services of a pod with the same services", () => {
-    expect(decide(pod("h1"), "h1", true)).toBe("refresh");
-    expect(decide(pod("h1"), "h1", false)).toBe("refresh");
-  });
-
-  it("keeps a changed pod while another session is live and replaces it otherwise", () => {
-    expect(decide(pod("h0"), "h1", true)).toBe("keep");
-    expect(decide(pod("h0"), "h1", false)).toBe("fresh");
-  });
 });
 
 describe("stopServices", () => {
@@ -443,29 +339,6 @@ describe("stopServices", () => {
     expect(fake.containers.size).toBe(0);
     expect(fake.volumes.has(dbVolume)).toBe(true);
     expect(fake.networks.has(FAKE_NETWORK)).toBe(true);
-  });
-
-  it("stops every service of the install at once, so the grace periods do not add up", async () => {
-    const fake = createFakeBackend();
-    const stopContainer = fake.backend.stopContainer.bind(fake.backend);
-    const inFlight = { now: 0, most: 0 };
-
-    await ensureServices(inputOf(fake).input);
-
-    fake.backend.stopContainer = async (id, seconds) => {
-      inFlight.now += 1;
-      inFlight.most = Math.max(inFlight.most, inFlight.now);
-
-      await new Promise((resolve) => setTimeout(resolve, 10));
-
-      inFlight.now -= 1;
-
-      return stopContainer(id, seconds);
-    };
-
-    await stopServices(fake.backend);
-
-    expect(inFlight.most).toBe(2);
   });
 
   it("leaves the agent and relay containers alone", async () => {

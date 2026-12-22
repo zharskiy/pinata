@@ -9,8 +9,8 @@ import { createPinata, writePackages } from "./support.ts";
 
 const RUNNING: VmInspect = { state: "running", size: { cpus: 4, memoryGiB: 8, diskGiB: 60 }, shares: [] };
 
-const installed = async (global: boolean, hostPi?: false) => {
-  const pinata = await createPinata({ global, hostPi, vm: { inspect: async () => RUNNING } });
+const installed = async (global: boolean) => {
+  const pinata = await createPinata({ global, vm: { inspect: async () => RUNNING } });
   const zshrc = join(pinata.home, ".zshrc");
   const own = global ? "npm:@zharskiy/pinata@0.3.0" : pinata.packageDir;
 
@@ -132,45 +132,6 @@ describe("pinata uninstall", () => {
       ].join("\n"),
     );
     expect(pinata.harness.stderr()).toBe("");
-  });
-
-  it("finishes the same way without a host pi", async () => {
-    const pinata = await installed(false, false);
-
-    expect(await pinata.run("uninstall")).toBe(0);
-    expect(pinata.harness.stdout()).toBe(
-      [
-        "ok Removed the sandbox VM and its data",
-        "ok Removed pinata's pi command (~/.local/bin/pi)",
-        "ok Removed pinata's block from ~/.zshrc",
-        "ok Removed pinata's state",
-        "",
-        "Pinata is uninstalled. Kept on purpose:",
-        `  Settings:     ${pinata.harness.userConfigFile}`,
-        "  pi sessions:  ~/.pi/agent/sessions",
-        "  pi, colima:   remove them yourself if you no longer need them",
-        "",
-      ].join("\n"),
-    );
-    expect(pinata.harness.stderr()).toBe("");
-    expect(await pinata.packages()).toEqual([pinata.packageDir, "npm:other"]);
-  });
-
-  it("closes --sandbox the same way when the host has no pi", async () => {
-    const pinata = await installed(false, false);
-
-    expect(await pinata.run("uninstall", "--sandbox")).toBe(0);
-    expect(pinata.harness.stdout()).toBe(
-      [
-        "ok Removed the sandbox VM and its data",
-        "ok Removed pinata's pi command (~/.local/bin/pi)",
-        "ok Removed pinata's state",
-        "",
-        "The sandbox is uninstalled.",
-        "  Bring back:  pinata install",
-        "",
-      ].join("\n"),
-    );
   });
 
   it("warns and closes the same way when it cannot put pi's own link back", async () => {

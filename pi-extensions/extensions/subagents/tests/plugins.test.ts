@@ -17,14 +17,4 @@ describe("subagents plugin set", () => {
     ]);
     expect([...harness.host.commands.keys()]).toEqual(["agents"]);
   });
-
-  it("skips plugins disabled in settings and names the plugins that needed them", () => {
-    const harness = createHarness(plugins, { overrides: { disabledPlugins: ["agent-registry"] } });
-
-    expect([...harness.host.tools.keys()]).toEqual(["agent_skills_proposal"]);
-    expect(harness.host.commands.has("agents")).toBe(false);
-    expect(harness.host.notices).toHaveLength(1);
-    expect(harness.host.notices[0]?.message).toContain("agent-panel (needs agent-registry)");
-    expect(harness.host.notices[0]?.message).toContain("agent-view (needs agent-registry)");
-  });
 });

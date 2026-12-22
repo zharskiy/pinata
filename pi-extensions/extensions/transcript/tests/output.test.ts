@@ -35,15 +35,6 @@ describe("shellResult", () => {
 describe("previewRows", () => {
   const spec = { token: "muted", room: 60, key: "ctrl+o" } as const;
 
-  it("keeps the head with pi's more-lines count line after it", () => {
-    expect(previewRows(outputLines(numbered(10, "line")), { ...spec, keep: "head" }, plainTheme)).toEqual([
-      "line 1",
-      "line 2",
-      "line 3",
-      "... (7 more lines, ctrl+o to expand)",
-    ]);
-  });
-
   it("keeps the tail with pi's earlier-lines count line before it, in the singular for one", () => {
     expect(previewRows(outputLines(numbered(4, "line")), { ...spec, keep: "tail" }, plainTheme)).toEqual([
       "... (1 earlier line, ctrl+o to expand)",
@@ -51,12 +42,6 @@ describe("previewRows", () => {
       "line 3",
       "line 4",
     ]);
-  });
-
-  it("drops only the key when the count line has no room", () => {
-    expect(
-      previewRows(outputLines(numbered(10, "line")), { ...spec, keep: "head", room: 24 }, plainTheme).at(-1),
-    ).toBe("... (7 more lines)");
   });
 });
 

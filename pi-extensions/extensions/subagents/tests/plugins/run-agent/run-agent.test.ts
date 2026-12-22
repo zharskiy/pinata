@@ -6,9 +6,7 @@ import { agentDefinitionsPlugin } from "../../../api/plugins/agent-definitions.t
 import { agentRegistryPlugin } from "../../../api/plugins/agent-registry.ts";
 import { agentStatusPlugin } from "../../../api/plugins/agent-status.ts";
 import { runAgentPlugin } from "../../../api/plugins/run-agent.ts";
-import { createOutbox, heldText, joinTexts } from "../../../core/run-agent/outbox.ts";
 import type { Runner } from "../../../core/run-agent/runner.ts";
-import { createSemaphore } from "../../../core/run-agent/semaphore.ts";
 import type { RunAgentDetails, RunAgentParams } from "../../../core/run-agent/tools.ts";
 import { agentFile, createHarness, PACKAGE_ROOT, writeUserAgent } from "../../support/subagents-harness.ts";
 
@@ -56,10 +54,7 @@ describe("run_agent batches", () => {
     expect(hiddenMessageTexts(host)[0]).toContain("finished: 3 done");
     expect(hiddenMessageTexts(host)[0]).toContain("first result");
     expect(hiddenMessageTexts(host)[0]).toContain("third result");
-    expect(host.hidden[0]).toMatchObject({
-      message: { customType: "pi-subagents:wake" },
-      delivery: "run",
-    });
+    expect(host.hidden[0].message.customType).toBe("pi-subagents:wake");
     expect(registry.list().every((record) => record.state === "done")).toBe(true);
 
     await flushMicrotasks();
@@ -128,28 +123,6 @@ describe("run_agent batches", () => {
     expect(existsSync(small.resultPath ?? "")).toBe(true);
   });
 
-  it("cuts a result without a newline at the limit and gives only the marker for a limit of 0", async () => {
-    const cut = setup({ inlineResultChars: 10 });
-
-    await cut.run(tasks(1));
-    cut.host.settle();
-    cut.runtime.children[0].finish(`Status: ${"y".repeat(30)}`);
-    await flushMicrotasks();
-
-    expect(hiddenMessageTexts(cut.host)[0]).toContain(
-      `\n\nStatus: yy\nResult file: ${cut.registry.list()[0].resultPath} (28 more chars)`,
-    );
-
-    const none = setup({ inlineResultChars: 0 });
-
-    await none.run(tasks(1));
-    none.host.settle();
-    none.runtime.children[0].finish("Status: done");
-    await flushMicrotasks();
-
-    expect(hiddenMessageTexts(none.host)[0]).toMatch(/\n\nResult file: \S+ \(12 more chars\)$/);
-  });
-
   it("takes the last text of the final run that carries a Status line, without spending a turn", async () => {
     const { run, runtime, host, registry } = setup();
 
@@ -165,18 +138,6 @@ describe("run_agent batches", () => {
     expect(registry.list()[0].resultText).toBe("**Status:** done\nthe report");
     expect(hiddenMessageTexts(host)[0]).not.toContain("(shape: no Status line)");
     expect(child.hidden).toEqual([]);
-  });
-
-  it("marks a result without a Status line with a shape note", async () => {
-    const { run, runtime, host, registry } = setup();
-
-    await run(tasks(1));
-    host.settle();
-    runtime.children[0].finish("just prose");
-    await flushMicrotasks();
-
-    expect(registry.list()[0].state).toBe("done");
-    expect(hiddenMessageTexts(host)[0]).toContain("(shape: no Status line)\n\njust prose");
   });
 
   it("shows a failed agent's last text as unverified partial output and stores its result file", async () => {
@@ -197,24 +158,7 @@ describe("run_agent batches", () => {
     );
   });
 
-  it("joins a busy turn as a hidden follow-up", async () => {
-    const { run, runtime, host } = setup();
-
-    await run(tasks(1));
-
-    runtime.children[0].finish("done while busy");
-    await flushMicrotasks();
-
-    expect(hiddenMessageTexts(host)).toHaveLength(1);
-    expect(hiddenMessageTexts(host)[0]).toContain("done while busy");
-    expect(host.hidden[0].delivery).toBe("followUp");
-
-    host.settle();
-
-    expect(host.hidden).toHaveLength(1);
-  });
-
-  it("sends each batch that settles during a busy turn as its own hidden follow-up", async () => {
+  it("sends each batch that settles in its own tick as its own wake", async () => {
     const { run, runtime, host } = setup();
 
     await run(tasks(1));
@@ -228,7 +172,6 @@ describe("run_agent batches", () => {
     expect(hiddenMessageTexts(host)).toHaveLength(2);
     expect(hiddenMessageTexts(host)[0]).toContain("batch one");
     expect(hiddenMessageTexts(host)[1]).toContain("batch two");
-    expect(host.hidden.map((entry) => entry.delivery)).toEqual(["followUp", "followUp"]);
     expect(hiddenMessageTexts(host).map((text) => text.split("\n\n---\n\n").length)).toEqual([1, 1]);
   });
 
@@ -247,11 +190,9 @@ describe("run_agent batches", () => {
     await flushMicrotasks();
 
     expect(host.hidden).toHaveLength(1);
-    expect(host.hidden[0].delivery).toBe("run");
     expect(host.hidden[0].message.text).toContain("batch one");
     expect(host.hidden[0].message.text).toContain("batch two");
     expect(host.hidden[0].message.text.split("\n\n---\n\n")).toHaveLength(2);
-    expect(host.hidden[0].message.details).toBeUndefined();
   });
 
   it("caps concurrency with the semaphore and starts queued agents as slots free up", async () => {
@@ -276,19 +217,6 @@ describe("run_agent batches", () => {
 
     expect(hiddenMessageTexts(host)).toHaveLength(1);
     expect(hiddenMessageTexts(host)[0]).toContain("4 done");
-  });
-
-  it("takes only the agents list at the top level of its strict schema", () => {
-    const { host } = setup();
-    const parameters = host.tool<RunAgentParams, RunAgentDetails>("run_agent").parameters as {
-      properties: Record<string, unknown>;
-      required: string[];
-      additionalProperties: boolean;
-    };
-
-    expect(Object.keys(parameters.properties)).toEqual(["agents"]);
-    expect(parameters.required).toEqual(["agents"]);
-    expect(parameters.additionalProperties).toBe(false);
   });
 
   it("starts nothing when the call is already aborted", async () => {
@@ -406,22 +334,11 @@ describe("run_agent batches", () => {
     });
   });
 
-  it("passes the agent's named tools at spawn", async () => {
-    const harness = setup();
-
-    writeUserAgent(harness.host, "tracker", agentFile("tracker", { tools: "read, ls" }));
-    harness.host.start();
-
-    await harness.run([{ agent: "tracker", task: "file it" }]);
-
-    expect(harness.runtime.children[0].spec.tools).toEqual(["read", "ls"]);
-  });
-
   it("passes no tool allowlist for all and empty lists for [] at spawn", async () => {
     const harness = setup();
 
     writeUserAgent(harness.host, "open");
-    writeUserAgent(harness.host, "closed", agentFile("closed", { tools: "[]", skills: "[]" }));
+    writeUserAgent(harness.host, "closed", agentFile("closed", { tools: "[]" }));
     harness.host.start();
 
     await harness.run([
@@ -432,139 +349,14 @@ describe("run_agent batches", () => {
     const [open, closed] = harness.runtime.children.map((child) => child.spec);
 
     expect(open.tools).toBeUndefined();
-    expect(open.skills).toEqual(["pinata-code-style"]);
-    expect(closed).toMatchObject({ tools: [], skills: [] });
+    expect(closed.tools).toEqual([]);
   });
 
-  it("passes named skills, all as the main session's skills and [] as none at spawn", async () => {
-    const harness = setup();
-
-    [
-      ["named", "[docs, git]"],
-      ["every", "all"],
-      ["none", "[]"],
-    ].forEach(([name, skills]) => {
-      writeUserAgent(harness.host, name, agentFile(name, { skills }));
-    });
-
-    harness.host.start();
-    harness.runtime.skills = ["docs", "git", "lint"];
-    harness.runtime.sessionSkills = ["docs", "lint"];
-
-    await harness.run([
-      { agent: "named", task: "a" },
-      { agent: "every", task: "b" },
-      { agent: "none", task: "c" },
-    ]);
-
-    expect(harness.runtime.children.map((child) => child.spec.skills)).toEqual([
-      ["docs", "git"],
-      ["docs", "lint"],
-      [],
-    ]);
-  });
-
-  it("puts the delegation guide, with the static rules and the result states, in the main session's description", () => {
+  it("puts the delegation guide in the main session's description", () => {
     const { host } = setup();
-    const text = host.tool<RunAgentParams, RunAgentDetails>("run_agent").description;
+    const guide = readFileSync(join(PACKAGE_ROOT, "prompts", "delegating.md"), "utf8").trim();
 
-    expect(text).toContain("How to delegate:");
-    expect(text).toContain(
-      '- Choosing: pick the agent whose description fits the work, never because a model was named. "Review X with model M" is the reviewing agent with a model override.',
-    );
-    expect(text).toContain("never choose or change a model yourself");
-    expect(text).toContain(
-      "If the only matches lack credentials, tell the user (they can log in with `/login`) and ask whether to run the agent on its own model; never drop a requested model silently.",
-    );
-    expect(text).toContain("The harness resolves a requested model, tolerating misspellings");
-    expect(text).not.toContain("- Skills:");
-    expect(text).toContain("`Status: partial`: its Open line says what is left;");
-    expect(text).toContain("`Status: blocked`: it changed nothing.");
-    expect(text).toContain(
-      "- failed or stopped: the reason, plus the agent's last output, when it had any, under an `(unverified partial output: <reason>)` note; that output is not a result.",
-    );
-    expect(text).toContain("- handoff: `Handoff file: <path>`");
-    expect(text).toContain("A `Chain: <id> → <id> (N sessions)` line");
-    expect(text).not.toContain("- Tasks:");
-    expect(text).not.toContain("Read the file either way");
-    expect(text).not.toContain("To continue");
-  });
-
-  it("declares skills as a string list on each item of the schema", () => {
-    const { host } = setup();
-    const parameters = host.tool<RunAgentParams, RunAgentDetails>("run_agent").parameters as {
-      properties: {
-        agents: { items: { properties: Record<string, unknown>; additionalProperties: boolean } };
-      };
-    };
-    const item = parameters.properties.agents.items;
-
-    expect(item.properties.skills).toEqual({
-      type: "array",
-      items: { type: "string" },
-      description:
-        "Skill names to add to the agent's own for this task: skills you have (in the main session, the skills loaded into it) whose descriptions fit the task, plus any the user named. None for chores (scout, fetch, shell, image, verifier). A skill you do not have starts nothing; the error lists yours.",
-    });
-    expect(item.properties.model).toEqual({
-      type: "string",
-      description:
-        "Only when the user (or, for an agent, its task) explicitly named a model or thinking level for this task: their words unchanged as `name[:thinking]`, for example `provider/id`, a short model name, `name:high`, or `:low` to change only the thinking level. Omit to use the agent's own model.",
-    });
-    expect(item.additionalProperties).toBe(false);
-  });
-
-  it("records the last tool name as activity on tool_start", async () => {
-    const { run, runtime, registry } = setup();
-
-    await run(tasks(1));
-    runtime.children[0].emit({ type: "tool_start", toolName: "grep" });
-
-    const record = registry.list()[0];
-
-    expect(record.activity).toBe("grep");
-    expect(record.toolCalls).toBe(1);
-  });
-
-  it("records writing for an assistant message with text and keeps it through blank messages", async () => {
-    const { run, runtime, registry } = setup();
-
-    await run(tasks(1));
-
-    const emit = (text: string) =>
-      runtime.children[0].emit({ type: "assistant_message", text, stopReason: "toolUse", toolCalls: 1 });
-
-    emit("Looking at auth.\nMore");
-
-    expect(registry.list()[0].activity).toBe("writing");
-
-    runtime.children[0].emit({ type: "tool_start", toolName: "grep" });
-    emit("   ");
-
-    expect(registry.list()[0].activity).toBe("grep");
-  });
-
-  it("emits agent:changed only when the activity changes", async () => {
-    const { run, runtime, bus } = setup();
-
-    await run(tasks(1));
-
-    const seen: (string | undefined)[] = [];
-    const write = () =>
-      runtime.children[0].emit({
-        type: "assistant_message",
-        text: "More.",
-        stopReason: "toolUse",
-        toolCalls: 1,
-      });
-
-    bus.on("agent:changed", (record) => {
-      seen.push(record.activity);
-    });
-    runtime.children[0].emit({ type: "tool_start", toolName: "bash" });
-    write();
-    write();
-
-    expect(seen).toEqual(["bash", "writing"]);
+    expect(host.tool<RunAgentParams, RunAgentDetails>("run_agent").description).toContain(guide);
   });
 
   it("marks running agents failed on shutdown and never wakes for them", async () => {
@@ -609,18 +401,6 @@ describe("allowed subagents", () => {
 
     return { ...harness, lead, runner };
   };
-
-  it("lets the main session spawn every loaded agent", async () => {
-    const { run, registry } = setup();
-
-    await run([
-      { agent: "scout", task: "a" },
-      { agent: "implementer", task: "b" },
-      { agent: "reviewer", task: "c" },
-    ]);
-
-    expect(registry.list()).toHaveLength(3);
-  });
 
   it("rejects an agent outside the caller's subagents list before starting anything", async () => {
     const { lead, runner, runtime } = await setupLead();
@@ -690,72 +470,6 @@ describe("allowed subagents", () => {
   });
 });
 
-describe("semaphore", () => {
-  it("never grants more than the limit", async () => {
-    const semaphore = createSemaphore(() => 2);
-    const releases = await Promise.all([semaphore.acquire(), semaphore.acquire()]);
-    let third = false;
-
-    void semaphore.acquire().then(() => {
-      third = true;
-    });
-
-    await flushMicrotasks();
-
-    expect(third).toBe(false);
-
-    releases[0]();
-    releases[0]();
-    await flushMicrotasks();
-
-    expect(third).toBe(true);
-
-    let fourth = false;
-
-    void semaphore.acquire().then(() => {
-      fourth = true;
-    });
-
-    await flushMicrotasks();
-
-    expect(fourth).toBe(false);
-  });
-});
-
-describe("outbox", () => {
-  it("delivers at once when idle and holds while busy", () => {
-    const delivered: string[][] = [];
-    let busy = false;
-    let idleHandler = () => {};
-
-    const outbox = createOutbox({
-      isBusy: () => busy,
-      deliver: (items) => delivered.push(items),
-      onIdle: (handler) => {
-        idleHandler = handler;
-      },
-    });
-
-    outbox.post("one");
-
-    busy = true;
-    outbox.post("two");
-    outbox.post("three");
-
-    expect(delivered).toEqual([["one"]]);
-
-    idleHandler();
-
-    expect(delivered).toEqual([["one"], ["two", "three"]]);
-    expect(joinTexts(delivered[1])).toBe("two\n\n---\n\nthree");
-  });
-
-  it("holds no text, not a bare heading, when nothing is held", () => {
-    expect(heldText([])).toBe("");
-    expect(heldText(["one"]).endsWith("\n\none")).toBe(true);
-  });
-});
-
 describe("main session prompt", () => {
   const prompt = (file: string) => readFileSync(join(PACKAGE_ROOT, "prompts", file), "utf8").trim();
 
@@ -772,7 +486,6 @@ describe("main session prompt", () => {
       `${prompt("main-session.md")}\n\n${prompt("main-session-agent-status.md")}`,
     );
     expect(without.host.mainPrompt).toBe(prompt("main-session.md"));
-    expect(without.host.mainPrompt).not.toContain("agent_status");
   });
 
   it("appends the company knowledge section last when knowledgeTool is set", () => {

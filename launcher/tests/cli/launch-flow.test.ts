@@ -1,22 +1,18 @@
 import { EventEmitter } from "node:events";
-import { mkdir, realpath, symlink, writeFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { PassThrough } from "node:stream";
 import { setTimeout as sleep } from "node:timers/promises";
 import { describe, expect, it, vi } from "vitest";
 import { openContext } from "../../cli/core/context.ts";
-import { onClosedOutput } from "../../cli/core/deps.ts";
 import { CLEANUP_WAITING, GROUND_WAITING, withGroundLock } from "../../cli/core/ground.ts";
-import { hostPathNotices, projectSkillLinkNotices } from "../../cli/core/launch-notices.ts";
 import { PREPARE_WAITING, withPrepareLock } from "../../cli/core/prepare.ts";
 import { type Backend, run, runPinata } from "../../cli/index.ts";
-import type { MountSpec } from "../../engine/index.ts";
 import { liveLaunches } from "../../launches/index.ts";
 import { LauncherError, stateLayout, withFileLockIfFree } from "../../shared/index.ts";
 import type { VmPath, VmTarget } from "../../vm/index.ts";
 import { hostSessionsDir } from "../../workspace/index.ts";
-import { exists, tempDir } from "../support/temp-dir.ts";
-import { createFakeBackend, createHarness, fakeHarness, piSessions, renderDirOf } from "./harness.ts";
+import { exists } from "../support/temp-dir.ts";
+import { createFakeBackend, createHarness, piSessions } from "./harness.ts";
 
 const STOPPING = "pinata: stopping; a step that cannot be interrupted finishes first\n";
 
@@ -185,7 +181,7 @@ describe("signals from the launch registration to the end of the session", () =>
     }
   });
 
-  it("leaves signals to the default handler while pi runs", async () => {
+  it("removes its preparation signal handler while pi runs, leaving only the one that stops pi", async () => {
     const signals = new EventEmitter();
     const fake = createFakeBackend();
     const counts: number[] = [];
@@ -205,45 +201,6 @@ describe("signals from the launch registration to the end of the session", () =>
 
     expect(await run([], harness.deps)).toBe(0);
     expect(counts).toEqual([1]);
-  });
-
-  it("takes a first signal while the session ends as the end of lock waits, a second as the stop, and leaves the next to the default handler", async () => {
-    const signals = new EventEmitter();
-    const fake = createFakeBackend();
-    const counts: number[] = [];
-    const listening = () => PREPARATION_SIGNALS.map((name) => signals.listenerCount(name));
-    const backend: Backend = {
-      ...fake.backend,
-      stopContainer: async (id: string, timeoutSeconds?: number) => {
-        if (counts.length > 0) {
-          return fake.backend.stopContainer(id, timeoutSeconds);
-        }
-
-        counts.push(...listening());
-
-        signals.emit("SIGHUP");
-
-        counts.push(...listening());
-
-        signals.emit("SIGINT");
-
-        counts.push(...listening());
-
-        return fake.backend.stopContainer(id, timeoutSeconds);
-      },
-    };
-    const harness = await createHarness({ backend: () => backend });
-
-    harness.deps.signals = signals;
-
-    expect(await run([], harness.deps)).toBe(130);
-    expect(counts).toEqual([1, 1, 1, 1, 1, 1, 0, 0, 0]);
-    expect(harness.exits).toEqual([]);
-    expect(occurrences(harness.stderr(), STOPPING)).toBe(0);
-    expect(occurrences(harness.stderr(), SKIPPING_WAITS)).toBe(1);
-    expect(occurrences(harness.stderr(), STOPPING_NOW)).toBe(1);
-    expect(fake.containers.size).toBe(0);
-    expect(await liveLaunches(harness.stateDir)).toEqual([]);
   });
 
   it("ends the waits for the ground lock on Ctrl-C, and the cleanup wait at the end of the session on a second Ctrl-C", async () => {
@@ -422,64 +379,6 @@ describe("signals from the launch registration to the end of the session", () =>
   });
 });
 
-describe("work that runs side by side", () => {
-  it("renders the agent dir while the image is still being built", async () => {
-    const fake = createFakeBackend();
-    const seen: boolean[] = [];
-    const rendered = { now: false };
-    const backend: Backend = {
-      ...fake.backend,
-      buildImage: async (...args: Parameters<Backend["buildImage"]>) => {
-        const watching = setInterval(() => {
-          exists(join(renderDirOf(harness), "auth.json")).then((found) => {
-            rendered.now = found;
-          });
-        }, POLL_MS);
-
-        seen.push(await waitFor(() => rendered.now));
-
-        clearInterval(watching);
-
-        return fake.backend.buildImage(...args);
-      },
-    };
-    const harness = await createHarness({ backend: () => backend });
-
-    expect(await run([], harness.deps)).toBe(0);
-    expect(seen).toEqual([true]);
-  });
-
-  it("derives the host side while the sandbox VM starts", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({
-      backend: () => ({
-        ...fake.backend,
-        vm: {
-          ...fake.backend.vm,
-          ensureRunning: async () => {
-            started.push(await waitFor(() => trusted.length > 0));
-          },
-        },
-      }),
-      proxy: {
-        trust: async () => {
-          trusted.push(true);
-
-          return {
-            caCertPath: harness.proxyCaPem,
-            extraPemPath: join(harness.stateDir, "ca", "extra.pem"),
-          };
-        },
-      },
-    });
-    const started: boolean[] = [];
-    const trusted: boolean[] = [];
-
-    expect(await run([], harness.deps)).toBe(0);
-    expect(started).toEqual([true]);
-  });
-});
-
 describe("the VM shares", () => {
   it("creates the host session dir before the VM is asked to share it", async () => {
     const fake = createFakeBackend();
@@ -500,27 +399,6 @@ describe("the VM shares", () => {
     expect(await run([], harness.deps)).toBe(0);
     expect(asked.existed).toBe(true);
     expect(asked.shared?.map((need) => need.path)).toContain(join(harness.hostAgentDir, "sessions"));
-  });
-
-  it("does not share the session dir when the host settings name their own session dir", async () => {
-    const fake = createFakeBackend();
-    const asked: { shared?: VmPath[] } = {};
-    const harness = await createHarness({
-      backend: () => ({
-        ...fake.backend,
-        vm: {
-          ...fake.backend.vm,
-          reconcile: async ({ needs }) => {
-            asked.shared = needs;
-          },
-        },
-      }),
-    });
-
-    await harness.writeJson(join(harness.hostAgentDir, "settings.json"), { sessionDir: "/elsewhere" });
-
-    expect(await run([], harness.deps)).toBe(0);
-    expect(asked.shared?.map((need) => need.path)).not.toContain(join(harness.hostAgentDir, "sessions"));
   });
 });
 
@@ -601,17 +479,6 @@ describe("the VM size", () => {
     expect(asked).toEqual({ targets: [], busy: [], started: [] });
   });
 
-  it("asks with an empty target when vm is unset, and never from the doctor", async () => {
-    const { harness, asked } = await sizedHarness();
-
-    expect(await run([], harness.deps)).toBe(0);
-
-    await runPinata(["doctor"], harness.deps);
-
-    expect(asked.targets).toEqual([{}]);
-    expect(asked.started).toEqual([{}, {}]);
-  });
-
   it("has the doctor start a stopped VM at the size vm sets, without resizing a running one", async () => {
     const { harness, asked } = await sizedHarness();
 
@@ -621,52 +488,6 @@ describe("the VM size", () => {
 
     expect(asked.targets).toEqual([]);
     expect(asked.started).toEqual([{ cpus: 6 }]);
-  });
-});
-
-describe("the doctor and the VM", () => {
-  it("starts the VM without asking for shares and never restarts it to share a path", async () => {
-    const fake = createFakeBackend();
-    const asked = { running: 0, shared: 0 };
-    const harness = await createHarness({
-      backend: () => ({
-        ...fake.backend,
-        vm: {
-          ...fake.backend.vm,
-          ensureRunning: async () => {
-            asked.running += 1;
-          },
-          ensureShares: async () => {
-            asked.shared += 1;
-          },
-        },
-      }),
-    });
-
-    await runPinata(["doctor"], harness.deps);
-
-    expect(asked.running).toBe(1);
-    expect(asked.shared).toBe(0);
-  });
-
-  it("does not ensure the file cache release service", async () => {
-    const ensured: string[] = [];
-    const { harness } = await fakeHarness({
-      fake: {
-        vm: {
-          ensureRunning: async () => {
-            ensured.push("running");
-          },
-          ensureFileCacheRelease: async () => {
-            ensured.push("ensure");
-          },
-        },
-      },
-    });
-
-    await runPinata(["doctor"], harness.deps);
-
-    expect(ensured).toEqual(["running"]);
   });
 });
 
@@ -695,139 +516,5 @@ describe("the launch registration", () => {
     expect(seen).toEqual({ running: 1, busy: 0 });
     expect(await liveLaunches(harness.stateDir)).toEqual([]);
     expect(harness.stderr()).toContain("pinata: the share failed\n  hint: share it by hand\n");
-    expect(harness.stderr()).not.toContain("--no-sandbox");
-  });
-
-  it("stops after the VM stage on Ctrl-C there and ends the launch", async () => {
-    const signals = new EventEmitter();
-    const fake = createFakeBackend();
-    const harness = await createHarness({
-      backend: () => ({
-        ...fake.backend,
-        vm: {
-          ...fake.backend.vm,
-          ensureRunning: async () => {
-            signals.emit("SIGINT");
-          },
-        },
-      }),
-    });
-
-    harness.deps.signals = signals;
-
-    expect(await run([], harness.deps)).toBe(130);
-    expect(occurrences(harness.stderr(), STOPPING)).toBe(1);
-    expect(piSessions(fake)).toEqual([]);
-    expect(fake.containers.size).toBe(0);
-    expect(await liveLaunches(harness.stateDir)).toEqual([]);
-  });
-});
-
-describe("a closed output", () => {
-  it("reports a closed pipe once and leaves other stream errors alone", () => {
-    const stdout = new PassThrough();
-    const stderr = new PassThrough();
-    const closed: string[] = [];
-    const failure = (code: string) => Object.assign(new Error(code), { code });
-
-    onClosedOutput([stdout, stderr], () => closed.push("closed"));
-
-    stdout.emit("error", failure("EPIPE"));
-    stderr.emit("error", failure("EIO"));
-    stdout.emit("error", failure("ERR_STREAM_DESTROYED"));
-
-    expect(closed).toEqual(["closed"]);
-    expect(() => stdout.emit("error", failure("ENOSPC"))).toThrow("ENOSPC");
-  });
-});
-
-describe("pi arguments that name host files", () => {
-  it("names a file argument that lies outside the folders mounted at their own path", async () => {
-    const root = await realpath(tempDir("host-paths"));
-    const repo = join(root, "repo");
-    const outside = join(root, "notes");
-
-    await mkdir(join(repo, "target"), { recursive: true });
-
-    await mkdir(outside, { recursive: true });
-
-    await Promise.all(
-      [join(repo, "inside.md"), join(repo, "target", "built.md"), join(outside, "prompt.md")].map((file) =>
-        writeFile(file, "text\n"),
-      ),
-    );
-
-    const mounts: MountSpec[] = [
-      { source: repo, target: repo, readOnly: false, kind: "bind" },
-      { source: "pinata-volume", target: join(repo, "target"), readOnly: false, kind: "volume" },
-    ];
-    const notices = await hostPathNotices(
-      [
-        "--append-system-prompt",
-        join(outside, "prompt.md"),
-        "--system-prompt",
-        "review the diff",
-        "@inside.md",
-        "@target/built.md",
-        "-e",
-        "../notes",
-        "--session",
-        join(repo, "inside.md"),
-      ],
-      repo,
-      mounts,
-    );
-
-    expect(notices).toEqual([
-      `--append-system-prompt ${join(outside, "prompt.md")}: ${join(outside, "prompt.md")} lies outside the folders mounted in the sandbox, so pi inside cannot read it`,
-      `@target/built.md: ${join(repo, "target", "built.md")} lies outside the folders mounted in the sandbox, so pi inside cannot read it`,
-      `-e ../notes: ${outside} lies outside the folders mounted in the sandbox, so pi inside cannot read it`,
-    ]);
-  });
-});
-
-describe("project skill links", () => {
-  it("names the links of the project skill folders whose targets the sandbox cannot see", async () => {
-    const root = await realpath(tempDir("skill-links"));
-    const repo = join(root, "repo");
-    const cwd = join(repo, "src");
-    const dotfiles = join(root, "dotfiles");
-    const reference = join(root, "reference");
-
-    await Promise.all(
-      [
-        join(cwd, ".pi", "skills"),
-        join(repo, ".agents", "skills"),
-        join(repo, "shared", "bar"),
-        join(dotfiles, "foo"),
-        join(dotfiles, "skills"),
-        join(reference, "baz"),
-        join(root, ".agents", "skills"),
-      ].map((dir) => mkdir(dir, { recursive: true })),
-    );
-
-    await symlink(join(dotfiles, "foo"), join(cwd, ".pi", "skills", "foo"));
-
-    await mkdir(join(cwd, ".agents"));
-
-    await symlink(join(dotfiles, "skills"), join(cwd, ".agents", "skills"));
-
-    await symlink(join(repo, "shared", "bar"), join(repo, ".agents", "skills", "bar"));
-
-    await symlink(join(root, "missing"), join(repo, ".agents", "skills", "gone"));
-
-    await symlink(join(reference, "baz"), join(repo, ".agents", "skills", "baz"));
-
-    await symlink(join(dotfiles, "foo"), join(root, ".agents", "skills", "above"));
-
-    const mounts: MountSpec[] = [
-      { source: repo, target: repo, readOnly: false, kind: "bind" },
-      { source: reference, target: reference, readOnly: true, kind: "bind" },
-    ];
-
-    expect(await projectSkillLinkNotices(cwd, repo, mounts)).toEqual([
-      `project skills: links that dangle in the sandbox, because their targets lie outside the folders it mounts: .pi/skills/foo -> ${join(dotfiles, "foo")}, .agents/skills -> ${join(dotfiles, "skills")}; move each target inside the workspace root, or bind its folder read-only at the same absolute path with mounts.binds in the user config`,
-    ]);
-    expect(await projectSkillLinkNotices(repo, repo, mounts)).toEqual([]);
   });
 });

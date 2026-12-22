@@ -11,10 +11,6 @@ describe("readableText", () => {
     expect(page.text).toBe("Body");
   });
 
-  it("has no title when none is present", () => {
-    expect(readableText("<p>x</p>").title).toBeUndefined();
-  });
-
   it("removes script, style, noscript, svg, template and comments", () => {
     const page = readableText(
       "<p>a</p><script>var x = 1;</script><style>p{color:red}</style><noscript>no</noscript><svg><path d='x'/></svg><template><b>t</b></template><!-- hidden --><p>b</p>",
@@ -29,33 +25,14 @@ describe("readableText", () => {
     );
   });
 
-  it("renders list items as lines", () => {
-    expect(readableText("<ul><li>a</li><li>b <b>bold</b></li></ul>").text).toBe("- a\n- b bold");
-  });
-
   it("decodes named and numeric entities", () => {
     expect(readableText("<p>&lt;a&gt; &amp; &quot;q&quot; &#65;&#x42; &unknown; &#0;</p>").text).toBe(
       '<a> & "q" AB &unknown; &#0;',
     );
   });
-
-  it("collapses whitespace and blank lines", () => {
-    expect(readableText("<p>a    \t b</p>\n\n\n\n<p>   c   </p>").text).toBe("a b\nc");
-  });
 });
 
 describe("readableText tables and cut bodies", () => {
-  it("separates table cells", () => {
-    const text = readableText(
-      "<table><tr><td>a</td><td>b</td></tr><tr><th>c</th><th>d</th></tr></table>",
-    ).text;
-
-    expect(text).not.toContain("ab");
-    expect(text).toContain("a");
-    expect(text).toMatch(/a\s*\|\s*b/);
-    expect(text).toMatch(/c\s*\|\s*d/);
-  });
-
   it("strips an unterminated trailing script or style", () => {
     expect(readableText("<p>kept</p><script>var x = 1; if (a <").text).toBe("kept");
     expect(readableText("<p>kept</p><style>p { color: red").text).toBe("kept");

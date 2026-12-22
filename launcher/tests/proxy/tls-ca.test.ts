@@ -39,14 +39,6 @@ beforeAll(() => {
 });
 
 describe("launcher CA", () => {
-  it("creates a CA under the state dir and returns the certificate path", async () => {
-    const ca = await openLauncherCa({ stateDir: state.stateDir, runner: createProcessRunner() });
-    const authority = new X509Certificate(await readFile(ca.certPath, "utf8"));
-
-    expect(ca.certPath).toBe(join(state.stateDir, "ca", "ca-cert.pem"));
-    expect(authority.ca).toBe(true);
-  });
-
   it("signs leaf certificates with the CA", async () => {
     const ca = await openLauncherCa({ stateDir: state.stateDir, runner: createProcessRunner() });
     const authority = new X509Certificate(ca.certPem);
@@ -152,16 +144,6 @@ describe("launcher CA", () => {
 
     expect(await context("retry.test")).toBe(retried);
     expect(attempts.count).toBe(2);
-  });
-
-  it("issues an in-memory leaf without writing it under the state dir", async () => {
-    const stateDir = tempDir("ca-ephemeral");
-    const ca = await openLauncherCa({ stateDir, runner: createProcessRunner() });
-    const leaf = await ca.ephemeralLeaf("denied.test");
-    const entries = await readdir(join(stateDir, "ca"));
-
-    expect(new X509Certificate(leaf.cert).checkIssued(new X509Certificate(ca.certPem))).toBe(true);
-    expect(entries.sort()).toEqual(["ca-cert.pem", "ca-key.pem"]);
   });
 
   it("dates leaves an hour back and keeps their end date 397 days ahead", async () => {

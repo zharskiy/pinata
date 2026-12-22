@@ -39,30 +39,4 @@ describe("session-limits settings", () => {
       },
     ]);
   });
-
-  it("fills the token caps from the defaults for a file with only ratios", () => {
-    const { host, limits } = load({ softRatio: 0.5, hardRatio: 0.7 });
-
-    expect(limits()).toEqual({ softRatio: 0.5, hardRatio: 0.7, softTokens: 125_000, hardTokens: 175_000 });
-    expect(host.notices).toEqual([]);
-  });
-
-  it("merges a single token cap with the other defaults", () => {
-    const { host, limits } = load({ hardTokens: 300_000 });
-
-    expect(limits()).toEqual({ softRatio: 0.45, hardRatio: 0.6, softTokens: 125_000, hardTokens: 300_000 });
-    expect(host.notices).toEqual([]);
-  });
-
-  it("reports an invalid token cap and keeps the default", () => {
-    const { file, host, limits } = load({ softTokens: 0, hardTokens: 300_000 });
-
-    expect(limits()).toEqual({ softRatio: 0.45, hardRatio: 0.6, softTokens: 125_000, hardTokens: 300_000 });
-    expect(host.notices).toEqual([
-      {
-        message: `pi-session-limits settings: ${file}: softTokens must be a number above 0 and at most 100000000`,
-        level: "warning",
-      },
-    ]);
-  });
 });

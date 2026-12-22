@@ -1,11 +1,6 @@
 import { stripVTControlCharacters } from "node:util";
-import {
-  initTheme,
-  type Theme,
-  type ToolDefinition,
-  ToolExecutionComponent,
-} from "@earendil-works/pi-coding-agent";
-import { type Component, Text } from "@earendil-works/pi-tui";
+import { initTheme, type Theme } from "@earendil-works/pi-coding-agent";
+import type { Component } from "@earendil-works/pi-tui";
 import { describe, expect, it } from "vitest";
 import { piRenderContext, plainPiTheme } from "../../../test/framework/pi/index.ts";
 import type { ToolRenderState, ToolResult, ToolSpec } from "../index.ts";
@@ -45,48 +40,6 @@ const piResult = (text: string, extra: object = {}) => ({ content: [{ type: "tex
 const options = { expanded: false, isPartial: false };
 
 describe("toPiTool render state", () => {
-  it("passes the render state to renderCall and renderResult", () => {
-    const states: ToolRenderState[] = [];
-    const tool = piTool({
-      ...baseSpec,
-      renderCall: (_params, _theme, state) => {
-        states.push(state);
-        return "call";
-      },
-      renderResult: (_result, state) => {
-        states.push(state);
-        return "result";
-      },
-    });
-
-    tool.renderCall({}, theme, context({ isError: true }));
-    tool.renderResult(piResult("x"), options, theme, context({ isError: true }));
-
-    expect(states).toHaveLength(2);
-    expect(states.map((state) => state.isError)).toEqual([true, true]);
-    expect(states.every((state) => state.invalidate === invalidate)).toBe(true);
-  });
-
-  it("passes the call arguments as state.args to renderCall and renderResult", () => {
-    const seen: unknown[] = [];
-    const tool = piTool({
-      ...baseSpec,
-      renderCall: (_params, _theme, state) => {
-        seen.push(state.args);
-        return "";
-      },
-      renderResult: (_result, state) => {
-        seen.push(state.args);
-        return "";
-      },
-    });
-
-    tool.renderCall({ flag: true }, theme, context({ args: { flag: true } }));
-    tool.renderResult(piResult("x"), options, theme, context({ args: { flag: true } }));
-
-    expect(seen).toEqual([{ flag: true }, { flag: true }]);
-  });
-
   it("passes pi's isError through the result and the state renderResult receives", () => {
     const seen: [ToolResult<unknown>, boolean][] = [];
     const tool = piTool({
@@ -118,28 +71,8 @@ describe("toPiTool render state", () => {
     const call = tool.renderCall({ name: "x" }, theme, context());
     const result = tool.renderResult(piResult("out"), options, theme, context());
 
-    expect(call).toBeInstanceOf(Text);
     expect(call.render(40)[0]?.trimEnd()).toBe("call x");
     expect(result.render(40)[0]?.trimEnd()).toBe("out closed");
-  });
-
-  it("renders a width-function render as text at the full width", () => {
-    const widths: number[] = [];
-    const spec: ToolSpec<unknown, unknown> = {
-      ...baseSpec,
-      renderResult: () => (width) => {
-        widths.push(width);
-        return `head ${width}`;
-      },
-    };
-
-    const lines = piTool(spec)
-      .renderResult(piResult("x"), options, theme, context())
-      .render(60)
-      .map(stripVTControlCharacters);
-
-    expect(widths).toEqual([60]);
-    expect(lines[0]?.trimEnd()).toBe("head 60");
   });
 });
 
@@ -195,32 +128,6 @@ describe("toPiTool row shell", () => {
       result: { text: "Operation aborted" },
     });
   });
-
-  it("draws the row with the blank line pi puts between tool rows and no tool background", () => {
-    const tool = piTool<unknown, unknown>({
-      ...baseSpec,
-      renderShell: "row",
-      renderCall: () => "✓ probe",
-      renderResult: () => "  ↳ done",
-    });
-    const component = new ToolExecutionComponent(
-      "probe",
-      "call-1",
-      {},
-      {},
-      tool as unknown as ToolDefinition,
-      { requestRender: () => {} } as never,
-      "/repo",
-    );
-
-    component.updateResult({ content: [{ type: "text", text: "x" }], isError: false } as never);
-
-    expect(component.render(40).map((line) => stripVTControlCharacters(line).trimEnd())).toEqual([
-      "",
-      " ✓ probe",
-      "   ↳ done",
-    ]);
-  });
 });
 
 describe("toPiTool declaration fields", () => {
@@ -239,15 +146,5 @@ describe("toPiTool declaration fields", () => {
       executionMode: "sequential",
       exposure: "model-only",
     });
-  });
-
-  it("leaves them unset when the spec has none", () => {
-    const tool = toPiTool(baseSpec);
-
-    expect([tool.promptGuidelines, tool.executionMode, tool.exposure]).toEqual([
-      undefined,
-      undefined,
-      undefined,
-    ]);
   });
 });

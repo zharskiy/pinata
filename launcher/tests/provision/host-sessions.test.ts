@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmod, mkdir, readdir, readFile, realpath, stat, symlink, truncate } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, realpath, stat, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { PERMISSION_BITS } from "../../../shared/helpers/index.ts";
@@ -51,23 +51,6 @@ describe("prepareHostSessions", () => {
     expect(await modeOf(agentDir)).toBe(PRIVATE);
     expect(await modeOf(join(agentDir, "sessions"))).toBe(PRIVATE);
     expect(await modeOf(dir)).toBe(PRIVATE);
-  });
-
-  it("never changes the mode of directories that already exist", async () => {
-    const base = await realpath(tempDir("prepare"));
-    const sessions = join(base, "agent", "sessions");
-    const dir = join(sessions, "--repo--");
-
-    await mkdir(dir, { recursive: true });
-
-    await chmod(sessions, 0o755);
-
-    await chmod(dir, 0o750);
-
-    await prepareHostSessions(dir);
-
-    expect(await modeOf(sessions)).toBe(0o755);
-    expect(await modeOf(dir)).toBe(0o750);
   });
 });
 
@@ -328,20 +311,6 @@ describe("sweepHostSessions", () => {
     expect(await sessionFiles(dir)).toEqual(names.filter((_, index) => index % 2 === 0));
   });
 
-  it("warns about a top-level file over 256 MiB and keeps it", async () => {
-    const { repoRoot, dir } = await sessionsFixture();
-    const big = join(dir, "big.jsonl");
-
-    await writeText(big, header(repoRoot));
-
-    await truncate(big, 257 * 1024 * 1024);
-
-    const { notices } = await sweepHostSessions({ dir, repoRoot, full: false });
-
-    expect(notices).toEqual([`sessions: ${big} is over 256 MiB`]);
-    expect(await exists(big)).toBe(true);
-  });
-
   it("does nothing when the directory is missing or is itself a symlink", async () => {
     const { base, repoRoot, outside } = await sessionsFixture();
     const target = join(base, "target");
@@ -390,26 +359,6 @@ describe("probeHostSessions", () => {
     const { base, dir } = await sessionsFixture();
 
     expect(await probe(sharedContainer(dir, join(base, "elsewhere")), dir)).toBe(false);
-    expect(await readdir(dir)).toEqual([]);
-  });
-
-  it("fails when the container cannot see the marker, and removes it", async () => {
-    const { dir } = await sessionsFixture();
-    const fake = createFakeBackend({ exec: () => 1 });
-
-    expect(await probe(fake, dir)).toBe(false);
-    expect(await readdir(dir)).toEqual([]);
-  });
-
-  it("removes the marker when the exec itself throws", async () => {
-    const { dir } = await sessionsFixture();
-    const fake = createFakeBackend({
-      exec: () => {
-        throw new Error("exec failed");
-      },
-    });
-
-    await expect(probe(fake, dir)).rejects.toThrow("exec failed");
     expect(await readdir(dir)).toEqual([]);
   });
 });

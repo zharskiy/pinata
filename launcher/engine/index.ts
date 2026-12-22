@@ -18,7 +18,6 @@ export type {
   ImageSummary,
   MountSpec,
   NetworkRef,
-  RelayRequest,
   TerminalSize,
   VolumeUsage,
 } from "./types.ts";

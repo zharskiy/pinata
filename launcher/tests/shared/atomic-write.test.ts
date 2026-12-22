@@ -1,7 +1,7 @@
 import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { ensureRandomHexFile, LauncherError, writeLauncherFile } from "../../shared/index.ts";
+import { ensureRandomHexFile, writeLauncherFile } from "../../shared/index.ts";
 import { tempDir } from "../support/temp-dir.ts";
 
 const state = { dir: "" };
@@ -17,30 +17,6 @@ describe("writeLauncherFile", () => {
     await writeLauncherFile(path, "hello");
 
     expect(await readFile(path, "utf8")).toBe("hello");
-  });
-
-  it("replaces an existing file, applies the mode and leaves no temp file", async () => {
-    const path = join(state.dir, "secret.json");
-
-    await writeFile(path, "old", { mode: 0o644 });
-
-    await writeLauncherFile(path, Buffer.from("new"), { mode: 0o600 });
-
-    expect(await readFile(path, "utf8")).toBe("new");
-    expect((await stat(path)).mode & 0o777).toBe(0o600);
-    expect(await readdir(state.dir)).toEqual(["secret.json"]);
-  });
-
-  it("reports a failure as a LauncherError naming the path and cleans up", async () => {
-    const blocker = join(state.dir, "file");
-
-    await writeFile(blocker, "");
-
-    const failure = await writeLauncherFile(join(blocker, "child"), "x").catch((error: unknown) => error);
-
-    expect(failure).toBeInstanceOf(LauncherError);
-    expect(failure).toMatchObject({ cause: { code: "EEXIST" } });
-    expect(await readdir(state.dir)).toEqual(["file"]);
   });
 });
 

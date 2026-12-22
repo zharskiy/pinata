@@ -48,26 +48,6 @@ describe("ledger", () => {
     expect(pendingCosts(ledger)).toEqual([]);
   });
 
-  it("writes only the increase of figures that changed since the last persist", () => {
-    const { writes, ledger } = createWrites();
-
-    ledger.record(report("agents", "a1", usageTotals(0.1)));
-    ledger.record(report("agents", "a2", usageTotals(0.2)));
-    ledger.persist();
-    ledger.persist();
-    ledger.record(report("agents", "a2", usageTotals(0.3)));
-
-    expect(pendingCosts(ledger)).toEqual([["agents", 0.1]]);
-
-    ledger.persist();
-
-    expect(writes).toEqual([
-      { id: "a1", cost: 0.1 },
-      { id: "a2", cost: 0.2 },
-      { id: "a2", cost: 0.1 },
-    ]);
-  });
-
   it("keeps the spend pending when a write throws and writes it on a later persist", () => {
     const writes: number[] = [];
     let failing = true;

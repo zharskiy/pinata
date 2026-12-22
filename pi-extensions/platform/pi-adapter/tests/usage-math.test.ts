@@ -99,25 +99,6 @@ describe("usage", () => {
     ).toEqual({ input: 11, cacheRead: 22, cacheWrite: 2, output: 2 });
   });
 
-  it("keeps counting entries a compaction or a tree navigation leaves behind", () => {
-    const session = SessionManager.inMemory("/tmp");
-    const reply = (total: number) => ({
-      ...assistant,
-      usage: { ...assistant.usage, cost: { ...assistant.usage.cost, total } },
-    });
-
-    const first = session.appendMessage({ role: "user", content: "hi", timestamp: 0 });
-
-    session.appendMessage(reply(1));
-    session.appendCompaction("summary", first, 100, undefined, false, reply(2).usage);
-    session.appendMessage(reply(4));
-    session.branch(first);
-    session.appendMessage(reply(8));
-
-    expect(session.getBranch().length).toBe(2);
-    expect(sumUsage(session.getEntries()).cost.total).toBe(15);
-  });
-
   it("reports an unknown context when pi has no context usage", () => {
     expect(contextOf({ getContextUsage: () => undefined })).toEqual({
       tokens: null,

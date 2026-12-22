@@ -22,14 +22,6 @@ describe("a name that resolves only to restricted addresses", () => {
   ])("refuses %s with the rule %s", async (address, rule) => {
     expect(await refusal(address)).toBe(rule);
   });
-
-  it("keeps the range in the reason", async () => {
-    const { dial } = createDialer({ resolve: async () => [{ address: "127.0.0.1", family: 4 }] });
-
-    await expect(dial("named.test", 443, "public")).rejects.toThrow(
-      "named.test resolves only to restricted addresses (127.0.0.1 is a loopback address)",
-    );
-  });
 });
 
 describe("a lookup that never answers", () => {

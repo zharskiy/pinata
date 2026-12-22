@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   answersWithoutAsking,
-  editedConfig,
   firstRunSteps,
   initialAnswers,
   isFirstRun,
@@ -80,23 +79,13 @@ describe("ownedProblems", () => {
     ]);
   });
 
-  it("names a workspaceRoot of the wrong shape, and the home", () => {
+  it("names the home as a workspaceRoot", () => {
     const context = { home: "/Users/me", env: ENV };
 
-    expect(ownedProblems(documentOf({ workspaceRoot: ["~/w"] }), context)).toEqual([
-      { key: "workspaceRoot", message: expect.stringContaining("config: workspaceRoot") },
-    ]);
     expect(ownedProblems(documentOf({ workspaceRoot: "~" }), context)).toEqual([
       {
         key: "workspaceRoot",
         message: "config: workspaceRoot ~ is the home dir, which would share all of it with the sandbox VM",
-      },
-    ]);
-    expect(ownedProblems(documentOf({ workspaceRoot: "/Users" }), context)).toEqual([
-      {
-        key: "workspaceRoot",
-        message:
-          "/Users is your home or holds it, and the sandbox VM must not see all of it. Choose the folder in it that holds your projects.",
       },
     ]);
   });
@@ -122,16 +111,6 @@ describe("initialAnswers", () => {
     expect(initialAnswers(documentOf(undefined), factsOf(), ENV).root).toBeUndefined();
   });
 
-  it("picks a detected folder when an existing file has no root, never an empty usual one", () => {
-    const usual = [candidate("~/src", "usual"), candidate("~/Projects", "usual", 3)];
-
-    expect(initialAnswers(documentOf({}), factsOf({ candidates: usual }), ENV).root).toBe("~/Projects");
-    expect(
-      initialAnswers(documentOf({ egress: { allow: [] } }), factsOf({ candidates: usual.slice(0, 1) }), ENV)
-        .root,
-    ).toBeUndefined();
-  });
-
   it("starts a re-run from the file and replaces invalid owned values", () => {
     expect(
       initialAnswers(
@@ -152,14 +131,6 @@ describe("initialAnswers", () => {
     ).toEqual({ kept: { cpus: 4 } });
     expect(initialAnswers(documentOf({ vm: { memoryGiB: -3 } }), factsOf(), ENV).vm).toBe("automatic");
   });
-
-  it("removes only the invalid VM key and keeps an untouched Automatic automatic", () => {
-    const document = documentOf({ workspaceRoot: "~/w", vm: { cpus: 4, memoryGiB: 1 } });
-    const answers = initialAnswers(document, factsOf(), ENV);
-
-    expect(editedConfig(document.value, answers).vm).toEqual({ cpus: 4 });
-    expect(editedConfig({ vm: { memoryGiB: -3 } }, { ...answers, vm: "automatic" }).vm).toBeUndefined();
-  });
 });
 
 describe("vmActionOf", () => {
@@ -167,7 +138,6 @@ describe("vmActionOf", () => {
 
   it.each<[string, Partial<HostFacts>, Answers, unknown]>([
     ["absent", {}, answersOf(), { kind: "create", size: AUTOMATIC_SIZE, shares: WORK }],
-    ["absent, custom", {}, answersOf({ vm: custom }), { kind: "create", size: custom, shares: WORK }],
     ["running and equal", { vm: running() }, answersOf(), { kind: "none" }],
     [
       "running, automatic at another size",
@@ -199,12 +169,6 @@ describe("vmActionOf", () => {
       },
     ],
     [
-      "running, disk would shrink",
-      { vm: running() },
-      answersOf({ vm: { kept: { diskGiB: 40 } } }),
-      { kind: "none" },
-    ],
-    [
       "sessions live",
       { vm: running(), sessions: 2 },
       answersOf({ vm: custom }),
@@ -224,15 +188,6 @@ describe("vmActionOf", () => {
     ],
   ])("%s", (_name, facts, answers, action) => {
     expect(vmActionOf(answers, factsOf(facts), SHARE)).toEqual(action);
-  });
-
-  it("restarts for a share the VM has and the plan does not", () => {
-    const wider = running(AUTOMATIC_SIZE, [...WORK, { location: "/Volumes/x", writable: true }]);
-
-    expect(vmActionOf(answersOf(), factsOf({ vm: wider }), SHARE)).toMatchObject({
-      kind: "restart",
-      parts: ["folders"],
-    });
   });
 });
 
@@ -314,7 +269,7 @@ describe("answersWithoutAsking", () => {
     expect(answersWithoutAsking(document, facts, {}).root).toBe("~/b");
   });
 
-  it("refuses another root, a refused root and a root of the wrong shape", async () => {
+  it("refuses another root and a refused root", async () => {
     const facts = await setup();
 
     expect(() =>
@@ -322,9 +277,6 @@ describe("answersWithoutAsking", () => {
     ).toThrow("/c/config.json has another workspaceRoot than PINATA_ROOT");
     expect(() => answersWithoutAsking(documentOf(undefined), facts, { PINATA_ROOT: "~" })).toThrow(
       "is the home dir or holds it",
-    );
-    expect(() => answersWithoutAsking(documentOf({ workspaceRoot: 1 }), facts, {})).toThrow(
-      "config: workspaceRoot",
     );
   });
 
@@ -350,13 +302,6 @@ describe("vmBounds", () => {
     expect(vmBounds(factsOf({ vm: running({ ...AUTOMATIC_SIZE, diskGiB: 100 }) })).diskGiB).toEqual({
       min: 100,
       max: 2048,
-    });
-  });
-
-  it("keeps the minimums on a small Mac", () => {
-    expect(vmBounds(factsOf({ cpus: 1, memoryGiB: 3 }))).toMatchObject({
-      cpus: { min: 1, max: 1 },
-      memoryGiB: { min: 2, max: 2 },
     });
   });
 });

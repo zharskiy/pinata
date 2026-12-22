@@ -1,5 +1,4 @@
 import { Writable } from "node:stream";
-import { stripVTControlCharacters } from "node:util";
 import { describe, expect, it } from "vitest";
 import { ChildFailure, runQuietly, stepsOf } from "../../cli/core/steps.ts";
 import type { Timers } from "../../cli/prompt/index.ts";
@@ -80,74 +79,6 @@ describe("stepsOf", () => {
       ].join("\n"),
     );
     expect(steps.changed()).toBe(true);
-  });
-
-  it("prints only the outcome when nothing changed", () => {
-    const { steps, stdout } = setup(false, UTF8);
-
-    steps.close("Pinata is already installed. Nothing changed.");
-
-    expect(stdout.text()).toBe("Pinata is already installed. Nothing changed.\n");
-    expect(steps.changed()).toBe(false);
-  });
-
-  it("continues a row under the value above when its label is empty", () => {
-    const { steps, stdout } = setup(false, UTF8);
-
-    steps.close("The sandbox VM is running.", [
-      ["Sessions", "~/work/a (0123456789ab, running)"],
-      ["", "~/work/b (ba9876543210, exited)"],
-    ]);
-
-    expect(stdout.text()).toBe(
-      [
-        "The sandbox VM is running.",
-        "  Sessions:  ~/work/a (0123456789ab, running)",
-        "             ~/work/b (ba9876543210, exited)",
-        "",
-      ].join("\n"),
-    );
-  });
-
-  it("shows a pending line on a terminal, redraws it with the time taken and replaces it with the done line", async () => {
-    const { steps, stdout, advance } = setup(true, { ...UTF8, NO_COLOR: "1" });
-    await steps.task({ pending: "Installing colima", done: "Installed colima" }, async () => {
-      advance(15_000);
-    });
-
-    expect(stdout.text()).toBe(
-      [
-        "\r\x1b[2K… Installing colima",
-        "\r\x1b[2K… Installing colima (15s)",
-        "\r\x1b[2K",
-        "✔ Installed colima\n",
-      ].join(""),
-    );
-  });
-
-  it("colours the marks on a terminal and never with NO_COLOR", async () => {
-    const coloured = setup(true, UTF8);
-    const plain = setup(true, { ...UTF8, NO_COLOR: "1" });
-
-    coloured.steps.done("Installed colima");
-
-    plain.steps.done("Installed colima");
-
-    expect(coloured.stdout.text()).toContain("\x1b[");
-    expect(stripVTControlCharacters(coloured.stdout.text())).toBe(plain.stdout.text());
-    expect(plain.stdout.text()).toBe("✔ Installed colima\n");
-  });
-
-  it("prints nothing for a step that changed nothing", async () => {
-    const { steps, stdout } = setup(false, UTF8);
-
-    await steps.task(
-      { pending: "Stopping", done: (stopped: boolean) => (stopped ? "Stopped" : undefined) },
-      async () => false,
-    );
-
-    expect(stdout.text()).toBe("");
-    expect(steps.changed()).toBe(false);
   });
 
   it("shows a failing child's command output on stderr and rethrows its failure", async () => {

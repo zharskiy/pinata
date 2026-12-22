@@ -1,16 +1,22 @@
-import { mkdir, readFile, rename, symlink, writeFile } from "node:fs/promises";
+import { mkdir, rename, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { run, runPinata } from "../../cli/index.ts";
 import type { VmPath } from "../../vm/index.ts";
 import { hostSessionsDir } from "../../workspace/index.ts";
 import { git } from "../support/git.ts";
-import { createFakeBackend, createHarness, fakeHarness, renderDirOf } from "./harness.ts";
+import { createFakeBackend, createHarness, fakeHarness } from "./harness.ts";
 
 const commandsOf = (fake: ReturnType<typeof createFakeBackend>) =>
   fake.execs.map((exec) => exec.spec.command);
 
 const isPi = (command: string[]) => command.includes("pi");
+
+const MAVEN = { target: "~/.m2/repository", name: "maven", source: "~/.m2/repository" };
+
+const MARKER = "/home/pi/.m2/repository/.pinata-seeded";
+
+const isMarkerCheck = (command: string[]) => command[0] === "test" && command[2] === MARKER;
 
 const appInRoot = async (fake: ReturnType<typeof createFakeBackend>, workspaceRoot: string) => {
   const app = { path: "" };
@@ -34,14 +40,15 @@ const appInRoot = async (fake: ReturnType<typeof createFakeBackend>, workspaceRo
 describe("mounts.binds", () => {
   it("mounts a bind read-only at its target and asks the VM to share its source read-only", async () => {
     const fake = createFakeBackend();
-    const asked: { needs?: VmPath[] } = {};
+    const asked: { needs?: VmPath[]; shares?: string[] } = {};
     const harness = await createHarness({
       backend: () => ({
         ...fake.backend,
         vm: {
           ...fake.backend.vm,
-          reconcile: async ({ needs }) => {
+          reconcile: async ({ needs, shares }) => {
             asked.needs = needs;
+            asked.shares = shares?.map((share) => `${share.location} ${share.writable ? "rw" : "ro"}`);
           },
         },
       }),
@@ -65,48 +72,7 @@ describe("mounts.binds", () => {
       kind: "bind",
     });
     expect(asked.needs).toContainEqual({ path: source, writable: false });
-  });
-
-  it("refuses a bind source that does not exist before it calls the engine", async () => {
-    const { fake, harness } = await fakeHarness();
-    const source = join(harness.root, "missing");
-
-    await harness.writeJson(harness.userConfigFile, {
-      mounts: { binds: [{ source, target: "/etc/reference" }] },
-    });
-
-    expect(await run([], harness.deps)).toBe(1);
-    expect(harness.stderr()).toContain(`pinata: config: mounts.binds[0].source: ${source} does not exist`);
-    expect(fake.created).toEqual([]);
-    expect(fake.execs).toEqual([]);
-  });
-
-  it("shares a bind source apart from the workspace root", async () => {
-    const fake = createFakeBackend();
-    const asked: { shares?: string[] } = {};
-    const harness = await createHarness({
-      backend: () => ({
-        ...fake.backend,
-        vm: {
-          ...fake.backend.vm,
-          reconcile: async ({ shares }) => {
-            asked.shares = shares?.map((share) => `${share.location} ${share.writable ? "rw" : "ro"}`);
-          },
-        },
-      }),
-    });
-    const apart = join(harness.root, "reference");
-
-    await mkdir(apart);
-
-    await harness.writeJson(harness.userConfigFile, {
-      workspaceRoot: harness.repoRoot,
-      mounts: { binds: [{ source: apart, target: "/etc/reference" }] },
-    });
-
-    expect(await run([], harness.deps)).toBe(0);
-    expect(asked.shares).toContain(`${apart} ro`);
-    expect(asked.shares).toContain(`${harness.repoRoot} rw`);
+    expect(asked.shares).toContain(`${source} ro`);
   });
 
   it("refuses a bind source inside the workspace root, the repository included, before it calls the engine", async () => {
@@ -263,8 +229,6 @@ describe("setup", () => {
     expect([...Object.keys(setupExec?.env ?? {}), "PINATA_SESSION_NOTICE"].sort()).toEqual(
       Object.keys(piExec?.env ?? {}).sort(),
     );
-    expect(fake.execs[first]?.tty).toBe(false);
-    expect(harness.stderr()).toContain("pinata: setup: npm ci\n");
   });
 
   it("stops the launch when a command fails, naming it and its exit code, and never starts pi", async () => {
@@ -287,49 +251,28 @@ describe("setup", () => {
     expect(fake.containers.size).toBe(0);
   });
 
-  it("is skipped by the doctor, with the binds", async () => {
+  it("is skipped by the doctor, with the binds and the volume sources", async () => {
     const { fake, harness } = await fakeHarness();
 
     await harness.writeJson(harness.userConfigFile, {
-      mounts: { binds: [{ source: join(harness.root, "missing"), target: "/etc/reference" }] },
+      mounts: {
+        binds: [{ source: join(harness.root, "missing"), target: "/etc/reference" }],
+        volumes: [MAVEN],
+      },
       setup: [["make", "init"]],
     });
 
     await runPinata(["doctor"], harness.deps);
 
     expect(commandsOf(fake).some((command) => command[0] === "make")).toBe(false);
+    expect(commandsOf(fake).some(isMarkerCheck)).toBe(false);
     expect(
       fake.created.some((created) => created.spec?.mounts.some((mount) => mount.target === "/etc/reference")),
     ).toBe(false);
   });
-
-  it("keeps the configured binds in the status file when the doctor's probe skips mounting them", async () => {
-    const { harness } = await fakeHarness();
-    const statusOf = async () =>
-      JSON.parse(await readFile(join(renderDirOf(harness), "tools", "status.json"), "utf8"));
-
-    await mkdir(join(harness.root, "reference"));
-
-    await harness.writeJson(harness.userConfigFile, {
-      mounts: { binds: [{ source: join(harness.root, "reference"), target: "/etc/reference" }] },
-    });
-
-    expect(await run([], harness.deps)).toBe(0);
-    expect((await statusOf()).binds).toEqual([{ target: "/etc/reference" }]);
-
-    await runPinata(["doctor"], harness.deps);
-
-    expect((await statusOf()).binds).toEqual([{ target: "/etc/reference" }]);
-  });
 });
 
 describe("mounts.volumes source", () => {
-  const MAVEN = { target: "~/.m2/repository", name: "maven", source: "~/.m2/repository" };
-
-  const MARKER = "/home/pi/.m2/repository/.pinata-seeded";
-
-  const isMarkerCheck = (command: string[]) => command[0] === "test" && command[2] === MARKER;
-
   it("checks the marker after the hand-over and before setup and pi, and copies nothing when it is there", async () => {
     const { fake, harness } = await fakeHarness({
       fake: { exec: (spec) => (isMarkerCheck(spec.command) ? 0 : undefined) },
@@ -398,15 +341,5 @@ describe("mounts.volumes source", () => {
       `pinata: config: mounts.volumes[0].source: ${harness.repoRoot} overlaps ${harness.repoRoot}, which the sandbox already mounts`,
     );
     expect(fake.created).toEqual([]);
-  });
-
-  it("is skipped by the doctor's probe", async () => {
-    const { fake, harness } = await fakeHarness();
-
-    await harness.writeJson(harness.userConfigFile, { mounts: { volumes: [MAVEN] } });
-
-    await runPinata(["doctor"], harness.deps);
-
-    expect(commandsOf(fake).some(isMarkerCheck)).toBe(false);
   });
 });

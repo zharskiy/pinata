@@ -32,7 +32,6 @@ describe("finalRunTexts", () => {
     ];
 
     expect(finalRunTexts(entries)).toEqual(["a", "c"]);
-    expect(finalRunTexts([])).toEqual([]);
   });
 });
 

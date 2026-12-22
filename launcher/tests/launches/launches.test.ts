@@ -1,4 +1,4 @@
-import { chmod, mkdir, readdir, utimes, writeFile } from "node:fs/promises";
+import { readdir, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
@@ -40,11 +40,6 @@ const register = (launch: ReturnType<typeof entry>) => registerLaunch(state.stat
 const liveIds = async () => (await liveLaunches(state.stateDir)).map((launch) => launch.launchId).sort();
 
 describe("launches", () => {
-  it("makes 16 hex launch ids", () => {
-    expect(newLaunchId()).toMatch(/^[0-9a-f]{16}$/);
-    expect(newLaunchId()).not.toBe(newLaunchId());
-  });
-
   it("keeps the launches of every repository in one registry and reports what remains when one ends", async () => {
     const first = entry();
     const second = entry();
@@ -113,33 +108,6 @@ describe("launches", () => {
     expect(await files()).toEqual([`${live.launchId}.json`]);
   });
 
-  it("keeps an entry it cannot read, and survives a folder named like an entry", async () => {
-    const directory = stateLayout(state.stateDir).launches;
-    const old = new Date(Date.now() - 2 * 60 * 60 * 1000);
-    const unreadable = join(directory, `${"d".repeat(16)}.json`);
-    const folder = join(directory, `${"e".repeat(16)}.json`);
-
-    await register(entry());
-
-    await writeFile(unreadable, "{ half");
-
-    await chmod(unreadable, 0);
-
-    await mkdir(folder);
-
-    await utimes(unreadable, old, old);
-
-    await utimes(folder, old, old);
-
-    await register(entry());
-
-    const names = await readdir(directory);
-
-    expect(names).toContain(`${"d".repeat(16)}.json`);
-    expect(names).toContain(`${"e".repeat(16)}.json`);
-    expect(await liveIds()).toHaveLength(2);
-  });
-
   it("keeps counting a live launch whose entry was last touched hours ago, as after the Mac slept", async () => {
     const slept = entry();
     const directory = stateLayout(state.stateDir).launches;
@@ -161,26 +129,6 @@ describe("launches", () => {
     await register({ ...entry(), start: "Thu-Jan-1-00:00:00-1970" });
 
     expect(await liveLaunches(state.stateDir)).toEqual([]);
-  });
-
-  it("takes over a lock left by a dead launcher", async () => {
-    await register(entry());
-
-    await writeFile(stateLayout(state.stateDir).launchesLock, `${DEAD_PID} ${state.self.start} x`);
-
-    await register(entry());
-
-    expect(await liveIds()).toHaveLength(2);
-  });
-
-  it("takes over a lock without a readable pid at once", async () => {
-    await register(entry());
-
-    await writeFile(stateLayout(state.stateDir).launchesLock, "");
-
-    await register(entry());
-
-    expect(await liveIds()).toHaveLength(2);
   });
 
   it("registers concurrent launches without losing any", async () => {

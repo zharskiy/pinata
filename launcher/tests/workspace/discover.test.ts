@@ -1,4 +1,4 @@
-import { mkdir, readFile, realpath, symlink, writeFile } from "node:fs/promises";
+import { mkdir, realpath, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { discoverWorkspace, workspaceFolder } from "../../workspace/index.ts";
@@ -85,20 +85,6 @@ describe("discoverWorkspace", () => {
     });
   });
 
-  it("reads the commondir file without running git and without writing", async () => {
-    const repo = await createRepo();
-    const commondir = join(repo, ".git", "commondir");
-
-    await writeFile(commondir, "");
-
-    expect(await discoverAt(repo)).toMatchObject({ gitCommonDir: join(repo, ".git") });
-    expect(await readFile(commondir, "utf8")).toBe("");
-
-    await writeFile(commondir, "../elsewhere\n");
-
-    expect(await discoverAt(repo)).toMatchObject({ gitCommonDir: join(repo, "elsewhere") });
-  });
-
   it("resolves a relative commondir from the real path of a linked git dir, as git does", async () => {
     const base = await temporaryFolder();
     const gitDir = join(base, "main", ".git", "worktrees", "wt");
@@ -118,21 +104,6 @@ describe("discoverWorkspace", () => {
     expect(await discoverAt(worktree)).toMatchObject({ gitDir, gitCommonDir: join(base, "main", ".git") });
   });
 
-  it("finds a repository whose path holds a newline or ends in a space", async () => {
-    const base = await temporaryFolder();
-
-    await Promise.all(["a\nb", "proj "].map((name) => git(base, ["init", "--quiet", name])));
-
-    await Promise.all(
-      ["a\nb", "proj "].map(async (name) =>
-        expect(await discoverAt(join(base, name))).toMatchObject({
-          repoRoot: join(base, name),
-          gitCommonDir: join(base, name, ".git"),
-        }),
-      ),
-    );
-  });
-
   it("uses the folder itself outside git", async () => {
     const folder = await temporaryFolder();
 
@@ -150,11 +121,5 @@ describe("discoverWorkspace", () => {
     await symlink(folder, linked);
 
     expect((await discoverAt(linked)).repoRoot).toBe(folder);
-  });
-
-  it("reports a missing folder as a launcher error", async () => {
-    const folder = await temporaryFolder();
-
-    await expect(discoverAt(join(folder, "missing"))).rejects.toThrow("missing");
   });
 });

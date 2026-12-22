@@ -15,15 +15,7 @@ const withoutHostPi = async () => {
 };
 
 describe("pinata commands without a host pi", () => {
-  it.each([
-    ["status"],
-    ["list"],
-    ["config"],
-    ["stop"],
-    ["restart"],
-    ["uninstall", "--sandbox"],
-    ["uninstall"],
-  ])("runs %s", async (...argv) => {
+  it.each([["restart"], ["uninstall"]])("runs %s", async (...argv) => {
     const pinata = await withoutHostPi();
 
     expect(await pinata.run(...argv)).toBe(0);

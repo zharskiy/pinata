@@ -80,17 +80,6 @@ describe("run_agent skills", () => {
     expect(runtime.children).toEqual([]);
   });
 
-  it("says the caller has no skills when the main session has none", async () => {
-    const { run, registry, runtime } = setup();
-
-    runtime.skills = [];
-
-    await expect(run([{ agent: "scout", task: "a", skills: ["tdd"] }])).rejects.toThrow(
-      'scout: skill(s) "tdd" not in this caller\'s skills. This caller has no skills. Nothing was started.',
-    );
-    expect(registry.list()).toEqual([]);
-  });
-
   it("refuses skills for an agent whose tools do not include read", async () => {
     const { run, registry } = setup({ blind: "tools: [bash]\nskills: []" });
 
@@ -102,27 +91,6 @@ describe("run_agent skills", () => {
     await run([{ agent: "blind", task: "a" }]);
 
     expect(registry.list()).toHaveLength(1);
-  });
-
-  it("validates a skills: all caller's items against the skills it resolved from its caller", async () => {
-    const { run, registry, runner, runtime } = setup();
-
-    await run([{ agent: "general", task: "lead" }]);
-
-    const lead = registry.list()[0];
-
-    expect(() =>
-      runner.startBatch([{ agent: "scout", task: "a", skills: ["lint"] }], {
-        callerId: lead.id,
-      }),
-    ).toThrow(
-      "scout: skill(s) \"lint\" not in this caller's skills. This caller's skills: docs, git, tdd. Nothing was started.",
-    );
-
-    runner.startBatch([{ agent: "scout", task: "a", skills: ["git"] }], { callerId: lead.id });
-    await flushMicrotasks();
-
-    expect(runtime.children[1].spec.skills).toEqual(["git"]);
   });
 
   it("bounds the main session by its loaded skills, while the inventory names definition skills", async () => {
@@ -198,20 +166,6 @@ describe("run_agent skills", () => {
 
     expect(runtime.children[1].spec.skills).toEqual(["git", "docs"]);
     expect(registry.list()[1].skills).toEqual(["git", "docs"]);
-  });
-
-  it("says an agent caller with skills: [] has no skills to pass", async () => {
-    const { run, registry, runner } = setup({ bare: "tools: all\nskills: []\nsubagents: [scout]" });
-
-    await run([{ agent: "bare", task: "lead" }]);
-
-    expect(() =>
-      runner.startBatch([{ agent: "scout", task: "a", skills: ["docs"] }], {
-        callerId: registry.list()[0].id,
-      }),
-    ).toThrow(
-      'scout: skill(s) "docs" not in this caller\'s skills. This caller has no skills. Nothing was started.',
-    );
   });
 
   it("carries the item's skills into a handoff successor", async () => {

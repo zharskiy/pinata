@@ -1,16 +1,14 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { createFakeHost, useTempDirs } from "../../../test/framework/index.ts";
+import { useTempDirs } from "../../../test/framework/index.ts";
 import {
   loadSettingsFiles,
   parseSettings,
   readSettingsFile,
-  readSettingsFiles,
   type SettingsSchema,
   settingsPath,
 } from "../../shared/index.ts";
-import { reportSettingsErrors } from "../settings-errors.ts";
 
 type Example = { count: number; ratio: number; names: string[] };
 
@@ -42,16 +40,13 @@ describe("settings helpers", () => {
     ]);
   });
 
-  it("rejects a fraction for a whole-number rule", () => {
-    expect(parseSettings(whole, { days: 1.5 }, "f.json").errors).toEqual([
-      "f.json: days must be a whole number between 0 and 10",
-    ]);
-  });
-
-  it("accepts a whole number at the bounds", () => {
+  it("accepts a whole number at the bounds and rejects a fraction for a whole-number rule", () => {
     expect([0, 10].map((days) => parseSettings(whole, { days }, "f.json"))).toEqual([
       { patch: { days: 0 }, errors: [] },
       { patch: { days: 10 }, errors: [] },
+    ]);
+    expect(parseSettings(whole, { days: 1.5 }, "f.json").errors).toEqual([
+      "f.json: days must be a whole number between 0 and 10",
     ]);
   });
 
@@ -62,10 +57,6 @@ describe("settings helpers", () => {
     expect(parseSettings(choice, { mode: "c" }, "f.json").errors).toEqual([
       'f.json: mode must be one of "a", "b"',
     ]);
-    expect(parseSettings(choice, { mode: 1 }, "f.json")).toEqual({
-      patch: {},
-      errors: ['f.json: mode must be one of "a", "b"'],
-    });
   });
 
   it("accepts a plain object for an object rule through its own parser", () => {
@@ -90,13 +81,12 @@ describe("settings helpers", () => {
     };
 
     expect(parseSettings(named, { name: "abc" }, "f").patch).toEqual({ name: "abc" });
-    expect(["abcd", "a b", 1].map((name) => parseSettings(named, { name }, "f"))).toEqual(
-      Array(3).fill({ patch: {}, errors: ["f: name must be a short name"] }),
+    expect(["abcd", 1].map((name) => parseSettings(named, { name }, "f"))).toEqual(
+      Array(2).fill({ patch: {}, errors: ["f: name must be a short name"] }),
     );
   });
 
   it("rejects anything but a JSON object", () => {
-    expect(parseSettings(schema, [], "f").errors).toEqual(["f: expected a JSON object"]);
     expect(parseSettings(schema, null, "f").errors).toEqual(["f: expected a JSON object"]);
   });
 
@@ -153,46 +143,6 @@ describe("settings files", () => {
     });
   });
 
-  it("reads the user and the trusted project values apart", () => {
-    expect(readSettingsFiles(schema, FILE, withFiles(true))).toEqual({
-      user: { count: 2, ratio: 0.2 },
-      project: { ratio: 0.9 },
-      errors: [],
-    });
-  });
-
-  it("reads no project values when the project is not trusted", () => {
-    expect(readSettingsFiles(schema, FILE, withFiles(false)).project).toEqual({});
-  });
-
-  it("warns about each settings error once", () => {
-    const host = createFakeHost({ id: "s" });
-    const report = reportSettingsErrors(host, "example");
-
-    report(["a", "b"]);
-    report(["b", "c"]);
-
-    expect(host.notices.map((notice) => notice.message)).toEqual([
-      "example settings: a",
-      "example settings: b",
-      "example settings: c",
-    ]);
-  });
-
-  it("shares one record of reported errors per host and label, at the level given", () => {
-    const host = createFakeHost({ id: "s" });
-
-    reportSettingsErrors(host, "example")(["a"]);
-    reportSettingsErrors(host, "example")(["a", "b"], "info");
-    reportSettingsErrors(host, "other")(["a"]);
-
-    expect(host.notices).toEqual([
-      { message: "example settings: a", level: "warning" },
-      { message: "example settings: b", level: "info" },
-      { message: "other settings: a", level: "warning" },
-    ]);
-  });
-
   it("ignores the project file when the project is not trusted", () => {
     expect(loadSettingsFiles(schema, DEFAULTS, FILE, withFiles(false)).settings).toEqual({
       count: 2,
@@ -210,13 +160,5 @@ describe("settings files", () => {
       settings: { count: 2, ratio: 0.2, names: [] },
       errors: [`${project}: ignored, ${FILE} is read only from ${user}`],
     });
-  });
-
-  it("reports nothing for a user-only settings file without a project file", () => {
-    const where = location(true);
-
-    write(settingsPath(where, "user", FILE), { count: 3 });
-
-    expect(loadSettingsFiles(schema, DEFAULTS, FILE, where, "user").errors).toEqual([]);
   });
 });

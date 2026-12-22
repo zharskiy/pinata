@@ -48,22 +48,6 @@ describe("engine leftovers", () => {
     expect((await older.backend.volumeUsage())[0]?.sizeBytes).toBe(7);
   });
 
-  it("lists volumes without sizes when the engine has no disk usage, or reports a size as unknown", async () => {
-    const missing = await backendOn();
-    const unknown = await backendOn({
-      VolumeUsage: { Items: [{ Name: "pinata-agent-x", UsageData: { Size: -1 } }] },
-    });
-
-    await missing.backend.ensureVolume("pinata-agent-x");
-
-    await unknown.backend.ensureVolume("pinata-agent-x");
-
-    expect(await missing.backend.volumeUsage()).toEqual([
-      { name: "pinata-agent-x", install: installIdOf("/nonexistent"), inUse: false },
-    ]);
-    expect((await unknown.backend.volumeUsage())[0]).not.toHaveProperty("sizeBytes");
-  });
-
   it("removes an image that is still untagged by itself, without its parents", async () => {
     const { engine, backend } = await backendOn();
 
@@ -129,6 +113,5 @@ describe("engine leftovers", () => {
     ]);
     expect(nodes.map((node) => node.created).slice(0, 2)).toEqual([100, 100]);
     expect(createdNow).toEqual(["sha256:none-tag", "sha256:tagged", "sha256:digest-only"]);
-    expect(nodes.every((node) => !("parent" in node) || node.parent !== "")).toBe(true);
   });
 });

@@ -1,5 +1,3 @@
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushMicrotasks, hiddenMessageTexts } from "../../../../../test/framework/index.ts";
 import { agentDefinitionsPlugin } from "../../../api/plugins/agent-definitions.ts";
@@ -197,26 +195,6 @@ describe("stop grace period", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("closes as handoff and wakes once when a handoff is written during grace", async () => {
-    const { registry, runner, runtime, host, send, ids } = await setup();
-    const [id] = ids;
-    const record = registry.get(id);
-
-    await runner.stop(id);
-    await send(id, "write your handoff");
-
-    registry.update(id, { handoffRequested: true });
-    mkdirSync(dirname(record?.handoffPath ?? ""), { recursive: true });
-    writeFileSync(record?.handoffPath ?? "", "# Handoff\nstatus: partial\n");
-    runtime.child(id).finish("handoff written");
-    await flushMicrotasks();
-
-    expect(registry.get(id)?.state).toBe("handoff");
-    expect(hiddenMessageTexts(host)).toHaveLength(1);
-    expect(hiddenMessageTexts(host)[0]).toContain("Handoff file:");
-    expect(vi.getTimerCount()).toBe(0);
-  });
-
   it("closes as failed when a limit aborts a run during grace", async () => {
     const { registry, runner, runtime, host, send, ids } = await setup();
     const [id] = ids;
@@ -246,19 +224,5 @@ describe("stop grace period", () => {
     expect(registry.get(queued)?.state).toBe("stopped");
     expect(hiddenMessageTexts(host)).toEqual([]);
     expect(vi.getTimerCount()).toBe(0);
-  });
-
-  it("rejects messages once the grace period has closed the agent", async () => {
-    const { runner, send, ids } = await setup();
-    const [id] = ids;
-
-    await runner.stop(id);
-    vi.advanceTimersByTime(GRACE_MS);
-    await flushMicrotasks();
-
-    const result = await send(id, "one more thing");
-
-    expect(result.isError).toBe(true);
-    expect(result.text).toContain("is closed (stopped)");
   });
 });

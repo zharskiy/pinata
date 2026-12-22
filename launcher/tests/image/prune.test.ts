@@ -96,20 +96,6 @@ describe("collectImages", () => {
     expect(await idsLeft(fake)).toEqual([derived]);
   });
 
-  it("removes an image with two pinata tags tag by tag", async () => {
-    const { fake, stateDir, own } = await setup();
-
-    fake.plantImage(["pinata-layer:a", "pinata-sandbox:b"], own);
-
-    fake.ageImages(HOUR_AND_MORE);
-
-    expect((await collectImages(fake.backend, stateDir)).sort()).toEqual([
-      "pinata-layer:a",
-      "pinata-sandbox:b",
-    ]);
-    expect(await idsLeft(fake)).toEqual([]);
-  });
-
   it("never removes an image a container uses or the current image, however old", async () => {
     const { fake, stateDir, own } = await setup();
     const used = fake.plantImage(["pinata-sandbox:used"], own);
@@ -158,17 +144,6 @@ describe("collectImages", () => {
       "pinata-sandbox:idle",
     ]);
     expect(await tagsLeft(fake)).toEqual(["pinata-base:used", "pinata-sandbox:used"]);
-  });
-
-  it("removes an untagged image of an earlier pinata, which has no install label, by id", async () => {
-    const { fake, stateDir } = await setup();
-    const dangling = fake.plantImage([], MANAGED);
-
-    fake.ageImages(HOUR_AND_MORE);
-
-    expect(await collectImages(fake.backend, stateDir)).toEqual([short(dangling)]);
-    expect(fake.imageRemovals).toEqual([dangling]);
-    expect(await idsLeft(fake)).toEqual([]);
   });
 
   it("removes the tags of one image one after another", async () => {

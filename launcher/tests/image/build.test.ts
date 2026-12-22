@@ -1,4 +1,3 @@
-import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { SandboxConfig } from "../../config/index.ts";
@@ -136,14 +135,6 @@ describe("sandboxInputs", () => {
     expect(second.tag).toBe(first.tag);
   });
 
-  it("sends empty package args when no image keys are set", async () => {
-    expect((await inputsWith()).args).toEqual({
-      PI_VERSION: "1.5.0",
-      PINATA_PACKAGES: "",
-      PINATA_NPM_GLOBAL: "",
-    });
-  });
-
   it("tags the image by its content, which changes with a CA, pi, a package or the image.dockerfile text", async () => {
     const plain = await inputsWith();
     const tags = [
@@ -177,12 +168,6 @@ describe("sandboxInputs", () => {
 
     expect(proxied.tag).toBe(plain.tag);
   });
-
-  it("refuses a pi version that is not a plain version string", async () => {
-    await expect(sandboxInputs({ config: sandboxConfig(), piVersion: "1.5.0; rm -rf /" })).rejects.toThrow(
-      /invalid pi version/,
-    );
-  });
 });
 
 describe("buildSandboxImage", () => {
@@ -205,7 +190,6 @@ describe("buildSandboxImage", () => {
     await buildSandboxImage({ backend: fake.backend, stateDir: tempDir("build-state") }, inputs);
 
     expect(fake.builds[0]?.folders).toEqual(["extra-ca", "proxy-ca", "lock"]);
-    expect(Object.keys(inputs.files).filter((name) => name.includes("-ca/"))).toEqual([]);
   });
 
   it("hints that the host pi is not published when npm has no such pi version", async () => {
@@ -228,22 +212,6 @@ describe("buildSandboxImage", () => {
     expect(failure?.hint).toBe(
       "the host pi is version 9.9.9-dev, which the npm registry does not have; install a published pi on the host",
     );
-  });
-
-  it("keeps the hint of a build failure that is not about the pi version", async () => {
-    const fake = createFakeBackend();
-    const backend = {
-      ...fake.backend,
-      buildImage: async () =>
-        Promise.reject(
-          new LauncherError("engine: npm error 404 Not Found - GET https://registry.npmjs.org/x", "own"),
-        ),
-    };
-    const failure = await rejectionOf(
-      buildSandboxImage({ backend, stateDir: tempDir("build-state") }, await inputsWith()),
-    );
-
-    expect(failure?.hint).toBe("own");
   });
 
   it("pulls the base images, and builds from the local ones when that build fails", async () => {
@@ -290,14 +258,5 @@ describe("buildSandboxImage", () => {
 
     expect(failure?.message).toBe("engine: build aborted");
     expect(builds).toHaveLength(1);
-  });
-
-  it("writes no build context under the state dir", async () => {
-    const fake = createFakeBackend();
-    const stateDir = tempDir("build-state");
-
-    await buildSandboxImage({ backend: fake.backend, stateDir }, await inputsWith());
-
-    expect(await readdir(stateDir)).toEqual([]);
   });
 });

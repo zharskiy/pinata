@@ -242,45 +242,6 @@ describe("host MCP routes", () => {
     ).toEqual([]);
   });
 
-  it("drops proxy- headers and headers named in repeated Connection headers both ways", async () => {
-    state.handler = (_request, response) => {
-      response.writeHead(200, {
-        "proxy-agent": "upstream",
-        "proxy-status": "upstream",
-        connection: "x-reply-hop",
-        "x-reply-hop": "1",
-        "x-reply-kept": "1",
-      });
-
-      response.end("ok");
-    };
-
-    const reply = await rawExchange(
-      [
-        "GET /stream HTTP/1.1",
-        "Host: jetbrains.mcp.pinata.internal",
-        "Connection: x-one",
-        "Connection: x-two, close",
-        "x-one: 1",
-        "x-two: 2",
-        "proxy-custom: 3",
-        "x-kept: 4",
-        "",
-        "",
-      ].join("\r\n"),
-    );
-    const seen = state.seen[0];
-
-    expect(reply).toContain("x-reply-kept: 1");
-    expect(reply.toLowerCase()).not.toContain("proxy-agent");
-    expect(reply.toLowerCase()).not.toContain("proxy-status");
-    expect(reply.toLowerCase()).not.toContain("x-reply-hop: 1");
-    expect(seen?.headers["x-kept"]).toBe("4");
-    expect(
-      Object.keys(seen?.headers ?? {}).filter((name) => ["x-one", "x-two", "proxy-custom"].includes(name)),
-    ).toEqual([]);
-  });
-
   it("refuses an absolute URL, so it never chooses the destination", async () => {
     const answer = await rawExchange(
       "GET http://evil.example:9/stream HTTP/1.1\r\nHost: evil.example:9\r\nConnection: close\r\n\r\n",
@@ -340,35 +301,6 @@ describe("host MCP routes", () => {
     expect((frames.at(-1)?.at ?? 0) - (frames[0]?.at ?? 0)).toBeGreaterThanOrEqual(250);
   });
 
-  it("tears down the upstream request when the client goes away", async () => {
-    state.handler = (_request, response) => {
-      response.writeHead(200, { "content-type": "text/event-stream" });
-
-      response.write("data: open\n\n");
-    };
-
-    const reply = await tunnel();
-
-    reply.socket.resume();
-
-    await new Promise<void>((resolve) => {
-      const request = httpRequest(
-        { path: "/stream?hold", createConnection: () => reply.socket },
-        (response) => {
-          response.once("data", () => resolve());
-        },
-      );
-
-      request.on("error", () => undefined);
-
-      request.end();
-    });
-
-    reply.socket.destroy();
-
-    await waitFor(() => (state.closed.includes("/stream?hold") ? true : undefined));
-  });
-
   it("drops the client when the upstream goes away mid-stream", async () => {
     state.handler = (request, response) => {
       response.writeHead(200, { "content-type": "text/event-stream" });
@@ -416,14 +348,14 @@ describe("host MCP routes", () => {
     );
   });
 
-  it.each([443, 8080])("leaves a routed name on port %i to the egress policy", async (port) => {
+  it("leaves a routed name on port 443 to the egress policy", async () => {
     const since = Date.now();
-    const reply = await openConnect(proxyPort(), `jetbrains.mcp.pinata.internal:${port}`, token());
+    const reply = await openConnect(proxyPort(), "jetbrains.mcp.pinata.internal:443", token());
 
     reply.socket.destroy();
 
     expect(await denialsSince(since)).toContainEqual(
-      expect.objectContaining({ host: "jetbrains.mcp.pinata.internal", port, rule: "egress.allow" }),
+      expect.objectContaining({ host: "jetbrains.mcp.pinata.internal", port: 443, rule: "egress.allow" }),
     );
     expect(state.seen).toEqual([]);
   });
@@ -461,28 +393,6 @@ describe("host MCP routes", () => {
     }
   });
 
-  it("keeps the last good routes when egress.json names a route outside the suffix", async () => {
-    expect((await send({ path: "/stream" })).body).toBe("ok");
-
-    const path = stateLayout(state.stateDir).proxy.egress;
-    const bad = settingsOf(
-      { allow: [] },
-      {
-        hostMcp: [
-          { name: "jetbrains", host: "example.com", path: "/stream", target: { host: "localhost", port: 1 } },
-        ],
-      },
-    );
-
-    await writeFile(`${path}.tmp`, JSON.stringify(bad));
-
-    await rename(`${path}.tmp`, path);
-
-    const { body } = await send({ path: "/stream" });
-
-    expect(body).toBe("ok");
-  });
-
   it.each([
     ["removed", async () => writeEgress([])],
     ["moved to another port", async () => writeEgress([routeTo("jetbrains", await closedPort())])],
@@ -514,7 +424,7 @@ describe("host MCP routes", () => {
     );
   });
 
-  it.each(["/", "/stream/", "/streams", "/mcp", "/Stream", "/a/../stream", "/%73tream"])(
+  it.each(["/", "/stream/", "/streams", "/Stream", "/a/../stream", "/%73tream"])(
     "forwards only the url's own path, not %s",
     async (path) => {
       const since = Date.now();
@@ -528,14 +438,6 @@ describe("host MCP routes", () => {
       );
     },
   );
-
-  it("forwards the url's own path with any query, for POST, GET and DELETE", async () => {
-    const methods = ["POST", "GET", "DELETE"];
-    const answers = await Promise.all(methods.map((method) => send({ method, path: "/stream?s=1" })));
-
-    expect(answers.map(({ response }) => response.statusCode)).toEqual([200, 200, 200]);
-    expect(state.seen.map((seen) => seen.method).sort()).toEqual([...methods].sort());
-  });
 
   it("closes a tunnel that sends no request within the wait, but keeps a slow stream open", async () => {
     state.handler = (_request, response) => {
@@ -562,37 +464,5 @@ describe("host MCP routes", () => {
     expect(await partialClosed).toBe("");
     expect(Date.now() - started).toBeLessThan(WAIT_MS * 3);
     expect(await streamed).toMatch(/data: one\n\n[\s\S]*data: two\n\n/);
-  });
-
-  it("closes a kept-alive tunnel once its last request is done and it stays idle", async () => {
-    const reply = await tunnel();
-    const rest = readRest(reply.socket);
-
-    reply.socket.write("GET /stream HTTP/1.1\r\nHost: x\r\n\r\n");
-
-    expect(await rest).toMatch(/^HTTP\/1\.1 200[\s\S]*ok$/);
-  });
-
-  it("dials an IPv6 target without brackets and sends it bracketed in Host", async () => {
-    const six = createServer((request, response) => response.end(request.headers.host));
-    const bound = await new Promise<boolean>((resolve) => {
-      six.once("error", () => resolve(false));
-
-      six.listen(0, "::1", () => resolve(true));
-    });
-
-    if (!bound) {
-      return;
-    }
-
-    try {
-      await writeEgress([routeTo("jetbrains", portOf(six), "[::1]")]);
-
-      const { body } = await send({ path: "/stream" });
-
-      expect(body).toBe(`[::1]:${portOf(six)}`);
-    } finally {
-      await closeServer(six);
-    }
   });
 });

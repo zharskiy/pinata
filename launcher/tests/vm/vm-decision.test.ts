@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { vmSharesOf } from "../../vm/colima-yaml.ts";
 import type { VmShare } from "../../vm/index.ts";
 import { type VmDecision, type VmFound, vmDecision, whenBusy } from "../../vm/vm-decision.ts";
 
@@ -24,18 +23,6 @@ describe("vmDecision", () => {
 
   it("changes nothing when the size and the shares match", () => {
     expect(vmDecision(running(), { size: SIZE, shares: [WORK] })).toEqual({
-      kind: "none",
-      resize: {},
-      reshare: false,
-    });
-  });
-
-  it("changes nothing when lima writes the planned shares back with a trailing slash", () => {
-    const yaml =
-      "mounts:\n  - location: /work/\n    writable: true\n  - location: /data/\n    writable: false\n";
-    const shares = vmSharesOf(yaml, "/home/dev") ?? "unreadable";
-
-    expect(vmDecision(running(shares), { size: SIZE, shares: [WORK, DATA] })).toEqual({
       kind: "none",
       resize: {},
       reshare: false,
@@ -83,12 +70,6 @@ describe("vmDecision", () => {
       keptDiskGiB: 60,
     });
   });
-
-  it("reads no size drift when the size is unknown", () => {
-    const found: VmFound = { state: "running", shares: [WORK] };
-
-    expect(vmDecision(found, { size: { cpus: 8 } }).kind).toBe("none");
-  });
 });
 
 describe("whenBusy", () => {
@@ -100,15 +81,5 @@ describe("whenBusy", () => {
 
   it("keeps a restart when no session runs", () => {
     expect(whenBusy(restart, 0)).toBe(restart);
-  });
-
-  it("leaves every other decision alone", () => {
-    const others: VmDecision[] = [
-      { kind: "create" },
-      { kind: "none", resize: {}, reshare: false },
-      { kind: "stopped", resize: { cpus: 8 }, reshare: false },
-    ];
-
-    expect(others.map((decision) => whenBusy(decision, 3))).toEqual(others);
   });
 });

@@ -9,7 +9,7 @@ export interface FrameView {
 
 const CSI = "\x1b[";
 
-export const renderFrame = (lines: string[], width: number, ellipsis = "…") =>
+const renderFrame = (lines: string[], width: number, ellipsis = "…") =>
   lines.map((line) => truncate(line, Math.max(1, width - 1), ellipsis));
 
 const fittedFrame = (lines: string[], row: number, height: number) => {

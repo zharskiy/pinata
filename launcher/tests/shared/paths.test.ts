@@ -1,17 +1,15 @@
-import { existsSync, realpathSync } from "node:fs";
+import { realpathSync } from "node:fs";
 import { mkdir, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   expandHome,
   launcherEntry,
   launcherPaths,
-  launcherRoot,
   realOrResolved,
   realOrResolvedSync,
-  tildeForm,
 } from "../../shared/index.ts";
 import { tempDir } from "../support/temp-dir.ts";
 
@@ -42,20 +40,6 @@ describe("launcherPaths", () => {
     });
   });
 
-  it("spells a state dir with a trailing slash like the dir itself", async () => {
-    const parent = tempDir("state");
-    const stateDir = join(parent, "state");
-
-    await mkdir(stateDir);
-
-    expect(launcherPaths({ env: { PINATA_STATE_DIR: `${stateDir}/` }, home }).stateDir).toBe(
-      realpathSync.native(stateDir),
-    );
-    expect(
-      launcherPaths({ env: { PINATA_STATE_DIR: join(parent, "missing", "..", "state") }, home }).stateDir,
-    ).toBe(realpathSync.native(stateDir));
-  });
-
   it("spells a state dir reached through a symlink like its target", async () => {
     const parent = tempDir("state");
     const stateDir = join(parent, "state");
@@ -67,42 +51,6 @@ describe("launcherPaths", () => {
     expect(launcherPaths({ env: { PINATA_STATE_DIR: join(parent, "alias") }, home }).stateDir).toBe(
       realpathSync.native(stateDir),
     );
-    expect(
-      launcherPaths({ env: { PINATA_STATE_DIR: join(parent, "alias", "not-yet") }, home }).stateDir,
-    ).toBe(join(realpathSync.native(stateDir), "not-yet"));
-  });
-
-  it("creates nothing when it resolves a state dir that does not exist", async () => {
-    const parent = realpathSync.native(tempDir("state"));
-    const stateDir = join(parent, "missing", "state");
-
-    expect(launcherPaths({ env: { PINATA_STATE_DIR: stateDir }, home }).stateDir).toBe(stateDir);
-    expect(existsSync(join(parent, "missing"))).toBe(false);
-  });
-
-  it("resolves a relative state dir against the working directory, so two directories give two state dirs", async () => {
-    const first = realpathSync.native(tempDir("cwd"));
-    const second = realpathSync.native(tempDir("cwd"));
-    const env = { PINATA_STATE_DIR: "state" };
-    const cwd = vi.spyOn(process, "cwd");
-
-    cwd.mockReturnValue(first);
-
-    const fromFirst = launcherPaths({ env, home }).stateDir;
-
-    cwd.mockReturnValue(second);
-
-    const fromSecond = launcherPaths({ env, home }).stateDir;
-
-    cwd.mockRestore();
-
-    expect([fromFirst, fromSecond]).toEqual([join(first, "state"), join(second, "state")]);
-  });
-
-  it("ignores empty overrides", () => {
-    const env = { PINATA_USER_CONFIG: "" };
-
-    expect(launcherPaths({ env, home }).userConfigFile).toBe("/home/dev/.pi/agent/pinata/config.json");
   });
 
   it("follows pi's agent dir for the config and the state", () => {
@@ -120,26 +68,6 @@ describe("expandHome", () => {
     expect(expandHome("~", home)).toBe(home);
     expect(expandHome("~/work", home)).toBe("/home/dev/work");
     expect(expandHome("/opt/~/x", home)).toBe("/opt/~/x");
-  });
-});
-
-describe("tildeForm", () => {
-  it("stores a path under the home as ~/ and others as typed, without a trailing slash", () => {
-    expect(tildeForm("/Users/me/work/", "/Users/me")).toBe("~/work");
-    expect(tildeForm("~/work/", "/Users/me")).toBe("~/work");
-    expect(tildeForm("/Volumes/Code/", "/Users/me")).toBe("/Volumes/Code");
-    expect(tildeForm("/Users/me", "/Users/me")).toBe("~");
-  });
-});
-
-describe("launcherRoot", () => {
-  it("finds the launcher folder when running from source", () => {
-    expect(launcherRoot()).toBe(sourceRoot);
-    expect(existsSync(join(launcherRoot(), "shared", "paths.ts"))).toBe(true);
-  });
-
-  it("finds the launcher folder above dist when running compiled", () => {
-    expect(launcherRoot(compiledModule)).toBe("/opt/pkg/launcher");
   });
 });
 

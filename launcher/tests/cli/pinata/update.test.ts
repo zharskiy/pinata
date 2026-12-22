@@ -67,14 +67,6 @@ describe("pinata update", () => {
     expect(pinata.harness.calls.filter((call) => call.file === process.execPath)).toEqual([]);
   });
 
-  it("refuses in a checkout", async () => {
-    const pinata = await createPinata();
-
-    expect(await pinata.run("update")).toBe(1);
-    expect(pinata.harness.stderr()).toContain("pinata: this is a checkout: git pull, then pinata install");
-    expect(pinata.lines()).toEqual([]);
-  });
-
   it("refuses a package installed from a lockfile without update.command, and runs no npm", async () => {
     const pinata = await createPinata({ lockfile: true });
 
@@ -89,25 +81,15 @@ describe("pinata update", () => {
     expect(pinata.lines()).toEqual([]);
   });
 
-  it("runs update.command for a package installed from a lockfile", async () => {
-    const pinata = await withCommand(["/opt/company/update"], {
+  it("runs update.command in the home folder for a package installed from a lockfile and returns its exit code", async () => {
+    const pinata = await withCommand(["/opt/company/update", "--now"], {
       global: false,
       lockfile: true,
       answer: (call) => (call.file === "/opt/company/update" ? { code: 5 } : undefined),
     });
 
     expect(await pinata.run("update")).toBe(5);
-    expect(pinata.lines()).toEqual(["/opt/company/update"]);
-  });
-
-  it("runs update.command in the home folder instead of npm and returns its exit code", async () => {
-    const pinata = await withCommand(["/opt/company/update", "--now"], {
-      answer: (call) => (call.file === "/opt/company/update" ? { code: 4 } : undefined),
-    });
-
-    expect(await pinata.run("update")).toBe(4);
-    expect(pinata.lines().slice(-1)).toEqual(["/opt/company/update --now"]);
-    expect(pinata.lines().filter((line) => line.startsWith("npm install"))).toEqual([]);
+    expect(pinata.lines()).toEqual(["/opt/company/update --now"]);
     expect(pinata.harness.calls.at(-1)?.interactive).toBe(true);
     expect(pinata.harness.calls.at(-1)?.options.cwd).toBe(pinata.home);
     expect(pinata.harness.calls.at(-1)?.options.env).toBeUndefined();

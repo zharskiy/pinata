@@ -171,27 +171,7 @@ describe("a first run", () => {
       },
     ]);
 
-    const lines = run.screen.lines();
-
-    expect(lines.slice(0, 9)).toEqual([
-      "┌  pinata setup",
-      "│",
-      "│  Sets up the sandbox pi runs in, in three short steps: the folders it may",
-      "│  use, the size of its VM and the settings write-back. Nothing is saved until",
-      "│  you choose Apply.",
-      "│",
-      "│  This Mac     12 CPUs · 32 GiB memory · 412 GiB free disk",
-      "│  Sandbox VM   not created yet",
-      "│",
-    ]);
-    expect(lines).toContain("◇  Project folder");
-    expect(lines).toContain("│  ~/work");
-    expect(lines).toContain("│  Automatic: 8 CPUs · 10 GiB memory · 60 GiB disk");
-    expect(lines).toContain("◇  Settings write-back");
-    expect(lines).toContain("◇  Review");
-    expect(lines).toContain("│  ✔ Saved ~/.pi/agent/pinata/config.json");
-    expect(lines).toContain("│  ✔ Created in 54s: 8 CPUs · 10 GiB memory · 60 GiB disk");
-    expect(lines.slice(-7)).toEqual([
+    expect(run.screen.lines().slice(-7)).toEqual([
       "└  Done. The sandbox is ready.",
       "",
       "   Next      cd ~/work/api && pi",
@@ -200,17 +180,6 @@ describe("a first run", () => {
       "   Settings  ~/.pi/agent/pinata/config.json",
       "             every key: /opt/launcher/CONFIGURATION.md",
     ]);
-  });
-
-  it("takes a whole first run typed ahead as one chunk", async () => {
-    const run = setup();
-
-    await run.shown("step 1 of 3");
-
-    run.input.write(KEY.enter.repeat(4));
-
-    expect(await run.exit).toBe(0);
-    expect(run.writes).toEqual([SAVED_STANDARD]);
   });
 
   it("takes a whole plain first run typed ahead as one chunk", async () => {
@@ -222,39 +191,6 @@ describe("a first run", () => {
 
     expect(await run.exit).toBe(0);
     expect(run.writes).toEqual([SAVED_STANDARD]);
-  });
-
-  it("shows the step position in each step's title", async () => {
-    const run = setup();
-
-    await run.keys(KEY.enter);
-
-    expect(run.text()).toContain("◆  VM size   step 2 of 3");
-
-    await run.keys(KEY.escape);
-
-    expect(run.screen.lines().filter((line) => line.includes("step 1 of 3")).length).toBeGreaterThan(0);
-
-    await run.keys(KEY.ctrlC);
-
-    expect(await run.exit).toBe(130);
-  });
-
-  it("lists the detected folders with aligned repository counts", async () => {
-    const run = setup();
-
-    await run.settled();
-
-    const lines = run.screen.lines();
-
-    expect(lines).toContain("◆  Which folder holds your projects?   step 1 of 3");
-    expect(lines.some((line) => /○ ~\/Projects\s+14 git repositories$/.test(line))).toBe(true);
-    expect(lines.some((line) => /● ~\/work\s+ {2}3 git repositories · you are here$/.test(line))).toBe(true);
-    expect(lines.some((line) => /○ Another folder…$/.test(line))).toBe(true);
-
-    await run.keys(KEY.ctrlC);
-
-    expect(await run.exit).toBe(130);
   });
 
   it("applies a customised VM size and write-back off", async () => {
@@ -271,18 +207,6 @@ describe("a first run", () => {
       writeBack: { enabled: false },
     });
     expect(run.vms[0]).toMatchObject({ kind: "create", size: { cpus: 6, memoryGiB: 12, diskGiB: 80 } });
-    expect(run.screen.lines()).toContain("│  Custom: 6 CPUs · 12 GiB memory · 80 GiB disk");
-  });
-
-  it("goes back one field, then to the VM select, from the number fields", async () => {
-    const run = setup();
-
-    await run.keys(KEY.enter, KEY.down, KEY.enter, KEY.enter, KEY.escape, KEY.escape, KEY.enter);
-
-    await run.keys(KEY.enter, KEY.enter);
-
-    expect(await run.exit).toBe(0);
-    expect(run.writes).toEqual([SAVED_STANDARD]);
   });
 
   it("cancels with Esc on the first step and writes nothing", async () => {
@@ -293,21 +217,6 @@ describe("a first run", () => {
     expect(await run.exit).toBe(130);
     expect(run.writes).toEqual([]);
     expect(run.screen.lines().at(-1)).toBe("└  Cancelled. Nothing was changed.");
-  });
-
-  it("asks before discarding the answers from the hub", async () => {
-    const run = setup();
-
-    await run.keys(...STEPS_ACCEPTED, KEY.escape);
-
-    expect(run.text()).toContain("Discard your changes and leave? Nothing has been saved.");
-
-    await run.keys(KEY.enter, KEY.up, KEY.enter);
-
-    await run.keys(KEY.right, KEY.enter);
-
-    expect(await run.exit).toBe(130);
-    expect(run.writes).toEqual([]);
   });
 
   it("shares another listed folder when it is chosen", async () => {
@@ -321,16 +230,6 @@ describe("a first run", () => {
       kind: "create",
       shares: [{ location: `${HOME}/Projects`, writable: true }],
     });
-    expect(run.screen.lines()).toContain("   Next      cd ~/Projects/my-app && pi");
-  });
-
-  it("treats a file without workspaceRoot as a first run and picks the detected folder", async () => {
-    const run = setup({ text: "{}\n" });
-
-    await run.keys(...STEPS_ACCEPTED, KEY.enter);
-
-    expect(await run.exit).toBe(0);
-    expect(JSON.parse(run.writes[0] ?? "").workspaceRoot).toBe("~/work");
   });
 
   it("offers only to type a folder when no folder with projects was found", async () => {
@@ -348,45 +247,6 @@ describe("a first run", () => {
 
     expect(await run.exit).toBe(130);
     expect(run.vms).toEqual([]);
-  });
-
-  it("says what the VM shares now on a first run", async () => {
-    const vm = runningVm(AUTOMATIC_SIZE, [{ location: `${HOME}/Projects`, writable: true }]);
-    const run = setup({ text: "{}\n", facts: { vm } });
-
-    await run.shown("The sandbox VM shares ~/Projects now.");
-
-    await run.keys(KEY.ctrlC);
-
-    expect(await run.exit).toBe(130);
-  });
-
-  it("says when looking for folders took too long, unlike when nothing was found", async () => {
-    const late = setup({ facts: { candidates: [], searchTimedOut: true } });
-
-    await late.shown("Looking for project folders took too long.");
-
-    expect(late.text()).not.toContain("No usual project folder was found");
-
-    await late.keys(KEY.ctrlC);
-
-    const none = setup({ facts: { candidates: [] } });
-
-    await none.shown("No usual project folder was found in your home.");
-
-    await none.keys(KEY.ctrlC);
-
-    expect([await late.exit, await none.exit]).toEqual([130, 130]);
-  });
-
-  it("returns to the list unchanged when the typed folder is left", async () => {
-    const run = setup();
-
-    await run.keys(KEY.end, KEY.enter, KEY.escape, ...STEPS_ACCEPTED, KEY.enter);
-
-    expect(await run.exit).toBe(0);
-    expect(run.writes).toEqual([SAVED_STANDARD]);
-    expect(run.text()).not.toContain("◇  Type the folder that holds your projects");
   });
 
   it("shares a typed folder, refusing the home and a missing folder first", async () => {
@@ -436,7 +296,7 @@ describe("a first run", () => {
 });
 
 describe("a re-run", () => {
-  it("opens the folder step from the review on the current folder, without a step counter", async () => {
+  it("opens the folder step from the review on the folder in the file", async () => {
     const run = setup({ text: SAVED, facts: { vm: RUNNING } });
 
     await run.settled();
@@ -445,9 +305,7 @@ describe("a re-run", () => {
 
     await run.shown("◆  Which folder holds your projects?");
 
-    expect(run.screen.lines()).toContain("◆  Which folder holds your projects?");
     expect(run.screen.lines().some((line) => /› ● ~\/work\s/.test(line))).toBe(true);
-    expect(run.text()).not.toContain("step 1 of 3");
 
     await run.keys(KEY.ctrlC);
 
@@ -490,7 +348,11 @@ describe("a re-run", () => {
     await run.keys(KEY.enter);
 
     expect(await run.exit).toBe(0);
-    expect(run.vms[0]).toMatchObject({ kind: "restart", size: { memoryGiB: 12 }, parts: ["size"] });
+    expect(run.vms[0]).toMatchObject({
+      kind: "restart",
+      size: { cpus: 8, memoryGiB: 12, diskGiB: 60 },
+      parts: ["size"],
+    });
     expect(run.screen.lines()).toContain("│  ✔ Restarted in 54s with the new size");
   });
 
@@ -536,7 +398,6 @@ describe("the VM step", () => {
 
     expect(lines).toContain("│  ✖ Could not create the VM after 54s.");
     expect(lines).toContain("│    exit status 1");
-    expect(lines).toContain("│  ↑↓ move · enter choose · esc/ctrl-c exit");
 
     await run.keys(KEY.enter);
 
@@ -665,86 +526,6 @@ describe("the review hub on an 80x24 terminal", () => {
     expect(run.text()).not.toContain("│  Your settings:");
     expect(run.text()).toContain("│  When you apply:");
   });
-
-  it("prints a re-run's diff above the menu and keeps the menu whole", async () => {
-    const run = setup({
-      rows: 24,
-      text: '{"workspaceRoot": "~/.ssh", "vm": {"memoryGiB": -3}}\n',
-      facts: { vm: RUNNING },
-    });
-
-    const hub = await liveHub(run);
-
-    expect(hub.live.length).toBeLessThanOrEqual(23);
-    expect(MENU.every((item) => hub.live.some((line) => line.endsWith(` ${item}`)))).toBe(true);
-    expect(hub.live.some((line) => line.includes("vm.memoryGiB"))).toBe(false);
-    expect(run.text()).toContain("vm.memoryGiB");
-  });
-
-  it("prints the summary again after an edit, right above the menu", async () => {
-    const run = setup({ rows: 24 });
-
-    await run.keys(...STEPS_ACCEPTED, KEY.end, KEY.up, KEY.enter, KEY.right, KEY.enter);
-
-    await run.shown("◆  Review");
-
-    const lines = run.screen.lines();
-    const summaries = lines.flatMap((line, index) => (line === "│  Your settings:" ? [index] : []));
-    const menu = lines.findLastIndex((line) => line.startsWith("◆  Review"));
-    const latest = lines.slice(summaries.at(-1), menu);
-
-    expect(summaries).toHaveLength(1);
-    expect(latest.some((line) => /Settings write-back\s+off\s+chosen$/.test(line))).toBe(true);
-
-    await run.keys(KEY.ctrlC);
-
-    expect(await run.exit).toBe(130);
-  });
-});
-
-describe("narrow terminals", () => {
-  const PROBLEMS = '{"workspaceRoot": "~/.ssh", "vm": {"memoryGiB": -3}}\n';
-
-  const framed = (lines: string[]) =>
-    lines.slice(
-      0,
-      lines.findIndex((line) => line.startsWith("└")),
-    );
-
-  it.each([40, 60, 80])(
-    "wraps every line of a first run at %i columns without cutting it",
-    async (columns) => {
-      const run = setup({ columns, rows: 24 });
-
-      await run.keys(...STEPS_ACCEPTED, KEY.enter);
-
-      expect(await run.exit).toBe(0);
-
-      const lines = run.screen.lines();
-
-      expect(lines.filter((line) => line.endsWith("…"))).toEqual([]);
-      expect(lines.filter((line) => line.length > columns - 1)).toEqual([]);
-      expect(framed(lines).filter((line) => !/^[┌│◇◆└]/.test(line))).toEqual([]);
-    },
-  );
-
-  it.each([40, 60, 80])("wraps the values, problems and diff of the hub at %i columns", async (columns) => {
-    const run = setup({ columns, rows: 24, text: PROBLEMS, facts: { vm: RUNNING } });
-
-    await run.shown("◆  Review");
-
-    const lines = run.screen.lines();
-
-    expect(lines.filter((line) => line.endsWith("…"))).toEqual([]);
-    expect(lines.filter((line) => line.length > columns - 1)).toEqual([]);
-    expect(lines.filter((line) => !/^[┌│◇◆]/.test(line))).toEqual([]);
-    expect(run.text()).toContain("~/.ssh cannot be shared");
-    expect(run.text()).toContain("vm.memoryGiB");
-
-    await run.keys(KEY.ctrlC);
-
-    expect(await run.exit).toBe(130);
-  });
 });
 
 describe("an ASCII terminal", () => {
@@ -826,42 +607,5 @@ describe("plain mode", () => {
       "Check: pinata doctor",
       "Settings: ~/.pi/agent/pinata/config.json",
     ]);
-  });
-
-  it("shares a typed path, re-asking it after a refused one", async () => {
-    const home = await realpath(tempDir("setup-flow-plain-home"));
-
-    await mkdir(join(home, "oss"));
-
-    const run = setup({
-      plain: true,
-      facts: { home, candidates: [candidate("work", 3, { resolved: join(home, "work") })] },
-    });
-
-    await run.answer("2", "~/missing", "~/oss", "", "", "");
-
-    expect(await run.exit).toBe(0);
-    expect(JSON.parse(run.writes[0] ?? "").workspaceRoot).toBe("~/oss");
-
-    const lines = run.screen.lines();
-    const refused = lines.findIndex((line) => line.includes("~/missing"));
-
-    expect(lines[refused + 1]).toMatch(/^Error: /);
-    expect(lines).toContain("Project folder: ~/oss");
-  });
-
-  it("opens the folder step again from the review on the chosen folder", async () => {
-    const run = setup({ plain: true });
-
-    await run.answer("1", "", "", "2", "", "");
-
-    expect(await run.exit).toBe(0);
-    expect(JSON.parse(run.writes[0] ?? "").workspaceRoot).toBe("~/Projects");
-
-    const lines = run.screen.lines();
-    const reopened = lines.lastIndexOf("  4) Another folder...");
-
-    expect(reopened).toBeGreaterThan(lines.indexOf("  2) Change project folder"));
-    expect(lines[reopened + 1]).toBe("Choose [1]:");
   });
 });

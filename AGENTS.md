@@ -26,6 +26,14 @@ Invariants no test checks:
 - Only prune deletes, apart from a `worktree: true` agent's checkout and branch, which subagents may remove. What prune may and may never delete is in [prune/core/sweep/ARCHITECTURE.md](pi-extensions/extensions/prune/core/sweep/ARCHITECTURE.md#safety); read it before touching deletion code.
 - Pinata's host side writes only what [launcher/ARCHITECTURE.md](launcher/ARCHITECTURE.md#files-written) lists.
 
+Tests:
+
+- Follow the `tests` skill ([.agents/skills/tests/SKILL.md](.agents/skills/tests/SKILL.md)) whenever a test is written, changed or deleted, which includes every bug fix and feature.
+- A test names a fault in its unit's own responsibility that no other test catches and who it harms; the worse the harm, the more coverage. Search for it first and extend it when it exists.
+- The unit that makes a decision keeps its case table; a layer that calls it (cli over a launcher block, an extension over the platform) gets one wiring case per branch.
+- Assert what crosses a boundary: an Engine API request, argv, a file, a call into pi, shown text, an exit code. Never call counts, spies, a fake's state, private helpers, or what tsc, node or pi guarantee.
+- Safety rules (what prune deletes, secrets, proxy allow and deny, what enters the sandbox) keep a wiring test at every layer and path that reaches them. Delete only a test whose survivor, found by title in the current tree, fails for the same fault.
+
 Backward compatibility:
 
 - Code kept only for backward compatibility (data an older release wrote, an older pi) lives in its own file behind one call, and its export carries the JSDoc tag `@deprecated Remove after YYYY-MM-DD: <what>`. `test/deprecations.test.ts` fails once that date passes; then delete the file, the call and its tests.

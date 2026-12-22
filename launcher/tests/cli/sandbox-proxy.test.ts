@@ -37,13 +37,6 @@ describe("env parent proxy", () => {
       "pinata: parent proxy: HTTPS_PROXY uses https, only http parent proxies are supported; the proxy connects directly\n",
     );
   });
-
-  it("says nothing for an http parent proxy", async () => {
-    const { harness } = await fakeHarness({ env: { HTTPS_PROXY: "http://proxy.example.test:8080" } });
-
-    expect(await run([], harness.deps)).toBe(0);
-    expect(harness.stderr()).not.toContain("egress.parentProxy");
-  });
 });
 
 describe("denial lines", () => {

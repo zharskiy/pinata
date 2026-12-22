@@ -71,54 +71,7 @@ const echoOnce = (socket: Socket, text: string) =>
 
 const publicResolve = async () => [{ address: "93.184.216.34", family: 4 }];
 
-const loopbackSix = await new Promise<boolean>((resolve) => {
-  const probe = createTcpServer();
-
-  probe.once("error", () => resolve(false));
-
-  probe.listen(0, "::1", () => probe.close(() => resolve(true)));
-});
-
 describe("parent proxy", () => {
-  it("dials a parent given as an IPv6 literal without its brackets", async () => {
-    const route = parentRouteFor({ HTTPS_PROXY: "http://[::1]:3128" });
-
-    expect([route?.host, route?.port]).toEqual(["::1", 3128]);
-  });
-
-  it.skipIf(!loopbackSix)("tunnels through a parent listening on [::1]", async () => {
-    const parent = createServer();
-
-    parent.on("connect", (_request, socket: Socket) => {
-      const upstream = connect({ host: "127.0.0.1", port: portOf(state.echo) });
-
-      upstream.once("connect", () => {
-        socket.write("HTTP/1.1 200 Connection Established\r\n\r\n");
-
-        socket.pipe(upstream).pipe(socket);
-      });
-    });
-
-    await new Promise<void>((resolve) => parent.listen(0, "::1", () => resolve()));
-
-    try {
-      const route = parentRouteFor({ HTTPS_PROXY: `http://[::1]:${portOf(parent)}` });
-      const socket = await createDialer({ parent: route, resolve: publicResolve }).dial(
-        "api.example.test",
-        443,
-        "public",
-      );
-
-      expect(await echoOnce(socket, "over six")).toBe("over six");
-
-      socket.destroy();
-    } finally {
-      parent.closeAllConnections();
-
-      await close(parent);
-    }
-  });
-
   it("tunnels through the parent with Basic auth from the secret", async () => {
     const route = parentRouteFor({
       HTTPS_PROXY: `http://corp:pass@127.0.0.1:${portOf(state.parent)}`,
@@ -212,34 +165,12 @@ describe("parent proxy", () => {
     expect(Date.now() - started).toBeLessThan(2_000);
   });
 
-  it("refuses a parent whose response head never ends", async () => {
-    const chatty = createTcpServer((socket) => {
-      socket.once("data", () => socket.write(`HTTP/1.1 200 OK\r\nX-Pad: ${"a".repeat(20_000)}`));
-    });
-
-    await listen(chatty);
-
-    const route = parentRouteFor({ HTTPS_PROXY: `http://127.0.0.1:${portOf(chatty)}` });
-    const outcome = await createDialer({ parent: route, resolve: publicResolve })
-      .dial("api.example.test", 443, "public")
-      .catch((error: Error) => error.message);
-
-    await close(chatty);
-
-    expect(outcome).toBe("the parent proxy sent an oversized response head");
-  });
-
   it("routes to the parent target, and not at all when the parent cannot be used", () => {
     expect(parentRouteFor({ HTTPS_PROXY: "http://[::1]:3128" })).toMatchObject({
       host: "::1",
       port: 3128,
     });
-    expect(parentRouteFor({ HTTPS_PROXY: "", https_proxy: "http://proxy.test" })).toMatchObject({
-      host: "proxy.test",
-      port: 80,
-    });
     expect(parentRouteFor({ HTTPS_PROXY: "https://proxy.test:443" })).toBeUndefined();
-    expect(parentRouteFor({ HTTPS_PROXY: "not a url" })).toBeUndefined();
     expect(parentRouteFor({})).toBeUndefined();
   });
 

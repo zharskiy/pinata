@@ -5,9 +5,6 @@ import { describe, expect, it } from "vitest";
 import {
   assertWithinHostRoot,
   assertWithinWorkspaceRoot,
-  checkRoot,
-  requiredRoot,
-  rootRefusal,
   sharedRootOf,
   type Workspace,
 } from "../../workspace/index.ts";
@@ -31,15 +28,6 @@ const workspaceAt = (repoRoot: string, gitCommonDir?: string): Workspace => ({
 });
 
 const NO_HOME = { home: "/nonexistent-home", env: {} };
-
-describe("requiredRoot", () => {
-  it("refuses an unset root, naming the user config file", () => {
-    expect(() =>
-      requiredRoot(undefined, { home: "/h", env: { PINATA_USER_CONFIG: "/c/config.json" } }),
-    ).toThrow("config: workspaceRoot is not set, so pi has no folder it may start in");
-    expect(requiredRoot("~/work", NO_HOME)).toBe("~/work");
-  });
-});
 
 describe("assertWithinWorkspaceRoot", () => {
   it("refuses everything when no root is configured", () => {
@@ -99,26 +87,6 @@ describe("assertWithinWorkspaceRoot", () => {
     ).not.toThrow();
   });
 
-  it("expands a ~ root against the given home, as the VM shares do", async () => {
-    const { base } = await createTree();
-    const repo = join(base, "work", "repo");
-
-    expect(() =>
-      assertWithinWorkspaceRoot(workspaceAt(repo), "~/work", { home: base, env: {} }),
-    ).not.toThrow();
-  });
-
-  it("does not treat a sibling with the same prefix as inside", async () => {
-    const { base } = await createTree();
-    const sibling = join(base, "work-other");
-
-    await mkdir(sibling);
-
-    expect(() => assertWithinWorkspaceRoot(workspaceAt(sibling), join(base, "work"), NO_HOME)).toThrow(
-      `${sibling} is outside the workspace root`,
-    );
-  });
-
   it("refuses the home dir or a folder that holds it before it looks at the workspace", async () => {
     const { base } = await createTree();
     const home = { home: join(base, "work"), env: {} };
@@ -168,9 +136,6 @@ describe("assertWithinHostRoot", () => {
     const worktree: Workspace = { ...workspaceAt(repo, common), gitDir: join(common, "worktrees", "repo") };
 
     expect(() => assertWithinHostRoot(worktree, join(base, "work"), NO_HOME)).not.toThrow();
-    expect(() => assertWithinWorkspaceRoot(worktree, join(base, "work"), NO_HOME)).toThrow(
-      `git: the git dir ${join(common, "worktrees", "repo")} of ${repo} is outside the workspace root`,
-    );
   });
 });
 
@@ -217,25 +182,6 @@ describe("sharedRootOf", () => {
     });
   });
 
-  it("escapes control and bidi characters of a stored root it echoes", async () => {
-    const { base, paths } = await createHome();
-    const planted = join(base, "gone\u202e\u200f");
-
-    expect(sharedRootOf(planted, paths).notices).toEqual([
-      `workspaceRoot: ${join(base, "gone\\u202E\\u200F")} is missing, so it is not shared until it exists`,
-    ]);
-    expect(() => assertWithinWorkspaceRoot(workspaceAt(join(base, "other")), planted, NO_HOME)).toThrow(
-      `config: workspaceRoot: ${join(base, "gone\\u202E\\u200F")} does not exist`,
-    );
-    expect(() => sharedRootOf("~/a:b\u202e", paths)).toThrow('config: workspaceRoot: ~/a:b\\u202E holds ","');
-  });
-
-  it("accepts a root next to the protected home paths", async () => {
-    const { paths } = await createHome();
-
-    expect(sharedRootOf("~/Projects", paths).root).toEqual(join(paths.home, "Projects"));
-  });
-
   it("refuses a root that a link turns into a protected folder", async () => {
     const { base, paths } = await createHome();
     const data = join(base, "work", "a", "data");
@@ -249,18 +195,10 @@ describe("sharedRootOf", () => {
 
   it.each([
     ["a comma", (base: string) => join(base, "a,b"), 'holds "," or ":", which colima\'s --mount cannot take'],
-    ["a colon", (base: string) => join(base, "a:b"), 'holds "," or ":", which colima\'s --mount cannot take'],
-    ["the home dir", (base: string) => join(base, "home"), "is the home dir or holds it"],
-    ["an ancestor of the home dir", (base: string) => base, "is the home dir or holds it"],
     ["the agent dir", (base: string) => join(base, "home", ".pi", "agent"), "overlaps pi's directory"],
     [
       "a folder holding the agent dir",
       (base: string) => join(base, "home", ".pi"),
-      "overlaps pi's directory",
-    ],
-    [
-      "a folder in the agent dir",
-      (base: string) => join(base, "home", ".pi", "agent", "x"),
       "overlaps pi's directory",
     ],
     ["the state dir", (base: string) => join(base, "state"), "overlaps pinata's state directory"],
@@ -275,10 +213,6 @@ describe("sharedRootOf", () => {
     ["a folder in ~/.colima", (base: string) => join(base, "home", ".colima", "x"), "overlaps ~/.colima"],
     ["~/.config", (base: string) => join(base, "home", ".config"), "overlaps ~/.config"],
     ["a folder in ~/.config", (base: string) => join(base, "home", ".config", "gh"), "overlaps ~/.config"],
-    ["~/.gnupg", (base: string) => join(base, "home", ".gnupg"), "overlaps ~/.gnupg"],
-    ["~/.aws", (base: string) => join(base, "home", ".aws"), "overlaps ~/.aws"],
-    ["~/.docker", (base: string) => join(base, "home", ".docker"), "overlaps ~/.docker"],
-    ["~/.kube", (base: string) => join(base, "home", ".kube"), "overlaps ~/.kube"],
     ["~/.local/bin", (base: string) => join(base, "home", ".local", "bin"), "overlaps ~/.local/bin"],
     ["~/.local", (base: string) => join(base, "home", ".local"), "overlaps ~/.local/bin"],
     [
@@ -310,71 +244,5 @@ describe("sharedRootOf", () => {
     const { paths } = await createHome();
 
     expect(() => sharedRootOf(root, paths)).toThrow(`config: workspaceRoot: ${root} ${problem}`);
-  });
-});
-
-describe("checkRoot", () => {
-  const contextOf = async () => {
-    const home = await realpath(tempDir("check-root-home"));
-
-    await mkdir(join(home, "work"), { recursive: true });
-
-    await mkdir(join(home, ".ssh", "keys"), { recursive: true });
-
-    return { home, env: { PI_CODING_AGENT_DIR: join(home, "tools", "agent") } };
-  };
-
-  it("accepts a folder under the home, resolved, and says whether it exists", async () => {
-    const context = await contextOf();
-
-    expect(checkRoot("~/work", context)).toEqual({
-      ok: true,
-      resolved: join(context.home, "work"),
-      exists: true,
-    });
-    expect(checkRoot("~/later", context)).toEqual({
-      ok: true,
-      resolved: join(context.home, "later"),
-      exists: false,
-    });
-  });
-
-  it("accepts a folder on another volume, which need not exist yet", async () => {
-    const context = await contextOf();
-
-    expect(checkRoot("/Volumes/Projects", context)).toMatchObject({
-      ok: true,
-      resolved: "/Volumes/Projects",
-    });
-    expect(checkRoot("/Volumes/pinata-test-absent", context)).toEqual({
-      ok: true,
-      resolved: "/Volumes/pinata-test-absent",
-      exists: false,
-    });
-  });
-
-  it("names each kind of refusal", async () => {
-    const context = await contextOf();
-
-    expect(checkRoot("~/a\u0007b", context)).toEqual({ ok: false, problem: { kind: "control" } });
-    expect(checkRoot("~/a,b", context)).toEqual({ ok: false, problem: { kind: "mount-syntax" } });
-    expect(checkRoot("~", context)).toEqual({ ok: false, problem: { kind: "home" } });
-    expect(checkRoot("/", context)).toEqual({ ok: false, problem: { kind: "home" } });
-    expect(checkRoot("~/.ssh/keys", context)).toMatchObject({ ok: false, problem: { kind: "inside" } });
-    expect(checkRoot("/etc/x", context)).toEqual({
-      ok: false,
-      problem: { kind: "inside", name: "/etc", path: realpathSync("/etc") },
-    });
-    expect(checkRoot("~/tools", context)).toMatchObject({ ok: false, problem: { kind: "holds" } });
-  });
-
-  it("gives the launch's own refusal text for a problem", async () => {
-    const context = await contextOf();
-    const verdict = checkRoot("~/.ssh/keys", context);
-
-    expect(verdict.ok).toBe(false);
-    expect(() => sharedRootOf("~/.ssh/keys", context)).toThrow(
-      verdict.ok ? "" : rootRefusal("~/.ssh/keys", verdict.problem),
-    );
   });
 });

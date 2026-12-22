@@ -129,7 +129,6 @@ export type FakeHost = Host & {
   forwarded: UserInput[];
   input(text: string, options?: Partial<Omit<UserInput, "text">>): boolean;
   footer?: FooterRender;
-  footerRefreshes: number;
   contextUsage: ContextSnapshot;
   activeModel?: ModelInfo;
   thinking: string;
@@ -456,9 +455,7 @@ export const createFakeHost = (info: Partial<SessionInfo> = {}): FakeHost => {
         }
 
         return {
-          refresh: () => {
-            host.footerRefreshes += 1;
-          },
+          refresh: () => undefined,
         };
       },
       keyText: (binding) => `<${binding}>`,
@@ -733,7 +730,6 @@ export const createFakeHost = (info: Partial<SessionInfo> = {}): FakeHost => {
         handler(phase);
       });
     },
-    footerRefreshes: 0,
     contextUsage: { tokens: null, window: 0, percent: null },
     thinking: "off",
     context: () => host.contextUsage,

@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AnyToolSpec } from "../../../../../platform/pi-adapter/index.ts";
 import { flushMicrotasks, hiddenMessageTexts } from "../../../../../test/framework/index.ts";
@@ -10,7 +10,6 @@ import { limitsPlugin } from "../../../api/plugins/limits.ts";
 import { runAgentPlugin } from "../../../api/plugins/run-agent.ts";
 import type { AgentStatusDetails, AgentStatusParams } from "../../../core/agent-status/snapshot.ts";
 import type { AgentRecord } from "../../../core/model/agent-record.ts";
-import { MANIFEST_FILE } from "../../../core/model/paths.ts";
 import type { Runner } from "../../../core/run-agent/runner.ts";
 import type { RunAgentParams, StopAgentDetails, StopAgentParams } from "../../../core/run-agent/tools.ts";
 import { createHarness, writeUserAgent } from "../../support/subagents-harness.ts";
@@ -98,8 +97,6 @@ const setup = async (overrides = {}, agent = "scout") => {
 const handoffToolOf = (child: { spec: { customTools?: AnyToolSpec[] } }) =>
   child.spec.customTools?.find((tool) => tool.name === "handoff") as AnyToolSpec;
 
-const manifestOf = (record: AgentRecord) => JSON.parse(readFileSync(join(record.dir, MANIFEST_FILE), "utf8"));
-
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(1_000_000);
@@ -171,28 +168,6 @@ describe("successor chain", () => {
     expect(wake).toContain("final answer: tokens refresh in src/auth.ts");
     expect(wake).not.toContain(`## ${first.id}`);
     expect(wake).not.toContain(`## ${second}`);
-  });
-
-  it("keeps the successor running when its predecessor closes", async () => {
-    const { first, current, handOff, runtime } = await setup();
-    const second = (await handOff(first.id)) as string;
-
-    await flushMicrotasks();
-
-    expect(current(second).state).toBe("running");
-    expect(runtime.child(second).aborted).toBe(false);
-  });
-
-  it("links predecessor and successor in both manifests", async () => {
-    const { first, current, handOff } = await setup();
-    const second = (await handOff(first.id)) as string;
-
-    expect(manifestOf(current(first.id))).toMatchObject({
-      chainIndex: 1,
-      successorId: second,
-      state: "handoff",
-    });
-    expect(manifestOf(current(second))).toMatchObject({ chainIndex: 2, predecessorId: first.id });
   });
 
   it("continues the chain from a handoff given as the final reply when no file was written", async () => {
@@ -287,19 +262,6 @@ describe("successor chain", () => {
     expect(registry.list()).toHaveLength(1);
   });
 
-  it("closes as handoff from a blocked handoff given as the final reply", async () => {
-    const { first, current, requestHandoff, runtime, registry, host } = await setup();
-
-    await requestHandoff(first.id);
-    runtime.child(first.id).finish(handoffText("blocked"));
-    await flushMicrotasks();
-
-    expect(current(first.id).state).toBe("handoff");
-    expect(current(first.id).error).toBeUndefined();
-    expect(registry.list()).toHaveLength(1);
-    expect(hiddenMessageTexts(host)[0]).toContain(`Handoff file: ${first.handoffPath}`);
-  });
-
   it("fails when no file was written and the final reply is not a handoff", async () => {
     const { first, current, requestHandoff, runtime, registry } = await setup();
 
@@ -360,8 +322,6 @@ describe("successor chain", () => {
     expect(hiddenMessageTexts(host)[0]).toContain("finished: 1 handoff.");
     expect(hiddenMessageTexts(host)[0]).toContain(`Chain: ${first.id} → ${second} (2 sessions)`);
     expect(hiddenMessageTexts(host)[0]).toContain(`Handoff file: ${current(second).handoffPath}`);
-    expect(host.hidden.map((entry) => entry.message.customType)).toEqual(["pi-subagents:wake"]);
-    expect(hiddenMessageTexts(host)[0].split("\n\n---\n\n")).toHaveLength(1);
   });
 
   it("never continues after a user stop during link 2 and wakes once", async () => {
@@ -395,19 +355,6 @@ describe("successor chain", () => {
     expect(hiddenMessageTexts(host)).toHaveLength(1);
 
     await host.shutdown("quit");
-  });
-
-  it("closes as handoff when a partial handoff is replied during the grace period", async () => {
-    const { first, current, requestHandoff, runner, runtime, registry } = await setup();
-
-    await requestHandoff(first.id);
-    await runner.stop(first.id);
-    runtime.child(first.id).finish(handoffText("partial"));
-    await flushMicrotasks();
-
-    expect(current(first.id).state).toBe("handoff");
-    expect(readFileSync(first.handoffPath, "utf8")).toBe(`${handoffText("partial")}\n`);
-    expect(registry.list()).toHaveLength(1);
   });
 
   it("never continues on shutdown", async () => {
@@ -468,8 +415,6 @@ describe("successor chain", () => {
       chainIndex: 2,
       predecessorId: first.id,
     });
-    expect(byPredecessor.text).toContain(`${first.id} → ${second} (scout`);
-    expect(byPredecessor.text).toContain(`chain: link 2, continues ${first.id}`);
 
     const all = await status.execute({}, {});
 
@@ -775,27 +720,6 @@ describe("successor chain", () => {
       expect(current(first.id).successorId).toBeUndefined();
       expect(current(a.id).state).toBe("stopped");
       expect(runtime.children).toHaveLength(2);
-    });
-
-    it("waits with a handoff given only as the final reply and continues from it", async () => {
-      const { first, current, caller, start, requestHandoff, runtime } = await holdingSetup();
-      const a = await start("find a");
-
-      await requestHandoff(first.id);
-      caller.finish(handoffText("partial"));
-      await flushMicrotasks();
-
-      expect(current(first.id).state).toBe("running");
-      expect(current(first.id).successorId).toBeUndefined();
-
-      runtime.child(a.id).finish("a is in src/a.ts");
-      await flushMicrotasks();
-
-      const successor = current(first.id).successorId as string;
-
-      expect(existsSync(first.handoffPath)).toBe(true);
-      expect(runtime.child(successor).seed?.text).toContain("- trace token refresh");
-      expect(runtime.child(successor).seed?.text).toContain("a is in src/a.ts");
     });
 
     it("ignores a batch that finishes after the waiting agent was stopped", async () => {

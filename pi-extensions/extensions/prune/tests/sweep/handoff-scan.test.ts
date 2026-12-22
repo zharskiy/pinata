@@ -8,22 +8,13 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { INTERVALS } from "../../core/sweep/settings.ts";
 import { plan, totals } from "../../core/sweep/sweep-plan.ts";
 import { daysAgo, fabricate, OLD, RECENT, touch } from "./support/session-layout.ts";
 
-vi.mock("node:fs/promises", async (original) => {
-  const actual = await original<typeof import("node:fs/promises")>();
-
-  return { ...actual, readdir: vi.fn(actual.readdir) };
-});
-
 const WEEK = 7;
-
-const readPaths = () => vi.mocked(readdir).mock.calls.map(([path]) => String(path));
 
 const touchedAt = (dir: string) =>
   Math.max(lstatSync(dir).mtimeMs, ...readdirSync(dir).map((name) => lstatSync(join(dir, name)).mtimeMs));
@@ -36,19 +27,16 @@ const naiveOrphans = (root: string, claimed: ReadonlySet<string>, cutoff: number
     .sort();
 
 describe("handoff shortcuts", () => {
-  it("keeps a fresh handoff folder with an old document without reading it", async () => {
+  it("keeps a fresh handoff folder with an old document", async () => {
     const layout = fabricate();
     const young = layout.handoff("young", OLD);
     const old = layout.handoff("old", OLD);
 
     touch(young, RECENT);
-    vi.mocked(readdir).mockClear();
 
     await layout.prune();
 
     expect([young, old].map(existsSync)).toEqual([true, false]);
-    expect(readPaths()).toContain(old);
-    expect(readPaths()).not.toContain(young);
   });
 
   it("keeps an old handoff folder with a fresh document", async () => {
@@ -60,14 +48,6 @@ describe("handoff shortcuts", () => {
     await layout.prune();
 
     expect(existsSync(rewritten)).toBe(true);
-  });
-
-  it("removes an old handoff folder with old documents", async () => {
-    const layout = fabricate();
-    const old = layout.handoff("old", OLD);
-
-    expect(await layout.prune()).toMatchObject({ sessions: 0, runs: 0, handoffs: 1 });
-    expect(existsSync(old)).toBe(false);
   });
 
   it("keeps a handoff folder whose mtime equals the latest cutoff at every interval", async () => {

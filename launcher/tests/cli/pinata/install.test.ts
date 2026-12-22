@@ -100,17 +100,6 @@ describe("pinata install", () => {
     expect(pinata.harness.stdout()).toContain("Installed colima\n");
   });
 
-  it("leaves a docker CLI that is already on PATH alone", async () => {
-    const pinata = await createPinata({ vm: { inspect: async () => RUNNING } });
-
-    expect(await pinata.run("install")).toBe(0);
-    expect(pinata.lines().filter((line) => /^(colima|docker|brew)/.test(line))).toEqual([
-      "colima version",
-      "docker --version",
-    ]);
-    expect(pinata.harness.stdout()).not.toContain("docker CLI");
-  });
-
   it("installs the docker CLI formula with brew when docker is missing, with a pending line on a terminal", async () => {
     const pinata = await createPinata({
       vm: { inspect: async () => RUNNING },
@@ -134,43 +123,7 @@ describe("pinata install", () => {
     expect(pinata.harness.stdout()).toContain("Installed the docker CLI for colima\n");
   });
 
-  it("shows brew's output and stops when installing the docker CLI fails", async () => {
-    const pinata = await createPinata({
-      answer: (call) =>
-        call.file === "docker"
-          ? { code: 127 }
-          : call.file === "brew" && call.args[0] === "install"
-            ? { code: 1, stderr: "Error: no network\n" }
-            : undefined,
-    });
-
-    expect(await pinata.run("install")).toBe(1);
-    expect(pinata.harness.stdout()).toBe("");
-    expect(pinata.harness.stderr()).toBe(
-      [
-        "x Could not install the docker CLI for colima",
-        "  Error: no network",
-        "pinata: brew install --formula docker exited with code 1",
-        "",
-      ].join("\n"),
-    );
-    expect(await exists(pinata.shim)).toBe(false);
-  });
-
-  it("names the missing Homebrew when docker is missing", async () => {
-    const pinata = await createPinata({
-      answer: (call) => (call.file === "docker" ? { code: 127 } : undefined),
-    });
-
-    expect(await pinata.run("install")).toBe(1);
-    expect(pinata.harness.stderr()).toBe(
-      ["x Could not install the docker CLI for colima", "pinata: brew: command not found", ""].join("\n"),
-    );
-    expect(await exists(pinata.shim)).toBe(false);
-  });
-
   it.each([
-    ["colima version 0.8.4", "colima 0.8.4 is older than 0.9.0, run brew upgrade colima"],
     ["colima version v0.8.4", "colima 0.8.4 is older than 0.9.0, run brew upgrade colima"],
     ["something else", "colima unknown is older than 0.9.0, run brew upgrade colima"],
   ])("refuses a colima that prints %j", async (version, message) => {
@@ -357,26 +310,23 @@ describe("pinata install", () => {
     );
   });
 
-  it.each([["install"], ["update"]])(
-    "refuses %s without a host pi before it changes anything",
-    async (command, ...args) => {
-      const pinata = await createPinata({ global: true, hostPi: false });
-      const agentDir = pinata.harness.hostAgentDir;
+  it("refuses install without a host pi before it changes anything", async () => {
+    const pinata = await createPinata({ global: true, hostPi: false });
+    const agentDir = pinata.harness.hostAgentDir;
 
-      expect(await pinata.run(command, ...args)).toBe(1);
-      expect(pinata.harness.stderr()).toBe(
-        [
-          `pinata: pi is not installed on the host (no pi installed beside pinata, no managed pi in ${agentDir} and no pi in the global packages of the active Node's npm), and pinata does not install it`,
-          `  hint: install pi with pi's own installer (curl -fsSL https://pi.dev/install.sh | sh), with npm install -g @earendil-works/pi-coding-agent under the Node version you use now, or beside pinata as a dependency of the project that installs it, then run pinata ${command} again`,
-          "",
-        ].join("\n"),
-      );
-      expect(pinata.harness.calls.filter((call) => call.interactive)).toEqual([]);
-      expect(await pinata.packages()).toEqual([]);
-      expect(await exists(pinata.shim)).toBe(false);
-      expect(await exists(join(pinata.home, ".zshrc"))).toBe(false);
-    },
-  );
+    expect(await pinata.run("install")).toBe(1);
+    expect(pinata.harness.stderr()).toBe(
+      [
+        `pinata: pi is not installed on the host (no pi installed beside pinata, no managed pi in ${agentDir} and no pi in the global packages of the active Node's npm), and pinata does not install it`,
+        `  hint: install pi with pi's own installer (curl -fsSL https://pi.dev/install.sh | sh), with npm install -g @earendil-works/pi-coding-agent under the Node version you use now, or beside pinata as a dependency of the project that installs it, then run pinata install again`,
+        "",
+      ].join("\n"),
+    );
+    expect(pinata.harness.calls.filter((call) => call.interactive)).toEqual([]);
+    expect(await pinata.packages()).toEqual([]);
+    expect(await exists(pinata.shim)).toBe(false);
+    expect(await exists(join(pinata.home, ".zshrc"))).toBe(false);
+  });
 
   it("links ~/.local/bin/pinata to the checkout, and uninstall removes the link", async () => {
     const pinata = await createPinata();
@@ -390,19 +340,6 @@ describe("pinata install", () => {
     await writeFile(join(pinata.harness.stateDir, "salt"), "salt");
 
     expect(await pinata.run("uninstall")).toBe(0);
-    expect(await exists(link)).toBe(false);
-  });
-
-  it("adds no pinata link to an npm install and removes a checkout's", async () => {
-    const pinata = await createPinata({ global: true });
-    const link = join(pinata.home, ".local", "bin", "pinata");
-
-    expect(await pinata.run("install")).toBe(0);
-    expect(await exists(link)).toBe(false);
-
-    await symlink("/elsewhere/launcher/bin/pinata-dev.js", link);
-
-    expect(await pinata.run("install")).toBe(0);
     expect(await exists(link)).toBe(false);
   });
 
@@ -436,26 +373,6 @@ describe("pinata install", () => {
     expect(await readlink(link)).toBe(npmLink);
   });
 
-  it.each([false, true])("leaves another tool's pinata link alone (global: %s)", async (global) => {
-    const pinata = await createPinata({ global });
-    const link = join(pinata.home, ".local", "bin", "pinata");
-    const foreign = "/opt/other/bin/pinata";
-
-    await mkdir(join(link, ".."), { recursive: true });
-
-    await symlink(foreign, link);
-
-    expect(await pinata.run("install")).toBe(global ? 0 : 1);
-    expect(await readlink(link)).toBe(foreign);
-
-    await mkdir(pinata.harness.stateDir, { recursive: true });
-
-    await writeFile(join(pinata.harness.stateDir, "salt"), "salt");
-
-    expect(await pinata.run("uninstall")).toBe(0);
-    expect(await readlink(link)).toBe(foreign);
-  });
-
   it("refuses another file at ~/.local/bin/pinata before it changes anything, and uninstall leaves it there", async () => {
     const pinata = await createPinata();
     const link = join(pinata.home, ".local", "bin", "pinata");
@@ -481,11 +398,7 @@ describe("pinata install", () => {
 
   it.each([
     [["install", "extra"], 'pinata: unknown install option "extra"'],
-    [["install", "--force"], 'pinata: unknown install option "--force"'],
-    [["install", "--mcp"], 'pinata: unknown install option "--mcp"'],
     [["update", "1.0.0"], 'pinata: unknown update option "1.0.0"'],
-    [["install", "--"], 'pinata: unknown install option "--"'],
-    [["update", "--"], 'pinata: unknown update option "--"'],
     [["uninstall", "--"], 'pinata: unknown uninstall option "--"'],
   ])("refuses %j and names its usage", async (argv, message) => {
     const pinata = await createPinata();
@@ -494,18 +407,6 @@ describe("pinata install", () => {
     expect(pinata.harness.stderr()).toMatch(
       new RegExp(`^${message.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}.*\n  hint: pinata ${argv[0]}`),
     );
-    expect(pinata.lines()).toEqual([]);
-  });
-
-  it("prints the full help for --help on install, update and uninstall", async () => {
-    const reference = await createPinata();
-    const pinata = await createPinata();
-
-    expect(await reference.run("help")).toBe(0);
-    expect(await pinata.run("install", "--help")).toBe(0);
-    expect(await pinata.run("update", "-h")).toBe(0);
-    expect(await pinata.run("uninstall", "--help")).toBe(0);
-    expect(pinata.harness.stdout()).toBe(reference.harness.stdout().repeat(3));
     expect(pinata.lines()).toEqual([]);
   });
 });

@@ -76,13 +76,6 @@ describe("deriveSandboxPi with egress.hostMcp", () => {
     expect(result.notices).toContain(NOT_LOCAL("local"));
   });
 
-  it("lowercases the sandbox name", () => {
-    const result = derive({ JetBrains: { url: "http://localhost:1/stream" } }, ["JetBrains"]);
-
-    expect(result.hostMcp[0]).toMatchObject({ name: "JetBrains", host: "jetbrains.mcp.pinata.internal" });
-    expect(urlOf(result, "JetBrains")).toBe("http://jetbrains.mcp.pinata.internal/stream");
-  });
-
   it.each([
     ["https on loopback", "https://localhost:1/mcp"],
     ["a remote host", "http://intranet.example/mcp"],

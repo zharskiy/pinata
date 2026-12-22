@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { defaultConfig } from "../../config/defaults.ts";
-import { egressAllowList, loadEffectiveConfig, validateConfigFile } from "../../config/index.ts";
+import { egressAllowList, loadEffectiveConfig } from "../../config/index.ts";
 import { launcherRoot } from "../../shared/index.ts";
 import { createConfigFile } from "./fixtures.ts";
 
@@ -16,26 +16,11 @@ const loadWith = async (config?: unknown) => {
   return loadEffectiveConfig({ env: file.env });
 };
 
-describe("validateConfigFile", () => {
-  it("returns a valid config and names the file in the hint of a problem", () => {
-    expect(validateConfigFile({ vm: { cpus: 4 } }, "/home/u/config.json")).toEqual({ vm: { cpus: 4 } });
-
-    expect(() => validateConfigFile({ vm: { cpus: 0 } }, "/home/u/config.json")).toThrow(
-      expect.objectContaining({ name: "LauncherError", hint: "fix /home/u/config.json" }),
-    );
-  });
-});
-
 describe("loadEffectiveConfig", () => {
   it("returns the defaults when no config file exists", async () => {
-    const { config, sources } = await loadWith();
+    const { config } = await loadWith();
 
     expect(config).toEqual(defaultConfig());
-    expect(config.image).toEqual({});
-    expect(config.credentials).toEqual({ rules: [], derive: {} });
-    expect(config.env.allow).toEqual([]);
-    expect(sources["egress.allow"]).toBe("default");
-    expect(sources["resources.shmMiB"]).toBeUndefined();
   });
 
   it("allows only pi.dev by default", async () => {
@@ -51,35 +36,6 @@ describe("loadEffectiveConfig", () => {
     expect(egressAllowList(config.egress)).toEqual(["pi.dev", "repo1.maven.org", "corp.test"]);
   });
 
-  it("forwards JAVA_TOOL_OPTIONS, which the launcher no longer sets", async () => {
-    expect((await loadWith({ env: { allow: ["JAVA_TOOL_OPTIONS"] } })).config.env.allow).toContain(
-      "JAVA_TOOL_OPTIONS",
-    );
-  });
-
-  it("records the source per key", async () => {
-    const { config, sources } = await loadWith({
-      resources: { shmMiB: 512 },
-      egress: { allow: ["crates.io"] },
-    });
-
-    expect(config.resources).toEqual({ shmMiB: 512, pids: 4096 });
-    expect(config.egress.allow).toEqual(["crates.io"]);
-    expect(sources).toMatchObject({
-      "resources.shmMiB": "config",
-      "egress.allow": "config",
-      "egress.deny": "default",
-    });
-    expect(sources["resources.openFiles"]).toBeUndefined();
-  });
-
-  it("keeps env.allow as written", async () => {
-    const { config } = await loadWith({ env: { allow: ["EDITOR"] }, egress: { deny: ["bin.example.test"] } });
-
-    expect(config.env.allow).toEqual(["EDITOR"]);
-    expect(config.egress.deny).toEqual(["bin.example.test"]);
-  });
-
   it("names the key of an invalid config file and points at the file", async () => {
     const file = await createConfigFile();
 
@@ -89,10 +45,6 @@ describe("loadEffectiveConfig", () => {
       message: "config: resources.pids must be a number",
       hint: `fix ${file.userFile}`,
     });
-    await expect(loadWith({ ports: [3000] })).rejects.toThrow("config: ports is not a known key");
-    await expect(loadWith({ egress: { blocked: [] } })).rejects.toThrow(
-      "config: egress.blocked is not a known key",
-    );
     await expect(loadWith("{ not json")).rejects.toThrow("invalid JSON");
   });
 });

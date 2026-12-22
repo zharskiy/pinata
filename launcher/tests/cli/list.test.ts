@@ -9,14 +9,10 @@ const SIZE = { cpus: 4, memoryGiB: 8, diskGiB: 60 };
 
 type Fake = ReturnType<typeof createFakeBackend>;
 
-const listed = async (state: VmInspect | Error, setup?: (fake: Fake, hash: string) => void) => {
-  const { fake, harness } = await fakeHarness({
-    fake: {
-      vm: { inspect: async () => (state instanceof Error ? Promise.reject(state) : state) },
-    },
-  });
+const listed = async (state: VmInspect, setup: (fake: Fake, hash: string) => void) => {
+  const { fake, harness } = await fakeHarness({ fake: { vm: { inspect: async () => state } } });
 
-  setup?.(fake, sha256Hex(harness.repoRoot));
+  setup(fake, sha256Hex(harness.repoRoot));
 
   await harness.writeJson(stateLayout(harness.stateDir).repo(sha256Hex(harness.repoRoot)).record, {
     root: harness.repoRoot,
@@ -28,20 +24,6 @@ const listed = async (state: VmInspect | Error, setup?: (fake: Fake, hash: strin
 };
 
 describe("pinata list", () => {
-  it("says when the VM is not created", async () => {
-    expect((await listed({ state: "absent" })).stdout).toBe("The sandbox VM is not created yet.\n");
-  });
-
-  it.each<[VmInspect | Error, string]>([
-    [
-      { state: "stopped", size: SIZE, shares: [] },
-      "The sandbox VM is stopped with 4 CPUs and 8 GiB of memory.\n",
-    ],
-    [new Error("colima did not answer within 3 seconds"), "The sandbox VM is stopped.\n"],
-  ])("gives the size of a stopped VM when colima has it", async (state, line) => {
-    expect((await listed(state)).stdout).toBe(line);
-  });
-
   it("lists the sessions of every repository in a running VM", async () => {
     const ids: string[] = [];
     const { stdout, harness } = await listed({ state: "running", size: SIZE, shares: [] }, (fake, hash) => {
@@ -67,11 +49,5 @@ describe("pinata list", () => {
       ].join("\n"),
     );
     expect(harness.calls).toEqual([]);
-  });
-
-  it("says when a running VM runs no session", async () => {
-    expect((await listed({ state: "running", size: SIZE, shares: [] })).stdout).toBe(
-      ["The sandbox VM is running with 4 CPUs and 8 GiB of memory.", "  Sessions:  none", ""].join("\n"),
-    );
   });
 });

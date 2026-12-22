@@ -1,6 +1,6 @@
 export { ensureRandomHexFile, writeLauncherFile } from "./atomic-write.ts";
 export type { CommandRunner, RunOptions, RunResult } from "./command-runner.ts";
-export { createProcessRunner, withResolvedCommand } from "./command-runner.ts";
+export { createProcessRunner } from "./command-runner.ts";
 export { LauncherError } from "./errors.ts";
 export {
   isLockSiblingName,
@@ -51,10 +51,8 @@ export {
 export { parsedCertificate, pemCertificates } from "./pem.ts";
 export {
   isLauncherSetVariable,
-  LAUNCHER_SET_VARIABLES,
   nonProxyHosts,
   PI_SESSION_DIR_VARIABLE,
-  PROXY_VARIABLES,
   referenceProblem,
 } from "./pi-env.ts";
 export {
@@ -85,10 +83,7 @@ export { settleAll } from "./settle.ts";
 export {
   ensureSalt,
   GUEST_HOME,
-  GUEST_MARKERS,
-  GUEST_MOUNT_POINTS,
   GUEST_PATHS,
-  GUEST_TREES,
   guestReservedOver,
   LOCKED_NODE_MODULES,
   RENDER_STATUS_FILE,

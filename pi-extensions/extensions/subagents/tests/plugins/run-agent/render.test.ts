@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThemeLike, ToolRender, ToolResult } from "../../../../../platform/pi-adapter/index.ts";
-import { flushMicrotasks, plainTheme, tokenTaggingTheme } from "../../../../../test/framework/index.ts";
+import { flushMicrotasks, plainTheme } from "../../../../../test/framework/index.ts";
 import { agentDefinitionsPlugin } from "../../../api/plugins/agent-definitions.ts";
 import { agentRegistryPlugin } from "../../../api/plugins/agent-registry.ts";
 import { agentViewPlugin } from "../../../api/plugins/agent-view.ts";
@@ -125,11 +125,6 @@ const renderResult = (
 ) => renderWith(harness.tool, result, params, state, theme, width);
 
 const lines = (text: string) => text.split("\n");
-
-const tagged: ThemeLike = {
-  ...tokenTaggingTheme({ close: (token) => `</${token}>` }),
-  bold: (text) => `<b>${text}</b>`,
-};
 
 const ids = (harness: Harness) => harness.registry.list().map((record) => record.id);
 
@@ -262,79 +257,12 @@ describe("run_agent block samples", () => {
     ]);
   });
 
-  it("puts a long failure reason under the receipt, two rows and a count line, all of it when expanded", () => {
-    const reason = Array.from({ length: 5 }, (_, index) => `line ${index + 1} of the failure`).join("\n");
-    const { draw } = batch([
-      {
-        agent: "worker",
-        description: "Fix the login redirect",
-        state: "failed",
-        end: 130_000,
-        values: { toolCalls: 31, tokens: 52_400, cost: 0.21, error: reason },
-      },
-    ]);
-
-    expect(draw()).toEqual([
-      "✗ 1 worker agent · 2m 10s · 31 calls · 52.4k tokens · $0.21",
-      "  ↳ ✗ worker  Fix the login redirect · model-a:low",
-      "      2m 10s · 31 calls · 52.4k tokens · $0.21",
-      "      line 1 of the failure",
-      "      line 2 of the failure",
-      "      ... (3 more lines, ctrl+o to expand)",
-    ]);
-    expect(draw(WIDE, { state: { expanded: true } }).slice(3)).toEqual(
-      reason.split("\n").map((line) => `      ${line}`),
-    );
-  });
-
-  it("leads with a short reason and wraps a long one-line reason", () => {
-    const long =
-      "npm test failed twice after the redirect change; the session cookie is not set on the callback route";
-    const { draw } = batch([
-      {
-        agent: "worker",
-        description: "Fix the login redirect",
-        state: "failed",
-        end: 130_000,
-        values: { toolCalls: 31, error: long },
-      },
-    ]);
-
-    expect(draw().slice(2)).toEqual([
-      "      2m 10s · 31 calls",
-      "      npm test failed twice after the redirect change; the session cookie is",
-      "      not set on the callback route",
-    ]);
-  });
-
-  it("says no agents started with the reason in the title, or under it when it is long", () => {
+  it("says no agents started with the reason", () => {
     const harness = setup();
     const params = { agents: [item("x", "y")] };
 
     expect(lines(renderResult(harness, { isError: true, text: 'unknown agent "x"' }, params))).toEqual([
       '✗ No agents started · unknown agent "x"',
-    ]);
-
-    const long = { isError: true, text: "unknown agent(s): x. Available: scout\nNothing was started." };
-
-    expect(lines(renderResult(harness, long, params))).toEqual([
-      "✗ No agents started",
-      "  ↳ unknown agent(s): x. Available: scout (ctrl+o to expand)",
-    ]);
-    expect(lines(renderResult(harness, long, params, { expanded: true }))).toEqual([
-      "✗ No agents started",
-      "  ↳ unknown agent(s): x. Available: scout",
-      "    Nothing was started.",
-    ]);
-  });
-
-  it("draws a call aborted before it started as stopped", () => {
-    const harness = setup();
-    const scouts = [item("scout", "a"), item("scout", "b"), item("scout", "c")];
-    const result = { isError: true, text: "Operation aborted" };
-
-    expect(lines(renderResult(harness, result, { agents: scouts }, { aborted: true }))).toEqual([
-      "⊘ 3 scout agents · stopped",
     ]);
   });
 
@@ -362,117 +290,9 @@ describe("run_agent block samples", () => {
       "      Status unavailable · /agents worker-def",
     ]);
   });
-
-  it("draws the 40-column samples", () => {
-    expect(batch(SAMPLE_RUNNING).draw(39)).toEqual([
-      "◌ 3 agents (↓ to manage, ← to list)",
-      "  ↳ ◌ scout  Map the auth module",
-      "      Running",
-      "    ◌ worker  Fix the login redirect",
-      "      Queued",
-      "    ◌ reviewer  Review the diff of PR 5",
-      "      Starting",
-    ]);
-    expect(batch(SAMPLE_CLOSED).draw(39)).toEqual([
-      "✗ 3 agents · 4m 2s · 64.7k tokens",
-      "  ↳ ✓ scout  Map the auth module",
-      "      1m 5s · 4 calls · 12.3k tokens",
-      "    ✗ worker  Fix the login redirect",
-      "      tests failed twice · 2m 10s",
-      "    ⊘ reviewer  Review the diff of PR 5",
-      "      Stopped · 3s · 0 calls",
-    ]);
-  });
-});
-
-describe("run_agent block header", () => {
-  const closed = (state: AgentState): Spec => ({
-    agent: "scout",
-    description: "a",
-    state,
-    end: 1_000,
-    values: { toolCalls: 1 },
-  });
-
-  it("picks the glyph: open, then failed, then all stopped, else done with the stopped count", () => {
-    const head = (specs: Spec[], state?: RenderState) => batch(specs).draw(WIDE, { state })[0];
-
-    expect(head([closed("done"), { agent: "scout", description: "b" }])).toMatch(/^◌ /);
-    expect(head([closed("done"), closed("failed")])).toMatch(/^✗ 2 scout agents · 1s · 2 calls$/);
-    expect(head([closed("stopped"), closed("handoff")])).toMatch(/^⊘ /);
-    expect(head([closed("done"), closed("stopped")])).toBe("✓ 2 scout agents · 1 stopped · 1s · 2 calls");
-    expect(head([closed("done")], { isError: true })).toMatch(/^✗ /);
-  });
-
-  it("drops ← to list first, then the whole hint, as the width shrinks", () => {
-    const { draw } = batch(SAMPLE_RUNNING);
-
-    expect(draw(35)[0]).toBe("◌ 3 agents (↓ to manage, ← to list)");
-    expect(draw(34)[0]).toBe("◌ 3 agents (↓ to manage)");
-    expect(draw(23)[0]).toBe("◌ 3 agents");
-  });
-
-  it("names only the keys of the enabled panel and list plugins", async () => {
-    const header = async (disabledPlugins: string[], width?: number) => {
-      const harness = withWorker({ disabledPlugins });
-      const result = await launched(harness, THREE);
-
-      return lines(
-        harness.host.renderTool("run_agent", { call: { agents: THREE }, result, width }).result ?? "",
-      )[0];
-    };
-
-    expect(await header([])).toBe("◌ 3 agents (↓ to manage, ← to list)");
-    expect(await header(["agent-view"])).toBe("◌ 3 agents (↓ to manage)");
-    expect(await header(["agent-panel"])).toBe("◌ 3 agents (← to list)");
-    expect(await header(["agent-panel"], 19)).toBe("◌ 3 agents");
-    expect(await header(["agent-panel", "agent-view"])).toBe("◌ 3 agents");
-  });
-
-  it("names the agent when the batch shares one", () => {
-    expect(batch([{ agent: "scout", description: "a" }]).draw()[0]).toBe(
-      "◌ 1 scout agent (↓ to manage, ← to list)",
-    );
-  });
-
-  it("draws no hint for a batch an agent started", () => {
-    expect(batch(SAMPLE_RUNNING, { callerId: "general-1" }).draw()[0]).toBe("◌ 3 agents");
-  });
-
-  it("points Status unavailable at /agents only while the list plugin is on", () => {
-    const details: RunAgentDetails = {
-      batchId: "b-old",
-      ids: ["scout-abc"],
-      agents: [{ id: "scout-abc", agent: "scout", description: "Map the auth module" }],
-    };
-    const status = (disabledPlugins: string[]) =>
-      lines(
-        setup({ disabledPlugins }).host.renderTool("run_agent", {
-          call: { agents: [THREE[0]] },
-          result: { text: "Started batch", details },
-        }).result ?? "",
-      )[2];
-
-    expect(status([])).toBe("      Status unavailable · /agents scout-abc");
-    expect(status(["agent-view"])).toBe("      Status unavailable");
-  });
 });
 
 describe("run_agent block rows", () => {
-  it("renders nothing for the call", () => {
-    const harness = setup();
-    const state = harness.host.renderTool("run_agent", {}).state;
-
-    expect(harness.tool.renderCall?.({ agents: THREE }, plainTheme, state)).toBe("");
-    expect(harness.tool.renderShell).toBe("row");
-  });
-
-  it("shows Stopping without a ticking time", () => {
-    const { draw } = batch([{ agent: "scout", description: "a", state: "grace", start: NOW - 5_000 }]);
-
-    expect(draw()[2]).toBe("      Stopping");
-  });
-
   it("appends the worktree outcome to closed rows", () => {
     const worktree = { path: "/w", branch: "pi-agents/x-1", base: "abc", cwd: "/w" };
     const status = (cleanup: "removed" | "branch kept" | "kept", state: AgentState = "done") =>
@@ -486,16 +306,10 @@ describe("run_agent block rows", () => {
         },
       ]).draw()[2];
 
-    expect(status("removed")).toBe("      1s · worktree removed");
     expect(status("branch kept", "handoff")).toBe(
       "      Handed off · 1s · worktree removed; branch pi-agents/x-1 kept",
     );
     expect(status("kept")).toBe("      1s · worktree kept");
-    expect(
-      batch([
-        { agent: "scout", description: "a", values: { worktree: { ...worktree, cleanup: "removed" } } },
-      ]).draw()[2],
-    ).toBe("      Running");
   });
 
   it("renders a chain as one row with #n and summed figures", async () => {
@@ -528,68 +342,18 @@ describe("run_agent block rows", () => {
     expect(rendered[2]).toBe("      1m 5s · 5 calls · $0.03");
   });
 
-  it("drops the model when fewer than 20 columns would stay for the description, then cuts the description", () => {
-    const { draw } = batch([{ agent: "scout", description: "d".repeat(120) }]);
-
-    expect(draw()[1]).toBe(`  ↳ ◌ scout  ${"d".repeat(49)}... · model-a:low`);
-    expect(draw(40)[1]).toBe(`  ↳ ◌ scout  ${"d".repeat(24)}...`);
-  });
-
-  it("spans the width with no fixed cap and keeps every line within it", () => {
+  it("keeps every line within the width down to one column", () => {
     const long = [
       { agent: "scout", description: "x".repeat(300) },
       { agent: "worker", description: "y".repeat(300) },
     ];
     const { draw } = batch(long);
 
-    expect(draw(200)[1].length).toBe(200);
     [1, 2, 3, 5, 8, 12, 20, 39, 79, 200].forEach((width) => {
       [...draw(width), ...batch(SAMPLE_CLOSED).draw(width)].forEach((line) => {
         expect(plainTheme.width(line)).toBeLessThanOrEqual(width);
       });
     });
-  });
-
-  it("keeps a drawn block until it is rendered again", async () => {
-    const harness = withWorker();
-    const result = await launched(harness, [THREE[0]]);
-    const [id] = ids(harness);
-    const draw = harness.tool.renderResult?.(
-      result,
-      { ...harness.host.renderTool("run_agent", {}).state, args: { agents: [THREE[0]] } },
-      plainTheme,
-    );
-    const at = (width: number) => (typeof draw === "function" ? draw(width) : "");
-    const before = at(WIDE);
-
-    expect(before).toContain("Starting");
-
-    patch(harness, id, { turns: 1, toolCalls: 2 });
-
-    expect(at(WIDE)).toBe(before);
-    expect(at(80)).toContain("Running");
-    expect(renderResult(harness, result, { agents: [THREE[0]] })).toContain("Running");
-  });
-});
-
-describe("run_agent block colours", () => {
-  it("paints the header, the hint, the name line and the status by role", () => {
-    const running = batch([SAMPLE_RUNNING[0]]).draw(400, { theme: tagged });
-
-    expect(running[0]).toBe(
-      "<dim>◌</dim> <b><text>1</text></b> <text>scout agent</text> <muted>(</muted><dim>↓</dim> <muted>to manage</muted><muted>, </muted><dim>←</dim> <muted>to list</muted><muted>)</muted>",
-    );
-    expect(running[1]).toBe(
-      "  <dim>↳</dim> <dim>◌</dim> <b><text>scout</text></b>  <muted>Map the auth module</muted><dim> · model-a:low</dim>",
-    );
-    expect(running[2]).toBe("      <muted>Running</muted>");
-
-    const failed = batch([SAMPLE_CLOSED[1]]).draw(400, { theme: tagged });
-
-    expect(failed[0]).toMatch(/^<error>✗<\/error> /);
-    expect(failed[2]).toBe(
-      "      <error>tests failed twice</error><muted> · </muted><muted>2m 10s</muted><muted> · </muted><muted>31 calls</muted><muted> · </muted><muted>52.4k tokens</muted><muted> · </muted><muted>$0.21</muted>",
-    );
   });
 });
 
@@ -633,49 +397,6 @@ describe("run_agent block invalidation", () => {
     vi.advanceTimersByTime(60);
 
     expect(invalidate).toHaveBeenCalledTimes(3);
-  });
-
-  it("registers no invalidate for a settled batch or an unknown batch", async () => {
-    const harness = withWorker({ renderThrottleMs: 50 });
-    const main = harness.host.tool<RunAgentParams, RunAgentDetails>("run_agent");
-
-    harness.host.idle = false;
-
-    const first = await main.execute({ agents: [THREE[0]] }, {});
-    const second = await main.execute({ agents: [THREE[1]] }, {});
-
-    await flushMicrotasks();
-
-    const settled = vi.fn();
-    const redrawn = vi.fn();
-    const other = vi.fn();
-    const invalidateUnknown = vi.fn();
-    const render = (result: ToolResult<unknown>, invalidate: () => void) =>
-      harness.host.renderTool("run_agent", { call: { agents: [THREE[0]] }, result, state: { invalidate } });
-
-    vi.useFakeTimers();
-    render(first, settled);
-    render(second, other);
-    harness.runtime.children[0].finish("done");
-
-    expect(settled).toHaveBeenCalledTimes(2);
-    expect(other).toHaveBeenCalledTimes(1);
-
-    render(first, redrawn);
-    render(
-      { text: "Started batch", details: { batchId: "b-unknown", ids: [], agents: [] } },
-      invalidateUnknown,
-    );
-
-    const [, b] = ids(harness);
-
-    patch(harness, b, { turns: 1 });
-    vi.advanceTimersByTime(60);
-
-    expect(other).toHaveBeenCalledTimes(2);
-    expect(redrawn).not.toHaveBeenCalled();
-    expect(invalidateUnknown).not.toHaveBeenCalled();
-    expect(settled).toHaveBeenCalledTimes(2);
   });
 
   it("keeps invalidating other batches when one stored invalidate throws", async () => {

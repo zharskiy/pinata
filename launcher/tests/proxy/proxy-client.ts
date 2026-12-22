@@ -13,9 +13,6 @@ export interface ConnectReply {
 
 const HEAD_END = "\r\n\r\n";
 
-export const authorization = (token: string, user = "pinata") =>
-  `Basic ${Buffer.from(`${user}:${token}`).toString("base64")}`;
-
 export type PreambleToken = string | null;
 
 const openProxySocket = (proxyPort: number, token: PreambleToken = TEST_TOKEN) =>
@@ -28,7 +25,7 @@ const headerLines = (headers: Record<string, string>) =>
     .map(([name, value]) => `${name}: ${value}\r\n`)
     .join("");
 
-export const openConnectWith = (
+const openConnectWith = (
   proxyPort: number,
   authority: string,
   headers: Record<string, string>,

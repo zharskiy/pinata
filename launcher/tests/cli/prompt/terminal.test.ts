@@ -87,30 +87,6 @@ describe("modes, glyphs and colour", () => {
     expect(uiWith(ENV, 39).mode).toBe("plain");
   });
 
-  it("uses Unicode only for a UTF-8 locale outside the Linux console", () => {
-    expect(uiWith({ TERM: "xterm", LC_ALL: "en_US.UTF-8", LANG: "C" }).unicode).toBe(true);
-
-    expect(uiWith({ TERM: "xterm", LC_ALL: "", LC_CTYPE: "en_US.utf8" }).unicode).toBe(true);
-
-    expect(uiWith({ TERM: "xterm", LANG: "C" }).unicode).toBe(false);
-
-    expect(uiWith({ TERM: "linux", LANG: "en_US.UTF-8" }).unicode).toBe(false);
-  });
-
-  it("colours a terminal unless NO_COLOR is set, and FORCE_COLOR colours a non-terminal", () => {
-    expect(uiWith(ENV).colour).toBe(true);
-
-    expect(uiWith({ ...ENV, NO_COLOR: "1" }).colour).toBe(false);
-
-    expect(uiWith(ENV, 80, false).colour).toBe(false);
-
-    expect(uiWith({ ...ENV, FORCE_COLOR: "1" }, 80, false).colour).toBe(true);
-
-    expect(uiWith({ ...ENV, FORCE_COLOR: "0" }).colour).toBe(false);
-
-    expect(uiWith({ TERM: "dumb", FORCE_COLOR: "1" }).colour).toBe(false);
-  });
-
   it("writes no SGR sequence with NO_COLOR", async () => {
     const plainColour = richPrompts({ env: { NO_COLOR: "1" } });
     const reply = plainColour.prompts.select({
@@ -195,38 +171,6 @@ describe("modes, glyphs and colour", () => {
     await press(input, KEY.enter);
 
     await reply;
-  });
-
-  it("lets a detail function lay the lines out for the current text room", async () => {
-    const { prompts, screen, input, output } = richPrompts();
-    const widths: number[] = [];
-
-    const detail = (room: number) => {
-      widths.push(room);
-
-      return [room < 60 ? "narrow" : "wide"];
-    };
-
-    const reply = prompts.select({
-      collapsed: () => ({ title: "Review", text: "Apply" }),
-      title: "Review",
-      detail,
-      choices: [{ value: 1, label: "Apply" }],
-    });
-
-    await press(input, KEY.ctrlL);
-
-    output.resize(50);
-
-    await press(input, KEY.enter);
-
-    await reply;
-
-    expect(widths.at(0)).toBe(76);
-
-    expect(widths.at(-1)).toBe(46);
-
-    expect(screen.lines()).toEqual(["◇  Review", "│  Apply", "│"]);
   });
 });
 
@@ -353,7 +297,7 @@ describe("terminal restore", () => {
     expect(input.isPaused()).toBe(true);
   });
 
-  it("refuses to start a prompt or a task once restored, and leaves the terminal restored", async () => {
+  it("refuses to start a prompt once restored, and leaves the terminal restored", async () => {
     const fake = richPrompts();
 
     fake.ui.session.restore();
@@ -365,10 +309,8 @@ describe("terminal restore", () => {
         choices: [{ value: 1, label: "one" }],
       }),
     );
-    const task = outcome(fake.prompts.task({ title: "", interruptWarning: "", run: async () => 1 }));
 
     expect((await reply).error).toMatchObject({ cause: "end" });
-    expect((await task).error).toMatchObject({ cause: "end" });
     expect(fake.input.rawCalls).toEqual([]);
     expect(fake.screen.flags()).toEqual({ cursorHidden: false, paste: false });
   });

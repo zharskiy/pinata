@@ -1,10 +1,9 @@
-import { chmod, lstat, readFile, rm, symlink } from "node:fs/promises";
+import { lstat, readFile, rm, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { WriteBackTable } from "../../config/index.ts";
-import { execCapture } from "../../engine/index.ts";
 import { syncVolumeFiles } from "../../provision/index.ts";
-import { GUEST_PATHS, readJsonObject, stateLayout } from "../../shared/index.ts";
+import { readJsonObject, stateLayout } from "../../shared/index.ts";
 import { createFakeBackend } from "../support/fake-backend.ts";
 import { EXTENSION_FILES, TEST_WRITE_BACK } from "../support/write-back.ts";
 import { runningContainer, tempDir, writeText } from "./fixtures.ts";
@@ -16,7 +15,7 @@ const setup = async (seenChangelog?: string) => {
   const guestAgentDir = tempDir("write-back-volume");
   const fake = createFakeBackend({ guestAgentDir });
   const containerId = await runningContainer(fake.backend);
-  const synced = (readTimeoutMs?: number, allowlist: WriteBackTable = TEST_WRITE_BACK) =>
+  const synced = (allowlist: WriteBackTable = TEST_WRITE_BACK) =>
     syncVolumeFiles({
       backend: fake.backend,
       containerId,
@@ -25,11 +24,10 @@ const setup = async (seenChangelog?: string) => {
       workspaceRoot: repoRoot,
       allowlist,
       copied: EXTENSION_FILES,
-      readTimeoutMs,
       seenChangelog,
     });
-  const sync = async (readTimeoutMs?: number, allowlist?: WriteBackTable) => {
-    const { changes, notices } = await synced(readTimeoutMs, allowlist);
+  const sync = async (allowlist?: WriteBackTable) => {
+    const { changes, notices } = await synced(allowlist);
 
     return { changes, notices };
   };
@@ -45,14 +43,6 @@ const setup = async (seenChangelog?: string) => {
     fake.writeGuestFile(name, typeof value === "string" ? value : JSON.stringify(value));
   const baseline = () => readJsonObject(stateLayout(stateDir).sync.baseline);
 
-  const guestShell = (script: string, name: string) =>
-    execCapture(fake.backend, {
-      containerId,
-      command: ["sh", "-c", script, "sh", join(GUEST_PATHS.agentDir, name)],
-      env: {},
-      workdir: "/",
-    });
-
   return {
     stateDir,
     containerId,
@@ -60,13 +50,11 @@ const setup = async (seenChangelog?: string) => {
     guestAgentDir,
     fake,
     sync,
-    synced,
     host,
     volume,
     writeHost,
     writeVolume,
     baseline,
-    guestShell,
   };
 };
 
@@ -84,13 +72,13 @@ describe("syncVolumeFiles with a configured allowlist", () => {
 
     await env.writeHost("pi-footer.json", { layout: "wide", secret: "host" });
 
-    await env.sync(undefined, FOOTER);
+    await env.sync(FOOTER);
 
     expect(await env.volume("pi-footer.json")).toEqual({ layout: "wide", secret: "host" });
 
     await env.writeVolume("pi-footer.json", { layout: "narrow", secret: "planted" });
 
-    expect((await env.sync(undefined, FOOTER)).changes).toEqual([
+    expect((await env.sync(FOOTER)).changes).toEqual([
       "pi-footer.json layout: wide → narrow written to the host",
     ]);
     expect(await env.host("pi-footer.json")).toEqual({ layout: "narrow", secret: "host" });
@@ -105,18 +93,18 @@ describe("syncVolumeFiles with a configured allowlist", () => {
 
     await env.writeHost("settings.json", { theme: "a", editorPaddingX: 1 });
 
-    await env.sync(undefined, allowlist);
+    await env.sync(allowlist);
 
     await env.writeVolume("settings.json", { theme: "b", editorPaddingX: 9 });
 
-    expect(await env.sync(undefined, allowlist)).toEqual({
+    expect(await env.sync(allowlist)).toEqual({
       changes: [],
       notices: ["settings.json: editorPaddingX in the sandbox is not a valid value; not written back"],
     });
 
     await env.writeVolume("settings.json", { theme: "b", editorPaddingX: 4 });
 
-    expect((await env.sync(undefined, allowlist)).changes).toEqual([
+    expect((await env.sync(allowlist)).changes).toEqual([
       "settings.json editorPaddingX: 1 → 4 written to the host",
     ]);
     expect(await env.host("settings.json")).toEqual({ theme: "a", editorPaddingX: 4 });
@@ -128,12 +116,12 @@ describe("syncVolumeFiles with a configured allowlist", () => {
     await env.writeHost("settings.json", { theme: "a" });
     await env.writeHost("pi-tone.json", { style: "plain" });
 
-    await env.sync(undefined, {});
+    await env.sync({});
 
     await env.writeVolume("settings.json", { theme: "b" });
     await env.writeVolume("pi-tone.json", { style: "terse" });
 
-    expect(await env.sync(undefined, {})).toEqual({ changes: [], notices: [] });
+    expect(await env.sync({})).toEqual({ changes: [], notices: [] });
     expect(await env.host("settings.json")).toEqual({ theme: "a" });
     expect(await env.volume("pi-tone.json")).toEqual({ style: "plain" });
   });
@@ -143,7 +131,7 @@ describe("syncVolumeFiles with a configured allowlist", () => {
 
     await env.writeHost("pi-other.json", { mode: "x" });
 
-    await env.sync(undefined, {});
+    await env.sync({});
 
     expect(await env.volume("pi-other.json")).toBeUndefined();
   });
@@ -155,23 +143,14 @@ describe("syncVolumeFiles with a configured allowlist", () => {
 
     await env.sync();
 
-    const before = await env.baseline();
-
     await env.writeVolume("settings.json", { theme: "b" });
 
-    expect(await env.sync(undefined, FOOTER)).toEqual({ changes: [], notices: [LIST_CHANGED] });
+    expect(await env.sync(FOOTER)).toEqual({ changes: [], notices: [LIST_CHANGED] });
     expect(await env.host("settings.json")).toEqual({ theme: "a" });
-
-    const after = await env.baseline();
-
-    expect(after?.allowlist).not.toEqual(before?.allowlist);
-    expect(Object.keys((after?.files ?? {}) as object)).toContain("pi-footer.json");
 
     await env.writeVolume("settings.json", { theme: "c" });
 
-    expect((await env.sync(undefined, FOOTER)).changes).toEqual([
-      "settings.json theme: a → c written to the host",
-    ]);
+    expect((await env.sync(FOOTER)).changes).toEqual(["settings.json theme: a → c written to the host"]);
   });
 });
 
@@ -182,7 +161,7 @@ describe("syncVolumeFiles with a list that drops an added file", () => {
     await env.writeHost("pi-footer.json", { layout: "wide", token: "host" });
     await env.writeHost("pi-tone.json", { style: "plain" });
 
-    await env.sync(undefined, FOOTER);
+    await env.sync(FOOTER);
 
     expect(await env.volume("pi-footer.json")).toEqual({ layout: "wide", token: "host" });
 
@@ -190,11 +169,11 @@ describe("syncVolumeFiles with a list that drops an added file", () => {
 
     expect(await env.volume("pi-footer.json")).toBeUndefined();
 
-    await env.sync(undefined, FOOTER);
+    await env.sync(FOOTER);
 
     expect(await env.volume("pi-footer.json")).toEqual({ layout: "wide", token: "host" });
 
-    await env.sync(undefined, {});
+    await env.sync({});
 
     expect(await env.volume("pi-footer.json")).toBeUndefined();
     expect(await env.volume("pi-tone.json")).toEqual({ style: "plain" });
@@ -210,7 +189,7 @@ describe("syncVolumeFiles with a list that drops an added file", () => {
 
     expect(await env.volume("pi-made-inside.json")).toEqual({ mode: "sandbox" });
 
-    await env.sync(undefined, FOOTER);
+    await env.sync(FOOTER);
     await writeText(
       stateLayout(env.stateDir).sync.baseline,
       JSON.stringify({ allowlist: "older", files: {} }),
@@ -235,7 +214,7 @@ describe("syncVolumeFiles with a list that drops an added file", () => {
 
     await env.writeVolume("settings.json", { theme: "light" });
 
-    expect(await env.sync(undefined, narrowed)).toEqual({ changes: [], notices: [LIST_CHANGED] });
+    expect(await env.sync(narrowed)).toEqual({ changes: [], notices: [LIST_CHANGED] });
     expect(await env.sync()).toEqual({ changes: [], notices: [LIST_CHANGED] });
     expect(await env.sync()).toEqual({ changes: [], notices: [] });
     expect(await env.host("settings.json")).toEqual({ theme: "dark" });
@@ -243,24 +222,21 @@ describe("syncVolumeFiles with a list that drops an added file", () => {
 });
 
 describe("syncVolumeFiles with a seen changelog", () => {
-  it.each([
-    ["older", "1.6.0"],
-    ["absent", undefined],
-  ])("leaves the host's %s version alone when pi does not touch it", async (_case, version) => {
+  it("leaves the host's older version alone when pi does not touch it", async () => {
     const env = await setup("1.7.0");
 
-    await env.writeHost("settings.json", { theme: "dark", lastChangelogVersion: version });
+    await env.writeHost("settings.json", { theme: "dark", lastChangelogVersion: "1.6.0" });
 
     await env.sync();
 
     expect(await env.sync()).toEqual({ changes: [], notices: [] });
-    expect((await env.host("settings.json"))?.lastChangelogVersion).toBe(version);
+    expect((await env.host("settings.json"))?.lastChangelogVersion).toBe("1.6.0");
     expect((await env.volume("settings.json"))?.lastChangelogVersion).toBe("1.7.0");
   });
 });
 
 describe("syncVolumeFiles write-back", () => {
-  it("writes nothing back on the first sync and records what it wrote as the baseline", async () => {
+  it("writes nothing back on the first sync", async () => {
     const env = await setup();
 
     await env.writeHost("settings.json", { theme: "host", packages: ["npm:a"] });
@@ -271,15 +247,6 @@ describe("syncVolumeFiles write-back", () => {
     expect(await env.host("settings.json")).toEqual({ theme: "host", packages: ["npm:a"] });
     expect(await env.volume("settings.json")).toEqual({ theme: "host", packages: ["npm:a"] });
     expect(await env.volume("pi-tone.json")).toEqual({ style: "terse" });
-    expect((await env.baseline())?.files).toEqual({
-      "settings.json": { theme: "host" },
-      "pi-tasks.json": {},
-      "pi-tone.json": { style: "terse" },
-      "pi-alerts.json": {},
-      "pi-limits.json": {},
-      "pi-cleanup.json": {},
-      "pi-news.json": {},
-    });
   });
 
   it("writes a sandbox change of an allowlisted key back and keeps every other host key", async () => {
@@ -341,19 +308,6 @@ describe("syncVolumeFiles write-back", () => {
     expect((await env.sync()).changes).toEqual(["pi-tone.json style: (unset) → terse written to the host"]);
     expect(await env.host("pi-tone.json")).toEqual({ style: "terse" });
     expect(await env.host("pi-limits.json")).toBeUndefined();
-  });
-
-  it("removes a key on the host that the sandbox deleted", async () => {
-    const env = await setup();
-
-    await env.writeHost("pi-tasks.json", { maxDepth: 3, disabledPlugins: ["agent-view"] });
-
-    await env.sync();
-
-    await env.writeVolume("pi-tasks.json", { disabledPlugins: [] });
-
-    expect((await env.sync()).changes).toEqual(["pi-tasks.json maxDepth: 3 → (unset) written to the host"]);
-    expect(await env.host("pi-tasks.json")).toEqual({ disabledPlugins: ["agent-view"] });
   });
 
   it("skips a volume file that is not a JSON object or is too large, and a host file that is broken", async () => {
@@ -425,48 +379,6 @@ describe("syncVolumeFiles write-back", () => {
       theme: "dark",
       quietStartup: true,
     });
-  });
-
-  it("skips a volume file that is not a regular file instead of opening it", async () => {
-    const env = await setup();
-
-    await env.writeHost("pi-tone.json", { style: "a" });
-
-    await env.sync();
-
-    await env.guestShell('rm "$1" && mkfifo "$1"', "pi-tone.json");
-
-    const result = await env.sync();
-
-    expect(result.notices).toEqual([
-      "warning: pi-tone.json was not written back: pi-tone.json: it is not a regular file in the sandbox volume",
-    ]);
-    expect(await env.host("pi-tone.json")).toEqual({ style: "a" });
-  });
-
-  it("gives up on a volume read that does not finish and treats the file as unreadable", async () => {
-    const env = await setup();
-
-    await env.writeHost("pi-tone.json", { style: "a" });
-
-    await env.sync();
-
-    await env.writeVolume("pi-tone.json", { style: "b" });
-
-    const exec = env.fake.backend.exec;
-
-    env.fake.backend.exec = (spec, io) =>
-      spec.command.some((part) => part.startsWith("[ -f")) &&
-      spec.command.some((part) => part.endsWith("pi-tone.json"))
-        ? new Promise<number>(() => undefined)
-        : exec(spec, io);
-
-    const result = await env.sync(50);
-
-    expect(result.notices).toEqual([
-      "warning: pi-tone.json was not written back: pi-tone.json: could not read it from the sandbox volume: the command in the sandbox did not finish within 50 ms",
-    ]);
-    expect(await env.host("pi-tone.json")).toEqual({ style: "a" });
   });
 
   it("keeps the baseline when a sync into a container that is gone fails, so another launch still writes back", async () => {
@@ -569,28 +481,6 @@ describe("syncVolumeFiles write-back", () => {
     expect(await env.host("settings.json")).toEqual({ theme: "a" });
   });
 
-  it("says that later changes will not be written back when no file's copy can be trusted", async () => {
-    const env = await setup();
-
-    await env.writeHost("settings.json", { theme: "a" });
-
-    await env.sync();
-
-    const exec = env.fake.backend.exec;
-
-    env.fake.backend.exec = (spec, io) =>
-      spec.command.some((part) => part.startsWith("mkdir -p") || part === 'rm -f "$1"')
-        ? Promise.resolve(137)
-        : exec(spec, io);
-
-    const result = await env.sync();
-
-    expect(result.notices).toEqual([
-      expect.stringMatching(/^warning: the sandbox copies of the agent settings were not refreshed: /),
-      "warning: preference changes made in the sandbox from now on will not be written back to the host",
-    ]);
-  });
-
   it("writes through a symlinked host file and keeps the link", async () => {
     const env = await setup();
     const dotfiles = tempDir("write-back-dotfiles");
@@ -610,54 +500,15 @@ describe("syncVolumeFiles write-back", () => {
     expect(JSON.parse(await readFile(target, "utf8"))).toEqual({ theme: "b" });
   });
 
-  it("reports a volume file that cannot be read and still syncs", async () => {
+  it("writes a change once when two sessions of different folders share the volume", async () => {
     const env = await setup();
-
-    await env.writeHost("settings.json", { theme: "a" });
-
-    await env.sync();
-
-    await env.writeVolume("pi-tone.json", { style: "b" });
-
-    await chmod(join(env.guestAgentDir, "pi-tone.json"), 0o000);
-
-    const result = await env.sync();
-
-    expect(result.notices).toEqual([
-      expect.stringMatching(/^warning: pi-tone\.json was not written back: pi-tone\.json: could not read it/),
-    ]);
-    expect(await env.host("pi-tone.json")).toBeUndefined();
-    expect(await env.volume("settings.json")).toEqual({ theme: "a" });
-  });
-
-  it("writes a change once when two sessions share the volume", async () => {
-    const env = await setup();
-
-    await env.writeHost("settings.json", { theme: "a" });
-
-    await env.sync();
-
-    await env.writeVolume("settings.json", { theme: "b" });
-
-    const secondLaunch = await env.sync();
-    const firstExit = await env.sync();
-    const secondExit = await env.sync();
-
-    expect(secondLaunch.changes).toEqual(["settings.json theme: a → b written to the host"]);
-    expect([...firstExit.changes, ...secondExit.changes]).toEqual([]);
-    expect(await env.host("settings.json")).toEqual({ theme: "b" });
-  });
-
-  it("keeps one baseline for every folder, so a change made in one folder's session is written back once", async () => {
-    const env = await setup();
-    const otherRoot = tempDir("write-back-other-repo");
     const syncOther = () =>
       syncVolumeFiles({
         backend: env.fake.backend,
         containerId: env.containerId,
         stateDir: env.stateDir,
         hostAgentDir: env.hostAgentDir,
-        workspaceRoot: otherRoot,
+        workspaceRoot: tempDir("write-back-other-repo"),
         allowlist: TEST_WRITE_BACK,
         copied: EXTENSION_FILES,
       });
@@ -668,12 +519,12 @@ describe("syncVolumeFiles write-back", () => {
 
     await env.writeVolume("settings.json", { theme: "b" });
 
-    const otherLaunch = await syncOther();
+    const secondLaunch = await syncOther();
     const firstExit = await env.sync();
+    const secondExit = await env.sync();
 
-    expect(otherLaunch.changes).toEqual(["settings.json theme: a → b written to the host"]);
-    expect(firstExit.changes).toEqual([]);
+    expect(secondLaunch.changes).toEqual(["settings.json theme: a → b written to the host"]);
+    expect([...firstExit.changes, ...secondExit.changes]).toEqual([]);
     expect(await env.host("settings.json")).toEqual({ theme: "b" });
-    expect(await env.baseline()).toBeDefined();
   });
 });

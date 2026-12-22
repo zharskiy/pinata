@@ -9,9 +9,9 @@ const LOCAL_HOSTS = ["localhost", "127.*", "[::1]"];
 
 export const nonProxyHosts = (proxyHost: string) => [...LOCAL_HOSTS, proxyHost].join("|");
 
-export const PROXY_VARIABLES: readonly string[] = ["HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "NO_PROXY"];
+const PROXY_VARIABLES: readonly string[] = ["HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "NO_PROXY"];
 
-export const LAUNCHER_SET_VARIABLES: readonly string[] = [
+const LAUNCHER_SET_VARIABLES: readonly string[] = [
   PI_AGENT_DIR_VARIABLE,
   PI_SESSION_DIR_VARIABLE,
   BASH_ENV_VARIABLE,

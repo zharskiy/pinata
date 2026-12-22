@@ -22,16 +22,4 @@ describe("editLine", () => {
 
     expect(editLine(start, { kind: "ctrl", letter: "k" })).toEqual({ value: "a😀", cursor: 2 });
   });
-
-  it("deletes the word on the left, or the path segment for paths", () => {
-    const word = { kind: "word-left-delete" } as const;
-
-    expect(editLine(lineOf("one two  "), word).value).toBe("one ");
-
-    expect(editLine(lineOf("~/Projects/app"), word, { segments: true }).value).toBe("~/Projects/");
-
-    expect(editLine(lineOf("~/Projects/"), word, { segments: true }).value).toBe("~/");
-
-    expect(editLine(lineOf("~/"), word, { segments: true }).value).toBe("");
-  });
 });

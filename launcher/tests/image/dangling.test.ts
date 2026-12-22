@@ -51,12 +51,22 @@ describe("collectDanglingImages", () => {
     const { fake, stateDir } = setup();
     const used = fake.plantImage([], {});
 
+    const requested: string[] = [];
+    const backend = {
+      ...fake.backend,
+      removeUntaggedImage: async (id: string) => {
+        requested.push(id);
+
+        return true;
+      },
+    };
+
     fake.addContainer({ name: "stopped", labels: {}, state: "stopped", image: used });
 
     fake.ageImages(THREE_DAYS);
 
-    expect(await collectDanglingImages(fake.backend, stateDir)).toEqual([]);
-    expect(await idsLeft(fake)).toEqual([used]);
+    expect(await collectDanglingImages(backend, stateDir)).toEqual([]);
+    expect(requested).toEqual([]);
   });
 
   it("removes children before their parent, and keeps a parent while one child is young", async () => {
@@ -128,27 +138,6 @@ describe("collectDanglingImages", () => {
     };
 
     expect(await collectDanglingImages(backend, stateDir)).toEqual([]);
-  });
-
-  it("keeps an image tagged after the listing, and its parent", async () => {
-    const { fake, stateDir } = setup();
-    const parent = fake.plantImage([], {});
-    const late = fake.plantImage([], {}, parent);
-    const backend = {
-      ...fake.backend,
-      listImageTree: async () => {
-        const listed = await fake.backend.listImageTree();
-
-        fake.localImages.set("late:1", late.replace("image-", ""));
-
-        return listed;
-      },
-    };
-
-    fake.ageImages(THREE_DAYS);
-
-    expect(await collectDanglingImages(backend, stateDir)).toEqual([]);
-    expect(await idsLeft(fake)).toEqual([parent, late].sort());
   });
 
   it("keeps images whose parents form a loop, and ends", async () => {

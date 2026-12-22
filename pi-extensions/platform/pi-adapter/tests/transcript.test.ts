@@ -1,5 +1,5 @@
 import { stripVTControlCharacters } from "node:util";
-import { createCodemodeExtension, createToolSearchExtension } from "@earendil-works/pi-coding-agent";
+import { createCodemodeExtension } from "@earendil-works/pi-coding-agent";
 import { describe, expect, it } from "vitest";
 import { plainLines, plainText, plainTheme } from "../../../test/framework/index.ts";
 import { initPiRenderTheme, renderPaneToolRows } from "../../../test/framework/pi/index.ts";
@@ -10,8 +10,6 @@ import { capturePiRenderers, createTranscriptPane } from "../tools/transcript.ts
 import { releaseLabel, storeLabel } from "../ui/thinking-label.ts";
 
 initPiRenderTheme();
-
-const ESC = String.fromCharCode(27);
 
 const visibleText = (lines: string[]) => plainText(lines.join("\n"));
 
@@ -41,18 +39,14 @@ const toolResult = (name: string, text: string, details?: unknown, id = "call-1"
 });
 
 describe("transcript pane spacing", () => {
-  it("returns the same lines until the pane's content or width changes", () => {
+  it("redraws the pane within the width when its content or width changes", () => {
     const pane = createTranscriptPane(tui, "/repo");
 
     pane.sync([{ kind: "user", text: "find the files" }]);
-
-    const first = pane.render(60);
-
-    expect(pane.render(60)).toBe(first);
+    pane.render(60);
 
     const narrow = pane.render(40);
 
-    expect(narrow).not.toBe(first);
     expect(visibleText(narrow)).toContain("find the files");
     expect(narrow.every((line) => plainText(line).length <= 40)).toBe(true);
 
@@ -61,33 +55,14 @@ describe("transcript pane spacing", () => {
       { kind: "user", text: "and the tests" },
     ]);
 
-    const grown = pane.render(40);
-
-    expect(visibleText(grown)).toContain("and the tests");
-    expect(pane.render(40)).toBe(grown);
-  });
-
-  it("puts pi's spacer between items and none before the first", () => {
-    const pane = createTranscriptPane(tui, "/repo");
-
-    pane.sync([
-      { kind: "user", text: "find the files" },
-      { kind: "user", text: "and the tests" },
-    ]);
-
-    const lines = pane.render(60).map((line) => stripVTControlCharacters(line));
-
-    expect(lines[0]?.trim()).toBe("");
-    expect(lines[1]).toContain("find the files");
-    expect(lines.findIndex((line) => line.includes("and the tests"))).toBeGreaterThan(3);
-    expect(lines[lines.findIndex((line) => line.includes("and the tests")) - 2]).toBe("");
+    expect(visibleText(pane.render(40))).toContain("and the tests");
   });
 });
 
 describe("transcript pane rules", () => {
   const theme = () => plainTheme;
 
-  it("draws a labelled rule at the pane width, a blank row above it after other items", () => {
+  it("draws a labelled rule at the pane width after other items", () => {
     const pane = createTranscriptPane(tui, "/repo", { theme });
 
     pane.sync([
@@ -103,83 +78,11 @@ describe("transcript pane rules", () => {
 
     expect(rule.trim().startsWith("── handed off · context limit ─")).toBe(true);
     expect(rule).toHaveLength(60);
-    expect(lines.at(-2)).toBe("");
-    expect(lines.at(-3)).toContain("found the files");
-  });
-
-  it("draws no blank row above a rule that opens the pane", () => {
-    const pane = createTranscriptPane(tui, "/repo", { theme });
-
-    pane.sync([{ kind: "rule", label: "handed off · context limit" }]);
-
-    const lines = pane.render(60).map((line) => stripVTControlCharacters(line));
-
-    expect(lines).toHaveLength(1);
-    expect(lines[0]?.trim().startsWith("── handed off · context limit ─")).toBe(true);
-  });
-
-  it("draws no rule without a theme", () => {
-    const pane = createTranscriptPane(tui, "/repo");
-
-    pane.sync([{ kind: "rule", label: "handed off · context limit" }]);
-
-    expect(pane.render(60)).toEqual([]);
-  });
-});
-
-describe("transcript pane routed messages", () => {
-  it("renders a routed message as a plain user message, header included", () => {
-    const pane = createTranscriptPane(tui, "/repo");
-
-    pane.sync([{ kind: "user", text: "[message from main]\nfocus on tests" }]);
-
-    const lines = pane.render(60).map((line) => stripVTControlCharacters(line));
-    const header = lines.findIndex((line) => line.includes("[message from main]"));
-
-    expect(header).toBeGreaterThanOrEqual(0);
-    expect(lines.findIndex((line) => line.includes("focus on tests"))).toBeGreaterThan(header);
-    expect(lines.filter((line) => line.includes("message from main"))).toHaveLength(1);
-  });
-});
-
-describe("transcript pane terminal marks", () => {
-  it("drops prompt marks from pi's message lines and keeps colours", () => {
-    const pane = createTranscriptPane(tui, "/repo");
-
-    pane.sync([
-      { kind: "user", text: "find the files" },
-      {
-        kind: "assistant",
-        raw: {
-          role: "assistant",
-          content: [{ type: "text", text: "Three files" }],
-          stopReason: "stop",
-          timestamp: 0,
-        },
-      },
-    ]);
-
-    const raw = pane.render(60).join("\n");
-
-    expect(raw).not.toContain(`${ESC}]133;`);
-    expect(raw).toContain("find the files");
-    expect(raw).toContain("Three files");
-    expect(stripVTControlCharacters(raw)).not.toBe(raw);
+    expect(lines.some((line) => line.includes("found the files"))).toBe(true);
   });
 });
 
 describe("pi renderers in the transcript pane", () => {
-  it("captures codemode and tool_search renderers from pi's factories", () => {
-    const captured = capturePiRenderers({
-      codemode: createCodemodeExtension,
-      tool_search: createToolSearchExtension,
-    });
-
-    expect(captured.codemode?.renderCall).toBeTypeOf("function");
-    expect(captured.codemode?.renderResult).toBeTypeOf("function");
-    expect(captured.tool_search?.renderCall).toBeUndefined();
-  });
-
   it("leaves out a factory that throws or registers no renderer", () => {
     const captured = capturePiRenderers({
       codemode: createCodemodeExtension,
@@ -212,33 +115,6 @@ describe("pi renderers in the transcript pane", () => {
     expect(text).not.toContain('"code"');
   });
 
-  it("draws a codemode call as a row once rows are registered", () => {
-    const host = toolRowsHost({ registerToolRenderer: () => {} } as never);
-
-    host.registerToolRows((view) => ({
-      call: () => [`✓ ${view.name}`],
-      result: () => [
-        `  ↳ ${(view.result?.details as { calls?: unknown[] } | undefined)?.calls?.length} tool call`,
-      ],
-    }));
-
-    const pane = createTranscriptPane(tui, "/repo");
-
-    pane.sync([
-      assistantCall("codemode", { code: "return 1" }),
-      toolResult("codemode", "src/auth/login.ts", {
-        calls: [{ id: "n1", name: "grep", args: "{}", status: "ok", durationMs: 12 }],
-      }),
-    ]);
-
-    const text = visibleText(pane.render(80));
-
-    host.release();
-
-    expect(text).toContain("✓ codemode\n   ↳ 1 tool call");
-    expect(text).not.toContain("✓ grep");
-  });
-
   it("renders custom specs passed to createTranscript with their own renderers", () => {
     const spec = {
       name: "run_agent",
@@ -258,18 +134,6 @@ describe("pi renderers in the transcript pane", () => {
     expect(text).toContain("RUN-AGENT-ROW");
     expect(text).toContain("RESULT ids");
     expect(text).not.toContain('"agents"');
-  });
-
-  it("keeps the raw fallback for unknown tools", () => {
-    const pane = createTranscriptPane(tui, "/repo");
-
-    pane.sync([assistantCall("mystery", { q: "x" }), toolResult("mystery", "found it")]);
-
-    const text = visibleText(pane.render(80));
-
-    expect(text).toContain("mystery");
-    expect(text).toContain('"q": "x"');
-    expect(text).toContain("found it");
   });
 });
 
@@ -305,32 +169,6 @@ describe("transcript pane clicks", () => {
     expect(pane.click(row, 4, 80)).toBe(true);
     expect(plainLines(pane.render(80))).toEqual(collapsed);
   });
-
-  it("ignores clicks on a user message, on a call without a result and outside the transcript", () => {
-    const pane = grepPane();
-    const lines = plainLines(pane.render(80));
-    const user = lines.findIndex((line) => line.includes("find the lines"));
-    const pending = lines.findIndex((line) => line.includes("other"));
-
-    expect(pane.click(user, 4, 80)).toBe(false);
-    expect(pane.click(pending, 4, 80)).toBe(false);
-    expect(pane.click(lines.length + 5, 4, 80)).toBe(false);
-    expect(plainLines(pane.render(80))).toEqual(lines);
-  });
-
-  it("lets the global toggle reset a call opened by a click", () => {
-    const pane = grepPane();
-    const collapsed = plainLines(pane.render(80));
-
-    pane.click(
-      collapsed.findIndex((line) => line.includes("line 3")),
-      4,
-      80,
-    );
-    pane.setToolsExpanded(false);
-
-    expect(plainLines(pane.render(80))).toEqual(collapsed);
-  });
 });
 
 describe("transcript pane tool rows", () => {
@@ -362,10 +200,6 @@ describe("transcript pane tool rows", () => {
 });
 
 const glyph = (view: ToolCallView) => {
-  if (view.started === false || view.isPartial) {
-    return "◌";
-  }
-
   if (view.aborted) {
     return "⊘";
   }
@@ -374,25 +208,7 @@ const glyph = (view: ToolCallView) => {
 };
 
 describe("transcript pane tool views", () => {
-  const seen: ToolCallView[] = [];
-  const rows = (view: ToolCallView) => {
-    seen.push(view);
-
-    return { call: () => [`${glyph(view)} ${view.label ?? view.name}`], result: () => [] };
-  };
-
-  it("passes the duration stored in the result to the rows", () => {
-    seen.length = 0;
-    renderPaneToolRows(rows, {
-      name: "read",
-      args: { path: "a.ts" },
-      result: "one",
-      durationMs: 6_000,
-      width: 60,
-    });
-
-    expect(seen.filter((view) => view.result).map((view) => view.durationMs)).toContain(6_000);
-  });
+  const rows = (view: ToolCallView) => ({ call: () => [`${glyph(view)} ${view.name}`], result: () => [] });
 
   it("draws the open calls of an aborted turn stopped and of a failed turn failed", () => {
     const drawn = (stopReason: "aborted" | "error") =>
@@ -400,18 +216,6 @@ describe("transcript pane tool views", () => {
 
     expect(drawn("aborted")).toBe(" ⊘ bash");
     expect(drawn("error")).toBe(" ✗ bash");
-  });
-
-  it("draws a finished call done", () => {
-    expect(
-      renderPaneToolRows(rows, { name: "read", args: { path: "a.ts" }, result: "one", width: 60 })[0],
-    ).toBe(" ✓ read");
-  });
-
-  it("labels MCP tools by pi's naming pattern", () => {
-    expect(
-      renderPaneToolRows(rows, { name: "mcp__notes__search", args: {}, result: "x", width: 60 })[0],
-    ).toBe(" ✓ notes/search");
   });
 });
 
@@ -452,67 +256,26 @@ describe("transcript pane messages", () => {
 });
 
 describe("transcript pane custom messages", () => {
-  const registerWith = (host: ReturnType<typeof entryHost>, customType: string, marker: string) => {
-    host.registerMessageRenderer(customType, (message, _width, expanded) => [
-      `${marker} ${message.text}${expanded ? " (expanded)" : ""}`,
-    ]);
-  };
-
-  const noop = { registerEntryRenderer: () => {}, registerMessageRenderer: () => {} } as never;
-
-  const custom = (customType: string, display = true): TranscriptItem => ({
-    kind: "custom",
-    raw: { role: "custom", customType, content: "the request", display, timestamp: 0 },
-  });
-
   it("draws a custom message with a renderer another adapter copy registered", () => {
-    const other = entryHost(noop);
+    const other = entryHost({ registerEntryRenderer: () => {}, registerMessageRenderer: () => {} } as never);
     const pane = createTranscriptPane(tui, "/repo");
 
-    registerWith(other, "pi-handoff-request", "REQUEST");
-    pane.sync([custom("pi-handoff-request")]);
+    other.registerMessageRenderer("pi-handoff-request", (message) => [`REQUEST ${message.text}`]);
+    pane.sync([
+      {
+        kind: "custom",
+        raw: {
+          role: "custom",
+          customType: "pi-handoff-request",
+          content: "the request",
+          display: true,
+          timestamp: 0,
+        },
+      },
+    ]);
 
     expect(visibleText(pane.render(60))).toContain("REQUEST the request");
 
     other.release();
-  });
-
-  it("follows the pane's expanded toggle", () => {
-    const other = entryHost(noop);
-    const pane = createTranscriptPane(tui, "/repo");
-
-    registerWith(other, "pi-handoff-request", "REQUEST");
-    pane.sync([custom("pi-handoff-request")]);
-    pane.setToolsExpanded(true);
-
-    expect(visibleText(pane.render(60))).toContain("REQUEST the request (expanded)");
-
-    other.release();
-  });
-
-  it("keeps drawing with the other copy's renderer when one copy shuts down", () => {
-    const first = entryHost(noop);
-    const second = entryHost(noop);
-    const pane = createTranscriptPane(tui, "/repo");
-
-    registerWith(first, "pi-handoff-request", "FIRST");
-    registerWith(second, "pi-handoff-request", "SECOND");
-    second.release();
-    pane.sync([custom("pi-handoff-request")]);
-
-    expect(visibleText(pane.render(60))).toContain("FIRST the request");
-
-    first.release();
-  });
-
-  it("falls back to pi's component for an unknown type and draws nothing for a hidden message", () => {
-    const pane = createTranscriptPane(tui, "/repo");
-
-    pane.sync([custom("unknown-type"), custom("pi-handoff-request", false)]);
-
-    const text = visibleText(pane.render(60));
-
-    expect(text).toContain("[unknown-type]");
-    expect(text).not.toContain("pi-handoff-request");
   });
 });

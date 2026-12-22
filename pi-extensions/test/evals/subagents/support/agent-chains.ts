@@ -33,7 +33,7 @@ export type ChainOutcome = {
 
 const REASON_MAX = 160;
 
-export const failureReason = (record: Pick<AgentRecord, "error"> | undefined) => {
+const failureReason = (record: Pick<AgentRecord, "error"> | undefined) => {
   const first = record?.error
     ?.split("\n")
     .find((text) => text.trim() !== "")
@@ -127,7 +127,7 @@ const TASK_MAX = 140;
 
 const TASK_HEADER = /^(Task from .* \(agent id .*\):|Agent folder: )/;
 
-export const taskLine = (prompt: string) =>
+const taskLine = (prompt: string) =>
   (
     prompt
       .split("\n")
@@ -135,7 +135,7 @@ export const taskLine = (prompt: string) =>
       .find((text) => text !== "" && !TASK_HEADER.test(text)) ?? ""
   ).slice(0, TASK_MAX);
 
-export const helperLine = (agent: string, state: string, task: string, failure?: string) =>
+const helperLine = (agent: string, state: string, task: string, failure?: string) =>
   `    helper ${agent} ${state}: ${task}${failureSuffix(failure)}`;
 
 const sessionItems = (live: LiveHarness, record: AgentRecord) =>

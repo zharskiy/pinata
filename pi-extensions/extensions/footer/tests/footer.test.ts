@@ -36,19 +36,7 @@ describe("footer", () => {
     ]);
   });
 
-  it("shows the session cache hit read on each render once the session reported cache activity", () => {
-    const { host, lines } = setup();
-
-    host.mainUsage = { input: 1_000, cacheRead: 0, cacheWrite: 0, output: 10 };
-
-    expect(lines()[2]).not.toContain("cache");
-
-    host.mainUsage = { input: 100, cacheRead: 870, cacheWrite: 30, output: 10 };
-
-    expect(lines()[2]).toBe(" context 50.0k of 200k · cache 87%");
-  });
-
-  it("shows the published session cost and refreshes", () => {
+  it("shows the published session cost", () => {
     const { host, lines } = setup();
 
     host.emit(SESSION_COST_CHANNEL, {
@@ -60,34 +48,9 @@ describe("footer", () => {
       subscription: false,
     });
 
-    expect(host.footerRefreshes).toBe(1);
     expect(lines()[2]).toBe(
       " context 50.0k of 200k    50.0k tokens · $1.50 main · $0.50 agents · $2.00 total",
     );
-  });
-
-  it("ignores a malformed session cost", () => {
-    const { host, lines } = setup();
-
-    host.emit(SESSION_COST_CHANNEL, { total: { cost: -1, tokens: 0 }, parts: [], subscription: false });
-    host.emit(SESSION_COST_CHANNEL, {
-      total: { cost: 1, tokens: 0 },
-      parts: [{ cost: 1, tokens: 0 }],
-      subscription: false,
-    });
-    host.emit(SESSION_COST_CHANNEL, { total: { cost: 1, tokens: 0 }, parts: [] });
-    host.emit(SESSION_COST_CHANNEL, null);
-
-    expect(host.footerRefreshes).toBe(0);
-    expect(lines()[2]).toBe(" context 50.0k of 200k");
-  });
-
-  it("refreshes on idle", () => {
-    const { host } = setup();
-
-    host.settle();
-
-    expect(host.footerRefreshes).toBe(1);
   });
 
   it("reads the live context, model, thinking level and session name on each render", () => {
@@ -117,17 +80,6 @@ describe("footer handoff limits", () => {
 
     host.emit(CONTEXT_BUDGET_CHANNEL, budget);
 
-    expect(host.footerRefreshes).toBe(1);
     expect(lines()[2]).toBe(" working context 50.0k of 120k");
-  });
-
-  it("ignores a malformed budget", () => {
-    const { host, lines } = setup();
-
-    host.emit(CONTEXT_BUDGET_CHANNEL, { ...budget, request: { ratio: 2, tokens: 175_000 } });
-    host.emit(CONTEXT_BUDGET_CHANNEL, null);
-
-    expect(host.footerRefreshes).toBe(0);
-    expect(lines()[2]).toBe(" context 50.0k of 200k");
   });
 });

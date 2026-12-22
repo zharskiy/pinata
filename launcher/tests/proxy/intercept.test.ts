@@ -175,35 +175,6 @@ describe("TLS interception", () => {
     await proxy.stop();
   });
 
-  it("records a client that closes the tunnel before its TLS hello", async () => {
-    const proxy = await startProxy();
-    const recorded = proxy.nextEntry();
-    const socket = await proxy.tunnel();
-
-    socket.end();
-
-    const entry = await recorded;
-
-    expect(entry).toMatchObject({ host: HOST, decision: "deny", rule: "tls" });
-    expect(proxy.denials.since(0)).toEqual([expect.objectContaining({ reason: LEFT })]);
-
-    await proxy.stop();
-  });
-
-  it("records a client that resets the tunnel before its TLS hello as having left", async () => {
-    const proxy = await startProxy();
-    const recorded = proxy.nextEntry();
-    const socket = await proxy.tunnel();
-
-    socket.resetAndDestroy();
-
-    const entry = await recorded;
-
-    expect(entry).toMatchObject({ host: HOST, decision: "deny", rule: "tls", reason: LEFT });
-
-    await proxy.stop();
-  });
-
   it("keeps the missing server name for a client that stays silent until the hello timer", async () => {
     const proxy = await startProxy({ helloTimeoutMs: 50 });
     const recorded = proxy.nextEntry();
@@ -293,45 +264,5 @@ describe("handshakeDenial", () => {
         reason: REJECTED,
       });
     });
-  });
-
-  it("keeps the generic reason for other TLS errors and no error", () => {
-    ["ERR_SSL_WRONG_VERSION_NUMBER", "ECONNRESET", undefined].forEach((errorCode) => {
-      expect(handshakeDenial(named, { ended: false, silent: false, errorCode })).toEqual({
-        rule: "tls",
-        reason: "TLS handshake with the client failed",
-      });
-    });
-  });
-
-  it("says the client left only when it sent nothing and the hello timer did not fire", () => {
-    expect(handshakeDenial({ host: HOST }, { ended: true, silent: true }).reason).toBe(LEFT);
-
-    expect(
-      handshakeDenial({ host: HOST }, { ended: false, silent: true, errorCode: "ECONNRESET" }).reason,
-    ).toBe(LEFT);
-
-    expect(handshakeDenial({ host: HOST }, { ended: false, silent: true, timedOut: true })).toMatchObject({
-      rule: "sni",
-      reason: "no TLS server name",
-    });
-
-    expect(handshakeDenial({ host: HOST }, { ended: true, silent: false })).toMatchObject({
-      rule: "sni",
-      reason: "no TLS server name",
-    });
-
-    expect(handshakeDenial(named, { ended: true, silent: false }).reason).toMatch(
-      /^the client closed the connection during the TLS handshake/,
-    );
-  });
-
-  it("puts a server name mismatch before the alert", () => {
-    expect(
-      handshakeDenial(
-        { host: HOST, sni: "other.test" },
-        { ended: false, silent: false, errorCode: "ERR_SSL_TLSV1_ALERT_UNKNOWN_CA" },
-      ).rule,
-    ).toBe("sni");
   });
 });

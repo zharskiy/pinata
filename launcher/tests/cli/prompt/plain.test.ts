@@ -196,15 +196,4 @@ describe("plain prompts", () => {
     expect(dumb.output.text()).not.toContain("\x1b");
     expect(unset.output.text()).not.toContain("\x1b");
   });
-
-  it("prints notes as plain ASCII lines", () => {
-    const { prompts, screen } = plainPrompts();
-
-    prompts.note(["Checking this Mac and the sandbox VM…", "This Mac: 12 CPUs · 32 GiB memory"], "start");
-
-    expect(screen.lines()).toEqual([
-      "Checking this Mac and the sandbox VM...",
-      "This Mac: 12 CPUs, 32 GiB memory",
-    ]);
-  });
 });

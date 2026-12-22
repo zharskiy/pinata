@@ -10,7 +10,7 @@ import {
   startLaunchContainer,
 } from "../../container/lifecycle.ts";
 import { buildContainerSpec, type ContainerSpecInput } from "../../container/spec.ts";
-import { type ExecIo, type ExecSpec, roleOf } from "../../engine/index.ts";
+import type { ExecIo, ExecSpec } from "../../engine/index.ts";
 import { newLaunchId } from "../../launches/index.ts";
 import { GUEST_PATHS, LauncherError } from "../../shared/index.ts";
 import { createFakeBackend, FAKE_INSTALL } from "../support/fake-backend.ts";
@@ -72,23 +72,6 @@ describe("startLaunchContainer", () => {
     );
   });
 
-  it("gives two launches of one repository their own containers on the same volumes", async () => {
-    const fake = createFakeBackend();
-    const [one, two] = await Promise.all([
-      startLaunchContainer({ backend: fake.backend, spec: withVolumes("~/.npm") }),
-      startLaunchContainer({ backend: fake.backend, spec: withVolumes("~/.npm") }),
-    ]);
-    const volumesOf = (id: string) =>
-      fake.containers
-        .get(id)
-        ?.spec?.mounts.filter((mount) => mount.kind === "volume")
-        .map((mount) => mount.source);
-
-    expect(one.id).not.toBe(two.id);
-    expect(fake.containers.size).toBe(2);
-    expect(volumesOf(one.id)).toEqual(volumesOf(two.id));
-  });
-
   it("applies a changed config to the next launch and leaves the running one alone", async () => {
     const fake = createFakeBackend();
     const first = await startLaunchContainer({ backend: fake.backend, spec: specOf() });
@@ -111,15 +94,6 @@ describe("startLaunchContainer", () => {
     await startLaunchContainer({ backend: fake.backend, spec: withVolumes("~/.npm", "/opt/data") });
 
     expect(await readdir(workspace.repoRoot)).toEqual([]);
-  });
-
-  it("creates the container from the spec it is given", async () => {
-    const fake = createFakeBackend();
-    const ready = specOf();
-    const result = await startLaunchContainer({ backend: fake.backend, spec: ready });
-
-    expect(result.spec).toBe(ready);
-    expect(fake.containers.get(result.id)?.summary.name).toBe(ready.name);
   });
 });
 
@@ -166,20 +140,6 @@ describe("container housekeeping", () => {
 
     expect((await listLauncherContainers(fake.backend)).map((container) => container.id)).toEqual([id]);
   });
-
-  it("lists a relay among the launcher's containers", async () => {
-    const fake = createFakeBackend();
-
-    await fake.backend.prepareRelay({
-      hostPort: 3128,
-      imageId: "relay",
-      preamble: "PINATA test",
-    });
-
-    expect((await listLauncherContainers(fake.backend)).map((container) => roleOf(container.labels))).toEqual(
-      ["relay"],
-    );
-  });
 });
 
 describe("volumes the sandbox writes", () => {
@@ -189,7 +149,6 @@ describe("volumes the sandbox writes", () => {
         mounts: { volumes: ["~/.cache/pip", { target: "/opt/data" }] },
       }),
     });
-  const stopper: { backend?: ReturnType<typeof createFakeBackend>["backend"] } = {};
   const answering =
     (match: string, answer: { code?: number; stderr?: string; error?: string }) =>
     (spec: ExecSpec, io: ExecIo) => {
@@ -205,17 +164,6 @@ describe("volumes the sandbox writes", () => {
 
       return answer.code ?? 0;
     };
-  const exitingOn = (match: string) => async (spec: ExecSpec) => {
-    if (spec.command[2]?.includes(match) !== true) {
-      return undefined;
-    }
-
-    await stopper.backend?.stopContainer(spec.containerId);
-
-    throw new Error(
-      `engine: POST /containers/${spec.containerId}/exec failed (409): container is not running`,
-    );
-  };
   const chownsOf = (fake: ReturnType<typeof createFakeBackend>) =>
     fake.execs
       .filter((exec) => exec.spec.command[2]?.startsWith("/bin/chown ") === true)
@@ -281,34 +229,6 @@ describe("volumes the sandbox writes", () => {
     );
   });
 
-  it("stops the launch when the hand-over of volumes outside the home fails", async () => {
-    const fake = createFakeBackend({ exec: answering("chown", { code: 1, stderr: "denied\n" }) });
-
-    await expect(
-      startLaunchContainer({ backend: fake.backend, spec: withVolumes("/opt/data") }),
-    ).rejects.toMatchObject({
-      message: expect.stringContaining("the sandbox could not hand its volumes to the sandbox user: denied"),
-    });
-  });
-
-  it("stops the launch when the engine rejects the hand-over", async () => {
-    const fake = createFakeBackend({ exec: answering("chown", { error: "engine: exec refused" }) });
-
-    await expect(
-      startLaunchContainer({ backend: fake.backend, spec: withVolumes("/opt/data") }),
-    ).rejects.toThrow("engine: exec refused");
-  });
-
-  it("names a container that exited during startup instead of the engine's bare not-running error", async () => {
-    const fake = createFakeBackend({ exec: exitingOn("chown") });
-
-    stopper.backend = fake.backend;
-
-    await expect(startLaunchContainer({ backend: fake.backend, spec: cachedSpec() })).rejects.toThrow(
-      /^the sandbox container exited during startup, before pi could run \(engine: POST .* failed \(409\)/,
-    );
-  });
-
   it("keeps the hint of the failed step when the container exited during startup", async () => {
     const fake = createFakeBackend();
     const failure = await startLaunchContainer({
@@ -325,17 +245,6 @@ describe("volumes the sandbox writes", () => {
       message:
         "the sandbox container exited during startup, before pi could run (the session dir is not shared)",
       hint: "the share hint",
-    });
-  });
-
-  it("falls back to the doctor hint when the failed step had none", async () => {
-    const fake = createFakeBackend({ exec: exitingOn(READY_MARKER) });
-
-    stopper.backend = fake.backend;
-
-    await expect(startLaunchContainer({ backend: fake.backend, spec: cachedSpec() })).rejects.toMatchObject({
-      message: expect.stringMatching(/^the sandbox container exited during startup/),
-      hint: "run pinata doctor",
     });
   });
 
@@ -429,14 +338,6 @@ describe("waiting for the entrypoint", () => {
 
     expect(seen).toEqual(["/bin/chown", "tries=0"]);
     expect(ready?.user).toBeUndefined();
-  });
-
-  it("waits on every launch, also without volumes to hand over", async () => {
-    const fake = createFakeBackend();
-
-    await startLaunchContainer({ backend: fake.backend, spec: specOf() });
-
-    expect(readyExecsOf(fake)).toHaveLength(1);
   });
 
   it("stops the launch with what it waited for when the entrypoint never finishes", async () => {

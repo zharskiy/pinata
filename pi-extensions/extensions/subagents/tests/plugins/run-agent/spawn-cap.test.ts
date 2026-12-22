@@ -78,16 +78,6 @@ describe("per-agent spawn cap", () => {
     expect(nested()).toHaveLength(3);
   });
 
-  it("refuses the agent tool call with the same text", async () => {
-    const { lead, runtime, nested } = await setup({ maxChildrenPerAgent: 1 });
-    const tool = runtime.child(lead.id).spec.customTools?.find((spec) => spec.name === "run_agent");
-
-    await expect(tool?.execute({ agents: scouts(2) } as never, {} as never)).rejects.toThrow(
-      refusal(lead.id, 1, 0),
-    );
-    expect(nested()).toEqual([]);
-  });
-
   it("refuses every agent batch at 0", async () => {
     const { lead, startFrom, nested } = await setup({ maxChildrenPerAgent: 0 });
 

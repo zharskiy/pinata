@@ -17,7 +17,7 @@ const scrollWindow = (count: number, cursor: number, height: number) => {
 
 const NONE_AVAILABLE = "(none available)";
 
-export const moreRow = (theme: ThemeLike, arrow: "↑" | "↓", hidden: number, width: number) =>
+const moreRow = (theme: ThemeLike, arrow: "↑" | "↓", hidden: number, width: number) =>
   hidden > 0
     ? `${PAD}${theme.fg("dim", theme.truncate(`${arrow} ${groupedNumber(hidden)} more`, Math.max(1, width - theme.width(PAD))))}`
     : "";

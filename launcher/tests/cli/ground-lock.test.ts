@@ -11,7 +11,7 @@ import {
 import { run, runPinata } from "../../cli/index.ts";
 import { installIdOf, LABELS, roleOf } from "../../engine/index.ts";
 import { newLaunchId, registerLaunch } from "../../launches/index.ts";
-import { processMark, stateLayout, withFileLockIfFree } from "../../shared/index.ts";
+import { processMark, stateLayout } from "../../shared/index.ts";
 import { createFakeBackend, FAKE_NETWORK, FAKE_RELAY } from "../support/fake-backend.ts";
 import { tempDir } from "../support/temp-dir.ts";
 import { createHarness, fakeHarness } from "./harness.ts";
@@ -53,15 +53,6 @@ const start = (fake: Fake, stateDir: string, launchId: string, services = [DB, C
 };
 
 describe("the ground lock and the install-wide services", () => {
-  it("starts nothing and takes no lock without services", async () => {
-    const fake = createFakeBackend();
-    const stateDir = tempDir("services");
-
-    await withGroundLock({ stateDir }, () => start(fake, stateDir, "own", []).started);
-
-    expect(fake.created).toEqual([]);
-  });
-
   it("waits for the ground lock, says so, then starts the services", async () => {
     const fake = createFakeBackend();
     const stateDir = tempDir("services");
@@ -120,36 +111,6 @@ describe("the ground lock and the install-wide services", () => {
     expect(kept.lines).toEqual([
       "pinata: the services in the config changed; they restart once every pi session has ended",
     ]);
-  });
-
-  it("waits while the ground lock is held, says so, then stops the idle ground", async () => {
-    const { fake, harness } = await fakeHarness();
-    const stateDir = harness.stateDir;
-    const release = { now: (): void => undefined };
-    const held = new Promise<void>((resolve) => {
-      release.now = resolve;
-    });
-
-    await start(fake, stateDir, "own").started;
-
-    const holding = withGroundLock({ stateDir }, () => held);
-
-    await sleep(20);
-
-    const stopping = stopIdleGround(harness.deps, fake.backend);
-
-    await sleep(300);
-
-    expect(live(fake)).toEqual(["pod", "service", "service"]);
-    expect(harness.stderr()).toContain(CLEANUP_WAITING);
-
-    release.now();
-
-    await holding;
-
-    await stopping;
-
-    expect(live(fake)).toEqual([]);
   });
 
   it("waits for the ground lock in stop, says so without offering Ctrl-C, then stops the proxy once", async () => {
@@ -300,50 +261,6 @@ describe("the ground lock and the install-wide services", () => {
     expect(harness.proxyStops()).toBe(1);
   });
 
-  it("removes this install's idle images over an hour old with the ground, and keeps a young one", async () => {
-    const { fake, harness } = await fakeHarness();
-    const own = { [LABELS.managed]: "true", [LABELS.install]: installIdOf(harness.stateDir) };
-
-    fake.plantImage(["pinata-sandbox:old"], own);
-
-    fake.ageImages(2 * 60 * 60);
-
-    fake.plantImage(["pinata-sandbox:young"], own);
-
-    const lines = await stopIdleGround(harness.deps, fake.backend);
-    const tags = (await fake.backend.listImages()).flatMap((image) => image.tags);
-
-    expect(lines).toContain("removed image pinata-sandbox:old");
-    expect(tags).toEqual(["pinata-sandbox:young"]);
-  });
-
-  it("collects the images after it lets go of the ground lock", async () => {
-    const fake = createFakeBackend();
-    const held: boolean[] = [];
-    const harness = await createHarness({
-      backend: () => ({
-        ...fake.backend,
-        removeImage: async (reference) => {
-          const probe = await withFileLockIfFree(stateLayout(harness.stateDir).groundLock, async () => true);
-
-          held.push(probe.busy);
-
-          return fake.backend.removeImage(reference);
-        },
-      }),
-    });
-    const own = { [LABELS.managed]: "true", [LABELS.install]: installIdOf(harness.stateDir) };
-
-    fake.plantImage(["pinata-sandbox:old"], own);
-
-    fake.ageImages(2 * 60 * 60);
-
-    const lines = await stopIdleGround(harness.deps, harness.deps.backend());
-
-    expect(lines).toContain("removed image pinata-sandbox:old");
-    expect(held).toEqual([false]);
-  });
-
   it("collects no images while a session is live", async () => {
     const { fake, harness } = await fakeHarness();
     const own = { [LABELS.managed]: "true", [LABELS.install]: installIdOf(harness.stateDir) };
@@ -370,21 +287,6 @@ describe("the ground lock and the install-wide services", () => {
     expect(await runPinata(["stop"], harness.deps)).toBe(0);
     expect(harness.stderr()).toContain("the sweep of the folders' leftover sandboxes failed");
     expect(harness.stderr()).toContain("the sandbox network, proxy and services were not all stopped");
-    expect(harness.proxyStops()).toBe(1);
-  });
-
-  it("warns once that unused images were not removed when the daily clean-up cannot list them, and finishes the sweep", async () => {
-    const fake = createFakeBackend();
-    const harness = await createHarness({
-      backend: () => ({
-        ...fake.backend,
-        listImages: () => Promise.reject(new Error("engine broke")),
-      }),
-    });
-
-    expect(await runPinata(["stop"], harness.deps)).toBe(0);
-    expect(harness.stderr().split("unused images were not all removed").length - 1).toBe(1);
-    expect(harness.stderr()).not.toContain("the sweep of leftover sandboxes failed");
     expect(harness.proxyStops()).toBe(1);
   });
 });

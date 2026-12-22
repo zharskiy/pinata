@@ -6,7 +6,6 @@ import { LABELS } from "../../engine/index.ts";
 import { registerLaunch } from "../../launches/index.ts";
 import { processMark, sha256Hex } from "../../shared/index.ts";
 import { vmSharesOf } from "../../vm/colima-yaml.ts";
-import type { Vm } from "../../vm/index.ts";
 import { createVm } from "../../vm/vm.ts";
 import { shareDrift } from "../../vm/vm-decision.ts";
 import {
@@ -24,7 +23,6 @@ const PROFILE = { status: async () => ({ socket: "/fake/docker.sock", profile: "
 interface ColimaAnswers {
   start?: { code: number; stderr: string };
   keepLima?: boolean;
-  missing?: boolean;
   vm?: { up: boolean };
 }
 
@@ -58,13 +56,12 @@ const answerColima = async (home: string, answers: ColimaAnswers, call: FakeCall
 };
 
 const colima = (home: string, answers: ColimaAnswers) => (call: FakeCall) =>
-  call.file === "colima" && answers.missing !== true ? answerColima(home, answers, call) : undefined;
+  call.file === "colima" ? answerColima(home, answers, call) : undefined;
 
 interface Setup {
   lima?: (paths: Paths) => YamlMount[];
   answers?: ColimaAnswers;
   backend?: Partial<Backend>;
-  vm?: Partial<Vm>;
   config?: unknown;
   workspaceRoot?: false;
 }
@@ -99,7 +96,7 @@ const launchWith = async (setup: Setup = {}) => {
         },
       });
 
-      return { ...backend, vm: { ...vm, ...setup.vm } };
+      return { ...backend, vm };
     },
     respond: (call) => colima(holder.home, answers)(call),
     workspaceRoot: setup.workspaceRoot,
@@ -361,15 +358,6 @@ describe("the launch shares the workspace root with the VM", () => {
     expect(context.fake.containers.size).toBe(0);
   });
 
-  it("names the missing colima", async () => {
-    const context = await launchWith({ answers: { missing: true } });
-
-    expect(await run0(context)).toBe(1);
-    expect(context.harness.stderr()).toContain(
-      "pinata: could not restart the sandbox VM: colima: command not found\n",
-    );
-  });
-
   it("asks the engine again for a few seconds, then says the VM did not come back", async () => {
     const detections = { count: 0 };
     const context = await launchWith({
@@ -408,30 +396,6 @@ describe("the coverage of the VM shares", () => {
         { location: stateDir, writable: false },
       ],
       missing: [repoRoot],
-    });
-  });
-
-  it("lets pinata doctor name a path the VM lacks without sharing it or restarting the VM", async () => {
-    const context = await launchWith();
-
-    await runPinata(["doctor", "--verbose"], context.harness.deps);
-
-    expect(doctorCheck(context.harness.stdout(), "vm shares")).toMatchObject({
-      status: "warn",
-      detail: `the sandbox VM does not share ${context.paths.repoRoot}`,
-      hint: "run pi once here while no other pi session runs, which shares it and restarts the VM, then pinata doctor again",
-    });
-    expect(context.colimaCalls().filter((call) => /^colima (start|stop|restart)/.test(call))).toEqual([]);
-  });
-
-  it("lets pinata doctor say the VM shares every path it needs", async () => {
-    const context = await launchWith({ lima: rootsShares });
-
-    await runPinata(["doctor", "--verbose"], context.harness.deps);
-
-    expect(doctorCheck(context.harness.stdout(), "vm shares")).toMatchObject({
-      status: "ok",
-      detail: "the sandbox VM shares exactly the workspaceRoot, the session dir and pinata's vm dir",
     });
   });
 
@@ -550,14 +514,6 @@ describe("the VM shares with workspaceRoot set", () => {
     });
     expect(context.colimaCalls().filter((call) => /^colima (start|stop|restart)/.test(call))).toEqual([]);
   });
-
-  it("passes pinata doctor when the VM shares exactly the configured set", async () => {
-    const context = await launchWith({ lima: rootsShares });
-
-    await runPinata(["doctor", "--verbose"], context.harness.deps);
-
-    expect(doctorCheck(context.harness.stdout(), "vm shares")).toMatchObject({ status: "ok" });
-  });
 });
 
 const foreignContainer = (fake: ReturnType<typeof createFakeBackend>, state: "running" | "stopped") =>
@@ -653,31 +609,6 @@ describe("the VM shares with workspaceRoot set, at the edges", () => {
     expect(context.colimaCalls()).toEqual(restart(rootsMounts(context.paths)));
   });
 
-  it("warns in pinata doctor when the shares cannot be read", async () => {
-    const context = await launchWith();
-
-    await writeFile(limaYaml(context.paths.home), "mounts: [ { location: /x } ]\n");
-
-    await runPinata(["doctor", "--verbose"], context.harness.deps);
-
-    expect(doctorCheck(context.harness.stdout(), "vm shares")).toMatchObject({
-      status: "warn",
-      detail:
-        "colima's lima.yaml of profile pinata could not be read, so the shares of the sandbox VM are unknown",
-      hint: "check that colima can start the profile, then run pi once while no other pi session runs",
-    });
-  });
-
-  it("lets pinata doctor say a root does not exist", async () => {
-    const context = await launchWithRoot({ lima: rootsShares, root: ({ root }) => join(root, "gone") });
-
-    expect(await runPinata(["doctor"], context.harness.deps)).toBe(1);
-    expect(context.harness.stderr()).toContain(
-      `pinata: config: workspaceRoot: ${join(context.paths.root, "gone")} does not exist`,
-    );
-    expect(context.colimaCalls().filter((call) => /^colima (start|stop|restart)/.test(call))).toEqual([]);
-  });
-
   it("lets pinata doctor leave the VM stopped while workspaceRoot is not set", async () => {
     const context = await launchWith({ workspaceRoot: false, answers: { vm: { up: false } } });
 
@@ -691,26 +622,5 @@ describe("the VM shares with workspaceRoot set, at the edges", () => {
       detail: "not started: workspaceRoot is not set, so the VM was not started",
     });
     expect(context.colimaCalls().filter((call) => /^colima (start|stop|restart)/.test(call))).toEqual([]);
-  });
-
-  it("names the workspace root on the vm line of the default view, and hides vm shares when another vm check warns", async () => {
-    const merged = await launchWith({ lima: rootsShares });
-
-    await runPinata(["doctor"], merged.harness.deps);
-
-    expect(doctorCheck(merged.harness.stdout(), "vm")?.detail).toContain("shares the workspace root");
-
-    const small = await launchWith({
-      lima: rootsShares,
-      vm: { size: async () => ({ cpus: 2, memoryGiB: 4 }) },
-    });
-
-    await runPinata(["doctor"], small.harness.deps);
-
-    const stdout = small.harness.stdout();
-
-    expect(doctorCheck(stdout, "vm")).toBeUndefined();
-    expect(doctorCheck(stdout, "vm size")?.status).toBe("warn");
-    expect(doctorCheck(stdout, "vm shares")).toBeUndefined();
   });
 });

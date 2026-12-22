@@ -4,7 +4,6 @@ import { createRequire, findPackageJSON } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { stripVTControlCharacters } from "node:util";
-import * as ai from "@earendil-works/pi-ai";
 import {
   fauxAssistantMessage,
   fauxProvider,
@@ -157,81 +156,6 @@ describe("pi adapter conformance", () => {
     expect(bundled.filter((file) => readFileSync(file, "utf8").includes(read))).not.toEqual([]);
   });
 
-  it("reports the installed pi version as its VERSION", () => {
-    expect(pi.VERSION).toBe(installedVersion("@earendil-works/pi-coding-agent"));
-  });
-
-  it("finds every pi export the adapter uses", () => {
-    const required = [
-      "createAgentSession",
-      "createCodemodeExtension",
-      "createMcpExtension",
-      "createToolSearchExtension",
-      "DefaultResourceLoader",
-      "SessionManager",
-      "SettingsManager",
-      "ModelRuntime",
-      "AssistantMessageComponent",
-      "UserMessageComponent",
-      "ToolExecutionComponent",
-      "CustomMessageComponent",
-      "createBashToolDefinition",
-      "createEditToolDefinition",
-      "createFindToolDefinition",
-      "createGrepToolDefinition",
-      "createLsToolDefinition",
-      "createPowerShellToolDefinition",
-      "createReadToolDefinition",
-      "createWriteToolDefinition",
-      "getAgentDir",
-      "getMarkdownTheme",
-      "initTheme",
-      "formatReadLineRange",
-      "keyText",
-      "copyToClipboard",
-      "getDocsPath",
-      "getExamplesPath",
-      "getReadmePath",
-      "estimateTokens",
-      "getLastAssistantUsage",
-      "DEFAULT_COMPACTION_SETTINGS",
-      "CustomEditor",
-    ];
-
-    const requiredTui = [
-      "Container",
-      "Editor",
-      "isKeyRelease",
-      "Key",
-      "matchesKey",
-      "mixColors",
-      "replaceControlCharacters",
-      "ScrollView",
-      "Text",
-      "truncateToWidth",
-      "TuiMainScreen",
-      "wrapTextWithAnsi",
-    ];
-
-    const requiredAi = ["contentText", "getCurrentSystemMessage", "getSupportedThinkingLevels"];
-
-    expect(required.filter((name) => !(name in pi))).toEqual([]);
-    expect(requiredAi.filter((name) => !(name in ai))).toEqual([]);
-    expect(requiredTui.filter((name) => !(name in tui))).toEqual([]);
-  });
-
-  it("has the session manager and TUI methods the adapter calls", () => {
-    const session = ["buildSessionProjection", "buildContextEntries", "getEntries", "getBranch", "getLeafId"];
-    const screen = ["hasOverlay", "showOverlay", "hideOverlay", "requestRender"];
-
-    expect(
-      session.filter((name) => typeof Reflect.get(pi.SessionManager.prototype, name) !== "function"),
-    ).toEqual([]);
-    expect(
-      screen.filter((name) => typeof Reflect.get(tui.TuiMainScreen.prototype, name) !== "function"),
-    ).toEqual([]);
-  });
-
   it("resets the thinking level inside a model switch after setting the model and before model_select", async () => {
     const seen: string[] = [];
     const factory: pi.ExtensionFactory = (api) => {
@@ -289,25 +213,9 @@ describe("pi adapter conformance", () => {
     vi.unstubAllEnvs();
   });
 
-  it("has the settings manager methods the default model and thinking saves call", () => {
-    const methods = [
-      "setDefaultModelAndProvider",
-      "setDefaultThinkingLevel",
-      "getEnabledModels",
-      "setEnabledModels",
-      "flush",
-      "drainErrors",
-    ];
-
-    expect(typeof pi.SettingsManager.create).toBe("function");
-    expect(
-      methods.filter((name) => typeof Reflect.get(pi.SettingsManager.prototype, name) !== "function"),
-    ).toEqual([]);
-  });
-
-  it("gives extensions the API and UI methods the adapter calls, and tools their source path and exposure", async () => {
+  it("gives extensions their tools' exposure and namespace", async () => {
     const dir = temp.make("pi-conformance-");
-    const seen: { api?: pi.ExtensionAPI; ui?: pi.ExtensionUIContext } = {};
+    const seen: { api?: pi.ExtensionAPI } = {};
 
     try {
       vi.stubEnv("PI_CODING_AGENT_DIR", dir);
@@ -328,9 +236,6 @@ describe("pi adapter conformance", () => {
                 ...namedTool("mcp__probe_srv__search"),
                 namespace: { name: "mcp__probe_srv", aliases: ["probe"] },
               } as never);
-              api.on("session_start", (_event, ctx) => {
-                seen.ui = ctx.ui;
-              });
             },
           },
         ],
@@ -350,35 +255,8 @@ describe("pi adapter conformance", () => {
 
       await session.bindExtensions({ mode: "print" });
 
-      const api = [
-        "registerEntryRenderer",
-        "registerToolRenderer",
-        "registerMessageRenderer",
-        "getSettings",
-        "getAllTools",
-        "getActiveTools",
-        "getCommands",
-      ];
-      const ui = [
-        "custom",
-        "getEditorComponent",
-        "setEditorComponent",
-        "setWidget",
-        "onTerminalInput",
-        "setHiddenThinkingLabel",
-      ];
       const probe = seen.api?.getAllTools().find((tool) => tool.name === "probe_tool");
 
-      expect(api.filter((name) => typeof Reflect.get(seen.api ?? {}, name) !== "function")).toEqual([]);
-      expect(ui.filter((name) => typeof Reflect.get(seen.ui ?? {}, name) !== "function")).toEqual([]);
-      expect(typeof seen.api?.getSettings()).toBe("object");
-      expect(Reflect.has(seen.ui ?? {}, "theme")).toBe(true);
-      expect(
-        ["getBgAnsi", "italic", "inverse"].filter(
-          (name) => typeof Reflect.get(pi.Theme.prototype, name) !== "function",
-        ),
-      ).toEqual([]);
-      expect(typeof probe?.sourceInfo.path).toBe("string");
       expect(probe?.exposure).toBe("model-only");
       expect(
         seen.api?.getAllTools().find((tool) => tool.name === "mcp__probe_srv__search")?.namespace,
@@ -465,14 +343,6 @@ describe("pi adapter conformance", () => {
     ]);
   });
 
-  it("exposes the model registry methods the model resolver reads", () => {
-    const methods = ["getAll", "find", "hasConfiguredAuth"];
-
-    expect(
-      methods.filter((name) => typeof Reflect.get(pi.ModelRegistry.prototype, name) !== "function"),
-    ).toEqual([]);
-  });
-
   it("names the same thinking levels as pi", () => {
     expect(
       getSupportedThinkingLevels({ reasoning: true, thinkingLevelMap: { xhigh: "x", max: "m" } } as never),
@@ -525,7 +395,6 @@ describe("pi adapter conformance", () => {
     createChildExtension(promptRecordEntry("test-ext"))(api as never);
 
     expect(fire("session_before_compact", { reason: "threshold" })).toEqual([{ cancel: true }]);
-    expect(fire("session_before_compact", { reason: "overflow" })).toEqual([{ cancel: true }]);
   });
 
   it("reads the assistant texts of a child's final run from pi's session entries", () => {
@@ -572,14 +441,6 @@ describe("pi adapter conformance", () => {
     session.appendCustomMessageEntry("req", "now", true);
     session.appendMessage(assistant("new answer"));
 
-    expect(
-      session.getEntries().map((entry) => [entry.type, "display" in entry ? entry.display : undefined]),
-    ).toEqual([
-      ["message", undefined],
-      ["message", undefined],
-      ["custom_message", true],
-      ["message", undefined],
-    ]);
     expect(finalRunTexts(session.getEntries())).toEqual(["new answer"]);
   });
 
@@ -1109,14 +970,6 @@ describe("pi adapter conformance", () => {
       expect(active.filter((name) => name.startsWith("mcp__"))).toEqual([]);
     });
 
-    it("keeps the main session's tools and every MCP tool for tools: all", async () => {
-      const { names } = await sessionTools(
-        childToolNames({ tools: undefined, customNames: [] }, () => ["read", "web_fetch"]),
-      );
-
-      expect(names).toEqual([...LATE_MCP, "read", "web_fetch"]);
-    });
-
     it("keeps no tool at all for tools: []", async () => {
       const { names, active } = await sessionTools(
         childToolNames({ tools: [], customNames: [] }, noMainTools),
@@ -1295,20 +1148,6 @@ describe("pi adapter conformance", () => {
     const byName = (files: { name: string; path: string }[]) =>
       Object.fromEntries(files.map((file) => [file.name, file.path]));
 
-    it("finds the project's .pi and .agents skills and the user's skills, none of them loaded by a session", async () => {
-      const dirs = layout();
-      const found = byName(
-        await discoverSkills({ cwd: dirs.cwd, agentDir: dirs.agentDir, projectTrusted: true }),
-      );
-
-      expect(found).toEqual({
-        "project-skill": dirs.project,
-        "project-agents-skill": dirs.projectAgents,
-        "user-skill": dirs.user,
-        "user-agents-skill": dirs.userAgents,
-      });
-    });
-
     const scopes = (files: { name: string; scope: string }[]) =>
       Object.fromEntries(files.map((file) => [file.name, file.scope]));
 
@@ -1356,32 +1195,6 @@ describe("pi adapter conformance", () => {
       );
 
       expect(found).toEqual({ "user-skill": dirs.user, "user-agents-skill": dirs.userAgents });
-    });
-
-    it("follows the skills entries of the user and project settings files, each from its own dir", async () => {
-      const dirs = layout();
-      const extra = skillAt(join(dirs.cwd, "team-skills"), "team-skill");
-
-      writeFileSync(join(dirs.cwd, ".pi", "settings.json"), JSON.stringify({ skills: ["../team-skills"] }));
-
-      const found = byName(
-        await discoverSkills({ cwd: dirs.cwd, agentDir: dirs.agentDir, projectTrusted: true }),
-      );
-
-      expect(found["team-skill"]).toBe(extra);
-    });
-
-    it("finds the skills of a local package named in the project settings", async () => {
-      const dirs = layout();
-      const packaged = skillAt(join(dirs.cwd, "pkg", "skills"), "package-skill");
-
-      writeFileSync(join(dirs.cwd, ".pi", "settings.json"), JSON.stringify({ packages: ["../pkg"] }));
-
-      const found = byName(
-        await discoverSkills({ cwd: dirs.cwd, agentDir: dirs.agentDir, projectTrusted: true }),
-      );
-
-      expect(found["package-skill"]).toBe(packaged);
     });
 
     it("ignores the ! and - exclusions of both settings files, which still hide the skills from a main session", async () => {
@@ -1997,10 +1810,6 @@ describe("pi adapter conformance", () => {
         .map((line) => stripVTControlCharacters(line.replace(OSC133_ZONE_PREFIX, "")));
 
       expect(lines).toEqual([" ".repeat(12), "  hello     ", " ".repeat(12)]);
-    });
-
-    it("routes clicks in a container by the child layout of the last render", () => {
-      expect(typeof tui.Container.prototype.handleMouse).toBe("function");
     });
 
     it("takes the hidden thinking label as the fourth constructor argument", () => {

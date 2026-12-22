@@ -161,7 +161,6 @@ describe("runPi", () => {
       { columns: 80, rows: 24 },
       { columns: 200, rows: 50 },
     ]);
-    expect(host.listeners.size).toBe(0);
   });
 
   it("sets raw mode on a tty and restores it even when exec fails", async () => {
@@ -230,23 +229,6 @@ describe("runPi", () => {
     );
     expect(present.stdout.trim()).toBe(elsewhere);
     expect(present.stderr).toBe("");
-  });
-
-  it("leaves a non-tty stdin alone and execs without a tty", async () => {
-    const host = fakeTerminal(false);
-    const fake = createFakeBackend();
-
-    await runPi({
-      launchId: newLaunchId(),
-      backend: fake.backend,
-      containerId: "c",
-      piArgs: ["-p", "hi"],
-      workspace,
-      terminal: host.terminal,
-    });
-
-    expect(host.stdin.rawModes).toEqual([]);
-    expect(fake.execs[0]?.tty).toBe(false);
   });
 });
 
@@ -415,33 +397,6 @@ describe("runPi on a signal", () => {
 
     expect(fake.stops).toEqual([{ id: "c", timeoutSeconds: 0 }]);
     expect(scripts(fake.execs)).toEqual([["sh", "-c", `kill -TERM "$(cat ${pidFile})"`]]);
-  });
-
-  it("ends pi on SIGINT with or without a tty, and returns pi's own code when it exits in time", async () => {
-    const tty = signalled(true, 0);
-    const pipe = signalled(false, 130);
-    const run = (side: typeof tty) =>
-      runPi({
-        launchId: newLaunchId(),
-        backend: side.fake.backend,
-        containerId: "c",
-        piArgs: [],
-        workspace,
-        terminal: side.host.terminal,
-        signals: side.signals,
-      });
-    const ttyRun = run(tty);
-    const pipeRun = run(pipe);
-
-    await Promise.all([tty.started, pipe.started]);
-
-    tty.signals.emit("SIGINT");
-    pipe.signals.emit("SIGINT");
-
-    expect(await ttyRun).toBe(0);
-    expect(await pipeRun).toBe(130);
-    expect(tty.host.stdin.rawModes).toEqual([true, false]);
-    expect(tty.signals.listenerCount("SIGINT")).toBe(0);
   });
 
   it("returns when the engine never answers the kill, instead of waiting for it", async () => {

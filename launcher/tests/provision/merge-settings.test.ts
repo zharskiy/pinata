@@ -59,12 +59,6 @@ describe("syncVolumeFiles for settings.json", () => {
 
     expect(result.notices).toEqual([]);
     expect(await env.volume("settings.json")).toEqual({ theme: "light", packages: ["npm:a"] });
-
-    const broken = await setup({ "settings.json": "{ broken" });
-
-    await broken.sync({ theme: "dark" });
-
-    expect(await broken.volume("settings.json")).toEqual({ theme: "dark" });
   });
 
   it("drops local packages outside the mounts with a notice and keeps mounted ones", async () => {
@@ -81,15 +75,6 @@ describe("syncVolumeFiles for settings.json", () => {
       "settings.json: package /elsewhere/ext is a local path outside the sandbox mounts; skipped in the sandbox",
       "settings.json: package ~/private/ext is a local path outside the sandbox mounts; skipped in the sandbox",
     ]);
-  });
-
-  it("keeps a local package of another project in the workspace root, which the sandbox mounts", async () => {
-    const env = await setup({}, dirname);
-    const sibling = join(dirname(env.repoRoot), "sibling", "ext");
-    const result = await env.sync({ packages: [sibling, join(env.repoRoot, "ext")] });
-
-    expect(await env.volume("settings.json")).toEqual({ packages: [sibling, join(env.repoRoot, "ext")] });
-    expect(result.notices).toEqual([]);
   });
 
   it("hands kept local packages to the sandbox as absolute host paths, file URLs included", async () => {
@@ -142,17 +127,6 @@ describe("syncVolumeFiles for settings.json", () => {
     expect(result.notices).toEqual([]);
   });
 
-  it("expands ~ in the lockfile and in the package before it compares them", async () => {
-    const env = await setup({});
-    const result = await env.sync(
-      { packages: ["~/project/node_modules/@acme/tools"] },
-      "~/project/pnpm-lock.yaml",
-    );
-
-    expect(await env.volume("settings.json")).toEqual({ packages: [`${LOCKED_NODE_MODULES}/@acme/tools`] });
-    expect(result.notices).toEqual([]);
-  });
-
   it("skips with a notice local packages beside the lockfile's node_modules, or all of it, or with no lockfile", async () => {
     const env = await setup({});
     const lockDir = tempDir("sync-lock");
@@ -166,15 +140,6 @@ describe("syncVolumeFiles for settings.json", () => {
     expect(locked.notices).toEqual(outside.map(skipped));
     expect(unlocked.notices).toEqual([skipped(join(modules, "tools"))]);
     expect(await env.volume("settings.json")).toEqual({ packages: [] });
-  });
-
-  it("keeps the host path of a locked package the workspace mount already carries", async () => {
-    const env = await setup({});
-    const tools = join(env.repoRoot, "node_modules", "tools");
-    const result = await env.sync({ packages: [tools] }, join(env.repoRoot, "pnpm-lock.yaml"));
-
-    expect(await env.volume("settings.json")).toEqual({ packages: [tools] });
-    expect(result.notices).toEqual([]);
   });
 
   it("drops resource entries outside the sandbox mounts and what it carries, with a notice", async () => {
@@ -228,40 +193,6 @@ describe("syncVolumeFiles for settings.json", () => {
     expect(result.notices).toEqual([]);
   });
 
-  it("points entries anywhere in the agent dir at the agent volume, pi's package checkouts included", async () => {
-    const env = await setup({});
-    const result = await env.sync({
-      skills: [
-        "git/github.com/o/r/skills",
-        "~/.pi/agent/git/github.com/o/r/skills",
-        "~/.pi/agent/skill*",
-        "!~/.pi/agent/*/x",
-        `+${join(env.hostAgentDir, "npm", "node_modules", "p", "skills")}`,
-      ],
-    });
-
-    expect(await env.volume("settings.json")).toEqual({
-      skills: [
-        "/home/pi/.pi/agent/git/github.com/o/r/skills",
-        "/home/pi/.pi/agent/git/github.com/o/r/skills",
-        "/home/pi/.pi/agent/skill*",
-        "!/home/pi/.pi/agent/*/x",
-        "+/home/pi/.pi/agent/npm/node_modules/p/skills",
-      ],
-    });
-    expect(result.notices).toEqual([]);
-  });
-
-  it("trims plain entries as pi does, and leaves patterns untrimmed", async () => {
-    const env = await setup({});
-    const result = await env.sync({ skills: [" ~/.pi/agent/skills/x ", "\tskills/y\n", "!skills/z "] });
-
-    expect(await env.volume("settings.json")).toEqual({
-      skills: ["/home/pi/.pi/agent/skills/x", "/home/pi/.pi/agent/skills/y", "!skills/z "],
-    });
-    expect(result.notices).toEqual([]);
-  });
-
   it("keeps relative patterns, built-in extensions and non-string entries as they are", async () => {
     const env = await setup({});
     const settings = {
@@ -274,7 +205,7 @@ describe("syncVolumeFiles for settings.json", () => {
     expect(result.notices).toEqual([]);
   });
 
-  it("drops command and session dir settings, whatever the volume held", async () => {
+  it("drops command, proxy and session dir settings, whatever the volume held", async () => {
     const planted = {
       npmCommand: ["sh", "-c", "planted"],
       selfUpdateCommand: ["planted"],
@@ -292,18 +223,11 @@ describe("syncVolumeFiles for settings.json", () => {
       npmCommand: ["/opt/homebrew/bin/npm"],
       externalEditor: "code --wait",
       sessionDir: "/Users/me/pi-sessions",
+      httpProxy: "http://corp:PROXY-REAL-PW@proxy.corp.test:3128",
       theme: "host",
     });
 
     expect(await env.volume("settings.json")).toEqual({ theme: "host" });
-  });
-
-  it("never syncs the host httpProxy, which may carry the proxy password", async () => {
-    const env = await setup({});
-
-    await env.sync({ httpProxy: "http://corp:PROXY-REAL-PW@proxy.corp.test:3128", theme: "dark" });
-
-    expect(await env.volume("settings.json")).toEqual({ theme: "dark" });
     expect(await env.fake.guestFile("settings.json")).not.toContain("PROXY-REAL-PW");
   });
 

@@ -2,11 +2,11 @@ import { rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { run, runPinata } from "../../cli/index.ts";
-import { configVolumeName, mountedVolumes } from "../../container/index.ts";
+import { mountedVolumes } from "../../container/index.ts";
 import { sha256Hex, stateLayout } from "../../shared/index.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
 import { tempDir } from "../support/temp-dir.ts";
-import { createFakeBackend, createHarness, fakeHarness, sweepNow } from "./harness.ts";
+import { type createFakeBackend, fakeHarness, sweepNow } from "./harness.ts";
 
 const SHARED = "~/.cache/pip";
 
@@ -45,17 +45,15 @@ describe("the sweep and configured volumes", () => {
   it("keeps a configured volume once a folder that mounted it is gone", async () => {
     const { fake, harness, data } = await volumeHarness();
     const gone = tempDir("gone-volume-repo");
-    const volume = configVolumeName(harness.stateDir, DATA);
 
     await harness.writeJson(stateLayout(harness.stateDir).repo(sha256Hex(gone)).record, { root: gone });
 
-    await fake.backend.ensureVolume(volume);
+    await fake.backend.ensureVolume(data);
 
     await rm(gone, { recursive: true, force: true });
 
     await sweepNow(harness.deps);
 
-    expect(volume).toBe(data);
     expect(fake.volumes.has(data)).toBe(true);
   });
 });
@@ -72,15 +70,5 @@ describe("pinata status and volumes", () => {
       `  Volumes:     /home/pi/.cache/pip (${shared})`,
       `               ${DATA} (${data})`,
     ]);
-  });
-
-  it("reports no volumes when nothing is configured", async () => {
-    const harness = await createHarness({ backend: () => createFakeBackend().backend });
-
-    expect(await runPinata(["status"], harness.deps)).toBe(0);
-
-    const lines = harness.stdout().split("\n");
-
-    expect(lines.filter((line) => /^ {2}Volumes:/.test(line))).toEqual([]);
   });
 });

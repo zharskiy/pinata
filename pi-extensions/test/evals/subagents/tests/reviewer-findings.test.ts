@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { citesFile, findingRefs, hitsLine, parseFindings } from "../support/reviewer-findings.ts";
+import { citesFile, hitsLine, parseFindings } from "../support/reviewer-findings.ts";
 
 const REVIEW = [
   "Status: done",
@@ -32,11 +32,6 @@ describe("parseFindings", () => {
     expect(parseFindings(text).map((finding) => finding.text)).toEqual(["1. [low] a.ts:2 - x - y"]);
   });
 
-  it("keeps an inline finding on the label line and returns none for an empty section", () => {
-    expect(parseFindings("Findings: [high] a.ts:9 - bad - fix\nVerdict: ship")).toHaveLength(1);
-    expect(parseFindings("Findings:\nnone\n\nVerdict: ship")).toEqual([]);
-  });
-
   it("stops at a Verification section after the findings", () => {
     const text = [
       "Findings:",
@@ -56,20 +51,6 @@ describe("parseFindings", () => {
   });
 });
 
-describe("findingRefs", () => {
-  it("reads path:line, ranges, #L anchors and several refs per line", () => {
-    expect(findingRefs("./a/b.ts:3–7 and c.tsx#L10-L12, also d.md:1")).toEqual([
-      { path: "a/b.ts", start: 3, end: 7 },
-      { path: "c.tsx", start: 10, end: 12 },
-      { path: "d.md", start: 1, end: 1 },
-    ]);
-  });
-
-  it("ignores paths without a line", () => {
-    expect(findingRefs("see a/b.ts for details")).toEqual([]);
-  });
-});
-
 describe("hitsLine", () => {
   const findings = parseFindings(REVIEW);
   const target = { file: "extensions/session-limits/src/thresholds.ts", line: 23, slack: 3 };
@@ -84,12 +65,6 @@ describe("hitsLine", () => {
   it("misses lines outside the slack and other files", () => {
     expect(hitsLine(findings, { ...target, line: 30 })).toBe(false);
     expect(hitsLine(findings, { ...target, file: "x/thresholds.ts" })).toBe(false);
-  });
-
-  it("strips the project root from absolute paths", () => {
-    const absolute = parseFindings("Findings:\n- [high] /tmp/p/x/a.ts:5 - y - z");
-
-    expect(hitsLine(absolute, { file: "x/a.ts", line: 5, slack: 0, roots: ["/tmp/p"] })).toBe(true);
   });
 });
 

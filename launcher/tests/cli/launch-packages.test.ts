@@ -12,8 +12,6 @@ const COMMIT_A = "a".repeat(40);
 
 const COMMIT_B = "b".repeat(40);
 
-const INSTALLING = "pinata: installing 1 extension in the shared pi folder; this can take a few minutes";
-
 const DEFERRED =
   "pinata: sandbox packages follow the host: git packages refresh at the next launch (another session is running)";
 
@@ -95,16 +93,8 @@ const hostGit = async (hostAgentDir: string, commit: string) => {
 describe("installing the configured extensions before pi starts", () => {
   it("installs what is missing inside the agent lock, after the sync and before pi", async () => {
     const env = await setup();
-    const first = await env.launch();
-
-    expect(first.code).toBe(0);
+    expect((await env.launch()).code).toBe(0);
     expect(env.events).toEqual(["list", "install locked=true synced=true", "list", "pi"]);
-    expect(first.stderr).toContain(INSTALLING);
-
-    const second = await env.launch();
-
-    expect(env.events.slice(4)).toEqual(["list", "pi"]);
-    expect(second.stderr).not.toContain("installing");
   });
 
   it("says which extension is still missing and starts pi anyway", async () => {

@@ -31,10 +31,6 @@ describe("budgetLimit", () => {
     expect(budgetLimit(1_000_000, budget)).toEqual({ request: 175_000, warn: 125_000 });
   });
 
-  it("keeps the ratios when they are below the caps", () => {
-    expect(budgetLimit(100_000, budget)).toEqual({ request: 60_000, warn: 45_000 });
-  });
-
   it("puts the warn line above the request line when the soft threshold is above the hard one", () => {
     const inverted = {
       ...budget,

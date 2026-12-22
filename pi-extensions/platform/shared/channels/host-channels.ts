@@ -47,7 +47,7 @@ const isUsage = (value: unknown): value is UsageTotals => {
   return COUNTS.every((key) => isAmount(value[key])) && COSTS.every((key) => isAmount(cost[key]));
 };
 
-export const parseBusySignal = (data: unknown): BusySignal | undefined => {
+const parseBusySignal = (data: unknown): BusySignal | undefined => {
   if (!isPlainObject(data) || !isLabel(data.source) || typeof data.busy !== "boolean") {
     return undefined;
   }

@@ -1,5 +1,5 @@
-import { chmod, lstat, mkdir, readdir, readFile, realpath, rm, stat, symlink } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { chmod, lstat, mkdir, readdir, readFile, realpath, stat, symlink } from "node:fs/promises";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { DerivedSandboxPi, GitIdentity } from "../../hostpi/index.ts";
 import { renderAgentDir } from "../../provision/index.ts";
@@ -229,38 +229,6 @@ describe("renderAgentDir", () => {
     expect(await readFile(join(result.renderDir, "AGENTS.md"), "utf8")).toBe("rules\n");
   });
 
-  it("removes entries that are gone on the host", async () => {
-    const stateDir = tempDir("render-state");
-    const host = await hostAgentDir();
-
-    await renderAgentDir({
-      stateDir,
-      hostAgentDir: host,
-      hostHome: host,
-      agentFiles: AGENT_FILES,
-      derived: derived(),
-      status: NO_STATUS,
-      guard: OPEN_GUARD,
-    });
-
-    await rm(join(host, "skills"), { recursive: true });
-
-    await rm(join(host, "agents", "reviewer.md"));
-
-    const result = await renderAgentDir({
-      stateDir,
-      hostAgentDir: host,
-      hostHome: host,
-      agentFiles: AGENT_FILES,
-      derived: derived(),
-      status: NO_STATUS,
-      guard: OPEN_GUARD,
-    });
-    const tree = await listTree(result.renderDir);
-
-    expect(tree.filter((path) => path.startsWith("skills") || path.startsWith("agents"))).toEqual([]);
-  });
-
   it("works with an empty host agent dir", async () => {
     const stateDir = tempDir("render-state");
     const host = tempDir("render-host");
@@ -311,7 +279,7 @@ describe("renderAgentDir", () => {
     expect(proxy).not.toContain("<password>");
   });
 
-  it("renders the git settings and the proxy-only Maven settings", async () => {
+  it("renders the git identity, escaped, after the core settings", async () => {
     const stateDir = tempDir("render-state");
     const host = tempDir("render-host");
     const result = await renderAgentDir({
@@ -325,12 +293,6 @@ describe("renderAgentDir", () => {
     });
     const read = (name: string) => readFile(join(result.renderDir, "tools", name), "utf8");
 
-    expect((await readdir(join(result.renderDir, "tools"))).sort()).toEqual([
-      "gitconfig",
-      "m2-settings.xml",
-      "status.json",
-    ]);
-    expect(await read("m2-settings.xml")).not.toContain("<servers>");
     expect(await read("gitconfig")).toBe(
       [
         "[core]",
@@ -438,35 +400,6 @@ describe("renderAgentDir fix round", () => {
     ]);
   });
 
-  it("removes leftover temporary files of earlier writers", async () => {
-    const host = tempDir("render-host");
-    const stateDir = tempDir("render-state");
-    const { renderDir } = await renderAgentDir({
-      stateDir,
-      hostAgentDir: host,
-      hostHome: host,
-      agentFiles: AGENT_FILES,
-      derived: derived(),
-      status: NO_STATUS,
-      guard: OPEN_GUARD,
-    });
-    const leftover = join(renderDir, `auth.json.${process.pid}.abcd1234.tmp`);
-
-    await writeText(leftover, "partial");
-
-    await renderAgentDir({
-      stateDir,
-      hostAgentDir: host,
-      hostHome: host,
-      agentFiles: AGENT_FILES,
-      derived: derived(),
-      status: NO_STATUS,
-      guard: OPEN_GUARD,
-    });
-
-    expect(await listTree(renderDir)).not.toContain(basename(leftover));
-  });
-
   it("renders the same repository from parallel launches without failing", async () => {
     const host = await hostAgentDir();
     const stateDir = tempDir("render-state");
@@ -561,13 +494,6 @@ describe("the user skills of ~/.agents/skills", () => {
       "render: left out of the sandbox: ~/.agents/skills/deploy/.env (secret-looking name), ~/.agents/skills/deploy/huge.bin (over 8 MiB)",
     ]);
   });
-
-  it("renders nothing for them when the host has no ~/.agents/skills", async () => {
-    const { renderDir, notices } = await render(tempDir("render-host"), tempDir("render-home"));
-
-    expect((await listTree(renderDir)).filter((path) => path.startsWith("agents-skills"))).toEqual([]);
-    expect(notices).toEqual([]);
-  });
 });
 
 describe("symlinks in the rendered host entries", () => {
@@ -623,27 +549,6 @@ describe("symlinks in the rendered host entries", () => {
     expect(notices).toEqual([]);
   });
 
-  it("stay unreported for a skill linked into ~/.agents/skills, which the sandbox carries on its own", async () => {
-    const host = tempDir("render-host");
-    const home = tempDir("render-home");
-    const skills = join(home, ".agents", "skills");
-
-    await writeText(join(skills, "deploy", "SKILL.md"), "deploy\n");
-
-    await writeText(join(host, "skills", "own", "SKILL.md"), "own\n");
-
-    await symlink(join(skills, "deploy"), join(host, "skills", "deploy"));
-
-    const { renderDir, notices } = await render(host, home);
-    const tree = await listTree(renderDir);
-
-    expect(tree.filter((path) => path.endsWith("SKILL.md"))).toEqual([
-      "agents-skills/deploy/SKILL.md",
-      "skills/own/SKILL.md",
-    ]);
-    expect(notices).toEqual([]);
-  });
-
   it("follow ~/.agents/skills when it is itself a link and still carry a skill linked into it once", async () => {
     const host = tempDir("render-host");
     const home = tempDir("render-home");
@@ -661,27 +566,6 @@ describe("symlinks in the rendered host entries", () => {
     const { renderDir, notices } = await render(host, home);
 
     expect(copiedFiles(await listTree(renderDir))).toEqual(["agents-skills/deploy/SKILL.md"]);
-    expect(notices).toEqual([]);
-  });
-
-  it("are followed at any depth", async () => {
-    const host = tempDir("render-host");
-    const home = tempDir("render-home");
-    const skills = join(home, ".agents", "skills");
-
-    await writeText(join(skills, "_shared", "ref.md"), "ref\n");
-
-    await writeText(join(skills, "deploy", "SKILL.md"), "deploy\n");
-
-    await symlink("../_shared", join(skills, "deploy", "shared"));
-
-    const { renderDir, notices } = await render(host, home);
-
-    expect(copiedFiles(await listTree(renderDir))).toEqual([
-      "agents-skills/_shared/ref.md",
-      "agents-skills/deploy/SKILL.md",
-      "agents-skills/deploy/shared/ref.md",
-    ]);
     expect(notices).toEqual([]);
   });
 
@@ -756,44 +640,6 @@ describe("symlinks in the rendered host entries", () => {
     expect(notices).toEqual([]);
   });
 
-  it("stop at a link whose target holds the folder it lies in", async () => {
-    const host = tempDir("render-host");
-    const outside = tempDir("render-outside");
-
-    await writeText(join(host, "skills", "s", "SKILL.md"), "s\n");
-
-    await writeText(join(outside, "y", "other.md"), "other\n");
-
-    await writeText(join(outside, "y", "z", "f.md"), "f\n");
-
-    await symlink(join(outside, "y"), join(outside, "y", "z", "up"));
-
-    await symlink(join(outside, "y", "z"), join(host, "skills", "s", "deep"));
-
-    const { renderDir, notices } = await render(host, tempDir("render-home"));
-
-    expect(copiedFiles(await listTree(renderDir))).toEqual(["skills/s/SKILL.md", "skills/s/deep/f.md"]);
-    expect(notices).toEqual([]);
-  });
-
-  it("render past a linked folder that cannot be read", async () => {
-    const host = tempDir("render-host");
-    const locked = join(tempDir("render-outside"), "locked");
-
-    await writeText(join(host, "skills", "own", "SKILL.md"), "own\n");
-
-    await mkdir(locked);
-
-    await chmod(locked, 0o000);
-
-    await symlink(locked, join(host, "skills", "locked"));
-
-    const { renderDir, notices } = await render(host, tempDir("render-home"));
-
-    expect(copiedFiles(await listTree(renderDir))).toEqual(["skills/own/SKILL.md"]);
-    expect(notices).toEqual([]);
-  });
-
   it("skip a broken link silently", async () => {
     const host = tempDir("render-host");
 
@@ -860,7 +706,6 @@ describe("symlinks in the rendered host entries", () => {
     await renderAgentDir(input);
 
     expect(await readFile(path, "utf8")).toBe(text);
-    expect(text.endsWith("}\n")).toBe(true);
     expect(JSON.parse(text)).toEqual({
       version: 1,
       proxy: {

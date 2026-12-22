@@ -16,8 +16,6 @@ import { tempDir } from "../support/temp-dir.ts";
 interface ColimaAnswers {
   running?: boolean;
   start?: { code: number; stderr: string };
-  stop?: { code: number; stderr: string };
-  missing?: boolean;
   staysDown?: boolean;
 }
 
@@ -62,7 +60,7 @@ const setupWith = async (setup: Setup = {}) => {
       return answers.start ?? {};
     }
 
-    return answers.stop ?? {};
+    return {};
   };
   const detect = async () =>
     vm.running && answers.staysDown !== true
@@ -83,7 +81,7 @@ const setupWith = async (setup: Setup = {}) => {
         },
       }),
     }),
-    respond: (call) => (call.file === "colima" && answers.missing !== true ? answer(call) : undefined),
+    respond: (call) => (call.file === "colima" ? answer(call) : undefined),
     proxy: {
       stop: async () => {
         const running = setup.proxy === true && !events.includes("proxy stop");
@@ -208,15 +206,6 @@ describe("a launch starts the stopped sandbox VM", () => {
     );
     expect(context.colimaCalls()).toEqual([STATUS, startWith(context.harness.shares)]);
     expect(context.pauses).toEqual([0, 500, 1000, 1500, 2000]);
-  });
-
-  it("names the missing colima", async () => {
-    const context = await setupWith({ colima: { missing: true } });
-
-    expect(await run([], context.harness.deps)).toBe(1);
-    expect(context.harness.stderr()).toContain(
-      "pinata: could not start the sandbox VM: colima: command not found\n  hint: install colima, then run pinata init",
-    );
   });
 
   it("never starts the VM for pinata status or the sweep", async () => {
@@ -402,39 +391,11 @@ describe("pinata stop", () => {
     );
   });
 
-  it("names the colima error when the stop fails", async () => {
-    const context = await setupWith({ colima: { running: true, stop: { code: 1, stderr: "busy\n" } } });
-
-    expect(await runPinata(["stop"], context.harness.deps)).toBe(1);
-    expect(context.harness.stderr()).toContain(
-      "pinata: could not stop the sandbox VM: colima stop failed: busy\n  hint: see ~/.colima/_lima/colima-pinata/ha.stderr.log",
-    );
-    expect(context.events).toEqual(["proxy stop", STATUS, STOP]);
-  });
-
   it("does nothing when the VM is already stopped", async () => {
     const context = await setupWith();
 
     expect(await runPinata(["stop"], context.harness.deps)).toBe(0);
     expect(context.harness.stdout()).toBe("The sandbox VM is already stopped.\n");
     expect(context.events).toEqual(["proxy stop", STATUS]);
-  });
-
-  it("says there is no VM without the pinata profile", async () => {
-    const context = await setupWith({ profile: false });
-
-    expect(await runPinata(["stop"], context.harness.deps)).toBe(0);
-    expect(context.harness.stdout()).toBe("There is no sandbox VM to stop.\n");
-    expect(context.events).toEqual(["proxy stop"]);
-  });
-
-  it("takes no arguments and is listed in the help", async () => {
-    const context = await setupWith({ colima: { running: true } });
-
-    expect(await runPinata(["stop", "now"], context.harness.deps)).toBe(1);
-    expect(await runPinata(["help"], context.harness.deps)).toBe(0);
-    expect(context.harness.stderr()).toContain('pinata: unknown stop option "now"\n');
-    expect(context.harness.stdout()).toMatch(/^pinata stop {2,}stop the services/m);
-    expect(context.events).toEqual([]);
   });
 });

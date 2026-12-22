@@ -130,6 +130,8 @@ A new extension ships with unit tests in `tests/<name>.test.ts` (one file per un
 
 Test behaviour the user sees (the lines, the notice text, the command's effect), not the shape of internal calls, so that refactors keep the tests. A live test (`tests/live/<x>.live.test.ts`, wrapped in `describeLive` from `pi-extensions/test/framework/pi/live/index.ts`) is for behaviour that only a real pi run shows; small extensions do not need one.
 
+Run each case past the `tests` skill (`.agents/skills/tests/SKILL.md`) first: settings rules, painting and key handling are the platform's to test, and the extension keeps one wiring case for each.
+
 ## 6. Register it everywhere the siblings are listed
 
 Nothing here is discovered automatically:

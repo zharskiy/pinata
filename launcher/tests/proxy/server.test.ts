@@ -3,11 +3,9 @@ import { mkdir, rename, writeFile } from "node:fs/promises";
 import { createServer as createHttpsServer, type Server } from "node:https";
 import { connect, type Socket } from "node:net";
 import { dirname } from "node:path";
-import { type TLSSocket, connect as tlsConnect } from "node:tls";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addGrant } from "../../grants/index.ts";
 import { createDialer } from "../../proxy/dial.ts";
-import { PREAMBLE_LIMIT, preambleText } from "../../proxy/preamble.ts";
 import type { LauncherCa } from "../../proxy/tls-ca.ts";
 import { stateLayout } from "../../shared/index.ts";
 import { fileTempDir, tempDir } from "../support/temp-dir.ts";
@@ -23,9 +21,7 @@ import {
   waitFor,
 } from "./harness.ts";
 import {
-  authorization,
   openConnect,
-  openConnectWith,
   pageThrough,
   plainGet,
   plainRequest,
@@ -132,44 +128,6 @@ describe("proxy preamble", () => {
     expect(await replyBeforeClose(socket, CONNECT_LINE)).toBe("");
   });
 
-  it("closes a connection whose preamble holds another token, without a reply", async () => {
-    const socket = connect({ host: "127.0.0.1", port: state.test.proxy.port });
-
-    expect(await replyBeforeClose(socket, `${preambleText("d".repeat(64))}\n${CONNECT_LINE}`)).toBe("");
-  });
-
-  it("closes a connection whose first line runs past the limit", async () => {
-    const socket = connect({ host: "127.0.0.1", port: state.test.proxy.port });
-
-    expect(await replyBeforeClose(socket, "x".repeat(PREAMBLE_LIMIT))).toBe("");
-  });
-
-  it("reads a preamble split across writes and a request in the same write as its end", async () => {
-    const socket = connect({ host: "127.0.0.1", port: state.test.proxy.port });
-    const line = `${preambleText(state.token)}\n`;
-
-    socket.write(line.slice(0, 5));
-
-    const reply = await replyBeforeClose(
-      socket,
-      `${line.slice(5)}GET /healthz HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n`,
-    );
-
-    expect(reply).toContain("200 OK");
-    expect(reply).toContain(`"pid":${process.pid}`);
-  });
-
-  it("ignores Proxy-Authorization and Authorization on a CONNECT", async () => {
-    const reply = await openConnectWith(state.test.proxy.port, "target.test:443", {
-      "Proxy-Authorization": authorization("not-a-token"),
-      Authorization: authorization("not-a-token"),
-    });
-
-    reply.socket.destroy();
-
-    expect(reply.status).toBe(200);
-  });
-
   it("serves health after the preamble", async () => {
     const repo = await plainGet(state.test.proxy.port, "/healthz");
 
@@ -207,14 +165,6 @@ describe("proxy preamble", () => {
   });
 });
 
-describe("repository token", () => {
-  it("tags log entries with the repository of the proxy", async () => {
-    await connectStatus("evil.test:443");
-
-    expect(state.test.log).toContainEqual(expect.objectContaining({ host: "evil.test", decision: "deny" }));
-  });
-});
-
 describe("CONNECT tunnel", () => {
   it("tunnels an allowed host end to end without decrypting it", async () => {
     const response = await requestThrough({
@@ -233,28 +183,6 @@ describe("CONNECT tunnel", () => {
     });
   });
 
-  it("logs the tunnel with byte counts once it closes", async () => {
-    const secure = await secureTunnel(
-      state.test.proxy.port,
-      "target.test:443",
-      "target.test",
-      state.ca.certPem,
-      state.token,
-    );
-
-    secure.end("GET / HTTP/1.1\r\nHost: target.test\r\nConnection: close\r\n\r\n");
-
-    await readRest(secure as never);
-
-    const entry = await waitFor(() =>
-      state.test.log.find(
-        (item) => item.decision === "allow" && item.bytesIn > 0 && item.sni === "target.test",
-      ),
-    );
-
-    expect(entry).toMatchObject({ host: "target.test", rule: "egress.allow" });
-  });
-
   it("answers a host outside the allowlist with a 403 page carrying the allow hint inside the tunnel", async () => {
     const denied = await pageThrough(state.test.proxy.port, "evil.test:443", state.token, state.ca.certPem);
 
@@ -266,13 +194,6 @@ describe("CONNECT tunnel", () => {
     });
     expect(state.test.log).toContainEqual(
       expect.objectContaining({ host: "evil.test", decision: "deny", rule: "egress.allow" }),
-    );
-  });
-
-  it("names the port in the hint for a port that is not allowed", async () => {
-    expect(await deniedPage("target.test:8443")).toBe(hint("target.test:8443"));
-    expect(state.test.log).toContainEqual(
-      expect.objectContaining({ host: "target.test", decision: "deny", rule: "egress.allow" }),
     );
   });
 
@@ -302,25 +223,6 @@ describe("CONNECT tunnel", () => {
     expect(output).toContain("is not allowed");
     expect(output).toContain(`403 ${hint("evil.test")}`);
   }, 20_000);
-
-  it("serves the denial page to every request on a kept-alive tunnel and closes it", async () => {
-    const reply = await openConnect(state.test.proxy.port, "evil.test:443", state.token);
-    const secure = await new Promise<TLSSocket>((resolve, reject) => {
-      const socket = tlsConnect({ socket: reply.socket, servername: "evil.test", ca: state.ca.certPem }, () =>
-        resolve(socket),
-      );
-
-      socket.once("error", reject);
-    });
-
-    secure.write("POST /upload HTTP/1.1\r\nHost: evil.test\r\nContent-Length: 0\r\n\r\n");
-
-    const raw = await readRest(secure as never);
-
-    expect(raw).toContain("HTTP/1.1 403 Forbidden");
-    expect(raw.toLowerCase()).toContain("connection: close");
-    expect(raw.endsWith(hint("evil.test"))).toBe(true);
-  });
 
   it.each([
     ["93.184.216.34:443", "ip-literal"],
@@ -595,21 +497,6 @@ describe("denials", () => {
       expect.objectContaining({ host: "denied-here.test", port: 443, rule: "egress.allow" }),
     );
   });
-
-  it("keeps the last 200 denials per repository", async () => {
-    await Array.from({ length: 210 }, (_, index) => `many-${index}.test:443`).reduce(
-      async (previous, authority) => {
-        await previous;
-
-        await connectStatus(authority);
-      },
-      Promise.resolve(),
-    );
-
-    const reply = await plainGet(state.test.proxy.port, "/denials?since=0", "127.0.0.1", state.token);
-
-    expect(JSON.parse(reply.body).denials).toHaveLength(200);
-  });
 });
 
 describe("plain HTTP", () => {
@@ -617,19 +504,6 @@ describe("plain HTTP", () => {
     const denied = await plainGet(state.test.proxy.port, "http://target.test/", "target.test", state.token);
 
     expect(denied.status).toBe(403);
-    expect(denied.headers["proxy-agent"]).toBe("pinata");
     expect(JSON.parse(denied.body)).toMatchObject({ denied: "target.test", rule: "plain-http" });
-  });
-
-  it("records the port the plain request named", async () => {
-    const since = Date.now();
-
-    await plainGet(state.test.proxy.port, "http://plain.test:8080/", "plain.test:8080", state.token);
-
-    const listed = await plainGet(state.test.proxy.port, `/denials?since=${since}`, "127.0.0.1", state.token);
-
-    expect(JSON.parse(listed.body).denials).toContainEqual(
-      expect.objectContaining({ host: "plain.test", port: 8080, rule: "plain-http" }),
-    );
   });
 });

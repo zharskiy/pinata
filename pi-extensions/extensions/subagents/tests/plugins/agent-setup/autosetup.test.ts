@@ -6,7 +6,6 @@ import {
   autosetupBrief,
   candidateSkills,
   hasSkillsOverride,
-  INTERACTIVE_TERMS,
   projectListing,
 } from "../../../core/agent-setup/autosetup.ts";
 import { agentDefinition } from "../../support/agent-records.ts";
@@ -54,13 +53,6 @@ describe("candidateSkills", () => {
     expect(interactive).toEqual(["a", "c"]);
     expect(candidates.map((entry) => entry.name)).toEqual(["b", "gone"]);
   });
-
-  it("matches every listed term", () => {
-    const dir = tempDir();
-    const catalog = INTERACTIVE_TERMS.map((term, index) => skillFile(dir, `s${index}`, `Then ${term}.`));
-
-    expect(candidateSkills(catalog).candidates).toEqual([]);
-  });
 });
 
 describe("projectListing", () => {
@@ -73,17 +65,6 @@ describe("projectListing", () => {
     writeFileSync(join(dir, "package.json"), "{}");
 
     expect(projectListing(dir)).toBe("package.json, src/");
-  });
-
-  it("bounds the listing and reports a folder it cannot read", () => {
-    const dir = tempDir();
-
-    ["a", "b", "c"].forEach((name) => {
-      writeFileSync(join(dir, name), "");
-    });
-
-    expect(projectListing(dir, 2)).toBe("a, b and 1 more");
-    expect(projectListing(join(dir, "missing"))).toMatch(/^\(cannot list: /);
   });
 });
 

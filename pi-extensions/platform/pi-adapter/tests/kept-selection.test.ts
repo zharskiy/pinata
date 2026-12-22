@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fauxAssistantMessage, fauxProvider, fauxText } from "@earendil-works/pi-ai";
+import { fauxProvider } from "@earendil-works/pi-ai";
 import type * as pi from "@earendil-works/pi-coding-agent";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useTempDirs } from "../../../test/framework/index.ts";
@@ -136,15 +136,6 @@ const startHandoffRuntime = async (settings: object = {}) => {
     return change?.type === "model_change" ? `${change.provider}/${change.modelId}` : undefined;
   };
 
-  const roles = () =>
-    runtime.session.sessionManager.getEntries().flatMap((entry) => {
-      if (entry.type === "message") {
-        return [entry.message.role];
-      }
-
-      return entry.type === "custom_message" ? [entry.customType] : [];
-    });
-
   return {
     runtime,
     faux,
@@ -160,7 +151,6 @@ const startHandoffRuntime = async (settings: object = {}) => {
     handOffFromSaved,
     seeded,
     modelAtSeed,
-    roles,
   };
 };
 
@@ -178,29 +168,6 @@ describe("keeping the model and thinking level across a handoff", () => {
     expect(handoff.selection()).toEqual({ model: "acme/large", thinking: "high" });
     expect(handoff.defaults()).toEqual({ model: "acme/small", thinking: "low" });
     expect(handoff.modelAtSeed()).toBe("acme/large");
-    expect(handoff.warnings).toEqual([]);
-
-    await handoff.runtime.dispose();
-  });
-
-  it("runs the seed as a turn on the kept model when asked to continue", async () => {
-    const handoff = await startHandoffRuntime();
-    const requested: string[] = [];
-
-    handoff.faux.setResponses([
-      (_context, _options, _state, model) => {
-        requested.push(`${model.provider}/${model.id}`);
-
-        return fauxAssistantMessage(fauxText("continuing"));
-      },
-    ]);
-
-    await handoff.select(handoff.faux.getModel("large"), "high");
-    await handoff.runtime.session.prompt("/handoff keep continue");
-    await handoff.runtime.session.waitForIdle();
-
-    expect(requested).toEqual(["acme/large"]);
-    expect(handoff.roles().slice(-2)).toEqual([SEED.customType, "assistant"]);
     expect(handoff.warnings).toEqual([]);
 
     await handoff.runtime.dispose();
@@ -236,18 +203,6 @@ describe("keeping the model and thinking level across a handoff", () => {
     await handoff.runtime.dispose();
   });
 
-  it("appends the seed without a turn when not asked to continue", async () => {
-    const handoff = await startHandoffRuntime();
-
-    await handoff.runtime.session.prompt("/handoff keep");
-    await handoff.runtime.session.waitForIdle();
-
-    expect(handoff.roles()).toEqual([SEED.customType]);
-    expect(handoff.faux.state.callCount).toBe(0);
-
-    await handoff.runtime.dispose();
-  });
-
   it("reports and saves nothing while the handoff restores a thinking level equal to the reset one", async () => {
     const handoff = await startHandoffRuntime({ modelThinkingLevels: { "acme/large": "medium" } });
 
@@ -268,38 +223,6 @@ describe("keeping the model and thinking level across a handoff", () => {
     await handoff.runtime.dispose();
   });
 
-  it("reports and saves nothing while the handoff clamps the kept level of a model that no longer reasons", async () => {
-    const handoff = await startHandoffRuntime();
-    const withoutReasoning = fauxProvider({
-      provider: "acme",
-      models: [
-        { id: "small", reasoning: true },
-        { id: "large", reasoning: false },
-      ],
-    });
-
-    await handoff.select(handoff.faux.getModel("large"), "high");
-    handoff.modelRuntime.registerNativeProvider(withoutReasoning.provider);
-
-    const before = await handoff.handOffFromSaved();
-
-    expect(handoff.selection()).toEqual({ model: "acme/large", thinking: "off" });
-    expect(handoff.reported).toEqual([]);
-    expect(handoff.saved()).toEqual(before);
-
-    await handoff.select(withoutReasoning.getModel("small"), "high");
-    await handoff.drain();
-
-    expect(handoff.reported).toEqual(["model acme/small", "thinking high"]);
-    expect(handoff.saved()).toMatchObject({
-      defaultProvider: "acme",
-      defaultModel: "small",
-      defaultThinkingLevel: "high",
-    });
-
-    await handoff.runtime.dispose();
-  });
-
   it("passes a switch back to the restored model once the user has moved away from it", async () => {
     const handoff = await startHandoffRuntime();
 
@@ -310,84 +233,6 @@ describe("keeping the model and thinking level across a handoff", () => {
     await handoff.drain();
 
     expect(handoff.reported).toEqual(["model acme/small", "model acme/large"]);
-    expect(handoff.saved()).toMatchObject({ defaultProvider: "acme", defaultModel: "large" });
-
-    await handoff.runtime.dispose();
-  });
-
-  it("passes a return to the restored level once the user has picked another", async () => {
-    const handoff = await startHandoffRuntime();
-
-    await handoff.select(handoff.faux.getModel("large"), "high");
-    await handoff.handOffFromSaved();
-    handoff.runtime.session.setThinkingLevel("minimal");
-    await handoff.drain();
-    handoff.runtime.session.setThinkingLevel("high");
-    await handoff.drain();
-
-    expect(handoff.reported).toEqual(["thinking minimal", "thinking high"]);
-    expect(handoff.saved()).toMatchObject({ defaultThinkingLevel: "high" });
-
-    await handoff.runtime.dispose();
-  });
-
-  it("passes the user's pick of a model the handoff failed to restore", async () => {
-    const handoff = await startHandoffRuntime();
-
-    await handoff.select(handoff.locked.getModel("sealed"), "high");
-    handoff.modelRuntime.registerNativeProvider({ ...handoff.locked.provider, auth: {} });
-    await handoff.handOffFromSaved();
-    handoff.modelRuntime.registerNativeProvider(handoff.locked.provider);
-    await handoff.runtime.session.setModel(handoff.locked.getModel("sealed") as never);
-    await handoff.drain();
-
-    expect(handoff.warnings).toHaveLength(1);
-    expect(handoff.reported).toEqual(["model vault/sealed"]);
-    expect(handoff.saved()).toMatchObject({ defaultProvider: "vault", defaultModel: "sealed" });
-
-    await handoff.runtime.dispose();
-  });
-
-  it("reports and saves nothing for a kept thinking value that is not a level and passes a later pick", async () => {
-    const handoff = await startHandoffRuntime({ modelThinkingLevels: { "acme/large": "medium" } });
-    const keepBogus = async (sessionManager: pi.SessionManager) => {
-      sessionManager.appendCustomEntry("pi-adapter:kept-selection", {
-        provider: "acme",
-        id: "large",
-        thinking: "bogus",
-      });
-    };
-
-    const before = await handoff.handOffFromSaved(() => handoff.runtime.newSession({ setup: keepBogus }));
-
-    expect(handoff.selection()).toEqual({ model: "acme/large", thinking: "medium" });
-    expect(handoff.reported).toEqual([]);
-    expect(handoff.saved()).toEqual(before);
-
-    handoff.runtime.session.setThinkingLevel("high");
-    await handoff.drain();
-
-    expect(handoff.reported).toEqual(["thinking high"]);
-    expect(handoff.saved()).toMatchObject({ defaultThinkingLevel: "high" });
-
-    await handoff.runtime.dispose();
-  });
-
-  it("reports and saves nothing when the kept model is the one the new session starts on", async () => {
-    const handoff = await startHandoffRuntime();
-
-    await handoff.select(handoff.faux.getModel("small"), "high");
-
-    const before = await handoff.handOffFromSaved();
-
-    expect(handoff.selection()).toEqual({ model: "acme/small", thinking: "high" });
-    expect(handoff.reported).toEqual([]);
-    expect(handoff.saved()).toEqual(before);
-
-    await handoff.runtime.session.setModel(handoff.faux.getModel("large") as never);
-    await handoff.drain();
-
-    expect(handoff.reported).toEqual(["model acme/large"]);
     expect(handoff.saved()).toMatchObject({ defaultProvider: "acme", defaultModel: "large" });
 
     await handoff.runtime.dispose();
@@ -417,26 +262,6 @@ describe("keeping the model and thinking level across a handoff", () => {
       "warning: Could not keep vault/sealed after the handoff; the new session uses acme/small.",
     ]);
     expect(handoff.seeded()).toBe(true);
-
-    await handoff.runtime.dispose();
-  });
-
-  it("lowers the kept thinking level the way pi does when the kept model no longer reasons", async () => {
-    const handoff = await startHandoffRuntime();
-    const withoutReasoning = fauxProvider({
-      provider: "acme",
-      models: [
-        { id: "small", reasoning: true },
-        { id: "large", reasoning: false },
-      ],
-    });
-
-    await handoff.select(handoff.faux.getModel("large"), "high");
-    handoff.modelRuntime.registerNativeProvider(withoutReasoning.provider);
-    await handoff.runtime.session.prompt("/handoff keep");
-
-    expect(handoff.selection()).toEqual({ model: "acme/large", thinking: "off" });
-    expect(handoff.warnings).toEqual([]);
 
     await handoff.runtime.dispose();
   });

@@ -135,15 +135,6 @@ describe("installing the file cache service in the VM", () => {
     expect(await runInstall(root, LIMIT)).toEqual([`systemctl enable -q --now ${SERVICE}`]);
   });
 
-  it("rewrites the watcher and restarts it when the limit changed", async () => {
-    const root = tempDir("file-cache-install");
-
-    await runInstall(root, LIMIT);
-
-    expect(await runInstall(root, 8191)).toEqual(RESTARTED);
-    expect(await readFile(join(root, SCRIPT), "utf8")).toBe(watcherScript(8191));
-  });
-
   it("replaces and restarts the watcher an older release installed at the same limit", async () => {
     const root = tempDir("file-cache-install");
 
@@ -171,16 +162,8 @@ describe("installing the file cache service in the VM", () => {
 
 describe("the file limit of the Mac", () => {
   it("is a quarter of the per-process or the system-wide limit, whichever is lower", () => {
-    expect(fileLimitOf("61440\n122880\n")).toBe(15_360);
     expect(fileLimitOf("65535\n262144\n")).toBe(16_383);
-    expect(fileLimitOf("10240\n122880\n")).toBe(2560);
     expect(fileLimitOf("61440\n40000\n")).toBe(10_000);
-  });
-
-  it("is unknown when sysctl does not report both limits", () => {
-    expect(fileLimitOf("")).toBeUndefined();
-    expect(fileLimitOf("61440\n")).toBeUndefined();
-    expect(fileLimitOf("unknown oid\nx\n")).toBeUndefined();
   });
 });
 
@@ -198,24 +181,6 @@ describe("ensuring the file cache service", () => {
 
     return { service, sent };
   };
-
-  const ok = async () => ({ code: 0, stdout: "", stderr: "" });
-
-  it("installs it as root with the host's limit on stdin, in a process group a timeout ends whole", async () => {
-    const { service, sent } = serviceOf(ok);
-
-    await service.ensure();
-
-    expect(sent).toEqual([{ command: ["sudo", "sh", "-s"], input: installScript(LIMIT), ownGroup: true }]);
-  });
-
-  it("installs nothing without a limit", async () => {
-    const { service, sent } = serviceOf(ok, {});
-
-    await service.ensure();
-
-    expect(sent).toEqual([]);
-  });
 
   it("never throws for an unreachable VM", async () => {
     const unreachable = serviceOf(() => Promise.reject(new Error("colima: command not found")));

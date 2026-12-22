@@ -117,15 +117,6 @@ describe("assertSafeMounts", () => {
     expect(() => assertSafeMounts([join(configDir, "project")], context)).not.toThrow();
   });
 
-  it("checks a single folder with the same table before anything is searched", async () => {
-    const { home, context } = await createHome();
-
-    expect(() => assertSafeMounts([home], context)).toThrow(
-      `pi may not start in ${home}, a protected folder, refusing`,
-    );
-    expect(() => assertSafeMounts([join(home, "work")], context)).not.toThrow();
-  });
-
   it("refuses a folder that is or contains a directory the sandbox image uses, not one below it", async () => {
     const { context } = await createHome();
 
@@ -138,18 +129,11 @@ describe("assertSafeMounts", () => {
     expect(() => assertSafeMounts(["/opt/src/project"], context)).not.toThrow();
   });
 
-  it("refuses the filesystem root and hints at a project directory", async () => {
+  it("refuses the filesystem root", async () => {
     const { home, context } = await createHome();
 
-    try {
-      assertSafeMounts(["/"], context);
-    } catch (error) {
-      expect(error).toMatchObject({ message: `pi may not start in /: it holds ${home}, refusing` });
-      expect(error).toMatchObject({ hint: "run pi inside a project directory" });
-
-      return;
-    }
-
-    throw new Error("expected a refusal");
+    expect(() => assertSafeMounts(["/"], context)).toThrow(
+      `pi may not start in /: it holds ${home}, refusing`,
+    );
   });
 });

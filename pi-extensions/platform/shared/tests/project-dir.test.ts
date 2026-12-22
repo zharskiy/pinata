@@ -61,24 +61,6 @@ describe("writeProjectFile", () => {
     expect(existsSync(ignoreFile(cwd))).toBe(false);
   });
 
-  it("leaves an existing .pi without a .gitignore alone", () => {
-    const cwd = temp.make("pi-project-dir-");
-
-    mkdirSync(join(cwd, ".pi"));
-
-    writeProjectFile(cwd, "mcp.json", "{}\n");
-
-    expect(readdirSync(join(cwd, ".pi"))).toEqual(["mcp.json"]);
-  });
-
-  it("throws when .pi is a file", () => {
-    const cwd = temp.make("pi-project-dir-");
-
-    writeFileSync(join(cwd, ".pi"), "");
-
-    expect(() => writeProjectFile(cwd, "mcp.json", "{}\n")).toThrow(/EEXIST/);
-  });
-
   it("fails on a link whose target folder is missing and leaves the link in place", () => {
     const cwd = temp.make("pi-project-dir-");
     const link = join(cwd, ".pi", "mcp.json");

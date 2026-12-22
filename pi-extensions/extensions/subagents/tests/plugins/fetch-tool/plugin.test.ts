@@ -24,9 +24,6 @@ const setup = (overrides = {}) => {
 };
 
 type FetchTool = {
-  name: string;
-  parameters: Record<string, unknown>;
-  executionMode?: string;
   execute(
     params: { url: string },
     ctx: { signal?: AbortSignal },
@@ -40,20 +37,6 @@ afterEach(() => {
 });
 
 describe("fetch-tool plugin", () => {
-  it("provides the fetch tool with a url parameter", () => {
-    const { tool, errors } = setup();
-
-    expect(errors).toEqual([]);
-    expect(tool.name).toBe("fetch");
-    expect(tool.executionMode).toBe("parallel");
-
-    expect(tool.parameters).toMatchObject({
-      type: "object",
-      properties: { url: { type: "string" } },
-      required: ["url"],
-    });
-  });
-
   it("returns url, status, title and fetched lines, then the text", async () => {
     stubFetch(() => html("<p>Hello world</p>"));
 
@@ -88,24 +71,6 @@ describe("fetch-tool plugin", () => {
     expect(result.text).toMatch(/^Truncated: body cut at 500 bytes$/m);
   });
 
-  it("returns http error statuses as normal results", async () => {
-    stubFetch(
-      () =>
-        new Response("<p>gone</p>", {
-          status: 404,
-          statusText: "Not Found",
-          headers: { "content-type": "text/html" },
-        }),
-    );
-
-    const { tool } = setup();
-    const result = await run(tool, "https://example.com/missing");
-
-    expect(result.isError).toBeUndefined();
-    expect(result.text).toContain("Status: 404 Not Found");
-    expect(result.text).toContain("gone");
-  });
-
   it("returns failures as error text with the url and reason", async () => {
     stubFetch(() => {
       throw new TypeError("fetch failed");
@@ -113,22 +78,10 @@ describe("fetch-tool plugin", () => {
 
     const { tool } = setup();
     const failed = await run(tool, "https://example.com/down");
-    const scheme = await run(tool, "ftp://example.com/file");
-    const invalid = await run(tool, "not a url");
 
     expect(failed).toEqual({
       text: expect.stringMatching(/^Fetch failed: https:\/\/example\.com\/down: .+/),
       isError: true,
     });
-    expect(scheme.isError).toBe(true);
-    expect(scheme.text).toMatch(/^Fetch failed: ftp:\/\/example\.com\/file: /);
-    expect(invalid.isError).toBe(true);
-    expect(invalid.text).toMatch(/^Fetch failed: not a url: /);
-  });
-
-  it("can be disabled through disabledPlugins", () => {
-    const { services } = createHarness([fetchToolPlugin], { overrides: { disabledPlugins: ["fetch-tool"] } });
-
-    expect(() => services.require("fetchTool")).toThrow("not provided");
   });
 });

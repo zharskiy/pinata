@@ -1351,6 +1351,14 @@
         "!launcher/hostpi/*.mjs"
       ],
       "plugins": ["./test/lint/helpers.grit"]
+    },
+    {
+      "includes": ["**/*.test.ts"],
+      "plugins": ["./test/lint/test-constant-literal.grit"]
+    },
+    {
+      "includes": ["**/*.test.ts", "!pi-extensions/platform/pi-adapter/tests/conformance.test.ts"],
+      "plugins": ["./test/lint/test-presence-check.grit"]
     }
   ]
 }

@@ -45,9 +45,10 @@ const plantGround = async (fake: Fake, install: string) => {
 };
 
 describe("two installs on one engine", () => {
-  it("brings up and tears down the second install's ground without touching the first one's", async () => {
+  it("brings up and tears down the second install's ground without touching the first one's ground or live session", async () => {
     const fake = createFakeBackend();
     const { a, b, idA, idB } = await twoInstalls(fake);
+    const session = plantSession(fake, idA, a.repoRoot);
     const pod = await plantGround(fake, idA);
     const relay = fake.relays.get(relayName(idA));
 
@@ -61,21 +62,7 @@ describe("two installs on one engine", () => {
     expect(fake.networks.has(networkName(idA))).toBe(true);
     expect(fake.relays.get(relayName(idA))).toEqual(relay);
     expect(fake.containers.has(pod)).toBe(true);
-  });
-
-  it("keeps the first install's live session when the second install's last session ends", async () => {
-    const fake = createFakeBackend();
-    const { a, b, idA } = await twoInstalls(fake);
-    const session = plantSession(fake, idA, a.repoRoot);
-
-    await plantGround(fake, idA);
-
-    await holdLaunch(a);
-
-    expect(await run([], b.deps)).toBe(0);
     expect(fake.containers.has(session)).toBe(true);
-    expect(fake.networks.has(networkName(idA))).toBe(true);
-    expect(fake.relays.has(relayName(idA))).toBe(true);
   });
 
   it("sweeps only its own leftovers, not the other install's session of the same folder", async () => {

@@ -1,0 +1,15 @@
+language js
+
+or {
+  `expect(typeof $x).$matcher("function")` where { or { $matcher <: `toBe`, $matcher <: `toEqual` } },
+  `expect(typeof $x === "function").$matcher(true)` where {
+    or { $matcher <: `toBe`, $matcher <: `toEqual` }
+  },
+  `expect($x).toBeTypeOf("function")`,
+  `expect($key in $object).$matcher(true)` where {
+    or { $matcher <: `toBe`, $matcher <: `toEqual` },
+    $key <: JsStringLiteralExpression()
+  }
+} as $hit where {
+  register_diagnostic(span=$hit, message="The type checker already proves a typed import, method or key exists: assert what it does instead, and pin pi behaviour reached through a cast, a string key or a private field once in pi-adapter/tests/conformance.test.ts. The rule is deliberate: see the tests skill in .agents/skills/tests/SKILL.md, rather than suppress this or edit biome.json.")
+}

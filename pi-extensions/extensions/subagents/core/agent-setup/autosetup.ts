@@ -11,7 +11,7 @@ import { fillTemplate } from "./template.ts";
 
 export const AUTOSETUP_TYPE = `${NAMESPACE}-autosetup`;
 
-export const INTERACTIVE_TERMS = [
+const INTERACTIVE_TERMS = [
   "AskUserQuestion",
   "questionnaire",
   "ask_user",

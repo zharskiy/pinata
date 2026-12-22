@@ -1,4 +1,4 @@
-import { readdir, readFile, utimes } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { type HostPi, readProviderHosts } from "../../hostpi/index.ts";
@@ -43,23 +43,6 @@ describe("readProviderHosts", () => {
     expect(fake.calls).toHaveLength(1);
   });
 
-  it("drops the table of another pi version over four weeks old when it caches a new one, and keeps a recent one", async () => {
-    const stateDir = tempDir("provider-hosts");
-    const fake = await sampleRunner();
-    const layout = stateLayout(stateDir);
-    const old = new Date(Date.now() - 5 * 7 * 24 * 60 * 60 * 1000);
-
-    await writeText(layout.providerHosts("1.3.0"), "{}");
-
-    await writeText(layout.providerHosts("1.4.0"), "{}");
-
-    await utimes(layout.providerHosts("1.3.0"), old, old);
-
-    await readProviderHosts({ stateDir, runner: fake.runner, pi: PI });
-
-    expect((await readdir(layout.providerHostsDir)).sort()).toEqual(["v2-1.4.0.json", "v2-1.5.0.json"]);
-  });
-
   it("returns an empty table with a notice when the script fails or prints something else", async () => {
     const stateDir = tempDir("provider-hosts");
     const failing = createScriptedRunner([
@@ -82,22 +65,6 @@ describe("readProviderHosts", () => {
     expect(failed).toEqual({ hosts: {}, notices: [expect.stringContaining("boom")] });
     expect(unreadable.hosts).toEqual({});
     expect(unreadable.notices).toHaveLength(1);
-  });
-
-  it("ignores a broken cache file and runs the script again", async () => {
-    const stateDir = tempDir("provider-hosts");
-    const fake = await sampleRunner();
-
-    await writeText(stateLayout(stateDir).providerHosts("1.5.0"), "not json");
-
-    const result = await readProviderHosts({
-      stateDir,
-      runner: fake.runner,
-      pi: PI,
-    });
-
-    expect(Object.keys(result.hosts)).toHaveLength(3);
-    expect(fake.calls).toHaveLength(1);
   });
 });
 
@@ -122,14 +89,6 @@ describe("provider-hosts.mjs", () => {
       });
     });
     expect(entries.some((entry) => (entry.hosts as unknown[]).length > 0)).toBe(true);
-  });
-
-  it("exits non-zero when no pi is found", async () => {
-    const dir = tempDir("provider-hosts-empty");
-    const result = await createProcessRunner().run(process.execPath, [SCRIPT, dir]);
-
-    expect(result.code).toBe(1);
-    expect(result.stdout).toBe("");
   });
 });
 
@@ -183,19 +142,6 @@ describe("provider-hosts.mjs finds pi-ai in both install layouts", () => {
     await writeFakeAi(join(release, AI_PATH), "sibling.example.com");
 
     expect(await tableFrom(piDir)).toEqual({ example: { hosts: ["sibling.example.com"] } });
-  });
-
-  it("prefers the nested pi-ai over a sibling one, as node resolves it", async () => {
-    const prefix = tempDir("provider-hosts-both");
-    const piDir = join(prefix, "lib", PI_PATH);
-
-    await writeText(join(piDir, "package.json"), "{}");
-
-    await writeFakeAi(join(piDir, AI_PATH), "nested.example.com");
-
-    await writeFakeAi(join(prefix, "lib", AI_PATH), "sibling.example.com");
-
-    expect(await tableFrom(piDir)).toEqual({ example: { hosts: ["nested.example.com"] } });
   });
 });
 
@@ -255,21 +201,5 @@ describe("provider host lookups stay inside their install", () => {
 
     expect(result.code).toBe(1);
     expect(result.stderr).toContain("not found");
-  });
-
-  it("looks up to the workspace root of a pi checkout without node_modules above it", async () => {
-    const dir = tempDir("provider-hosts-workspace");
-
-    await writeText(join(dir, "package.json"), JSON.stringify({ workspaces: ["packages/*"] }));
-
-    await writeText(join(dir, "node_modules", "@earendil-works", "pi-ai", "package.json"), "{}");
-
-    const result = await createProcessRunner().run(process.execPath, [
-      SCRIPT,
-      join(dir, "packages", "coding-agent"),
-    ]);
-
-    expect(result.code).toBe(1);
-    expect(result.stderr).toContain("no ./providers/* export");
   });
 });

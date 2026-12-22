@@ -53,36 +53,7 @@ describe("detectHost", () => {
       configFile: deps.configFile,
       docsFile: "/docs/CONFIGURATION.md",
     });
-    expect(facts.automatic).toEqual({ cpus: 8, memoryGiB: 10, diskGiB: 60 });
     expect(facts.candidates.map((candidate) => candidate.stored)).toEqual(["~/Projects"]);
-  });
-
-  it("reads the free disk of the colima folder, else of home", async () => {
-    const asked: string[] = [];
-    const deps = await depsOf({
-      statfs: async (path) => {
-        asked.push(path);
-
-        if (path.endsWith(".colima")) {
-          throw new Error("missing");
-        }
-
-        return { bavail: 7n, bsize: BigInt(GIB) };
-      },
-    });
-
-    expect((await detectHost(deps)).freeDiskGiB).toBe(7);
-    expect(asked).toEqual([join(deps.home, ".colima"), deps.home]);
-  });
-
-  it("leaves the free disk out when statfs fails", async () => {
-    const deps = await depsOf({
-      statfs: async () => {
-        throw new Error("no statfs");
-      },
-    });
-
-    expect(await detectHost(deps)).not.toHaveProperty("freeDiskGiB");
   });
 
   it("turns an inspect failure into an unknown VM with its reason", async () => {

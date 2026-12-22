@@ -14,7 +14,6 @@ import { basename, dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { sessionlessStemsRoot } from "../../../../platform/shared/index.ts";
 import type { Own } from "../../core/sweep/own-session.ts";
-import { chainsOf } from "../../core/sweep/session-chains.ts";
 import { type Plan, plan, totals, within } from "../../core/sweep/sweep-plan.ts";
 import {
   CUTOFF,
@@ -84,15 +83,6 @@ describe("agent run rules", () => {
 
     expect(spared.map(existsSync)).toEqual([true, true, true]);
     expect(existsSync(removed)).toBe(false);
-  });
-
-  it("treats an unparsable manifest as a plain run", async () => {
-    const layout = fabricate();
-    const broken = layout.run("s1", "scout-broken", OLD, "{not json");
-
-    await layout.prune();
-
-    expect(existsSync(broken)).toBe(false);
   });
 
   it("prunes a chain only when every link is past the cutoff", async () => {
@@ -180,20 +170,6 @@ describe("agent run rules", () => {
 
     expect(runs.map(existsSync)).toEqual([true, true, false]);
     expect(files.map(existsSync)).toEqual([true, true, false]);
-  });
-
-  it("drops the emptied agents and session directories but not ones still holding runs", async () => {
-    const layout = fabricate();
-
-    layout.session("emptied", OLD);
-    layout.run("emptied", "scout-1", OLD);
-    layout.run("partial", "scout-1", OLD);
-    layout.run("partial", "scout-2", RECENT);
-
-    await layout.prune();
-
-    expect(readdirSync(layout.slugDir)).toEqual(["partial"]);
-    expect(readdirSync(layout.agentsDir("partial"))).toEqual(["scout-2"]);
   });
 
   it("touches nothing outside the agents directories", async () => {
@@ -770,51 +746,5 @@ describe("bytes", () => {
     expect(totals(planned)).toEqual({ sessions: 3, runs: 4, handoffs: 2, bytes: walk });
     expect(await layout.applied(planned)).toEqual({ sessions: 3, runs: 4, handoffs: 2, bytes: walk });
     expect(paths.filter(existsSync)).toEqual([]);
-  });
-
-  it("counts a handoff folder two sessions share once", async () => {
-    const layout = fabricate();
-    const other = join(layout.sessionsRoot, "--other--");
-
-    const files = [layout.sessionIn(other, "twin", OLD), layout.session("twin", OLD)];
-    const handoff = layout.handoff("twin", OLD);
-    const bytes = files.reduce((total, file) => total + walked(file), walked(handoff));
-
-    expect(totals(await layout.planned())).toEqual({ sessions: 2, runs: 0, handoffs: 1, bytes });
-  });
-
-  it.skipIf(process.getuid?.() === 0)("leaves out the bytes apply could not remove", async () => {
-    const layout = fabricate();
-    const file = layout.session("old", OLD);
-    const run = layout.run("old", "scout-1", OLD);
-    const size = lstatSync(file).size;
-
-    chmodSync(join(run, ".."), 0o500);
-
-    const removed = await layout.prune();
-
-    chmodSync(join(run, ".."), 0o755);
-
-    expect(removed).toEqual({ sessions: 1, runs: 0, handoffs: 0, bytes: size });
-    expect(existsSync(run)).toBe(true);
-  });
-});
-
-describe("long chains", () => {
-  it("groups a 20,000-long linear chain whose far end is fresh, so nothing is removable", () => {
-    const count = 20_000;
-    const members = Array.from({ length: count }, (_, index) => ({
-      file: `/sessions/s${index}.jsonl`,
-      mtime: index === count - 1 ? RECENT : OLD,
-      bytes: 1,
-      parent: index === 0 ? undefined : `/sessions/s${index - 1}.jsonl`,
-      kept: false,
-    }));
-    const chains = chainsOf(members);
-
-    expect(chains).toHaveLength(1);
-    expect(chains[0]?.members).toHaveLength(count);
-    expect(chains[0]?.newest).toBe(RECENT);
-    expect(chains.filter((chain) => !chain.kept && chain.newest < CUTOFF)).toEqual([]);
   });
 });

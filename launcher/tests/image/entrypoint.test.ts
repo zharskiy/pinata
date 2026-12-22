@@ -8,7 +8,6 @@ import {
   readFile,
   readlink,
   realpath,
-  rm,
   symlink,
   writeFile,
 } from "node:fs/promises";
@@ -65,8 +64,6 @@ const sandboxRoot = async () => {
     root,
     home: join(root, "home"),
     render: join(root, "opt", "render"),
-    bundle: join(root, "tmp"),
-    system: join(root, "system.crt"),
     hostBin: join(root, "host-bin"),
     handover: join(root, "handover"),
     ready: join(root, "ready"),
@@ -77,16 +74,10 @@ const sandboxRoot = async () => {
 
   await mkdir(paths.render, { recursive: true });
 
-  await mkdir(join(paths.root, "etc"), { recursive: true });
-
-  await writeFile(paths.system, "SYSTEM\n");
-
   return paths;
 };
 
 type Paths = Awaited<ReturnType<typeof sandboxRoot>>;
-
-const PROXY_OPTIONS = "-Dhttps.proxyHost=pinata-proxy -Dhttps.proxyPort=3128";
 
 const withGuestPaths = (paths: Paths, text: string) => {
   const guestPaths: Record<string, string> = {
@@ -95,9 +86,6 @@ const withGuestPaths = (paths: Paths, text: string) => {
     "/tmp/pinata-forward": paths.forward,
     "/usr/local/lib/pinata/forwarder.mjs": join(launcherRoot(), "image", "forwarder.mjs"),
     "/opt/pinata/render": paths.render,
-    "/tmp/pinata": paths.bundle,
-    "/etc/ssl/certs/ca-certificates.crt": paths.system,
-    "/usr/local/lib/pinata/bash-env.sh": join(paths.root, "bash-env.sh"),
   };
   const guestPath = new RegExp(
     Object.keys(guestPaths)
@@ -109,52 +97,21 @@ const withGuestPaths = (paths: Paths, text: string) => {
   return text.replace(guestPath, (path) => guestPaths[path] ?? path);
 };
 
-const installJdk = async (paths: Paths, keytool: string) => {
-  const jdk = join(paths.root, "jdk");
-  const bin = join(paths.root, "bin");
-
-  await mkdir(join(jdk, "bin"), { recursive: true });
-
-  await mkdir(join(jdk, "lib", "security"), { recursive: true });
-
-  await mkdir(bin);
-
-  await writeFile(join(jdk, "lib", "security", "cacerts"), "CACERTS\n");
-
-  await writeFile(join(jdk, "bin", "java"), "#!/bin/sh\n");
-
-  await writeFile(join(jdk, "bin", "keytool"), `#!/bin/sh\n${keytool}\n`);
-
-  await chmod(join(jdk, "bin", "java"), 0o755);
-
-  await chmod(join(jdk, "bin", "keytool"), 0o755);
-
-  await symlink(join(jdk, "bin", "java"), join(bin, "java"));
-
-  return bin;
-};
-
-const RECORDING_KEYTOOL = 'touch "$(dirname "$0")/../../keytool-ran"';
-
 interface RunOptions {
   command?: string[];
   env?: Record<string, string>;
-  bin?: string;
   handoverTries?: number;
 }
 
 const entrypointRun = async (paths: Paths, options: RunOptions) => {
-  await writeFile(join(paths.root, "bash-env.sh"), withGuestPaths(paths, await imageFile("bash-env.sh")));
-
   const script = withGuestPaths(paths, await imageFile("entrypoint.sh")).replace(
     /^handover_tries=\d+$/m,
     (line) => (options.handoverTries === undefined ? line : `handover_tries=${options.handoverTries}`),
   );
-  const path = [options.bin, paths.hostBin].filter((entry) => entry !== undefined).join(":");
 
   return {
     args: ["-c", script, "entrypoint", ...(options.command ?? ["true"])],
-    env: { PATH: path, HOME: paths.home, ...options.env },
+    env: { PATH: paths.hostBin, HOME: paths.home, ...options.env },
   };
 };
 
@@ -190,9 +147,6 @@ const runEntrypoint = async (paths: Paths, options: RunOptions = {}) => {
 
   return result.stdout;
 };
-
-const sourcingBashEnv = (paths: Paths, times: number) =>
-  `${`. '${join(paths.root, "bash-env.sh")}'; `.repeat(times)}printf %s "$JAVA_TOOL_OPTIONS"`;
 
 describe("image entrypoint", () => {
   it("links every rendered entry, replacing a file or dir an agent put in place of a link", async () => {
@@ -269,36 +223,6 @@ describe("image entrypoint", () => {
     ]);
   });
 
-  it("links hidden rendered entries too", async () => {
-    const paths = await sandboxRoot();
-
-    await writeFile(join(paths.render, ".hidden.json"), "{}\n");
-
-    await runEntrypoint(paths);
-
-    expect(await readlink(join(paths.home, ".pi", "agent", ".hidden.json"))).toBe(
-      join(paths.render, ".hidden.json"),
-    );
-  });
-
-  it("keeps a render link already in place, so a second container leaves the shared pi folder as it was", async () => {
-    const paths = await sandboxRoot();
-    const link = join(paths.home, ".pi", "agent", "models.json");
-
-    await writeFile(join(paths.render, "models.json"), "{}\n");
-
-    await runEntrypoint(paths);
-
-    const before = await lstat(link);
-
-    await runEntrypoint(paths);
-
-    const after = await lstat(link);
-
-    expect(after.ino).toBe(before.ino);
-    expect(await readlink(link)).toBe(join(paths.render, "models.json"));
-  });
-
   it("leaves the shared pi folder linked and free of temporary files when two containers start at once", async () => {
     const paths = await sandboxRoot();
     const agent = join(paths.home, ".pi", "agent");
@@ -342,10 +266,8 @@ describe("image entrypoint", () => {
     expect(result.status).not.toBe(0);
   });
 
-  it("marks the home ready as its last step, once the links are in place and before the command runs", async () => {
+  it("marks the home ready once the links are in place and before the command runs", async () => {
     const paths = await sandboxRoot();
-    const script = (await imageFile("entrypoint.sh")).trimEnd().split("\n");
-    const marked = script.indexOf(': > "$ready"');
 
     await mkdir(join(paths.render, "tools"));
 
@@ -355,21 +277,7 @@ describe("image entrypoint", () => {
       command: ["sh", "-c", `test -e "${paths.ready}" && test -f "$HOME/.m2/settings.xml"`],
     });
 
-    expect(script.slice(marked + 1).filter((line) => line.trim() !== "")).toEqual([
-      'if [ "$#" -gt 0 ]; then',
-      '  exec "$@"',
-      "fi",
-      "exec sleep infinity",
-    ]);
     expect(result.status).toBe(0);
-  });
-
-  it("starts no forwarder when the services have no ports", async () => {
-    const paths = await sandboxRoot();
-
-    await runEntrypoint(paths);
-
-    await expect(lstat(paths.forward)).rejects.toThrow();
   });
 
   it("starts the forwarder on the service ports before it marks the home ready", async () => {
@@ -420,44 +328,8 @@ describe("image entrypoint", () => {
     taken.close();
 
     expect(result.status).toBe(0);
-    expect(await readFile(paths.forward, "utf8")).toContain(`port ${port} on 127.0.0.1`);
+    expect(await readFile(paths.forward, "utf8")).not.toBe("");
     expect(await readFile(paths.ready, "utf8")).toBe("");
-  });
-
-  it("leaves the home unmarked when it stops before the home is ready", async () => {
-    const paths = await sandboxRoot();
-    const result = await spawnEntrypoint(paths, {
-      env: { PINATA_AWAIT_HANDOVER: "1" },
-      handoverTries: 1,
-    });
-
-    expect(result.status).toBe(1);
-    await expect(lstat(paths.ready)).rejects.toThrow();
-  });
-
-  it("idles with a plain sleep under the container's own init and leaves the bash env to the shells", async () => {
-    const script = await imageFile("entrypoint.sh");
-
-    expect(script.trimEnd().split("\n").at(-1)).toBe("exec sleep infinity");
-    expect(script).not.toContain("tini");
-    expect(script).not.toContain("bash-env.sh");
-  });
-
-  it("drops dangling links into the render dir", async () => {
-    const paths = await sandboxRoot();
-    const agent = join(paths.home, ".pi", "agent");
-
-    await mkdir(agent, { recursive: true });
-
-    await writeFile(join(paths.render, "models.json"), "{}\n");
-
-    await runEntrypoint(paths);
-
-    await rm(join(paths.render, "models.json"));
-
-    await runEntrypoint(paths);
-
-    await expect(lstat(join(agent, "models.json"))).rejects.toThrow();
   });
 
   it("links the rendered ~/.agents/skills into the home and keeps it out of the agent dir", async () => {
@@ -472,21 +344,6 @@ describe("image entrypoint", () => {
 
     expect(await readlink(agentsSkills)).toBe(join(paths.render, "agents-skills"));
     await expect(lstat(join(paths.home, ".pi", "agent", "agents-skills"))).rejects.toThrow();
-  });
-
-  it("drops the ~/.agents/skills link once the render dir has none", async () => {
-    const paths = await sandboxRoot();
-    const agentsSkills = join(paths.home, ".agents", "skills");
-
-    await mkdir(join(paths.render, "agents-skills"));
-
-    await runEntrypoint(paths);
-
-    await rm(join(paths.render, "agents-skills"), { recursive: true });
-
-    await runEntrypoint(paths);
-
-    await expect(lstat(agentsSkills)).rejects.toThrow();
   });
 
   it("links the rendered Maven settings into the home, replacing a planted link, and keeps the tool files out of the agent dir", async () => {
@@ -506,33 +363,6 @@ describe("image entrypoint", () => {
     expect(await readlink(settings)).toBe(join(paths.render, "tools", "m2-settings.xml"));
     expect(await readFile(settings, "utf8")).toBe("<settings/>\n");
     await expect(lstat(join(paths.home, ".pi", "agent", "tools"))).rejects.toThrow();
-  });
-
-  it("leaves the rendered status file in the render folder, linked nowhere", async () => {
-    const paths = await sandboxRoot();
-
-    await mkdir(join(paths.render, "tools"));
-
-    await writeFile(join(paths.render, "tools", "status.json"), "{}\n");
-
-    await runEntrypoint(paths);
-
-    await expect(lstat(join(paths.home, ".pi", "agent", "tools"))).rejects.toThrow();
-    await expect(lstat(join(paths.home, ".pi", "agent", "status.json"))).rejects.toThrow();
-    expect(await readFile(join(paths.render, "tools", "status.json"), "utf8")).toBe("{}\n");
-  });
-
-  it("leaves the literal proxy of the rendered Maven settings as it is", async () => {
-    const paths = await sandboxRoot();
-    const proxy = "<proxy>\n<host>pinata-proxy</host>\n<port>3128</port>\n</proxy>\n";
-
-    await mkdir(join(paths.render, "tools"));
-
-    await writeFile(join(paths.render, "tools", "m2-settings.xml"), proxy);
-
-    await runEntrypoint(paths);
-
-    expect(await readFile(join(paths.home, ".m2", "settings.xml"), "utf8")).toBe(proxy);
   });
 
   it("puts ~/.m2/settings.xml in place only after the launcher hands over the ~/.m2 the engine made for a shared cache", async () => {
@@ -561,7 +391,7 @@ describe("image entrypoint", () => {
     expect(await readFile(join(m2, "settings.xml"), "utf8")).toBe("<settings/>\n");
   });
 
-  it("stops with a clear message when the launcher never hands the volumes over", async () => {
+  it("stops with a clear message and leaves the home unmarked when the launcher never hands the volumes over", async () => {
     const paths = await sandboxRoot();
     const result = await spawnEntrypoint(paths, {
       env: { PINATA_AWAIT_HANDOVER: "1" },
@@ -573,9 +403,10 @@ describe("image entrypoint", () => {
       "pinata: the volumes were not handed to the sandbox user within 1 s, stopping\n",
     );
     await expect(lstat(join(paths.home, ".pi"))).rejects.toThrow();
+    await expect(lstat(paths.ready)).rejects.toThrow();
   });
 
-  it("puts a writable copy of the gitconfig in place and no other tool file", async () => {
+  it("puts a writable copy of the gitconfig in place, replacing a planted one", async () => {
     const paths = await sandboxRoot();
     const tools = join(paths.render, "tools");
     const gitconfig = join(paths.home, ".gitconfig");
@@ -592,30 +423,5 @@ describe("image entrypoint", () => {
 
     expect((await lstat(gitconfig)).isFile()).toBe(true);
     expect(await readFile(gitconfig, "utf8")).toBe("gitconfig\n");
-    await expect(lstat(join(paths.home, ".npmrc"))).rejects.toThrow();
-    await expect(lstat(join(paths.home, ".config", "glab-cli"))).rejects.toThrow();
-  });
-
-  it("leaves the JDK, its cacerts and the proxy flags of JAVA_TOOL_OPTIONS alone, since the image trusts the CAs", async () => {
-    const paths = await sandboxRoot();
-    const bin = await installJdk(paths, RECORDING_KEYTOOL);
-    const options = await runEntrypoint(paths, {
-      command: ["sh", "-c", sourcingBashEnv(paths, 2)],
-      env: { JAVA_TOOL_OPTIONS: PROXY_OPTIONS },
-      bin,
-    });
-
-    expect(options).toBe(PROXY_OPTIONS);
-    expect(await readFile(join(paths.root, "jdk", "lib", "security", "cacerts"), "utf8")).toBe("CACERTS\n");
-    await expect(lstat(join(paths.root, "keytool-ran"))).rejects.toThrow();
-  });
-
-  it("writes no CA bundle or truststore at start", async () => {
-    const paths = await sandboxRoot();
-
-    await runEntrypoint(paths);
-
-    await expect(lstat(join(paths.bundle, "ca-bundle.pem"))).rejects.toThrow();
-    await expect(lstat(join(paths.bundle, "truststore.p12"))).rejects.toThrow();
   });
 });

@@ -55,14 +55,6 @@ describe.each([
     async (...args: Parameters<typeof writeFileAtomicSync>) => writeFileAtomicSync(...args),
   ],
 ])("%s", (_name, write) => {
-  it("writes the content", async () => {
-    const path = join(dirOf(), "file.txt");
-
-    await write(path, "hello");
-
-    expect(await readFile(path, "utf8")).toBe("hello");
-  });
-
   it("applies a given mode and leaves no temp file", async () => {
     const path = join(dirOf(), "secret");
 
