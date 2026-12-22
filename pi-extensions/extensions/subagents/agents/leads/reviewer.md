@@ -1,7 +1,7 @@
 ---
 name: reviewer
 description: Use to review a diff, branch, area of code or finished change. Read-only; may start scouts. Not for making fixes or for checking that tests and lint pass. Returns findings ranked by severity with path:line and a ship verdict.
-model: anthropic/claude-opus-5-6:high
+model: anthropic/claude-opus-5-5:high
 limit: 150000
 tools: [read, grep, find, ls, bash]
 skills: []
