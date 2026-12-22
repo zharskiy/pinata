@@ -1,5 +1,5 @@
-import { formatDuration, isFiniteNumber, isPlainObject } from "../../../../shared/helpers/index.ts";
-import type { ToolCallView } from "../../../platform/pi-adapter/index.ts";
+import { formatDuration, isPlainObject } from "../../../../shared/helpers/index.ts";
+import { formatReadLineRange, type ToolCallView } from "../../../platform/pi-adapter/index.ts";
 
 const SLOW_MS = 5000;
 
@@ -18,24 +18,7 @@ const listed = (text: string) =>
 export const listedCount = (text: string, empty: RegExp) =>
   empty.test(text.trim()) ? 0 : listed(text).length;
 
-const numberArg = (value: unknown) => {
-  const parsed = typeof value === "string" && value.trim() !== "" ? Number(value) : value;
-
-  return isFiniteNumber(parsed) ? parsed : undefined;
-};
-
-export const readRange = (args: Args) => {
-  const offset = numberArg(args.offset);
-  const limit = numberArg(args.limit);
-
-  if (offset === undefined && limit === undefined) {
-    return "";
-  }
-
-  const start = offset ?? 1;
-
-  return limit === undefined ? `:${start}` : `:${start}-${start + limit - 1}`;
-};
+export const readRange = (args: Args) => formatReadLineRange(args.offset, args.limit);
 
 export const isMissingFile = (text: string) => ENOENT.test(text);
 

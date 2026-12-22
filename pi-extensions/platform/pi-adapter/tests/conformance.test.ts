@@ -186,6 +186,7 @@ describe("pi adapter conformance", () => {
       "getAgentDir",
       "getMarkdownTheme",
       "initTheme",
+      "formatReadLineRange",
       "keyText",
       "copyToClipboard",
       "getDocsPath",

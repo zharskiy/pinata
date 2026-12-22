@@ -1,3 +1,4 @@
+export { formatReadLineRange } from "@earendil-works/pi-coding-agent";
 export { type CatalogModel, type ModelPreferences, resolveModel } from "./child/model-resolver.ts";
 export { createPiExtension } from "./runtime/extension.ts";
 export { globalRecord } from "./runtime/global-record.ts";
