@@ -126,6 +126,10 @@ describe("json select", () => {
     ).toBeUndefined();
     expect(toolConfigValue("not json", { format: "json", key: "/a" })).toBeUndefined();
   });
+
+  it("reads a secret from a file with a BOM and comments", () => {
+    expect(toolConfigValue('\uFEFF{ // note\n "a": "http://x", }', { key: "/a" })).toBe("http://x");
+  });
 });
 
 describe("isToolConfigKey", () => {

@@ -23,6 +23,23 @@ describe("readHostPiFiles", () => {
     });
   });
 
+  it("reads files with a BOM, comments and trailing commas, as pi does", async () => {
+    const agentDir = tempDir("host-files");
+
+    await writeText(join(agentDir, "auth.json"), '\uFEFF{ "a": {} }');
+
+    await writeText(
+      join(agentDir, "models.json"),
+      '\uFEFF{\n  // "old": 1,\n  "url": "https://a.example/,}", // note\n  "list": [1, 2, ],\n}',
+    );
+
+    const files = await readHostPiFiles(agentDir);
+
+    expect(files.auth).toEqual({ a: {} });
+    expect(files.models).toEqual({ url: "https://a.example/,}", list: [1, 2] });
+    expect(files.notices).toEqual([]);
+  });
+
   it("turns invalid JSON into a notice that carries no file content", async () => {
     const agentDir = tempDir("host-files");
 

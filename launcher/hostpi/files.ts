@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { errorMessage, hasErrorCode } from "../../shared/helpers/index.ts";
-import { parseJsonObject } from "../shared/index.ts";
+import { parseJsonObject, strictJson } from "../shared/index.ts";
 import type { HostPiFiles, JsonObject } from "./types.ts";
 
 type FileKey = "auth" | "models" | "mcp" | "settings";
@@ -19,7 +19,7 @@ const FILES: Array<[FileKey, string]> = [
 ];
 
 const parseObject = (path: string, text: string): ReadOutcome => {
-  const value = parseJsonObject(text);
+  const value = parseJsonObject(strictJson(text));
 
   return value === undefined ? { notice: `${path}: invalid JSON object, ignored` } : { value };
 };

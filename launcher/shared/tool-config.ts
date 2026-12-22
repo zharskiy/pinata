@@ -2,6 +2,7 @@ import { parsedUrl, parseJsonOrUndefined } from "../../shared/helpers/index.ts";
 import { INI_KEY, iniValue } from "./ini.ts";
 import { mavenServerSecret } from "./maven-xml.ts";
 import { npmrcValue } from "./npmrc.ts";
+import { strictJson } from "./strict-json.ts";
 
 export const TOOL_CONFIG_FORMATS = ["json", "npmrc", "ini", "maven-servers"] as const;
 
@@ -56,7 +57,7 @@ const jsonValue = (text: string, key: string) => {
     .split("/")
     .slice(1)
     .map(unescapeToken)
-    .reduce<unknown>((current, token) => jsonStep(current, token), parseJsonOrUndefined(text));
+    .reduce<unknown>((current, token) => jsonStep(current, token), parseJsonOrUndefined(strictJson(text)));
 
   return typeof value === "string" ? value : undefined;
 };
