@@ -59,7 +59,7 @@ const OWNED_PATHS = SECTIONS.flatMap((section) => SECTION_PATHS[section]);
 export const isInSection = (section: Section, key: string) =>
   SECTION_PATHS[section].some((path) => key === path || key.startsWith(`${path}.`));
 
-export const withoutOwned = (value: JsonObject) => OWNED_PATHS.reduce(withoutPath, value);
+const withoutOwned = (value: JsonObject) => OWNED_PATHS.reduce(withoutPath, value);
 
 const indentOf = (text: string) => {
   const leading = INDENTED_LINE.exec(text)?.[1];

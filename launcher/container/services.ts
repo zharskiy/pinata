@@ -340,9 +340,9 @@ const restartStopped = (input: ServicesInput, containers: ContainerSummary[]) =>
     (container) => restartOne(input, container),
   );
 
-export type PodPlan = "fresh" | "refresh" | "keep";
+type PodPlan = "fresh" | "refresh" | "keep";
 
-export const decide = (pod: ContainerSummary, hash: string, othersLive: boolean): PodPlan => {
+const decide = (pod: ContainerSummary, hash: string, othersLive: boolean): PodPlan => {
   if (pod.labels[LABELS.servicesHash] === hash) {
     return "refresh";
   }

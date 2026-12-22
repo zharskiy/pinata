@@ -31,7 +31,7 @@ export type ToolLabel = (name: string) => string | undefined;
 
 const MCP_NAME = new RegExp(`^${MCP_PREFIX}(.+?)__(.+)$`);
 
-export const mcpLabel: ToolLabel = (name) => {
+const mcpLabel: ToolLabel = (name) => {
   const match = MCP_NAME.exec(name);
 
   return match ? `${match[1]}/${match[2]}` : undefined;

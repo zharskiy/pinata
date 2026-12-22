@@ -26,7 +26,6 @@ export { inSequence, pollUntil, settlesWithin, valueWithin } from "./promise.ts"
 export {
   createOutageBudget,
   type OutageClock,
-  pauseSync,
   retrySync,
   withFileOutageRetry,
 } from "./retry-sync.ts";

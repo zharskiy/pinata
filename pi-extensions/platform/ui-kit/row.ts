@@ -110,7 +110,7 @@ const placeTarget = (parts: TitleParts, room: number, theme: ThemeLike) => {
   return `${painted}${shownArgs}`;
 };
 
-export const titleLine = (parts: TitleParts, width: number, theme: ThemeLike) => {
+const titleLine = (parts: TitleParts, width: number, theme: ThemeLike) => {
   const room = width - fixedWidth(parts, theme);
   const full = targetWidth(parts.target, theme) + argsWidth(parts, theme);
   const duration = segment(parts.duration, theme);

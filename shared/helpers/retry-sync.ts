@@ -21,7 +21,7 @@ interface RetryOptions {
 
 const isFileOutage = (error: unknown) => hasErrorCode(error, "ENOENT") || hasErrorCode(error, "EMFILE");
 
-export const pauseSync = (ms: number) => {
+const pauseSync = (ms: number) => {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 };
 

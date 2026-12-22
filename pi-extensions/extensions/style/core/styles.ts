@@ -10,7 +10,7 @@ export const DEFAULT_STYLE = "concise";
 
 export const NORMAL_DESCRIPTION = "no style, pi's default replies";
 
-export const parseStyle = (text: string): Style | { error: string } => {
+const parseStyle = (text: string): Style | { error: string } => {
   const parsed = parseFrontmatter(text);
 
   if ("error" in parsed) {

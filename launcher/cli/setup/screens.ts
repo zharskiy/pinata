@@ -308,7 +308,7 @@ const partsText = (parts: VmPart[]) => {
 
 const afterExit = (sessions: number) => noun(sessions, "after it exits", "after they all exit");
 
-export const vmActionText = (action: VmAction) => {
+const vmActionText = (action: VmAction) => {
   if (action.kind === "create") {
     return `create the sandbox VM with this folder, pi's sessions folder and pinata's read-only state/vm folder; ${VM_TEXT.createDuration}`;
   }

@@ -47,7 +47,7 @@ const STARTING = "Starting";
 const isStarting = (record: Pick<AgentRecord, "state" | "turns" | "toolCalls" | "activity">) =>
   record.state === "running" && record.turns === 0 && record.toolCalls === 0 && !record.activity;
 
-export const displayWord = (
+const displayWord = (
   record: Pick<AgentRecord, "state" | "turns" | "toolCalls" | "activity">,
 ): string | undefined => {
   if (isStarting(record)) {

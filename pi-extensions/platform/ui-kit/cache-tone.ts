@@ -1,7 +1,7 @@
 import type { StatusToken, ThemeLike } from "../pi-adapter/index.ts";
 import { formatPercent } from "../shared/index.ts";
 
-export const cacheTone = (percent: number): StatusToken => {
+const cacheTone = (percent: number): StatusToken => {
   if (percent >= 70) {
     return "success";
   }

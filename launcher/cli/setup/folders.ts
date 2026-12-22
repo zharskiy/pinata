@@ -306,7 +306,7 @@ const isRelated = (other: string, name: string) => {
   return (name.startsWith(".") || !other.startsWith(".")) && distance(other, name) <= allowed;
 };
 
-export const suggestionFor = (path: string, context: RootGuardContext) => {
+const suggestionFor = (path: string, context: RootGuardContext) => {
   const name = basename(path);
   const near = folderNames(dirname(path)).filter(
     (other) => other !== name && isRelated(other, name) && checkRoot(join(dirname(path), other), context).ok,

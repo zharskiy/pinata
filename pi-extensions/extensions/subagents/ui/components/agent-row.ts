@@ -75,7 +75,7 @@ const nameText = (input: RowInput) => agentName(input.record) + countSuffix(inpu
 
 export const modelId = (model: string): string => model.slice(model.indexOf("/") + 1);
 
-export const modelLabel = (theme: ThemeLike, model: string, cols: number) => {
+const modelLabel = (theme: ThemeLike, model: string, cols: number) => {
   const cut = model.lastIndexOf(":");
   const suffix = cut > 0 ? model.slice(cut) : "";
   const room = cols - theme.width(suffix);
