@@ -367,7 +367,7 @@ describe("pinata doctor tls inspection", () => {
       status: "fail",
       detail: `TLS to pi.dev is signed by "Inspecting Proxy Root CA" (sha256 ${fingerprint}), which the sandbox does not trust`,
       reasons: [],
-      hint: `add { "sha256": "${fingerprint}" } to tls.extraCa in ${harness.userConfigFile}\nif it is not in a macOS keychain, export it to PEM and add { "file": "<path to the PEM>" } instead`,
+      hint: `add { "sha256": "${fingerprint}" } to tls.extraCa in ${harness.userConfigFile}`,
     });
     expect(asked.filter((call) => call.file === "security").map((call) => call.args)).toEqual(
       KEYCHAINS.map((keychain) => ["find-certificate", "-a", "-p", keychain]),
@@ -375,7 +375,7 @@ describe("pinata doctor tls inspection", () => {
     expect(code).toBe(1);
   });
 
-  it("asks IT for the PEM when the chain carries its own root but no keychain holds it", async () => {
+  it("asks IT for the root CA to add to the login keychain when the chain carries its own root but no keychain holds it", async () => {
     const { leaf, intermediate, root, stranger } = chainOf();
     const { found, harness } = await doctorWithProbe(
       [leaf.cert, intermediate.cert, root],
@@ -386,9 +386,9 @@ describe("pinata doctor tls inspection", () => {
     expect(found).toMatchObject({
       status: "fail",
       detail: 'TLS to pi.dev is signed by "Inspecting Proxy Root CA", which the sandbox does not trust',
-      hint: `ask your IT for the root CA certificate of "Inspecting Proxy Root CA" as PEM and add { "file": "<path to the PEM>" } to tls.extraCa in ${harness.userConfigFile}`,
+      hint: `ask your IT for the root CA certificate of "Inspecting Proxy Root CA", add it to your login keychain and run pinata doctor again for the sha256 to add to tls.extraCa in ${harness.userConfigFile}`,
     });
-    expect(JSON.stringify(found)).not.toContain("sha256");
+    expect(JSON.stringify(found)).not.toContain(fingerprintOf(root));
   });
 
   it("recommends the sha256 of a root the chain carries when a keychain holds it too", async () => {

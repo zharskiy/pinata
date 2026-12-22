@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import type { CredentialRule } from "../../config/index.ts";
-import { parseRequestTarget } from "../../proxy/request-target.ts";
 import {
   matchRules,
   rewriteRequestHeaders,
@@ -13,7 +12,7 @@ const PLACEHOLDER = "pinata-0123456789abcdef01234567";
 
 const DOLLARS = "ab$&cd$$ef$`gh$'ij";
 
-const rule = (overrides: Partial<CredentialRule> = {}): CredentialRule => ({
+const rule = (overrides: Partial<Pick<CredentialRule, "id" | "host" | "port">> = {}): CredentialRule => ({
   id: "api",
   host: "api.test",
   placeholder: PLACEHOLDER,
@@ -21,35 +20,25 @@ const rule = (overrides: Partial<CredentialRule> = {}): CredentialRule => ({
   ...overrides,
 });
 
+const headerRule = (header: string, template = "{secret}"): CredentialRule => ({
+  ...rule(),
+  header,
+  template,
+});
+
 describe("matchRules", () => {
   const rules = [
     rule({ id: "root" }),
-    rule({ id: "mcp", pathPrefix: "/mcp" }),
     rule({ id: "alt", port: 8443 }),
     rule({ id: "other", host: "other.test" }),
   ];
 
-  it("matches host and port, most specific path first", () => {
-    expect(matchRules(rules, "API.test", 443, "/mcp/tools").map((entry) => entry.id)).toEqual([
-      "mcp",
-      "root",
-    ]);
-  });
-
-  it("keeps a path prefix to whole segments", () => {
-    expect(matchRules(rules, "api.test", 443, "/mcpx").map((entry) => entry.id)).toEqual(["root"]);
-  });
-
-  it("does not widen a path prefix through an encoded question mark", () => {
-    const target = parseRequestTarget("/mcp%3Fx/tools?y=1", "api.test", 443);
-    const path = target.ok ? target.decodedPath : "";
-
-    expect(path).toBe("/mcp?x/tools");
-    expect(matchRules(rules, "api.test", 443, path).map((entry) => entry.id)).toEqual(["root"]);
+  it("matches the host in any case, on the default port", () => {
+    expect(matchRules(rules, "API.test", 443).map((entry) => entry.id)).toEqual(["root"]);
   });
 
   it("matches a rule port only on that port", () => {
-    expect(matchRules(rules, "api.test", 8443, "/").map((entry) => entry.id)).toEqual(["alt"]);
+    expect(matchRules(rules, "api.test", 8443).map((entry) => entry.id)).toEqual(["alt"]);
   });
 });
 
@@ -78,7 +67,7 @@ describe("rewriteRequestHeaders", () => {
   });
 
   it("substitutes only in the header a header rule names", () => {
-    const header = rule({ header: "x-api-key", template: "{secret}" });
+    const header = headerRule("x-api-key");
     const headers = [
       ["x-api-key", PLACEHOLDER],
       ["Authorization", `Bearer ${PLACEHOLDER}`],
@@ -89,7 +78,7 @@ describe("rewriteRequestHeaders", () => {
   });
 
   it("strips a stray placeholder when the secret is unavailable", () => {
-    const header = rule({ header: "x-api-key" });
+    const header = headerRule("x-api-key");
 
     expect(rewriteRequestHeaders([["sec-websocket-key", PLACEHOLDER]], header, undefined).headers).toEqual(
       [],
@@ -97,7 +86,7 @@ describe("rewriteRequestHeaders", () => {
   });
 
   it("sets the header from the template when it is absent", () => {
-    const git = rule({ placeholder: undefined, header: "authorization", template: "Basic {secret}" });
+    const git = headerRule("authorization", "Basic {secret}");
 
     expect(rewriteRequestHeaders([["accept", "*/*"]], git, "c2VjcmV0").headers).toEqual([
       ["accept", "*/*"],
@@ -106,7 +95,7 @@ describe("rewriteRequestHeaders", () => {
   });
 
   it("sets the template when the rule header still carries the placeholder", () => {
-    const header = rule({ header: "x-goog-user-project", template: "{secret}" });
+    const header = headerRule("x-goog-user-project");
 
     expect(rewriteRequestHeaders([["x-goog-user-project", PLACEHOLDER]], header, "secret").headers).toEqual([
       ["x-goog-user-project", "secret"],
@@ -114,7 +103,7 @@ describe("rewriteRequestHeaders", () => {
   });
 
   it("leaves a header the client set to its own value", () => {
-    const header = rule({ header: "x-api-key" });
+    const header = headerRule("x-api-key");
 
     expect(rewriteRequestHeaders([["x-api-key", "mine"]], header, "secret").headers).toEqual([
       ["x-api-key", "mine"],
@@ -127,9 +116,9 @@ describe("rewriteRequestHeaders", () => {
       ["accept", "*/*"],
     ] as const;
 
-    expect(rewriteRequestHeaders([...headers], rule({ header: "authorization" }), undefined).headers).toEqual(
-      [["accept", "*/*"]],
-    );
+    expect(rewriteRequestHeaders([...headers], headerRule("authorization"), undefined).headers).toEqual([
+      ["accept", "*/*"],
+    ]);
   });
 });
 
@@ -157,12 +146,6 @@ describe("scrubResponseHeaders", () => {
     expect(
       scrubResponseHeaders([["x-echo", "a-secret-z"]], [{ value: "secret", placeholder: DOLLARS }]),
     ).toEqual([["x-echo", `a-${DOLLARS}-z`]]);
-  });
-
-  it("redacts a secret of a rule without a placeholder", () => {
-    expect(scrubResponseHeaders([["x-echo", "abc-token"]], [{ value: "abc-token" }])).toEqual([
-      ["x-echo", "pinata-redacted"],
-    ]);
   });
 });
 

@@ -70,21 +70,21 @@ describe("pinata status", () => {
 });
 
 describe("pinata config", () => {
-  it("prints the effective config followed by the source of each key", async () => {
+  it("prints the effective config followed by the keys the user file sets", async () => {
     const harness = await createHarness();
 
-    await harness.writeJson(harness.userConfigFile, { terminal: { clipboard: false } });
+    await harness.writeJson(harness.userConfigFile, { vm: { cpus: 4 } });
 
     expect(await runPinata(["config"], harness.deps)).toBe(0);
 
     const output = harness.stdout();
     const json = output.slice(0, output.indexOf("\n\n"));
 
-    expect(JSON.parse(json).terminal.clipboard).toBe(false);
+    expect(JSON.parse(json).vm.cpus).toBe(4);
     expect(output.slice(json.length).split("\n").slice(0, 3)).toEqual([
       "",
       "",
-      `${harness.userConfigFile} sets terminal.clipboard, workspaceRoot; every other key has its default value.`,
+      `${harness.userConfigFile} sets vm.cpus, workspaceRoot; every other key has its default value.`,
     ]);
   });
 
@@ -93,7 +93,6 @@ describe("pinata config", () => {
 
     await harness.writeJson(harness.userConfigFile, {
       writeBack: {
-        exclude: { "settings.json": ["theme"] },
         add: { "pi-footer.json": { layout: { type: "json" } } },
       },
     });
@@ -101,17 +100,14 @@ describe("pinata config", () => {
     expect(await runPinata(["config"], harness.deps)).toBe(0);
     const closing = harness.stdout().split("\n\n").at(-1)?.split("\n") ?? [];
 
-    expect(closing.slice(0, 2)).toEqual([
-      `${harness.userConfigFile} sets workspaceRoot, writeBack.add, writeBack.exclude; every other key has its default value.`,
-      expect.stringMatching(/^ {2}Written back: {2}settings\.json: \S/),
-    ]);
+    expect(closing[1]).toMatch(/^ {2}Written back: {2}settings\.json: \S/);
     expect(closing.slice(-2)).toEqual(["                 pi-footer.json: layout (from the config)", ""]);
   });
 
   it("only shows the config and refuses any other option", async () => {
     const harness = await createHarness();
 
-    expect(await runPinata(["config", "set", "terminal.clipboard", "false"], harness.deps)).toBe(1);
+    expect(await runPinata(["config", "set", "vm.cpus", "4"], harness.deps)).toBe(1);
     expect(harness.stderr()).toContain('pinata: unknown config option "set"\n');
     expect(harness.stderr()).toContain("  hint: pinata config\n");
   });

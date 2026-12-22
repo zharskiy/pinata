@@ -52,7 +52,7 @@ Extensions, each a folder under `pi-extensions/extensions/` listed in `package.j
 Everything else:
 
 - [launcher/](launcher/): `pinata`, which runs pi in a container on a Colima VM with no credentials inside. Published built: `prepack` compiles it to `launcher/dist/`, because Node does not strip types under `node_modules`.
-- [skills](pi-extensions/skills/): shipped skills: `pinata-self-description` points the user's pi at these docs, and `pinata-code-style` is granted to the implementer agent.
+- [skills](pi-extensions/skills/): shipped skills: `pinata-self-description` points the user's pi at these docs, `pinata-code-style` is granted to the implementer agent, and `pinata-tests` to the implementer and reviewer.
 - [test framework](pi-extensions/test/framework/): fakes, harnesses and real-pi helpers for tests and evals.
 - [evals](pi-extensions/test/evals/README.md): prompt-quality runs with real agents, local only.
 - [examples/company/](examples/company/README.md): an example of a team's install, update and uninstall scripts for rolling pinata out; not in the npm package.

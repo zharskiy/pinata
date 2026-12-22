@@ -1,7 +1,6 @@
 import { onSignals, settlesWithin, signalExitCode } from "../../../shared/helpers/index.ts";
 import {
   copiedFilesOf,
-  guestPathOf,
   type SandboxConfig,
   type WriteBackTable,
   writeBackTableOf,
@@ -11,7 +10,6 @@ import {
   checkContainerMounts,
   configVolumes,
   forwardedEnv,
-  forwardedNames,
   type LauncherContainerSpec,
   runPi,
   seedVolumes,
@@ -34,10 +32,7 @@ import { type DenialRecord, preambleText } from "../../proxy/index.ts";
 import { launchSettings, noticeSettings, withReferences } from "../../sandbox-contract/index.ts";
 import { settleAll, stateLayout } from "../../shared/index.ts";
 import {
-  confirmBinds,
-  type HostBind,
   type HostSessions,
-  hostBinds,
   hostLinkGuard,
   hostVolumeSources,
   type VolumeSource,
@@ -68,13 +63,23 @@ import { startUpdateCheck, type UpdateCheck } from "./update-check.ts";
 import {
   assertMemoryFitsVm,
   assertVmFitsHost,
-  bindGuardOf,
   prepareVmShares,
   reconcileVm,
   startVm,
   trustVm,
   vmTargetOf,
+  writableMounts,
 } from "./vm.ts";
+
+const sourceGuardOf = (deps: CliDeps, context: LaunchContext, sessions: HostSessions) => {
+  const root = context.effective.config.workspaceRoot;
+
+  return {
+    home: deps.home,
+    env: deps.env,
+    roots: [...writableMounts(context, sessions), ...(root === undefined ? [] : [root])],
+  };
+};
 
 interface PreparedContainer {
   containerId: string;
@@ -124,7 +129,6 @@ interface SandboxInput {
   progress: Progress;
   output: ProgressOutput;
   allowlist: WriteBackTable;
-  binds: HostBind[];
   volumeSources: VolumeSource[];
   probe: boolean;
   forwarded: ForwardedEnv;
@@ -285,14 +289,12 @@ const installAgentPackages = async (
     return;
   }
 
-  const env = input.forwarded.env;
   const notices = await installPackages({
     backend: input.backend,
     containerId: container.containerId,
-    env,
     packages,
     failedPath: stateLayout(input.context.stateDir).sync.installFailed,
-    offline: isPiOffline({ ...container.spec.env, ...env }, input.piArgs),
+    offline: isPiOffline(container.spec.env, input.piArgs),
     announce: (notice) => writeNotices(input.deps, [notice]),
   });
 
@@ -312,7 +314,6 @@ const statusInput = (config: SandboxConfig): SandboxStatusInput => {
   return {
     resources: { pids, openFiles, shmMiB },
     volumes: configVolumes(config).map((volume) => volume.target),
-    binds: config.mounts.binds.map((entry) => guestPathOf(entry.target)),
     setup: config.setup,
     services: config.services.map((service) => ({
       name: service.name,
@@ -369,9 +370,6 @@ const prepareServices = (input: PreparedInput, image: SandboxImage) => {
 const servicePortsOf = (input: PreparedInput) =>
   input.probe ? [] : input.context.effective.config.services.flatMap((service) => service.ports ?? []);
 
-const guestBindsOf = (binds: HostBind[]) =>
-  binds.map((entry) => ({ source: entry.source, target: guestPathOf(entry.target) }));
-
 const prepareContainer = async (
   input: PreparedInput,
   parts: {
@@ -399,11 +397,8 @@ const prepareContainer = async (
     servicePorts: servicePortsOf(input),
     renderDir: render.renderDir,
     hostSessions: sessions,
-    binds: guestBindsOf(input.binds),
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   });
-
-  confirmBinds(input.binds);
 
   const { id, spec } = await withAgentLock(agentLockOf(input), () =>
     startLaunchContainer({
@@ -429,7 +424,7 @@ const prepareContainer = async (
 
 const forwardedOf = (deps: CliDeps, context: LaunchContext): ForwardedEnv => {
   const notices: string[] = [];
-  const env = forwardedEnv(forwardedNames(context.effective.config.env), deps.env, (notice) => {
+  const env = forwardedEnv(context.effective.config.env.set, deps.env, (notice) => {
     notices.push(notice);
   });
 
@@ -489,7 +484,7 @@ const prepareSandbox = async (input: PreparedInput) => {
     staged(
       "image",
       () => pending[1],
-      (ready) => `${ready.reference} ${ready.digest}`,
+      (ready) => `${ready.reference} ${ready.id}`,
     ),
   ]);
 
@@ -616,7 +611,7 @@ const prepareVm = async (input: SandboxInput) => {
 
   assertMemoryFitsVm(deps, context.effective.config);
 
-  const planShares = () => prepareVmShares(deps, context.effective.config.workspaceRoot, input.binds);
+  const planShares = () => prepareVmShares(deps, context.effective.config.workspaceRoot);
 
   if (input.probe) {
     await staged("vm", async () => startVm(backend, sessions, progress, { plan: await planShares(), size }));
@@ -629,7 +624,7 @@ const prepareVm = async (input: SandboxInput) => {
   await staged("vm", () => startVm(backend, sessions, progress, { plan, size }));
 
   await staged("shares", () =>
-    reconcileVm(deps, context, backend, { sessions, launchId: launch.launchId, plan, binds: input.binds }),
+    reconcileVm(deps, context, backend, { sessions, launchId: launch.launchId, plan }),
   );
 };
 
@@ -685,9 +680,9 @@ const sandboxSession = async (
   const probe = mode === "probe";
   const files = await readHostPiFiles(hostAgentDirOf(deps));
   const sessions = hostSessionsOf(deps, context, files.settings);
-  const guard = bindGuardOf(deps, context, sessions);
-  const binds = probe ? [] : hostBinds(context.effective.config.mounts.binds, guard);
-  const volumeSources = probe ? [] : hostVolumeSources(context.effective.config.mounts.volumes, guard);
+  const volumeSources = probe
+    ? []
+    : hostVolumeSources(context.effective.config.mounts.volumes, sourceGuardOf(deps, context, sessions));
   const forwarded = forwardedOf(deps, context);
 
   try {
@@ -697,7 +692,6 @@ const sandboxSession = async (
       workspaceRoot: context.mountedRoot,
       renderDir: stateLayout(context.stateDir).render,
       hostSessions: sessions,
-      binds: guestBindsOf(binds),
     });
   } catch (error) {
     report("container", { ok: false, error });
@@ -754,7 +748,6 @@ const sandboxSession = async (
         progress,
         output,
         allowlist,
-        binds,
         volumeSources,
         probe,
         forwarded,
@@ -865,7 +858,7 @@ const startPi = (
     workspace: context.workspace,
     terminal: deps.terminal,
     signals: deps.signals,
-    clipboard: hostClipboard(deps, context, sandbox.spec.mounts),
+    clipboard: hostClipboard(deps, sandbox.spec.mounts),
   });
 };
 

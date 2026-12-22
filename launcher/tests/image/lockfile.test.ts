@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkPackageManager, lockFiles, scanLockfile } from "../../image/lockfile.ts";
 import { LauncherError } from "../../shared/index.ts";
-import { rejectionOf } from "../support/rejection.ts";
 import { tempDir } from "../support/temp-dir.ts";
 
 const PI = "@earendil-works/pi-coding-agent";
@@ -260,19 +259,10 @@ describe("lockFiles", () => {
       ".npmrc": "//registry.example.test/:_authToken=secret\n",
     });
 
-    expect(await lockFiles({ lockfile: join(folder, "pnpm-lock.yaml") }, undefined, "1.10.0")).toEqual({
+    expect(await lockFiles(join(folder, "pnpm-lock.yaml"), undefined, "1.10.0")).toEqual({
       "lock/pnpm-lock.yaml": LOCKFILE,
       "lock/package.json": MANIFEST,
       "lock/pnpm-workspace.yaml": "onlyBuiltDependencies: []\n",
     });
-  });
-
-  it("refuses image.npmGlobal beside image.lockfile, whose package.json holds those packages", async () => {
-    const folder = await lockFolder({ "pnpm-lock.yaml": LOCKFILE, "package.json": MANIFEST });
-    const error = await rejectionOf(
-      lockFiles({ lockfile: join(folder, "pnpm-lock.yaml"), npmGlobal: ["tool@1.0.0"] }, undefined, "1.10.0"),
-    );
-
-    expect(error?.message).toBe("image.lockfile and image.npmGlobal cannot be combined");
   });
 });

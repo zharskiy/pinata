@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { X509Certificate } from "node:crypto";
-import { readFile, stat, writeFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -58,17 +58,13 @@ beforeAll(async () => {
 }, 30_000);
 
 describe("ensureTrustBundle", () => {
-  it("finds a sha256 entry in the System keychain and joins it with the launcher CA and a CA file", async () => {
-    const file = join(state.stateDir, "corp.pem");
-
-    await writeFile(file, state.otherPem);
-
-    const fake = keychains(`${state.leafPem}\n${state.corpPem}`, "");
+  it("finds sha256 entries in the System and login keychains and joins them with the launcher CA", async () => {
+    const fake = keychains(`${state.leafPem}\n${state.corpPem}`, state.otherPem);
     const bundle = await ensureTrustBundle({
       stateDir: state.stateDir,
       runner: fake.runner,
       platform: "darwin",
-      sources: [{ sha256: fingerprintOf(state.corpPem) }, { file }],
+      extraCa: [{ sha256: fingerprintOf(state.corpPem) }, { sha256: fingerprintOf(state.otherPem) }],
     });
     const pem = await readFile(bundle.extraPemPath, "utf8");
 
@@ -89,7 +85,7 @@ describe("ensureTrustBundle", () => {
       stateDir: state.stateDir,
       runner: fake.runner,
       platform: "darwin",
-      sources: [{ sha256: fingerprint.toLowerCase() }, { sha256: fingerprint }],
+      extraCa: [{ sha256: fingerprint.toLowerCase() }, { sha256: fingerprint }],
     });
     const extra = await readFile(bundle.extraPemPath, "utf8");
 
@@ -98,7 +94,7 @@ describe("ensureTrustBundle", () => {
     expect(extra.trim()).toBe(state.corpPem.trim());
   });
 
-  it("names a fingerprint that is in no keychain and points at the doctor and a CA file", async () => {
+  it("names a fingerprint that is in no keychain and points at the doctor and the login keychain", async () => {
     const missing = "ab".repeat(32);
 
     expect(
@@ -107,33 +103,18 @@ describe("ensureTrustBundle", () => {
           stateDir: state.stateDir,
           runner: keychains(state.corpPem, state.otherPem).runner,
           platform: "darwin",
-          sources: [{ sha256: missing }],
+          extraCa: [{ sha256: missing }],
         }),
       ),
     ).toMatchObject({
       message: `tls.extraCa: no certificate with sha256 ${missing} in the macOS keychains`,
-      hint: `run pinata doctor to get the sha256 of your network's CA; for a CA that is not in a keychain, export the CA to a PEM file and list it as { "file": "~/ca.pem" }`,
+      hint: "run pinata doctor to get the sha256 of your network's CA; a CA that is in no keychain must be added to your login keychain first",
     });
   });
 
-  it("refuses a certificate that is not a CA, from a file or a keychain", async () => {
-    const file = join(state.stateDir, "leaf.pem");
+  it("refuses a certificate that is not a CA", async () => {
     const subject = new X509Certificate(state.leafPem).subject.split("\n").join(", ");
 
-    await writeFile(file, state.leafPem);
-
-    expect(
-      (
-        await rejectionOf(
-          ensureTrustBundle({
-            stateDir: state.stateDir,
-            runner: createScriptedRunner([]).runner,
-            platform: "linux",
-            sources: [{ file }],
-          }),
-        )
-      )?.message,
-    ).toBe(`tls.extraCa: ${file} holds ${subject}, which is not a CA`);
     expect(
       (
         await rejectionOf(
@@ -141,7 +122,7 @@ describe("ensureTrustBundle", () => {
             stateDir: state.stateDir,
             runner: keychains(state.leafPem, "").runner,
             platform: "darwin",
-            sources: [{ sha256: fingerprintOf(state.leafPem) }],
+            extraCa: [{ sha256: fingerprintOf(state.leafPem) }],
           }),
         )
       )?.message,
@@ -149,17 +130,13 @@ describe("ensureTrustBundle", () => {
   });
 
   it("accepts a self-signed root that carries no CA flag", async () => {
-    const file = join(state.stateDir, "plain-root.pem");
-
-    await writeFile(file, state.plainRootPem);
-
     expect(new X509Certificate(state.plainRootPem).ca).toBe(false);
 
     const bundle = await ensureTrustBundle({
       stateDir: state.stateDir,
-      runner: createScriptedRunner([]).runner,
-      platform: "linux",
-      sources: [{ file }],
+      runner: keychains(state.plainRootPem, "").runner,
+      platform: "darwin",
+      extraCa: [{ sha256: fingerprintOf(state.plainRootPem) }],
     });
 
     expect((await readFile(bundle.extraPemPath, "utf8")).trim()).toBe(state.plainRootPem.trim());
@@ -174,91 +151,64 @@ describe("ensureTrustBundle", () => {
       stateDir: state.stateDir,
       runner: fake.runner,
       platform: "darwin",
-      sources: [{ sha256: fingerprintOf(state.corpPem) }],
+      extraCa: [{ sha256: fingerprintOf(state.corpPem) }],
     });
 
     expect((await readFile(bundle.extraPemPath, "utf8")).trim()).toBe(state.corpPem.trim());
   });
 
   it("refuses an expired CA and names its subject and expiry date", async () => {
-    const file = join(state.stateDir, "expired.pem");
     const certificate = new X509Certificate(state.corpPem);
     const expiry = new Date(certificate.validTo);
-
-    await writeFile(file, state.corpPem);
 
     expect(
       (
         await rejectionOf(
           ensureTrustBundle({
             stateDir: state.stateDir,
-            runner: createScriptedRunner([]).runner,
-            platform: "linux",
-            sources: [{ file }],
+            runner: keychains(state.corpPem, "").runner,
+            platform: "darwin",
+            extraCa: [{ sha256: certificate.fingerprint256 }],
             now: expiry.getTime() + 1000,
           }),
         )
       )?.message,
     ).toBe(
-      `tls.extraCa: ${file} holds ${certificate.subject.split("\n").join(", ")}, which expired on ${expiry.toISOString().slice(0, 10)}`,
+      `tls.extraCa: sha256 ${certificate.fingerprint256} is ${certificate.subject.split("\n").join(", ")}, which expired on ${expiry.toISOString().slice(0, 10)}`,
     );
   });
 
-  it("refuses a sha256 entry outside macOS and points at a CA file", async () => {
+  it("refuses a sha256 entry outside macOS without running security", async () => {
     const fake = createScriptedRunner([]);
     const fingerprint = fingerprintOf(state.corpPem);
 
     expect(
-      await rejectionOf(
-        ensureTrustBundle({
-          stateDir: state.stateDir,
-          runner: fake.runner,
-          platform: "linux",
-          sources: [{ sha256: fingerprint }],
-        }),
-      ),
-    ).toMatchObject({
-      message: `tls.extraCa: sha256 ${fingerprint} is looked up in the macOS keychains, and this host is linux`,
-      hint: 'export the CA to a PEM file and list it as { "file": "~/ca.pem" }',
-    });
+      (
+        await rejectionOf(
+          ensureTrustBundle({
+            stateDir: state.stateDir,
+            runner: fake.runner,
+            platform: "linux",
+            extraCa: [{ sha256: fingerprint }],
+          }),
+        )
+      )?.message,
+    ).toBe(`tls.extraCa: sha256 ${fingerprint} is looked up in the macOS keychains, and this host is linux`);
     expect(fake.calls).toEqual([]);
   });
 
-  it("writes an empty extra CA file without extra sources and fills it from a CA file", async () => {
+  it("writes an empty, world-readable extra CA file without an extra CA", async () => {
     const fake = createScriptedRunner([]);
-    const file = join(state.stateDir, "other.pem");
-
-    await writeFile(file, state.otherPem);
-
     const plain = await ensureTrustBundle({
       stateDir: state.stateDir,
       runner: fake.runner,
       platform: "linux",
-      sources: [],
-    });
-    const plainCount = count(await readFile(plain.extraPemPath, "utf8"));
-    const extended = await ensureTrustBundle({
-      stateDir: state.stateDir,
-      runner: fake.runner,
-      platform: "linux",
-      sources: [{ file }],
+      extraCa: [],
     });
 
     expect(fake.calls).toEqual([]);
-    expect(plainCount).toBe(0);
-    expect(count(await readFile(extended.extraPemPath, "utf8"))).toBe(1);
-    expect((await stat(extended.extraPemPath)).mode & 0o777).toBe(0o644);
-  });
-
-  it("refuses a CA file that is missing", async () => {
-    await expect(
-      ensureTrustBundle({
-        stateDir: state.stateDir,
-        runner: createScriptedRunner([]).runner,
-        platform: "linux",
-        sources: [{ file: join(state.stateDir, "missing.pem") }],
-      }),
-    ).rejects.toThrow("is not readable");
+    expect(count(await readFile(plain.extraPemPath, "utf8"))).toBe(0);
+    expect((await stat(plain.extraPemPath)).mode & 0o777).toBe(0o644);
   });
 });
 

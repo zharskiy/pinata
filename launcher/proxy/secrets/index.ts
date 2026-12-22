@@ -14,7 +14,6 @@ export type { SecretReply } from "./errors.ts";
 
 export interface SecretResolverDeps {
   runner: CommandRunner;
-  home: string;
   now: () => number;
   piCommand: string[];
   stateDir: string;
@@ -93,7 +92,7 @@ export const createSecretResolver = (deps: SecretResolverDeps): SecretResolver =
     }
 
     if ("file" in ref) {
-      return fileSecret(key, ref, deps.home);
+      return fileSecret(key, ref);
     }
 
     return envSecret(key, deps.envSecrets);

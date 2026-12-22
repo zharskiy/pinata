@@ -2,13 +2,11 @@ import { Readable } from "node:stream";
 import { errorMessage } from "../../shared/helpers/index.ts";
 import { LauncherError, type TarContents, tarOf } from "../shared/index.ts";
 import { type EngineClient, segment } from "./engine-client.ts";
-import { repositoryOf, tagOf } from "./image-reference.ts";
 import { LABELS } from "./labels.ts";
 import type { BuildOptions, ImageInfo, ImageNode, ImageSummary } from "./types.ts";
 
 interface EngineImage {
   Id: string;
-  RepoDigests?: string[] | null;
 }
 
 interface ListedImage {
@@ -45,13 +43,7 @@ const DOWNLOAD_CERTIFICATE_HINT =
 const ENGINE_CERTIFICATE_HINT =
   "a proxy or CA on this network signs the registry and its CA is not declared in tls.extraCa; run pinata doctor, which prints the tls.extraCa line to add";
 
-const repoDigests = (image: EngineImage) =>
-  (image.RepoDigests ?? []).map((entry) => entry.slice(entry.indexOf("@") + 1));
-
-const infoOf = (image: EngineImage): ImageInfo => ({
-  id: image.Id,
-  digest: repoDigests(image)[0] ?? image.Id,
-});
+const infoOf = (image: EngineImage): ImageInfo => ({ id: image.Id });
 
 const outputOf = (line: Record<string, unknown>) =>
   typeof line.stream === "string" ? line.stream.split("\n").filter((text) => text.trim() !== "") : [];
@@ -88,46 +80,15 @@ const buildFailure = (error: unknown, output: string[]) => {
   return new LauncherError(text, hint ?? (error instanceof LauncherError ? error.hint : undefined));
 };
 
-const pullFailure = (error: unknown) =>
-  CERTIFICATE_ERROR.test(errorMessage(error))
-    ? new LauncherError(errorMessage(error), ENGINE_CERTIFICATE_HINT)
-    : error;
-
-const missingImage = (reference: string, after: "pull" | "build") =>
-  new LauncherError(`image ${reference} is missing after ${after}`);
+const missingImage = (reference: string) => new LauncherError(`image ${reference} is missing after build`);
 
 export const createImageOperations = (client: EngineClient) => {
   const inspect = (reference: string) => client.inspect<EngineImage>(`/images/${segment(reference)}/json`);
-
-  const pull = (reference: string) =>
-    client.progress({
-      method: "POST",
-      path: "/images/create",
-      query: { fromImage: repositoryOf(reference), tag: tagOf(reference) },
-    });
 
   const resolveImage = async (reference: string) => {
     const image = await inspect(reference);
 
     return image === undefined ? undefined : infoOf(image);
-  };
-
-  const pullImage = async (reference: string) => {
-    const present = await inspect(reference);
-
-    if (present !== undefined) {
-      return infoOf(present);
-    }
-
-    await pull(reference).catch((error: unknown) => Promise.reject(pullFailure(error)));
-
-    const pulled = await inspect(reference);
-
-    if (pulled === undefined) {
-      throw missingImage(reference, "pull");
-    }
-
-    return infoOf(pulled);
   };
 
   const buildQuery = (tag: string, { args = {}, labels = {}, pull = false }: BuildOptions) => ({
@@ -159,10 +120,10 @@ export const createImageOperations = (client: EngineClient) => {
     const built = await inspect(tag);
 
     if (built === undefined) {
-      throw missingImage(tag, "build");
+      throw missingImage(tag);
     }
 
-    return { id: built.Id, digest: built.Id };
+    return infoOf(built);
   };
 
   const usedImages = async () => {
@@ -237,5 +198,5 @@ export const createImageOperations = (client: EngineClient) => {
     return response.status < 300;
   };
 
-  return { pullImage, resolveImage, buildImage, listImages, removeImage, listImageTree, removeUntaggedImage };
+  return { resolveImage, buildImage, listImages, removeImage, listImageTree, removeUntaggedImage };
 };

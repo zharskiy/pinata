@@ -1,10 +1,8 @@
 import type { X509Certificate } from "node:crypto";
-import { homedir } from "node:os";
 import { readTextOrUndefined } from "../../shared/helpers/index.ts";
 import type { ExtraCa } from "../config/index.ts";
 import {
   type CommandRunner,
-  expandHome,
   LauncherError,
   parsedCertificate,
   pemCertificates,
@@ -17,7 +15,7 @@ export interface TrustBundleInput {
   stateDir: string;
   runner: CommandRunner;
   platform: NodeJS.Platform;
-  sources: ExtraCa[];
+  extraCa: ExtraCa[];
   now?: number;
 }
 
@@ -26,17 +24,9 @@ export interface TrustBundle {
   extraPemPath: string;
 }
 
-interface Found {
-  pem: string;
-  certificate: X509Certificate;
-  label: string;
-}
-
 const MACOS_KEYCHAINS = ["/Library/Keychains/System.keychain", "login.keychain"];
 
 const PUBLIC_MODE = 0o644;
-
-const FILE_HINT = 'export the CA to a PEM file and list it as { "file": "~/ca.pem" }';
 
 const certificatesIn = (text: string) =>
   pemCertificates(text).flatMap((pem) => {
@@ -68,31 +58,18 @@ const usableProblem = (certificate: X509Certificate, now: number) => {
     : undefined;
 };
 
+type Found = ReturnType<typeof certificatesIn>[number] & { fingerprint: string };
+
 const checkUsable = (now: number) => (found: Found) => {
   const problem = usableProblem(found.certificate, now);
 
   if (problem !== undefined) {
-    throw new LauncherError(`tls.extraCa: ${found.label} ${subjectOf(found.certificate)}, ${problem}`);
+    throw new LauncherError(
+      `tls.extraCa: sha256 ${found.fingerprint} is ${subjectOf(found.certificate)}, ${problem}`,
+    );
   }
 
   return found.pem;
-};
-
-const fileCertificates = async (file: string): Promise<Found[]> => {
-  const path = expandHome(file, homedir());
-  const text = await readTextOrUndefined(path);
-
-  if (text === undefined) {
-    throw new LauncherError(`tls.extraCa: ${path} is not readable`, "fix the path or remove the entry");
-  }
-
-  const found = certificatesIn(text);
-
-  if (found.length === 0) {
-    throw new LauncherError(`tls.extraCa: ${path} holds no PEM certificate`);
-  }
-
-  return found.map((entry) => ({ ...entry, label: `${path} holds` }));
 };
 
 interface KeychainReading {
@@ -137,15 +114,14 @@ export const unreadableKeychains = (unreadable: string[]) =>
 const unreadableNote = (unreadable: string[]) =>
   unreadable.length === 0 ? "" : ` (${unreadableKeychains(unreadable)})`;
 
-const fingerprintCertificates = async (
+const keychainCertificate = async (
   fingerprint: string,
   platform: NodeJS.Platform,
   keychains: ReturnType<typeof keychainReader>,
-): Promise<Found[]> => {
+): Promise<Found> => {
   if (platform !== "darwin") {
     throw new LauncherError(
       `tls.extraCa: sha256 ${fingerprint} is looked up in the macOS keychains, and this host is ${platform}`,
-      FILE_HINT,
     );
   }
 
@@ -156,20 +132,11 @@ const fingerprintCertificates = async (
   if (match === undefined) {
     throw new LauncherError(
       `tls.extraCa: no certificate with sha256 ${fingerprint} in the macOS keychains${unreadableNote(unreadable)}`,
-      `run pinata doctor to get the sha256 of your network's CA; for a CA that is not in a keychain, ${FILE_HINT}`,
+      `run pinata doctor to get the sha256 of your network's CA; a CA that is in no keychain must be added to your login keychain first`,
     );
   }
 
-  return [{ ...match, label: `sha256 ${fingerprint} is` }];
-};
-
-const sourceCertificates = (input: TrustBundleInput) => {
-  const keychains = keychainReader(input);
-
-  return (source: ExtraCa) =>
-    "file" in source
-      ? fileCertificates(source.file)
-      : fingerprintCertificates(source.sha256, input.platform, keychains);
+  return { ...match, fingerprint };
 };
 
 const writeIfChanged = async (path: string, text: string) => {
@@ -183,8 +150,11 @@ const writeIfChanged = async (path: string, text: string) => {
 const pemText = (certificates: string[]) => certificates.map((pem) => `${pem.trim()}\n`).join("");
 
 export const ensureTrustBundle = async (input: TrustBundleInput): Promise<TrustBundle> => {
-  const found = await Promise.all(input.sources.map(sourceCertificates(input)));
-  const usable = found.flat().map(checkUsable(input.now ?? Date.now()));
+  const keychains = keychainReader(input);
+  const found = await Promise.all(
+    input.extraCa.map((entry) => keychainCertificate(entry.sha256, input.platform, keychains)),
+  );
+  const usable = found.map(checkUsable(input.now ?? Date.now()));
   const extras = [...new Set(usable.map((pem) => pem.trim()))];
   const ca = await openLauncherCa({ stateDir: input.stateDir, runner: input.runner });
   const extraPemPath = stateLayout(input.stateDir).extraPem;

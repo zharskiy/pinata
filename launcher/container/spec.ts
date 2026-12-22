@@ -14,7 +14,6 @@ import {
   GUEST_HOME,
   GUEST_PATHS,
   guestReservedOver,
-  isLauncherSetVariable,
   isSecretShapedValue,
   LauncherError,
   PI_SESSION_DIR_VARIABLE,
@@ -23,7 +22,7 @@ import {
 } from "../shared/index.ts";
 import { type HostSessions, hostSessionsRoot, type Workspace } from "../workspace/index.ts";
 import { containerName } from "./names.ts";
-import { mountedVolumes, type PlannedVolume, serviceVolumeNames, volumePlan } from "./volumes.ts";
+import { agentVolumeOf, mountedVolumes } from "./volumes.ts";
 
 export const HANDOVER_CAPABILITIES = ["CHOWN"];
 
@@ -49,13 +48,7 @@ export interface ContainerSpecInput {
   servicePorts: number[];
   renderDir: string;
   hostSessions: HostSessions;
-  binds: GuestBind[];
   timeZone?: string;
-}
-
-interface GuestBind {
-  source: string;
-  target: string;
 }
 
 const GUEST_CA_BUNDLE = GUEST_PATHS.caBundle;
@@ -160,24 +153,21 @@ const TERMINAL_VARIABLES = [
   "TMUX",
 ];
 
-export const forwardedNames = (env: SandboxConfig["env"]) =>
-  [...new Set([...TERMINAL_VARIABLES, ...env.allow])].filter((name) => !Object.hasOwn(env.set, name));
-
 export const forwardedEnv = (
-  names: string[],
+  set: Record<string, string>,
   hostEnv: Record<string, string | undefined>,
-  report: (notice: string) => void = () => undefined,
+  report: (notice: string) => void,
 ) =>
   Object.fromEntries(
-    names.flatMap((name) => {
+    TERMINAL_VARIABLES.flatMap((name) => {
       const value = hostEnv[name];
 
-      if (value === undefined || isLauncherSetVariable(name)) {
+      if (value === undefined || Object.hasOwn(set, name)) {
         return [];
       }
 
       if (isSecretShapedValue(value)) {
-        report(`env.allow: ${name} holds a credential, so it stays on the host`);
+        report(`${name} holds a credential, so it stays on the host`);
 
         return [];
       }
@@ -194,7 +184,7 @@ const baseLabels = (input: ContainerSpecInput) => ({
   [LABELS.role]: "agent",
   [LABELS.repoHash]: repoHash(input.workspace.repoRoot),
   [LABELS.launchId]: input.launchId,
-  [LABELS.imageDigest]: input.image.digest,
+  [LABELS.imageDigest]: input.image.id,
   ...sessionsLabel(input.hostSessions),
 });
 
@@ -233,38 +223,30 @@ const checkConfigMounts = (configured: MountSpec[], mounts: MountSpec[]) => {
   if (clash !== undefined) {
     throw new LauncherError(
       `mounts: the sandbox would mount ${clash[0].target} and ${clash[1].target} inside one another, refusing`,
-      "move that target in mounts.volumes or mounts.binds",
+      "move that target in mounts.volumes",
     );
   }
 };
 
 type MountTableInput = Pick<
   ContainerSpecInput,
-  "config" | "stateDir" | "workspaceRoot" | "renderDir" | "hostSessions" | "binds"
+  "config" | "stateDir" | "workspaceRoot" | "renderDir" | "hostSessions"
 >;
 
 const mountTableOf = (input: MountTableInput) => {
-  const volumes = volumePlan(input.config, input.stateDir);
   const binds = [bind(input.workspaceRoot, input.workspaceRoot, false), ...sessionsMounts(input)];
   const render = renderMounts(input.renderDir);
-  const configBinds = input.binds.map((entry) => bind(entry.source, entry.target, true));
-  const toMount = (entry: PlannedVolume) => volume(entry.name, entry.target);
-  const configured = [
-    ...configBinds,
-    ...volumes.filter((entry) => entry.key === "mounts.volumes").map(toMount),
-  ];
-  const mounts = [
-    ...binds,
-    ...render,
-    ...volumes.filter((entry) => entry.key !== "mounts.volumes").map(toMount),
-    ...configured,
-  ];
+  const agent = agentVolumeOf(input.stateDir);
+  const configured = mountedVolumes(input.config, input.stateDir).map((entry) =>
+    volume(entry.name, entry.target),
+  );
+  const mounts = [...binds, ...render, volume(agent.name, agent.target), ...configured];
 
   checkMountTable(mounts, render);
 
   checkConfigMounts(configured, mounts);
 
-  return { volumes, configured, mounts };
+  return { configured, mounts };
 };
 
 export const checkContainerMounts = (input: MountTableInput) => {
@@ -273,14 +255,11 @@ export const checkContainerMounts = (input: MountTableInput) => {
 
 export const buildContainerSpec = (input: ContainerSpecInput): LauncherContainerSpec => {
   const { workspace, config } = input;
-  const { volumes, configured, mounts } = mountTableOf(input);
-  const serviceVolumes = serviceVolumeNames(input.stateDir, config.services);
-  const owned = volumes.filter((entry) => entry.key !== "agent" && !serviceVolumes.has(entry.name));
-
+  const { configured, mounts } = mountTableOf(input);
   const ownedPaths = [
     ...new Set([
       ...configured.flatMap((mount) => parentsBelow(GUEST_HOME, mount.target)),
-      ...owned.map((entry) => entry.target),
+      ...configured.map((mount) => mount.target),
     ]),
   ];
 

@@ -1,5 +1,4 @@
 import type { ClipboardContent, HostClipboard, LauncherContainerSpec } from "../../container/index.ts";
-import type { LaunchContext } from "./context.ts";
 import type { CliDeps } from "./deps.ts";
 
 const PBCOPY = "/usr/bin/pbcopy";
@@ -32,10 +31,9 @@ const clipboardContent = (stdout: string): ClipboardContent | undefined => {
 
 export const hostClipboard = (
   deps: CliDeps,
-  context: LaunchContext,
   mounts: LauncherContainerSpec["mounts"],
 ): HostClipboard | undefined => {
-  if (deps.platform !== "darwin" || !context.effective.config.terminal.clipboard) {
+  if (deps.platform !== "darwin") {
     return undefined;
   }
 

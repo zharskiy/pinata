@@ -86,7 +86,6 @@ afterEach(async () => {
 const resolverWith = (mode: string, options: { now?: () => number; signInWaitMs?: number } = {}) => {
   const resolver = createSecretResolver({
     runner: createFakeRunner(() => undefined).runner,
-    home: state.dir,
     now: options.now ?? Date.now,
     piCommand: [process.execPath, state.script],
     stateDir: state.stateDir,
@@ -362,7 +361,7 @@ describe("mcpOAuth sign-in through the proxy", () => {
     const resolver = resolverWith(mode, { signInWaitMs });
     const test = await startTestProxy({
       stateDir: state.stateDir,
-      policy: { allow: [] },
+      allow: [],
       ca,
       rules: [RULE],
       resolver,

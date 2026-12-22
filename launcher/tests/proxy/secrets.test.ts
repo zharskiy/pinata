@@ -27,7 +27,6 @@ const setup = (respond: FakeResponder = () => ({ stdout: "" }), extra: Partial<S
   const clock = createFakeClock();
   const resolver = createSecretResolver({
     runner: fake.runner,
-    home: state.home,
     now: clock.now,
     piCommand: PI,
     stateDir: join(state.home, "state"),
@@ -213,61 +212,17 @@ describe("env and file secrets", () => {
     expect(await resolver.resolve("other", { env: "PINATA_TEST_SECRET" })).toMatchObject({ ok: false });
   });
 
-  it("reads a JSON pointer from a file under home", async () => {
+  it("reads a JSON pointer from a file", async () => {
     await writeFile(join(state.home, "keys.json"), JSON.stringify({ "a/b": { key: "file-secret" } }));
 
     const { resolver } = setup();
 
-    expect(await secretOf(resolver, "rule", { file: "~/keys.json", key: "/a~1b/key" })).toBe("file-secret");
-    expect(await resolver.resolve("rule", { file: "~/keys.json", key: "/missing" })).toMatchObject({
+    const file = join(state.home, "keys.json");
+
+    expect(await secretOf(resolver, "rule", { file, key: "/a~1b/key" })).toBe("file-secret");
+    expect(await resolver.resolve("rule", { file, key: "/missing" })).toMatchObject({
       ok: false,
     });
-  });
-
-  it("reads a value of a tool config file in its format", async () => {
-    const auth = Buffer.from("me:npm-basic").toString("base64");
-
-    await writeFile(join(state.home, ".npmrc"), `//npm.corp.test/:_auth=${auth}\n`);
-
-    await writeFile(
-      join(state.home, "pip.conf"),
-      "[global]\nindex-url = https://me:pip%3Asecret@pypi.corp.test/\n",
-    );
-
-    await writeFile(
-      join(state.home, "settings.xml"),
-      "<settings><servers><server><id>corp</id><password>m2-secret</password></server></servers></settings>",
-    );
-
-    const { resolver } = setup();
-
-    expect(
-      await secretOf(resolver, "npm", { file: "~/.npmrc", format: "npmrc", key: "//npm.corp.test/:_auth" }),
-    ).toBe("npm-basic");
-    expect(
-      await secretOf(resolver, "pip", {
-        file: "~/pip.conf",
-        format: "ini",
-        key: "global.index-url",
-        url: "password",
-      }),
-    ).toBe("pip:secret");
-    expect(
-      await secretOf(resolver, "m2", { file: "~/settings.xml", format: "maven-servers", key: "corp" }),
-    ).toBe("m2-secret");
-    expect(
-      await secretOf(resolver, "m2", { file: "~/settings.xml", format: "maven-servers", key: "other" }),
-    ).toContain("has no maven-servers value at other");
-  });
-
-  it("hands the launcher only the password of an env URL with url password", () => {
-    const rule = { id: "pip", host: "pypi.corp.test", placeholder: "pip", secret: { env: "PIP_INDEX_URL" } };
-
-    expect(
-      envSecretsFor([{ ...rule, secret: { env: "PIP_INDEX_URL", url: "password" } }], {
-        PIP_INDEX_URL: "https://me:p%40ss@pypi.corp.test/simple",
-      }),
-    ).toEqual({ pip: "p@ss" });
   });
 
   it("collects env values for the launcher, skipping unset variables and other kinds", () => {

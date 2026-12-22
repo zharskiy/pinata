@@ -11,7 +11,6 @@ export interface ObjectSpec {
   properties: Record<string, Spec>;
   required?: readonly string[];
   check?: ObjectCheck;
-  atomic?: true;
 }
 
 interface NumberSpec {
@@ -23,14 +22,12 @@ interface NumberSpec {
 }
 
 export type Spec =
-  | { type: "string"; check?: Check; values?: readonly string[]; named?: true }
+  | { type: "string"; check?: Check; named?: true }
   | NumberSpec
-  | { type: "true" }
   | { type: "boolean" }
   | { type: "array"; items: Spec; check?: ListCheck }
   | { type: "map"; key: Check; value: Spec }
   | ObjectSpec
-  | { type: "keyed"; variants: Record<string, ObjectSpec> }
   | { type: "custom"; problem: (value: unknown, path: string) => Problem | undefined; keys?: Spec };
 
 export interface Problem {
@@ -58,7 +55,7 @@ const MAX_SHOWN = 200;
 
 const PRINTABLE = /^[\x20-\x7e]*$/;
 
-export const shown = (value: string) => {
+const shown = (value: string) => {
   const cut = value.length > MAX_SHOWN ? `${value.slice(0, MAX_SHOWN)}...` : value;
 
   return PRINTABLE.test(cut) && cut.trim() !== "" ? cut : JSON.stringify(cut);
@@ -67,17 +64,8 @@ export const shown = (value: string) => {
 export const named = (value: unknown, problem: string | undefined) =>
   problem === undefined || typeof value !== "string" ? problem : `${shown(value)} ${problem}`;
 
-const stringProblem = (spec: { check?: Check; values?: readonly string[] }, value: unknown) => {
-  if (typeof value !== "string") {
-    return "must be a string";
-  }
-
-  if (spec.values !== undefined && !spec.values.includes(value)) {
-    return `must be one of ${spec.values.join(", ")}`;
-  }
-
-  return spec.check?.(value);
-};
+const stringProblem = (spec: { check?: Check }, value: unknown) =>
+  typeof value === "string" ? spec.check?.(value) : "must be a string";
 
 const numberProblem = (spec: NumberSpec, value: unknown) => {
   if (typeof value !== "number" || !Number.isFinite(value)) {
@@ -125,19 +113,6 @@ export const objectProblem = (spec: ObjectSpec, value: unknown, path: string): P
   ]);
 };
 
-const keyedProblem = (spec: Extract<Spec, { type: "keyed" }>, value: unknown, path: string) => {
-  if (!isPlainObject(value)) {
-    return { path, problem: "must be an object" };
-  }
-
-  const names = Object.keys(spec.variants);
-  const chosen = names.find((name) => Object.hasOwn(value, name));
-
-  return chosen === undefined
-    ? { path, problem: `must set one of ${names.join(", ")}` }
-    : objectProblem(spec.variants[chosen], value, path);
-};
-
 const mapProblem = (spec: Extract<Spec, { type: "map" }>, value: unknown, path: string) =>
   isPlainObject(value)
     ? firstProblem(
@@ -157,10 +132,6 @@ export const problemOf = (spec: Spec, value: unknown, path: string): Problem | u
 
   if (spec.type === "number") {
     return at(path, numberProblem(spec, value));
-  }
-
-  if (spec.type === "true") {
-    return at(path, value === true ? undefined : "must be true");
   }
 
   if (spec.type === "boolean") {
@@ -184,5 +155,5 @@ export const problemOf = (spec: Spec, value: unknown, path: string): Problem | u
     return mapProblem(spec, value, path);
   }
 
-  return spec.type === "keyed" ? keyedProblem(spec, value, path) : objectProblem(spec, value, path);
+  return objectProblem(spec, value, path);
 };

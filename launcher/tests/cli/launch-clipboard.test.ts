@@ -19,7 +19,6 @@ const drained = (stream: NodeJS.ReadableStream | undefined) =>
 
 interface ClipboardLaunch {
   platform?: CliDeps["platform"];
-  clipboard?: boolean;
   read?: { code: number; stdout: string };
 }
 
@@ -66,10 +65,6 @@ const launchWithCtrlV = async (options: ClipboardLaunch = {}) => {
   harness.deps.platform = options.platform ?? "darwin";
   typed.stdin = harness.deps.terminal.stdin as unknown as NodeJS.WritableStream;
 
-  if (options.clipboard !== undefined) {
-    await harness.writeJson(harness.userConfigFile, { terminal: { clipboard: options.clipboard } });
-  }
-
   const code = await run([], harness.deps);
   const reads = harness.calls.filter((call) => call.file === OSASCRIPT);
 
@@ -89,11 +84,10 @@ describe("Ctrl+V image paste at launch", () => {
     expect(launched.piInput).toBe(`\x1b[200~${launched.imports[0]?.path}\x1b[201~`);
   });
 
-  it("never reads the clipboard off macOS or with terminal.clipboard off", async () => {
+  it("never reads the clipboard off macOS", async () => {
     const linux = await launchWithCtrlV({ platform: "linux" });
-    const off = await launchWithCtrlV({ clipboard: false });
 
-    expect([linux.reads, off.reads]).toEqual([[], []]);
-    expect([linux.piInput, off.piInput]).toEqual(["\x16", "\x16"]);
+    expect(linux.reads).toEqual([]);
+    expect(linux.piInput).toBe("\x16");
   });
 });

@@ -1,8 +1,7 @@
 {
   "egress": {
-    "allow": ["*.git.example.internal"],
-    "deny": ["paste.example.internal"],
-    "privateHosts": ["gateway.example.internal", "registry.example.internal", "*.git.example.internal"]
+    "allow": ["git.example.internal"],
+    "privateHosts": ["gateway.example.internal", "registry.example.internal", "git.example.internal"]
   },
   "credentials": {
     "rules": [
@@ -10,8 +9,6 @@
         "id": "llm-gateway",
         "host": "gateway.example.internal",
         "placeholder": "pinata-llm-gateway",
-        "header": "authorization",
-        "template": "Bearer {secret}",
         "secret": {
           "command": ["/usr/local/bin/example-sso", "token", "--audience", "gateway"]
         }
@@ -19,12 +16,9 @@
       {
         "id": "package-registry",
         "host": "registry.example.internal",
-        "pathPrefix": "/npm/",
         "placeholder": "pinata-package-registry",
-        "header": "authorization",
-        "template": "Bearer {secret}",
         "secret": {
-          "env": "EXAMPLE_REGISTRY_TOKEN"
+          "command": ["/usr/local/bin/example-sso", "token", "--audience", "registry"]
         }
       }
     ]
@@ -47,18 +41,13 @@
     "shmMiB": 512
   },
   "mounts": {
-    "volumes": [
-      "~/.npm",
-      { "target": "/srv/fixtures", "source": "~/reference/fixtures" },
-      { "target": "/var/log/db", "name": "db-logs" }
-    ]
+    "volumes": ["~/.npm", { "target": "/srv/fixtures", "source": "~/reference/fixtures" }]
   },
   "services": [
     {
       "name": "db",
-      "image": "registry.example.internal/db:16",
-      "command": ["db-server", "--listen", "0.0.0.0:5432", "--data", "/data", "--log-dir", "/logs"],
-      "volumes": [{ "name": "db-data", "target": "/data" }, { "name": "db-logs", "target": "/logs" }],
+      "command": ["db-server", "--listen", "0.0.0.0:5432", "--data", "/data"],
+      "volumes": [{ "name": "db-data", "target": "/data" }],
       "ready": { "command": ["db-ready", "--port", "5432"], "timeoutSeconds": 60 },
       "memoryGiB": 1,
       "ports": [5432]

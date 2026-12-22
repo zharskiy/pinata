@@ -20,7 +20,7 @@ interface ProxyControl {
   read(stateDir: string): Promise<ProxyRecord | undefined>;
   stop(stateDir: string): Promise<boolean>;
   denials(stateDir: string, since: number): Promise<DenialRecord[]>;
-  trust(stateDir: string, sources: ExtraCa[]): Promise<TrustBundle>;
+  trust(stateDir: string, extraCa: ExtraCa[]): Promise<TrustBundle>;
 }
 
 export interface CliDeps {

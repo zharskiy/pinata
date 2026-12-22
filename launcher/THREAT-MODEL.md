@@ -14,10 +14,10 @@ The agent is assumed hostile: it runs anything, writes whatever it can reach and
 
 Boundaries:
 
-- **Container**, one per launch: sees the workspace root read-write, the install's one agent volume, `mounts.volumes` read-write, binds read-only, `<agent dir>/sessions` (every folder's sessions) read-write and the render dir read-only. Its only way out is the relay; it holds no proxy token.
+- **Container**, one per launch: sees the workspace root read-write, the install's one agent volume, `mounts.volumes` read-write, `<agent dir>/sessions` (every folder's sessions) read-write and the render dir read-only. Its only way out is the relay; it holds no proxy token.
 - **Proxy**, one host process per state dir shared by all sessions: holds secrets in memory, decides every connection, terminates TLS only for credential-rule hosts. It trusts pinata, never the container.
 - **Host pi helper:** a project install's own pi, else pi's managed install, else the `npm install -g` pi, run with the developer's rights. Nothing the sandbox can write may supply it; a git checkout elsewhere is fine, since Homebrew and nvm install npm inside one.
-- **Colima VM:** shares the root and `<agent dir>/sessions` writable, `<state>/vm` and bind folders read-only. Root in the VM reaches exactly those, so the VM is no boundary for shared files, nor between two installs on it.
+- **Colima VM:** shares the root and `<agent dir>/sessions` writable, `<state>/vm` read-only. Root in the VM reaches exactly those, so the VM is no boundary for shared files, nor between two installs on it.
 
 ## Threats and mitigations
 
@@ -25,14 +25,14 @@ Boundaries:
 
 | Threat | Mitigation | Enforced in | Test |
 | --- | --- | --- | --- |
-| Agent reaches arbitrary hosts | Only allowed, rule, derived and granted hosts pass, on their port; `egress.deny` always wins. | `proxy/policy.ts` | `proxy/policy.test.ts` |
+| Agent reaches arbitrary hosts | Only allowed, rule, derived and granted hosts pass, each an exact name on its port. | `proxy/policy.ts` | `proxy/policy.test.ts` |
 | Tunnel to an allowed name carries another host | A ClientHello whose SNI differs from the CONNECT target, or has none, is refused. | `proxy/policy.ts` (`sniDenial`), `proxy/tunnel.ts` | `proxy/policy.test.ts` |
 | Metadata, localhost or private ranges, incl. DNS rebinding | Private and reserved addresses are refused before the tunnel and again at dial time. | `proxy/policy.ts`, `proxy/dial.ts` | `proxy/dial.test.ts` |
 | Plain HTTP skips the SNI check | Plain-HTTP requests and port-80 CONNECTs are refused, except host MCP routes. | `proxy/routes.ts` | `proxy/server.test.ts` |
 | A VM or host process uses the proxy | The proxy requires the token preamble; only the relay holds the token and serves only its install's subnet. | `proxy/preamble.ts`, `engine/relay-script.ts` | `proxy/preamble.test.ts`, `engine/relay-script.test.ts` |
 | Container routes around the relay | The install network is internal with an isolated gateway: no default route, no outside DNS. | `engine/networks.ts` | `engine/engine.test.ts` |
-| Host config widens egress | Accepted; `credentials.derive` and `egress.deny` narrow it. | `hostpi/derive.ts` | `hostpi/derive.test.ts` |
-| Grants widen egress at run time | Only the host CLI writes grants; deny and the private check still apply. | `grants/store.ts`, `proxy/policy.ts` | `proxy/policy.test.ts`, `proxy/server.test.ts` |
+| Host config widens egress | Accepted; each derived host is one exact name on its port. | `hostpi/derive.ts` | `hostpi/derive.test.ts` |
+| Grants widen egress at run time | Only the host CLI writes grants; the private check still applies. | `grants/store.ts`, `proxy/policy.ts` | `proxy/policy.test.ts`, `proxy/server.test.ts` |
 | Parent proxy leaks its credentials | They arrive on stdin and stay in memory; the proxy starts with a minimal environment. | `proxy/parent.ts`, `proxy/child-env.ts` | `proxy/child-env.test.ts` |
 
 ### Secrets and placeholders
@@ -42,9 +42,9 @@ Boundaries:
 | Agent reads a real credential | Rendered pi files hold placeholders; a JWT placeholder keeps only lasting claims. | `shared/placeholder.ts`, `provision/render.ts` | `shared/placeholder.test.ts`, `provision/render.test.ts` |
 | Secret in a stdio MCP server's env or flags | Placeholder for a secret name (rule below) or a `${…}`, `!…`, bearer-style, JWT or URL-secret value. | `hostpi/derive-mcp.ts` | `hostpi/derive.test.ts` |
 | Secret in copied agent resources | `agentFiles` refuses credential, session and pinata entries; secret folders, files and keys are skipped; no link into a sandbox-writable folder is followed. | `config/agent-files.ts`, `provision/tree.ts`, `workspace/sandbox-reach.ts` | `config/validate.test.ts`, `provision/render.test.ts`, `workspace/sandbox-reach.test.ts` |
-| Secret forwarded by `env.allow` | Pinata's own variables and secret-shaped values are refused. | `container/spec.ts` | `container/spec.test.ts` |
+| Secret in a forwarded terminal variable | Only the fixed terminal variables are forwarded, and a secret-shaped value stays on the host. | `container/spec.ts` | `container/spec.test.ts` |
 | Secret sent to the wrong place | Substituted only in the rule's or auth-like headers, never query or body; stripped elsewhere; response headers scrubbed. | `proxy/rules.ts`, `proxy/terminate.ts` | `proxy/rules.test.ts`, `proxy/terminate.test.ts` |
-| Request escapes a rule's origin or path | Another origin or dot-segment paths get 400; `pathPrefix` matches the decoded path. | `proxy/request-target.ts` | `proxy/request-target.test.ts` |
+| Request escapes a rule's origin or path | Another origin or dot-segment paths get 400. | `proxy/request-target.ts` | `proxy/request-target.test.ts` |
 | Pinata's CA signs any name | The key never leaves the host. Leaves are minted only to terminate rule hosts and, rate-capped, for the denial page below. | `proxy/tls-ca.ts` | `proxy/tls-ca.test.ts` |
 | Denial page certificate | Accepted: a denied CONNECT gets a 403 page over TLS with a pinata-CA leaf for the denied name, so the container holds a pinata certificate for a host it may not reach. The host is never resolved or contacted; past the mint rate cap the answer is a plain 403. | `proxy/denial-page.ts`, `proxy/denials.ts` | `proxy/denial-page.test.ts` |
 | MCP OAuth tokens leak | They stay in host `mcp-auth.json`; the proxy injects the access token. | `proxy/secrets/mcp-oauth.ts` | `proxy/mcp-oauth.test.ts` |
@@ -58,16 +58,16 @@ MCP and `models.json` secret names (`isSecretFieldName`): split at camelCase and
 | Threat | Mitigation | Enforced in | Test |
 | --- | --- | --- | --- |
 | Launch folder exposes the home or credentials | Refused when it is, holds or lies in a path of `protectedPaths`. | `workspace/guard.ts`, `workspace/mounts.ts` | `workspace/guard.test.ts` |
-| VM escape reaches files the host runs | The VM shares only the root, sessions, `<state>/vm` and bind folders; the root may not hold the home or overlap the protected lists. | `workspace/roots.ts`, `vm/shares.ts` | `workspace/roots.test.ts` |
+| VM escape reaches files the host runs | The VM shares only the root, sessions and `<state>/vm`; the root may not hold the home or overlap the protected lists. | `workspace/roots.ts`, `vm/shares.ts` | `workspace/roots.test.ts` |
 | Privilege gain in the container | Unprivileged user, capabilities dropped but `CHOWN`, `no-new-privileges`, read-only root, pids limit. | `container/spec.ts` (`CHOWN`, read-only root, pids), `engine/container-body.ts` (drops the rest, `no-new-privileges`) | `engine/container-body.test.ts` |
 | Loader variables hijack pinata's root exec | Root execs override `PATH` and glibc's unsafe loader variables. | `container/lifecycle.ts` | `container/lifecycle.test.ts` |
 | A mount covers a credential store or a root-exec file | Targets may not cover system trees, `/home/pi`, `/tmp`, markers or `PRIVATE_HOME_PATHS`, nor nest. | `config/validate.ts` | `config/mounts.test.ts` |
-| Bind exposes a writable or protected path | Sources pass the root guard, overlap no writable mount or share, and are rechecked before create. | `workspace/binds.ts` | `workspace/binds.test.ts` |
+| Volume copy source exposes a protected path | Sources pass the root guard and overlap no mount or share. | `workspace/volume-sources.ts` | `workspace/volume-sources.test.ts` |
 | Volume copy reads outside its source | Pinata archives it without following links in any path component. | `container/archive.ts` | `container/archive.test.ts` |
 | Session dir mount points elsewhere | Used only as a real slug dir directly under the real sessions dir, which may not overlap pi's other folders. | `workspace/pi-session-dir.ts` | `workspace/pi-session-dir.test.ts` |
 | Planted session misleads host pi | Outside-`cwd` sessions are renamed `.rejected-*`; links and special files are removed, not followed. | `provision/host-sessions.ts` | `provision/host-sessions.test.ts` |
 | Git dir outside the root | Refused before VM work. | `workspace/roots.ts` | `workspace/roots.test.ts` |
-| Service escapes confinement | No capabilities, read-only root, non-root uid, own `env`, egress only via the proxy. | `container/services.ts` | `container/services.test.ts` |
+| Service escapes confinement | No capabilities, read-only root, uid `1000:1000`, no environment, egress only via the proxy. | `container/services.ts` | `container/services.test.ts` |
 
 ### Host commands and MCP
 
@@ -112,15 +112,13 @@ MCP and `models.json` secret names (`isSecretFieldName`): split at camelCase and
 - **Host sessions.** The agent reads and changes every folder's sessions (old secrets included) and can keep any from prune. Pinata checks a folder's sessions only when it starts pi there, so host pi's `/resume` across folders can list a session the sandbox planted; the `cwd` check is lexical; a slug collision renames the other folder's sessions.
 - **Planted session folders.** The agent can swap any folder's session directory for a symlink: pinata then refuses to launch there, but host pi follows the link and writes that folder's new sessions at the target the agent chose. Host pi trusts the subagent run manifests it restores, so one planted in any folder sets the agent folder, session file, handoff path and worktree that host pi shows, and the agent view reads that session file.
 - **`egress.privateHosts`** names skip the private-address check, so a rebinding answer for them reaches an internal address; with a parent proxy, names local DNS cannot resolve are resolved by the parent.
-- **Service on an agent-shared volume** runs what the agent wrote there, with the service's `env`; keep secrets out of such a service's `env`.
 - **Relay traffic is clear text** on the VM bridge, where networked image builds have `NET_RAW`. Accepted: pinata starts builds, and their inputs are trusted as far as the config author.
-- **Image builds and service pulls bypass the proxy**; `FROM` is pinned by digest.
+- **Image builds bypass the proxy**; `FROM` is pinned by digest.
 - **Proxy port takeover:** if the proxy dies, a process binding its port gets the token.
 - **Late changes:** credential changes wait for the last session, egress changes for the next launch.
 - **No proxy connection rate limit**, so one sandbox can slow all; uncapped so parallel builds are not throttled.
 - **Leak gaps:** doctor skips `env.set`; a service `command` is shown; numeric MCP secrets are copied; gateway hostnames, JWT claims and `TZ` show.
-- **Registry passwords** are matched by key or index, so a mid-session host edit can misroute one; env-var tokens get no placeholder.
-- **Races:** a bind source swapped before create (read-only, already shared), a volume folder swapped during a copy.
+- **Races:** a volume folder swapped during a copy.
 - **Host `PATH`:** `colima`, `openssl`, `security` and `tar` run by name; a later `pi` runs unsandboxed.
 - **Git include** comes from pinata's package, so a checkout install in the root lets the sandbox change every host git.
 - **Project install:** its pi in a sandbox-writable folder is refused. Files beside `image.lockfile` are trusted config; a sandbox-writable lockfile picks the next image's packages.
@@ -135,5 +133,5 @@ MCP and `models.json` secret names (`isSecretFieldName`): split at camelCase and
 - The user who runs pinata: they own the config (no administrator layer), the grants and the host.
 - A compromised host, VM kernel or container engine.
 - Denial of service on the VM's CPU, memory or disk.
-- What the user's own `image.dockerfile`, packages, service images and setup commands do.
+- What the user's own `image.dockerfile`, packages and setup commands do.
 - Code run outside the sandbox, including a session resumed with `--no-sandbox`.

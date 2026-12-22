@@ -587,7 +587,7 @@ describe("architecture", () => {
     const caught = ["colima", "Colima", "limactl", "lima.yaml", "host.lima.internal"];
 
     expect(caught.filter((sample) => !VM_KNOWLEDGE.test(sample))).toEqual([]);
-    expect(VM_KNOWLEDGE.test("pullImage")).toBe(false);
+    expect(VM_KNOWLEDGE.test("localImages")).toBe(false);
   });
 
   it(`keeps Docker Engine API knowledge in shipped launcher code inside launcher/${ENGINE_FOLDER}/`, () => {

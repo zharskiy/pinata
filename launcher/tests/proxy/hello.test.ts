@@ -59,7 +59,7 @@ beforeAll(async () => {
 
   state.test = await startTestProxy({
     stateDir: state.stateDir,
-    policy: { allow: ["target.test"] },
+    allow: ["target.test"],
     ports: () => ({ "target.test:443": portOf(state.recorder), "granted.test:443": portOf(state.recorder) }),
   });
   state.token = state.test.token;
@@ -150,7 +150,7 @@ describe("upstream that never accepts the connection", () => {
     local.stateDir = fileTempDir("proxy");
     local.test = await startTestProxy({
       stateDir: local.stateDir,
-      policy: { allow: ["slow.test"] },
+      allow: ["slow.test"],
       privateHosts: ["slow.test"],
       dial: createDialer({ resolve: resolveTo({ "slow.test": "192.0.2.1" }), connectTimeoutMs: 200 }),
       helloTimeoutMs: 60_000,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseEgressSettings } from "../../proxy/files.ts";
 
-const base = { allow: [], deny: [], privateHosts: [], derivedHosts: [] };
+const base = { allow: [], privateHosts: [], derivedHosts: [] };
 
 const route = {
   name: "jetbrains",

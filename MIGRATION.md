@@ -21,24 +21,26 @@ Pinata no longer installs, updates or knows the extensions: run `pi install npm:
 
 ## 3. Fix the config
 
-Run `pinata config`. A removed key stops it and every launch, naming one key and its replacement at a time: fix it and run again until the config shows.
+Run `pinata config`; a removed key stops it and every launch, one at a time: fix each until the config shows.
 
 | Remove | Write instead |
 | --- | --- |
-| `credentials.derive.enabled: true` | nothing |
-| `credentials.derive.enabled: false` | `credentials.derive.hosts: []` |
-| `resources.cpus` | nothing; `vm.cpus` sizes the VM |
-| `resources.memoryGiB` | nothing; `vm.memoryGiB` sizes the VM |
+| `credentials.derive` | nothing; host pi's hosts are all derived |
+| `resources.cpus`, `resources.memoryGiB` | nothing; `vm.cpus`, `vm.memoryGiB` size the VM |
 | `vm.releaseFileCache` | nothing; the release is always on |
 | `sessions.host` | nothing; sessions are on your Mac |
-| `"pointer": "/a/b"` in a rule's `secret` | `"key": "/a/b"`; `format` defaults to `json` |
-| `"urlPassword": true` in a rule's `secret` | `"url": "password"` |
-| `"urlUsername": true` in a rule's `secret` | `"url": "username"` |
-| a `pi-<name>.json` file in `writeBack.exclude` (`is not a file of the built-in write-back list`) | that file in `writeBack.add` with only the keys to copy back |
+| a rule's `port`, `pathPrefix`, `header`, `template`, a non-`command` `secret` | a `placeholder` and a `command` secret ([rules](launcher/CONFIGURATION.md#rules-you-write)) |
+| a `file` in `tls.extraCa` | the CA in your login keychain, its `sha256` from `pinata doctor` |
+| `mounts.binds`, `terminal`, `egress.deny`, `writeBack.exclude` | nothing |
+| a volume's `name`, or only its `target` | the target as a string; a named one starts empty |
+| a service's `image`, `user`, `env`, `tmpfs`, `shmMiB` | its server in `image.packages` |
+| `env.allow`, `image.npmGlobal` | `env.set`, `image.lockfile` |
+| `*.` or `:port` in `egress.allow` or `privateHosts` | plain names; a grant for a port |
+| in `writeBack.add`, `settings.json` or a `type` but `string`, `enum`, `json` | nothing, or `json` |
 
 Old `sessions.host: false` sessions leave `/resume` and stay in `~/.pi/agent/sessions/<slug>/` of volume `pinata-agent-<id>`, `pinata` VM.
 
-Then add the recipe for each host from step 1.1. `GITLAB_TOKEN` and `GITLAB_HOST` from your shell no longer reach the sandbox; the glab recipe sets the token. `credentials.derive.hosts` now limits only pi's own credentials, not a registry's or GitLab's.
+Then add the recipe for each host from step 1.1. `GITLAB_TOKEN` and `GITLAB_HOST` from your shell no longer reach the sandbox; the glab recipe sets the token.
 
 ## 4. Check agent files
 
@@ -69,8 +71,7 @@ sudo rm -f /Library/LaunchDaemons/local.pinata.maxfiles.plist
 
 ## Changed, nothing to do
 
-- `env.allow` defaults to `[]`, and the terminal variables (`TERM`, `COLORTERM`…) are always passed in, listed or not.
 - Prune uses no marker files; the `.pi-prune/` folders and `~/.pi/agent/pi-prune/live/` older releases wrote can be deleted. The sweep removes nothing younger than 30 days.
 - Counts group thousands: `1,500 lines`, not `1500`.
-- A clipboard image whose path holds a bidi control character is refused; Ctrl+V then sends a bare Ctrl+V.
-- A VM that skipped a certificate of a `tls.extraCa` bundle installs it at the first launch and restarts its engine once.
+- Ctrl+V sends a bare Ctrl+V for a clipboard image path with a bidi control character.
+- A VM that skipped a `tls.extraCa` certificate installs it at first launch and restarts its engine once.

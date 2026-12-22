@@ -61,6 +61,8 @@ export const strippedUrl = (label: string, key: string, url: unknown) =>
   hasUrlUserinfo(url)
     ? {
         value: withoutUserinfo(url),
-        notices: [`${label}: ${key} carried user credentials; add a credentials.rules header rule`],
+        notices: [
+          `${label}: ${key} carried user credentials; send them in a headers entry, which pinata derives`,
+        ],
       }
     : { value: url, notices: [] };
