@@ -155,18 +155,20 @@ describe("contextFacts", () => {
     expect(facts?.messages).toEqual([{ role: "user", tokens: 2, blocks: [] }]);
   });
 
-  it("applies added and removed sections and tools in order, in system messages without content or time", () => {
+  it("applies added and removed sections and tools in order", () => {
     const messages = [
       {
         role: "system",
+        content: "",
+        timestamp: 0,
         sections: { preamble: "You are explorer.", cwd: "Current directory: /repo" },
         toolsAdded: [
           { name: "read", description: "Read a file.", parameters: {} },
           { name: "ls", description: "List a directory.", parameters: {} },
         ],
       },
-      { role: "user", sections: { ignored: "x" } },
-      { role: "system", sections: { cwd: null }, toolsRemoved: [{ name: "ls" }] },
+      { role: "user", content: "x", timestamp: 0 },
+      { role: "system", content: "", timestamp: 0, sections: { cwd: null }, toolsRemoved: [{ name: "ls" }] },
     ];
 
     const { sections, tools } = promptFacts(fakeApi(), messages, () => "ignored");
@@ -180,15 +182,6 @@ describe("contextFacts", () => {
         chars: JSON.stringify({ name: "read", description: "Read a file.", parameters: {} }).length,
       },
     ]);
-  });
-
-  it("replays sections alone from a system message without content or time", () => {
-    const messages = [{ role: "system", sections: { preamble: "You are explorer." } }];
-
-    expect(promptFacts(fakeApi(), messages, () => "ignored")).toEqual({
-      sections: [{ name: "preamble", text: "You are explorer." }],
-      tools: [],
-    });
   });
 
   it("estimates every conversation message and each assistant block, skipping system messages", () => {

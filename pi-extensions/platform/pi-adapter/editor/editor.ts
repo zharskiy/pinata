@@ -11,7 +11,7 @@ import type { EditorUi } from "../types/host-ui.ts";
 import type { EditorFrame, EditorKeyHandler } from "../types/view.ts";
 import { keyPress } from "../ui/key-events.ts";
 import { themeLike } from "../ui/theme-bridge.ts";
-import { type EditorHistory, type HistoryRecord, seedHistory, takeHistory } from "./history.ts";
+import { type HistoryRecord, seedHistory, takeHistory } from "./history.ts";
 
 type EditorFactory = Parameters<ExtensionContext["ui"]["setEditorComponent"]>[0];
 
@@ -42,7 +42,7 @@ type EmptyKey = "emptyLeft" | "emptyDown";
 class HostEditor extends CustomEditor {
   private readonly keys: KeybindingsManager;
   private readonly hooks: SharedEditor;
-  private readonly inputs: EditorHistory;
+  private readonly inputs: Set<string>;
   private bottomBorder = "";
   private scrolled = false;
 
@@ -51,18 +51,21 @@ class HostEditor extends CustomEditor {
     theme: EditorTheme,
     keybindings: KeybindingsManager,
     hooks: SharedEditor,
-    inputs: EditorHistory,
+    inputs: Set<string>,
   ) {
     super(tui, theme, keybindings, { embedWorkingStatus: true });
     this.keys = keybindings;
     this.hooks = hooks;
     this.inputs = inputs;
 
-    inputs.replay((text) => this.addToHistory(text));
+    [...inputs].forEach((text) => {
+      this.addToHistory(text);
+    });
   }
 
   addToHistory(text: string) {
-    this.inputs.record(text);
+    this.inputs.delete(text);
+    this.inputs.add(text);
     super.addToHistory(text);
   }
 

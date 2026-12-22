@@ -1,4 +1,4 @@
-import { getCurrentSystemMessage, type SystemMessage } from "@earendil-works/pi-ai";
+import { getCurrentSystemMessage } from "@earendil-works/pi-ai";
 import type { ExtensionAPI, ToolInfo } from "@earendil-works/pi-coding-agent";
 import { toolSourceOf } from "../tools/tool-source.ts";
 import type { ContextSection, ContextTool } from "../types/context.ts";
@@ -66,15 +66,8 @@ const toolFacts = (declared: readonly PromptTool[], all: readonly ToolInfo[]): C
   return [...loaded, ...waiting];
 };
 
-const currentSystemMessage = (messages: readonly unknown[]) =>
-  getCurrentSystemMessage(
-    (messages as SystemMessage[])
-      .filter((message) => message.role === "system")
-      .map((message) => ({ ...message, content: message.content ?? "", timestamp: message.timestamp ?? 0 })),
-  );
-
-export const promptFacts = (pi: PromptApi, messages: readonly unknown[], prompt: () => string) => {
-  const { sections = {}, toolsAdded = [] } = currentSystemMessage(messages) ?? {};
+export const promptFacts = (pi: PromptApi, messages: readonly { role: string }[], prompt: () => string) => {
+  const { sections = {}, toolsAdded = [] } = getCurrentSystemMessage(messages) ?? {};
   const replayed = Object.keys(sections).length > 0 || toolsAdded.length > 0;
   const all = pi.getAllTools();
 

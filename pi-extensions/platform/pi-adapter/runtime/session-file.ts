@@ -11,7 +11,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { KIB } from "../../../../shared/helpers/index.ts";
 import type { SessionRecord } from "../types/messages.ts";
-import type { SessionHeader, SessionHeaderRead } from "../types/session.ts";
+import type { SessionHeader } from "../types/session.ts";
 import type { TranscriptItem } from "../types/view.ts";
 import { messageText } from "./message-text.ts";
 
@@ -140,6 +140,8 @@ const firstLine = async (file: string) => {
     await handle.close();
   }
 };
+
+type SessionHeaderRead = { header: SessionHeader | undefined } | { gone: true } | { error: string };
 
 export const readSessionHeader = async (file: string): Promise<SessionHeaderRead> => {
   try {

@@ -3,11 +3,6 @@ import type { ExtensionContext, SessionEntry, SessionStartEvent } from "@earendi
 
 export type HistoryRecord = { inputs?: Set<string>; seed?: string[] };
 
-export type EditorHistory = {
-  record(text: string): void;
-  replay(add: (text: string) => void): void;
-};
-
 const SEEDED_REASONS: ReadonlySet<SessionStartEvent["reason"]> = new Set(["resume", "fork"]);
 
 const userText = (entry: SessionEntry) =>
@@ -23,26 +18,16 @@ export const seedHistory = (
     : undefined;
 };
 
-export const takeHistory = (record: HistoryRecord): EditorHistory => {
+export const takeHistory = (record: HistoryRecord) => {
   record.inputs ??= new Set();
 
-  const inputs = record.inputs;
-  const seed = record.seed ?? [];
+  const { inputs } = record;
 
+  (record.seed ?? []).forEach((text) => {
+    inputs.delete(text);
+    inputs.add(text);
+  });
   record.seed = undefined;
 
-  return {
-    record: (text) => {
-      const input = text.trim();
-
-      inputs.delete(input);
-
-      if (input) {
-        inputs.add(input);
-      }
-    },
-    replay: (add) => {
-      [...inputs, ...seed.splice(0)].forEach(add);
-    },
-  };
+  return inputs;
 };

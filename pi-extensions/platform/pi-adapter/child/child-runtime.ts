@@ -123,11 +123,7 @@ export const createPiRuntime = (
   };
 
   const disposeModelRuntime = async () => {
-    const created = modelRuntime;
-
-    modelRuntime = undefined;
-
-    const live = await created?.catch(() => undefined);
+    const live = await modelRuntime?.catch(() => undefined);
 
     await live?.dispose();
   };

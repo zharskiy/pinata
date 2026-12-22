@@ -789,24 +789,18 @@ describe("child model runtime", () => {
     expect(events).toEqual([]);
   });
 
-  it("waits for the shared runtime's dispose once and creates a new one for a later child", async () => {
+  it("waits for the shared runtime's dispose", async () => {
     const shared = runtimeWith();
 
     await shared.spawn(spec({ tools: [] }));
     await shared.spawn(spec({ id: "a2", tools: [] }));
     await shared.disposeModelRuntime();
-    await shared.disposeModelRuntime();
 
     expect(events).toEqual(["create", "disposed"]);
-
-    await shared.spawn(spec({ id: "a3", tools: [] }));
-
-    expect(events).toEqual(["create", "disposed", "create"]);
   });
 
-  it("tolerates a runtime that could not be created and tries again for a later child", async () => {
+  it("tolerates a runtime that could not be created", async () => {
     const shared = runtimeWith();
-    const { createModelRuntime } = captured;
 
     captured.createModelRuntime = async () => {
       throw new Error("models.json is broken");
@@ -814,12 +808,6 @@ describe("child model runtime", () => {
 
     await expect(shared.spawn(spec({ tools: [] }))).rejects.toThrow("models.json is broken");
     await expect(shared.disposeModelRuntime()).resolves.toBeUndefined();
-
-    captured.createModelRuntime = createModelRuntime;
-
-    await shared.spawn(spec({ tools: [] }));
-
-    expect(events).toEqual(["create"]);
   });
 });
 

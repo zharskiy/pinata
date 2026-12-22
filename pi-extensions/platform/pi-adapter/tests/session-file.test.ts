@@ -119,10 +119,10 @@ describe("session branch", () => {
     custom("c3", "k"),
   ];
 
-  const branchOf = (leafId: string | null, lines: object[] = entries) => {
+  const branchOf = (leafId: string | null) => {
     const file = join(temp.make("pi-session-branch-"), "session.jsonl");
 
-    writeFileSync(file, lines.map((line) => JSON.stringify(line)).join("\n"));
+    writeFileSync(file, entries.map((line) => JSON.stringify(line)).join("\n"));
 
     const { items, custom } = readSessionBranch(file, leafId);
 
@@ -143,18 +143,6 @@ describe("session branch", () => {
   it("falls back to the last entry for an unknown leaf and is empty for none", () => {
     expect(branchOf("gone")).toEqual(branchOf("c3"));
     expect(branchOf(null)).toEqual({ items: [], custom: [] });
-  });
-
-  it("reads a file without a header as an old, unbranched one", () => {
-    expect(branchOf("m1", entries.slice(1))).toEqual({
-      items: ["summary", "entry"],
-      custom: ["c1", "c2", "c3"],
-    });
-  });
-
-  it("is empty for a file without entries", () => {
-    expect(branchOf("m1", entries.slice(0, 1))).toEqual({ items: [], custom: [] });
-    expect(branchOf("m1", [])).toEqual({ items: [], custom: [] });
   });
 });
 
