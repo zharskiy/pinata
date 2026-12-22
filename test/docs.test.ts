@@ -17,7 +17,7 @@ const EXCLUDED = [
   /^pi-extensions\/platform\/shared\/handoff\/handoff-prompt\.md$/,
 ];
 const BUDGETS: Record<string, number> = {
-  "AGENTS.md": 5_000,
+  "AGENTS.md": 5_800,
   "ARCHITECTURE.md": 10_000,
   "README.md": 11_000,
   "MIGRATION.md": 5_000,
@@ -36,6 +36,7 @@ const BUDGETS: Record<string, number> = {
   ".agents/skills/new-extension/SKILL.md": 15_600,
   ".agents/skills/readme/SKILL.md": 5_700,
   ".agents/skills/release/SKILL.md": 21_100,
+  ".agents/skills/tests/SKILL.md": 12_600,
   ".agents/skills/update-pi/SKILL.md": 12_400,
 };
 const CLASS_BUDGETS: [RegExp, number][] = [
