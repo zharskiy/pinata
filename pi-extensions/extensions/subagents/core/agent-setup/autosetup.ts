@@ -126,27 +126,9 @@ type SuggestionInput = {
   report: (payload: BusEvents["agent:usage"]) => void;
 };
 
-export type SuggestionOutcome = { stopped: true } | { proposal: Proposal } | { error: string };
+export type SuggestionOutcome = { proposal: Proposal } | { error: string };
 
 export type Suggestion = { done: Promise<SuggestionOutcome>; stop(): Promise<void> };
-
-const settledOutcome = (
-  aborted: boolean,
-  proposal: Proposal | undefined,
-  failure: string | undefined,
-): SuggestionOutcome => {
-  if (proposal) {
-    return { proposal };
-  }
-
-  if (aborted) {
-    return { stopped: true };
-  }
-
-  const reason = failure ? `: ${failure}` : "";
-
-  return { error: `the suggestion agent gave no proposal${reason}` };
-};
 
 const watchChild = (child: ChildSession, recorded: () => Proposal | undefined, report: () => void) => {
   let settled = false;
@@ -163,7 +145,14 @@ const watchChild = (child: ChildSession, recorded: () => Proposal | undefined, r
         settled = true;
         report();
         child.dispose().catch(() => undefined);
-        resolve(settledOutcome(event.aborted, recorded(), failure));
+
+        const proposal = recorded();
+
+        resolve(
+          proposal
+            ? { proposal }
+            : { error: `the suggestion agent gave no proposal${failure ? `: ${failure}` : ""}` },
+        );
       }
     });
   });

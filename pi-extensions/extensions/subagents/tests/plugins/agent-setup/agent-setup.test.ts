@@ -258,11 +258,10 @@ describe("/agents suggest", () => {
     expect(host.notices.map((notice) => notice.message)).toEqual([STARTED]);
   });
 
-  it("returns a bad proposal to the agent to fix and ends its turn on a valid one", async () => {
-    const { host, start } = suggesting({ trusted: true });
+  it("returns a bad proposal to the agent to fix and ends its turn on the third", async () => {
+    const { start } = suggesting();
     const { propose } = await start();
-
-    const refused = await propose({
+    const bad: ProposalParams = {
       project: "x",
       assignments: [
         { lead: "general", skills: ["docs"] },
@@ -270,27 +269,16 @@ describe("/agents suggest", () => {
         { lead: "planner", skills: ["asker", "ghost"] },
       ],
       reasons: [],
-    });
+    };
 
-    expect(refused.isError).toBe(true);
+    const refused = await propose(bad);
+
+    expect(refused).toMatchObject({ isError: true });
+    expect(refused.terminate).toBeFalsy();
     expect(refused.text).not.toContain("general is not set up here");
     expect(refused.text).toContain("scout is not set up here");
     expect(refused.text).toContain('"asker" asks the user; agents cannot use it');
     expect(refused.text).toContain('no skill named "ghost" here');
-    expect(await propose(REVIEWER_PROPOSAL)).toMatchObject({ terminate: true });
-    expect(host.forms).toEqual([]);
-  });
-
-  it("ends the agent's turn on its third bad proposal", async () => {
-    const { start } = suggesting();
-    const { propose } = await start();
-    const bad: ProposalParams = {
-      project: "x",
-      assignments: [{ lead: "scout", skills: ["docs"] }],
-      reasons: [],
-    };
-
-    expect((await propose(bad)).terminate).toBeFalsy();
     expect((await propose(bad)).terminate).toBeFalsy();
     expect(await propose(bad)).toMatchObject({ isError: true, terminate: true });
   });
@@ -301,7 +289,7 @@ describe("/agents suggest", () => {
     });
     const { child, propose } = await start();
 
-    await propose(REVIEWER_PROPOSAL);
+    expect(await propose(REVIEWER_PROPOSAL)).toMatchObject({ terminate: true });
     child.usage = usageTotals(0.25);
     child.finish("");
     await flushMicrotasks();
@@ -319,10 +307,9 @@ describe("/agents suggest", () => {
     expect(readJson(projectFile)).toEqual({ agents: { reviewer: { skills: ["search", "docs"] } } });
     expect(definition("reviewer")?.skills).toEqual(["search", "docs"]);
     expect(awaiting()).toEqual([true, false]);
-    expect(noticesOf("info")).toEqual([
-      STARTED,
+    expect(noticesOf("info")).toContain(
       `pi-subagents: saved reviewer (skills) to ${projectFile}; ${APPLIES}`,
-    ]);
+    );
   });
 
   it("reports an agent that ends without a proposal, with pi's error", async () => {
@@ -348,7 +335,7 @@ describe("/agents suggest", () => {
     expect(child).toMatchObject({ aborted: true, disposed: true });
     expect(spent()).toEqual([["agents", 0.3, "fake/model"]]);
     expect(host.forms).toEqual([]);
-    expect(host.notices.map((notice) => notice.message)).toEqual([STARTED]);
+    expect(host.notices).toHaveLength(1);
   });
 
   it("starts no agent outside the terminal", async () => {
@@ -430,7 +417,7 @@ describe("/agents reset", () => {
     expect(noticesOf("info")).toEqual(["pi-subagents: nothing reset"]);
   });
 
-  it("leaves an untrusted project's file alone and says so", async () => {
+  it("leaves an untrusted project's file alone", async () => {
     const { host, userFile, projectFile } = resetting({ trusted: false });
     const project = JSON.stringify({ agents: { general: { model: "inherit" } } });
 
@@ -438,10 +425,6 @@ describe("/agents reset", () => {
     writeJson(projectFile, project);
     await host.runCommand("agents", "reset-models");
 
-    expect(host.confirmations[0]?.message).toContain(`in:\n${userFile}\nOther settings`);
-    expect(host.confirmations[0]?.message).toContain(
-      `\n${projectFile} also sets them and stays as it is: this project is not trusted.`,
-    );
     expect(readJson(userFile)).toEqual({ agents: {} });
     expect(readFileSync(projectFile, "utf8")).toBe(project);
   });

@@ -9,14 +9,6 @@ export type Subcommand = (typeof SUBCOMMANDS)[number];
 export const SUBCOMMAND_TEXT: Record<Subcommand, string> = {
   view: "agents list",
   setup: "model and thinking per agent, skills per lead",
-  suggest: "an agent proposes skills per lead",
-  create: "new agent",
-  "reset-models": "remove your model and thinking overrides",
-  "reset-skills": "remove your skills overrides",
-};
-
-const MENU_TEXT: Record<Subcommand, string> = {
-  ...SUBCOMMAND_TEXT,
   suggest: "an agent proposes skills per lead for this project; you confirm in the setup form",
   create: "new agent; the main session asks what it is for and writes it",
   "reset-models": "remove your model and thinking overrides; agents use their defaults again",
@@ -32,6 +24,6 @@ export const subcommandPicker = (viewText: string): FormFactory<Subcommand | und
     options: SUBCOMMANDS.map((word) => ({
       value: word,
       label: word,
-      description: word === "view" ? viewText : MENU_TEXT[word],
+      description: word === "view" ? viewText : SUBCOMMAND_TEXT[word],
     })),
   });

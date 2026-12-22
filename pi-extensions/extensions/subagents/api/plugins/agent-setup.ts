@@ -9,7 +9,7 @@ import {
   type SuggestionOutcome,
   startSuggestion,
 } from "../../core/agent-setup/autosetup.ts";
-import { CREATE_USAGE, createAgentCommand } from "../../core/agent-setup/create.ts";
+import { createAgentCommand } from "../../core/agent-setup/create.ts";
 import { type Proposal, proposalUnchanged } from "../../core/agent-setup/proposal.ts";
 import type { SetupChange } from "../../core/agent-setup/scope.ts";
 import {
@@ -163,8 +163,6 @@ export const agentSetupPlugin = (readOnlyUserScope: boolean): Plugin => ({
       project: proposal?.project,
     });
 
-    const leads = () => definitions.list().filter(isLead);
-
     const runSetup = async (args: string) => {
       if (takesArgs("setup", args) || outsideTerminal("setup")) {
         return;
@@ -191,7 +189,7 @@ export const agentSetupPlugin = (readOnlyUserScope: boolean): Plugin => ({
     };
 
     const finishSuggestion = async (outcome: SuggestionOutcome) => {
-      if (stopped || "stopped" in outcome) {
+      if (stopped) {
         return;
       }
 
@@ -218,7 +216,7 @@ export const agentSetupPlugin = (readOnlyUserScope: boolean): Plugin => ({
         return;
       }
 
-      const leadAgents = leads();
+      const leadAgents = definitions.list().filter(isLead);
       const { candidates, interactive } = candidateSkills(runtime.skillCatalog());
 
       if (leadAgents.length === 0 || candidates.length === 0) {
@@ -276,7 +274,7 @@ export const agentSetupPlugin = (readOnlyUserScope: boolean): Plugin => ({
       const scopes: SettingsScope[] = info.projectTrusted ? ["user", "project"] : ["user"];
       const planned = resetFields(info, scopes, fields, false);
 
-      if ("error" in planned) {
+      if (planned.error) {
         notify(planned.error, "error");
         return;
       }
@@ -289,15 +287,9 @@ export const agentSetupPlugin = (readOnlyUserScope: boolean): Plugin => ({
         return;
       }
 
-      const untrusted = info.projectTrusted ? undefined : resetFields(info, ["project"], fields, false);
-      const leftInPlace =
-        untrusted && "paths" in untrusted && untrusted.paths.length > 0
-          ? `\n${files.project} also sets them and stays as it is: this project is not trusted.`
-          : "";
       const message =
         `Removes ${removes} from every agent in:\n${planned.paths.join("\n")}\n` +
-        `Other settings and the agent files (agents/*.md) are not changed; agents started from now on use ${after}.` +
-        leftInPlace;
+        `Other settings and the agent files (agents/*.md) are not changed; agents started from now on use ${after}.`;
 
       if (!(await host.ui.confirm(title, message))) {
         notify("nothing reset", "info");
@@ -306,19 +298,15 @@ export const agentSetupPlugin = (readOnlyUserScope: boolean): Plugin => ({
 
       const written = resetFields(info, scopes, fields, true);
 
-      if ("error" in written) {
-        const already =
-          written.written.length > 0 ? `; already reset in ${written.written.join(" and ")}` : "";
+      definitions.reload();
 
-        if (already) {
-          definitions.reload();
-        }
+      if (written.error) {
+        const already = written.paths.length > 0 ? `; already reset in ${written.paths.join(" and ")}` : "";
 
         notify(`${written.error}${already}`, "error");
         return;
       }
 
-      definitions.reload();
       notify(
         `reset ${removes} in ${written.paths.join(" and ")}; agents started from now on use the defaults`,
         "info",
@@ -334,13 +322,6 @@ export const agentSetupPlugin = (readOnlyUserScope: boolean): Plugin => ({
     });
 
     services.provide("agentSetup", {
-      usage: {
-        setup: "/agents setup",
-        suggest: "/agents suggest",
-        create: CREATE_USAGE,
-        "reset-models": "/agents reset-models",
-        "reset-skills": "/agents reset-skills",
-      },
       run: {
         setup: runSetup,
         suggest,

@@ -198,8 +198,9 @@ export const SETUP_WORDS = ["setup", "suggest", "create", "reset-models", "reset
 
 export type SetupWord = (typeof SETUP_WORDS)[number];
 
+export const CREATE_USAGE = "/agents create [<name> [project] | <what the agent is for>]";
+
 type AgentSetupService = {
-  usage: Record<SetupWord, string>;
   run: Record<SetupWord, (args: string) => Promise<void>>;
 };
 

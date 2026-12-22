@@ -95,13 +95,15 @@ export const withoutFields = (current: Record<string, unknown>, fields: readonly
   return { ...current, agents: Object.fromEntries(kept) };
 };
 
-/** Paths among `scopes` whose files hold `fields`; with `write`, rewrites them without. Reads every file first, so an invalid one stops all writes; creates no file. A failed write keeps the files written before it, listed in `written`. */
+type ResetResult = { paths: string[]; error?: string };
+
+/** Paths among `scopes` whose files hold `fields`; with `write`, rewrites them without and returns the paths written. Reads every file first, so an invalid one stops all writes; creates no file. A failed write keeps the files written before it. */
 export const resetFields = (
   location: { agentDir: string; cwd: string },
   scopes: readonly SettingsScope[],
   fields: readonly ResetField[],
   write: boolean,
-): { paths: string[] } | { error: string; written: string[] } => {
+): ResetResult => {
   const planned = scopes.map((scope) => {
     const path = settingsPath(location, scope, SETTINGS_FILE);
 
@@ -114,31 +116,25 @@ export const resetFields = (
   const failed = planned.find((entry) => entry.error !== undefined)?.error;
 
   if (failed) {
-    return { error: failed, written: [] };
+    return { paths: [], error: failed };
   }
 
   const changed = planned.flatMap(({ scope, path, next }) => (next ? [{ scope, path, next }] : []));
-  const writeFailure = (entry: (typeof changed)[number]) => {
+  const writeAll = ([entry, ...rest]: typeof changed, paths: string[]): ResetResult => {
+    if (!entry) {
+      return { paths };
+    }
+
     try {
       writeObject(location, entry.scope, entry.next);
-
-      return undefined;
     } catch (error) {
-      return `cannot reset ${entry.path}: ${errorMessage(error)}`;
+      return { paths, error: `cannot reset ${entry.path}: ${errorMessage(error)}` };
     }
+
+    return writeAll(rest, [...paths, entry.path]);
   };
-  let failure = undefined as string | undefined;
-  const written = write
-    ? changed
-        .filter((entry) => {
-          failure ??= writeFailure(entry);
 
-          return failure === undefined;
-        })
-        .map((entry) => entry.path)
-    : [];
-
-  return failure ? { error: failure, written } : { paths: changed.map((entry) => entry.path) };
+  return write ? writeAll(changed, []) : { paths: changed.map((entry) => entry.path) };
 };
 
 export const overriddenFields = (path: string, changes: SetupChange[]) => {

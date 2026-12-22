@@ -9,8 +9,6 @@ import { fillTemplate } from "./template.ts";
 
 const CREATE_TYPE = `${NAMESPACE}-create`;
 
-export const CREATE_USAGE = "/agents create [<name> [project] | <what the agent is for>]";
-
 type CreateRequest = { name?: string; project: boolean; purpose?: string };
 
 type BriefInput = {

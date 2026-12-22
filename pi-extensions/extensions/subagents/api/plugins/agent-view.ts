@@ -5,7 +5,13 @@ import { listedTerminals, subtitle, visibleRecords } from "../../core/agent-view
 import { createAgentSource } from "../../core/agent-view/source.ts";
 import { cutChars, stateWord } from "../../core/components/receipt.ts";
 import { watchAgents } from "../../core/components/refresh.ts";
-import { type AgentRecord, chainLinks, type SetupWord } from "../../core/model/agent-record.ts";
+import {
+  type AgentRecord,
+  CREATE_USAGE,
+  chainLinks,
+  SETUP_WORDS,
+  type SetupWord,
+} from "../../core/model/agent-record.ts";
 import { recordLimit } from "../../core/model/context-limit.ts";
 import { NAMESPACE } from "../../core/model/paths.ts";
 import type { Plugin } from "../../core/model/plugin.ts";
@@ -131,6 +137,8 @@ export const agentViewPlugin: Plugin = {
 
     const setup = () => (services.has("agentSetup") ? services.require("agentSetup") : undefined);
 
+    const usage = (word: SetupWord) => (word === "create" ? CREATE_USAGE : `/agents ${word}`);
+
     const subcommands = (prefix: string) => {
       const service = setup();
 
@@ -141,7 +149,7 @@ export const agentViewPlugin: Plugin = {
           }
 
           return service
-            ? [{ value: word, label: `${word}${DOT}${SUBCOMMAND_TEXT[word]}: ${service.usage[word]}` }]
+            ? [{ value: word, label: `${word}${DOT}${SUBCOMMAND_TEXT[word]}: ${usage(word)}` }]
             : [];
         },
       );
@@ -188,8 +196,7 @@ export const agentViewPlugin: Plugin = {
       }
     };
 
-    const usage = setup()?.usage;
-    const usageText = usage ? ` | ${Object.values(usage).join(" | ")}` : "";
+    const usageText = setup() ? ` | ${SETUP_WORDS.map(usage).join(" | ")}` : "";
 
     host.registerCommand("agents", {
       description: `Agents: list, set up, suggest, reset or create. Usage: /agents [view | <id>]${usageText}`,
