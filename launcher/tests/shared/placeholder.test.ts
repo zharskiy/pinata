@@ -77,6 +77,7 @@ describe("jwtShapedPlaceholder", () => {
 describe("isPlaceholder", () => {
   it("recognises opaque and JWT-shaped placeholders", () => {
     expect(isPlaceholder(placeholderFor(SALT, "x"))).toBe(true);
+    expect(isPlaceholder(`sk-${placeholderFor(SALT, "x")}`)).toBe(true);
     expect(isPlaceholder(jwtShapedPlaceholder(JWT, SALT, "x"))).toBe(true);
   });
 
@@ -84,5 +85,6 @@ describe("isPlaceholder", () => {
     expect(isPlaceholder(JWT)).toBe(false);
     expect(isPlaceholder("sk-live-1234")).toBe(false);
     expect(isPlaceholder("pinata-short")).toBe(false);
+    expect(isPlaceholder("sk-pinata-short")).toBe(false);
   });
 });

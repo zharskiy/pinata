@@ -72,10 +72,10 @@ const apiKeyEntry = (
   context: DeriveContext,
   sources: AuthSources,
   id: string,
-  extra: { env?: unknown; secret?: SecretRef } = {},
+  extra: { key: unknown; env?: unknown; secret?: SecretRef },
 ): EntrySection => {
   const identity = `auth:${id}:key`;
-  const placeholder = placeholderOf(context, identity);
+  const placeholder = placeholderOf(context, identity, extra.key);
 
   return withRules(
     sources,
@@ -128,7 +128,7 @@ const hostEntry = (
   const type = isPlainObject(entry) ? entry.type : undefined;
 
   if (type === "api_key" && isPlainObject(entry)) {
-    return apiKeyEntry(context, sources, id, { env: entry.env });
+    return apiKeyEntry(context, sources, id, { key: entry.key, env: entry.env });
   }
 
   if (type === "oauth" && isPlainObject(entry)) {
@@ -145,7 +145,9 @@ const envProviders = (context: DeriveContext, sources: AuthSources) =>
   Object.entries(sources.providerHosts).flatMap(([id, entry]) => {
     const variable = sources.auth[id] === undefined ? envKeyOf(sources, entry.envVars) : undefined;
 
-    return variable === undefined ? [] : [apiKeyEntry(context, sources, id, { secret: { env: variable } })];
+    return variable === undefined
+      ? []
+      : [apiKeyEntry(context, sources, id, { key: sources.env[variable], secret: { env: variable } })];
   });
 
 export const deriveAuth = (context: DeriveContext, sources: AuthSources): AuthSection => {

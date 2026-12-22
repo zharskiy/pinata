@@ -78,7 +78,7 @@ const apiKeySection = (scope: ProviderScope, provider: JsonObject): Section<Json
   }
 
   const identity = `models:${scope.id}:apiKey`;
-  const placeholder = placeholderOf(scope.context, identity);
+  const placeholder = placeholderOf(scope.context, identity, provider.apiKey);
 
   return {
     value: { apiKey: placeholder },

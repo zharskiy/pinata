@@ -3,9 +3,11 @@ import { type JsonObject, parseJsonObject } from "./json-file.ts";
 
 export const PLACEHOLDER_PREFIX = "pinata-";
 
+const API_KEY_PREFIX = "sk-";
+
 const HEX_LENGTH = 24;
 
-const OPAQUE = new RegExp(`^${PLACEHOLDER_PREFIX}[0-9a-f]{${HEX_LENGTH}}$`);
+const OPAQUE = new RegExp(`^(?:${API_KEY_PREFIX})?${PLACEHOLDER_PREFIX}[0-9a-f]{${HEX_LENGTH}}$`);
 
 const JWT = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*$/;
 
@@ -19,8 +21,11 @@ const encodeSegment = (value: unknown) => Buffer.from(JSON.stringify(value)).toS
 
 const isJsonText = (text: string) => parseJsonObject(text) !== undefined;
 
-export const placeholderFor = (salt: string, identity: string) =>
-  `${PLACEHOLDER_PREFIX}${shortHash(sha256Hex(salt + identity), HEX_LENGTH)}`;
+export const placeholderFor = (salt: string, identity: string, apiKey?: unknown) => {
+  const prefix = typeof apiKey === "string" && apiKey.startsWith(API_KEY_PREFIX) ? API_KEY_PREFIX : "";
+
+  return `${prefix}${PLACEHOLDER_PREFIX}${shortHash(sha256Hex(salt + identity), HEX_LENGTH)}`;
+};
 
 export const looksLikeJwt = (value: string) => {
   if (!JWT.test(value)) {

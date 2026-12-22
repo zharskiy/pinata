@@ -99,6 +99,42 @@ describe("deriveSandboxPi auth.json", () => {
   });
 });
 
+describe("deriveSandboxPi API key prefix", () => {
+  const derivedFrom = (key: string) => {
+    const { files, rules } = deriveSandboxPi(
+      input({
+        files: {
+          agentDir: AGENT_DIR,
+          auth: { keyed: { type: "api_key", key } },
+          models: { providers: { custom: { baseUrl: "https://llm.custom.example/v1", apiKey: key } } },
+          mcp: {},
+        },
+        env: { ENVONLY_API_KEY: key },
+      }),
+    );
+    const providers = files["models.json"].providers as Record<string, { apiKey: string }>;
+
+    return {
+      rendered: [files["auth.json"].keyed, files["auth.json"].envOnly, { key: providers.custom?.apiKey }],
+      swapped: rules.map((rule) => rule.placeholder),
+    };
+  };
+
+  const plain = [P("auth:keyed:key"), P("auth:envOnly:key"), P("models:custom:apiKey")];
+
+  it("keeps only the sk- of an API key from auth.json, the environment and models.json", () => {
+    const prefixed = plain.map((placeholder) => `sk-${placeholder}`);
+    const { rendered, swapped } = derivedFrom("sk-proj-SECRET");
+
+    expect(rendered).toMatchObject(prefixed.map((key) => ({ key })));
+    expect(swapped).toEqual(prefixed);
+  });
+
+  it.each(["SECRET-sk-1", "$SOME_KEY", "!print-key"])("adds no prefix for the host value %s", (key) => {
+    expect(derivedFrom(key).swapped).toEqual(plain);
+  });
+});
+
 describe("deriveSandboxPi models.json", () => {
   const custom = () => {
     const providers = deriveSandboxPi(input()).files["models.json"].providers as Record<
