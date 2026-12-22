@@ -75,9 +75,6 @@ const oldSessionIn = (folder: string) => {
   return file;
 };
 
-const errorsOf = (host: ReturnType<typeof freshHost>) =>
-  host.notices.filter((notice) => notice.level === "error").map((notice) => notice.message);
-
 beforeEach(() => {
   vi.stubEnv("HOME", temp.make("pi-sandbox-home-"));
 });
@@ -101,25 +98,6 @@ describe("prune under the sandbox contract's settings", () => {
     await vi.waitFor(() => expect(existsSync(old)).toBe(false));
 
     expect(readdirSync(sessions)).toEqual(["current.jsonl"]);
-  });
-});
-
-describe("subagents under the rollout example's sandbox settings", () => {
-  it("refuses a user agent only with the settings", async () => {
-    const host = await started("subagents");
-
-    await host.runCommand("agents", "create reviewer-sql");
-
-    stub(SANDBOXED);
-
-    const sandboxed = await started("subagents");
-
-    await sandboxed.runCommand("agents", "create reviewer-sql");
-
-    expect(errorsOf(host)).toEqual([]);
-    expect(errorsOf(sandboxed)).toEqual([
-      "pi-subagents: user agents are read-only here; use /agents create <name> project",
-    ]);
   });
 });
 

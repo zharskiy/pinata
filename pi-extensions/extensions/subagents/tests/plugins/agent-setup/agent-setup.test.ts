@@ -28,7 +28,7 @@ const setup = ({ trusted = false } = {}) => {
     agentDefinitionsPlugin,
     runAgentPlugin,
     usageReportPlugin,
-    agentSetupPlugin(false),
+    agentSetupPlugin,
     agentViewPlugin,
   ]);
   const { host, runtime, services } = harness;

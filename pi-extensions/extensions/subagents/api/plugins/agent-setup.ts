@@ -9,7 +9,6 @@ import {
   type SuggestionOutcome,
   startSuggestion,
 } from "../../core/agent-setup/autosetup.ts";
-import { createAgentCommand } from "../../core/agent-setup/create.ts";
 import { type Proposal, proposalUnchanged } from "../../core/agent-setup/proposal.ts";
 import type { SetupChange } from "../../core/agent-setup/scope.ts";
 import {
@@ -54,12 +53,11 @@ const SUGGEST_STARTED =
 const changeSummary = (changes: SetupChange[]) =>
   changes.map((change) => `${change.name} (${Object.keys(change.patch).join(", ")})`).join(", ");
 
-export const agentSetupPlugin = (readOnlyUserScope: boolean): Plugin => ({
+export const agentSetupPlugin: Plugin = {
   id: "agent-setup",
   requires: ["agent-definitions"],
   enable: ({ host, runtime, bus, services, settings, paths }) => {
     const definitions = services.require("definitions");
-    const createPrompt = readPrompt(paths.root, "create-agent.md");
     const autosetupPrompt = readPrompt(paths.root, "autosetup-skills.md");
 
     let suggestion: Promise<Suggestion | { error: string }> | undefined;
@@ -313,19 +311,10 @@ export const agentSetupPlugin = (readOnlyUserScope: boolean): Plugin => ({
       );
     };
 
-    const create = createAgentCommand({
-      host,
-      template: createPrompt,
-      definitions,
-      runtime,
-      readOnlyUserScope,
-    });
-
     services.provide("agentSetup", {
       run: {
         setup: runSetup,
         suggest,
-        create,
         "reset-models": reset("reset-models"),
         "reset-skills": reset("reset-skills"),
       },
@@ -341,4 +330,4 @@ export const agentSetupPlugin = (readOnlyUserScope: boolean): Plugin => ({
       }
     };
   },
-});
+};

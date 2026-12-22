@@ -61,7 +61,7 @@ Pinata knows no extension, so the fragment declares what they need:
 
 - `writeBack.add` lists each settings file to copy in and the keys that come back. `pi-subagents.json` leaves out `disabledPlugins` and `knowledgeTool`, which the extension trusts only from the Mac; `pi-prune.json` `days` is an enum because it drives deletions on the Mac. `pi-subagents-defaults.json`, which the company puts in the Mac's agent dir, lists none.
 - `agentFiles` copies in the user agents and the subagents' knowledge file.
-- `env.set` makes the subagents' user scope read-only, and maps `$PINATA_SESSION_NOTICE` to update-notice's variable.
+- `env.set` maps `$PINATA_SESSION_NOTICE` to update-notice's variable.
 - `daily` runs prune's sweep on the Mac once a day.
 
 The 1.2.1 pin knows neither `agentFiles`, `daily` nor `$PINATA_…` values, so the merge stops until you bump.

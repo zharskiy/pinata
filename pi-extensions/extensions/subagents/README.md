@@ -40,11 +40,10 @@ pi -e ./pinata/pi-extensions/extensions/subagents/index.ts   # this extension al
 | Try | What happens |
 |---|---|
 | Ask for work that splits well, like "find every place we parse dates and review them" | The main session calls `run_agent`, ends its turn and is woken with every result once the batch is done. |
-| `/agents` | A menu: view running and finished agents, earlier runs of this session included, set up models and skills, have an agent suggest skills, reset models or skills, or create an agent. In an agent's view, `r` expands the request sent to the model and `c` copies it. |
+| `/agents` | A menu: view running and finished agents, earlier runs of this session included, set up models and skills, have an agent suggest skills, or reset models or skills. In an agent's view, `r` expands the request sent to the model and `c` copies it. |
 | `/agents setup` | A form for model and thinking level per agent and, for leads, skills. |
 | `/agents suggest` | An agent of its own, on the main session's model, proposes up to five skills per lead from the project's top-level entries; the setup form opens pre-filled when it is done. Nothing enters the main session. |
 | `/agents reset-models`, `/agents reset-skills` | After you confirm, removes the `model` and `thinking` (or `skills`) overrides from the `pi-subagents.json` files, keeping their other settings. `pi-subagents-defaults.json` is never changed, so its models apply again. |
-| `/agents create` | The main session asks what the new agent should do and writes its file; run `/reload` afterwards. In pinata's sandbox, with the rollout example's config, the user agents dir is the host's and read-only, so it writes only project agents and refuses an untrusted project or a name without `project`. |
 | "stop the reviewer, I changed my mind" | The main session calls `stop_agent`; the agent stops at once and its partial output still arrives with its batch. |
 | Esc in an empty prompt while agents run | Asks whether to stop them. Stopped agents get `stopGraceSeconds` to answer a last message. While agents run, use `/tree` instead of double Esc. |
 

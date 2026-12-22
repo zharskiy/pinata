@@ -10,7 +10,6 @@ export const SUBCOMMAND_TEXT: Record<Subcommand, string> = {
   view: "agents list",
   setup: "model and thinking per agent, skills per lead",
   suggest: "an agent proposes skills per lead for this project; you confirm in the setup form",
-  create: "new agent; the main session asks what it is for and writes it",
   "reset-models": "remove your model and thinking overrides; agents use their defaults again",
   "reset-skills": "remove your skills overrides; agents use their agent files' skills again",
 };

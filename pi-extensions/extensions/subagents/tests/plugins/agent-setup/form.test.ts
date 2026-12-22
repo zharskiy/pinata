@@ -17,9 +17,7 @@ describe("agent setup form", () => {
     const ctx = proposedContext();
     const previous = press(ctx, initialSetup(ctx), key("down"), key("down"), key("down"), key("enter"));
 
-    expect(render(ctx, previous.state)).toContain(
-      " Tools: all; fixed per agent; /agents create makes your own",
-    );
+    expect(render(ctx, previous.state)).toContain(" Tools: all; fixed per agent");
     expect(setupChanges(ctx, previous.state)).toEqual([]);
     expect(render(ctx, previous.state)).toContain(" › Previous  all · acme/big · high (in use)");
     expect(render(ctx, previous.state)).toContain("   Suggested search, docs · acme/big · high");

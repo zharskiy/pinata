@@ -81,7 +81,7 @@ Start pi and try:
 
 | Try | What you see |
 |---|---|
-| `/agents` | The agents menu: view running and finished agents, set up models and skills, suggest skills, reset to defaults, create a new agent. |
+| `/agents` | The agents menu: view running and finished agents, set up models and skills, suggest skills, reset to defaults. |
 | `/context` | What fills the context window, with cache hit rates. |
 | `/style concise` | Short, result-first replies from the main session; subagents are unaffected. |
 
@@ -89,7 +89,7 @@ Start pi and try:
 <summary>Coming from another tool</summary>
 
 - **Skills:** nothing to do when they live in `.agents/skills`. Pi reads `~/.agents/skills` and `.agents/skills` as well as its own `~/.pi/agent/skills` and `.pi/skills`.
-- **Agent definitions and instruction files:** pi reads `AGENTS.md` and `CLAUDE.md` as they are. Rewrite agents by hand: `/agents create <name>` sets up a new agent (see [subagents](pi-extensions/extensions/subagents/README.md)), then copy the old prompt into its body.
+- **Agent definitions and instruction files:** pi reads `AGENTS.md` and `CLAUDE.md` as they are. Rewrite agents by hand as agent files (see [subagents](pi-extensions/extensions/subagents/README.md)), copying the old prompt into the body.
 - **MCP servers:** add them with `pi mcp add` or in `~/.pi/agent/mcp.json`, then `/reload`. OAuth sign-ins do not transfer: sign in again with `/mcp`.
 
 </details>

@@ -11,10 +11,10 @@ import { createHarness } from "../../support/subagents-harness.ts";
 const digit = (char: string): KeyPress => ({ name: "other", char });
 
 const setup = () =>
-  createHarness([agentRegistryPlugin, agentDefinitionsPlugin, agentSetupPlugin(false), agentViewPlugin]);
+  createHarness([agentRegistryPlugin, agentDefinitionsPlugin, agentSetupPlugin, agentViewPlugin]);
 
 describe("/agents menu", () => {
-  it("lists the six entries, opens the setup form on 2 and sends the create brief on 4", async () => {
+  it("lists the five entries and opens the setup form on 2", async () => {
     const { host, runtime } = setup();
 
     runtime.skills = ["docs"];
@@ -25,7 +25,7 @@ describe("/agents menu", () => {
       .render(160)
       .flatMap((line) => /\d\. (\S+)/.exec(line)?.[1] ?? []);
 
-    expect(entries).toEqual(["view", "setup", "suggest", "create", "reset-models", "reset-skills"]);
+    expect(entries).toEqual(["view", "setup", "suggest", "reset-models", "reset-skills"]);
     host.form().press(digit("2"));
     await flushMicrotasks();
 
@@ -35,14 +35,6 @@ describe("/agents menu", () => {
     await setupRun;
 
     expect(host.hidden).toEqual([]);
-
-    const createRun = host.runCommand("agents");
-
-    host.form().press(digit("4"));
-    await createRun;
-
-    expect(host.hidden).toHaveLength(1);
-    expect(host.hidden[0]?.message.text).toContain("The user ran /agents create and wants a new agent");
     expect(host.overlays).toHaveLength(0);
   });
 

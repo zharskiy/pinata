@@ -83,6 +83,6 @@ Outside them:
 - one project file, written on the user's command in a trusted project: `.pi/pi-subagents.json` from `/agents setup`, `suggest` and the resets, each written only after the user confirms a form or dialog; a reset rewrites the file without the keys and never deletes it;
 - `<cwd>/.pi/.gitignore` containing `*`, written only when that write creates `.pi/`. Every write under `<cwd>/.pi/` goes through `writeSettingsFile` from `pi-extensions/platform/shared`, which owns the `.pi` name, so a new `.pi/` stays out of git; an existing `.pi/` gets no `.gitignore` of its own.
 
-`/agents create` writes nothing itself: it briefs the main session, whose write tool creates `.pi/agents/<name>.md` or the user agent file. Registries, ledgers and limit phases live in memory and are lost on reload.
+Registries, ledgers and limit phases live in memory and are lost on reload.
 
 Pinata's host side writes nothing under `<repo>/.pi/` and no file into a git dir; everything it writes, and the engine objects it creates, is listed in [launcher/ARCHITECTURE.md](launcher/ARCHITECTURE.md#files-written).

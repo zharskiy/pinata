@@ -6,12 +6,12 @@ import {
 } from "../../../../platform/pi-adapter/index.ts";
 import type { SettingsScope } from "../../../../platform/shared/index.ts";
 import { cursorKey, type MultiState, multiKey, tabStep } from "../../../../platform/ui-kit/index.ts";
-import type { AgentKind } from "../../core/agent-setup/agent-template.ts";
 import { SCOPES, type SetupChange } from "../../core/agent-setup/scope.ts";
 import { editableFields, OVERRIDE_FIELDS } from "../../core/model/agent-override.ts";
 import { grantOrNone, sameGrant } from "../../core/model/agent-record.ts";
 import {
   AGENT_SCOPE_ALL,
+  type AgentKind,
   type AgentOverride,
   ALL_SKILLS_TEXT,
   type Grant,

@@ -1,3 +1,5 @@
+export type AgentKind = "lead" | "chore";
+
 export const AGENT_SCOPE_ALL = "all";
 
 export const ALL_SKILLS_TEXT = "every skill of the agent's caller";
