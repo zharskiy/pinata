@@ -377,7 +377,11 @@ describe("definition loading", () => {
       [],
       ["scout", "shell", "fetch"],
     ]);
-    expect(grants("reviewer")).toEqual([["read", "grep", "find", "ls", "bash"], ["pinata-tests"], ["scout"]]);
+    expect(grants("reviewer")).toEqual([
+      ["read", "grep", "find", "ls", "bash"],
+      ["pinata-tests", "pinata-simplicity"],
+      ["scout"],
+    ]);
     expect(grants("implementer")).toEqual([
       ["read", "grep", "find", "ls", "edit", "write", "bash"],
       ["pinata-code-style", "pinata-tests"],
@@ -581,7 +585,7 @@ describe("agent-definitions plugin", () => {
         },
       },
       beforeStart: ({ runtime }) => {
-        runtime.skills = ["docs", "pinata-code-style", "pinata-tests"];
+        runtime.skills = ["docs", "pinata-code-style", "pinata-tests", "pinata-simplicity"];
       },
     });
 
