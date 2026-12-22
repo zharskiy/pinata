@@ -20,7 +20,7 @@ const MENU_TEXT: Record<Subcommand, string> = {
   suggest: "an agent proposes skills per lead for this project; you confirm in the setup form",
   create: "new agent; the main session asks what it is for and writes it",
   "reset-models": "remove your model and thinking overrides; agents use their defaults again",
-  "reset-skills": "remove your skills overrides; leads use their agent files' skills again",
+  "reset-skills": "remove your skills overrides; agents use their agent files' skills again",
 };
 
 export const isSubcommand = (word: string): word is Subcommand =>

@@ -38,7 +38,7 @@ const RESETS: Record<ResetWord, { fields: ResetField[]; title: string; removes: 
     fields: ["model", "thinking"],
     title: "Reset agent models?",
     removes: "model and thinking",
-    after: `the models of their agent files and of ${DEFAULTS_FILE}`,
+    after: `the models and thinking of their agent files and of ${DEFAULTS_FILE}`,
   },
   "reset-skills": {
     fields: ["skills"],
@@ -57,7 +57,7 @@ const changeSummary = (changes: SetupChange[]) =>
 export const agentSetupPlugin = (readOnlyUserScope: boolean): Plugin => ({
   id: "agent-setup",
   requires: ["agent-definitions"],
-  enable: ({ host, runtime, services, settings, paths }) => {
+  enable: ({ host, runtime, bus, services, settings, paths }) => {
     const definitions = services.require("definitions");
     const createPrompt = readPrompt(paths.root, "create-agent.md");
     const autosetupPrompt = readPrompt(paths.root, "autosetup-skills.md");
@@ -196,16 +196,15 @@ export const agentSetupPlugin = (readOnlyUserScope: boolean): Plugin => ({
       }
 
       if ("error" in outcome) {
-        notify(`${outcome.error}; cost ${outcome.cost}`, "error");
+        notify(outcome.error, "error");
         return;
       }
 
       if (proposalUnchanged(outcome.proposal, (lead) => definitions.get(lead)?.skills)) {
-        notify(`nothing to change: the proposal matches the current lists; cost ${outcome.cost}`, "info");
+        notify("nothing to change: the proposal matches the current lists", "info");
         return;
       }
 
-      notify(`skills proposal ready; cost ${outcome.cost}`, "info");
       apply(await reviewProposal(outcome.proposal));
     };
 
@@ -246,6 +245,7 @@ export const agentSetupPlugin = (readOnlyUserScope: boolean): Plugin => ({
           interactive,
         },
         reserveTokens: settings.reserveTokens,
+        report: (payload) => bus.emit("agent:usage", payload),
       });
 
       const started = await suggestion;
@@ -307,7 +307,14 @@ export const agentSetupPlugin = (readOnlyUserScope: boolean): Plugin => ({
       const written = resetFields(info, scopes, fields, true);
 
       if ("error" in written) {
-        notify(written.error, "error");
+        const already =
+          written.written.length > 0 ? `; already reset in ${written.written.join(" and ")}` : "";
+
+        if (already) {
+          definitions.reload();
+        }
+
+        notify(`${written.error}${already}`, "error");
         return;
       }
 

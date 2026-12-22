@@ -95,13 +95,13 @@ export const withoutFields = (current: Record<string, unknown>, fields: readonly
   return { ...current, agents: Object.fromEntries(kept) };
 };
 
-/** Paths among `scopes` whose files hold `fields`; with `write`, rewrites them without. Reads every file first, so an invalid one stops all writes; creates no file. */
+/** Paths among `scopes` whose files hold `fields`; with `write`, rewrites them without. Reads every file first, so an invalid one stops all writes; creates no file. A failed write keeps the files written before it, listed in `written`. */
 export const resetFields = (
   location: { agentDir: string; cwd: string },
   scopes: readonly SettingsScope[],
   fields: readonly ResetField[],
   write: boolean,
-): { paths: string[] } | { error: string } => {
+): { paths: string[] } | { error: string; written: string[] } => {
   const planned = scopes.map((scope) => {
     const path = settingsPath(location, scope, SETTINGS_FILE);
 
@@ -114,7 +114,7 @@ export const resetFields = (
   const failed = planned.find((entry) => entry.error !== undefined)?.error;
 
   if (failed) {
-    return { error: failed };
+    return { error: failed, written: [] };
   }
 
   const changed = planned.flatMap(({ scope, path, next }) => (next ? [{ scope, path, next }] : []));
@@ -127,11 +127,18 @@ export const resetFields = (
       return `cannot reset ${entry.path}: ${errorMessage(error)}`;
     }
   };
-  const failure = write
-    ? changed.reduce<string | undefined>((first, entry) => first ?? writeFailure(entry), undefined)
-    : undefined;
+  let failure = undefined as string | undefined;
+  const written = write
+    ? changed
+        .filter((entry) => {
+          failure ??= writeFailure(entry);
 
-  return failure ? { error: failure } : { paths: changed.map((entry) => entry.path) };
+          return failure === undefined;
+        })
+        .map((entry) => entry.path)
+    : [];
+
+  return failure ? { error: failure, written } : { paths: changed.map((entry) => entry.path) };
 };
 
 export const overriddenFields = (path: string, changes: SetupChange[]) => {

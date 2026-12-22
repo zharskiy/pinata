@@ -1,13 +1,15 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { ToolSpec } from "../../../../../platform/pi-adapter/index.ts";
-import { AWAITING_INPUT_CHANNEL } from "../../../../../platform/shared/index.ts";
-import { type FakeForm, flushMicrotasks, key } from "../../../../../test/framework/index.ts";
+import { AWAITING_INPUT_CHANNEL, USAGE_CHANNEL } from "../../../../../platform/shared/index.ts";
+import { type FakeForm, flushMicrotasks, key, usageTotals } from "../../../../../test/framework/index.ts";
 import { agentDefinitionsPlugin } from "../../../api/plugins/agent-definitions.ts";
 import { agentRegistryPlugin } from "../../../api/plugins/agent-registry.ts";
 import { agentSetupPlugin } from "../../../api/plugins/agent-setup.ts";
 import { agentViewPlugin } from "../../../api/plugins/agent-view.ts";
+import { runAgentPlugin } from "../../../api/plugins/run-agent.ts";
+import { usageReportPlugin } from "../../../api/plugins/usage-report.ts";
 import type { ProposalParams } from "../../../core/agent-setup/proposal.ts";
 import { createHarness, tempDir } from "../../support/subagents-harness.ts";
 
@@ -24,6 +26,8 @@ const setup = ({ trusted = false } = {}) => {
   const harness = createHarness([
     agentRegistryPlugin,
     agentDefinitionsPlugin,
+    runAgentPlugin,
+    usageReportPlugin,
     agentSetupPlugin(false),
     agentViewPlugin,
   ]);
@@ -202,7 +206,20 @@ const suggesting = (options: { trusted?: boolean } = {}) => {
       .filter((entry) => entry.channel === AWAITING_INPUT_CHANNEL)
       .map((entry) => (entry.data as { waiting: boolean }).waiting);
 
-  return { ...harness, start, awaiting };
+  const spent = () =>
+    host.published
+      .filter((entry) => entry.channel === USAGE_CHANNEL)
+      .map((entry) => {
+        const { source, usage, model } = entry.data as {
+          source: string;
+          usage: { cost: { total: number } };
+          model: string;
+        };
+
+        return [source, usage.cost.total, model];
+      });
+
+  return { ...harness, start, awaiting, spent };
 };
 
 const STARTED =
@@ -264,17 +281,35 @@ describe("/agents suggest", () => {
     expect(host.forms).toEqual([]);
   });
 
+  it("ends the agent's turn on its third bad proposal", async () => {
+    const { start } = suggesting();
+    const { propose } = await start();
+    const bad: ProposalParams = {
+      project: "x",
+      assignments: [{ lead: "scout", skills: ["docs"] }],
+      reasons: [],
+    };
+
+    expect((await propose(bad)).terminate).toBeFalsy();
+    expect((await propose(bad)).terminate).toBeFalsy();
+    expect(await propose(bad)).toMatchObject({ isError: true, terminate: true });
+  });
+
   it("opens the form with the proposal and saves the leads' lists in the proposed order", async () => {
-    const { host, start, projectFile, definition, awaiting, noticesOf } = suggesting({ trusted: true });
+    const { host, start, projectFile, definition, awaiting, noticesOf, spent } = suggesting({
+      trusted: true,
+    });
     const { child, propose } = await start();
 
     await propose(REVIEWER_PROPOSAL);
+    child.usage = usageTotals(0.25);
     child.finish("");
     await flushMicrotasks();
 
     const form = host.form();
 
     expect(awaiting()).toEqual([true]);
+    expect(spent()).toEqual([["agents", 0.25, "fake/model"]]);
 
     goToSubmit(form);
     expect(form.render(400)).toContain(" reviewer: skills search, docs (suggested) (was none)");
@@ -286,31 +321,32 @@ describe("/agents suggest", () => {
     expect(awaiting()).toEqual([true, false]);
     expect(noticesOf("info")).toEqual([
       STARTED,
-      "pi-subagents: skills proposal ready; cost $0.00",
       `pi-subagents: saved reviewer (skills) to ${projectFile}; ${APPLIES}`,
     ]);
   });
 
   it("reports an agent that ends without a proposal, with pi's error", async () => {
-    const { host, start, noticesOf } = suggesting();
+    const { host, start, noticesOf, spent } = suggesting();
     const { child } = await start();
 
+    child.usage = usageTotals(0.1);
     child.finish("", { stopReason: "error", error: "rate limited" });
     await flushMicrotasks();
 
     expect(host.forms).toEqual([]);
-    expect(noticesOf("error")).toEqual([
-      "pi-subagents: the suggestion agent gave no proposal: rate limited; cost $0.00",
-    ]);
+    expect(noticesOf("error")).toEqual(["pi-subagents: the suggestion agent gave no proposal: rate limited"]);
+    expect(spent()).toEqual([["agents", 0.1, "fake/model"]]);
   });
 
   it("stops the running suggestion when the plugin is disabled at session shutdown", async () => {
-    const { host, manager, start } = suggesting();
+    const { host, manager, start, spent } = suggesting();
     const { child } = await start();
 
+    child.usage = usageTotals(0.3);
     await manager.disableAll();
 
     expect(child).toMatchObject({ aborted: true, disposed: true });
+    expect(spent()).toEqual([["agents", 0.3, "fake/model"]]);
     expect(host.forms).toEqual([]);
     expect(host.notices.map((notice) => notice.message)).toEqual([STARTED]);
   });
@@ -357,7 +393,7 @@ describe("/agents reset", () => {
         title: "Reset agent models?",
         message:
           `Removes model and thinking from every agent in:\n${userFile}\n${projectFile}\n` +
-          "Other settings and the agent files (agents/*.md) are not changed; agents started from now on use the models of their agent files and of pi-subagents-defaults.json.",
+          "Other settings and the agent files (agents/*.md) are not changed; agents started from now on use the models and thinking of their agent files and of pi-subagents-defaults.json.",
       },
     ]);
     expect(readJson(userFile)).toEqual({ maxConcurrent: 3, agents: { planner: { skills: ["docs"] } } });
@@ -408,6 +444,32 @@ describe("/agents reset", () => {
     );
     expect(readJson(userFile)).toEqual({ agents: {} });
     expect(readFileSync(projectFile, "utf8")).toBe(project);
+  });
+
+  it("names the user file already reset and applies it when writing the project file fails", async () => {
+    const { host, services, userFile, projectFile, definition, noticesOf } = resetting();
+    const project = JSON.stringify({ agents: { general: { model: "inherit" } } });
+
+    writeJson(userFile, { agents: { scout: { thinking: "max" } } });
+    writeJson(projectFile, project);
+    services.require("definitions").reload();
+    expect(definition("scout")?.thinking).toBe("max");
+    chmodSync(projectFile, 0o444);
+
+    try {
+      await host.runCommand("agents", "reset-models");
+    } finally {
+      chmodSync(projectFile, 0o644);
+    }
+
+    const [notice = ""] = noticesOf("error");
+
+    expect(readJson(userFile)).toEqual({ agents: {} });
+    expect(readFileSync(projectFile, "utf8")).toBe(project);
+    expect(definition("scout")?.thinking).not.toBe("max");
+    expect(noticesOf("error")).toHaveLength(1);
+    expect(notice.startsWith(`pi-subagents: cannot reset ${projectFile}: `)).toBe(true);
+    expect(notice.endsWith(`; already reset in ${userFile}`)).toBe(true);
   });
 
   it("does not write either file when one is not valid JSON", async () => {

@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { readdirSync } from "node:fs";
 import { basename } from "node:path";
 import { errorMessage, settlesWithin } from "../../../../../shared/helpers/index.ts";
@@ -8,10 +9,11 @@ import {
   type SkillInfo,
   type ToolSpec,
 } from "../../../../platform/pi-adapter/index.ts";
-import { formatMoney, readText } from "../../../../platform/shared/index.ts";
+import { readText } from "../../../../platform/shared/index.ts";
 import { cutChars } from "../components/receipt.ts";
 import { type AgentDefinition, grantOrNone } from "../model/agent-record.ts";
 import { AGENT_SCOPE_ALL, ALL_SKILLS_TEXT } from "../model/agent-schema.ts";
+import type { BusEvents } from "../model/events.ts";
 import { NAMESPACE } from "../model/paths.ts";
 import {
   checkProposal,
@@ -26,6 +28,8 @@ import { fillTemplate } from "./template.ts";
 const SUGGEST_ID = `${NAMESPACE}-suggest`;
 
 const ABORT_WAIT_MS = 5_000;
+
+const INVALID_PROPOSAL_LIMIT = 3;
 
 const INTERACTIVE_TERMS = [
   "AskUserQuestion",
@@ -119,11 +123,10 @@ type SuggestionInput = {
   brief: string;
   known: Known;
   reserveTokens: number;
+  report: (payload: BusEvents["agent:usage"]) => void;
 };
 
-export type SuggestionOutcome =
-  | { stopped: true }
-  | (({ proposal: Proposal } | { error: string }) & { cost: string });
+export type SuggestionOutcome = { stopped: true } | { proposal: Proposal } | { error: string };
 
 export type Suggestion = { done: Promise<SuggestionOutcome>; stop(): Promise<void> };
 
@@ -131,10 +134,9 @@ const settledOutcome = (
   aborted: boolean,
   proposal: Proposal | undefined,
   failure: string | undefined,
-  cost: string,
 ): SuggestionOutcome => {
   if (proposal) {
-    return { proposal, cost };
+    return { proposal };
   }
 
   if (aborted) {
@@ -143,10 +145,10 @@ const settledOutcome = (
 
   const reason = failure ? `: ${failure}` : "";
 
-  return { error: `the suggestion agent gave no proposal${reason}`, cost };
+  return { error: `the suggestion agent gave no proposal${reason}` };
 };
 
-const watchChild = (child: ChildSession, recorded: () => Proposal | undefined) => {
+const watchChild = (child: ChildSession, recorded: () => Proposal | undefined, report: () => void) => {
   let settled = false;
 
   const done = new Promise<SuggestionOutcome>((resolve) => {
@@ -159,11 +161,9 @@ const watchChild = (child: ChildSession, recorded: () => Proposal | undefined) =
 
       if (event.type === "settled") {
         settled = true;
-
-        const cost = formatMoney(child.ownUsage().cost.total);
-
+        report();
         child.dispose().catch(() => undefined);
-        resolve(settledOutcome(event.aborted, recorded(), failure, cost));
+        resolve(settledOutcome(event.aborted, recorded(), failure));
       }
     });
   });
@@ -176,6 +176,7 @@ const watchChild = (child: ChildSession, recorded: () => Proposal | undefined) =
     await settlesWithin(child.abort(), ABORT_WAIT_MS);
 
     if (!settled) {
+      report();
       await child.dispose().catch(() => undefined);
     }
   };
@@ -189,8 +190,10 @@ export const startSuggestion = async ({
   brief,
   known,
   reserveTokens,
+  report,
 }: SuggestionInput): Promise<Suggestion | { error: string }> => {
   let proposal: Proposal | undefined;
+  let invalid = 0;
 
   const tool: ToolSpec<ProposalParams> = {
     ...proposalDefinition,
@@ -198,7 +201,9 @@ export const startSuggestion = async ({
       const checked = checkProposal(params, known);
 
       if ("error" in checked) {
-        return { text: checked.error, isError: true };
+        invalid += 1;
+
+        return { text: checked.error, isError: true, terminate: invalid >= INVALID_PROPOSAL_LIMIT };
       }
 
       proposal = checked;
@@ -206,9 +211,8 @@ export const startSuggestion = async ({
       return { text: RECORDED, terminate: true };
     },
   };
-  const main = runtime.resolveModel(undefined);
-
   try {
+    const main = runtime.resolveModel(undefined);
     const child = await runtime.spawn({
       id: SUGGEST_ID,
       cwd,
@@ -221,7 +225,12 @@ export const startSuggestion = async ({
       reserveTokens,
       customTools: [tool],
     });
-    const suggestion = watchChild(child, () => proposal);
+    const id = `${SUGGEST_ID}-${randomBytes(6).toString("hex")}`;
+    const suggestion = watchChild(
+      child,
+      () => proposal,
+      () => report({ id, usage: child.ownUsage(), model: child.modelRef() }),
+    );
 
     child.start(brief);
 
