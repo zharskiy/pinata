@@ -34,7 +34,7 @@ export const discard = () => new Writable({ write: (_chunk, _encoding, done) => 
 const runtimeSpec = ({ ownedPaths: _owned, volumeIdentities: _identities, ...spec }: LauncherContainerSpec) =>
   spec;
 
-const DEFAULT_OWNER = "1000:1000";
+export const SANDBOX_USER = "1000:1000";
 
 const ROOT_USER = "0";
 
@@ -69,16 +69,16 @@ export const ROOT_EXEC_ENV: Record<string, string> = {
   ...Object.fromEntries(LOADER_AND_LIBC_VARIABLES.map((name) => [name, ""])),
 };
 
-const handoverScript = (owner: string, marker: string | undefined) => {
-  const chown = `/bin/chown -h ${owner} "$@"`;
+const handoverScript = (marker: string | undefined) => {
+  const chown = `/bin/chown -h ${SANDBOX_USER} "$@"`;
 
   return marker === undefined ? chown : `${chown} && : > ${marker}`;
 };
 
-export const chownRoots = (backend: Engine, id: string, owner: string, paths: string[], marker?: string) =>
+export const chownRoots = (backend: Engine, id: string, paths: string[], marker?: string) =>
   execCapture(backend, {
     containerId: id,
-    command: [ROOT_SHELL, "-c", handoverScript(owner, marker), "sh", ...paths],
+    command: [ROOT_SHELL, "-c", handoverScript(marker), "sh", ...paths],
     env: ROOT_EXEC_ENV,
     workdir: "/",
     user: ROOT_USER,
@@ -111,7 +111,7 @@ const handOverVolumes = async (backend: Engine, id: string, spec: LauncherContai
     return;
   }
 
-  const result = await chownRoots(backend, id, DEFAULT_OWNER, spec.ownedPaths, GUEST_PATHS.handover);
+  const result = await chownRoots(backend, id, spec.ownedPaths, GUEST_PATHS.handover);
 
   if (result.code !== 0) {
     throw new LauncherError(

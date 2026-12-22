@@ -20,7 +20,6 @@ interface ConformanceNetworks {
 export interface ConformanceTarget {
   backend: Engine;
   install: string;
-  pullableImage: string;
   runnableImage: string;
   relayImage?: string;
   networks: ConformanceNetworks;
@@ -123,15 +122,12 @@ export const runBackendConformance = (
     await Promise.all(found.map((relay) => backend().removeContainer(relay.id)));
   };
 
-  const routeFor = async (hostPort = 3128) => {
-    await backend().pullImage(target().pullableImage);
-
-    return backend().prepareRelay({
+  const routeFor = (hostPort = 3128) =>
+    backend().prepareRelay({
       hostPort,
       imageId: target().relayImage ?? target().runnableImage,
       preamble: "PINATA t0k3n",
     });
-  };
 
   const createOn = async (name: string, repoHash: string) => {
     const network = await routeFor();
@@ -177,19 +173,11 @@ export const runBackendConformance = (
       expect(await backend().detect()).toEqual({ available: true });
     });
 
-    it("pulls a missing image and returns its digest, returning the same image afterwards", async () => {
-      const first = await backend().pullImage(target().pullableImage);
-      const again = await backend().pullImage(target().pullableImage);
+    it("resolves a local image by reference and by id, and misses an absent one", async () => {
+      const found = await backend().resolveImage(target().runnableImage);
 
-      expect(first.digest).toMatch(/^sha256:[0-9a-f]{64}$/);
-      expect(again).toEqual(first);
-      expect(await backend().resolveImage(first.id)).toMatchObject({ digest: first.digest });
-    });
-
-    it("resolves a local image by reference and misses an absent one", async () => {
-      const pulled = await backend().pullImage(target().pullableImage);
-
-      expect(await backend().resolveImage(target().pullableImage)).toMatchObject({ digest: pulled.digest });
+      expect(found?.id).toMatch(/^sha256:/);
+      expect(await backend().resolveImage(found?.id ?? "")).toEqual(found);
       expect(await backend().resolveImage(`${prefix}/absent:1`)).toBeUndefined();
     });
 

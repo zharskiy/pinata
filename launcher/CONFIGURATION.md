@@ -8,7 +8,7 @@ One JSON file, `~/.pi/agent/pinata/config.json` (under `PI_CODING_AGENT_DIR` whe
 
 - A key you set replaces its default.
 - `pinata init` is the only writer, and changes only `workspaceRoot`, the `vm` sizes and `writeBack.enabled`.
-- An invalid value or unknown key stops the launch and names the key. `pinata config` shows the result and each key's source.
+- An invalid value or unknown key stops the launch and names the key. `pinata config` shows the result and the keys your file sets.
 
 ## When changes apply
 
@@ -17,9 +17,9 @@ Most changes apply at the next `pi`. Some live in the proxy on your Mac that ser
 | change | applies |
 | --- | --- |
 | grants (`pinata egress allow`, `revoke`) | at once, also to running sessions |
-| `egress.allow`, `egress.deny`, `egress.privateHosts` | to every running session at the next `pi`, in any folder |
-| credential rules, `env` secrets, the parent proxy, `tls.extraCa` | once every pi of the state folder has exited |
-| `vm` size and the VM's shares (`workspaceRoot`, a new `mounts.binds` source) | at the next launch with no other session running, which restarts the VM |
+| `egress.allow`, `egress.privateHosts` | to every running session at the next `pi`, in any folder |
+| credential rules, API keys from your shell, the parent proxy, `tls.extraCa` | once every pi of the state folder has exited |
+| `vm` size and the VM's share of `workspaceRoot` | at the next launch with no other session running, which restarts the VM |
 | `services` | at the next launch with no other session running |
 | `writeBack` | from the next launch |
 | `image`, `env.set`, `resources`, `mounts`, `setup` | the next launch's container |
@@ -40,37 +40,31 @@ There are no profiles and no per-project config, so:
 | --- | --- | --- |
 | `workspaceRoot` | not set: pi does not start | the folder that holds your projects |
 | `egress.allow` | `[]` | hosts the sandbox may reach |
-| `egress.deny` | `[]` | hosts never reachable |
 | `egress.privateHosts` | `[]` | hosts that may resolve to private addresses |
 | `egress.hostMcp` | `[]` | MCP servers on your Mac's `localhost` |
 | `image.packages` | none | Debian packages added to the image |
-| `image.npmGlobal` | none | global npm packages, `name@version` |
 | `image.dockerfile` | none | a file of Dockerfile lines, run as root |
 | `image.lockfile` | none | a `pnpm-lock.yaml` the image installs |
-| `credentials.derive.hosts` | every host | derive credentials from host pi files only for these hosts; `[]` for none |
 | `credentials.rules` | `[]` | credentials you define |
 | `tls.extraCa` | `[]` | extra CA certificates to trust |
 | `mounts.volumes` | `[]` | folders kept in shared volumes |
-| `mounts.binds` | `[]` | host paths mounted read-only |
 | `setup` | `[]` | commands run before pi at every launch |
 | `services` | `[]` | long-running processes reached on `localhost` |
-| `env.allow` | `[]` | shell variables passed in besides the terminal ones |
 | `env.set` | none | variables with a fixed value |
 | `resources.pids` | `4096` | processes and threads of each container |
 | `resources.openFiles` | engine default | open files of each process |
 | `resources.shmMiB` | engine default, 64 | size of `/dev/shm` |
 | `vm.cpus`, `vm.memoryGiB`, `vm.diskGiB` | the VM's size at creation | the size of the VM all containers share |
 | `writeBack.enabled` | `true` | copy listed settings changed inside back to your Mac |
-| `writeBack.exclude`, `writeBack.add` | none | change that list |
+| `writeBack.add` | none | `pi-<name>.json` keys added to that list |
 | `agentFiles` | `[]` | more entries of pi's agent folder copied in read-only |
-| `terminal.clipboard` | `true` | bridge copy, pasted image paths and Ctrl+V images |
 | `update.check` | none | host program that reports available updates |
 | `update.command` | none | host program `pinata update` runs instead of npm |
 | `daily` | none | host commands run once a day |
 
 ## Network access
 
-The sandbox reaches a host only when `egress.allow`, a credential or a grant names it, or it is `pi.dev`, pi's model list. `egress.deny` wins over all of them. No package registry is allowed by default:
+The sandbox reaches a host only when `egress.allow`, a credential or a grant names it, or it is `pi.dev`, pi's model list. No package registry is allowed by default:
 
 | Registry | Hosts |
 | --- | --- |
@@ -82,10 +76,9 @@ The sandbox reaches a host only when `egress.allow`, a credential or a grant nam
 | Go | `proxy.golang.org`, `sum.golang.org` |
 | Cargo | `crates.io`, `index.crates.io`, `static.crates.io` |
 
-### Allow, deny and private hosts
+### Allowed and private hosts
 
-- `egress.allow` takes `host` (port 443), `host:port`, or `*.corp.example`, exactly one label deeper. Plain HTTP never leaves.
-- `egress.deny` takes `paste.example.com`, which also denies every name under it, or `*.example.com`.
+- `egress.allow` takes plain host names, reached on port 443 and matched exactly: `a.example.com` does not allow `b.a.example.com`. Another port takes a grant. Plain HTTP never leaves.
 - The proxy refuses a name that resolves to private or loopback addresses, so a DNS answer someone else controls cannot reach your network. `egress.privateHosts` lets reachable names resolve there; it makes nothing reachable on its own.
 
 ### MCP servers on your Mac
@@ -108,7 +101,7 @@ $ pinata egress revoke git.example.com
 $ pinata egress list --denied
 ```
 
-A grant cannot override `egress.deny`. `list --denied` shows what the proxy blocked.
+`list --denied` shows what the proxy blocked.
 
 ### Blocked hosts
 
@@ -119,10 +112,10 @@ A blocked request gets a 403 page, and when pi exits pinata prints one line per 
 Debian bookworm with Node 24, git, ripgrep, curl, jq, python3 and your host pi's version of pi. There is no `gh` ([recipe](#the-github-cli)) and no `glab` ([recipe](TOOL-CREDENTIALS.md#glab)).
 
 ```json
-{ "image": { "packages": ["openjdk-17-jdk-headless"], "npmGlobal": ["typescript@5.6.3"] } }
+{ "image": { "packages": ["openjdk-17-jdk-headless"] } }
 ```
 
-`image.lockfile` names a `pnpm-lock.yaml` of registry sha512 packages locking the host's pi, installed with its `package.json` and `pnpm-workspace.yaml`, no scripts or `.npmrc`. `packageManager` must be `pnpm@x.y.z+sha512.<hash>` of a self-contained pnpm such as pnpm 11; that pnpm stays on `PATH`, and `npmGlobal` is refused.
+`image.lockfile` names a `pnpm-lock.yaml` of registry sha512 packages locking the host's pi, installed with its `package.json` and `pnpm-workspace.yaml`, no scripts or `.npmrc`. `packageManager` must be `pnpm@x.y.z+sha512.<hash>` of a self-contained pnpm such as pnpm 11; that pnpm stays on `PATH`. Global npm tools go in that lockfile.
 
 `image.dockerfile` names a file whose lines, without `FROM`, run as root after pinata's steps, so treat the file as code you run. The image is rebuilt when pi, these keys or the CAs change. Image builds reach the network from the VM directly, outside the allow-list.
 
@@ -137,24 +130,16 @@ Build output such as `node_modules` is shared with your Mac, built for Linux.
 Your home inside lives in memory. `mounts.volumes` keeps chosen folders in volumes that every sandbox of yours mounts, whatever the folder, until `pinata restart`:
 
 ```json
-{ "mounts": { "volumes": ["~/.npm", { "target": "~/.m2/repository", "name": "maven", "source": "~/.m2/repository" }] } }
+{ "mounts": { "volumes": ["~/.npm", { "target": "~/.m2/repository", "source": "~/.m2/repository" }] } }
 ```
 
-`~/` is the sandbox home. Name `~/.m2/repository`, not `~/.m2`, so `settings.xml` and its credentials stay on your Mac. A `name` equal to a [service volume](#services) mounts that volume. Every sandbox can write every volume, so use them for caches.
+`~/` is the sandbox home. Name `~/.m2/repository`, not `~/.m2`, so `settings.xml` and its credentials stay on your Mac. A volume is known by its target, and no service can mount it. Every sandbox can write every volume, so use them for caches.
 
 A volume stays when you drop its entry, so it keeps its files if you add the entry back. `pinata doctor` lists the volumes that no container uses and the config no longer names, with their size, the entry each was created for where known, and the command that removes them.
 
 #### Copy a folder into a volume
 
 With a `source`, a folder of your Mac, the volume gets a copy once, at the first launch that finds none, before `setup`. Links are copied as links, files already there stay, and a failed copy warns and retries next launch. Delete `.pinata-seeded` at the top of the volume inside the sandbox to copy again. Nothing flows back.
-
-### Read-only binds
-
-```json
-{ "mounts": { "binds": [{ "source": "~/reference/schemas", "target": "/etc/schemas" }] } }
-```
-
-The source must exist, and may not be your home or above it, a credential folder, pinata's or pi's folders, or overlap the workspace root. A file source shares its parent folder with the VM read-only, sibling files included. A new source adds a VM share, which restarts the VM at a launch with no other session.
 
 ### Mount targets
 
@@ -170,14 +155,13 @@ Commands run in order at every launch, before pi, in the repository root, withou
 
 ## Services
 
-Processes such as a database, in containers of their own. Every session of a state folder shares one set and its data, from the first session to the last; the agent reaches each port on `localhost`:
+Processes such as a database, in containers of their own that run the sandbox image as `1000:1000`, so install the server with `image.packages` or `image.dockerfile`. Every session of a state folder shares one set and its data, from the first session to the last; the agent reaches each port on `localhost`:
 
 ```json
 {
   "services": [
     {
       "name": "db",
-      "image": "registry.example.com/db:16",
       "command": ["db-server", "--listen", "0.0.0.0:5432", "--data", "/data"],
       "ports": [5432],
       "volumes": [{ "name": "db-data", "target": "/data" }],
@@ -188,9 +172,8 @@ Processes such as a database, in containers of their own. Every session of a sta
 ```
 
 - Listen on `0.0.0.0`: a forwarder in the agent's container passes `localhost:<port>` on to the services.
-- A service gets only its `env`, no workspace, home or credentials, and leaves only through the proxy (`HTTPS_PROXY=http://pinata-proxy:3128`).
-- `command` is visible to the agent, so pass secrets in `env`. Keep data in `volumes`; an image `VOLUME` is lost with the container.
-- To let the agent read a service's files, such as its logs, add a `mounts.volumes` entry with the service volume's `name`; every service that mounts it then runs as `1000:1000`.
+- A service gets no environment, workspace, home or credentials, and leaves only through the proxy (`HTTPS_PROXY=http://pinata-proxy:3128`).
+- `command` is visible to the agent, so keep secrets out of it. Keep data in `volumes`, which the agent cannot mount; the rest of the root is read-only and `/tmp` is lost with the container.
 - A service without `memoryGiB` can use the whole VM, and none has a CPU limit.
 
 ## VM size
@@ -220,14 +203,14 @@ Pinata never raises `kern.maxfiles` or `kern.maxfilesperproc`: macOS frees the V
 Listed settings pi changes inside are copied to your Mac when pi exits; your Mac wins a conflict. The built-in list holds the model, thinking level, theme and display preferences of `settings.json`. Each `pi-<name>.json` in `add` is copied whole into the sandbox at every launch, even with no keys or write-back off. [The rollout example's fragment](../examples/company/config.fragment.json) configures pinata's extensions.
 
 ```json
-{ "writeBack": { "exclude": { "settings.json": ["theme"] }, "add": { "settings.json": { "editorPaddingX": { "type": "integer", "min": 0, "max": 8 } } } } }
+{ "writeBack": { "add": { "pi-footer.json": { "layout": { "type": "enum", "values": ["wide", "narrow"] } } } } }
 ```
 
-`exclude` stops built-in keys and `add` names keys with the check their value must pass. Never add a file that holds secrets. No config can add credentials, commands, paths or package keys, since your Mac would run or trust them; the agent can set an added key to anything its check allows, so give it the narrowest check.
+`add` names keys of `pi-<name>.json` files with the check their value must pass: `string` (at most 512 characters), `enum` with its `values`, or `json`. `settings.json` writes back only its built-in keys. Never add a file that holds secrets. No config can add credentials, commands, paths or package keys, since your Mac would run or trust them; the agent can set an added key to anything its check allows, so give it the narrowest check.
 
 ## Agent files
 
-`agentFiles` names entries of pi's agent folder copied in read-only at each launch like its prompts, skills, themes and extensions, minus secret-looking names. A secret-looking name, credential files, `sessions`, `bin` and pinata's folder are refused; settings files go in `writeBack.add`.
+`agentFiles` names entries of pi's agent folder copied in read-only at each launch like its prompts, skills, themes and extensions, minus secret-looking names. A secret-looking name, credential files, `sessions`, `bin` and pinata's folder are refused; `pi-<name>.json` settings files go in `writeBack.add`.
 
 ## Workspace root
 
@@ -239,7 +222,7 @@ Required; `pinata init` sets it. Pi starts only inside it and refuses a reposito
 
 ## Variables passed into the sandbox
 
-`TERM`, `COLORTERM`, `TERM_PROGRAM`, `TERM_PROGRAM_VERSION`, `LC_TERMINAL`, `LC_TERMINAL_VERSION`, `COLORFGBG` and `TMUX` are always passed in, and `env.allow` adds shell variables to them. Names that look like secrets, proxy variables and names pinata sets are refused, and a value that looks like a credential stays on your Mac. The image's only locale is `C.UTF-8`, so a forwarded `LANG` needs its locale generated in `image.dockerfile`.
+`TERM`, `COLORTERM`, `TERM_PROGRAM`, `TERM_PROGRAM_VERSION`, `LC_TERMINAL`, `LC_TERMINAL_VERSION`, `COLORFGBG` and `TMUX` are the only host variables passed in, and one whose value looks like a credential stays on your Mac. The image's only locale is `C.UTF-8`; set `LANG` with `env.set` and generate its locale in `image.dockerfile`.
 
 Inside, `PINATA=1` marks the sandbox, `PINATA_STATUS` names a JSON file of what the config gives the agent, without tokens or host paths, the proxy variables point at `http://pinata-proxy:3128` with `localhost` excluded, and `TZ` is your Mac's.
 
@@ -249,7 +232,7 @@ Inside, `PINATA=1` marks the sandbox, `PINATA_STATUS` names a JSON file of what 
 { "env": { "set": { "CI": "1", "GRADLE_OPTS": "-Xmx2g" } } }
 ```
 
-Values are taken as written and win over `env.allow`. The agent sees every value, so secrets belong in [credentials](#credentials).
+Values are taken as written and win over the terminal variables. The agent sees every value, so secrets belong in [credentials](#credentials).
 
 A whole value `$PINATA`, `$PINATA_LAUNCH_ID` or `$PINATA_SESSION_NOTICE` copies that variable wherever pinata sets it, the notice also for `pi --no-sandbox`; any other `$PINATA…` is refused.
 
@@ -269,21 +252,12 @@ Every launch reads host pi's `auth.json`, provider API keys in your shell, `mode
 ### Rules you write
 
 ```json
-{ "credentials": { "rules": [{ "id": "llm-gateway", "host": "gateway.example.internal", "header": "authorization", "template": "Bearer {secret}", "secret": { "command": ["/usr/local/bin/example-sso", "token"] } }] } }
+{ "credentials": { "rules": [{ "id": "llm-gateway", "host": "gateway.example.internal", "placeholder": "pinata-3c9e5a1f0b7d4e2a6c8f1b09", "secret": { "command": ["/usr/local/bin/example-sso", "token"] } }] } }
 ```
 
-A rule makes its `host` (and optional `port`, `pathPrefix`) reachable and sets `header` from `template` or swaps a `placeholder` (`pinata-…` or `sk-pinata-…`) you put in a tool's config for the secret. Your rules win over derived ones.
+A rule makes its `host` reachable on port 443 and swaps its `placeholder` (`pinata-…` or `sk-pinata-…`), which you put in a tool's config, for the secret in an `Authorization` or secret-named header, also inside `Basic` credentials. Your rules win over derived ones.
 
-| `secret` | the secret is |
-| --- | --- |
-| `{ "env": "NAME" }` | a variable of the shell that runs `pi` |
-| `{ "file": "/path", "key": "/a/b" }` | a value at a JSON pointer in a host file |
-| `{ "file": "/path", "format": "npmrc", "key": "…" }` | a value in an `npmrc`, `ini` or `maven-servers` file |
-| `{ "command": ["cmd", "arg"] }` | a host command's output, or `{ "token", "expiresAt" }` |
-| `{ "piAuth": "<provider>" }` | host pi's credential; `"bearer": true` for its bearer token |
-| `{ "mcpOAuth": { "server": "<name>", "url": "https://…" } }` | the token of an MCP server signed in with `pi mcp login` |
-
-`env` and `file` take `"url": "password"` or `"url": "username"` for part of a URL. A command is first checked when the proxy needs it and runs with a minimal environment, so give an absolute path; a password-manager CLI that needs a session variable fails. Its result is kept for 300 s, or until 30 s before its `expiresAt`.
+`secret.command` is a host command that prints the secret, or `{ "token", "expiresAt" }`. It is first run when the proxy needs it, with a minimal environment, so give an absolute path; a password-manager CLI that needs a session variable fails. Its result is kept for 300 s, or until 30 s before its `expiresAt`.
 
 ### Secrets of stdio MCP servers
 
@@ -308,14 +282,14 @@ The proxy forwards through `HTTPS_PROXY` and `NO_PROXY` of the shell that runs `
 ### Extra CA certificates
 
 ```json
-{ "tls": { "extraCa": [{ "sha256": "3F:A1:...:9C" }, { "file": "~/corp-ca.pem" }] } }
+{ "tls": { "extraCa": [{ "sha256": "3F:A1:...:9C" }] } }
 ```
 
-`sha256` names a CA in the macOS System or login keychain and is the same on every Mac; elsewhere use `file`, a PEM. The proxy, image builds, the container, every JDK in the image and the VM's engine trust them. A self-signed v1 root without the CA flag is accepted, and a CA you remove stays trusted in containers of the old image until the rebuild ([THREAT-MODEL.md](THREAT-MODEL.md)).
+`sha256` names a CA in the macOS System or login keychain and is the same on every Mac; a CA in no keychain must be added to your login keychain first. The proxy, image builds, the container, every JDK in the image and the VM's engine trust them. A self-signed v1 root without the CA flag is accepted, and a CA you remove stays trusted in containers of the old image until the rebuild ([THREAT-MODEL.md](THREAT-MODEL.md)).
 
 Behind Zscaler or another inspecting proxy:
 
-1. Run `pinata doctor`. Its `tls inspection` check prints `{ "sha256": "<fp>" }`, or, when the root CA is in no keychain, the issuer: get it as PEM from IT and use `{ "file": "<path>" }`.
+1. Run `pinata doctor`. Its `tls inspection` check prints `{ "sha256": "<fp>" }`, or, when the root CA is in no keychain, the issuer: get its certificate from IT, add it to your login keychain and run the doctor again.
 2. Add that line to `tls.extraCa`.
 3. Quit every sandboxed pi and launch again.
 
@@ -353,7 +327,7 @@ Copy the same file to each Mac. Start from [examples/config.json](examples/confi
 
 ## Recipes
 
-Merge each with the keys you already have. npm, pip, Maven and glab are in [TOOL-CREDENTIALS.md](TOOL-CREDENTIALS.md).
+Merge each with the keys you already have. Package registries and glab are in [TOOL-CREDENTIALS.md](TOOL-CREDENTIALS.md).
 
 ### The GitHub CLI
 
@@ -389,18 +363,20 @@ The sandbox has no SSH keys. For a host without a [glab](TOOL-CREDENTIALS.md#gla
 ```json
 {
   "env": { "set": {
-    "GIT_CONFIG_COUNT": "2",
+    "GIT_CONFIG_COUNT": "3",
     "GIT_CONFIG_KEY_0": "url.https://git.example.internal/.insteadOf", "GIT_CONFIG_VALUE_0": "git@git.example.internal:",
-    "GIT_CONFIG_KEY_1": "url.https://git.example.internal/.insteadOf", "GIT_CONFIG_VALUE_1": "ssh://git@git.example.internal/"
+    "GIT_CONFIG_KEY_1": "url.https://git.example.internal/.insteadOf", "GIT_CONFIG_VALUE_1": "ssh://git@git.example.internal/",
+    "GIT_CONFIG_KEY_2": "credential.https://git.example.internal.helper",
+    "GIT_CONFIG_VALUE_2": "!f() { echo username=git; echo password=pinata-2e7b4c9a1d6f3e805b2a9c74; }; f"
   } },
   "credentials": { "rules": [{
-    "id": "git-example", "host": "git.example.internal", "header": "authorization", "template": "Basic {secret}",
-    "secret": { "command": ["/bin/sh", "-c", "printf '%s' \"git:$(/usr/bin/security find-generic-password -s git-example -w)\" | /usr/bin/base64"] }
+    "id": "git-example", "host": "git.example.internal", "placeholder": "pinata-2e7b4c9a1d6f3e805b2a9c74",
+    "secret": { "command": ["/usr/bin/security", "find-generic-password", "-s", "git-example", "-w"] }
   }] }
 }
 ```
 
-The command prints `user:token` in base64. Add the host to `egress.privateHosts` when it resolves to an internal address.
+Git sends the placeholder as the password of `Basic` credentials and the proxy swaps it for the token. Make your own placeholder as for [the GitHub CLI](#the-github-cli). Add the host to `egress.privateHosts` when it resolves to an internal address.
 
 ### A JDK in a volume
 
@@ -436,7 +412,6 @@ Add `chromium` with `image.packages`, keep a version manager's folder such as `~
 - Plain HTTP and model servers on your Mac's `localhost` are unreachable, except `egress.hostMcp` servers.
 - DNS inside resolves no outside name, so a tool must send its request to the proxy by name rather than resolve the host first.
 - A provider whose client reads the API host from the token may refuse a placeholder; the doctor shows a 401 or 403.
-- Image pulls send no registry credentials, so a service image must be pullable anonymously.
 - A custom host session dir (`PI_CODING_AGENT_SESSION_DIR`, `sessionDir`, `--session-dir`), or a host agent dir at the sandbox's own `/home/pi/.pi/agent`, is not shared: sandbox sessions then stay in the shared agent volume, where any session can read and change them, and `pinata restart` deletes them. Host sessions started in a subfolder are not visible inside.
 - Handoff documents of sandboxed sessions live in the container's `/tmp` and are gone when it exits.
 

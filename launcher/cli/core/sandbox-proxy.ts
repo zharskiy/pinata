@@ -31,7 +31,6 @@ const proxyInput = (deps: CliDeps, context: LaunchContext, host: HostSide): Inpu
 
   return {
     allow: egressAllowList(egress),
-    deny: egress.deny,
     privateHosts: egress.privateHosts,
     rules: host.derived.rules,
     derivedHosts: host.derived.hosts,
@@ -106,7 +105,7 @@ const NEVER_REACHABLE =
 const LOGIN_HINT = "log in again with pi --no-sandbox and /login";
 
 const privateHostsHint = (deps: CliDeps, host: string) =>
-  "problem" in parseHostEntry(host, { wildcard: false, port: false })
+  "problem" in parseHostEntry(host, false)
     ? NEVER_REACHABLE
     : `add ${host} to egress.privateHosts in ${pathsOf(deps).userConfigFile}`;
 
@@ -125,7 +124,6 @@ export const denialAdvice = (deps: CliDeps, denial: DenialRecord, target: string
   }
 
   const advice: Record<string, DenialAdvice> = {
-    "egress.deny": { reason: "denied by egress.deny" },
     "plain-http": { reason: "plain HTTP is not proxied", fix: "use https" },
     upstream: { reason: `it could not be reached: ${denial.reason}` },
     credential: { reason: `it could not authenticate: ${denial.reason}` },

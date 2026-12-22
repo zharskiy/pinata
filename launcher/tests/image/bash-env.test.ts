@@ -2,14 +2,13 @@ import { spawnSync } from "node:child_process";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { forwardedEnv } from "../../container/index.ts";
 import { launcherRoot } from "../../shared/index.ts";
 import { tempDir } from "../support/temp-dir.ts";
 
 const BASH_ENV_FILE = join(launcherRoot(), "image", "bash-env.sh");
 
 const HINT =
-  "bash: pinata-missing-tool: command not found\npinata: pinata-missing-tool is not in the sandbox image; add its Debian package to image.packages or its npm package to image.npmGlobal in pinata/config.json under pi's agent dir on the host (~/.pi/agent unless PI_CODING_AGENT_DIR is set)\n";
+  "bash: pinata-missing-tool: command not found\npinata: pinata-missing-tool is not in the sandbox image; add its Debian package to image.packages in pinata/config.json under pi's agent dir on the host (~/.pi/agent unless PI_CODING_AGENT_DIR is set)\n";
 
 const bashVersion = spawnSync("bash", ["--version"], { encoding: "utf8" }).stdout ?? "";
 
@@ -54,13 +53,5 @@ describe("the missing-command hint", () => {
     expect(result.stdout).toBe("found\n");
     expect(result.stderr).toBe("");
     expect(result.status).toBe(0);
-  });
-});
-
-describe("BASH_ENV is set by pinata's image", () => {
-  it("is never forwarded from the host", () => {
-    expect(forwardedEnv(["BASH_ENV", "EDITOR"], { BASH_ENV: "/host/rc", EDITOR: "vi" })).toEqual({
-      EDITOR: "vi",
-    });
   });
 });

@@ -37,8 +37,8 @@ const realDeps = (): CliDeps => {
       read: readProxy,
       stop: stopProxy,
       denials: readDenials,
-      trust: (stateDir, sources) =>
-        ensureTrustBundle({ stateDir, runner, platform: process.platform, sources }),
+      trust: (stateDir, extraCa) =>
+        ensureTrustBundle({ stateDir, runner, platform: process.platform, extraCa }),
     },
     now: () => Date.now(),
   };

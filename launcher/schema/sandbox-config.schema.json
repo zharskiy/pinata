@@ -21,14 +21,6 @@
           },
           "description": "System packages installed in the sandbox image."
         },
-        "npmGlobal": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "pattern": "^(@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*@[0-9][0-9A-Za-z.+-]*$"
-          },
-          "description": "npm packages (name@version) installed globally in the sandbox image."
-        },
         "dockerfile": {
           "type": "string",
           "pattern": "^(/|~$|~/)",
@@ -37,7 +29,7 @@
         "lockfile": {
           "type": "string",
           "pattern": "^(/|~$|~/)",
-          "description": "Absolute path (or ~/ path) of a pnpm-lock.yaml whose packages, pi among them, the sandbox image installs; its package.json beside it needs packageManager pnpm@<x.y.z>+sha512.<hex>. Not with npmGlobal."
+          "description": "Absolute path (or ~/ path) of a pnpm-lock.yaml whose packages, pi among them, the sandbox image installs; its package.json beside it needs packageManager pnpm@<x.y.z>+sha512.<hex>."
         }
       }
     },
@@ -77,230 +69,32 @@
                   }
                 ]
               },
-              "port": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 65535
-              },
-              "pathPrefix": {
-                "type": "string",
-                "pattern": "^/"
-              },
               "placeholder": {
                 "type": "string",
                 "pattern": "^(?:sk-)?pinata-.+"
               },
-              "header": {
-                "type": "string",
-                "pattern": "^[A-Za-z0-9-]+$"
-              },
-              "template": {
-                "type": "string",
-                "pattern": "\\{secret\\}"
-              },
               "secret": {
-                "oneOf": [
-                  {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "properties": {
-                      "env": {
-                        "type": "string",
-                        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
-                      },
-                      "url": {
-                        "enum": ["password", "username"],
-                        "description": "The value is a URL; use its password, or its user name for a token sent as the user name."
-                      }
-                    },
-                    "required": ["env"],
-                    "description": "An environment variable of pinata, read at launch and handed to the proxy in memory."
-                  },
-                  {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "properties": {
-                      "file": {
-                        "type": "string",
-                        "pattern": "^(/|~$|~/)"
-                      },
-                      "format": {
-                        "enum": ["json", "npmrc", "ini", "maven-servers"],
-                        "default": "json"
-                      },
-                      "key": {
-                        "type": "string",
-                        "minLength": 1,
-                        "description": "json: a JSON pointer whose segments may be [field=value] to pick an array element; npmrc: the key, as //host/path/:_authToken; ini: section.name, with [n] for the nth word of the value; maven-servers: a server id, giving its password.",
-                        "pattern": "\\S"
-                      },
-                      "url": {
-                        "enum": ["password", "username"],
-                        "description": "The value is a URL; use its password, or its user name for a token sent as the user name."
-                      }
-                    },
-                    "required": ["file", "key"],
-                    "description": "A value in a host tool config file: JSON, .npmrc (_auth and _password decoded), ini (pip.conf) or the servers of a Maven settings.xml.",
-                    "allOf": [
-                      {
-                        "if": {
-                          "properties": {
-                            "format": {
-                              "const": "json"
-                            }
-                          }
-                        },
-                        "then": {
-                          "properties": {
-                            "key": {
-                              "pattern": "^(/([^~/]|~[01])*)+$"
-                            }
-                          }
-                        }
-                      },
-                      {
-                        "if": {
-                          "required": ["format"],
-                          "properties": {
-                            "format": {
-                              "enum": ["npmrc", "maven-servers"]
-                            }
-                          }
-                        },
-                        "then": {
-                          "properties": {
-                            "key": {
-                              "pattern": "^[^\\s=]+$"
-                            }
-                          }
-                        }
-                      },
-                      {
-                        "if": {
-                          "required": ["format"],
-                          "properties": {
-                            "format": {
-                              "const": "ini"
-                            }
-                          }
-                        },
-                        "then": {
-                          "properties": {
-                            "key": {
-                              "pattern": "^([^.\\s\\[\\]]+)\\.([^\\s\\[\\]]+)(\\[([0-9]+)\\])?$"
-                            }
-                          }
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "properties": {
-                      "command": {
-                        "type": "array",
-                        "minItems": 1,
-                        "items": {
-                          "type": "string",
-                          "minLength": 1,
-                          "pattern": "\\S"
-                        }
-                      }
-                    },
-                    "required": ["command"],
-                    "description": "A host command; stdout trimmed, or JSON { token, expiresAt } with expiresAt an ISO 8601 time. Cached 300 s or until expiresAt less 30 s."
-                  },
-                  {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "properties": {
-                      "piAuth": {
-                        "type": "string",
-                        "minLength": 1,
-                        "pattern": "\\S"
-                      },
-                      "bearer": {
-                        "type": "boolean"
-                      }
-                    },
-                    "required": ["piAuth"],
-                    "description": "The host pi credential of this provider id."
-                  },
-                  {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "properties": {
-                      "mcpOAuth": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "properties": {
-                          "server": {
-                            "type": "string",
-                            "minLength": 1,
-                            "pattern": "\\S"
-                          },
-                          "url": {
-                            "type": "string",
-                            "format": "uri",
-                            "pattern": "^https://"
-                          }
-                        },
-                        "required": ["server", "url"]
-                      }
-                    },
-                    "required": ["mcpOAuth"],
-                    "description": "The OAuth token of an MCP server signed in with pi mcp login."
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "command": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "\\S"
+                    }
                   }
-                ]
+                },
+                "required": ["command"],
+                "description": "A host command; stdout trimmed, or JSON { token, expiresAt } with expiresAt an ISO 8601 time. Cached 300 s or until expiresAt less 30 s."
               }
             },
-            "required": ["id", "host", "secret"],
-            "anyOf": [
-              {
-                "required": ["placeholder"]
-              },
-              {
-                "required": ["header"]
-              }
-            ],
-            "dependentRequired": {
-              "template": ["header"]
-            }
+            "required": ["id", "host", "placeholder", "secret"]
           },
           "description": "Credential rules, each with an id no other rule uses.",
           "uniqueItems": true
-        },
-        "derive": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "hosts": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "allOf": [
-                  {
-                    "pattern": "^(\\*\\.)?[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?(\\.[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?)*$"
-                  },
-                  {
-                    "pattern": "^(\\*\\.)?[^:]{1,253}$"
-                  },
-                  {
-                    "not": {
-                      "pattern": "(^|\\.)(0[xX][0-9A-Fa-f]*|[0-9]+)$"
-                    }
-                  },
-                  {
-                    "not": {
-                      "pattern": "(^|\\.)[Ll][Oo][Cc][Aa][Ll][Hh][Oo][Ss][Tt]$"
-                    }
-                  }
-                ]
-              }
-            }
-          },
-          "description": "Rules and hosts derived from the host pi files. hosts limits them to the matching hosts; [] derives none."
         }
       }
     },
@@ -314,70 +108,10 @@
             "type": "string",
             "allOf": [
               {
-                "pattern": "^(\\*\\.)?[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?(\\.[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?)*(:([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?$"
+                "pattern": "^[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?(\\.[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?)*$"
               },
               {
-                "pattern": "^(\\*\\.)?[^:]{1,253}(:|$)"
-              },
-              {
-                "not": {
-                  "pattern": "(^|\\.)(0[xX][0-9A-Fa-f]*|[0-9]+)(:|$)"
-                }
-              },
-              {
-                "not": {
-                  "pattern": "(^|\\.)[Ll][Oo][Cc][Aa][Ll][Hh][Oo][Ss][Tt](:|$)"
-                }
-              },
-              {
-                "not": {
-                  "pattern": ":80$"
-                }
-              }
-            ]
-          },
-          "description": "Hosts the sandbox may reach: host, *.domain (exactly one label more, not the domain itself) or host:port; an entry without a port allows 443 only. No IP address, localhost or port 80. Empty by default; pi.dev is always allowed."
-        },
-        "deny": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "allOf": [
-              {
-                "pattern": "^(\\*\\.)?[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?(\\.[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?)*(:([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?$"
-              },
-              {
-                "pattern": "^(\\*\\.)?[^:]{1,253}(:|$)"
-              },
-              {
-                "not": {
-                  "pattern": "(^|\\.)(0[xX][0-9A-Fa-f]*|[0-9]+)(:|$)"
-                }
-              },
-              {
-                "not": {
-                  "pattern": "(^|\\.)[Ll][Oo][Cc][Aa][Ll][Hh][Oo][Ss][Tt](:|$)"
-                }
-              },
-              {
-                "not": {
-                  "pattern": ":80$"
-                }
-              }
-            ]
-          },
-          "description": "Hosts never allowed, granted or derived. A bare name denies that name and every name under it (paste.example.com denies www.paste.example.com and a.b.paste.example.com); *.domain denies every name under domain but not domain itself. An entry without a port denies every port."
-        },
-        "privateHosts": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "allOf": [
-              {
-                "pattern": "^(\\*\\.)?[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?(\\.[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?)*$"
-              },
-              {
-                "pattern": "^(\\*\\.)?[^:]{1,253}$"
+                "pattern": "^[^:]{1,253}$"
               },
               {
                 "not": {
@@ -391,7 +125,32 @@
               }
             ]
           },
-          "description": "Reachable names that may resolve to private addresses, such as a private gateway host; an entry does not make a host reachable, and IP literals and loopback are never allowed."
+          "description": "Hosts the sandbox may reach on port 443, each a plain host name matched exactly: no wildcard, port, IP address or localhost. Empty by default; pi.dev is always allowed."
+        },
+        "privateHosts": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "^[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?(\\.[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?)*$"
+              },
+              {
+                "pattern": "^[^:]{1,253}$"
+              },
+              {
+                "not": {
+                  "pattern": "(^|\\.)(0[xX][0-9A-Fa-f]*|[0-9]+)$"
+                }
+              },
+              {
+                "not": {
+                  "pattern": "(^|\\.)[Ll][Oo][Cc][Aa][Ll][Hh][Oo][Ss][Tt]$"
+                }
+              }
+            ]
+          },
+          "description": "Reachable host names that may resolve to private addresses, such as a private gateway host, matched exactly; an entry does not make a host reachable, and IP literals and loopback are never allowed."
         },
         "hostMcp": {
           "type": "array",
@@ -425,49 +184,23 @@
               {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["target"],
+                "required": ["target", "source"],
                 "properties": {
                   "target": {
                     "type": "string",
                     "pattern": "^(?:~/(?!(?:\\.pi|\\.ssh|\\.gnupg|\\.aws|\\.docker|\\.colima|\\.kube|\\.config|\\.local/bin)(?:/|$))|/(?!(?:home|tmp|opt|etc|var)?/?$)(?!(?:usr|bin|sbin|lib|lib32|lib64|libx32|boot|dev|proc|sys|run|root|home/pi|opt/pinata|var/run|var/lock|tmp/pinata-handover|tmp/pinata-ready|tmp/pinata-forward|etc/(?:ssl|ld\\.so\\.preload|ld\\.so\\.cache|ld\\.so\\.conf|ld\\.so\\.conf\\.d|passwd|group|shadow|gshadow|nsswitch\\.conf|hosts|hostname|resolv\\.conf))(?:/|$)))(?!(?:.*/)?\\.{1,2}(?:/|$))[^/]+(?:/[^/]+)*/?$",
                     "description": "In the container: an absolute path, or ~/ for the sandbox home (/home/pi, which may not be written out). Not ~/.pi, ~/.ssh, ~/.gnupg, ~/.aws, ~/.docker, ~/.colima, ~/.kube, ~/.config or ~/.local/bin; nothing under or above /usr, /bin, /sbin, /lib, /lib32, /lib64, /libx32, /boot, /dev, /proc, /sys, /run, /var/run, /var/lock, /root, /opt/pinata, /etc/ssl and the /etc entries ld.so.preload, ld.so.cache, ld.so.conf, ld.so.conf.d, passwd, group, shadow, gshadow, nsswitch.conf, hosts, hostname and resolv.conf (so not /, /etc, /opt or /var); not /home or /tmp; and nothing under or above the marker files /tmp/pinata-handover, /tmp/pinata-ready and /tmp/pinata-forward. Paths such as /etc/<app>, /opt/<name>, /srv/<name>, /var/lib/<name> and /data are fine."
                   },
-                  "name": {
-                    "type": "string",
-                    "pattern": "^[a-z0-9][a-z0-9._-]{0,62}$",
-                    "description": "The volume's identity in place of the target, so entries of one name share a volume wherever they are mounted."
-                  },
                   "source": {
                     "type": "string",
                     "pattern": "^(/|~$|~/)",
-                    "description": "A folder on the host, an absolute path or ~/, copied into the volume at the first launch that finds no copy there; refused where a bind source is refused. Files already in the volume stay, and a file at the same path is replaced."
+                    "description": "A folder on the host, an absolute path or ~/, copied into the volume at the first launch that finds no copy there; it may not be the home dir, hold or lie in a path the sandbox protects, or overlap a folder the sandbox already mounts. Files already in the volume stay, and a file at the same path is replaced."
                   }
                 }
               }
             ]
           },
-          "description": "Folders in the container kept in a named volume, one per pinata state folder and shared by every session of it, mounted read-write and owned by the sandbox user. A string is the volume at that target. No target listed twice (a trailing slash is dropped) or inside another, and no name listed twice."
-        },
-        "binds": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["source", "target"],
-            "properties": {
-              "source": {
-                "type": "string",
-                "pattern": "^(/|~$|~/)",
-                "description": "A folder or file on the host, an absolute path or ~/; it must exist, and may not be the home dir, hold it, or overlap a path the sandbox protects."
-              },
-              "target": {
-                "type": "string",
-                "pattern": "^(?:~/(?!(?:\\.pi|\\.ssh|\\.gnupg|\\.aws|\\.docker|\\.colima|\\.kube|\\.config|\\.local/bin)(?:/|$))|/(?!(?:home|tmp|opt|etc|var)?/?$)(?!(?:usr|bin|sbin|lib|lib32|lib64|libx32|boot|dev|proc|sys|run|root|home/pi|opt/pinata|var/run|var/lock|tmp/pinata-handover|tmp/pinata-ready|tmp/pinata-forward|etc/(?:ssl|ld\\.so\\.preload|ld\\.so\\.cache|ld\\.so\\.conf|ld\\.so\\.conf\\.d|passwd|group|shadow|gshadow|nsswitch\\.conf|hosts|hostname|resolv\\.conf))(?:/|$)))(?!(?:.*/)?\\.{1,2}(?:/|$))[^/]+(?:/[^/]+)*/?$",
-                "description": "In the container: an absolute path, or ~/ for the sandbox home (/home/pi, which may not be written out). Not ~/.pi, ~/.ssh, ~/.gnupg, ~/.aws, ~/.docker, ~/.colima, ~/.kube, ~/.config or ~/.local/bin; nothing under or above /usr, /bin, /sbin, /lib, /lib32, /lib64, /libx32, /boot, /dev, /proc, /sys, /run, /var/run, /var/lock, /root, /opt/pinata, /etc/ssl and the /etc entries ld.so.preload, ld.so.cache, ld.so.conf, ld.so.conf.d, passwd, group, shadow, gshadow, nsswitch.conf, hosts, hostname and resolv.conf (so not /, /etc, /opt or /var); not /home or /tmp; and nothing under or above the marker files /tmp/pinata-handover, /tmp/pinata-ready and /tmp/pinata-forward. Paths such as /etc/<app>, /opt/<name>, /srv/<name>, /var/lib/<name> and /data are fine."
-              }
-            }
-          },
-          "description": "Host folders or files mounted read-only in the container. A source outside the folders the sandbox VM shares adds a read-only VM share, which restarts the VM once."
+          "description": "Folders in the container kept in a volume, one per pinata state folder and shared by every session of it, mounted read-write and owned by the sandbox user. A string is the volume at that target. No target listed twice (a trailing slash is dropped) or inside another."
         }
       }
     },
@@ -492,13 +225,19 @@
         "check": {
           "type": "array",
           "minItems": 1,
-          "items": { "type": "string", "pattern": "^[^\\u0000]*$" },
+          "items": {
+            "type": "string",
+            "pattern": "^[^\\u0000]*$"
+          },
           "description": "Run in the background at every interactive launch, from the home folder, for at most 30 seconds. It prints one JSON object with status current, available or required, an optional message and an optional changelog { id, markdown, title }; the session shows it as a block. With it set, pi in the sandbox does not show its own changelog."
         },
         "command": {
           "type": "array",
           "minItems": 1,
-          "items": { "type": "string", "pattern": "^[^\\u0000]*$" },
+          "items": {
+            "type": "string",
+            "pattern": "^[^\\u0000]*$"
+          },
           "description": "The program pinata update runs instead of the npm install, as an argv, in the home folder. Its first item should be an absolute path outside every folder a sandbox can write."
         }
       }
@@ -510,7 +249,7 @@
         "pattern": "^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$",
         "description": "One file or folder name directly in pi's agent folder."
       },
-      "description": "Files and folders of pi's agent folder copied read-only into the sandbox at each launch, beyond the prompts, skills, themes, extensions, AGENTS.md, SYSTEM.md and keybindings.json it always gets. Secret-looking names inside are left out. Pinata refuses secret-looking names, the agent folder's credential and pinata files, sessions, bin, and settings files, which belong in writeBack.add."
+      "description": "Files and folders of pi's agent folder copied read-only into the sandbox at each launch, beyond the prompts, skills, themes, extensions, AGENTS.md, SYSTEM.md and keybindings.json it always gets. Secret-looking names inside are left out. Pinata refuses secret-looking names, the agent folder's credential and pinata files, sessions, bin, settings.json, which is always copied, and pi-<name>.json files, which belong in writeBack.add."
     },
     "daily": {
       "type": "array",
@@ -537,12 +276,6 @@
             "pattern": "^[a-z][a-z0-9-]{0,30}$",
             "description": "The service's name, unique in the list: a lowercase letter, then at most 30 lowercase letters, digits or dashes."
           },
-          "image": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "\\S",
-            "description": "The image the service runs, pulled by the VM's Docker when absent. Unset runs the sandbox image."
-          },
           "command": {
             "type": "array",
             "minItems": 1,
@@ -551,23 +284,6 @@
               "pattern": "^[^\\u0000]*$"
             },
             "description": "The service's process as its argument list, run without a shell; the first entry names the command. It must stay in the foreground."
-          },
-          "user": {
-            "type": "string",
-            "pattern": "^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7]):(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$",
-            "default": "1000:1000",
-            "description": "Numeric uid:gid the service runs as, each from 1 to 2147483647; 0 is refused. A service that mounts a volume the agent shares through mounts.volumes runs as 1000:1000."
-          },
-          "env": {
-            "type": "object",
-            "propertyNames": {
-              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
-            },
-            "additionalProperties": {
-              "type": "string",
-              "pattern": "^[^\\u0000]*$"
-            },
-            "description": "The service's whole environment, name to literal value; nothing from the host or the agent is forwarded."
           },
           "volumes": {
             "type": "array",
@@ -579,7 +295,7 @@
                 "name": {
                   "type": "string",
                   "pattern": "^[a-z0-9][a-z0-9._-]{0,62}$",
-                  "description": "The volume's name, one volume for the whole sandbox VM: the same volume as a mounts.volumes entry of this name. Services that mount one name run as one user, and as 1000:1000 when a mounts.volumes entry shares it with the agent."
+                  "description": "The volume's name, one volume per pinata state folder, shared by every service that mounts this name."
                 },
                 "target": {
                   "type": "string",
@@ -588,15 +304,7 @@
                 }
               }
             },
-            "description": "Named volumes, one per pinata state folder, mounted read-write and owned by the service's user; they keep their data until pinata restart."
-          },
-          "tmpfs": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "pattern": "^(?!(?:.*/)?\\.{1,2}(?:/|$))/[^/:,]+(?:/[^/:,]+)*$"
-            },
-            "description": "Extra writable tmpfs paths (mode 1777), absolute and normalised, without : or ,; /tmp always is one. The root is read-only otherwise."
+            "description": "Named volumes, one per pinata state folder, mounted read-write and owned by 1000:1000, the user every service runs as; they keep their data until pinata restart."
           },
           "ready": {
             "type": "object",
@@ -610,7 +318,7 @@
                   "type": "string",
                   "pattern": "^[^\\u0000]*$"
                 },
-                "description": "Run in the service about every 500 ms, as its user and without a shell, until it exits 0."
+                "description": "Run in the service about every 500 ms, as 1000:1000 and without a shell, until it exits 0."
               },
               "timeoutSeconds": {
                 "type": "integer",
@@ -627,12 +335,6 @@
             "exclusiveMinimum": 0,
             "description": "Memory limit of the service; the services together must fit in vm.memoryGiB. Unset: no limit and not counted."
           },
-          "shmMiB": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 262144,
-            "description": "Size of the service's /dev/shm in MiB. Unset keeps the engine's default of 64."
-          },
           "ports": {
             "type": "array",
             "items": {
@@ -644,69 +346,14 @@
             "description": "TCP ports the service listens on, on every interface; the agent reaches each at localhost:<port>. A port appears once across all services."
           }
         },
-        "description": "Volume targets and tmpfs paths may not repeat, hold one another or be /tmp."
+        "description": "Volume targets may not repeat, hold one another or be /tmp, which is always a tmpfs."
       },
-      "description": "Long-running processes started before pi in one network namespace of their own, one set for the whole sandbox VM; the agent reaches their ports on localhost. Every session in the VM shares them; the last session to end stops them. Each starts in order and is ready before the next."
+      "description": "Long-running processes started before pi in one network namespace of their own, one set per pinata state folder; the agent reaches their ports on localhost. Every session of that state folder shares them; the last session to end stops them. Each starts in order and is ready before the next."
     },
     "env": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "allow": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "allOf": [
-              {
-                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
-              },
-              {
-                "not": {
-                  "pattern": "[Tt][Oo][Kk][Ee][Nn]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Kk][Ee][Yy]|[Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd]|[Pp][Aa][Ss][Ss][Ww][Dd]|[Pp][Aa][Ss][Ss][Pp][Hh][Rr][Aa][Ss][Ee]|[Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll]|[Jj][Ww][Tt]"
-                }
-              },
-              {
-                "not": {
-                  "enum": [
-                    "PI_CODING_AGENT_DIR",
-                    "PI_CODING_AGENT_SESSION_DIR",
-                    "BASH_ENV",
-                    "NODE_USE_ENV_PROXY",
-                    "NODE_EXTRA_CA_CERTS",
-                    "SSL_CERT_FILE",
-                    "CURL_CA_BUNDLE",
-                    "REQUESTS_CA_BUNDLE",
-                    "PIP_CERT",
-                    "CARGO_HTTP_CAINFO",
-                    "GIT_SSL_CAINFO",
-                    "PINATA",
-                    "PINATA_LAUNCH_ID",
-                    "PINATA_SESSION_NOTICE",
-                    "PINATA_AWAIT_HANDOVER",
-                    "PINATA_SERVICE_PORTS",
-                    "PINATA_SERVICES_HOST",
-                    "PINATA_STATUS",
-                    "PI_SKIP_VERSION_CHECK",
-                    "PI_TELEMETRY",
-                    "PI_CLIPBOARD_OSC52",
-                    "PI_SELF_UPDATE_COMMAND",
-                    "GIT_TERMINAL_PROMPT",
-                    "HOME",
-                    "PATH",
-                    "PWD"
-                  ]
-                }
-              },
-              {
-                "not": {
-                  "pattern": "^([Hh][Tt][Tt][Pp][Ss]?|[Aa][Ll][Ll]|[Nn][Oo])_[Pp][Rr][Oo][Xx][Yy]$"
-                }
-              }
-            ],
-            "description": "Environment variable forwarded from the host; names that look like secrets (token, secret, key, password, passwd, passphrase, credential or jwt in any case), the proxy variables in any case and every variable listed here that pinata sets inside the container are refused."
-          },
-          "description": "Host variables forwarded into the sandbox besides TERM, COLORTERM, TERM_PROGRAM, TERM_PROGRAM_VERSION, LC_TERMINAL, LC_TERMINAL_VERSION, COLORFGBG and TMUX, which are always forwarded."
-        },
         "set": {
           "type": "object",
           "propertyNames": {
@@ -756,9 +403,11 @@
           "additionalProperties": {
             "type": "string",
             "pattern": "^[^\\u0000]*$",
-            "not": { "pattern": "^\\$PINATA(?!$|_LAUNCH_ID$|_SESSION_NOTICE$)[A-Z0-9_]*$" }
+            "not": {
+              "pattern": "^\\$PINATA(?!$|_LAUNCH_ID$|_SESSION_NOTICE$)[A-Z0-9_]*$"
+            }
           },
-          "description": "Environment variables set in the sandbox container for pi and everything it runs, name to literal value; nothing in a value is expanded, except that a whole value $PINATA, $PINATA_LAUNCH_ID or $PINATA_SESSION_NOTICE copies that variable wherever pinata sets it, including host pi of pi --no-sandbox, and sets nothing elsewhere. The names pinata sets itself (listed under env.allow, and the proxy variables in any case) are refused. A name that is also in env.allow takes this value, not the host's."
+          "description": "Environment variables set in the sandbox container for pi and everything it runs, name to literal value; nothing in a value is expanded, except that a whole value $PINATA, $PINATA_LAUNCH_ID or $PINATA_SESSION_NOTICE copies that variable wherever pinata sets it, including host pi of pi --no-sandbox, and sets nothing elsewhere. The names pinata sets itself, and the proxy variables in any case, are refused. A terminal variable named here (TERM, COLORTERM, TERM_PROGRAM, TERM_PROGRAM_VERSION, LC_TERMINAL, LC_TERMINAL_VERSION, COLORFGBG and TMUX are forwarded from the host) takes this value, not the host's."
         }
       }
     },
@@ -813,16 +462,6 @@
         }
       }
     },
-    "terminal": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "clipboard": {
-          "type": "boolean",
-          "description": "On a Mac, put what pi in the sandbox copies (OSC 52) on the host clipboard with pbcopy, copy an image whose host path is pasted into the sandbox, and paste the clipboard PNG on Ctrl+V. On by default."
-        }
-      }
-    },
     "tls": {
       "type": "object",
       "additionalProperties": false,
@@ -830,31 +469,16 @@
         "extraCa": {
           "type": "array",
           "items": {
-            "oneOf": [
-              {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "file": {
-                    "type": "string",
-                    "pattern": "^(/|~$|~/)"
-                  }
-                },
-                "required": ["file"]
-              },
-              {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "sha256": {
-                    "type": "string",
-                    "pattern": "^([0-9A-Fa-f]:?){63}[0-9A-Fa-f]$",
-                    "description": "SHA-256 fingerprint of a CA certificate in the macOS System or login keychain, 64 hex digits; colons and case are optional. pinata doctor prints it for the CA that signs this network's TLS."
-                  }
-                },
-                "required": ["sha256"]
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "sha256": {
+                "type": "string",
+                "pattern": "^([0-9A-Fa-f]:?){63}[0-9A-Fa-f]$",
+                "description": "SHA-256 fingerprint of a CA certificate in the macOS System or login keychain, 64 hex digits; colons and case are optional. pinata doctor prints it for the CA that signs this network's TLS."
               }
-            ]
+            },
+            "required": ["sha256"]
           }
         }
       },
@@ -863,279 +487,74 @@
     "writeBack": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Which keys of the host agent files a sandbox session may write back to the host. The built-in list is the default; code keeps a ceiling no entry can pass (no credentials, commands, paths or package keys). Pinata also refuses a key that is both excluded and added.",
+      "description": "Which keys of the host agent files a sandbox session may write back to the host. settings.json writes back only its built-in keys, and no entry can widen that.",
       "properties": {
         "enabled": {
           "type": "boolean",
           "description": "Write sandbox changes of the listed keys back to the host. On by default. Off, the files of add are still copied in, and the session notice keeps no changelog, since its seen mark could not come back."
         },
-        "exclude": {
-          "type": "object",
-          "description": "Per built-in file, built-in keys to stop writing back. Pinata refuses a key that is not on the built-in list of that file.",
-          "propertyNames": {
-            "enum": ["settings.json"]
-          },
-          "additionalProperties": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
         "add": {
           "type": "object",
-          "description": "Per file, keys to write back with the check their value must pass. A built-in key gets the new check. Each pi-<name>.json named here is copied whole into the sandbox at every launch, even with no keys or with write-back off; never name one that holds secrets.",
+          "description": "Per pi-<name>.json file, keys to write back with the check their value must pass. Each file named here is copied whole into the sandbox at every launch, even with no keys or with write-back off; never name one that holds secrets.",
           "propertyNames": {
             "type": "string",
-            "pattern": "^(settings\\.json|pi-[a-z0-9-]+\\.json)$"
-          },
-          "patternProperties": {
-            "^settings\\.json$": {
-              "$ref": "#/$defs/writeBackSettingsKeys"
-            }
+            "pattern": "^pi-[a-z0-9-]+\\.json$"
           },
           "additionalProperties": {
-            "$ref": "#/$defs/writeBackKeys"
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+              "maxLength": 100
+            },
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["type"],
+                  "properties": {
+                    "type": {
+                      "const": "string"
+                    }
+                  },
+                  "description": "A string of at most 512 characters."
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["type", "values"],
+                  "properties": {
+                    "type": {
+                      "const": "enum"
+                    },
+                    "values": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": ["string", "number", "boolean"],
+                        "maxLength": 512
+                      }
+                    }
+                  },
+                  "description": "One of the listed values."
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["type"],
+                  "properties": {
+                    "type": {
+                      "const": "json"
+                    }
+                  },
+                  "description": "Any JSON value within the file's size limit."
+                }
+              ]
+            }
           }
         }
       }
-    }
-  },
-  "$defs": {
-    "writeBackKeys": {
-      "type": "object",
-      "propertyNames": {
-        "type": "string",
-        "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
-        "maxLength": 100
-      },
-      "additionalProperties": {
-        "$ref": "#/$defs/writeBackValue"
-      }
-    },
-    "writeBackSettingsKeys": {
-      "type": "object",
-      "description": "Keys of settings.json: never a host-owned key, never the json check, and theme only with the fileName check.",
-      "propertyNames": {
-        "type": "string",
-        "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
-        "maxLength": 100,
-        "not": {
-          "enum": [
-            "npmCommand",
-            "selfUpdateCommand",
-            "shellPath",
-            "shellCommandPrefix",
-            "externalEditor",
-            "httpProxy",
-            "sessionDir",
-            "packages",
-            "extensions",
-            "skills",
-            "prompts",
-            "themes",
-            "defaultProjectTrust",
-            "modelOverrides",
-            "sessionShareDestination",
-            "defaultTools",
-            "enableAnalytics",
-            "enableInstallTelemetry",
-            "trackingId",
-            "deviceId"
-          ]
-        }
-      },
-      "properties": {
-        "theme": {
-          "$ref": "#/$defs/writeBackFileName"
-        }
-      },
-      "additionalProperties": {
-        "$ref": "#/$defs/writeBackSettingsValue"
-      }
-    },
-    "writeBackValue": {
-      "oneOf": [
-        {
-          "$ref": "#/$defs/writeBackCheck"
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["type", "of"],
-          "properties": {
-            "type": {
-              "const": "anyOf"
-            },
-            "of": {
-              "type": "array",
-              "minItems": 1,
-              "items": {
-                "$ref": "#/$defs/writeBackValue"
-              }
-            }
-          },
-          "description": "Any one of the checks in of. Pinata refuses anyOf nested more than 4 levels deep."
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["type"],
-          "properties": {
-            "type": {
-              "const": "json"
-            }
-          },
-          "description": "Any JSON value within the file's size limit; only in a pi-<name>.json file."
-        }
-      ]
-    },
-    "writeBackSettingsValue": {
-      "oneOf": [
-        {
-          "$ref": "#/$defs/writeBackCheck"
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["type", "of"],
-          "properties": {
-            "type": {
-              "const": "anyOf"
-            },
-            "of": {
-              "type": "array",
-              "minItems": 1,
-              "items": {
-                "$ref": "#/$defs/writeBackSettingsValue"
-              }
-            }
-          },
-          "description": "Any one of the checks in of. Pinata refuses anyOf nested more than 4 levels deep."
-        }
-      ]
-    },
-    "writeBackCheck": {
-      "oneOf": [
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["type"],
-          "properties": {
-            "type": {
-              "const": "string"
-            },
-            "maxLength": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 512
-            }
-          },
-          "description": "A string of at most maxLength characters."
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["type"],
-          "properties": {
-            "type": {
-              "const": "boolean"
-            }
-          }
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["type"],
-          "properties": {
-            "type": {
-              "const": "integer"
-            },
-            "min": {
-              "type": "integer"
-            },
-            "max": {
-              "type": "integer"
-            }
-          },
-          "description": "A whole number from min to max. Pinata refuses min above max."
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["type"],
-          "properties": {
-            "type": {
-              "const": "number"
-            },
-            "min": {
-              "type": "number"
-            },
-            "max": {
-              "type": "number"
-            }
-          },
-          "description": "A number from min to max. Pinata refuses min above max."
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["type", "values"],
-          "properties": {
-            "type": {
-              "const": "enum"
-            },
-            "values": {
-              "type": "array",
-              "minItems": 1,
-              "items": {
-                "type": ["string", "number", "boolean"],
-                "maxLength": 512
-              }
-            }
-          }
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["type"],
-          "properties": {
-            "type": {
-              "const": "stringList"
-            },
-            "maxItems": {
-              "type": "integer",
-              "minimum": 1
-            }
-          },
-          "description": "A list of strings of at most 512 characters each."
-        },
-        {
-          "$ref": "#/$defs/writeBackFileName"
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["type"],
-          "properties": {
-            "type": {
-              "const": "version"
-            }
-          },
-          "description": "A version such as 1.7.0 or 1.7.0-beta.1: two to four dot-separated numbers, then an optional - or + suffix of letters, digits, dots and dashes."
-        }
-      ]
-    },
-    "writeBackFileName": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["type"],
-      "properties": {
-        "type": {
-          "const": "fileName"
-        }
-      },
-      "description": "A file name of letters, digits, dot, dash and underscore, not . or .."
     }
   }
 }

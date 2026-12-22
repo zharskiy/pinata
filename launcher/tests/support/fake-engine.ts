@@ -49,12 +49,11 @@ interface FakeNetwork {
 type FakeExecHandler = (context: FakeExecContext) => Promise<number> | number;
 
 export interface FakeEngineOptions {
-  registry?: Record<string, string>;
+  localImages?: Record<string, string>;
   exec?: FakeExecHandler;
   socketPath?: string;
   vmShares?: string[];
   failBuild?: { output: string[]; error: string };
-  failPull?: string;
   lingeringRemovals?: number;
   failContainerRemoval?: string;
   engineVersion?: string;
@@ -218,30 +217,15 @@ const defaultExec: FakeExecHandler = async (context) => {
   return result.code;
 };
 
-const referenceOf = (query: URLSearchParams) => {
-  const tag = query.get("tag") ?? "latest";
-  const separator = tag.startsWith("sha256:") ? "@" : ":";
-
-  return `${query.get("fromImage")}${separator}${tag}`;
-};
-
-const repositoryOf = (reference: string) => {
-  const [name = ""] = reference.split("@");
-  const colon = name.lastIndexOf(":");
-
-  return colon > name.lastIndexOf("/") ? name.slice(0, colon) : name;
-};
-
-const pinOf = (reference: string) =>
-  reference.includes("@")
-    ? reference.slice(reference.indexOf("@") + 1)
-    : reference.slice(repositoryOf(reference).length + 1);
-
 export const createFakeEngine = async (options: FakeEngineOptions = {}) => {
   const directory = options.socketPath === undefined ? fileTempDir("engine") : undefined;
   const socketPath = options.socketPath ?? join(directory ?? "", "docker.sock");
-  const registry = new Map(Object.entries(options.registry ?? {}));
-  const images = new Map<string, FakeImage>();
+  const images = new Map<string, FakeImage>(
+    Object.entries(options.localImages ?? {}).map(([reference, id]) => [
+      reference,
+      { Id: id, RepoTags: [reference], RepoDigests: [] },
+    ]),
+  );
   const containers = new Map<string, FakeContainer>();
   const execs = new Map<string, FakeExec>();
   const volumes = new Map<string, Buffer>();
@@ -266,47 +250,7 @@ export const createFakeEngine = async (options: FakeEngineOptions = {}) => {
     });
 
   const findImage = (reference: string) =>
-    images.get(reference) ??
-    [...images.values()].find((image) => image.Id === reference || image.RepoDigests.includes(reference));
-
-  const publishedDigest = (reference: string) => {
-    const repository = repositoryOf(reference);
-    const pinned = pinOf(reference);
-    const byDigest = [...registry.entries()].find(
-      ([published, digest]) => repositoryOf(published) === repository && digest === pinned,
-    );
-
-    return registry.get(reference) ?? byDigest?.[1];
-  };
-
-  const pull = ({ query }: RouteRequest): RouteResult => {
-    if (options.failPull !== undefined) {
-      return {
-        status: 200,
-        raw: `${JSON.stringify({ errorDetail: { message: options.failPull }, error: options.failPull })}\n`,
-      };
-    }
-
-    const reference = referenceOf(query);
-    const digest = publishedDigest(reference);
-
-    if (digest === undefined) {
-      return notFound(`pull access denied for ${reference}, repository does not exist`);
-    }
-
-    const pinned = `${repositoryOf(reference)}@${digest}`;
-
-    images.set(reference, {
-      Id: sha(pinned),
-      RepoTags: reference === pinned ? [] : [reference],
-      RepoDigests: [pinned],
-    });
-
-    return {
-      status: 200,
-      raw: `${JSON.stringify({ status: "Pulling" })}\n${JSON.stringify({ status: "Done" })}\n`,
-    };
-  };
+    images.get(reference) ?? [...images.values()].find((image) => image.Id === reference);
 
   const failedBuild = (failure: { output: string[]; error: string }): RouteResult => ({
     status: 200,
@@ -794,7 +738,6 @@ export const createFakeEngine = async (options: FakeEngineOptions = {}) => {
         },
       }),
     },
-    { method: "POST", pattern: /^\/images\/create$/, handle: pull },
     { method: "POST", pattern: /^\/build$/, handle: build },
     {
       method: "GET",

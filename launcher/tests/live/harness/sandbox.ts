@@ -1,8 +1,8 @@
 import { execFile, spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
-import { chmod, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
-import { homedir, tmpdir } from "node:os";
+import { chmod, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
@@ -110,35 +110,11 @@ const SESSION_START_MS = 300_000;
 
 const SESSION_POLL_MS = 250;
 
-export const liveRoot = () => process.env.PINATA_LIVE_DIR ?? join(homedir(), ".cache", "pinata-live");
+const liveRoot = () => process.env.PINATA_LIVE_DIR ?? join(homedir(), ".cache", "pinata-live");
 
 export const liveEnabled = process.env.PINATA_LIVE === "1" && engineSocket !== undefined;
 
 const SOCKET_PATH_BYTES = 104;
-
-const NOT_BUSY = async () => ({ count: 0, others: [] });
-
-export const shareLiveRoot = async () => {
-  const root = liveRoot();
-  const lockDir = await mkdtemp(join(tmpdir(), "pinata-live-vm-"));
-  const backend = createBackend({
-    home: homedir(),
-    stateDir: lockDir,
-    socketPath: engineSocket ?? "",
-    runner: createProcessRunner(),
-  });
-
-  await mkdir(root, { recursive: true });
-
-  try {
-    await backend.vm.reconcile(
-      { size: {}, shares: [{ location: root, writable: true }], needs: [{ path: root, writable: true }] },
-      { busy: NOT_BUSY, report: (notice) => console.log(`pinata: ${notice}`) },
-    );
-  } finally {
-    await rm(lockDir, { recursive: true, force: true });
-  }
-};
 
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 

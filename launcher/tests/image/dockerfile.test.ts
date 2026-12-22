@@ -73,13 +73,12 @@ describe("the sandbox Dockerfile", () => {
     expect(steps.join("\n")).toContain(`'${path}' > /etc/profile.d/pinata-lock.sh`);
   });
 
-  it("orders the proxy CA, packages, npm globals and the JDK trust script after the pi install and before the marker", async () => {
+  it("orders the proxy CA, packages and the JDK trust script after the pi install and before the marker", async () => {
     const steps = stepsOf(await staticDockerfile());
     const order = [
       PI_INSTALL,
       "COPY proxy-ca/ /usr/local/share/ca-certificates/pinata/",
       "ARG PINATA_PACKAGES",
-      "ARG PINATA_NPM_GLOBAL",
       "COPY trust-jdk.sh jdk-net.properties /usr/local/lib/pinata/",
       MARKER,
     ].map((start) => stepIndex(steps, start));
@@ -87,9 +86,6 @@ describe("the sandbox Dockerfile", () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(steps[stepIndex(steps, "ARG PINATA_PACKAGES") + 1]).toMatch(
       /^RUN if \[ -n "\$\{PINATA_PACKAGES\}" \]; then[\s\S]*apt-get install -y --no-install-recommends \$\{PINATA_PACKAGES\}/,
-    );
-    expect(steps[stepIndex(steps, "ARG PINATA_NPM_GLOBAL") + 1]).toMatch(
-      /^RUN if \[ -n "\$\{PINATA_NPM_GLOBAL\}" \]; then[\s\S]*npm install --global \$\{PINATA_NPM_GLOBAL\}/,
     );
     expect(steps.slice(0, order[1]).some((step) => step.includes("PINATA_"))).toBe(false);
   });

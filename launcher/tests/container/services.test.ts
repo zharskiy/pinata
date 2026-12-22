@@ -15,17 +15,12 @@ import { rejectionOf } from "../support/rejection.ts";
 
 const STATE = "/state";
 
-const DIGEST = `sha256:${"e".repeat(64)}`;
-
 type Fake = ReturnType<typeof createFakeBackend>;
 
 const db: ServiceEntry = {
   name: "db",
   command: ["db", "--serve"],
-  user: "70:70",
-  env: { DB_MODE: "local" },
   volumes: [{ name: "dbdata", target: "/var/lib/db" }],
-  tmpfs: ["/run/db"],
   ready: { command: ["db-ready"], timeoutSeconds: 5 },
   memoryGiB: 1,
 };
@@ -95,13 +90,10 @@ describe("ensureServices", () => {
       image: "sha256:sandbox",
       network: { kind: "container", id: pod },
       entrypoint: ["db", "--serve"],
-      user: "70:70",
-      env: { DB_MODE: "local" },
+      user: "1000:1000",
+      env: {},
       mounts: [{ kind: "volume", source: dbVolume, target: "/var/lib/db" }],
-      tmpfs: [
-        { path: "/tmp", mode: "1777" },
-        { path: "/run/db", mode: "1777" },
-      ],
+      tmpfs: [{ path: "/tmp", mode: "1777" }],
       capabilities: [],
       readOnlyRoot: true,
       init: true,
@@ -110,9 +102,8 @@ describe("ensureServices", () => {
       labels: { [LABELS.role]: "service", [LABELS.serviceName]: "db" },
     });
     expect(cacheEntry?.spec).toMatchObject({
-      user: "1000:1000",
-      env: {},
-      tmpfs: [{ path: "/tmp", mode: "1777" }],
+      name: `pinata-service-${installIdOf(STATE)}-cache`,
+      mounts: [],
     });
     expect(dbEntry?.spec?.labels[LABELS.repoHash]).toBeUndefined();
     expect(fake.volumes.has(dbVolume)).toBe(true);
@@ -123,7 +114,7 @@ describe("ensureServices", () => {
     });
   });
 
-  it("hands each volume root to its service's user from the pod and checks readiness as that user", async () => {
+  it("hands each volume root to the service user from the pod and checks readiness as that user", async () => {
     const fake = createFakeBackend();
     const pod = await started(fake);
     const chown = fake.execs.find((exec) => exec.spec.containerId === pod);
@@ -131,21 +122,11 @@ describe("ensureServices", () => {
 
     expect(chown?.spec).toMatchObject({
       user: "0",
-      command: ["/bin/sh", "-c", '/bin/chown -h 70:70 "$@"', "sh", `/pinata/service-volumes/${dbVolume}`],
+      command: ["/bin/sh", "-c", '/bin/chown -h 1000:1000 "$@"', "sh", `/pinata/service-volumes/${dbVolume}`],
     });
     expect(chown?.spec.env).toEqual(ROOT_EXEC_ENV);
-    expect(ready?.spec.user).toBe("70:70");
+    expect(ready?.spec.user).toBe("1000:1000");
     expect(ready?.tty).toBe(false);
-  });
-
-  it("pulls a service image other than the sandbox image", async () => {
-    const fake = createFakeBackend({ registry: { "registry.test/db:1": DIGEST } });
-    const { input } = inputOf(fake, { services: [{ ...db, image: "registry.test/db:1" }] });
-
-    await ensureServices(input);
-
-    expect(fake.pulls).toEqual(["registry.test/db:1"]);
-    expect(ofRole(fake, "service")[0]?.spec?.image).not.toBe("sha256:sandbox");
   });
 
   it("keeps a running pod and its services when the services are unchanged", async () => {

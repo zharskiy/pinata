@@ -38,21 +38,14 @@ describe("pi launch wiring", () => {
   it("hands env secrets to the proxy, not to the container", async () => {
     const { fake, harness } = await fakeHarness({ env: { CORP_TOKEN: REAL_KEY } });
 
-    await harness.writeJson(harness.userConfigFile, {
-      credentials: {
-        rules: [
-          {
-            id: "corp",
-            host: "corp.example.test",
-            placeholder: "pinata-corp",
-            secret: { env: "CORP_TOKEN" },
-          },
-        ],
+    await harness.writeJson(join(harness.hostAgentDir, "mcp.json"), {
+      mcpServers: {
+        corp: { url: "https://corp.example.test/mcp", headers: { Authorization: "$CORP_TOKEN" } },
       },
     });
 
     expect(await run([], harness.deps)).toBe(0);
-    expect(harness.proxyInputs.map((input) => input.envSecrets)).toEqual([{ corp: REAL_KEY }]);
+    expect(harness.proxyInputs.map((input) => Object.values(input.envSecrets))).toEqual([[REAL_KEY]]);
 
     await expectNoLeak(fake, renderDirOf(harness), [REAL_KEY]);
   });

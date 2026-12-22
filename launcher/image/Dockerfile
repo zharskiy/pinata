@@ -81,13 +81,6 @@ RUN if [ -n "${PINATA_PACKAGES}" ]; then \
    && rm -rf /var/lib/apt/lists/*; \
     fi
 
-ARG PINATA_NPM_GLOBAL
-
-RUN if [ -n "${PINATA_NPM_GLOBAL}" ]; then \
-      npm install --global ${PINATA_NPM_GLOBAL} \
-   && npm cache clean --force; \
-    fi
-
 COPY trust-jdk.sh jdk-net.properties /usr/local/lib/pinata/
 
 RUN chmod 0755 /usr/local/lib/pinata/trust-jdk.sh \

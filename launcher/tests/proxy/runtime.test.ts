@@ -14,7 +14,7 @@ const runtimeWith = (allow: string[]) =>
   createProxyRuntime({
     stateDir: state.stateDir,
     rules: [],
-    settings: settingsOf({ allow }),
+    settings: settingsOf(allow),
   });
 
 beforeEach(async () => {
@@ -31,7 +31,7 @@ describe("live egress settings", () => {
   it("retries a failed read at the next call and picks up the file without another change", async () => {
     const runtime = runtimeWith(["old.test"]);
 
-    await writeFile(egressPath(), JSON.stringify(settingsOf({ allow: ["new.test"] })));
+    await writeFile(egressPath(), JSON.stringify(settingsOf(["new.test"])));
 
     await chmod(egressPath(), 0o000);
 

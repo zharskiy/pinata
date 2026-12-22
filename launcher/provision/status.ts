@@ -13,7 +13,6 @@ export const statusFile = (status: SandboxStatusInput) => {
       proxy: { url: proxyUrl, denials: `${proxyUrl}/denials`, health: `${proxyUrl}/healthz` },
       ...status,
       volumes: status.volumes.map((target) => ({ target })),
-      binds: status.binds.map((target) => ({ target })),
     }),
   );
 };

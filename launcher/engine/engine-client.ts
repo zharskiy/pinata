@@ -32,7 +32,7 @@ export interface EngineClient {
   call(request: EngineRequest, accepted?: number[]): Promise<EngineResponse>;
   json<T>(request: EngineRequest, accepted?: number[]): Promise<T>;
   inspect<T>(path: string): Promise<T | undefined>;
-  progress(request: EngineRequest, onLine?: (line: ProgressLine) => void): Promise<void>;
+  progress(request: EngineRequest, onLine: (line: ProgressLine) => void): Promise<void>;
   upgrade(request: EngineRequest): Promise<Hijacked>;
 }
 
@@ -275,7 +275,7 @@ export const createEngineClient = (
     return response.status === 404 ? undefined : (JSON.parse(response.body.toString("utf8")) as T);
   };
 
-  const progress = async (request: EngineRequest, onLine: (line: ProgressLine) => void = () => undefined) => {
+  const progress = async (request: EngineRequest, onLine: (line: ProgressLine) => void) => {
     const response = await send(request);
 
     if (isFailure(response.statusCode ?? 0, [])) {

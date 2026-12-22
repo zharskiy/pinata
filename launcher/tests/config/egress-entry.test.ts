@@ -4,47 +4,16 @@ import {
   fillTemplate,
   isHostName,
   isLoopbackName,
-  matchesDenyEntry,
-  matchesPattern,
   parseEntry,
   parseHostEntry,
 } from "../../config/index.ts";
 
 describe("parseEntry", () => {
   it.each([
-    ["API.example.com:8443", { pattern: "api.example.com", port: 8443 }],
-    [" *.Example.com. ", { pattern: "*.example.com", port: undefined }],
+    ["API.example.com:8443", { host: "api.example.com", port: 8443 }],
+    [" Example.com. ", { host: "example.com", port: undefined }],
   ])("reads %j", (entry, expected) => {
     expect(parseEntry(entry)).toEqual(expected);
-  });
-});
-
-describe("matchesPattern", () => {
-  it.each([
-    ["api.example.com", "api.example.com", true],
-    ["api.example.com", "example.com", false],
-    ["api.example.com", "*.example.com", true],
-    ["a.b.example.com", "*.example.com", false],
-    ["example.com", "*.example.com", false],
-    ["evilexample.com", "*.example.com", false],
-  ])("%s against %s is %s", (host, pattern, expected) => {
-    expect(matchesPattern(host, pattern)).toBe(expected);
-  });
-});
-
-describe("matchesDenyEntry", () => {
-  it.each([
-    ["paste.example.com", "paste.example.com", true],
-    ["www.paste.example.com", "paste.example.com", true],
-    ["a.b.paste.example.com", "paste.example.com", true],
-    ["evilpaste.example.com", "paste.example.com", false],
-    ["example.com", "paste.example.com", false],
-    ["www.paste.example.com", "*.paste.example.com", true],
-    ["a.b.paste.example.com", "*.paste.example.com", true],
-    ["paste.example.com", "*.paste.example.com", false],
-    ["evilpaste.example.com", "*.paste.example.com", false],
-  ])("%s against %s is %s", (host, pattern, expected) => {
-    expect(matchesDenyEntry(host, pattern)).toBe(expected);
   });
 });
 
@@ -67,10 +36,9 @@ describe("isLoopbackName", () => {
 });
 
 describe("fillTemplate", () => {
-  it("puts the secret at every marker and defaults to the bare secret", () => {
+  it("puts the secret at every marker", () => {
     expect(fillTemplate("Bearer {secret}", "s3")).toBe("Bearer s3");
     expect(fillTemplate("{secret}:{secret}", "s3")).toBe("s3:s3");
-    expect(fillTemplate(undefined, "s3")).toBe("s3");
   });
 
   it("puts a secret with $ replacement patterns in as written", () => {
@@ -99,31 +67,18 @@ describe("isHostName", () => {
 
 describe("parseHostEntry", () => {
   it.each([
-    ["Docs.Example.test", { wildcard: false, port: true }, { pattern: "docs.example.test", port: undefined }],
-    ["git.example.test:8443", { wildcard: false, port: true }, { pattern: "git.example.test", port: 8443 }],
-    ["*.Corp.test", { wildcard: true, port: false }, { pattern: "*.corp.test", port: undefined }],
-    ["*.corp.test", { wildcard: false, port: true }, { problem: "must be a host name or host:port" }],
-    ["gw.corp.test:443", { wildcard: true, port: false }, { problem: "must be a host name or *.domain" }],
-    ["gw.corp.test:443", { wildcard: false, port: false }, { problem: "must be a host name" }],
-    [
-      "a.test:80",
-      { wildcard: false, port: true },
-      { problem: "names port 80, and plain HTTP is never forwarded" },
-    ],
-    [
-      "a.test:0",
-      { wildcard: false, port: true },
-      { problem: "has a port that is not a number from 1 to 65535" },
-    ],
-    [
-      "a.test:65536",
-      { wildcard: false, port: true },
-      { problem: "has a port that is not a number from 1 to 65535" },
-    ],
-    ["10.0.0.5", { wildcard: false, port: true }, { problem: "must not be an IP address" }],
-    ["[::1]", { wildcard: false, port: true }, { problem: "must not be an IP address" }],
-    ["*.localhost", { wildcard: true, port: false }, { problem: "must not name loopback" }],
-  ])("reads %j as %j", (text, shape, expected) => {
-    expect(parseHostEntry(text, shape)).toEqual(expected);
+    ["Docs.Example.test", true, { host: "docs.example.test", port: undefined }],
+    ["git.example.test:8443", true, { host: "git.example.test", port: 8443 }],
+    ["*.corp.test", true, { problem: "must be a host name or host:port" }],
+    ["*.corp.test", false, { problem: "must be a host name" }],
+    ["gw.corp.test:443", false, { problem: "must be a host name" }],
+    ["a.test:80", true, { problem: "names port 80, and plain HTTP is never forwarded" }],
+    ["a.test:0", true, { problem: "has a port that is not a number from 1 to 65535" }],
+    ["a.test:65536", true, { problem: "has a port that is not a number from 1 to 65535" }],
+    ["10.0.0.5", true, { problem: "must not be an IP address" }],
+    ["[::1]", true, { problem: "must not be an IP address" }],
+    ["db.localhost", false, { problem: "must not name loopback" }],
+  ])("reads %j with a port allowed: %s as %j", (text, withPort, expected) => {
+    expect(parseHostEntry(text, withPort)).toEqual(expected);
   });
 });

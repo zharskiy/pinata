@@ -14,6 +14,8 @@ import { type Secrets, sweepSandbox } from "./harness/sweep.ts";
 
 const ENV_SECRET_NAME = "PINATA_FIXTURE_ENV_SECRET";
 
+const ENV_HEADER = "x-fixture-token";
+
 describe.skipIf(!liveEnabled)(
   "secret sweep of the container filesystem, env and build context (live)",
   () => {
@@ -39,10 +41,7 @@ describe.skipIf(!liveEnabled)(
         authorize: (seen) => seen === secrets.mcpToken,
       });
 
-      const gitCredentials = await sandbox.writeFile(
-        "git-credentials.json",
-        JSON.stringify({ basic: secrets.gitBasic }),
-      );
+      const gitPasswordFile = await sandbox.writeFile("git-password", secrets.gitPassword);
 
       await sandbox.writeAgentFile(
         "models.json",
@@ -55,7 +54,7 @@ describe.skipIf(!liveEnabled)(
         mcpServers: {
           fixture: {
             url: state.mcp.endpoint(FIXTURE_HOSTS.mcp),
-            headers: { Authorization: `Bearer ${secrets.mcpToken}` },
+            headers: { Authorization: `Bearer ${secrets.mcpToken}`, [ENV_HEADER]: `$${ENV_SECRET_NAME}` },
           },
         },
       });
@@ -68,16 +67,8 @@ describe.skipIf(!liveEnabled)(
                 {
                   id: "fixture-git",
                   host: FIXTURE_HOSTS.git,
-                  header: "authorization",
-                  template: "Basic {secret}",
-                  secret: { file: gitCredentials, key: "/basic" },
-                },
-                {
-                  id: "fixture-env",
-                  host: FIXTURE_HOSTS.page,
-                  header: "x-fixture-token",
-                  template: "{secret}",
-                  secret: { env: ENV_SECRET_NAME },
+                  placeholder: "pinata-fixture-git",
+                  secret: { command: ["cat", gitPasswordFile] },
                 },
               ],
             },
@@ -103,6 +94,12 @@ describe.skipIf(!liveEnabled)(
       expect(prompt.code).toBe(0);
 
       expect(list.code).toBe(0);
+
+      const mcpRequests = state.mcp?.seen.filter((request) => request.path.startsWith("/mcp")) ?? [];
+
+      expect(new Set(mcpRequests.map((request) => request.headers[ENV_HEADER]))).toEqual(
+        new Set([secrets.envSecret]),
+      );
 
       const { findings, scannedBytes } = await sweepSandbox(sandbox, secrets, env);
 

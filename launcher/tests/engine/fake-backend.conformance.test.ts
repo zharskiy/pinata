@@ -6,19 +6,18 @@ import { createFakeBackend, FAKE_INSTALL } from "../support/fake-backend.ts";
 import { fileTempDir } from "../support/temp-dir.ts";
 import { runBackendConformance } from "./conformance.ts";
 
-const PULLABLE = "example.test/pinata:1";
+const RUNNABLE = "example.test/pinata:1";
 
 const REPO_A = "a".repeat(64);
 
 runBackendConformance("fake backend", { describe, it, expect, beforeAll, afterAll }, async () => {
   const guestAgentDir = fileTempDir("fake-guest");
-  const fake = createFakeBackend({ registry: { [PULLABLE]: `sha256:${"c".repeat(64)}` }, guestAgentDir });
+  const fake = createFakeBackend({ localImages: { [RUNNABLE]: `sha256:${"c".repeat(64)}` }, guestAgentDir });
 
   return {
     backend: fake.backend,
     install: FAKE_INSTALL,
-    pullableImage: PULLABLE,
-    runnableImage: PULLABLE,
+    runnableImage: RUNNABLE,
     networks: {
       has: async (name) => fake.hasNetwork(name),
       remove: async (name) => fake.dropNetwork(name),
@@ -29,7 +28,7 @@ runBackendConformance("fake backend", { describe, it, expect, beforeAll, afterAl
 
 const specFor = (name: string, repoHash = REPO_A): ContainerSpec => ({
   name,
-  image: PULLABLE,
+  image: RUNNABLE,
   labels: { "pinata.repo-hash": repoHash },
   mounts: [],
   network: { kind: "none" },

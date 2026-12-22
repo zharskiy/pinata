@@ -5,6 +5,7 @@ import { type InspectingProxy, startInspectingProxy } from "./fixtures/inspectin
 import { type LlmFixture, startLlmFixture } from "./fixtures/llm-fixture.ts";
 import { type McpFixture, startMcpFixture } from "./fixtures/mcp-fixture.ts";
 import { createTestCa } from "./fixtures/test-ca.ts";
+import { fakeLoginKeychain, pinOf } from "./harness/keychain.ts";
 import { FIXTURE_HOSTS, LOOPBACK } from "./harness/names.ts";
 import { createLiveSandbox, type LiveSandbox, liveEnabled } from "./harness/sandbox.ts";
 import {
@@ -62,7 +63,11 @@ describe.skipIf(!liveEnabled)("behind a TLS-inspecting parent proxy with tls.ext
       },
     });
 
-    await sandbox.writeUserConfig(fixtureConfig(sandbox, { extraCa: [parentCa.certPath] }));
+    const pinned = [sandbox.ca.certPem, parentCa.certPem];
+
+    await fakeLoginKeychain(sandbox.root, pinned);
+
+    await sandbox.writeUserConfig(fixtureConfig(sandbox, { extra: { tls: { extraCa: pinned.map(pinOf) } } }));
 
     const prebuild = await sandbox.pi(["mcp", "list"]).done;
 

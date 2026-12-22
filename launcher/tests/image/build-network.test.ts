@@ -6,7 +6,7 @@ import { createFakeBackend } from "../support/fake-backend.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
 import { tempDir as sharedTempDir } from "../support/temp-dir.ts";
 
-const PACKAGE_ARGS = { PI_VERSION: "1.5.0", PINATA_PACKAGES: "", PINATA_NPM_GLOBAL: "" };
+const PACKAGE_ARGS = { PI_VERSION: "1.5.0", PINATA_PACKAGES: "" };
 
 const tempDir = () => sharedTempDir("network");
 

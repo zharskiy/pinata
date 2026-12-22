@@ -117,34 +117,6 @@ const fakeTtyStreams = (closed: string[] = []) => ({
 });
 
 describe("pinata init applying the current settings", () => {
-  it("plans the share of a bind source outside the roots, as a launch does", async () => {
-    const harness = await initSetup();
-    const work = join(harness.deps.home, "work");
-    const reference = join(harness.deps.home, "reference");
-    const config = {
-      workspaceRoot: "~/work",
-      mounts: { binds: [{ source: "~/reference", target: "/etc/reference" }] },
-    };
-
-    await mkdir(work, { recursive: true });
-
-    await mkdir(reference, { recursive: true });
-
-    await mkdir(dirname(harness.userConfigFile), { recursive: true });
-
-    await writeFile(harness.userConfigFile, JSON.stringify(config));
-
-    expect(await runPinata(["init"], harness.deps)).toBe(0);
-    expect(harness.applied.map((desired) => desired.shares)).toEqual([
-      [
-        { location: work, writable: true },
-        { location: harness.sessions, writable: true },
-        { location: harness.vmState, writable: false },
-        { location: reference, writable: false },
-      ],
-    ]);
-  });
-
   it("writes the root of PINATA_ROOT into a new config and creates the VM with it", async () => {
     const harness = await initSetup({ workspaceRoot: false });
     const work = join(harness.deps.home, "work");
@@ -203,7 +175,7 @@ describe("pinata init applying the current settings", () => {
     const harness = await initSetup();
     const text = JSON.stringify({
       workspaceRoot: `${harness.repoRoot}/`,
-      env: { allow: ["FOO"] },
+      env: { set: { FOO: "bar" } },
     });
 
     await harness.writeJson(harness.userConfigFile, JSON.parse(text));

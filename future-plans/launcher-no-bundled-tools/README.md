@@ -40,4 +40,3 @@ Real gaps, which the config cannot express:
 - Should `launcher/CONFIGURATION.md` ship a ready `image.dockerfile` snippet with today's version and checksums, knowing it goes stale?
 - Is the lost guard on the secret command's path worth a general feature (refuse a rule command inside the sandbox roots) that covers every configured rule, gh and glab alike?
 - Should `setup` get a way to write a file with mode 0600 directly, so tool configs do not need `sh -c`?
-- Does `credentials.derive` keep any meaning once only provider, MCP, npm, pip and Maven credentials are derived, or should it be renamed?

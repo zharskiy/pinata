@@ -21,23 +21,6 @@ describe("pinata egress allow", () => {
     expect(harness.stdout()).toBe("ok Allowed docs.example.test\nok Allowed git.example.test:8443\n");
   });
 
-  it("refuses a host that egress.deny blocks, at any depth under a bare domain, and stores nothing", async () => {
-    const harness = await createHarness();
-
-    await harness.writeJson(harness.userConfigFile, {
-      egress: { deny: ["paste.example.test", "*.files.test:8443"] },
-    });
-
-    expect(await runPinata(["egress", "allow", "eu.paste.example.test"], harness.deps)).toBe(1);
-    expect(harness.stderr()).toContain(
-      "pinata: egress: eu.paste.example.test is denied by the egress.deny entry paste.example.test, which a grant cannot override\n  hint: pinata config shows the layers that set egress.deny\n",
-    );
-    expect(await runPinata(["egress", "allow", "a.files.test:8443"], harness.deps)).toBe(1);
-    expect(await readGrants(harness.stateDir)).toEqual([]);
-    expect(await runPinata(["egress", "allow", "a.files.test"], harness.deps)).toBe(0);
-    expect(await runPinata(["egress", "allow", "files.test:8443"], harness.deps)).toBe(0);
-  });
-
   it("refuses a target that is not a host name and an unknown option", async () => {
     const harness = await createHarness();
 

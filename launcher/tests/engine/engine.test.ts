@@ -37,7 +37,6 @@ const RELAY = relayName(INSTALL);
 const NETWORK = networkName(INSTALL);
 
 interface RouteOptions {
-  image?: string;
   preamble?: string;
 }
 
@@ -46,7 +45,7 @@ const PREAMBLE = "PINATA t0k3n";
 const routeOn = (backend: Backend, hostPort: number, options: RouteOptions = {}) =>
   backend.prepareRelay({
     hostPort,
-    imageId: options.image ?? IMAGE,
+    imageId: IMAGE,
     preamble: options.preamble ?? PREAMBLE,
   });
 
@@ -57,7 +56,7 @@ afterEach(async () => {
 });
 
 const startEngine = async (options: FakeEngineOptions = {}) => {
-  const engine = await createFakeEngine({ registry: { [IMAGE]: DIGEST }, ...options });
+  const engine = await createFakeEngine({ localImages: { [IMAGE]: DIGEST }, ...options });
 
   cleanups.push(() => engine.close());
 
@@ -114,8 +113,6 @@ const collected = () => {
 
 const startedContainer = async (engine: FakeEngine) => {
   const backend = backendFor(engine);
-
-  await backend.pullImage(IMAGE);
 
   const { id } = await backend.createContainer(baseSpec);
 
@@ -264,8 +261,6 @@ describe("engine container translation", () => {
     const engine = await startEngine();
     const backend = backendFor(engine);
 
-    await backend.pullImage(IMAGE);
-
     const { id } = await backend.createContainer(baseSpec);
 
     await backend.removeContainer(id);
@@ -283,8 +278,6 @@ describe("engine container translation", () => {
     const engine = await startEngine({ vmShares: ["/nowhere"] });
     const backend = backendFor(engine);
     const mounts = [{ kind: "bind" as const, source: host, target: "/work/repo", readOnly: false }];
-
-    await backend.pullImage(IMAGE);
 
     await expect(backend.createContainer({ ...baseSpec, mounts })).rejects.toMatchObject({
       message: `the sandbox VM does not share ${host}`,
@@ -306,28 +299,6 @@ const ENGINE_CERTIFICATE_HINT =
   "a proxy or CA on this network signs the registry and its CA is not declared in tls.extraCa; run pinata doctor, which prints the tls.extraCa line to add";
 
 describe("engine images", () => {
-  it("pulls an image by repository and tag and returns its image id and digest", async () => {
-    const engine = await startEngine();
-    const backend = backendFor(engine);
-    const pulled = await backend.pullImage(IMAGE);
-    const pull = engine.requests.find((request) => request.path === "/images/create");
-
-    expect(pull?.query.get("fromImage")).toBe("example.test/pinata");
-    expect(pull?.query.get("tag")).toBe("1");
-    expect(pulled.digest).toBe(DIGEST);
-    expect(pulled.id).toMatch(/^sha256:[0-9a-f]{64}$/);
-    expect(pulled.id).not.toBe(DIGEST);
-  });
-
-  it("does not pull again when the image is present", async () => {
-    const engine = await startEngine();
-    const backend = backendFor(engine);
-    const first = await backend.pullImage(IMAGE);
-
-    expect(await backend.pullImage(IMAGE)).toEqual(first);
-    expect(engine.requests.filter((request) => request.path === "/images/create")).toHaveLength(1);
-  });
-
   it("builds an image from in-memory files, streams its steps and returns its id", async () => {
     const engine = await startEngine();
 
@@ -346,7 +317,6 @@ describe("engine images", () => {
 
     expect(steps).toEqual(["Step 1/1"]);
     expect(built.id).toMatch(/^sha256:[0-9a-f]{64}$/);
-    expect(built.digest).toBe(built.id);
     expect(engine.images.get("pinata:dev")?.Id).toBe(built.id);
   });
 
@@ -439,13 +409,10 @@ describe("engine images", () => {
     );
   });
 
-  it("hints at the engine's own trust when a pull fails on a certificate", async () => {
-    const backend = backendFor(
-      await startEngine({ failPull: "x509: certificate signed by unknown authority" }),
-    );
-    const failure = await backend.pullImage(IMAGE).then(
-      () => undefined,
-      (error: LauncherError) => error,
+  it("hints at the engine's own trust when the base image fetch fails on a certificate", async () => {
+    const failure = await failingBuild(
+      ["Step 1/12 : FROM node:24-bookworm-slim"],
+      "x509: certificate signed by unknown authority",
     );
 
     expect(failure?.message).toContain("x509: certificate signed by unknown authority");
@@ -522,7 +489,7 @@ describe("engine images", () => {
   });
 
   it("labels builds as managed, lists images with their tags and use, and removes only unused ones", async () => {
-    const engine = await startEngine();
+    const engine = await startEngine({ localImages: {} });
     const backend = createBackend({
       home: "/nonexistent",
       stateDir: "/nonexistent",
@@ -565,7 +532,7 @@ describe("engine images", () => {
   });
 
   it("refuses to remove an image with two tags by id and removes it tag by tag", async () => {
-    const engine = await startEngine();
+    const engine = await startEngine({ localImages: {} });
     const backend = createBackend({
       home: "/nonexistent",
       stateDir: "/nonexistent",
@@ -797,8 +764,6 @@ describe("engine egress relay", () => {
     const engine = await startEngine();
     const backend = backendFor(engine);
 
-    await backend.pullImage(IMAGE);
-
     return { engine, backend };
   };
 
@@ -934,8 +899,6 @@ describe("engine egress relay", () => {
     const engine = await startEngine({ engineVersion: "27.5.1" });
     const backend = backendFor(engine);
 
-    await backend.pullImage(IMAGE);
-
     const refused = routeOn(backend, 3128);
 
     await expect(refused).rejects.toThrow(
@@ -992,8 +955,6 @@ describe("engine egress relay", () => {
     const engine = await startEngine({ lingeringRemovals: 5 });
     const backend = quickBackend(engine);
 
-    await backend.pullImage(IMAGE);
-
     await routeOn(backend, 3128);
 
     const old = relayOf(engine)?.Id;
@@ -1022,17 +983,6 @@ describe("engine egress relay", () => {
 
     expect(Date.now() - started).toBeLessThan(5000);
     expect(relayOf(engine)?.Id).not.toBe(old);
-    expect(relayOf(engine)?.State).toBe("running");
-  });
-
-  it("creates the relay from a pinned image pulled by digest, which has no tag", async () => {
-    const engine = await startEngine();
-    const backend = backendFor(engine);
-    const pinned = await backend.pullImage(`example.test/pinata@${DIGEST}`);
-
-    expect(engine.images.has(IMAGE)).toBe(false);
-    expect(await routeOn(backend, 3128, { image: pinned.id })).toBe(NETWORK);
-    expect(relayBody(engine)).toMatchObject({ Image: pinned.id });
     expect(relayOf(engine)?.State).toBe("running");
   });
 });
