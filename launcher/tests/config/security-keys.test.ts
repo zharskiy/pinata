@@ -61,6 +61,9 @@ describe("validateConfig with the credential, egress, tls and image keys", () =>
 
   it("accepts credentials as rules and derive only", () => {
     expect(configProblem({ credentials: { rules: [rule()] } })).toBeUndefined();
+    expect(
+      configProblem({ credentials: { rules: [rule({ placeholder: "sk-pinata-corp" })] } }),
+    ).toBeUndefined();
     expect(configProblem({ credentials: { derive: { hosts: [] } } })).toBeUndefined();
     expect(configProblem({ credentials: { kind: "static" } })).toBe(
       "config: credentials.kind is not a known key",
@@ -86,7 +89,10 @@ describe("validateConfig with the credential, egress, tls and image keys", () =>
       [rule({ port: 70000 }), "credentials.rules[0].port must be at most 65535"],
       [rule({ port: 1.5 }), "credentials.rules[0].port must be a whole number"],
       [rule({ pathPrefix: "repos" }), "credentials.rules[0].pathPrefix must start with /"],
-      [rule({ placeholder: "corp" }), "credentials.rules[0].placeholder must start with pinata-"],
+      [
+        rule({ placeholder: "corp" }),
+        "credentials.rules[0].placeholder must start with pinata- or sk-pinata-",
+      ],
       [rule({ header: "x-key", template: "{token}" }), "credentials.rules[0].template must contain {secret}"],
       [rule({ placeholder: undefined }), "credentials.rules[0] needs a placeholder or a header"],
       [rule({ template: "{secret}" }), "credentials.rules[0] template needs a header"],

@@ -417,6 +417,12 @@ describe("sandbox-config.schema.json", () => {
         "",
       ],
     },
+    {
+      name: "credentials.rules[].placeholder",
+      node: (schema) => schema.properties?.credentials?.properties?.rules?.items?.properties?.placeholder,
+      layer: (value) => rule({ placeholder: value }),
+      samples: ["pinata-x", "sk-pinata-x", "pinata-", "sk-pinata-", "sk-x", "x-pinata-x"],
+    },
     ...["volumes", "tmpfs"].map((key) => ({
       name: `services[].${key}`,
       node: (schema: SchemaNode) => {

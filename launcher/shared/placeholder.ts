@@ -1,7 +1,7 @@
 import { sha256Hex, shortHash } from "./hash.ts";
 import { type JsonObject, parseJsonObject } from "./json-file.ts";
 
-export const PLACEHOLDER_PREFIX = "pinata-";
+const PLACEHOLDER_PREFIX = "pinata-";
 
 const API_KEY_PREFIX = "sk-";
 

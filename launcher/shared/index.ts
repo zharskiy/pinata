@@ -60,7 +60,6 @@ export {
 export {
   isPlaceholder,
   jwtShapedPlaceholder,
-  PLACEHOLDER_PREFIX,
   placeholderFor,
 } from "./placeholder.ts";
 export { signalGroup } from "./process-group.ts";
