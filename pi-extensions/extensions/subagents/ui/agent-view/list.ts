@@ -1,4 +1,4 @@
-import { errorMessage } from "../../../../../shared/helpers/index.ts";
+import { errorMessage, timerSlot } from "../../../../../shared/helpers/index.ts";
 import {
   type KeyPress,
   type OverlayApi,
@@ -56,10 +56,10 @@ export const createAgentList = (deps: ListDeps, api: OverlayApi): ListComponent 
   let subtitleText = "";
   let selectedId: string | undefined;
   let feedback: Feedback | undefined;
-  let feedbackTimer: ReturnType<typeof setTimeout> | undefined;
   let pendingStopAll = false;
   let unwatch: (() => void) | undefined;
   let disposed = false;
+  const feedbackTimer = timerSlot({ unref: true });
 
   const compute = () => {
     const previousIds = ids;
@@ -91,18 +91,14 @@ export const createAgentList = (deps: ListDeps, api: OverlayApi): ListComponent 
   const selected = () => rows.find((row) => row.record.id === selectedId)?.record;
 
   const clearFeedback = () => {
-    clearTimeout(feedbackTimer);
-    feedbackTimer = undefined;
+    feedbackTimer.clear();
     feedback = undefined;
     pendingStopAll = false;
   };
 
   const showFeedback = (text: string, token: ThemeToken, ms: number) => {
-    clearTimeout(feedbackTimer);
     feedback = { text, token };
-    feedbackTimer = setTimeout(() => {
-      feedbackTimer = undefined;
-
+    feedbackTimer.arm(() => {
       if (disposed) {
         return;
       }
@@ -111,7 +107,6 @@ export const createAgentList = (deps: ListDeps, api: OverlayApi): ListComponent 
       pendingStopAll = false;
       api.requestRender();
     }, ms);
-    feedbackTimer.unref?.();
   };
 
   const fail = (error: unknown) => {
@@ -290,8 +285,7 @@ export const createAgentList = (deps: ListDeps, api: OverlayApi): ListComponent 
 
   const dispose = () => {
     disposed = true;
-    clearTimeout(feedbackTimer);
-    feedbackTimer = undefined;
+    feedbackTimer.clear();
     suspend();
   };
 

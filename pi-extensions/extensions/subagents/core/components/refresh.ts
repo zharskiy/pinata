@@ -1,3 +1,4 @@
+import { timerSlot } from "../../../../../shared/helpers/index.ts";
 import type { AgentRecord } from "../model/agent-record.ts";
 import type { Bus } from "../model/events.ts";
 
@@ -20,18 +21,18 @@ export const tickFor = (records: AgentRecord[], linger: boolean): number | undef
 type Throttle = { call(): void; cancel(): void };
 
 const createThrottle = (run: () => void, intervalMs: () => number): Throttle => {
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  const slot = timerSlot({ unref: true });
   let last = Number.NEGATIVE_INFINITY;
 
   const fire = () => {
-    timer = undefined;
+    slot.clear();
     last = Date.now();
     run();
   };
 
   return {
     call: () => {
-      if (timer) {
+      if (slot.armed()) {
         return;
       }
 
@@ -42,13 +43,9 @@ const createThrottle = (run: () => void, intervalMs: () => number): Throttle => 
         return;
       }
 
-      timer = setTimeout(fire, wait);
-      timer.unref?.();
+      slot.arm(fire, wait);
     },
-    cancel: () => {
-      clearTimeout(timer);
-      timer = undefined;
-    },
+    cancel: slot.clear,
   };
 };
 
@@ -61,7 +58,7 @@ type AgentWatch = {
 };
 
 export const watchAgents = (bus: Bus, watch: AgentWatch): (() => void) => {
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  const slot = timerSlot({ unref: true });
   let armedMs: number | undefined;
 
   const arm = () => {
@@ -71,18 +68,16 @@ export const watchAgents = (bus: Bus, watch: AgentWatch): (() => void) => {
       return;
     }
 
-    clearTimeout(timer);
-    timer = undefined;
+    slot.clear();
     armedMs = wanted;
 
     if (wanted !== undefined) {
-      timer = setTimeout(tick, wanted);
-      timer.unref?.();
+      slot.arm(tick, wanted);
     }
   };
 
   const tick = () => {
-    timer = undefined;
+    slot.clear();
     armedMs = undefined;
     (watch.onTick ?? watch.onChange)();
     arm();
@@ -105,7 +100,6 @@ export const watchAgents = (bus: Bus, watch: AgentWatch): (() => void) => {
   return () => {
     off();
     throttled.cancel();
-    clearTimeout(timer);
-    timer = undefined;
+    slot.clear();
   };
 };
