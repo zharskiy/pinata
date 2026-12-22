@@ -1,6 +1,6 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushMicrotasks } from "../../../test/framework/index.ts";
 import type { ParentSource } from "../child/child-extension.ts";
 import { childToolNames, createPiRuntime } from "../child/child-runtime.ts";
@@ -27,6 +27,7 @@ const captured = vi.hoisted(() => ({
   loaderOptions: [] as LoaderOptions[],
   sessionOptions: [] as { tools?: string[]; customTools?: { name: string }[] }[],
   session: undefined as unknown,
+  createModelRuntime: async (): Promise<unknown> => ({}),
 }));
 
 vi.mock("@earendil-works/pi-coding-agent", async (importOriginal) => {
@@ -49,7 +50,7 @@ vi.mock("@earendil-works/pi-coding-agent", async (importOriginal) => {
   return {
     ...actual,
     DefaultResourceLoader: FakeLoader,
-    ModelRuntime: { create: async () => ({}) },
+    ModelRuntime: { create: () => captured.createModelRuntime() },
     SessionManager: { create: () => ({}) },
     createAgentSession: async (options: { tools?: string[]; customTools?: { name: string }[] }) => {
       captured.sessionOptions.push(options);
@@ -755,6 +756,70 @@ describe("child prompting", () => {
 
     await expect(runtime.spawn(spec({ tools: [] }))).rejects.toThrow("bind failed");
     expect(scripted.calls).toEqual(["emit session_shutdown", "dispose"]);
+  });
+});
+
+describe("child model runtime", () => {
+  const events: string[] = [];
+
+  beforeEach(() => {
+    events.length = 0;
+    captured.session = undefined;
+
+    captured.createModelRuntime = async () => {
+      events.push("create");
+
+      return {
+        dispose: async () => {
+          await flushMicrotasks();
+
+          events.push("disposed");
+        },
+      };
+    };
+  });
+
+  afterEach(() => {
+    captured.createModelRuntime = async () => ({});
+  });
+
+  it("creates nothing to dispose when no child ever ran", async () => {
+    await runtimeWith().disposeModelRuntime();
+
+    expect(events).toEqual([]);
+  });
+
+  it("waits for the shared runtime's dispose once and creates a new one for a later child", async () => {
+    const shared = runtimeWith();
+
+    await shared.spawn(spec({ tools: [] }));
+    await shared.spawn(spec({ id: "a2", tools: [] }));
+    await shared.disposeModelRuntime();
+    await shared.disposeModelRuntime();
+
+    expect(events).toEqual(["create", "disposed"]);
+
+    await shared.spawn(spec({ id: "a3", tools: [] }));
+
+    expect(events).toEqual(["create", "disposed", "create"]);
+  });
+
+  it("tolerates a runtime that could not be created and tries again for a later child", async () => {
+    const shared = runtimeWith();
+    const { createModelRuntime } = captured;
+
+    captured.createModelRuntime = async () => {
+      throw new Error("models.json is broken");
+    };
+
+    await expect(shared.spawn(spec({ tools: [] }))).rejects.toThrow("models.json is broken");
+    await expect(shared.disposeModelRuntime()).resolves.toBeUndefined();
+
+    captured.createModelRuntime = createModelRuntime;
+
+    await shared.spawn(spec({ tools: [] }));
+
+    expect(events).toEqual(["create"]);
   });
 });
 

@@ -29,7 +29,7 @@ import { CODEMODE_WORKERS_SETTING } from "../child/codemode.ts";
 import { availableModels } from "../child/model-catalog.ts";
 import { discoverSkills } from "../child/skills.ts";
 import { type SessionFill, THINKING_LEVELS } from "../index.ts";
-import { mcpBuiltinLoaded, sessionSkillFiles } from "../runtime/extension.ts";
+import { createPiExtension, mcpBuiltinLoaded, sessionSkillFiles } from "../runtime/extension.ts";
 import { createPiHost } from "../runtime/host.ts";
 import { finalRunTexts } from "../runtime/message-text.ts";
 import { ASSISTANT_DELTA_TYPES } from "../runtime/phase.ts";
@@ -589,6 +589,74 @@ describe("pi adapter conformance", () => {
       ["message", undefined],
     ]);
     expect(finalRunTexts(session.getEntries())).toEqual(["new answer"]);
+  });
+
+  it("disposes the children's model runtime after every plugin's shutdown handler, late, slow and failing ones included", async () => {
+    const dir = temp.make("pi-conformance-");
+    const events: string[] = [];
+    const spawned: Promise<unknown>[] = [];
+
+    const factory = createPiExtension(
+      (host, runtime) => {
+        host.onSessionStart(() => {
+          const child = runtime.spawn({
+            id: "a1",
+            cwd: dir,
+            sessionDir: join(dir, "a1"),
+            model: "fake/main",
+            thinking: "off",
+            tools: [],
+            skills: [],
+            promptAppend: [],
+            reserveTokens: 100,
+            customTools: [],
+          });
+
+          spawned.push(
+            child.then(({ dispose }) => {
+              host.onSessionShutdown(async () => {
+                await dispose();
+
+                events.push("child disposed");
+              });
+            }),
+          );
+        });
+
+        host.onSessionShutdown(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 5));
+
+          events.push("slow handler done");
+        });
+
+        host.onSessionShutdown(() => {
+          throw new Error("boom");
+        });
+      },
+      { root: "/ext", namespace: "test-ext" },
+    );
+
+    const { session } = await startPiSession({
+      agentDir: dir,
+      cwd: dir,
+      factory,
+      settings: {},
+      models: [{ id: "main" }],
+    });
+
+    await Promise.all(spawned);
+
+    expect(spawned).toHaveLength(1);
+
+    const disposed = vi.spyOn(pi.ModelRuntime.prototype, "dispose").mockImplementation(async () => {
+      events.push("model runtime disposed");
+    });
+
+    await session.extensionRunner.emit({ type: "session_shutdown", reason: "quit" });
+
+    disposed.mockRestore();
+
+    expect(events).toEqual(["slow handler done", "child disposed", "model runtime disposed"]);
   });
 
   describe("custom messages in a session", () => {

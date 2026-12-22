@@ -1,6 +1,6 @@
 # pi-adapter architecture
 
-The only shipped code that imports pi packages; everything else reaches it through `index.ts`. Each extension's default export is the factory `createPiExtension` (`runtime/extension.ts`) returns, which builds a `Host` over pi's `ExtensionAPI` and an `AgentRuntime` over pi's SDK. The import boundary is enforced by `test/architecture.test.ts` and `biome.json`.
+The only shipped code that imports pi packages; everything else reaches it through `index.ts`. Each extension's default export is the factory `createPiExtension` (`runtime/extension.ts`) returns, which builds a `Host` over pi's `ExtensionAPI` and an `AgentRuntime` over pi's SDK.
 
 ## Invariants
 
@@ -13,7 +13,6 @@ The only shipped code that imports pi packages; everything else reaches it throu
 - `setMainPrompt` (`prompt/main-prompt.ts`) replaces pi's default prompt in `before_agent_start` and re-adds the `tools`, `rules` and `docs` sections pi would otherwise drop. It replaces the whole prompt, so at most one extension may call it: a second would silently overwrite the first.
 - `dispatchCommand` runs at once when idle, otherwise as a follow-up: pi counts a run as busy from its submission, yet still runs an extension command at once.
 - While pi is busy without a run (a compaction), `sendMessage` holds its messages until idle; a run starting meanwhile takes them as follow-ups, and several sent in one pass go as next-turn messages behind the first, which starts one run for all.
-- `BUILTIN_TOOLS` (`tools/tool-source.ts`) is the single list of pi's built-in tools; the conformance tests check it equals pi's.
 - Custom entries never reach the model, so the previous-session block changes no request (`tests/previous-session.test.ts`).
 - A child mirrors the custom messages it queued and re-queues them at settle, except after an abort or dispose, because the runner closes the agent after an abort (`child/child-runtime.ts`, `tests/child-runtime.test.ts`). The main session needs no mirror: the adapter never calls `clearQueue` there and pi's interactive loop drains its own queue.
 - A child's `running` flag is set as soon as `start` or `send` issues a prompt, covering the gap before pi marks the session as streaming, so a message sent right after `start` joins the first turn instead of hitting pi's "already processing" error.
@@ -31,6 +30,7 @@ The offline pins are in `tests/conformance.test.ts` unless another test is named
 - pi awaits extension `agent_settled` handlers before its session listeners, after the run's last `message_end`, so an entry appended in `onIdle` follows the run's last message. No conformance case pins this.
 - pi sets the new model before it resets the thinking level and emits `model_select` after ("resets the thinking level inside a model switch …"). It awaits each `model_select` listener ("awaits the model_select listeners …") but does not await `thinking_level_select`; hence the kept-selection marker. `model_select` fires only on an actual change, never at startup, resume or in a child.
 - `newSession`'s `fill` runs inside pi's `withSession`, after pi awaited the old session's shutdown handlers, so messages typed during the switch still arrive. pi awaits `session_start` handlers before `withSession`, so the seed's run starts on the kept model.
+- pi awaits an extension's `session_shutdown` handlers one after another and goes past a failing one, so the children's shared model runtime is disposed after every plugin's own shutdown; its `dispose` waits for credential writes in flight, or quitting during an OAuth refresh would lose the rotated token ("disposes the children's model runtime …").
 - Queued follow-ups are delivered one per turn, as separate user messages ("delivers follow-ups queued behind the seed's run as user messages in order, one turn each"). Template and skill expansion happens only when the whole text starts with `/name`.
 - pi's `clearQueue` drops queued custom messages too, and `pendingMessageCount` counts only text ("drops the agent's queued custom messages on clearQueue …").
 - A tool result with `terminate: true` ends the run after that tool batch with no further model call, unless another result lacks it or a message is steered in.
@@ -60,6 +60,5 @@ The offline pins are in `tests/conformance.test.ts` unless another test is named
 ## Non-obvious files
 
 - `ui/key-layout.ts`: maps Cyrillic letters to the QWERTY key for `KeyPress.shortcut`; Ctrl and Alt combinations are a non-goal.
-- `runtime/follow-ups.ts`: the record of custom follow-ups queued in a session, read by `AssistantEnd.final`.
 - `editor/history.ts`: the shared input history, which survives pi rebuilding the editor on `/reload` and `/new`.
 - `child/model-resolver.ts`: pi-domain code with no pi import, kept here so extensions see one adapter surface.
