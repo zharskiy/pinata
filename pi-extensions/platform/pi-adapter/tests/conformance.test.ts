@@ -585,12 +585,12 @@ describe("pi adapter conformance", () => {
   it("disposes the children's model runtime after every plugin's shutdown handler, late, slow and failing ones included", async () => {
     const dir = temp.make("pi-conformance-");
     const events: string[] = [];
-    const spawned: Promise<unknown>[] = [];
+    const spawners: (() => Promise<void>)[] = [];
 
     const factory = createPiExtension(
       (host, runtime) => {
-        host.onSessionStart(() => {
-          const child = runtime.spawn({
+        spawners.push(async () => {
+          const { dispose } = await runtime.spawn({
             id: "a1",
             cwd: dir,
             sessionDir: join(dir, "a1"),
@@ -603,15 +603,11 @@ describe("pi adapter conformance", () => {
             customTools: [],
           });
 
-          spawned.push(
-            child.then(({ dispose }) => {
-              host.onSessionShutdown(async () => {
-                await dispose();
+          host.onSessionShutdown(async () => {
+            await dispose();
 
-                events.push("child disposed");
-              });
-            }),
-          );
+            events.push("child disposed");
+          });
         });
 
         host.onSessionShutdown(async () => {
@@ -635,9 +631,9 @@ describe("pi adapter conformance", () => {
       models: [{ id: "main" }],
     });
 
-    await Promise.all(spawned);
+    expect(spawners).toHaveLength(1);
 
-    expect(spawned).toHaveLength(1);
+    await Promise.all(spawners.map((spawn) => spawn()));
 
     const disposed = vi.spyOn(pi.ModelRuntime.prototype, "dispose").mockImplementation(async () => {
       events.push("model runtime disposed");
