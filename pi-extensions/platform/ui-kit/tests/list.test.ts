@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { char, key, plainTheme, tokenTaggingTheme } from "../../../test/framework/index.ts";
 import type { KeyPress, ThemeLike } from "../../pi-adapter/index.ts";
 import { keyHints } from "../key-hints.ts";
-import { CANCEL_HINT, listKey, listLines, SELECT_HINTS } from "../list.ts";
+import { CANCEL_HINT, cursorKey, listKey, listLines, SELECT_HINTS } from "../list.ts";
 
 const tagged: ThemeLike = tokenTaggingTheme();
 
@@ -56,7 +56,22 @@ describe("listLines", () => {
   });
 });
 
+describe("cursorKey", () => {
+  it("moves by a page with Page Up and Page Down only when a page is given, and stops at both ends", () => {
+    expect(cursorKey(key("pageDown"), 1, 10, 4)).toBe(5);
+    expect(cursorKey(key("pageUp"), 1, 10, 4)).toBe(0);
+    expect(cursorKey(key("pageDown"), 8, 10, 4)).toBe(9);
+    expect(cursorKey(key("pageDown"), 1, 10)).toBeUndefined();
+    expect(cursorKey(key("down"), 1, 10)).toBe(2);
+  });
+});
+
 describe("listKey", () => {
+  it("ignores Page Up and Page Down", () => {
+    expect(listKey(key("pageDown"), 0, 3)).toBeUndefined();
+    expect(listKey(key("pageUp"), 2, 3)).toBeUndefined();
+  });
+
   it("moves the pointer with the arrows, Home and End, and stops at both ends", () => {
     expect(moved(key("down"), 0)?.[1]).toBe(" › 2. Beta ✓");
     expect(moved(key("up"), 0)?.[0]).toBe(" › 1. Alpha  first one");

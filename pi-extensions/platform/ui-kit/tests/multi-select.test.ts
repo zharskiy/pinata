@@ -22,6 +22,10 @@ describe("multiKey", () => {
     expect(multiKey(char("x"), state)).toBeUndefined();
   });
 
+  it("ignores Page Up and Page Down", () => {
+    expect(multiKey(key("pageDown"), initial(3))).toBeUndefined();
+  });
+
   it("toggles the row under the pointer with Space and checks every row with a and none with n", () => {
     const state = initial(3, [false, true]);
     const toggled = multiKey(key("space"), { ...state, cursor: 2 }) ?? state;

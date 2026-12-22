@@ -5,7 +5,7 @@ import {
   THINKING_LEVELS,
 } from "../../../../platform/pi-adapter/index.ts";
 import type { SettingsScope } from "../../../../platform/shared/index.ts";
-import { type MultiState, multiKey, tabStep } from "../../../../platform/ui-kit/index.ts";
+import { cursorKey, type MultiState, multiKey, tabStep } from "../../../../platform/ui-kit/index.ts";
 import type { AgentKind } from "../../core/agent-setup/agent-template.ts";
 import { SCOPES, type SetupChange } from "../../core/agent-setup/scope.ts";
 import { editableFields, OVERRIDE_FIELDS } from "../../core/model/agent-override.ts";
@@ -17,7 +17,6 @@ import {
   type Grant,
   INHERIT_MODEL,
 } from "../../core/model/agent-schema.ts";
-import { isCursorKey, stepCursor } from "../components/cursor.ts";
 import { blockRows, listHeight } from "./setup-layout.ts";
 
 type Draft = { model: string; thinking?: string; skills: Grant };
@@ -285,7 +284,7 @@ const modelPatch = (context: SetupContext, state: SetupState, model: string): Pa
 };
 
 const listStep = (key: KeyPress, cursor: number, count: number, page = count) =>
-  isCursorKey(key.name) ? stepCursor(key.name, cursor, count, page) : undefined;
+  cursorKey(key, cursor, count, page);
 
 const chooseFromList = (
   context: SetupContext,

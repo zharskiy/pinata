@@ -5,13 +5,12 @@ import {
   PAD,
   type ThemeToken,
 } from "../../../../platform/pi-adapter/index.ts";
-import { clampIndex, hintRow } from "../../../../platform/ui-kit/index.ts";
+import { clampIndex, cursorKey, hintRow } from "../../../../platform/ui-kit/index.ts";
 import { clearTargets, listSections, subtitle, visibleRecords } from "../../core/agent-view/list-model.ts";
 import { tickFor } from "../../core/components/refresh.ts";
 import { carrySelection, stoppableAgents, type TreeRow } from "../../core/components/tree.ts";
 import { type AgentRecord, isClosed } from "../../core/model/agent-record.ts";
 import { type RowLayout, renderRow, rowLayout } from "../components/agent-row.ts";
-import { isCursorKey, stepCursor } from "../components/cursor.ts";
 import { innerWidth, padLine, truncatePainted } from "../components/format.ts";
 import { listHint } from "./list-hints.ts";
 import type { ListComponent } from "./overlay.ts";
@@ -268,13 +267,9 @@ export const createAgentList = (deps: ListDeps, api: OverlayApi): ListComponent 
   const chars: Record<string, () => void> = { x: stopSelected, X: stopAll };
 
   const cursorAction = (key: KeyPress) => {
-    if (!isCursorKey(key.name)) {
-      return undefined;
-    }
+    const index = cursorKey(key, selectedIndex(), ids.length, page());
 
-    const index = stepCursor(key.name, selectedIndex(), ids.length, page());
-
-    return () => select(index);
+    return index === undefined ? undefined : () => select(index);
   };
 
   const handleKey = (key: KeyPress) => {
