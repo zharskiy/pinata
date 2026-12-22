@@ -121,7 +121,11 @@ const implementOnce = async (entry: ImplementerCase, index: number): Promise<Out
     },
     skills: {
       [STYLE_SKILL]: readFileSync(
-        join(import.meta.dirname, "../../../../skills", STYLE_SKILL, "SKILL.md"),
+        join(import.meta.dirname, "../../../../skills/pinata/code-style/SKILL.md"),
+        "utf8",
+      ),
+      "pinata-tests": readFileSync(
+        join(import.meta.dirname, "../../../../skills/pinata/tests/SKILL.md"),
         "utf8",
       ),
     },

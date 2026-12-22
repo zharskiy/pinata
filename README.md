@@ -47,7 +47,7 @@ pi -e ./pinata/pi-extensions/extensions/<name>/index.ts          # one extension
 
 To run pi in the sandbox with them, install `pinata` too ([Sandbox](#sandbox)); it runs whatever pi and packages your Mac has.
 
-The package installs two skills, `pinata-self-description` and `pinata-code-style` (the code style the [subagents](pi-extensions/extensions/subagents/README.md) implementer writes by, which pi lists for the main session too), and these extensions:
+The package installs three skills, `pinata-self-description`, `pinata-code-style` (the code style the [subagents](pi-extensions/extensions/subagents/README.md) implementer writes by) and `pinata-tests` (how its implementer writes tests and its reviewer judges them), which pi lists for the main session too, and these extensions:
 
 **Agents and tools**
 
