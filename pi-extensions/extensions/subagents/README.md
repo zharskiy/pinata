@@ -14,7 +14,7 @@ A long task fills the main session's context with searches, edits and test outpu
 
 Nine agents ship with the package: the leads `planner`, `implementer`, `reviewer` and `general`, which may start helpers, and the chores `scout`, `shell`, `fetch`, `image` and `verifier`.
 
-Every change goes to the `reviewer` once; fixes after that review are not reviewed again and the main session tells you so. Then the `verifier` runs the project's checks, once more after a fix if they fail. Ask for the plan as a file and the planner writes it there. The implementer writes by the `pinata-code-style` skill, which ships with the package; a skill of the same name in your own skill folders takes its place.
+Every change goes to the `reviewer` once; fixes after that review are not reviewed again and the main session tells you so. Then the `verifier` runs the project's checks, once more after a fix if they fail. Ask for the plan as a file and the planner writes it there. The implementer writes by the `pinata-code-style` skill, and it and the reviewer treat tests by `pinata-tests`; both ship with the package, and a skill of the same name in your own skill folders takes its place.
 
 ## What it looks like
 

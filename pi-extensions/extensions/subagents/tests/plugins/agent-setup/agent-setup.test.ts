@@ -36,7 +36,7 @@ const setup = ({ trusted = false, seeded = true } = {}) => {
   const { host, runtime, services } = harness;
 
   host.info.projectTrusted = trusted;
-  runtime.skills = ["docs", "search", "pinata-code-style"];
+  runtime.skills = ["docs", "search", "pinata-code-style", "pinata-tests"];
 
   const projectFile = join(host.info.cwd, ".pi", "pi-subagents.json");
   const userFile = join(host.info.agentDir, "pi-subagents.json");
@@ -285,7 +285,7 @@ describe("agent_skills_proposal", () => {
     expect(awaiting()).toEqual([true]);
 
     goToSubmit(form);
-    expect(form.render(400)).toContain(" reviewer: skills search, docs (suggested) (was none)");
+    expect(form.render(400)).toContain(" reviewer: skills search, docs (suggested) (was pinata-tests)");
     form.press(key("enter"));
 
     const { text, isError } = await result;
