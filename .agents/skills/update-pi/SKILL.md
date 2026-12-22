@@ -44,9 +44,10 @@ Sort every entry into one of three buckets. Be generous with the first two: an e
   Check the named imports in `pi-extensions/platform/pi-adapter/**` and `pi-extensions/test/framework/pi/**` (grep for each symbol the entry mentions, including inside multi-line `import {` blocks).
   Then check the extensions and shared code for what breaks without a type error: event payloads, tool names and results, settings keys, session and agent-dir files, usage figures, keybindings, theme tokens, the extension lifecycle, and workarounds for pi bugs that are now fixed.
   New or changed CLI flags and subcommands belong here: pinata runs only the command lines `launcher/cli/host-routes.ts` recognises with host pi and starts a sandbox for everything else, so a new command that starts no session silently costs a sandbox launch, and a changed one may no longer match.
-  New fields of `models.json` or `auth.json` that can hold a secret belong here too: `launcher/hostpi/derive-*.ts` must mask them, because unknown fields can be copied into the sandbox as they are.
+  New fields of `models.json` or `auth.json` that can hold a secret under an ordinary name belong here: `launcher/hostpi/derive-*.ts` masks unknown fields only by a secret-like name or value.
+  So do new checks on a token's text in `pi-ai/dist` (`grep -rnE 'sk-|(apiKey|token)\.(startsWith|includes|match|split)\('`): a placeholder keeps only a leading `sk-` and JWT claims.
 - **May replace something we built.** New Features and Added entries that overlap with a unit's job. Step 5 decides on them.
-- **Irrelevant.** Everything else. Name them in the report with one word so the user can see they were considered.
+- **Irrelevant.** Everything else, each named in the report with one word.
 
 ## 4. Fix what broke
 
@@ -77,7 +78,7 @@ Docs change only where a fact they hold changes. A pi behaviour the adapter now 
 
 The repo and the machine must agree, because the global pi loads this repository as a package (`packages` in `~/.pi/agent/settings.json`). Update the machine only after step 4 is green, so the user's daily pi is never pointed at an adapter that does not compile against it.
 
-Check how pi is installed before touching it:
+Check how pi is installed:
 
 ```sh
 readlink "$(command -v pi)"; head -2 "$(command -v pi)"; cat ~/.pi/agent/install/managed-install.json 2>/dev/null
@@ -86,7 +87,7 @@ readlink "$(command -v pi)"; head -2 "$(command -v pi)"; cat ~/.pi/agent/install
 `pi` on PATH may be pinata: `~/.local/bin/pi` a wrapper that execs `launcher/bin/pi-dev.js` of a checkout, or a link to `launcher/bin/pi.js` of the npm package.
 Then `readlink` says nothing about pi; the real managed install is `~/.pi/agent/install/` (`current-version`, `releases/`) with its own entrypoint `~/.pi/agent/bin/pi`, and without one the host pi is the npm global install at `$(npm root -g)/@earendil-works/pi-coding-agent` with its link `$(npm prefix -g)/bin/pi`, which pinata's `PATH` entry shadows.
 
-A managed install (`managed-install.json` present) updates itself with `pi update` (which is `pi update --self`). It writes only inside `~/.pi/agent/install`, so pinata's `~/.local/bin/pi` stays as it is. Through pinata a bare `pi update` runs the host pi's own update on the host, and the sandbox image follows that version at the next launch, which rebuilds it for a few minutes.
+A managed install (`managed-install.json` present) updates itself with `pi update`. It writes only inside `~/.pi/agent/install`, so pinata's `~/.local/bin/pi` stays as it is. Through pinata a bare `pi update` runs the host pi's own update on the host, and the sandbox image follows that version at the next launch, which rebuilds it for a few minutes.
 An npm global install uses `npm install -g --ignore-scripts @earendil-works/pi-coding-agent@<v>` (pinata runs it as the host pi when there is no managed install, and its image follows it too); a Nix install is the user's to update, say so.
 
 Afterwards `pi --version` must print the new version. Then start the real binary once in this repo and quit, so that extension load errors against it are seen rather than assumed: `~/.pi/agent/bin/pi` (or `"$(npm prefix -g)/bin/pi"` for an npm global install, or `pi` when it is not pinata), since `pi` through pinata starts a sandbox instead.
