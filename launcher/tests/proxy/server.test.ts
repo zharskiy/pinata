@@ -75,7 +75,7 @@ beforeAll(async () => {
 
   state.test = await startTestProxy({
     stateDir: state.stateDir,
-    policy: { allow: ["target.test", "other.test"], deny: ["blocked.test"] },
+    allow: ["target.test", "other.test"],
     ca: state.ca,
     ports,
   });
@@ -230,7 +230,6 @@ describe("CONNECT tunnel", () => {
     ["127.0.0.1:443", "loopback"],
     ["[::1]:443", "loopback"],
     ["localhost:443", "loopback"],
-    ["blocked.test:443", "egress.deny"],
   ])("denies %s with rule %s", async (authority, rule) => {
     const denied = await connectStatus(authority);
 
@@ -253,7 +252,7 @@ describe("the upstream of a spliced tunnel", () => {
     const stateDir = tempDir("proxy");
     const local = await startTestProxy({
       stateDir,
-      policy: { allow: ["target.test", "other.test"] },
+      allow: ["target.test", "other.test"],
       ca: state.ca,
       dial: {
         dial: (host, port) => {
@@ -332,7 +331,7 @@ describe("a CONNECT whose name never resolves", () => {
     const resolution = createDialer({ resolve: stalled, connectTimeoutMs: 100 });
     const local = await startTestProxy({
       stateDir,
-      policy: { allow: ["target.test", "api.test"] },
+      allow: ["target.test", "api.test"],
       ca: state.ca,
       rules: [{ id: "api", host: "api.test", placeholder: API_PLACEHOLDER, secret: { env: "API_KEY" } }],
       dial: {
@@ -380,7 +379,7 @@ describe("a CONNECT whose name never resolves", () => {
 describe("live egress settings", () => {
   it("applies a tightened and a loosened egress.json to new CONNECTs and keeps the last good one", async () => {
     const stateDir = tempDir("proxy");
-    const local = await startTestProxy({ stateDir, policy: { allow: ["target.test"] }, ca: state.ca, ports });
+    const local = await startTestProxy({ stateDir, allow: ["target.test"], ca: state.ca, ports });
     const path = stateLayout(stateDir).proxy.egress;
     const write = async (text: string) => {
       await mkdir(dirname(path), { recursive: true });
@@ -389,23 +388,30 @@ describe("live egress settings", () => {
 
       await rename(`${path}.tmp`, path);
     };
-    const status = async () =>
-      (await connectStatusOn(local.proxy.port, "target.test:443", local.token)).status;
+    const denied = async () => {
+      const since = local.log.length;
+
+      await connectStatusOn(local.proxy.port, "target.test:443", local.token);
+
+      return local.log
+        .slice(since)
+        .some((entry) => entry.host === "target.test" && entry.decision === "deny");
+    };
 
     try {
-      expect(await status()).toBe(200);
+      expect(await denied()).toBe(false);
 
-      await write(JSON.stringify(settingsOf({ allow: ["target.test"], deny: ["target.test"] })));
+      await write(JSON.stringify(settingsOf([])));
 
-      expect(await status()).toBe(403);
+      expect(await denied()).toBe(true);
 
       await write("{ not json");
 
-      expect(await status()).toBe(403);
+      expect(await denied()).toBe(true);
 
-      await write(JSON.stringify(settingsOf({ allow: ["target.test"] })));
+      await write(JSON.stringify(settingsOf(["target.test"])));
 
-      expect(await status()).toBe(200);
+      expect(await denied()).toBe(false);
     } finally {
       await local.proxy.close();
     }
@@ -415,7 +421,7 @@ describe("live egress settings", () => {
 describe("denial page certificates", () => {
   it("reuses a minted name and falls back to a 403 on the CONNECT once minting is rate-limited", async () => {
     const stateDir = tempDir("proxy");
-    const local = await startTestProxy({ stateDir, policy: { allow: [] }, ca: state.ca });
+    const local = await startTestProxy({ stateDir, allow: [], ca: state.ca });
     const token = local.token;
     const others = Array.from({ length: MINTS_PER_MINUTE - 1 }, (_, index) => `other-${index}.test:443`);
 
@@ -453,12 +459,6 @@ describe("grants", () => {
     expect((await connectStatus("granted.test:443")).status).toBe(200);
   });
 
-  it("keeps egress.deny above a grant", async () => {
-    await addGrant(state.stateDir, { host: "blocked.test", port: 443 }, Date.now());
-
-    expect((await connectStatus("blocked.test:443")).body.rule).toBe("egress.deny");
-  });
-
   it("keeps private addresses denied with a grant", async () => {
     await addGrant(state.stateDir, { host: "10.0.0.1", port: 443 }, Date.now());
 
@@ -470,7 +470,7 @@ describe("derived hosts", () => {
   it("allows the derived hosts the launcher handed over", async () => {
     const local = await startTestProxy({
       stateDir: state.stateDir,
-      policy: { allow: [] },
+      allow: [],
       derivedHosts: ["reloaded.test"],
       ports,
     });

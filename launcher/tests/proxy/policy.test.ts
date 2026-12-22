@@ -9,7 +9,7 @@ import {
 } from "../../proxy/policy.ts";
 
 const policy: EgressPolicy = {
-  allow: ["registry.npmjs.org", "*.githubusercontent.com", "example.test:8443", "mcp.example.com"],
+  allow: ["registry.npmjs.org", "raw.githubusercontent.com", "mcp.example.com"],
   credentialHosts: ["llm.example.com:8443"],
 };
 
@@ -28,7 +28,7 @@ describe("decideConnect", () => {
     ["REGISTRY.npmjs.org.", "allowed"],
     ["mcp.example.com", "allowed"],
     ["raw.githubusercontent.com", "allowed"],
-    ["a.b.githubusercontent.com", "egress.allow"],
+    ["www.raw.githubusercontent.com", "egress.allow"],
     ["githubusercontent.com", "egress.allow"],
     ["evil.com", "egress.allow"],
     ["npmjs.org", "egress.allow"],
@@ -58,12 +58,6 @@ describe("decideConnect", () => {
     expect(ruleFor("registry.npmjs.org", 22)).toBe("egress.allow");
   });
 
-  it("allows an entry with an explicit port only on that port", () => {
-    expect(ruleFor("example.test", 8443)).toBe("allowed");
-
-    expect(ruleFor("example.test", 443)).toBe("egress.allow");
-  });
-
   it("allows a credential rule host on the port of its rule only", () => {
     expect(ruleFor("llm.example.com", 8443)).toBe("allowed");
 
@@ -82,7 +76,6 @@ describe("denial hint", () => {
 
 const guarded: EgressPolicy = {
   allow: ["registry.npmjs.org"],
-  deny: ["evil.test", "*.blocked.test", "ports.test:8443"],
   credentialHosts: ["rules.test"],
 };
 
@@ -92,17 +85,12 @@ const guardedRule = (host: string, port = 443, extra: string[] = []) => {
   return decision.allowed ? "allowed" : decision.rule;
 };
 
-describe("decideConnect with deny, rule hosts and extra entries", () => {
-  it("allows an extra entry such as a grant or derived host", () => {
+describe("decideConnect with rule hosts and extra entries", () => {
+  it("allows an extra entry such as a grant or derived host, a ported one only on its port", () => {
     expect(guardedRule("granted.test", 443, ["granted.test"])).toBe("allowed");
     expect(guardedRule("granted.test", 8443, ["granted.test:8443"])).toBe("allowed");
-  });
 
-  it("lets egress.deny win over an extra entry on any port", () => {
-    expect(guardedRule("evil.test", 443, ["evil.test"])).toBe("egress.deny");
-    expect(guardedRule("a.blocked.test", 443, ["a.blocked.test"])).toBe("egress.deny");
-    expect(guardedRule("ports.test", 8443, ["ports.test:8443"])).toBe("egress.deny");
-    expect(guardedRule("ports.test", 443, ["ports.test"])).toBe("allowed");
+    expect(guardedRule("granted.test", 443, ["granted.test:8443"])).toBe("egress.allow");
   });
 
   it("keeps IP literals and loopback names denied with an extra entry", () => {
@@ -139,30 +127,13 @@ describe("decideConnect with deny, rule hosts and extra entries", () => {
     expect(restrictedAddress("[::ffff:a9fe:a9fe]")?.rule).toBe("metadata");
   });
 
-  it("lets a denied domain block every name under it, even with a grant", () => {
-    const egress: EgressPolicy = { allow: [], deny: ["paste.example.com"] };
-
-    expect(
-      decideConnect({ host: "www.paste.example.com", port: 443 }, egress, ["www.paste.example.com"]),
-    ).toMatchObject({ allowed: false, rule: "egress.deny" });
-    expect(
-      decideConnect({ host: "paste.example.com", port: 443 }, egress, ["paste.example.com"]),
-    ).toMatchObject({
-      allowed: false,
-      rule: "egress.deny",
-    });
-    expect(decideConnect({ host: "example.com", port: 443 }, egress, ["example.com"]).allowed).toBe(true);
-  });
-
-  it("allows pi.dev on 443 by default, not its subdomains or other ports, unless egress.deny names it", () => {
-    const allow = egressAllowList({ allow: [], deny: [], privateHosts: [], hostMcp: [] });
-    const decide = (host: string, port: number, deny: string[] = []) =>
-      decideConnect({ host, port }, { allow, deny });
+  it("allows pi.dev on 443 by default, not its subdomains or other ports", () => {
+    const allow = egressAllowList({ allow: [], privateHosts: [], hostMcp: [] });
+    const decide = (host: string, port: number) => decideConnect({ host, port }, { allow });
 
     expect(decide("pi.dev", 443)).toMatchObject({ allowed: true, rule: "egress.allow" });
     expect(decide("www.pi.dev", 443).allowed).toBe(false);
     expect(decide("pi.dev", 8443).allowed).toBe(false);
-    expect(decide("pi.dev", 443, ["pi.dev"])).toMatchObject({ allowed: false, rule: "egress.deny" });
   });
 });
 

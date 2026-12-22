@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { CredentialRule } from "../../config/index.ts";
 import type { DeriveInput } from "../../hostpi/index.ts";
 import { deriveSandboxPi } from "../../hostpi/index.ts";
-import { isPlaceholder, jwtShapedPlaceholder, placeholderFor, toolConfigValue } from "../../shared/index.ts";
+import { isPlaceholder, jsonPointerValue, jwtShapedPlaceholder, placeholderFor } from "../../shared/index.ts";
 import {
   AGENT_DIR,
   braced,
@@ -26,7 +26,6 @@ const input = (overrides: Partial<DeriveInput> = {}): DeriveInput => ({
   manual: [],
   salt: SALT,
   env: { ENVONLY_API_KEY: SECRETS.envValue },
-  derive: {},
   ...overrides,
 });
 
@@ -205,7 +204,7 @@ describe("deriveSandboxPi models.json", () => {
       const secret = rules[0]?.secret;
 
       return secret !== undefined && "file" in secret
-        ? toolConfigValue(await readFile(secret.file, "utf8"), secret)
+        ? jsonPointerValue(await readFile(secret.file, "utf8"), secret.key)
         : undefined;
     };
 
@@ -549,10 +548,10 @@ describe("deriveSandboxPi mcp.json", () => {
     expect(JSON.stringify(result.files)).not.toMatch(/QUERY-/);
     expect(result.rules.filter((rule) => rule.id.startsWith("derived:mcp:keyed"))).toEqual([]);
     expect(result.notices).toContain(
-      "mcp keyed: the url carries a credential in its query string; add a header rule instead",
+      "mcp keyed: the url carries a credential in its query string; send it in a headers entry, which pinata derives",
     );
     expect(result.notices).toContain(
-      "mcp signed: the url carries a credential in its query string; add a header rule instead",
+      "mcp signed: the url carries a credential in its query string; send it in a headers entry, which pinata derives",
     );
   });
 
@@ -587,19 +586,11 @@ describe("deriveSandboxPi rules and hosts", () => {
     expect(result.hosts).not.toContain("api.keyed.example");
   });
 
-  it("lists derived hosts once and honours derive.hosts", () => {
+  it("lists derived hosts once", () => {
     const all = deriveSandboxPi(input());
-    const limited = deriveSandboxPi(input({ derive: { hosts: ["*.custom.example"] } }));
-    const disabled = deriveSandboxPi(input({ derive: { hosts: [] }, manual: [manual] }));
 
     expect(new Set(all.hosts).size).toBe(all.hosts.length);
     expect(all.hosts).toContain("mcp.oauth.example");
-    expect(limited.hosts).toEqual(["llm.custom.example", "model-a.custom.example"]);
-    expect(deriveSandboxPi(input({ derive: { hosts: ["*.example"] } })).hosts).not.toContain(
-      "llm.custom.example",
-    );
-    expect(disabled.hosts).toEqual([]);
-    expect(disabled.rules).toEqual([manual]);
   });
 });
 
@@ -630,9 +621,9 @@ describe("deriveSandboxPi url userinfo", () => {
     expect(servers.guarded?.url).toBe("https://mcp.guarded.example/mcp");
     expect(result.notices).toEqual(
       expect.arrayContaining([
-        "models proxied: providers.proxied.baseUrl carried user credentials; add a credentials.rules header rule",
-        "models proxied: providers.proxied.models[0].baseUrl carried user credentials; add a credentials.rules header rule",
-        "mcp guarded: mcpServers.guarded.url carried user credentials; add a credentials.rules header rule",
+        "models proxied: providers.proxied.baseUrl carried user credentials; send them in a headers entry, which pinata derives",
+        "models proxied: providers.proxied.models[0].baseUrl carried user credentials; send them in a headers entry, which pinata derives",
+        "mcp guarded: mcpServers.guarded.url carried user credentials; send them in a headers entry, which pinata derives",
       ]),
     );
     expect(result.rules.filter((rule) => rule.id.includes("userinfo"))).toEqual([]);

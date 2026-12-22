@@ -75,7 +75,7 @@ sandbox-contract
 | `workspace/sandbox-reach.ts` | `sandboxWriteRoots` and `hostLinkGuard` |
 | `hostpi/provider-hosts.mjs` | runs against the host pi's own packages; nothing imports it |
 | `shared/process-group.ts` | `signalGroup`, which signals a whole process group |
-| `shared/pi-env.ts` | pi variables pinata sets, refused in `env.allow` and `env.set` |
+| `shared/pi-env.ts` | pi variables pinata sets, refused in `env.set` |
 
 ## Invariants
 
@@ -91,7 +91,7 @@ sandbox-contract
 - `ensureRunning` checks the engine only under `vm.lock`, so a launch that registers while another launch or `pinata init` restarts the VM waits for that restart instead of building on a VM that is going down.
 - The entrypoint makes `auth.json` a 0444 copy because pi locks it through its resolved path, which would land in the read-only render dir. It places links by atomic rename with retries because containers of one install start concurrently.
 - Root execs send `ROOT_EXEC_ENV`, which empties the loader variables, because the engine merges the container's env (an `LD_PRELOAD` from `env.set`) into every exec.
-- The engine creates volume roots root:root 0755, so the agent container and the pod hand them to their users with `CHOWN`; without that a service with another user could not write. `PINATA_AWAIT_HANDOVER` makes the entrypoint wait for the hand-over, since it may link a tool file into a folder that holds a volume (`~/.m2/settings.xml` beside `~/.m2/repository`).
+- The engine creates volume roots root:root 0755, so the agent container and the pod hand them to `1000:1000` with `CHOWN`; without that neither could write. `PINATA_AWAIT_HANDOVER` makes the entrypoint wait for the hand-over, since it may link a tool file into a folder that holds a volume (`~/.m2/settings.xml` beside `~/.m2/repository`).
 - The sandbox environment is the table in `sandbox-contract/`: what every container gets, the launch id (16 hex) on pi's exec and the setup exec, and the update notice on pi's exec. An extension ignores a value it cannot use.
 - An extension reads `PINATA*` never; `env.set` copies `PINATA_LAUNCH_ID` or `PINATA_SESSION_NOTICE` into its own variable (`$NAME`), so pinata names no extension variable. Extensions of earlier releases also read the `PINATA_*` names directly.
 - Pinata never installs, updates or removes pi or its packages. The install kind is a file check: a checkout holds `.git`, a project install lies under a `node_modules` beside a `package.json`, else `npm install -g`. A project install runs the pi Node resolves from its real folder, so no other pi replaces it, and a refused one stops the launch; otherwise pi's managed install, else the `npm install -g` pi. Never a `PATH` or `npm link`ed pi, nor a checkout's own.
@@ -108,7 +108,7 @@ sandbox-contract
 ### VM and Colima
 
 - Colima never starts without the share list, since colima with no mounts shares the home; no hint ever says a bare `colima start`, which would create the profile with colima's defaults (size, VM type, no mounts) that `pinata init` never revisits. Every `colima` command that touches the profile runs with `COLIMA_HOME` set to `~/.colima`; only the install's `colima version`, `docker --version` (colima's docker runtime needs it on `PATH`) and their `brew install` run in the user's environment.
-- A share that colima mounts at another path in the VM counts as different from the list, so that VM is restarted to the list. A bind source whose VM share would hold an existing share is refused, since colima refuses nested shares.
+- A share that colima mounts at another path in the VM counts as different from the list, so that VM is restarted to the list.
 - A size-only restart passes no `--mount`, so the shares in `colima.yaml` stay. `vm.memoryGiB` is bounded by the host's memory less 2 GiB at launch, init and doctor, while the static validator keeps fixed bounds, since the same file may be valid on another Mac.
 - `tls.extraCa` certificates go into the VM trust store so the engine can pull through an inspecting proxy. That restarts `containerd` and `docker`, which ends every container in the VM, so it runs only when no other launch is live. Certificates and the marker reach the VM on stdin, never in a command line.
 - The trust-store marker in the VM is written after the engine restart: a failure before it leaves no marker, so the next launch retries, while an engine still down after the wait stops the launch with the marker in place.

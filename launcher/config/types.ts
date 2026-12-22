@@ -1,52 +1,49 @@
-import type { ToolConfigFormat, UrlPart } from "../shared/index.ts";
-import type { ValueSpec } from "./write-back-table.ts";
+import type { UserValueSpec } from "./write-back-table.ts";
 
 export interface FileSecret {
   file: string;
-  format?: ToolConfigFormat;
   key: string;
-  url?: UrlPart;
 }
 
 export type SecretRef =
-  | { env: string; url?: UrlPart }
+  | { env: string }
   | FileSecret
   | { command: string[] }
-  | { piAuth: string; bearer?: boolean }
+  | { piAuth: string; bearer?: true }
   | { mcpOAuth: { server: string; url: string } };
 
-export interface CredentialRule {
+interface RuleTarget {
   id: string;
   host: string;
   port?: number;
-  pathPrefix?: string;
-  placeholder?: string;
-  header?: string;
-  template?: string;
+}
+
+export type RuleBody = {
+  placeholder: string;
   secret: SecretRef;
+} & ({ header?: undefined; template?: undefined } | { header: string; template: string });
+
+export type CredentialRule = RuleTarget & RuleBody;
+
+interface UserCredentialRule {
+  id: string;
+  host: string;
+  placeholder: string;
+  secret: { command: string[] };
 }
 
-export interface DeriveConfig {
-  hosts?: string[];
+export interface ExtraCa {
+  sha256: string;
 }
-
-interface CredentialsConfig {
-  rules: CredentialRule[];
-  derive: DeriveConfig;
-}
-
-export type ExtraCa = { file: string } | { sha256: string };
 
 interface EgressConfig {
   allow: string[];
-  deny: string[];
   privateHosts: string[];
   hostMcp: string[];
 }
 
 interface ImageConfig {
   packages?: string[];
-  npmGlobal?: string[];
   dockerfile?: string;
   lockfile?: string;
 }
@@ -59,18 +56,11 @@ interface VmConfig {
 
 export interface VolumeEntry {
   target: string;
-  name?: string;
-  source?: string;
-}
-
-interface BindEntry {
   source: string;
-  target: string;
 }
 
 interface MountsConfig {
   volumes: Array<string | VolumeEntry>;
-  binds: BindEntry[];
 }
 
 interface ResourcesConfig {
@@ -80,14 +70,12 @@ interface ResourcesConfig {
 }
 
 interface EnvConfig {
-  allow: string[];
   set: Record<string, string>;
 }
 
 export interface WriteBackConfig {
   enabled: boolean;
-  exclude: Record<string, string[]>;
-  add: Record<string, Record<string, ValueSpec>>;
+  add: Record<string, Record<string, UserValueSpec>>;
 }
 
 interface ServiceVolume {
@@ -102,15 +90,10 @@ interface ServiceReady {
 
 export interface ServiceEntry {
   name: string;
-  image?: string;
   command: string[];
-  user?: string;
-  env?: Record<string, string>;
   volumes?: ServiceVolume[];
-  tmpfs?: string[];
   ready?: ServiceReady;
   memoryGiB?: number;
-  shmMiB?: number;
   ports?: number[];
 }
 
@@ -121,7 +104,7 @@ interface UpdateConfig {
 
 export interface SandboxConfig {
   image: ImageConfig;
-  credentials: CredentialsConfig;
+  credentials: { rules: UserCredentialRule[] };
   egress: EgressConfig;
   tls: { extraCa: ExtraCa[] };
   workspaceRoot?: string;
@@ -129,7 +112,6 @@ export interface SandboxConfig {
   env: EnvConfig;
   resources: ResourcesConfig;
   vm: VmConfig;
-  terminal: { clipboard: boolean };
   writeBack: WriteBackConfig;
   agentFiles: string[];
   setup: string[][];
@@ -140,10 +122,7 @@ export interface SandboxConfig {
 
 export interface UserConfig {
   image?: Partial<ImageConfig>;
-  credentials?: {
-    rules?: CredentialRule[];
-    derive?: Partial<DeriveConfig>;
-  };
+  credentials?: { rules?: UserCredentialRule[] };
   egress?: Partial<EgressConfig>;
   tls?: Partial<SandboxConfig["tls"]>;
   workspaceRoot?: string;
@@ -151,7 +130,6 @@ export interface UserConfig {
   env?: Partial<SandboxConfig["env"]>;
   resources?: Partial<ResourcesConfig>;
   vm?: Partial<VmConfig>;
-  terminal?: Partial<SandboxConfig["terminal"]>;
   writeBack?: Partial<WriteBackConfig>;
   agentFiles?: string[];
   setup?: string[][];
@@ -162,7 +140,5 @@ export interface UserConfig {
 
 export interface EffectiveConfig {
   config: SandboxConfig;
-  sources: Record<string, ConfigSource>;
+  configured: string[];
 }
-
-export type ConfigSource = "default" | "config";

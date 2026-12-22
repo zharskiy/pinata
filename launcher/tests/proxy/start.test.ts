@@ -22,8 +22,7 @@ const REPO = "1".repeat(64);
 
 const SECRET = "env-secret-value-0123456789";
 
-const EGRESS_CHANGED =
-  "the network allow and deny settings changed and now apply to every pi running in the sandbox";
+const EGRESS_CHANGED = "the egress settings changed and now apply to every pi running in the sandbox";
 
 const state = { stateDir: "" };
 
@@ -34,7 +33,6 @@ const files = () => stateLayout(state.stateDir).proxy;
 const inputFor = async (overrides: Partial<ProxyInput> = {}): Promise<ProxyInput> => ({
   token: await proxyToken(state.stateDir),
   allow: ["registry.npmjs.org"],
-  deny: [],
   privateHosts: [],
   rules: [],
   derivedHosts: [],
@@ -115,7 +113,7 @@ describe("ensureProxy", () => {
   }, 20_000);
 
   it("answers health and denials only after the preamble of the install token", async () => {
-    const input = await inputFor({ deny: ["blocked.test"] });
+    const input = await inputFor();
     const { proxy } = await ensure(input);
 
     await expect(plainGet(proxy.port, "/healthz", "127.0.0.1", "f".repeat(64))).rejects.toThrow();
@@ -124,12 +122,11 @@ describe("ensureProxy", () => {
       pid: proxy.pid,
     });
 
-    const refused = await openConnect(proxy.port, "blocked.test:443", input.token);
+    const refused = await openConnect(proxy.port, "elsewhere.test:443", input.token);
 
     refused.socket.destroy();
 
-    expect(refused.status).toBe(403);
-    expect((await readDenials(state.stateDir, 0)).map((denial) => denial.host)).toEqual(["blocked.test"]);
+    expect((await readDenials(state.stateDir, 0)).map((denial) => denial.host)).toEqual(["elsewhere.test"]);
   }, 20_000);
 
   it("keeps a proxy whose credentials changed while other launches live, with a notice, and replaces it after", async () => {
@@ -140,7 +137,7 @@ describe("ensureProxy", () => {
 
     expect(kept.proxy).toEqual(first.proxy);
     expect(kept.notices).toEqual([
-      "the credential, parent proxy or CA settings changed; the pi sessions running in the sandbox keep the earlier ones until they all exit (egress allow and deny changes apply now)",
+      "the credential, parent proxy or CA settings changed; the pi sessions running in the sandbox keep the earlier ones until they all exit (egress changes apply now)",
     ]);
 
     const replaced = await ensure(changed);
@@ -165,10 +162,10 @@ describe("ensureProxy", () => {
     expect(await denied(first.proxy.port, input.token, "kept.invalid")).toBeUndefined();
     expect(await denied(first.proxy.port, input.token, "added.invalid")).toBe("egress.allow");
 
-    const tightened = await ensure(await inputFor({ allow: ["kept.invalid"], deny: ["kept.invalid"] }), true);
+    const tightened = await ensure(await inputFor({ allow: [] }), true);
 
     expect(tightened).toEqual({ proxy: first.proxy, notices: [EGRESS_CHANGED] });
-    expect(await denied(first.proxy.port, input.token, "kept.invalid")).toBe("egress.deny");
+    expect(await denied(first.proxy.port, input.token, "kept.invalid")).toBe("egress.allow");
 
     const loosened = await ensure(await inputFor({ allow: ["kept.invalid", "added.invalid"] }), true);
 
@@ -189,6 +186,18 @@ describe("ensureProxy", () => {
 
     expect(routed.proxy).toEqual(first.proxy);
     expect(JSON.parse(await readFile(files().egress, "utf8")).hostMcp).toEqual([route]);
+  }, 20_000);
+
+  it("writes egress.json in a shape a proxy daemon started before the upgrade still accepts", async () => {
+    await ensure(await inputFor({ allow: ["kept.invalid"], privateHosts: ["git.invalid"] }));
+
+    expect(JSON.parse(await readFile(files().egress, "utf8"))).toEqual({
+      allow: ["kept.invalid"],
+      deny: [],
+      privateHosts: ["git.invalid"],
+      derivedHosts: [],
+      hostMcp: [],
+    });
   }, 20_000);
 
   it("restarts when the extra CA file changed", async () => {

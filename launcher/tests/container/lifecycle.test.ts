@@ -38,7 +38,7 @@ const specOf = (overrides: Partial<ContainerSpecInput> = {}) =>
   buildContainerSpec({
     workspace,
     config: sandboxConfig(),
-    image: { digest: "sha256:one", id: "sha256:image-one" },
+    image: { id: "sha256:image-one" },
     stateDir: LOCK_STATE,
     launchId: newLaunchId(),
     workspaceRoot: workspace.repoRoot,
@@ -49,7 +49,6 @@ const specOf = (overrides: Partial<ContainerSpecInput> = {}) =>
     servicePorts: [],
     renderDir: join(LOCK_STATE, "render"),
     hostSessions: { off: "host pi uses a custom session dir" },
-    binds: [],
     timeZone: "UTC",
     ...overrides,
   });
@@ -78,7 +77,7 @@ describe("startLaunchContainer", () => {
     const second = await startLaunchContainer({
       backend: fake.backend,
       spec: specOf({
-        image: { digest: "sha256:two", id: "sha256:image-two" },
+        image: { id: "sha256:image-two" },
       }),
     });
 
@@ -146,7 +145,7 @@ describe("volumes the sandbox writes", () => {
   const cachedSpec = () =>
     specOf({
       config: sandboxConfig({
-        mounts: { volumes: ["~/.cache/pip", { target: "/opt/data" }] },
+        mounts: { volumes: ["~/.cache/pip", "/opt/data"] },
       }),
     });
   const answering =
@@ -200,7 +199,7 @@ describe("volumes the sandbox writes", () => {
     expect(Object.keys(ROOT_EXEC_ENV)).toHaveLength(22);
   });
 
-  it("hands every owned volume and the home dirs above a shared cache to the sandbox user as root on each start", async () => {
+  it("hands every configured volume and the home dirs above a shared cache to the sandbox user as root on each start", async () => {
     const fake = createFakeBackend();
     await startLaunchContainer({ backend: fake.backend, spec: cachedSpec() });
 
@@ -248,7 +247,7 @@ describe("volumes the sandbox writes", () => {
     });
   });
 
-  it("tells the entrypoint to wait for the handover whenever the sandbox owns a volume", () => {
+  it("tells the entrypoint to wait for the handover whenever the sandbox has a configured volume", () => {
     expect(cachedSpec().env.PINATA_AWAIT_HANDOVER).toBe("1");
     expect(withVolumes("/opt/data").env.PINATA_AWAIT_HANDOVER).toBe("1");
     expect(specOf().env.PINATA_AWAIT_HANDOVER).toBeUndefined();

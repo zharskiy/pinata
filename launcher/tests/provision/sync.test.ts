@@ -84,32 +84,6 @@ describe("syncVolumeFiles with a configured allowlist", () => {
     expect(await env.host("pi-footer.json")).toEqual({ layout: "narrow", secret: "host" });
   });
 
-  it("writes back no excluded key and checks a key with its configured spec", async () => {
-    const env = await setup();
-    const allowlist: WriteBackTable = {
-      ...TEST_WRITE_BACK,
-      "settings.json": { editorPaddingX: { type: "integer", min: 0, max: 8 } },
-    };
-
-    await env.writeHost("settings.json", { theme: "a", editorPaddingX: 1 });
-
-    await env.sync(allowlist);
-
-    await env.writeVolume("settings.json", { theme: "b", editorPaddingX: 9 });
-
-    expect(await env.sync(allowlist)).toEqual({
-      changes: [],
-      notices: ["settings.json: editorPaddingX in the sandbox is not a valid value; not written back"],
-    });
-
-    await env.writeVolume("settings.json", { theme: "b", editorPaddingX: 4 });
-
-    expect((await env.sync(allowlist)).changes).toEqual([
-      "settings.json editorPaddingX: 1 → 4 written to the host",
-    ]);
-    expect(await env.host("settings.json")).toEqual({ theme: "a", editorPaddingX: 4 });
-  });
-
   it("writes nothing back with an empty allowlist, and still copies the extension files in", async () => {
     const env = await setup();
 

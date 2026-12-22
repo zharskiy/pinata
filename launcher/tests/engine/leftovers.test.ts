@@ -4,16 +4,12 @@ import { installIdOf } from "../../engine/index.ts";
 import { createFakeEngine, type FakeEngine } from "../support/fake-engine.ts";
 import { createFakeRunner } from "../support/fake-runner.ts";
 
-const IMAGE = "example.test/pinata:1";
-
-const DIGEST = `sha256:${"d".repeat(64)}`;
-
 const engines: FakeEngine[] = [];
 
 const UNTAGGED = `sha256:${"e".repeat(64)}`;
 
 const backendOn = async (diskUsage?: unknown, imageListing?: unknown[]) => {
-  const engine = await createFakeEngine({ registry: { [IMAGE]: DIGEST }, diskUsage, imageListing });
+  const engine = await createFakeEngine({ diskUsage, imageListing });
 
   engines.push(engine);
 

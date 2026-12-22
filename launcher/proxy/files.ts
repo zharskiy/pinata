@@ -12,7 +12,6 @@ export const DAEMON_FAILURE_TAG = "pinata-proxy failed:";
 
 export interface EgressSettings {
   allow: string[];
-  deny: string[];
   privateHosts: string[];
   derivedHosts: string[];
   hostMcp: HostMcpRoute[];
@@ -39,7 +38,6 @@ export interface ProxyRecord {
 
 export const egressSettingsOf = (input: EgressSettings): EgressSettings => ({
   allow: input.allow,
-  deny: input.deny,
   privateHosts: input.privateHosts,
   derivedHosts: input.derivedHosts,
   hostMcp: input.hostMcp,
@@ -85,7 +83,6 @@ export const parseEgressSettings = (
   return value !== undefined &&
     hostMcp !== undefined &&
     isTextList(value.allow) &&
-    isTextList(value.deny) &&
     isTextList(value.privateHosts) &&
     isTextList(value.derivedHosts)
     ? egressSettingsOf({ ...(value as unknown as EgressSettings), hostMcp })

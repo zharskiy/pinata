@@ -22,7 +22,6 @@ export interface SandboxImageInput {
 
 export interface SandboxImage {
   reference: string;
-  digest: string;
   id: string;
 }
 
@@ -47,7 +46,7 @@ const preparedImage = async (input: SandboxImageInput): Promise<SandboxImage> =>
     await removeStaleImages(input.backend, input.stateDir).catch(() => undefined);
   }
 
-  return { reference: inputs.tag, digest: image.digest, id: image.id };
+  return { reference: inputs.tag, id: image.id };
 };
 
 export const ensureSandboxImage = (input: SandboxImageInput): Promise<SandboxImage> =>

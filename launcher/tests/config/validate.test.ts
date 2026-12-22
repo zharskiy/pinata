@@ -7,12 +7,12 @@ describe("validateConfig", () => {
       $schema: "../schema/sandbox-config.schema.json",
       image: { packages: ["chromium"] },
       egress: {
-        allow: ["github.com", "*.acme.test", "git.acme.test:2222", "*.acme.test:8443"],
+        allow: ["github.com", "git.acme.test"],
       },
       workspaceRoot: "~/work",
-      mounts: { volumes: ["~/.npm"], binds: [{ source: "~/ref", target: "/srv/ref" }] },
+      mounts: { volumes: ["~/.npm", { target: "/srv/ref", source: "~/ref" }] },
       setup: [["npm", "ci"]],
-      env: { allow: ["TERM", "EDITOR"] },
+      env: { set: { EDITOR: "vi" } },
       resources: { pids: 8192, shmMiB: 512 },
     };
 
@@ -34,8 +34,8 @@ describe("validateConfig", () => {
     expect(configProblem({ workspaceRoot: "rel\u007f‎" })).toBe(
       'config: workspaceRoot "rel\\u007F\\u200E" must be an absolute path or start with ~/',
     );
-    expect(configProblem({ writeBack: { exclude: { "settings.json": ["x‮"] } } })).toBe(
-      'config: writeBack.exclude["settings.json"][0] "x\\u202E" is not a built-in write-back key of settings.json',
+    expect(configProblem({ mounts: { volumes: ["~/a /.."] } })).toBe(
+      'config: mounts.volumes[0] "~/a\\u2028/.." must not hold empty, . or .. segments',
     );
   });
 
@@ -55,20 +55,18 @@ describe("validateConfig", () => {
     expect(configProblem({ workspaceRoot: "~/work" })).toBeUndefined();
   });
 
-  it("reads egress entries with one host grammar: underscores and any case, no IP, loopback, port 80 or padded port", () => {
-    expect(configProblem({ egress: { allow: ["a_b.Corp.test", "*.svc_x.test:8443"] } })).toBeUndefined();
+  it("reads egress.allow as plain host names: underscores and any case, no IP, loopback or anything but a host name", () => {
+    expect(configProblem({ egress: { allow: ["a_b.Corp.test"] } })).toBeUndefined();
     expect(
-      ["10.0.0.5:8443", "::1", "foo.123", "db.localhost:8443", "a.test:00443", "a.test:0x50", "a.test."].map(
-        (entry) => configProblem({ egress: { deny: [entry] } }),
+      ["10.0.0.5", "::1", "foo.123", "db.localhost", "*.acme.test"].map((entry) =>
+        configProblem({ egress: { allow: [entry] } }),
       ),
     ).toEqual([
-      "config: egress.deny[0] must not be an IP address",
-      "config: egress.deny[0] must not be an IP address",
-      "config: egress.deny[0] must not be an IP address",
-      "config: egress.deny[0] must not name loopback",
-      "config: egress.deny[0] has a port that is not a number from 1 to 65535",
-      "config: egress.deny[0] must be a host name or host:port",
-      "config: egress.deny[0] must be a host name or host:port",
+      "config: egress.allow[0] must not be an IP address",
+      "config: egress.allow[0] must not be an IP address",
+      "config: egress.allow[0] must not be an IP address",
+      "config: egress.allow[0] must not name loopback",
+      "config: egress.allow[0] must be a host name",
     ]);
   });
 
@@ -76,9 +74,7 @@ describe("validateConfig", () => {
     const bare = "ab".repeat(32);
     const colons = Array.from({ length: 32 }, () => "AB").join(":");
 
-    expect(
-      configProblem({ tls: { extraCa: [{ sha256: bare }, { sha256: colons }, { file: "~/ca.pem" }] } }),
-    ).toBe(undefined);
+    expect(configProblem({ tls: { extraCa: [{ sha256: bare }, { sha256: colons }] } })).toBe(undefined);
     expect(configProblem({ tls: { extraCa: [{ sha256: "ab".repeat(31) }] } })).toBe(
       "config: tls.extraCa[0].sha256 must be 64 hex digits, colons optional",
     );
@@ -88,38 +84,12 @@ describe("validateConfig", () => {
     expect(configProblem({ tls: { extraCa: [{ sha256: `:${bare}` }] } })).toBe(
       "config: tls.extraCa[0].sha256 must be 64 hex digits, colons optional",
     );
-    expect(configProblem({ tls: { extraCa: [{ sha256: bare, file: "~/ca.pem" }] } })).toBe(
-      "config: tls.extraCa[0].file is not a known key",
-    );
   });
 
   it("drops a trailing slash from volume targets", () => {
     expect(validateConfig({ mounts: { volumes: ["~/.npm/"] } })).toEqual({
       mounts: { volumes: ["~/.npm"] },
     });
-  });
-
-  it("refuses forwarding environment variables that look like secrets", () => {
-    expect(configProblem({ env: { allow: ["EDITOR", "GITHUB_TOKEN"] } })).toBe(
-      "config: env.allow[1] GITHUB_TOKEN looks like a secret and stays on the host",
-    );
-    [
-      "AWS_SECRET_ACCESS_KEY",
-      "npm_password",
-      "MY_CREDENTIALS",
-      "GATEWAY_API_KEY",
-      "DB_PASSWD",
-      "GPG_PASSPHRASE",
-      "SESSION_JWT",
-    ].forEach((name) => {
-      expect(configProblem({ env: { allow: [name] } })).toContain("looks like a secret");
-    });
-  });
-
-  it("refuses forwarding a variable the launcher sets inside the container", () => {
-    expect(configProblem({ env: { allow: ["http_proxy"] } })).toBe(
-      "config: env.allow[0] http_proxy is set by pinata and is not forwarded",
-    );
   });
 
   it("sets literal env.set values and refuses a name the launcher sets, naming the key", () => {
@@ -159,14 +129,14 @@ describe("validateConfig", () => {
         `config: agentFiles[0] ${name} looks like a secret and is never copied into the sandbox`,
       );
     });
-    ["settings.json", "pi-team.json"].forEach((name) => {
+    expect(configProblem({ agentFiles: ["pi-team.json"] })).toBe(
+      "config: agentFiles[0] pi-team.json is a settings file; list it in writeBack.add",
+    );
+    ["Skills", "settings.json"].forEach((name) => {
       expect(configProblem({ agentFiles: [name] })).toBe(
-        `config: agentFiles[0] ${name} is a settings file; list it in writeBack.add`,
+        `config: agentFiles[0] ${name} is always copied into the sandbox`,
       );
     });
-    expect(configProblem({ agentFiles: ["Skills"] })).toBe(
-      "config: agentFiles[0] Skills is always copied into the sandbox",
-    );
   });
 
   it("takes a whole env.set value naming a variable pinata sets as a reference and refuses any other such name", () => {
@@ -204,15 +174,15 @@ describe("validateConfig", () => {
       `config: workspaceRoot ${"x".repeat(200)}... must be an absolute path or start with ~/`,
     );
     expect(configProblem({ egress: { allow: ["https://user:sk-live@x.test"] } })).toBe(
-      "config: egress.allow[0] must be a host name or host:port",
+      "config: egress.allow[0] must be a host name",
     );
     expect(
       configProblem({
         credentials: {
-          rules: [{ id: "r", host: "x.test", header: "a", template: "sk-live", secret: { env: "A" } }],
+          rules: [{ id: "r", host: "x.test", placeholder: "sk-live", secret: { command: ["a"] } }],
         },
       }),
-    ).toBe("config: credentials.rules[0].template must contain {secret}");
+    ).toBe("config: credentials.rules[0].placeholder must start with pinata- or sk-pinata-");
   });
 
   it("takes update.check and update.command as an argv", () => {

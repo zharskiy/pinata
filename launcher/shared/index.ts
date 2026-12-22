@@ -21,6 +21,7 @@ export {
   readText,
   writeJsonFile,
 } from "./json-file.ts";
+export { jsonPointerValue } from "./json-pointer.ts";
 export { isLive, processMark, terminateProcess } from "./liveness.ts";
 export type { McpAuthEntry, McpLoginState } from "./mcp-auth-key.ts";
 export {
@@ -94,12 +95,4 @@ export { strictJson, withoutBom } from "./strict-json.ts";
 export type { TarContents } from "./tar.ts";
 export { entryBlocks, numericField, paddingOf, TAR_BLOCK, tarOf } from "./tar.ts";
 export { isControlChar, lastLine, printable } from "./terminal-text.ts";
-export type { ToolConfigFormat, UrlPart } from "./tool-config.ts";
-export {
-  isToolConfigKey,
-  TOOL_CONFIG_FORMATS,
-  toolConfigValue,
-  URL_PARTS,
-  urlPartOf,
-} from "./tool-config.ts";
 export { isSafeVersion } from "./version.ts";

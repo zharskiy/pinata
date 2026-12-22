@@ -9,7 +9,6 @@ export interface SandboxStatusInput {
     shmMiB?: number;
   };
   volumes: string[];
-  binds: string[];
   setup: string[][];
   services: Array<{ name: string; command: string[]; ready?: string[]; ports: number[] }>;
 }

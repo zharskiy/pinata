@@ -1,16 +1,10 @@
 import { type Dirent, readdirSync } from "node:fs";
 import { statfs } from "node:fs/promises";
 import { join } from "node:path";
-import {
-  errorMessage,
-  isDirectorySync,
-  isPlainObject,
-  signalExitCode,
-} from "../../../shared/helpers/index.ts";
-import { getPath, validateConfigFile } from "../../config/index.ts";
+import { errorMessage, isDirectorySync, signalExitCode } from "../../../shared/helpers/index.ts";
+import { validateConfigFile } from "../../config/index.ts";
 import { LauncherError, launcherRoot, tildeForm } from "../../shared/index.ts";
 import type { VmApplied } from "../../vm/index.ts";
-import { hostBinds } from "../../workspace/index.ts";
 import type { Backend } from "../core/backend.ts";
 import { vmSessions } from "../core/busy.ts";
 import { type CliDeps, pathsOf, writeNotices } from "../core/deps.ts";
@@ -73,42 +67,27 @@ const detectFor = (deps: CliDeps, context: SetupContext) => (document: ConfigDoc
     statfs: deps.statfs ?? statfs,
   });
 
-const bindEntriesOf = (read: DocumentRead) => {
-  const binds = read.ok ? getPath(read.document.value, "mounts.binds") : undefined;
-
-  return (Array.isArray(binds) ? binds : []).filter(
-    (entry): entry is { source: string; target: string } =>
-      isPlainObject(entry) && typeof entry.source === "string" && typeof entry.target === "string",
-  );
-};
-
-const vmPlanFor = (deps: CliDeps, read: DocumentRead, root: string) => {
-  const binds = hostBinds(bindEntriesOf(read), { home: deps.home, env: deps.env, roots: [root] });
-
-  return vmSharesFor(deps, root, binds);
-};
-
 const sharePlanFor =
-  (deps: CliDeps, read: DocumentRead) =>
+  (deps: CliDeps) =>
   (root: Answers["root"]): SharePlan => {
     if (root === undefined) {
       return { problem: NO_ROOT };
     }
 
     try {
-      return { shares: vmPlanFor(deps, read, root).shares };
+      return { shares: vmSharesFor(deps, root).shares };
     } catch (error) {
       return { problem: errorMessage(error) };
     }
   };
 
-const shareNoticesFor = (deps: CliDeps, read: DocumentRead, root: Answers["root"]) => {
+const shareNoticesFor = (deps: CliDeps, root: Answers["root"]) => {
   if (root === undefined) {
     return [];
   }
 
   try {
-    return vmPlanFor(deps, read, root).notices;
+    return vmSharesFor(deps, root).notices;
   } catch {
     return [];
   }
@@ -166,7 +145,7 @@ export const planAll = async (deps: CliDeps, factsFor = (facts: HostFacts) => fa
 
   const facts = factsFor(await detectFor(deps, context)(document));
   const answers = answersWithoutAsking(document, facts, deps.env);
-  const plan = planOf(document, answers, facts, sharePlanFor(deps, read)(answers.root));
+  const plan = planOf(document, answers, facts, sharePlanFor(deps)(answers.root));
 
   if (plan.problems.length > 0) {
     throw new LauncherError(plan.problems.join("; "), `fix ${context.configFile}`);
@@ -176,15 +155,15 @@ export const planAll = async (deps: CliDeps, factsFor = (facts: HostFacts) => fa
     assertVmFitsHost(deps, plan.vm.size);
   }
 
-  return { context, read, document, facts, answers, plan };
+  return { context, document, facts, answers, plan };
 };
 
 export type Planned = Awaited<ReturnType<typeof planAll>>;
 
 export const applyAll = (deps: CliDeps, planned: Planned, frontOf: FrontOf) => {
-  const { context, read, document, facts, answers, plan } = planned;
+  const { context, document, facts, answers, plan } = planned;
 
-  writeNotices(deps, shareNoticesFor(deps, read, answers.root));
+  writeNotices(deps, shareNoticesFor(deps, answers.root));
 
   const front = frontOf(facts, { ...realTimers, now: deps.now });
 
@@ -254,7 +233,7 @@ const ask = (deps: CliDeps, ui: Ui) => {
       env: deps.env,
       readdir: folderNames,
       detect: detectFor(deps, context),
-      sharePlan: sharePlanFor(deps, read),
+      sharePlan: sharePlanFor(deps),
     };
 
     return runSetup(ioOf(ui), input, effectsFor(deps, context));

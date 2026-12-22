@@ -5,7 +5,7 @@ import { loginMissing } from "./errors.ts";
 
 const PI_AUTH_TTL_SECONDS = 240;
 
-const piAuthArgv = (piCommand: string[], ref: { piAuth: string; bearer?: boolean }) => [
+const piAuthArgv = (piCommand: string[], ref: { piAuth: string; bearer?: true }) => [
   ...piCommand,
   "auth",
   ref.bearer === true ? "print-bearer-token" : "print-api-key",
@@ -16,7 +16,7 @@ const piAuthArgv = (piCommand: string[], ref: { piAuth: string; bearer?: boolean
 
 export const piAuthSecret = (
   key: string,
-  ref: { piAuth: string; bearer?: boolean },
+  ref: { piAuth: string; bearer?: true },
   deps: { runner: CommandRunner; now: () => number; piCommand: string[]; hostAgentDir: string },
 ): Promise<CachedSecret> => {
   return commandSecret({

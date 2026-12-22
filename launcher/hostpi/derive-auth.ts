@@ -1,5 +1,5 @@
 import { isPlainObject } from "../../shared/helpers/index.ts";
-import type { SecretRef } from "../config/index.ts";
+import type { RuleBody, SecretRef } from "../config/index.ts";
 import { isSecretName, jwtShapedPlaceholder } from "../shared/index.ts";
 import { noHostNotice, providerEndpoints } from "./provider-endpoints.ts";
 import {
@@ -7,7 +7,6 @@ import {
   mergeSections,
   noticeOnly,
   placeholderOf,
-  type RuleBody,
   rulesFor,
   type Section,
 } from "./rules.ts";

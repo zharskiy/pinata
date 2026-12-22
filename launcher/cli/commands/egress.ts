@@ -1,5 +1,5 @@
 import { counted } from "../../../shared/helpers/index.ts";
-import { authorityOf, matchesDenyEntry, parseEntry, parseHostEntry, TLS_PORT } from "../../config/index.ts";
+import { authorityOf, parseHostEntry, TLS_PORT } from "../../config/index.ts";
 import { addGrant, type Grant, readGrants, revokeGrants } from "../../grants/index.ts";
 import { LauncherError } from "../../shared/index.ts";
 import { type LaunchContext, openContext } from "../core/context.ts";
@@ -20,13 +20,13 @@ const usage = (problem: string) => new LauncherError(problem, usageOf("egress"))
 const isFlag = (arg: string) => arg.startsWith("-");
 
 const parseTarget = (text: string | undefined): Target => {
-  const entry = parseHostEntry((text ?? "").trim(), { wildcard: false, port: true });
+  const entry = parseHostEntry((text ?? "").trim(), true);
 
   if ("problem" in entry) {
     throw usage(`egress: ${text ?? "(none)"} ${entry.problem}`);
   }
 
-  return { host: entry.pattern, port: entry.port ?? TLS_PORT };
+  return { host: entry.host, port: entry.port ?? TLS_PORT };
 };
 
 const targetArgs = (command: string, args: string[]) => {
@@ -44,26 +44,9 @@ const targetArgs = (command: string, args: string[]) => {
 
 const grantText = (grant: Grant) => authorityOf(grant.host, grant.port);
 
-const assertNotDenied = (context: LaunchContext, target: Target) => {
-  const entry = context.effective.config.egress.deny.find((text) => {
-    const { pattern, port } = parseEntry(text);
-
-    return matchesDenyEntry(target.host, pattern) && (port ?? target.port) === target.port;
-  });
-
-  if (entry !== undefined) {
-    throw new LauncherError(
-      `egress: ${authorityOf(target.host, target.port)} is denied by the egress.deny entry ${entry}, which a grant cannot override`,
-      "pinata config shows the layers that set egress.deny",
-    );
-  }
-};
-
 const allow = async (deps: CliDeps, args: string[]) => {
   const { target } = targetArgs("egress allow", args);
   const { context } = await openContext(deps, "host");
-
-  assertNotDenied(context, target);
 
   const grant = await addGrant(context.stateDir, target, deps.now());
 

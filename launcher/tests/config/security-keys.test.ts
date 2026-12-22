@@ -7,48 +7,19 @@ const rule = (overrides: Record<string, unknown> = {}) => ({
   id: "corp-llm",
   host: "llm.corp.test",
   placeholder: "pinata-corp",
-  secret: { env: "CORP_LLM_KEY" },
+  secret: { command: ["security", "find-generic-password", "-w"] },
   ...overrides,
 });
 
 const FULL_CONFIG = {
-  credentials: {
-    rules: [
-      rule(),
-      rule({
-        id: "git",
-        host: "git.corp.test",
-        port: 8443,
-        pathPrefix: "/repos",
-        placeholder: undefined,
-        header: "authorization",
-        template: "Basic {secret}",
-      }),
-      rule({ id: "npm", header: "authorization", template: "Bearer {secret}", secret: { piAuth: "corp" } }),
-      rule({ id: "file", secret: { file: "~/.corp/token.json", key: "/token" } }),
-      rule({
-        id: "npmrc",
-        secret: { file: "~/.npmrc", format: "npmrc", key: "//npm.corp.test/:_authToken" },
-      }),
-      rule({
-        id: "pip",
-        secret: { file: "~/.config/pip/pip.conf", format: "ini", key: "global.index-url", url: "password" },
-      }),
-      rule({ id: "pipenv", secret: { env: "PIP_INDEX_URL", url: "password" } }),
-      rule({ id: "cmd", secret: { command: ["security", "find-generic-password", "-w"] } }),
-      rule({ id: "mcp", secret: { mcpOAuth: { server: "docs", url: "https://mcp.corp.test/mcp" } } }),
-      rule({ id: "bearer", secret: { piAuth: "corp", bearer: true } }),
-    ].map((entry) => JSON.parse(JSON.stringify(entry))),
-    derive: { hosts: ["*.corp.test", "api.example.test"] },
-  },
+  credentials: { rules: [rule(), rule({ id: "second", placeholder: "sk-pinata-second" })] },
   egress: {
-    deny: ["paste.example.test", "*.tracker.test:8443"],
-    privateHosts: ["*.corp.internal", "git.corp.internal"],
+    allow: ["paste.example.test"],
+    privateHosts: ["git.corp.internal"],
   },
-  tls: { extraCa: [{ file: "/etc/corp/ca.pem" }, { sha256: "0123456789abcdef".repeat(4) }] },
+  tls: { extraCa: [{ sha256: "0123456789abcdef".repeat(4) }] },
   image: {
     packages: ["chromium", "libnss3=2:3.87-1"],
-    npmGlobal: ["@scope/tool@1.2.3", "plain@0.1.0-beta.1"],
     dockerfile: "/etc/pinata/layer.Dockerfile",
     lockfile: "/etc/pinata/pnpm-lock.yaml",
   },
@@ -57,14 +28,6 @@ const FULL_CONFIG = {
 describe("validateConfig with the credential, egress, tls and image keys", () => {
   it("accepts every key and returns the config", () => {
     expect(validateConfig(FULL_CONFIG)).toEqual(FULL_CONFIG);
-  });
-
-  it("accepts credentials as rules and derive only", () => {
-    expect(configProblem({ credentials: { rules: [rule()] } })).toBeUndefined();
-    expect(
-      configProblem({ credentials: { rules: [rule({ placeholder: "sk-pinata-corp" })] } }),
-    ).toBeUndefined();
-    expect(configProblem({ credentials: { derive: { hosts: [] } } })).toBeUndefined();
   });
 
   it("refuses malformed rules with the dotted key", () => {
@@ -83,48 +46,14 @@ describe("validateConfig with the credential, egress, tls and image keys", () =>
       [rule({ host: "10.0.0.1" }), "credentials.rules[0].host must not be an IP address"],
       [rule({ host: "localhost" }), "credentials.rules[0].host must not name loopback"],
       [rule({ host: "llm.corp.test:443" }), "credentials.rules[0].host must be a host name"],
-      [rule({ port: 70000 }), "credentials.rules[0].port must be at most 65535"],
-      [rule({ port: 1.5 }), "credentials.rules[0].port must be a whole number"],
-      [rule({ pathPrefix: "repos" }), "credentials.rules[0].pathPrefix must start with /"],
       [
         rule({ placeholder: "corp" }),
         "credentials.rules[0].placeholder must start with pinata- or sk-pinata-",
       ],
-      [rule({ header: "x-key", template: "{token}" }), "credentials.rules[0].template must contain {secret}"],
-      [rule({ placeholder: undefined }), "credentials.rules[0] needs a placeholder or a header"],
-      [rule({ template: "{secret}" }), "credentials.rules[0] template needs a header"],
-      [
-        rule({ secret: {} }),
-        "credentials.rules[0].secret must set one of env, file, command, piAuth, mcpOAuth",
-      ],
-      [rule({ secret: { env: "A", piAuth: "b" } }), "credentials.rules[0].secret.piAuth is not a known key"],
+      [rule({ placeholder: undefined }), "credentials.rules[0].placeholder is required"],
+      [rule({ secret: {} }), "credentials.rules[0].secret.command is required"],
       [rule({ secret: { command: [] } }), "credentials.rules[0].secret.command must not be empty"],
-      [
-        rule({ secret: { file: "rel.json", key: "/a" } }),
-        "credentials.rules[0].secret.file must be an absolute path or start with ~/",
-      ],
-      [
-        rule({ secret: { file: "/a.json", key: "a" } }),
-        "credentials.rules[0].secret key does not fit the json format",
-      ],
-      [rule({ secret: { file: "/a.json" } }), "credentials.rules[0].secret.key is required"],
-      [
-        rule({ secret: { env: "URL", url: "host" } }),
-        "credentials.rules[0].secret.url must be one of password, username",
-      ],
-      [
-        rule({ secret: { file: "/pip.conf", format: "ini", key: "index-url" } }),
-        "credentials.rules[0].secret key does not fit the ini format",
-      ],
-      [
-        rule({ secret: { file: "/a", format: "yaml", key: "a" } }),
-        "credentials.rules[0].secret.format must be one of json, npmrc, ini, maven-servers",
-      ],
       [rule({ nope: "value" }), "credentials.rules[0].nope is not a known key"],
-      [
-        rule({ secret: { mcpOAuth: { server: "docs", url: "http://mcp.test" } } }),
-        "credentials.rules[0].secret.mcpOAuth.url must be an https URL",
-      ],
     ];
 
     cases.forEach(([entry, message]) => {
@@ -140,15 +69,15 @@ describe("validateConfig with the credential, egress, tls and image keys", () =>
     );
   });
 
-  it("refuses private hosts that are IP literals or loopback", () => {
+  it("refuses private hosts that are IP literals, loopback or not a host name", () => {
     expect(configProblem({ egress: { privateHosts: ["10.1.2.3"] } })).toBe(
       "config: egress.privateHosts[0] must not be an IP address",
     );
     expect(configProblem({ egress: { privateHosts: ["::1"] } })).toBe(
       "config: egress.privateHosts[0] must not be an IP address",
     );
-    expect(configProblem({ egress: { privateHosts: ["gw.corp.test:443"] } })).toBe(
-      "config: egress.privateHosts[0] must be a host name or *.domain",
+    expect(configProblem({ egress: { privateHosts: ["*.corp.test"] } })).toBe(
+      "config: egress.privateHosts[0] must be a host name",
     );
     expect(configProblem({ egress: { privateHosts: ["localhost"] } })).toBe(
       "config: egress.privateHosts[0] must not name loopback",
@@ -161,20 +90,8 @@ describe("validateConfig with the credential, egress, tls and image keys", () =>
   it("checks the extra CA and image shapes", () => {
     const cases: Array<[unknown, string]> = [
       [{ tls: { extraCa: [{ sha256: 1 }] } }, "tls.extraCa[0].sha256 must be a string"],
-      [{ tls: { extraCa: [{ url: "https://ca.test" }] } }, "tls.extraCa[0] must set one of sha256, file"],
+      [{ tls: { extraCa: [{ file: "/etc/corp/ca.pem" }] } }, "tls.extraCa[0].file is not a known key"],
       [{ image: { packages: ["Bad Name"] } }, "image.packages[0] Bad Name must be a package name"],
-      [
-        { image: { npmGlobal: ["tool"] } },
-        "image.npmGlobal[0] must be an npm name@version, no URL, path or git source",
-      ],
-      [
-        { image: { npmGlobal: ["git+https://x.test/t.git"] } },
-        "image.npmGlobal[0] must be an npm name@version, no URL, path or git source",
-      ],
-      [
-        { image: { npmGlobal: ["tool@latest"] } },
-        "image.npmGlobal[0] must be an npm name@version, no URL, path or git source",
-      ],
       [
         { image: { dockerfile: "layer.Dockerfile" } },
         "image.dockerfile layer.Dockerfile must be an absolute path or start with ~/",
@@ -185,23 +102,21 @@ describe("validateConfig with the credential, egress, tls and image keys", () =>
       ],
     ];
 
-    cases.forEach(([layer, message]) => {
-      expect(configProblem(layer)).toBe(`config: ${message}`);
+    cases.forEach(([config, message]) => {
+      expect(configProblem(config)).toBe(`config: ${message}`);
     });
   });
 
   it("never puts a configured value into a message", () => {
-    const layers = [
+    const configs = [
       { egress: { parentProxy: `http://user:${SECRET_VALUE}@proxy.test:3128` } },
       { credentials: { rules: [rule({ placeholder: SECRET_VALUE })] } },
-      { credentials: { rules: [rule({ header: "x-key", template: SECRET_VALUE })] } },
       { egress: { privateHosts: [`${SECRET_VALUE}:1`] } },
-      { egress: { deny: [`${SECRET_VALUE}/path`] } },
-      { image: { npmGlobal: [SECRET_VALUE] } },
+      { egress: { allow: [`${SECRET_VALUE}/path`] } },
     ];
 
-    layers.forEach((layer) => {
-      const message = configProblem(layer) ?? "";
+    configs.forEach((config) => {
+      const message = configProblem(config) ?? "";
 
       expect(message).not.toBe("");
       expect(message).not.toContain(SECRET_VALUE);

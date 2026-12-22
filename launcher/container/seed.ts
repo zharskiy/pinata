@@ -65,9 +65,8 @@ export const volumeSeeds = (
 
   return sources.flatMap((source) => {
     const volume = volumes[source.index];
-    const entry = config.mounts.volumes[source.index];
 
-    if (volume === undefined || entry === undefined) {
+    if (volume === undefined) {
       return [];
     }
 
@@ -76,7 +75,7 @@ export const volumeSeeds = (
         requested: source.requested,
         source: source.source,
         shownSource: printable(source.written),
-        shownTarget: printable(typeof entry === "string" ? entry : entry.target),
+        shownTarget: printable(volume.identity),
         target: volume.target,
         volume: volume.name,
       },

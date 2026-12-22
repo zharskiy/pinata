@@ -6,39 +6,31 @@ export type HeaderPair = readonly [string, string];
 
 export interface ScrubSecret {
   value: string;
-  placeholder?: string;
+  placeholder: string;
 }
 
-const REDACTED = "pinata-redacted";
-
 const FETCH_RESERVED = "sec-";
-
-const pathMatches = (prefix: string | undefined, path: string) =>
-  prefix === undefined || path === prefix || path.startsWith(prefix.endsWith("/") ? prefix : `${prefix}/`);
-
-const prefixLength = (rule: CredentialRule) => rule.pathPrefix?.length ?? 0;
 
 export const rulesOfHost = (rules: CredentialRule[], host: string) =>
   rules.filter((rule) => normalizeHost(rule.host) === normalizeHost(host));
 
-export const matchRules = (rules: CredentialRule[], host: string, port: number, path: string) =>
-  rulesOfHost(rules, host)
-    .filter((rule) => (rule.port ?? TLS_PORT) === port)
-    .filter((rule) => pathMatches(rule.pathPrefix, path))
-    .sort((left, right) => prefixLength(right) - prefixLength(left));
+export const matchRules = (rules: CredentialRule[], host: string, port: number) =>
+  rulesOfHost(rules, host).filter((rule) => (rule.port ?? TLS_PORT) === port);
 
 const BASIC = /^Basic\s+([A-Za-z0-9+/=]+)$/i;
+
+const decodedBasic = (encoded: string) => Buffer.from(encoded, "base64").toString("latin1");
 
 const basicText = (value: string) => {
   const encoded = BASIC.exec(value)?.[1];
 
-  return encoded === undefined ? undefined : Buffer.from(encoded, "base64").toString("latin1");
+  return encoded === undefined ? undefined : decodedBasic(encoded);
 };
 
 const viewOf = (value: string) => basicText(value) ?? value;
 
-const carries = (value: string, placeholder: string | undefined) =>
-  placeholder !== undefined && placeholder !== "" && viewOf(value).includes(placeholder);
+const carries = (value: string, placeholder: string) =>
+  placeholder !== "" && viewOf(value).includes(placeholder);
 
 export const withoutOtherPlaceholders = (
   headers: HeaderPair[],
@@ -85,22 +77,22 @@ const latin1 = (text: string) => Buffer.from(text, "utf8").toString("latin1");
 
 const substituteOne = (pair: HeaderPair, rule: CredentialRule, secret: string): Substituted => {
   const [name, value] = pair;
-  const placeholder = rule.placeholder ?? "";
+  const { placeholder } = rule;
 
   if (!isCarrier(name, rule) || !carries(value, placeholder)) {
     return { pair };
   }
 
-  const decoded = basicText(value);
+  const original = BASIC.exec(value)?.[1];
 
-  if (decoded === undefined) {
+  if (original === undefined) {
     return { pair: [name, replaceLiteral(value, placeholder, secret)] };
   }
 
-  const filled = replaceLiteral(decoded, placeholder, latin1(secret));
+  const filled = replaceLiteral(decodedBasic(original), placeholder, latin1(secret));
   const encoded = Buffer.from(filled, "latin1").toString("base64");
 
-  return { pair: [name, `Basic ${encoded}`], sent: { value: encoded, placeholder: BASIC.exec(value)?.[1] } };
+  return { pair: [name, `Basic ${encoded}`], sent: { value: encoded, placeholder: original } };
 };
 
 const substitute = (headers: HeaderPair[], rule: CredentialRule, secret: string): RewrittenHeaders => {
@@ -113,9 +105,7 @@ const substitute = (headers: HeaderPair[], rule: CredentialRule, secret: string)
 };
 
 const setRuleHeader = (headers: HeaderPair[], rule: CredentialRule, secret: string) => {
-  const header = rule.header;
-
-  if (header === undefined) {
+  if (rule.header === undefined) {
     return headers;
   }
 
@@ -128,7 +118,7 @@ const setRuleHeader = (headers: HeaderPair[], rule: CredentialRule, secret: stri
 
   return [
     ...headers.filter(([name]) => !isRuleHeader(name, rule)),
-    [header, fillTemplate(rule.template, secret)] as const,
+    [rule.header, fillTemplate(rule.template, secret)] as const,
   ];
 };
 
@@ -154,7 +144,7 @@ export const rewriteRequestHeaders = (
 const scrubValue = (value: string, secrets: ScrubSecret[]) =>
   secrets
     .filter((secret) => secret.value !== "")
-    .reduce((text, secret) => replaceLiteral(text, secret.value, secret.placeholder ?? REDACTED), value);
+    .reduce((text, secret) => replaceLiteral(text, secret.value, secret.placeholder), value);
 
 export const scrubResponseHeaders = (headers: HeaderPair[], secrets: ScrubSecret[]): HeaderPair[] =>
   headers.map(([name, value]): HeaderPair => [name, scrubValue(value, secrets)]);

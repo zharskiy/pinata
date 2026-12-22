@@ -62,7 +62,6 @@ interface Setup {
   lima?: (paths: Paths) => YamlMount[];
   answers?: ColimaAnswers;
   backend?: Partial<Backend>;
-  config?: unknown;
   workspaceRoot?: false;
 }
 
@@ -115,10 +114,6 @@ const launchWith = async (setup: Setup = {}) => {
   await writeLimaMounts(paths.home, (setup.lima ?? homeAndState)(paths));
 
   await writeColimaMounts(paths.home, (setup.lima ?? homeAndState)(paths));
-
-  if (setup.config !== undefined) {
-    await harness.writeJson(harness.userConfigFile, setup.config);
-  }
 
   return {
     harness,
@@ -408,7 +403,7 @@ describe("the coverage of the VM shares", () => {
   });
 });
 
-const launchWithRoot = async (setup: Omit<Setup, "config"> & { root?: (paths: Paths) => string } = {}) => {
+const launchWithRoot = async (setup: Setup & { root?: (paths: Paths) => string } = {}) => {
   const context = await launchWith(setup);
   const workspaceRoot = (setup.root ?? (({ repoRoot }) => repoRoot))(context.paths);
 

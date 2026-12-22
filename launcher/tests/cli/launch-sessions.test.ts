@@ -13,7 +13,7 @@ import { liveLaunches, registerLaunch } from "../../launches/index.ts";
 import { processMark, sha256Hex, stateLayout } from "../../shared/index.ts";
 import { FAKE_NETWORK } from "../support/fake-backend.ts";
 import { exists } from "../support/temp-dir.ts";
-import { createFakeBackend, createHarness, fakeHarness, piSessions, sweepNow } from "./harness.ts";
+import { createFakeBackend, createHarness, fakeHarness, sweepNow } from "./harness.ts";
 
 const OTHER_LAUNCH = "00000000000000aa";
 
@@ -295,13 +295,11 @@ describe("a config change while other sessions of the repository are live", () =
 
     expect(await run([], harness.deps)).toBe(0);
 
-    await harness.writeJson(harness.userConfigFile, { env: { allow: ["EDITOR"] } });
-
-    harness.deps.env.EDITOR = "vi";
+    await harness.writeJson(harness.userConfigFile, { env: { set: { EDITOR: "vi" } } });
 
     expect(await run([], harness.deps)).toBe(0);
     expect(fake.created).toHaveLength(2);
-    expect(piSessions(fake).at(-1)?.spec.env.EDITOR).toBe("vi");
+    expect(fake.created.at(-1)?.spec?.env.EDITOR).toBe("vi");
   });
 });
 

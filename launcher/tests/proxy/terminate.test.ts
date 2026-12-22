@@ -37,6 +37,8 @@ const MISSING_PLACEHOLDER = "pinata-fedcba9876543210fedcba98";
 
 const EXPIRED_PLACEHOLDER = "pinata-0f1e2d3c4b5a69788796a5b4";
 
+const ALT_PLACEHOLDER = "pinata-112233445566778899aabbcc";
+
 const EXPIRED_LOGIN = "the provider-x login on the host is missing or expired";
 
 const SECRET = "real-llm-secret";
@@ -62,20 +64,20 @@ const RULES: CredentialRule[] = [
   {
     id: "missing",
     host: "api.test",
-    pathPrefix: "/mcp",
     placeholder: MISSING_PLACEHOLDER,
     secret: { env: "NONE" },
   },
+  { id: "alt", host: "api.test", port: 8443, placeholder: ALT_PLACEHOLDER, secret: { env: "ALT" } },
   {
     id: "expired",
     host: "api.test",
-    pathPrefix: "/expired",
     placeholder: EXPIRED_PLACEHOLDER,
     secret: { piAuth: "provider-x", bearer: true },
   },
   {
     id: "git",
     host: "git.test",
+    placeholder: "pinata-0000000000000000000000a1",
     header: "authorization",
     template: "Basic {secret}",
     secret: { command: ["git-token"] },
@@ -83,6 +85,7 @@ const RULES: CredentialRule[] = [
   {
     id: "broken",
     host: "broken.test",
+    placeholder: "pinata-0000000000000000000000a2",
     header: "x-api-key",
     template: "{secret}\r\nx-injected: 1",
     secret: { command: ["broken"] },
@@ -90,6 +93,7 @@ const RULES: CredentialRule[] = [
   {
     id: "newline",
     host: "newline.test",
+    placeholder: "pinata-0000000000000000000000a3",
     header: "authorization",
     template: "Bearer {secret}",
     secret: { command: ["newline"] },
@@ -284,9 +288,7 @@ beforeAll(async () => {
   state.upstream = await startUpstream();
   state.test = await startTestProxy({
     stateDir: state.stateDir,
-    policy: {
-      allow: ["api.test", "git.test", "npm.test", "broken.test", "newline.test"],
-    },
+    allow: ["api.test", "git.test", "npm.test", "broken.test", "newline.test"],
     ca: state.ca,
     rules: RULES,
     resolver: state.resolver.resolver,
@@ -496,10 +498,10 @@ describe("credential rules", () => {
     );
   });
 
-  it("strips the placeholder of a host rule whose path prefix does not match", async () => {
+  it("strips the placeholder of a host rule for another port", async () => {
     const body = await echoed("api.test", "/v1/models", {
       authorization: `Bearer ${API_PLACEHOLDER}`,
-      "x-other-key": MISSING_PLACEHOLDER,
+      "x-other-key": ALT_PLACEHOLDER,
     });
 
     expect(body.headers.authorization).toBe(`Bearer ${API_SECRET}`);
@@ -586,7 +588,7 @@ describe("a rule on a non-443 port", () => {
     local.stateDir = fileTempDir("proxy");
     local.test = await startTestProxy({
       stateDir: local.stateDir,
-      policy: { allow: [] },
+      allow: [],
       ca: state.ca,
       rules: [{ ...RULES[0], port: 8443 } as CredentialRule],
       resolver: state.resolver.resolver,
@@ -675,12 +677,6 @@ describe("request targets on a terminated host", () => {
     expect(state.seen.at(-1)).toEqual({ url: "/v1/models", authorization: `Bearer ${API_SECRET}` });
   });
 
-  it("matches a rule path prefix on the decoded path", async () => {
-    const body = await echoed("api.test", "/%6dcp/tools", { authorization: `Bearer ${MISSING_PLACEHOLDER}` });
-
-    expect(body.headers.authorization).toBeUndefined();
-  });
-
   it("answers a CONNECT with an uppercase name and a trailing dot like the plain name", async () => {
     const raw = await rawExchange(
       "API.Test.:443",
@@ -724,7 +720,7 @@ describe("an upstream certificate the proxy does not trust", () => {
     local.stateDir = fileTempDir("proxy");
     local.test = await startTestProxy({
       stateDir: local.stateDir,
-      policy: { allow: ["api.test"] },
+      allow: ["api.test"],
       ca: state.ca,
       upstreamCa: (await openCa(local.stateDir)).certPem,
       rules: RULES,
@@ -770,7 +766,7 @@ describe("an upstream that never finishes the TLS handshake", () => {
     local.stateDir = fileTempDir("proxy");
     local.test = await startTestProxy({
       stateDir: local.stateDir,
-      policy: { allow: ["api.test"] },
+      allow: ["api.test"],
       ca: state.ca,
       rules: RULES,
       resolver: state.resolver.resolver,
@@ -827,7 +823,7 @@ describe("a terminated response slower than the handshake bound", () => {
     local.stateDir = fileTempDir("proxy");
     local.test = await startTestProxy({
       stateDir: local.stateDir,
-      policy: { allow: ["api.test"] },
+      allow: ["api.test"],
       ca: state.ca,
       rules: RULES,
       resolver: state.resolver.resolver,
@@ -862,7 +858,7 @@ describe("restricted addresses after DNS", () => {
     local.stateDir = fileTempDir("proxy");
     local.test = await startTestProxy({
       stateDir: local.stateDir,
-      policy: { allow: ["api.test"] },
+      allow: ["api.test"],
       ca: state.ca,
       rules: RULES,
       resolver: state.resolver.resolver,
@@ -914,17 +910,23 @@ describe("a rule that answers with a sign-in reply", () => {
     local.stateDir = fileTempDir("proxy");
     local.test = await startTestProxy({
       stateDir: local.stateDir,
-      policy: { allow: ["api.test"] },
+      allow: ["api.test"],
       ca: state.ca,
       rules: [
         {
           id: "signin",
           host: "api.test",
-          pathPrefix: "/mcp",
           placeholder: MISSING_PLACEHOLDER,
           secret: { env: "SIGN_IN" },
         },
-        { id: "key", host: "api.test", header: "x-api-key", template: "{secret}", secret: { env: "KEY" } },
+        {
+          id: "key",
+          host: "api.test",
+          placeholder: "pinata-0000000000000000000000a4",
+          header: "x-api-key",
+          template: "{secret}",
+          secret: { env: "KEY" },
+        },
       ],
       resolver,
       ports: () => ({ "api.test:443": portOf(state.upstream) }),

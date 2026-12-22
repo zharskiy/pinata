@@ -1,22 +1,24 @@
 # Tool credentials
 
-Pinata gives the sandbox pi's own credentials and your git identity, and nothing for package managers or glab. A private npm, pip or Maven registry answers 401, and glab is not installed, until you add the recipe below to [your config](CONFIGURATION.md).
+Pinata gives the sandbox pi's own credentials and your git identity, and nothing for package managers or glab. A private npm, pip or Maven registry answers 401, and glab is not installed, until you add a rule to [your config](CONFIGURATION.md).
 
-Each recipe has the rule that makes the host reachable and reads the secret on your Mac, and the line that puts a placeholder where the tool looks inside. Merge it with the keys you already have, replace the example host, and make your own placeholder: `pinata-` and the output of `openssl rand -hex 12`. Use the same placeholder in the rule and in the line.
+Each rule makes its host reachable and runs a `command` on your Mac that prints the secret; a `setup` or `env.set` line puts the rule's placeholder where the tool looks inside. Merge it with the keys you already have, replace the example host, and make your own placeholder: `pinata-` and the output of `openssl rand -hex 12`. Use the same placeholder in the rule and in the line.
 
-What a recipe does not do:
+What a rule does not do:
 
 - It finds no host. Name each registry or GitLab host yourself.
 - It allows only the rule's host. A registry that sends downloads to another host needs that host in `egress.allow`.
-- Nothing is checked at launch. A missing file or key on your Mac drops the header carrying the placeholder, the registry answers 401, and when pi exits pinata names the rule among the blocked hosts.
+- Nothing is checked at launch. A command that fails on your Mac drops the header carrying the placeholder, the registry answers 401, and when pi exits pinata names the rule among the blocked hosts.
 - A `command` secret runs the program you name. Give an absolute path outside every folder a sandbox can write; pinata does not check it.
 
-## npm
+## Package registries
+
+Keep the token in your login keychain (`security add-generic-password -s npm-corp -a "$USER" -w`) and read it back with a command:
 
 ```json
 {
   "credentials": { "rules": [
-    { "id": "npm-corp", "host": "npm.example.internal", "placeholder": "pinata-3c9e5a1f0b7d4e2a6c8f1b09", "secret": { "file": "~/.npmrc", "format": "npmrc", "key": "//npm.example.internal/:_authToken" } }
+    { "id": "npm-corp", "host": "npm.example.internal", "placeholder": "pinata-3c9e5a1f0b7d4e2a6c8f1b09", "secret": { "command": ["/usr/bin/security", "find-generic-password", "-s", "npm-corp", "-w"] } }
   ] },
   "setup": [
     ["npm", "config", "set", "//npm.example.internal/:_authToken=pinata-3c9e5a1f0b7d4e2a6c8f1b09"],
@@ -25,44 +27,10 @@ What a recipe does not do:
 }
 ```
 
-- `key` is the line's key in `~/.npmrc` on your Mac, path included, as in `//npm.example.internal/repo/:_authToken`.
-- For a registry that takes `_auth`, the key ends in `:_auth` and the secret is the password in it. Inside, set `_auth` to the base64 of `user:<placeholder>`.
-- A token your `~/.npmrc` reads from a variable, as `${NPM_TOKEN}`, is not in the file: use `{ "env": "NPM_TOKEN" }`.
-
-## pip
-
-```json
-{
-  "credentials": { "rules": [
-    { "id": "pypi-corp", "host": "pypi.example.internal", "placeholder": "pinata-7d2a9c4e1f6b3a805e9c2d17", "secret": { "file": "~/.config/pip/pip.conf", "format": "ini", "key": "global.index-url", "url": "password" } }
-  ] },
-  "env": { "set": {
-    "PIP_INDEX_URL": "https://me:pinata-7d2a9c4e1f6b3a805e9c2d17@pypi.example.internal/simple/",
-    "UV_DEFAULT_INDEX": "https://me:pinata-7d2a9c4e1f6b3a805e9c2d17@pypi.example.internal/simple/"
-  } }
-}
-```
-
-- `me` is your user name on the index; only the password is swapped.
-- On macOS pip may read `~/Library/Application Support/pip/pip.conf`; name the file yours is in. `global.extra-index-url[1]` takes the second URL of a list.
-- uv ignores pip's settings. Without `UV_DEFAULT_INDEX` it resolves against public PyPI, a dependency-confusion path.
-
-## Maven
-
-```json
-{
-  "credentials": { "rules": [
-    { "id": "maven-corp", "host": "maven.example.internal", "placeholder": "pinata-1b8f3e6a9c2d5f704a1e8b36", "secret": { "file": "~/.m2/settings.xml", "format": "maven-servers", "key": "corp" } }
-  ] },
-  "setup": [
-    ["sh", "-c", "f=\"$HOME/.m2/settings.xml\"; sed 's#</settings>#<servers><server><id>corp</id><username>me</username><password>pinata-1b8f3e6a9c2d5f704a1e8b36</password></server></servers></settings>#' \"$f\" > \"$f.new\" && mv \"$f.new\" \"$f\""]
-  ]
-}
-```
-
-- `key` is the server's `id` in `~/.m2/settings.xml` on your Mac; `corp/httpHeaders/Private-Token` takes a header value instead.
-- `~/.m2/settings.xml` inside holds only pinata's proxy, and the line adds your server to a copy of it. Repositories and mirrors come from the project, or add them the same way.
-- A password encrypted with `settings-security.xml` cannot be read; use a `command` secret that prints it.
+- npm: the `setup` key carries the registry path, as `//npm.example.internal/repo/:_authToken`. For a registry that takes `_auth`, the command prints the password and `_auth` inside is the base64 of `user:<placeholder>`. A project `.npmrc` that reads `${NPM_TOKEN}` needs `NPM_TOKEN` set to the placeholder in `env.set`.
+- pip and uv: set `PIP_INDEX_URL` and `UV_DEFAULT_INDEX` to `https://me:<placeholder>@pypi.example.internal/simple/` in `env.set`; `me` is your user name on the index. Without `UV_DEFAULT_INDEX` uv resolves against public PyPI, a dependency-confusion path.
+- Maven: a `setup` line adds `<server>` with the placeholder as its password to `~/.m2/settings.xml` inside, which holds only pinata's proxy; repositories and mirrors come from the project or are added the same way. The command prints the plain password, not one encrypted with `settings-security.xml`.
+- The placeholder is also swapped inside `Basic` credentials, so a tool that sends a user and password works with the placeholder as the password.
 
 ## glab
 

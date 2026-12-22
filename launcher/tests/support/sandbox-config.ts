@@ -1,22 +1,19 @@
 import type { SandboxConfig } from "../../config/index.ts";
 
-type ConfigOverrides = Omit<Partial<SandboxConfig>, "mounts"> & { mounts?: Partial<SandboxConfig["mounts"]> };
-
-export const sandboxConfig = ({ mounts, ...overrides }: ConfigOverrides = {}): SandboxConfig => ({
+export const sandboxConfig = (overrides: Partial<SandboxConfig> = {}): SandboxConfig => ({
   image: {},
-  credentials: { rules: [], derive: {} },
-  egress: { allow: ["registry.npmjs.org"], deny: [], privateHosts: [], hostMcp: [] },
+  credentials: { rules: [] },
+  egress: { allow: ["registry.npmjs.org"], privateHosts: [], hostMcp: [] },
   tls: { extraCa: [] },
-  mounts: { volumes: [], binds: [], ...mounts },
+  mounts: { volumes: [] },
   setup: [],
   services: [],
   update: {},
   daily: [],
   agentFiles: [],
-  env: { allow: ["TERM", "LANG"], set: {} },
+  env: { set: {} },
   resources: { pids: 4096 },
   vm: {},
-  terminal: { clipboard: true },
-  writeBack: { enabled: true, exclude: {}, add: {} },
+  writeBack: { enabled: true, add: {} },
   ...overrides,
 });

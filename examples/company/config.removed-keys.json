@@ -1,1 +1,13 @@
-["workspaceRoots", "mounts.sharedCaches", "resources.cpus", "resources.memoryGiB"]
+[
+  "workspaceRoots",
+  "mounts.sharedCaches",
+  "resources.cpus",
+  "resources.memoryGiB",
+  "credentials.derive",
+  "mounts.binds",
+  "env.allow",
+  "image.npmGlobal",
+  "terminal",
+  "egress.deny",
+  "writeBack.exclude"
+]

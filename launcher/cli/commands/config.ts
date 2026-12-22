@@ -1,34 +1,20 @@
-import { type EffectiveConfig, type WriteBackListing, writeBackListing } from "../../config/index.ts";
+import { BUILT_IN_WRITE_BACK, type WriteBackTable, writeBackTableOf } from "../../config/index.ts";
 import { openContext } from "../core/context.ts";
 import { type CliDeps, pathsOf, writeLine } from "../core/deps.ts";
 import { stepsOf, tilde } from "../core/steps.ts";
 
-const keysFrom = (listing: WriteBackListing[string], source: string) =>
-  Object.entries(listing)
-    .filter(([, entry]) => entry.source === source)
-    .map(([key]) => key);
+const writeBackText = (file: string, keys: string[]) =>
+  `${file}: ${(Object.hasOwn(BUILT_IN_WRITE_BACK, file) ? keys : keys.map((key) => `${key} (from the config)`)).join(", ")}`;
 
-const writeBackText = (file: string, keys: WriteBackListing[string]) => {
-  const configured = keysFrom(keys, "config");
-  const parts = [...keysFrom(keys, "default"), ...configured.map((key) => `${key} (from the config)`)];
-
-  return `${file}: ${parts.join(", ")}`;
-};
-
-const writeBackRows = (listing: WriteBackListing): Array<[string, string]> => {
-  const files = Object.entries(listing).map(([file, keys]) => writeBackText(file, keys));
+const writeBackRows = (table: WriteBackTable): Array<[string, string]> => {
+  const files = Object.entries(table).map(([file, keys]) => writeBackText(file, Object.keys(keys)));
 
   return files.length === 0
     ? [["Written back", "nothing"]]
     : files.map((text, index) => [index === 0 ? "Written back" : "", text]);
 };
 
-const sourcesText = (deps: CliDeps, sources: EffectiveConfig["sources"]) => {
-  const configured = Object.entries(sources)
-    .filter(([, source]) => source !== "default")
-    .sort(([left], [right]) => left.localeCompare(right))
-    .map(([key, source]) => (source === "config" ? key : `${key} (added to the default)`));
-
+const configuredText = (deps: CliDeps, configured: string[]) => {
   if (configured.length === 0) {
     return "Every key has its default value.";
   }
@@ -38,13 +24,13 @@ const sourcesText = (deps: CliDeps, sources: EffectiveConfig["sources"]) => {
 
 export const configCommand = async (deps: CliDeps) => {
   const { effective } = (await openContext(deps, "host")).context;
-  const writeBack = writeBackListing(effective.config.writeBack);
+  const writeBack = writeBackTableOf(effective.config.writeBack);
 
   writeLine(deps.stdout, JSON.stringify(effective.config, null, 2));
 
   writeLine(deps.stdout, "");
 
-  stepsOf(deps).close(sourcesText(deps, effective.sources), writeBackRows(writeBack));
+  stepsOf(deps).close(configuredText(deps, effective.configured), writeBackRows(writeBack));
 
   return 0;
 };

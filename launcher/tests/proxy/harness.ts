@@ -85,17 +85,11 @@ const mappedDial = (ports: () => Record<string, number>): Dialer => ({
 export const openCa = (stateDir: string): Promise<LauncherCa> =>
   openLauncherCa({ stateDir, runner: createProcessRunner() });
 
-export interface TestPolicy {
-  allow: string[];
-  deny?: string[];
-}
-
 export const settingsOf = (
-  policy: TestPolicy,
+  allow: string[],
   extra: { privateHosts?: string[]; derivedHosts?: string[]; hostMcp?: HostMcpRoute[] } = {},
 ): EgressSettings => ({
-  allow: policy.allow,
-  deny: policy.deny ?? [],
+  allow,
   privateHosts: extra.privateHosts ?? [],
   derivedHosts: extra.derivedHosts ?? [],
   hostMcp: extra.hostMcp ?? [],
@@ -103,7 +97,7 @@ export const settingsOf = (
 
 export interface TestProxyOptions {
   stateDir: string;
-  policy: TestPolicy;
+  allow: string[];
   ca?: LauncherCa;
   upstreamCa?: string;
   rules?: CredentialRule[];
@@ -131,7 +125,7 @@ export const startTestProxy = async (options: TestProxyOptions): Promise<TestPro
   const runtime = createProxyRuntime({
     stateDir: options.stateDir,
     rules: options.rules ?? [],
-    settings: settingsOf(options.policy, options),
+    settings: settingsOf(options.allow, options),
   });
   const proxy = await startProxyServer({
     listen: { host: "127.0.0.1", port: 0 },

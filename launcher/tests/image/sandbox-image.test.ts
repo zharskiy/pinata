@@ -39,7 +39,6 @@ describe("ensureSandboxImage", () => {
     expect(fake.builds).toHaveLength(1);
     expect(first).toEqual({
       reference: expect.stringMatching(/^pinata-sandbox:[0-9a-f]{12}$/),
-      digest: "sha256:built-1",
       id: "sha256:image-built-1",
     });
     expect(fake.builds[0]?.tag).toBe(first.reference);
@@ -119,7 +118,7 @@ describe("ensureSandboxImage", () => {
 
     const extra = await inputOf(fake, {
       trustPem,
-      config: sandboxConfig({ tls: { extraCa: [{ file: trustPem }] } }),
+      config: sandboxConfig({ tls: { extraCa: [{ sha256: "0123456789abcdef".repeat(4) }] } }),
     });
 
     await ensureSandboxImage(extra.input);

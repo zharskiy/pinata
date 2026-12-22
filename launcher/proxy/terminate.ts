@@ -63,7 +63,6 @@ const IDLE_MS = 4_000;
 
 interface RoutedPath {
   path: string;
-  decodedPath: string;
 }
 
 const rawPairs = (raw: string[]): HeaderPair[] =>
@@ -270,9 +269,9 @@ export const createTerminator = (options: TerminatorOptions) => {
     };
   };
 
-  const applyRules = async (pairs: HeaderPair[], target: TerminatedTarget, path: string) => {
+  const applyRules = async (pairs: HeaderPair[], target: TerminatedTarget) => {
     const rules = options.rules();
-    const matching = matchRules(rules, target.host, target.port, path);
+    const matching = matchRules(rules, target.host, target.port);
     const headers = withoutOtherPlaceholders(pairs, rulesOfHost(rules, target.host), matching);
     const initial: Applied = { headers, secrets: [], used: [] };
 
@@ -370,7 +369,7 @@ export const createTerminator = (options: TerminatorOptions) => {
     pairs: HeaderPair[],
     upgrade = false,
   ) => {
-    const applied = await applyRules(pairs, target, routed.decodedPath);
+    const applied = await applyRules(pairs, target);
     const reply = applied.reply;
 
     if (reply !== undefined) {

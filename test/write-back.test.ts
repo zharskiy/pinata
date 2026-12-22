@@ -35,7 +35,7 @@ const NOT_SHARED: Readonly<Record<string, readonly string[]>> = {
 const fragment = validateConfig(
   JSON.parse(readFileSync(join(ROOT, "examples", "company", "config.fragment.json"), "utf8")),
 );
-const writeBack = { enabled: true, add: fragment.writeBack?.add ?? {}, exclude: {} };
+const writeBack = { enabled: true, add: fragment.writeBack?.add ?? {} };
 const table = writeBackTableOf(writeBack);
 const copied = copiedFilesOf(writeBack);
 

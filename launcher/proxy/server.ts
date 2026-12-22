@@ -3,7 +3,7 @@ import type { AddressInfo, Socket } from "node:net";
 import { userInfo } from "node:os";
 import type { Duplex } from "node:stream";
 import type { SecureContext } from "node:tls";
-import { authorityOf, HTTP_PORT, matchesPattern, normalizeHost, TLS_PORT } from "../config/index.ts";
+import { authorityOf, HTTP_PORT, normalizeHost, TLS_PORT } from "../config/index.ts";
 import { LauncherError } from "../shared/index.ts";
 import type { AccessLogEntry } from "./access-log.ts";
 import { createDenialPages } from "./denial-page.ts";
@@ -76,7 +76,7 @@ export const startProxyServer = async (options: ProxyServerOptions): Promise<Pro
   const credentialHosts = [
     ...new Set(options.runtime.rules().map((rule) => authorityOf(rule.host, rule.port ?? TLS_PORT))),
   ];
-  const compiled = new WeakMap<EgressSettings, { decide: EgressDecider; privatePatterns: string[] }>();
+  const compiled = new WeakMap<EgressSettings, { decide: EgressDecider; privateHosts: string[] }>();
 
   const compiledFor = (settings: EgressSettings) => {
     const known = compiled.get(settings);
@@ -88,10 +88,9 @@ export const startProxyServer = async (options: ProxyServerOptions): Promise<Pro
     const fresh = {
       decide: compilePolicy({
         allow: settings.allow,
-        deny: settings.deny,
         credentialHosts,
       }),
-      privatePatterns: settings.privateHosts.map(normalizeHost),
+      privateHosts: settings.privateHosts.map(normalizeHost),
     };
 
     compiled.set(settings, fresh);
@@ -163,7 +162,7 @@ export const startProxyServer = async (options: ProxyServerOptions): Promise<Pro
     }
 
     const { settings, extras } = await options.runtime.egress();
-    const { decide, privatePatterns } = compiledFor(settings);
+    const { decide, privateHosts } = compiledFor(settings);
     const decision = decide({ host, port }, extras);
 
     if (!decision.allowed && isHinted(decision.rule) && head.length === 0) {
@@ -178,9 +177,7 @@ export const startProxyServer = async (options: ProxyServerOptions): Promise<Pro
       return;
     }
 
-    const access: DialAccess = privatePatterns.some((pattern) => matchesPattern(host, pattern))
-      ? "private"
-      : "public";
+    const access: DialAccess = privateHosts.includes(host) ? "private" : "public";
     const problem = await resolutionProblem(host, access);
 
     if (problem instanceof RestrictedAddressError) {

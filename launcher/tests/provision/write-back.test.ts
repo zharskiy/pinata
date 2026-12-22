@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ValueSpec } from "../../config/index.ts";
+import { HOST_ONLY_SETTINGS, type ValueSpec } from "../../config/index.ts";
 import {
   allowlistHash,
   applyChanges,
@@ -33,6 +33,7 @@ const TASKS = fileNamed("pi-tasks.json");
 describe("the write-back allowlist", () => {
   it("names plain settings.json preferences only, never code, paths, URLs or credentials", () => {
     const forbidden = [
+      ...HOST_ONLY_SETTINGS,
       "packages",
       "extensions",
       "skills",
@@ -267,13 +268,9 @@ describe("compiling write-back value specs into checks", () => {
 
   it.each<[ValueSpec, unknown[], unknown[]]>([
     [{ type: "string" }, ["", "x".repeat(512)], [1, "x".repeat(513)]],
-    [{ type: "string", maxLength: 3 }, ["abc"], ["abcd"]],
-    [{ type: "string", maxLength: 9999 }, ["x".repeat(512)], ["x".repeat(513)]],
     [{ type: "boolean" }, [true, false], ["true", 0]],
-    [{ type: "integer", min: 0, max: 8 }, [0, 8], [-1, 9, 1.5, "1"]],
-    [{ type: "number", min: 0.5 }, [0.5, 99.9], [0.4, Number.NaN, "1"]],
     [{ type: "enum", values: ["a", 2, false] }, ["a", 2, false], ["b", 3, true, null]],
-    [{ type: "stringList", maxItems: 2 }, [[], ["a", "b"]], [["a", "b", "c"], [1], "a"]],
+    [{ type: "stringList" }, [[], ["a", "x".repeat(512)]], [["x".repeat(513)], [1], "a"]],
     [{ type: "fileName" }, ["dark-1.x", "..."], [".", "..", "a/b", ""]],
     [
       { type: "version" },
@@ -314,10 +311,16 @@ describe("compiling write-back value specs into checks", () => {
     ]);
   });
 
-  it("drops a loosened theme check, even when handed past the config check", () => {
-    expect(
-      syncedFilesOf({ "settings.json": { theme: { type: "string" } } }).map((file) => file.keys),
-    ).toEqual([[]]);
+  it("keeps the built-in theme check over a loosened one, even when handed past the config check", () => {
+    const [settings] = syncedFilesOf({
+      "settings.json": { theme: { type: "json" }, editorPaddingX: { type: "json" } },
+    });
+
+    expect(settings?.keys).toEqual(["theme"]);
+    expect(["../../evil", { path: "/etc" }].map((value) => settings?.checks.theme?.(value))).toEqual([
+      false,
+      false,
+    ]);
   });
 
   it("drops whatever passes the ceiling, even when handed past the config check", () => {
@@ -325,7 +328,6 @@ describe("compiling write-back value specs into checks", () => {
       "settings.json": {
         theme: { type: "fileName" },
         packages: { type: "stringList" },
-        layout: { type: "json" },
       },
       "auth.json": { token: { type: "json" } },
       "../pi-x.json": { a: { type: "json" } },

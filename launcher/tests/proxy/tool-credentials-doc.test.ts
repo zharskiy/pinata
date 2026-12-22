@@ -8,8 +8,8 @@ const DOC = readFileSync(join(import.meta.dirname, "..", "..", "TOOL-CREDENTIALS
 const recipes = [...DOC.matchAll(/```json\n([\s\S]*?)```/g)].map((match) => JSON.parse(match[1] ?? ""));
 
 describe("the tool credential recipes", () => {
-  it("are five configs the validator accepts, each with one placeholder used inside", () => {
-    expect(recipes).toHaveLength(5);
+  it("are three configs the validator accepts, each with one placeholder used inside", () => {
+    expect(recipes).toHaveLength(3);
 
     recipes.forEach((recipe) => {
       expect(validateConfig(recipe)).toEqual(recipe);

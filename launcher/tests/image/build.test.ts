@@ -120,17 +120,13 @@ describe("sandboxInputs", () => {
     );
   });
 
-  it("passes the pi version, the packages and the npm globals sorted and without repeats as build args", async () => {
-    const first = await inputsWith({ packages: ["jq", "chromium=120.0"], npmGlobal: ["b@1.0.0", "a@1.0.0"] });
-    const second = await inputsWith({
-      packages: ["chromium=120.0", "jq", "jq"],
-      npmGlobal: ["a@1.0.0", "b@1.0.0", "a@1.0.0"],
-    });
+  it("passes the pi version and the packages sorted and without repeats as build args", async () => {
+    const first = await inputsWith({ packages: ["jq", "chromium=120.0"] });
+    const second = await inputsWith({ packages: ["chromium=120.0", "jq", "jq"] });
 
     expect(first.args).toEqual({
       PI_VERSION: "1.5.0",
       PINATA_PACKAGES: "chromium=120.0 jq",
-      PINATA_NPM_GLOBAL: "a@1.0.0 b@1.0.0",
     });
     expect(second.tag).toBe(first.tag);
   });
@@ -143,7 +139,6 @@ describe("sandboxInputs", () => {
       (await inputsWith({}, { trustPem: await pemFile(certificate("extra")) })).tag,
       (await sandboxInputs({ config: configWith({}), piVersion: "1.6.0" })).tag,
       (await inputsWith({ packages: ["jq"] })).tag,
-      (await inputsWith({ npmGlobal: ["typescript@5.6.0"] })).tag,
       (await inputsWith({ dockerfile: await userFile("RUN true\n") })).tag,
     ];
 
@@ -157,9 +152,13 @@ describe("sandboxInputs", () => {
       config: sandboxConfig({
         credentials: {
           rules: [
-            { id: "llm", host: "llm.example.com", placeholder: "pinata-llm", secret: { env: "LLM_KEY" } },
+            {
+              id: "llm",
+              host: "llm.example.com",
+              placeholder: "pinata-llm",
+              secret: { command: ["llm-token"] },
+            },
           ],
-          derive: {},
         },
       }),
       piVersion: "1.5.0",
@@ -177,7 +176,7 @@ describe("buildSandboxImage", () => {
     const inputs = await inputsWith({ packages: ["jq"] });
     const image = await buildSandboxImage({ backend: fake.backend, stateDir }, inputs);
 
-    expect(image).toEqual({ id: "sha256:image-built-1", digest: "sha256:built-1" });
+    expect(image).toEqual({ id: "sha256:image-built-1" });
     expect(fake.builds.map((build) => [build.tag, build.args])).toEqual([[inputs.tag, inputs.args]]);
     expect(fake.builds[0]?.files).toEqual(inputs.files);
     expect(fake.builds[0]?.labels).toEqual({ "pinata.install": installIdOf(stateDir) });

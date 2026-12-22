@@ -69,7 +69,6 @@ const setup = async (answers: Answer[]) => {
     installPackages({
       backend: fake.backend,
       containerId,
-      env: { HTTPS_PROXY: "http://proxy:3128" },
       packages: { sources: ["npm:tool@1.1.0"], changed: [] },
       failedPath,
       offline: false,
@@ -109,7 +108,6 @@ describe("installPackages", () => {
     const spec = env.fake.execs.at(-1)?.spec;
 
     expect(spec?.workdir).toBe("/");
-    expect(spec?.env).toEqual({ HTTPS_PROXY: "http://proxy:3128" });
   });
 
   it("installs a missing source, checks again and says nothing when it landed", async () => {

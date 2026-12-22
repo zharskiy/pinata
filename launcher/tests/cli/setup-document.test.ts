@@ -45,7 +45,9 @@ describe("editing the config document", () => {
   const STANDARD = `${JSON.stringify(
     {
       $schema: "../schema/sandbox-config.schema.json",
-      credentials: { rules: [{ id: "r", host: "a.test", header: "authorization", secret: { env: "A" } }] },
+      credentials: {
+        rules: [{ id: "r", host: "a.test", placeholder: "pinata-r", secret: { command: ["/bin/a"] } }],
+      },
       workspaceRoot: "/Volumes/Code/",
       egress: { allow: ["a.test"] },
       vm: { cpus: 4, memoryGiB: 8, diskGiB: 80 },
@@ -73,13 +75,13 @@ describe("editing the config document", () => {
       { root: "~/work", vm: { cpus: 2, memoryGiB: 4, diskGiB: 60 }, writeBack: false },
     );
     const inside = editedConfig(
-      { writeBack: { exclude: {} }, vm: {} },
+      { writeBack: { add: {} }, vm: {} },
       { ...KEEP, vm: { cpus: 2, memoryGiB: 4, diskGiB: 60 }, writeBack: false },
     );
 
     expect(Object.keys(appended)).toEqual(["egress", "workspaceRoot", "vm", "writeBack"]);
     expect(inside).toEqual({
-      writeBack: { exclude: {}, enabled: false },
+      writeBack: { add: {}, enabled: false },
       vm: { cpus: 2, memoryGiB: 4, diskGiB: 60 },
       workspaceRoot: "~/work",
     });

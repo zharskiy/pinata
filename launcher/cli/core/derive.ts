@@ -61,7 +61,6 @@ const deriveFor = async (deps: CliDeps, context: LaunchContext, files: HostPiFil
     hostMcp: refused.length > 0 ? [] : config.egress.hostMcp,
     salt,
     env: deps.env,
-    derive: config.credentials.derive,
   });
 
   return { derived, notices: [...providers.notices, ...refused, ...derived.notices] };

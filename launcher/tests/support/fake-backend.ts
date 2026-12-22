@@ -68,7 +68,6 @@ interface FakeRelay {
 
 interface FakeBackendOptions {
   localImages?: Record<string, string>;
-  registry?: Record<string, string>;
   exec?: (spec: ExecSpec, io: ExecIo) => Promise<number | undefined> | number | undefined;
   execScripts?: FakeExecScript[];
   guestAgentDir?: string;
@@ -83,7 +82,7 @@ export const FAKE_RELAY = relayName(FAKE_INSTALL);
 
 const imageIdOf = (digest: string) => `sha256:image-${digest.replace(/^sha256:/, "")}`;
 
-const infoOf = (digest: string): ImageInfo => ({ id: imageIdOf(digest), digest });
+const infoOf = (digest: string): ImageInfo => ({ id: imageIdOf(digest) });
 
 const matches = (labels: Record<string, string>, filter: Record<string, string>) =>
   Object.entries(filter).every(([key, value]) => labels[key] === value);
@@ -199,8 +198,6 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
   const volumes = new Set<string>();
   const volumeLabels = new Map<string, Record<string, string>>();
   const localImages = new Map(Object.entries(options.localImages ?? {}));
-  const registry = new Map(Object.entries(options.registry ?? {}));
-  const pulls: string[] = [];
   const builds: FakeBuild[] = [];
   const execs: FakeExec[] = [];
   const routes: FakeRoute[] = [];
@@ -250,22 +247,6 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
 
     containers.set(id, { ...found, summary: { ...found.summary, state } });
   };
-
-  const pull = (reference: string) => {
-    const digest = registry.get(reference);
-
-    if (digest === undefined) {
-      throw new LauncherError(`image ${reference} not found`);
-    }
-
-    pulls.push(reference);
-
-    localImages.set(reference, digest);
-
-    return digest;
-  };
-
-  const pullImage = async (reference: string) => infoOf(localImages.get(reference) ?? pull(reference));
 
   const presentDigests = () => [...new Set([...localImages.values(), ...danglingImages])];
 
@@ -563,7 +544,6 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
     vm,
     hostAlias: "host.lima.internal",
     detect: async () => ({ available: true }),
-    pullImage,
     resolveImage,
     buildImage: async (context, tag, { args, progress, labels } = {}) => {
       const digest = `sha256:${nextId("built")}`;
@@ -798,7 +778,6 @@ export const createFakeBackend = (options: FakeBackendOptions = {}) => {
     guestFile,
     writeGuestFile,
     localImages,
-    pulls,
     builds,
     imageRemovals,
     imageRefusals,

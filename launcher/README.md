@@ -92,7 +92,7 @@ The VM runs after pi exits until `pinata stop`.
 - **Home lives in memory.** Keep caches in [`mounts.volumes`](CONFIGURATION.md#volumes); pi's own files live in one volume every folder shares.
 - **Build output is shared with your Mac** and built for Linux.
 - **Sessions are shared.** `/resume` on your Mac lists sandbox sessions, and prune removes old ones by `/prune`'s days.
-- **Clipboard and pasted images work.** Copy reaches the macOS clipboard, and pasted image paths and Ctrl+V images are copied in; `terminal.clipboard: false` turns this off.
+- **Clipboard and pasted images work.** Copy reaches the macOS clipboard, and pasted image paths and Ctrl+V images are copied in.
 - **Some settings come back.** Model, theme and other preferences changed inside reach your Mac when pi exits ([Settings written back](CONFIGURATION.md#settings-written-back)).
 
 ### Where pi can start
@@ -136,9 +136,9 @@ Start with `pinata doctor`.
 | A folder is not shared with the VM | Exit your other pi sessions and run `pi` again. |
 | `workspaceRoot: <root> does not exist` | Create or mount the folder, or run `pinata init`. |
 | An HTTP 502 about a certificate, or `unable to get local issuer certificate` | Add the line `pinata doctor` prints to [`tls.extraCa`](CONFIGURATION.md#corporate-proxy-and-tls-inspection). |
-| A command `is not in the sandbox image` | Add it to `image.packages` or `image.npmGlobal`. |
+| A command `is not in the sandbox image` | Add it to `image.packages`, `image.lockfile` or `image.dockerfile`. |
 | `there is no root in the sandbox` | Install packages with `image.packages` and run servers as [services](CONFIGURATION.md#services). |
-| `Setting locale failed` | Drop `LANG` from `env.allow`, or generate the locale in `image.dockerfile`. |
+| `Setting locale failed` | Drop `LANG` from `env.set`, or generate the locale in `image.dockerfile`. |
 | `Too many open files in system` | `pinata doctor` says whether the VM's file cache release runs, and `pinata stop` frees the VM's open files. |
 | A private registry answers 401 | Add its [recipe](TOOL-CREDENTIALS.md). |
 | The npm registry lacks your host pi version | Install a published pi version on your Mac. |

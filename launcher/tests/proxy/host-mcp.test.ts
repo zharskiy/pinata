@@ -71,7 +71,7 @@ const writeEgress = async (hostMcp: HostMcpRoute[]) => {
 
   await mkdir(dirname(path), { recursive: true });
 
-  await writeFile(`${path}.tmp`, JSON.stringify(settingsOf({ allow: [] }, { hostMcp })));
+  await writeFile(`${path}.tmp`, JSON.stringify(settingsOf([], { hostMcp })));
 
   await rename(`${path}.tmp`, path);
 };
@@ -79,7 +79,7 @@ const writeEgress = async (hostMcp: HostMcpRoute[]) => {
 const startProxy = async (hostMcp: HostMcpRoute[]) => {
   state.proxy = await startTestProxy({
     stateDir: state.stateDir,
-    policy: { allow: [] },
+    allow: [],
     ca: state.ca,
     hostMcp,
     hostMcpWaitMs: WAIT_MS,
