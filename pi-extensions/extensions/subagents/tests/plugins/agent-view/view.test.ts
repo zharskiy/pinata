@@ -312,35 +312,6 @@ describe("agent view", () => {
     expect(harness.registry.get(record.id)?.state).toBe("stopped");
     expect(harness.runtime.child(record.id).aborted).toBe(true);
   });
-
-  it("shows the worktree and branch under the model line", async () => {
-    const harness = setup();
-    const record = closedAgent(harness);
-    const worktree = {
-      path: "/project/.pi/worktrees/explorer-1-abc",
-      branch: "pi-agents/explorer-1-abc",
-      base: "0123abc",
-      cwd: "/project/.pi/worktrees/explorer-1-abc",
-    };
-
-    harness.registry.update(record.id, { worktree });
-
-    const { view } = await harness.openView(record.id);
-    const lines = plainLines(view.render(100));
-
-    expect(lines[4]).toBe(
-      " Worktree /project/.pi/worktrees/explorer-1-abc (branch pi-agents/explorer-1-abc)",
-    );
-    expect(lines[5]).toBe(RULE(100));
-
-    harness.registry.update(record.id, { worktree: { ...worktree, cleanup: "branch kept" } });
-
-    const again = await harness.openView(record.id);
-
-    expect(plainLines(again.view.render(100))[4]).toBe(
-      " Worktree removed; branch pi-agents/explorer-1-abc kept",
-    );
-  });
 });
 
 describe("agent view header", () => {

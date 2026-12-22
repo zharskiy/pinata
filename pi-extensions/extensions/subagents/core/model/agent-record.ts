@@ -4,7 +4,6 @@ import type {
   CustomMessage,
   RoutedMessage,
 } from "../../../../platform/pi-adapter/index.ts";
-import type { RunCleanup } from "../../../../platform/shared/index.ts";
 import { AGENT_SCOPE_ALL, type AgentFrontmatter, type Grant } from "./agent-schema.ts";
 
 export const MAIN_CALLER = "main";
@@ -56,29 +55,6 @@ export const callerLink = (registry: ChainLookup, record: AgentRecord): AgentRec
   return caller && chainTerminal(registry, caller);
 };
 
-export type WorktreeCleanup = RunCleanup;
-
-export type Worktree = { path: string; branch: string; base: string; cwd: string; cleanup?: WorktreeCleanup };
-
-const CLEANUP_TEXT: Record<WorktreeCleanup, (branch: string) => string> = {
-  removed: () => "removed",
-  "branch kept": (branch) => `removed; branch ${branch} kept`,
-  kept: () => "kept",
-};
-
-export const cleanupText = (worktree: Worktree) =>
-  worktree.cleanup ? CLEANUP_TEXT[worktree.cleanup](worktree.branch) : undefined;
-
-export const worktreeText = (worktree: Worktree) => {
-  const checkout = `${worktree.path} (branch ${worktree.branch})`;
-
-  if (worktree.cleanup === "kept") {
-    return `kept: ${checkout}`;
-  }
-
-  return cleanupText(worktree) ?? checkout;
-};
-
 export const chainText = (names: string[]) => `${names.join(" → ")} (${names.length} sessions)`;
 
 export const handoffText = (record: Pick<AgentRecord, "handoffPath" | "error">) =>
@@ -114,7 +90,6 @@ export type AgentRecord = {
   sessionFile?: string;
   model?: string;
   skills?: string[];
-  worktree?: Worktree;
   contextLimit: number;
   handoffRequested: boolean;
   graceEndsAt?: number;
@@ -166,7 +141,6 @@ export type NewAgent = {
   skills?: string[];
   chainIndex?: number;
   predecessorId?: string;
-  worktree?: Worktree;
 };
 
 export type AgentRegistry = {

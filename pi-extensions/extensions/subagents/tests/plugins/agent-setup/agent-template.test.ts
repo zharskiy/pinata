@@ -29,7 +29,6 @@ describe("agent template", () => {
       tools: ["read", "grep", "find", "ls", "edit", "write", "bash"],
       skills: [],
       subagents: ["scout"],
-      worktree: false,
       mcp: true,
     });
   });

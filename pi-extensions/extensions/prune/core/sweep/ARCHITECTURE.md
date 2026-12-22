@@ -27,7 +27,7 @@ Prune deletes only:
 Prune never deletes:
 
 - a session whose chain holds a fresh session, or the sweeping pi's own session or its parent;
-- a run whose worktree cleanup is not `removed`, a worktree or a branch; a run without a manifest, or whose manifest cannot be read, is kept, but one whose manifest does not parse as JSON can go;
+- a git worktree or branch; a run without a manifest, or whose manifest cannot be read, is kept, but one whose manifest does not parse as JSON can go;
 - anything behind a symbolic link: folders are checked with `lstat` and listed with `withFileTypes`, so no link is followed or removed;
 - a session file with no readable header, or its agent runs: its chain is kept. Its handoff folder and its `pi-agent-runs/<id>/` folder are judged by their own age, because its id is unknown;
 - sessions outside `<agentDir>/sessions/` and the folder in `PI_CODING_AGENT_SESSION_DIR`: `--session <path>` and other custom session dirs are not swept. A handoff folder whose session lives elsewhere is judged by its own age;

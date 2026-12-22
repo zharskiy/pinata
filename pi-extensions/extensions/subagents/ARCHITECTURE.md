@@ -5,9 +5,9 @@ Background agents the main session starts with `run_agent`, each an in-process p
 ## How it fits
 
 1. `runner.startBatch` (`core/run-agent/runner.ts`) checks every item of a `run_agent` call: agent names, the caller's grant, depth, spawn cap, skills and models. Any error starts nothing.
-2. The tool returns at once; every batch runs in the background. Each agent waits for a slot, optionally gets a worktree, and is spawned through `AgentRuntime.spawn`.
+2. The tool returns at once; every batch runs in the background. Each agent waits for a slot and is spawned through `AgentRuntime.spawn`.
 3. On `settled` an agent either goes idle (it has open batches or undelivered wakes) or closes `done`, `failed`, `stopped` or `handoff`.
-4. When every record of the batch is closed and every worktree cleanup is done, `batch:settled` fires and the batch text goes to the caller's outbox (`core/run-agent/outbox.ts`).
+4. When every record of the batch is closed, `batch:settled` fires and the batch text goes to the caller's outbox (`core/run-agent/outbox.ts`).
 5. The outbox wakes the caller once per batch with a hidden `pi-subagents:wake` message: the main session through `Host.sendHiddenMessage`, an agent through `ChildSession.send` with `hidden`.
 
 ## Invariants
@@ -32,9 +32,7 @@ Background agents the main session starts with `run_agent`, each an in-process p
 - `pi:busy` means agents are open; `pi:background-work` means results the main session has not answered yet. A settled batch awaiting its answer is the second but not the first.
 - `knowledgeTool` and `disabledPlugins` are read from the user settings file only; a trusted project's value is ignored and reported (`core/model/settings.ts`). A `knowledgeTool` name is capped at 40 characters since pi shortens longer MCP tool names.
 - Custom message and entry types are built from `NAMESPACE` (`core/model/paths.ts`) and stored in session files, where the agent view reads the `pi-subagents:prompt-record` entry back. Keep the names stable so saved sessions still render.
-- Worktree cleanup never uses `--force` and deletes the branch only if it still points at the base sha, so an agent's commits and uncommitted work survive. A batch settles only after every member's cleanup, so results show the final outcome; a member stopped while its checkout is still being created has that checkout removed after the batch settles.
 - A lead is any agent whose `subagents` grant is not none; overrides cannot change the role because they carry no `subagents`.
-- A child's skills come from the main project's inventory as resolved files, and the child's own cwd is never scanned, so a `worktree: true` agent keeps uncommitted project skills.
 - `general` may start only chores: a lead it started would run at the depth cap and could start no helpers of its own.
 - `agent_skills_proposal` takes arrays rather than maps so strict tool schemas accept it.
 - Letter hotkeys match `KeyPress.shortcut`, not `char`, so they work in Cyrillic layouts.
@@ -42,7 +40,7 @@ Background agents the main session starts with `run_agent`, each an in-process p
 
 ## Depends on
 
-- Run folders and the manifest shape come from `pi-extensions/platform/shared/`, whose `runRules` is how prune reads a manifest: it keeps a run whose worktree cleanup is not `removed`. The folder for runs without a session file comes from there too, so prune sweeps the one subagents writes; `tests/model/run-layout.test.ts` checks that the manifests the registry writes read back as intended.
+- Run folders and the manifest shape come from `pi-extensions/platform/shared/`, whose `runRules` is how prune reads a manifest's chain links. The folder for runs without a session file comes from there too, so prune sweeps the one subagents writes; `tests/model/run-layout.test.ts` checks that the manifests the registry writes read back as intended.
 - pi builds a fresh extension instance per session, so the registry is empty at each start and `agent-registry` restores it from the `manifest.json` files of the session's agents dir and, one hop, its parent's. An open state left by a crash reads as `failed (interrupted)`. A restored record's handoff path is built from the session that owns it, the parent's header id for the parent's agents, so its handoff document is found after a handoff, `/fork` or resume.
 - A child's queue, run texts, steering and the `terminate` behaviour are the adapter's; see [pi-adapter architecture](../../platform/pi-adapter/ARCHITECTURE.md).
 - Agents never compact, so the agent view reads each link's session file linearly instead of along a branch.

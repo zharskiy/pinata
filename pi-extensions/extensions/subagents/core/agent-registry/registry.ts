@@ -40,7 +40,6 @@ const writeManifestFile = withSessionFolderRetry((record: AgentRecord) => {
     handoffPath: record.state === "handoff" ? record.handoffPath : undefined,
     error: record.error,
     model: record.model,
-    worktree: record.worktree,
     contextLimit: record.contextLimit,
     context: record.context,
     turns: record.turns,
@@ -111,7 +110,7 @@ export const createRegistry = (options: RegistryOptions): AgentRegistry => {
   const update = (id: string, patch: Partial<AgentRecord>) => {
     const record = require(id);
     const stateChanged = patch.state !== undefined && patch.state !== record.state;
-    const manifestChanged = stateChanged || "worktree" in patch || "context" in patch;
+    const manifestChanged = stateChanged || "context" in patch;
 
     Object.assign(record, patch);
 

@@ -33,7 +33,7 @@ const readRun = async (dir: string): Promise<Run> => {
     const rules = runRules(parseJsonOrUndefined(await readFile(join(dir, RUN_MANIFEST), "utf8")));
     const { touched, bytes } = await measure(dir);
 
-    return { id: basename(dir), dir, touched, bytes, ...rules };
+    return { id: basename(dir), dir, touched, bytes, keep: false, ...rules };
   } catch {
     return unreadable(dir);
   }

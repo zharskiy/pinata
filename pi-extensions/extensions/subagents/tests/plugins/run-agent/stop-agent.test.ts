@@ -71,7 +71,7 @@ describe("stop_agent", () => {
     );
   });
 
-  it("closes a queued agent at once, never launches it and wakes once when the batch is done", async () => {
+  it("closes a queued agent at once, never launches it, frees its slot and wakes once when the batch is done", async () => {
     const { runMain, stop, registry, runtime, host } = setup({ maxConcurrent: 1 });
     const [first, second] = await runMain([
       { agent: "scout", task: "one" },
@@ -92,6 +92,10 @@ describe("stop_agent", () => {
     expect(runtime.children.map((child) => child.id)).toEqual([first.id]);
     expect(hiddenMessageTexts(host)).toHaveLength(1);
     expect(hiddenMessageTexts(host)[0]).toContain("finished: 1 done, 1 stopped.");
+
+    const [third] = await runMain([{ agent: "scout", task: "three" }]);
+
+    expect(runtime.children.map((child) => child.id)).toEqual([first.id, third.id]);
   });
 
   it("refuses unknown and closed ids with an error and changes nothing", async () => {

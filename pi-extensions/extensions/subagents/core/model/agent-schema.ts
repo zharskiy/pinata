@@ -22,7 +22,6 @@ export type AgentFrontmatter = {
   tools: Grant;
   skills: Grant;
   subagents: Grant;
-  worktree?: boolean;
   mcp?: boolean;
 };
 

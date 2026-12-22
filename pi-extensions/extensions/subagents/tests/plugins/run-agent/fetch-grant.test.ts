@@ -8,7 +8,7 @@ import type { RunAgentDetails, RunAgentParams } from "../../../core/run-agent/to
 import { createHarness, writeUserAgent } from "../../support/subagents-harness.ts";
 
 const definition = (name: string, tools: string) =>
-  `---\nname: ${name}\ndescription: d\nlimit: 50000\nsubagents: [scout]\nskills: []\nworktree: false\ntools: ${tools}\n---\n`;
+  `---\nname: ${name}\ndescription: d\nlimit: 50000\nsubagents: [scout]\nskills: []\ntools: ${tools}\n---\n`;
 
 const setup = async (tools: string, overrides = {}) => {
   const harness = createHarness(

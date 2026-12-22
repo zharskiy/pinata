@@ -6,7 +6,6 @@ limit: 150000
 tools: [read, grep, find, ls, edit, write, bash]
 skills: [pinata-code-style]
 subagents: [scout, shell]
-worktree: false
 mcp: true
 ---
 You make one scoped code change. Run no tests, builds or checks, yourself or through a helper; a verifier runs them at the end.

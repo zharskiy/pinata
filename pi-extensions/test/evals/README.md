@@ -26,4 +26,4 @@ The console prints each run's line as soon as that run finishes, so a run that t
 
 ## Evals and live tests
 
-A live test (`*.live.test.ts`, `npm run test:live`) checks mechanics with a real agent: wiring, grants, nesting, worktrees, handoff, wake. It is meant to pass every time and sits next to the code it tests. An eval (`*.eval.ts`, `npm run evals`) scores how well a prompt or an agent file does its job: it repeats each case, grades the runs against a rubric, passes on a threshold and reports cost and time. Changing a prompt or an agent file is the reason to run the evals.
+A live test (`*.live.test.ts`, `npm run test:live`) checks mechanics with a real agent: wiring, grants, nesting, handoff, wake. It is meant to pass every time and sits next to the code it tests. An eval (`*.eval.ts`, `npm run evals`) scores how well a prompt or an agent file does its job: it repeats each case, grades the runs against a rubric, passes on a threshold and reports cost and time. Changing a prompt or an agent file is the reason to run the evals.

@@ -2,14 +2,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createBus } from "../../../../platform/extension-manager/index.ts";
-import { type RunCleanup, runRules } from "../../../../platform/shared/index.ts";
+import { runRules } from "../../../../platform/shared/index.ts";
 import { createRegistry } from "../../core/agent-registry/registry.ts";
 import { MAIN_CALLER } from "../../core/model/agent-record.ts";
 import type { BusEvents } from "../../core/model/events.ts";
 import { agentsDirFor, MANIFEST_FILE } from "../../core/model/paths.ts";
 import { tempDir } from "../support/subagents-harness.ts";
-
-const KEEPS: Record<RunCleanup, boolean> = { removed: false, "branch kept": true, kept: true };
 
 const newAgent = (dir: string, predecessorId?: string) => ({
   agent: "scout",
@@ -23,24 +21,18 @@ const newAgent = (dir: string, predecessorId?: string) => ({
 });
 
 describe("run manifests against the shared run rules", () => {
-  it("writes manifests whose links and worktree cleanup prune reads", () => {
+  it("writes manifests whose links prune reads", () => {
     const dir = agentsDirFor({ agentDir: tempDir(), id: "s-1" });
     const registry = createRegistry({ bus: createBus<BusEvents>(), handoffPath: (id) => join(dir, id) });
     const first = registry.create(newAgent(dir));
     const second = registry.create(newAgent(dir, first.id));
-    const worktree = { path: "/w", branch: "agent/scout", base: "main", cwd: "/w" };
 
     const readRules = (id: string) =>
       runRules(JSON.parse(readFileSync(join(dir, id, MANIFEST_FILE), "utf8")));
 
-    registry.update(first.id, { successorId: second.id, worktree });
+    registry.update(first.id, { successorId: second.id, state: "running" });
 
-    expect(readRules(first.id)).toEqual({ links: [second.id], keep: true });
-
-    (Object.keys(KEEPS) as RunCleanup[]).forEach((cleanup) => {
-      registry.update(second.id, { worktree: { ...worktree, cleanup } });
-
-      expect(readRules(second.id)).toEqual({ links: [first.id], keep: KEEPS[cleanup] });
-    });
+    expect(readRules(first.id)).toEqual({ links: [second.id] });
+    expect(readRules(second.id)).toEqual({ links: [first.id] });
   });
 });

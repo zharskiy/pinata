@@ -6,7 +6,7 @@ import {
   workingContextText,
 } from "../../../../platform/shared/index.ts";
 import { cutChars, elapsedOf, formatCalls, singleLine } from "../components/receipt.ts";
-import { type AgentRecord, type Worktree, worktreeText } from "../model/agent-record.ts";
+import type { AgentRecord } from "../model/agent-record.ts";
 import { contextUse } from "../model/context-limit.ts";
 
 const graceSecondsLeft = (record: AgentRecord, now: number) => {
@@ -36,7 +36,6 @@ export type AgentSnapshot = {
   chainIndex: number;
   predecessorId?: string;
   requestedId?: string;
-  worktree?: Worktree;
 };
 
 const lastLineOf = (text: string) => {
@@ -92,7 +91,6 @@ export const snapshotOf = (
   chainIndex: record.chainIndex,
   predecessorId: record.predecessorId,
   requestedId: options.requestedId === record.id ? undefined : options.requestedId,
-  worktree: record.worktree,
 });
 
 const chainText = (snapshot: AgentSnapshot) => {
@@ -120,7 +118,6 @@ export const snapshotLine = (snapshot: AgentSnapshot) => {
     snapshot.error ? `error: ${snapshot.error}` : undefined,
     snapshot.resultPath ? `result: ${snapshot.resultPath}` : undefined,
     snapshot.handoffPath ? `handoff: ${snapshot.handoffPath}` : undefined,
-    snapshot.worktree ? `worktree: ${worktreeText(snapshot.worktree)}` : undefined,
   ].filter((part): part is string => part !== undefined);
 
   const lines = extras.map((extra) => `  ${extra}`);

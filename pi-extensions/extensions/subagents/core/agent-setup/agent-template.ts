@@ -62,8 +62,6 @@ const frontmatter = ({ name, description, kind, model }: AgentTemplate) => {
     "skills: []",
     "# subagents: agent names it may start, all for every other agent, or [] for none.",
     `subagents: ${defaults.subagents}`,
-    "# worktree: true runs it in its own git worktree under .pi/worktrees.",
-    "worktree: false",
     "# mcp: true gives it the MCP servers from mcp.json; leads have true, chores false.",
     `mcp: ${defaults.mcp}`,
     "# The body below is the agent's instructions. Every agent also gets the shared result shape",

@@ -6,7 +6,6 @@ limit: 150000
 tools: [read, grep, find, ls, edit, write]
 skills: []
 subagents: [scout, shell, fetch]
-worktree: false
 mcp: true
 ---
 You turn one request into an ordered plan of agent batches for the main session to run. You write no code: the only file you edit or write is the plan file the task names.

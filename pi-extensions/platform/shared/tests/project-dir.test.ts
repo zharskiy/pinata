@@ -7,15 +7,13 @@ import {
   readFileSync,
   readlinkSync,
   rmSync,
-  statSync,
   symlinkSync,
-  writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { useTempDirs } from "../../../test/framework/index.ts";
 import { writeSettingsFile } from "../plugin/settings-files.ts";
-import { ensureProjectSubdir, writeProjectFile } from "../project-dir.ts";
+import { writeProjectFile } from "../project-dir.ts";
 
 const temp = useTempDirs();
 
@@ -86,39 +84,6 @@ describe("writeProjectFile", () => {
     const status = execFileSync("git", ["-C", cwd, "status", "--porcelain"], { env, encoding: "utf8" });
 
     expect(status).toBe("");
-  });
-});
-
-describe("ensureProjectSubdir", () => {
-  it("creates the folder under .pi with the .gitignore and returns its path", () => {
-    const cwd = temp.make("pi-project-dir-");
-
-    const dir = ensureProjectSubdir(cwd, "worktrees");
-
-    expect(dir).toBe(join(cwd, ".pi", "worktrees"));
-    expect(statSync(dir).isDirectory()).toBe(true);
-    expect(readFileSync(ignoreFile(cwd), "utf8")).toBe("*\n");
-  });
-
-  it("leaves an existing .pi without a .gitignore alone", () => {
-    const cwd = temp.make("pi-project-dir-");
-
-    mkdirSync(join(cwd, ".pi"));
-
-    ensureProjectSubdir(cwd, "worktrees");
-
-    expect(readdirSync(join(cwd, ".pi"))).toEqual(["worktrees"]);
-  });
-  it("ignores an ignored folder from git without replacing its own .gitignore", () => {
-    const cwd = temp.make("pi-project-dir-");
-    const dir = ensureProjectSubdir(cwd, "worktrees", { ignored: true });
-
-    expect(readFileSync(join(dir, ".gitignore"), "utf8")).toBe("*\n");
-
-    writeFileSync(join(dir, ".gitignore"), "custom\n");
-    ensureProjectSubdir(cwd, "worktrees", { ignored: true });
-
-    expect(readFileSync(join(dir, ".gitignore"), "utf8")).toBe("custom\n");
   });
 });
 

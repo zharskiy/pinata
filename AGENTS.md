@@ -22,8 +22,8 @@ Layers (enforced by biome and by the dependency-cruiser rules in `test/import-ru
 Invariants no test checks:
 
 - No provider knowledge: no provider or model names in code or prompts. Pi handles providers; cost comes from pi's usage figures. Only the shipped agent files (`model: provider/id:thinking`) name models.
-- Extensions write only under pi's agent dir or session dir; the exceptions are listed in [ARCHITECTURE.md](ARCHITECTURE.md#files-written). Write under `<cwd>/.pi/` only through `writeSettingsFile` or `ensureProjectSubdir` from `pi-extensions/platform/shared`, never a hand-built `.pi` path.
-- Only prune deletes, apart from a `worktree: true` agent's checkout and branch, which subagents may remove. What prune may and may never delete is in [prune/core/sweep/ARCHITECTURE.md](pi-extensions/extensions/prune/core/sweep/ARCHITECTURE.md#safety); read it before touching deletion code.
+- Extensions write only under pi's agent dir or session dir; the exceptions are listed in [ARCHITECTURE.md](ARCHITECTURE.md#files-written). Write under `<cwd>/.pi/` only through `writeSettingsFile` from `pi-extensions/platform/shared`, never a hand-built `.pi` path.
+- Only prune deletes. What prune may and may never delete is in [prune/core/sweep/ARCHITECTURE.md](pi-extensions/extensions/prune/core/sweep/ARCHITECTURE.md#safety); read it before touching deletion code.
 - Pinata's host side writes only what [launcher/ARCHITECTURE.md](launcher/ARCHITECTURE.md#files-written) lists.
 
 Tests:

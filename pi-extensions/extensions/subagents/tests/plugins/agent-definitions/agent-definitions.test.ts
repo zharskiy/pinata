@@ -30,7 +30,7 @@ const agentFile = (name: string, description: string, extra = "subagents: []", b
 describe("agent definition parsing", () => {
   it("accepts comma-separated tools", () => {
     const parsed = parseDefinition(
-      "---\nname: a\ndescription: d\ntools: read, ls\nskills: []\nworktree: true\nlimit: 60000\nsubagents: []\nmodel: acme/model-a:low\n---\nDo it.",
+      "---\nname: a\ndescription: d\ntools: read, ls\nskills: []\nmcp: true\nlimit: 60000\nsubagents: []\nmodel: acme/model-a:low\n---\nDo it.",
       "/x/a.md",
       { path: "/x", source: "user" },
     );
@@ -39,7 +39,7 @@ describe("agent definition parsing", () => {
     expect(parsed.definition).toMatchObject({
       name: "a",
       tools: ["read", "ls"],
-      worktree: true,
+      mcp: true,
       limit: 60000,
       subagents: [],
       model: "acme/model-a",
@@ -51,7 +51,7 @@ describe("agent definition parsing", () => {
 
   it("reports every problem of an invalid file", () => {
     const parsed = parseDefinition(
-      "---\nname: bad name\nthinking: high\nlimit: 10\nsubagents: 3\nmodel: nova 6\nworktree: maybe\n---\n",
+      "---\nname: bad name\nthinking: high\nlimit: 10\nsubagents: 3\nmodel: nova 6\nmcp: maybe\n---\n",
       "/x/bad.md",
       { path: "/x", source: "user" },
     );
@@ -64,7 +64,7 @@ describe("agent definition parsing", () => {
         "limit must be an integer of at least 5000",
         "subagents must be all or a list of names, as a list or a comma-separated string",
         "model must be [provider/]id[:thinking] or inherit[:thinking], without spaces",
-        "worktree must be true or false",
+        "mcp must be true or false",
       ]),
     );
   });
@@ -294,7 +294,7 @@ describe("definition loading", () => {
 
   it("refuses typed YAML values where a field wants another type, and reads an empty value as missing", () => {
     const parsed = parseDefinition(
-      "---\nname: bad name\ndescription: 42\nmodel:\n  provider: x\nlimit: '60000'\ntools: true\nskills: null\nsubagents: []\nworktree: 'yes'\n---\n",
+      "---\nname: bad name\ndescription: 42\nmodel:\n  provider: x\nlimit: '60000'\ntools: true\nskills: null\nsubagents: []\nmcp: 'yes'\n---\n",
       "/x/a.md",
       { path: "/x", source: "user" },
     );
@@ -307,7 +307,7 @@ describe("definition loading", () => {
       "limit must be an integer of at least 5000",
       "tools must be all or a list of names, as a list or a comma-separated string",
       "skills is required (skill names, all for every skill of the agent's caller, or [] for none)",
-      "worktree must be true or false",
+      "mcp must be true or false",
     ]);
   });
 
@@ -362,7 +362,6 @@ describe("definition loading", () => {
 
     result.definitions.forEach((definition) => {
       expect(definition.limit).toBeGreaterThanOrEqual(5000);
-      expect(definition.worktree).toBe(false);
       expect(definition.mcp).toBe(folders[definition.name] === "leads");
     });
 
