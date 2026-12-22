@@ -1,6 +1,6 @@
 import { isPlainObject } from "../../shared/helpers/index.ts";
 import type { SecretRef } from "../config/index.ts";
-import { isSecretName, isSecretShapedValue, jwtShapedPlaceholder } from "../shared/index.ts";
+import { isSecretName, jwtShapedPlaceholder } from "../shared/index.ts";
 import { noHostNotice, providerEndpoints } from "./provider-endpoints.ts";
 import {
   type DeriveContext,
@@ -60,7 +60,7 @@ const envOf = (context: DeriveContext, id: string, env: unknown) => {
 
   const entries = Object.entries(env).map(([name, value]) => [
     name,
-    typeof value === "string" && (isSecretName(name) || isSecretShapedValue(value))
+    typeof value === "string" && (isSecretName(name) || isSecretValue(value))
       ? placeholderOf(context, `auth:${id}:env:${name}`)
       : value,
   ]);

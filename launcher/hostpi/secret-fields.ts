@@ -1,7 +1,7 @@
 import { isPlainObject } from "../../shared/helpers/index.ts";
 import { isSecretShapedValue } from "../shared/index.ts";
 import { hasQueryCredential } from "./endpoints.ts";
-import { deriveHeaders, type HeaderTarget } from "./headers.ts";
+import { carriesCredential, deriveHeaders, type HeaderTarget } from "./headers.ts";
 import { type DeriveContext, mergeSections, noticeOnly, placeholderOf, type Section } from "./rules.ts";
 import type { JsonObject } from "./types.ts";
 
@@ -46,7 +46,6 @@ const QUALIFIERS = new Set([
   "header",
   "env",
   "var",
-  "field",
 ]);
 
 const INERT_WORDS = new Set(["", "true", "false", "yes", "no", "on", "off"]);
@@ -73,17 +72,31 @@ export const isSecretFieldName = (name: string) => {
 export const isInertValue = (value: string) =>
   INERT_WORDS.has(value.trim().toLowerCase()) || /^-?\d+(\.\d+)?$/.test(value.trim());
 
-const PLAIN_FIELDS = new Set(["name", "description", "toolExposure"]);
+const TEXT_FIELDS = new Set(["name", "description"]);
+
+const BODY_FIELDS = new Set(["samplingParams", "samplingParamsByThinkingLevel", "compat"]);
 
 export const isSecretValue = (value: string) => isSecretShapedValue(value) || hasQueryCredential(value);
 
-const isSecretField = (name: string, value: string) =>
-  !isInertValue(value) && (isSecretFieldName(name) || isSecretValue(value));
+const withoutOverride = (path: string[]) => (path[0]?.endsWith("Overrides") ? path.slice(2) : path);
+
+const isBodyField = (path: string[]) => BODY_FIELDS.has(withoutOverride(path)[0] ?? "");
+
+const isSentAsHeaders = (path: string[]) => withoutOverride(path).join() === "headers";
+
+const isSecretField = (path: string[], name: string, value: string) => {
+  if (path.at(-2) === "headers") {
+    return carriesCredential(name, value);
+  }
+
+  return !isInertValue(value) && (isSecretValue(value) || (!isBodyField(path) && isSecretFieldName(name)));
+};
 
 export const placeholderNotice = (label: string, field: string) =>
   `${label}: ${field} is a placeholder in the sandbox; add credentials.rules for the host it calls`;
 
-const HEADER_IDENTITY_STEPS: Record<string, string> = { modelOverrides: "override" };
+const bodyNotice = (label: string, field: string) =>
+  `${label}: ${field} is a placeholder in the sandbox; the proxy fills none in a request body`;
 
 const maskField = (
   context: DeriveContext,
@@ -92,22 +105,31 @@ const maskField = (
   name: string,
   value: unknown,
 ): Section<unknown> => {
-  if (PLAIN_FIELDS.has(name)) {
+  if (name === "toolExposure") {
     return noticeOnly(value);
   }
 
-  if (name === "headers") {
-    const parents = path.slice(0, -1).map((step) => HEADER_IDENTITY_STEPS[step] ?? step);
-    const identity = [target.identity, ...parents].join(":");
-
-    return deriveHeaders(context, { ...target, identity, pointer: [...target.pointer, ...path] }, value);
+  if (isSentAsHeaders(path)) {
+    return deriveHeaders(
+      context,
+      {
+        ...target,
+        identity: [target.identity, ...path.slice(0, -1)].join(":"),
+        pointer: [...target.pointer, ...path],
+      },
+      value,
+    );
   }
 
-  if (typeof value === "string" && isSecretField(name, value)) {
-    return noticeOnly(
-      placeholderOf(context, `${target.identity}:field:${path.join(":")}`),
-      placeholderNotice(target.label, path.join(".")),
-    );
+  if (typeof value === "string") {
+    const notice = isBodyField(path) ? bodyNotice : placeholderNotice;
+
+    return TEXT_FIELDS.has(name) || !isSecretField(path, name, value)
+      ? noticeOnly(value)
+      : noticeOnly(
+          placeholderOf(context, `${target.identity}:field:${path.join(":")}`),
+          notice(target.label, path.join(".")),
+        );
   }
 
   if (Array.isArray(value)) {

@@ -1,6 +1,6 @@
 import { isAbsolute, join } from "node:path";
 import { isPlainObject } from "../../shared/helpers/index.ts";
-import { type HostMcpRoute, isSecretShapedValue } from "../shared/index.ts";
+import type { HostMcpRoute } from "../shared/index.ts";
 import type { ProviderCredentials } from "./derive-auth.ts";
 import { type Endpoint, endpointOf, hasQueryCredential, strippedUrl } from "./endpoints.ts";
 import { deriveHeaders } from "./headers.ts";
@@ -15,7 +15,13 @@ import {
   rulesFor,
   type Section,
 } from "./rules.ts";
-import { isInertValue, isSecretFieldName, maskFields, placeholderNotice } from "./secret-fields.ts";
+import {
+  isInertValue,
+  isSecretFieldName,
+  isSecretValue,
+  maskFields,
+  placeholderNotice,
+} from "./secret-fields.ts";
 import type { JsonObject } from "./types.ts";
 
 type ServerSection = Section<[string, unknown]> & { dropped?: boolean; route?: HostMcpRoute };
@@ -153,10 +159,7 @@ const httpServer = (
 const isSecretEnvValue = (variable: string, value: unknown) =>
   typeof value === "string" &&
   !isInertValue(value) &&
-  (value.includes("${") ||
-    value.startsWith("!") ||
-    isSecretFieldName(variable) ||
-    isSecretShapedValue(value));
+  (value.includes("${") || value.startsWith("!") || isSecretFieldName(variable) || isSecretValue(value));
 
 const FLAG_WITH_VALUE = /^(--?[A-Za-z0-9][A-Za-z0-9_.-]*)=(.*)$/s;
 
@@ -189,7 +192,7 @@ const stdioArg = (context: DeriveContext, name: string, args: unknown[], index: 
     return { value: `${flagName}=${placeholder}`, notices: [placeholderNotice(`mcp ${name}`, flagName)] };
   }
 
-  return isSecretShapedValue(flag === null ? arg : flagValue)
+  return isSecretValue(flag === null ? arg : flagValue)
     ? {
         value: flag === null ? placeholder : `${flagName}=${placeholder}`,
         notices: [placeholderNotice(`mcp ${name}`, `args[${index}]`)],

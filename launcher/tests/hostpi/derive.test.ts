@@ -261,9 +261,7 @@ describe("deriveSandboxPi models.json override maps", () => {
     (map) => {
       const { result, headers } = overrideHeaders(map);
 
-      expect(headers["X-Api-Key"]).toBe(
-        P(`models:custom:${map === "modelOverrides" ? "override" : map}:model-x:header:x-api-key`),
-      );
+      expect(headers["X-Api-Key"]).toBe(P(`models:custom:${map}:model-x:header:x-api-key`));
       expect(headers["X-Trace"]).toBe("plain");
       expect(JSON.stringify(result)).not.toContain(`${map}-SECRET`);
       expect(result.rules.map((rule) => rule.host)).toContain("llm.custom.example");
@@ -280,19 +278,28 @@ describe("deriveSandboxPi unknown fields", () => {
           baseUrl: "https://llm.custom.example/v1",
           clientSecret: "LEAK-NAME",
           relay: "https://relay.example?api-key=LEAK-QUERY",
-          models: [{ id: "a", samplingParams: { extra: [{ note: "Bearer LEAK-VALUE" }] } }],
+          models: [
+            {
+              id: "a",
+              samplingParams: { tools: [{ note: "Bearer LEAK-VALUE", headers: { "X-Key": "LEAK-BODY" } }] },
+            },
+          ],
         },
       },
     };
-    const result = deriveSandboxPi(input({ files: { agentDir: AGENT_DIR, models } }));
+    const result = deriveSandboxPi(input({ files: { agentDir: AGENT_DIR, models }, env: {} }));
 
     expect(JSON.stringify(result)).not.toContain("LEAK-");
     expect(result.files["models.json"]).toMatchObject({
       providers: { custom: { clientSecret: P("models:custom:field:clientSecret") } },
     });
     expect(result.notices).toContain(
-      "models custom: samplingParams.extra.0.note is a placeholder in the sandbox; add credentials.rules for the host it calls",
+      "models custom: clientSecret is a placeholder in the sandbox; add credentials.rules for the host it calls",
     );
+    expect(result.notices).toContain(
+      "models custom: samplingParams.tools.0.headers.X-Key is a placeholder in the sandbox; the proxy fills none in a request body",
+    );
+    expect(result.rules).toEqual([]);
   });
 
   it("leaves pi's own settings with secret-like names alone", () => {
@@ -302,8 +309,12 @@ describe("deriveSandboxPi unknown fields", () => {
         maxTokensField: "max_completion_tokens",
         thinkingTokenBudgetField: "thinking_token_budget",
         promptCacheKeyMode: "enabled",
+        chatTemplateKwargs: { bos_token: "<s>" },
       },
-      models: [{ id: "a", name: "Basic model", maxTokens: 1024 }],
+      models: [
+        { id: "a", name: "Basic model", maxTokens: 1024, samplingParams: { prompt_cache_key: "team" } },
+      ],
+      modelOverrides: { b: { samplingParamsByThinkingLevel: { high: { eos_token: "</s>" } } } },
     };
     const server = { command: "npx", description: "Token counter", toolExposure: { get_token: "hidden" } };
     const files = {
@@ -457,8 +468,15 @@ describe("deriveSandboxPi mcp.json", () => {
             "https://me:URL-ARG-SECRET@db.example/x",
             "--db=postgres://u:FLAG-URL-SECRET@db.example/app",
             "--port=8080",
+            "https://mcp.example/?api_key=QUERY-ARG-SECRET",
           ],
-          env: { DATABASE_URL: "postgres://admin:ENV-URL-SECRET@db.example/app", MODE: "fast" },
+          env: {
+            DATABASE_URL: "postgres://admin:ENV-URL-SECRET@db.example/app",
+            ENDPOINT: "https://mcp.example/?token=QUERY-ENV-SECRET",
+            FIELD_ENCRYPTION_KEY: "FIELD-SECRET",
+            X_TOKEN_FIELD: "TOKEN-FIELD-SECRET",
+            MODE: "fast",
+          },
         },
       },
     };
@@ -473,8 +491,15 @@ describe("deriveSandboxPi mcp.json", () => {
       P("mcp:cli:arg:3"),
       `--db=${P("mcp:cli:arg:4")}`,
       "--port=8080",
+      P("mcp:cli:arg:6"),
     ]);
-    expect(cli?.env).toEqual({ DATABASE_URL: P("mcp:cli:env:DATABASE_URL"), MODE: "fast" });
+    expect(cli?.env).toEqual({
+      DATABASE_URL: P("mcp:cli:env:DATABASE_URL"),
+      ENDPOINT: P("mcp:cli:env:ENDPOINT"),
+      FIELD_ENCRYPTION_KEY: P("mcp:cli:env:FIELD_ENCRYPTION_KEY"),
+      X_TOKEN_FIELD: P("mcp:cli:env:X_TOKEN_FIELD"),
+      MODE: "fast",
+    });
     expect(result.notices).toEqual(
       expect.arrayContaining([
         "mcp cli: --api-key is a placeholder in the sandbox; add credentials.rules for the host it calls",
@@ -862,7 +887,7 @@ describe("deriveSandboxPi fix wave", () => {
         access: JWT_ACCESS,
         refresh: SECRETS.refresh,
         expires: 1,
-        env: { AUTH: `Bearer ${SECRETS.idToken}` },
+        env: { AUTH: `Bearer ${SECRETS.idToken}`, BASE: `https://gw.example/?key=${SECRETS.idToken}` },
       },
     };
     const result = deriveSandboxPi(input({ files: { agentDir: AGENT_DIR, auth } }));
@@ -874,6 +899,7 @@ describe("deriveSandboxPi fix wave", () => {
     });
     expect((result.files["auth.json"].jwt as Record<string, unknown>).env).toEqual({
       AUTH: P("auth:jwt:env:AUTH"),
+      BASE: P("auth:jwt:env:BASE"),
     });
     expect(JSON.stringify(result.files)).not.toMatch(/x-real/);
   });
