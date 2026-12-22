@@ -5,10 +5,10 @@ import { createFakeEngine } from "../support/fake-engine.ts";
 import { createFakeRunner } from "../support/fake-runner.ts";
 import { runBackendConformance } from "./conformance.ts";
 
-const PULLABLE = "example.test/pinata:1";
+const RUNNABLE = "example.test/pinata:1";
 
 runBackendConformance("engine (fake socket)", { describe, it, expect, beforeAll, afterAll }, async () => {
-  const engine = await createFakeEngine({ registry: { [PULLABLE]: `sha256:${"a".repeat(64)}` } });
+  const engine = await createFakeEngine({ localImages: { [RUNNABLE]: `sha256:${"a".repeat(64)}` } });
   const install = installIdOf("/nonexistent");
   const backend = createBackend({
     home: "/nonexistent",
@@ -20,8 +20,7 @@ runBackendConformance("engine (fake socket)", { describe, it, expect, beforeAll,
   return {
     backend,
     install,
-    pullableImage: PULLABLE,
-    runnableImage: PULLABLE,
+    runnableImage: RUNNABLE,
     networks: {
       has: async (name) => engine.networks.has(name),
       remove: async (name) => {

@@ -17,7 +17,6 @@ export const runningContainer = async (backend: Backend) => {
 export const NO_STATUS: SandboxStatusInput = {
   resources: { pids: 512 },
   volumes: [],
-  binds: [],
   setup: [],
   services: [],
 };

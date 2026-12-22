@@ -13,11 +13,6 @@ interface LockScan {
   piVersion: string;
 }
 
-interface LockedImage {
-  lockfile?: string;
-  npmGlobal?: string[];
-}
-
 interface Entry {
   name: string;
   resolved: boolean;
@@ -225,21 +220,12 @@ const readLockText = <T>(path: string, read: (path: string) => Promise<T>) =>
   });
 
 export const lockFiles = async (
-  image: LockedImage,
+  path: string | undefined,
   home: string | undefined,
   piVersion: string,
 ): Promise<Record<string, string>> => {
-  const path = image.lockfile;
-
   if (path === undefined) {
     return {};
-  }
-
-  if (image.npmGlobal !== undefined) {
-    throw new LauncherError(
-      "image.lockfile and image.npmGlobal cannot be combined",
-      "put the npm packages of image.npmGlobal in the package.json beside the lockfile and lock them there; pnpm itself comes from packageManager",
-    );
   }
 
   const lockfile = expandHome(path, home);

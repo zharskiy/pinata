@@ -3,22 +3,11 @@ import { installIdOf } from "../engine/index.ts";
 import { GUEST_PATHS } from "../shared/index.ts";
 import { agentVolumeName, configVolumeName } from "./names.ts";
 
-type VolumeKey = "agent" | "mounts.volumes";
-
-export interface PlannedVolume {
-  name: string;
-  target: string;
-  key: VolumeKey;
-}
-
 export const configVolumes = (config: SandboxConfig) =>
   config.mounts.volumes.map((entry) => {
-    const volume = typeof entry === "string" ? { target: entry } : entry;
+    const identity = typeof entry === "string" ? entry : entry.target;
 
-    return {
-      identity: volume.name ?? volume.target,
-      target: guestPathOf(volume.target),
-    };
+    return { identity, target: guestPathOf(identity) };
   });
 
 export const mountedVolumes = (config: SandboxConfig, stateDir: string) =>
@@ -31,15 +20,12 @@ export const serviceVolumeNames = (stateDir: string, services: ServiceEntry[]) =
     ),
   );
 
-export const volumePlan = (config: SandboxConfig, stateDir: string): PlannedVolume[] => [
-  {
-    name: agentVolumeName(installIdOf(stateDir)),
-    target: GUEST_PATHS.agentDir,
-    key: "agent",
-  },
-  ...mountedVolumes(config, stateDir).map((volume) => ({
-    name: volume.name,
-    target: volume.target,
-    key: "mounts.volumes" as const,
-  })),
+export const agentVolumeOf = (stateDir: string) => ({
+  name: agentVolumeName(installIdOf(stateDir)),
+  target: GUEST_PATHS.agentDir,
+});
+
+export const volumePlan = (config: SandboxConfig, stateDir: string) => [
+  agentVolumeOf(stateDir),
+  ...mountedVolumes(config, stateDir),
 ];

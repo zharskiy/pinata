@@ -323,14 +323,10 @@ export const checkSettingsSweep = async (target: ProbeTarget) => {
 const urlOf = (rule: CredentialRule) => {
   const port = rule.port === undefined || rule.port === TLS_PORT ? "" : `:${rule.port}`;
 
-  return `https://${rule.host}${port}${rule.pathPrefix ?? "/"}`;
+  return `https://${rule.host}${port}/`;
 };
 
 const headerOf = (rule: CredentialRule) => {
-  if (rule.placeholder === undefined) {
-    return [];
-  }
-
   if (rule.header === undefined) {
     return ["authorization", `Bearer ${rule.placeholder}`];
   }

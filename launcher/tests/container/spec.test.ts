@@ -1,13 +1,7 @@
 import { mkdirSync, realpathSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-  buildContainerSpec,
-  forwardedEnv,
-  forwardedNames,
-  mountedVolumes,
-  volumePlan,
-} from "../../container/index.ts";
+import { buildContainerSpec, forwardedEnv, mountedVolumes, volumePlan } from "../../container/index.ts";
 import type { ContainerSpecInput } from "../../container/spec.ts";
 import { installIdOf, type MountSpec } from "../../engine/index.ts";
 import { isLauncherSetVariable, sha256Hex } from "../../shared/index.ts";
@@ -28,7 +22,7 @@ const launchId = "0123456789abcdef";
 const specInput = (overrides: Partial<ContainerSpecInput> = {}): ContainerSpecInput => ({
   workspace: { cwd: "/work/repo/src", repoRoot, gitCommonDir: "/work/repo/.git", isGitRepo: true },
   config: sandboxConfig(),
-  image: { digest: "sha256:abc", id: "sha256:image-abc" },
+  image: { id: "sha256:image-abc" },
   stateDir: "/state",
   launchId,
   proxy,
@@ -36,7 +30,6 @@ const specInput = (overrides: Partial<ContainerSpecInput> = {}): ContainerSpecIn
   servicePorts: [],
   renderDir: "/state/render",
   hostSessions: { off: "host pi uses a custom session dir" },
-  binds: [],
   timeZone: "Europe/Berlin",
   ...overrides,
 });
@@ -55,7 +48,7 @@ describe("buildContainerSpec", () => {
       "pinata.role": "agent",
       "pinata.repo-hash": repoHash,
       "pinata.launch-id": launchId,
-      "pinata.image-digest": "sha256:abc",
+      "pinata.image-digest": "sha256:image-abc",
       "pinata.session-dir": "host pi uses a custom session dir",
     });
   });
@@ -95,21 +88,17 @@ describe("buildContainerSpec", () => {
       .mounts.filter((mount) => mount.kind === "volume")
       .map((mount) => mount.source);
 
-    expect(volumePlan(config, "/state").map((volume) => volume.key)).toEqual(["agent", "mounts.volumes"]);
     expect(volumePlan(config, "/state").map((volume) => volume.name)).toEqual(volumes);
   });
 
-  it("refuses a bind target inside the workspace root before the engine could make its mount point there", () => {
-    const binds = [{ source: "/Users/dev/reference", target: "/work/repo/reference" }];
+  it("refuses a volume target inside the workspace root before the engine could make its mount point there", () => {
+    const inside = sandboxConfig({ mounts: { volumes: ["/work/repo/reference"] } });
+    const apart = sandboxConfig({ mounts: { volumes: ["/etc/reference"] } });
 
-    expect(() => buildContainerSpec(specInput({ binds }))).toThrow(
+    expect(() => buildContainerSpec(specInput({ config: inside }))).toThrow(
       "mounts: the sandbox would mount /work/repo/reference and /work inside one another, refusing",
     );
-    expect(() =>
-      buildContainerSpec(
-        specInput({ binds: [{ source: "/Users/dev/reference", target: "/etc/reference" }] }),
-      ),
-    ).not.toThrow();
+    expect(() => buildContainerSpec(specInput({ config: apart }))).not.toThrow();
   });
 
   it("refuses a folder whose mount would cover a path the sandbox image needs", () => {
@@ -233,23 +222,24 @@ describe("buildContainerSpec", () => {
     });
   });
 
-  it("never forwards a variable the sandbox sets, whatever the allowlist says", () => {
+  it("forwards only the terminal variables from the host, never a proxy, credential or pinata variable", () => {
     const hostEnv = {
+      TERM: "xterm-256color",
       HTTPS_PROXY: "http://dev:hunter2@proxy.corp.example:8080",
       https_proxy: "http://dev:hunter2@proxy.corp.example:8080",
-      Http_Proxy: "http://dev:hunter2@proxy.corp.example:8080",
       SSL_CERT_FILE: "/etc/ssl/cert.pem",
+      GITHUB_TOKEN: "ghp_abc",
       HOME: "/Users/dev",
       PATH: "/opt/homebrew/bin",
-      PWD: "/Users/dev/repo",
       PINATA: "0",
+      BASH_ENV: "/host/rc",
       EDITOR: "vi",
     };
 
-    expect(forwardedEnv(Object.keys(hostEnv), hostEnv)).toEqual({ EDITOR: "vi" });
+    expect(forwardedEnv({}, hostEnv, () => undefined)).toEqual({ TERM: "xterm-256color" });
   });
 
-  it("names every variable it sets but its defaults as launcher-set, so none can be forwarded over it", () => {
+  it("names every variable it sets but its defaults as launcher-set, so env.set cannot set over it", () => {
     const spec = buildContainerSpec(
       specInput({
         hostSessions: { dir: "/Users/dev/.pi/agent/sessions/--work-repo--" },
@@ -269,31 +259,26 @@ describe("buildContainerSpec", () => {
       ]),
     );
     expect(names.filter((name) => !isLauncherSetVariable(name))).toEqual([]);
-    expect(forwardedEnv(names, spec.env)).toEqual({});
   });
 
-  it("keeps a credential-bearing value on the host and names the variable", () => {
+  it("keeps a credential-bearing terminal variable on the host and names it", () => {
     const notices: string[] = [];
     const hostEnv = {
-      PIP_INDEX_URL: "https://dev:hunter2@pypi.corp.example/simple",
-      AUTH_HEADER: "Bearer abc.def",
-      PLAIN_URL: "https://pypi.corp.example/simple",
-      EDITOR: "vi",
+      TERM: "xterm",
+      TERM_PROGRAM: "https://dev:hunter2@term.corp.example/",
+      COLORFGBG: "Bearer abc.def",
     };
 
-    expect(forwardedEnv(Object.keys(hostEnv), hostEnv, (notice) => notices.push(notice))).toEqual({
-      PLAIN_URL: "https://pypi.corp.example/simple",
-      EDITOR: "vi",
-    });
+    expect(forwardedEnv({}, hostEnv, (notice) => notices.push(notice))).toEqual({ TERM: "xterm" });
     expect(notices).toEqual([
-      "env.allow: PIP_INDEX_URL holds a credential, so it stays on the host",
-      "env.allow: AUTH_HEADER holds a credential, so it stays on the host",
+      "TERM_PROGRAM holds a credential, so it stays on the host",
+      "COLORFGBG holds a credential, so it stays on the host",
     ]);
   });
 
   it("sets the env.set values in the container next to the launcher's own variables", () => {
     const config = sandboxConfig({
-      env: { allow: ["TERM"], set: { CI: "1", CHROME_PATH: "/usr/bin/chromium" } },
+      env: { set: { CI: "1", CHROME_PATH: "/usr/bin/chromium" } },
     });
     const env = buildContainerSpec(specInput({ config })).env;
 
@@ -301,17 +286,14 @@ describe("buildContainerSpec", () => {
     expect(env).toEqual(expect.objectContaining(buildContainerSpec(specInput()).env));
   });
 
-  it("gives way to an env.set value for a default it sets, and lets env.allow forward one", () => {
-    const config = sandboxConfig({ env: { allow: [], set: { GIT_OPTIONAL_LOCKS: "1" } } });
+  it("gives way to an env.set value for a default it sets", () => {
+    const config = sandboxConfig({ env: { set: { GIT_OPTIONAL_LOCKS: "1" } } });
 
     expect(buildContainerSpec(specInput({ config })).env.GIT_OPTIONAL_LOCKS).toBe("1");
-    expect(forwardedEnv(["GIT_OPTIONAL_LOCKS"], { GIT_OPTIONAL_LOCKS: "1" })).toEqual({
-      GIT_OPTIONAL_LOCKS: "1",
-    });
   });
 
   it("sets the host's time zone, and an env.set TZ wins over it", () => {
-    const config = sandboxConfig({ env: { allow: [], set: { TZ: "UTC" } } });
+    const config = sandboxConfig({ env: { set: { TZ: "UTC" } } });
 
     expect(buildContainerSpec(specInput()).env.TZ).toBe("Europe/Berlin");
     expect(buildContainerSpec(specInput({ config })).env.TZ).toBe("UTC");
@@ -324,23 +306,11 @@ describe("buildContainerSpec", () => {
     },
   );
 
-  it("forwards the terminal variables and env.allow, but no host value for a name env.set sets", () => {
-    const env = { allow: ["TERM", "EDITOR", "LANG"], set: { EDITOR: "vi", TMUX: "" } };
-
-    expect(forwardedNames(env)).toEqual([
-      "TERM",
-      "COLORTERM",
-      "TERM_PROGRAM",
-      "TERM_PROGRAM_VERSION",
-      "LC_TERMINAL",
-      "LC_TERMINAL_VERSION",
-      "COLORFGBG",
-      "LANG",
-    ]);
-    expect(forwardedNames({ allow: [], set: {} })).toContain("TERM");
-    expect(forwardedEnv(forwardedNames(env), { TERM: "xterm", EDITOR: "nano", LANG: "C" })).toEqual({
+  it("forwards no host value for a terminal variable env.set sets", () => {
+    expect(
+      forwardedEnv({ TMUX: "" }, { TERM: "xterm", TMUX: "/tmp/tmux-501/default" }, () => undefined),
+    ).toEqual({
       TERM: "xterm",
-      LANG: "C",
     });
   });
 
@@ -404,12 +374,6 @@ describe("buildContainerSpec behind a linked agent dir", () => {
 });
 
 describe("buildContainerSpec with services", () => {
-  const services = [{ name: "db", command: ["db"], volumes: [{ name: "data", target: "/var/lib/db" }] }];
-  const volumes = [
-    { target: "/opt/data", name: "data" },
-    { target: "/opt/other", name: "other" },
-  ];
-
   it("hands the forwarder the services' ports and their host", () => {
     const spec = buildContainerSpec(specInput({ servicePorts: [5432, 6379] }));
 
@@ -424,14 +388,5 @@ describe("buildContainerSpec with services", () => {
 
     expect(spec.env.PINATA_SERVICE_PORTS).toBeUndefined();
     expect(spec.env.PINATA_SERVICES_HOST).toBeUndefined();
-  });
-
-  it("leaves a service volume it also mounts to the service's owner", () => {
-    const spec = buildContainerSpec(specInput({ config: sandboxConfig({ services, mounts: { volumes } }) }));
-
-    expect(spec.ownedPaths).toEqual(["/opt/other"]);
-    expect(
-      buildContainerSpec(specInput({ config: sandboxConfig({ mounts: { volumes } }) })).ownedPaths,
-    ).toEqual(["/opt/data", "/opt/other"]);
   });
 });

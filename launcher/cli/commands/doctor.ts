@@ -17,7 +17,6 @@ import {
   vmSizeDrift,
   vmSizeText,
 } from "../../vm/index.ts";
-import { hostBinds } from "../../workspace/index.ts";
 import type { Backend } from "../core/backend.ts";
 import { type LaunchContext, openContext } from "../core/context.ts";
 import { type CliDeps, hostAgentDirOf, lineSink, writeLines, writeNotices } from "../core/deps.ts";
@@ -30,7 +29,6 @@ import { glyphsShown } from "../core/steps.ts";
 import {
   assertMemoryFitsVm,
   assertVmFitsHost,
-  bindGuardOf,
   recommendedVmSize,
   type VmSharePlan,
   vmShareCoverage,
@@ -305,9 +303,8 @@ const sharesCheck = async (
   const files = await readHostPiFiles(hostAgentDirOf(deps)).catch(() => undefined);
   const { config } = context.effective;
   const sessions = hostSessionsOf(deps, context, files?.settings);
-  const binds = hostBinds(config.mounts.binds, bindGuardOf(deps, context, sessions));
-  const coverage = await vmShareCoverage(context, backend, sessions, binds);
-  const plan = vmSharesFor(deps, config.workspaceRoot, binds);
+  const coverage = await vmShareCoverage(context, backend, sessions);
+  const plan = vmSharesFor(deps, config.workspaceRoot);
   const outcome = coverageOutcome(coverage, plan);
 
   return { ...outcome, result: withNotices(outcome.result, plan.notices) };

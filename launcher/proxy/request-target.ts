@@ -1,6 +1,6 @@
 import { HTTP_PORT, normalizeHost, TLS_PORT } from "../config/index.ts";
 
-export type RequestTarget = { ok: true; path: string; decodedPath: string } | { ok: false; reason: string };
+export type RequestTarget = { ok: true; path: string } | { ok: false; reason: string };
 
 const ABSOLUTE = /^https:\/\/([^/?#]*)(.*)$/is;
 
@@ -89,5 +89,5 @@ export const parseRequestTarget = (target: string | undefined, host: string, por
     return refused("pinata: the request path holds a dot segment");
   }
 
-  return { ok: true, path, decodedPath };
+  return { ok: true, path };
 };

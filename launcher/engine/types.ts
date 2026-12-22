@@ -103,7 +103,6 @@ export interface Detection {
 
 export interface ImageInfo {
   id: string;
-  digest: string;
 }
 
 export interface ImageSummary {
@@ -139,7 +138,6 @@ export interface BuildOptions {
 export interface Engine {
   hostAlias: string;
   detect(): Promise<Detection>;
-  pullImage(reference: string): Promise<ImageInfo>;
   resolveImage(reference: string): Promise<ImageInfo | undefined>;
   buildImage(context: TarContents, tag: string, options?: BuildOptions): Promise<ImageInfo>;
   listImages(): Promise<ImageSummary[]>;

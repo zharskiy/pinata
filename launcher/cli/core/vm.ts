@@ -1,16 +1,10 @@
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { isWithin, PRIVATE_DIR_MODE, pathsOverlap } from "../../../shared/helpers/index.ts";
+import { PRIVATE_DIR_MODE, pathsOverlap } from "../../../shared/helpers/index.ts";
 import { defaultVmMemoryProblem, type SandboxConfig, VM_BOUNDS } from "../../config/index.ts";
-import { LauncherError, outermostPaths, realOrResolvedSync, stateLayout } from "../../shared/index.ts";
+import { LauncherError, realOrResolvedSync, stateLayout } from "../../shared/index.ts";
 import { VM_SHARE_RULES, type VmPath, type VmShare, type VmSpec, type VmTarget } from "../../vm/index.ts";
-import {
-  type HostBind,
-  type HostSessions,
-  hostSessionsRoot,
-  requiredRoot,
-  sharedRootOf,
-} from "../../workspace/index.ts";
+import { type HostSessions, hostSessionsRoot, requiredRoot, sharedRootOf } from "../../workspace/index.ts";
 import type { Backend } from "./backend.ts";
 import { vmSessions } from "./busy.ts";
 import type { LaunchContext } from "./context.ts";
@@ -24,17 +18,16 @@ export const forgetVm = (stateDir: string) => async () => {
   await Promise.all(records.map((path) => rm(path, { recursive: true, force: true })));
 };
 
-const writableMounts = (context: LaunchContext, sessions: HostSessions) => {
+export const writableMounts = (context: LaunchContext, sessions: HostSessions) => {
   const sessionsRoot = hostSessionsRoot(sessions);
 
   return sessionsRoot === undefined ? [context.mountedRoot] : [context.mountedRoot, sessionsRoot];
 };
 
-const vmPathsOf = (context: LaunchContext, sessions: HostSessions, binds: HostBind[]): VmPath[] =>
+const vmPathsOf = (context: LaunchContext, sessions: HostSessions): VmPath[] =>
   [
     ...writableMounts(context, sessions).map((path) => ({ path, writable: true })),
     { path: stateLayout(context.stateDir).vm, writable: false },
-    ...binds.map((bind) => ({ path: bind.share, writable: false })),
   ].map((need) => ({ ...need, path: realOrResolvedSync(need.path) }));
 
 export interface VmSharePlan {
@@ -44,15 +37,6 @@ export interface VmSharePlan {
 }
 
 const HOST_RESERVE_GIB = 2;
-
-const rootPaths = (config: SandboxConfig) =>
-  config.workspaceRoot === undefined ? [] : [config.workspaceRoot];
-
-export const bindGuardOf = (deps: CliDeps, context: LaunchContext, sessions: HostSessions) => ({
-  home: deps.home,
-  env: deps.env,
-  roots: [...writableMounts(context, sessions), ...rootPaths(context.effective.config)],
-});
 
 export const vmTargetOf = (vm: SandboxConfig["vm"]): VmTarget => {
   const size = { cpus: vm.cpus, memoryGiB: vm.memoryGiB, diskGiB: vm.diskGiB };
@@ -140,27 +124,7 @@ const assertApart = (shares: VmShare[]) => {
   }
 };
 
-const bindShares = (shares: VmShare[], binds: HostBind[]) =>
-  outermostPaths(binds.map((bind) => bind.share))
-    .filter((location) => !shares.some((share) => isWithin(location, share.location)))
-    .map((location) => {
-      const held = shares.find((share) => isWithin(share.location, location));
-
-      if (held !== undefined) {
-        throw new LauncherError(
-          `config: mounts.binds: the sandbox VM would share ${location} for a bind source, which holds the share ${held.location}, and ${VM_SHARE_RULES.nested}`,
-          "bind a folder inside that share, or one apart from it",
-        );
-      }
-
-      return { location, writable: false };
-    });
-
-export const vmSharesFor = (
-  deps: CliDeps,
-  configured: string | undefined,
-  binds: HostBind[],
-): VmSharePlan => {
+export const vmSharesFor = (deps: CliDeps, configured: string | undefined): VmSharePlan => {
   const context = { home: deps.home, env: deps.env };
   const dirs = vmDirsOf(deps);
   const { root, notices } = sharedRootOf(requiredRoot(configured, context), context);
@@ -172,7 +136,7 @@ export const vmSharesFor = (
 
   assertApart(shares);
 
-  return { root, shares: [...shares, ...bindShares(shares, binds)], notices };
+  return { root, shares, notices };
 };
 
 export const prepareVmDirs = async (deps: CliDeps) => {
@@ -183,10 +147,10 @@ export const prepareVmDirs = async (deps: CliDeps) => {
   await mkdir(dirs.state, { recursive: true });
 };
 
-export const prepareVmShares = async (deps: CliDeps, root: string | undefined, binds: HostBind[]) => {
+export const prepareVmShares = async (deps: CliDeps, root: string | undefined) => {
   await prepareVmDirs(deps);
 
-  return vmSharesFor(deps, root, binds);
+  return vmSharesFor(deps, root);
 };
 
 const report = (deps: CliDeps) => (notice: string) => writeNotices(deps, [notice]);
@@ -205,18 +169,14 @@ export const startVm = async (
 const vmBusy = (context: LaunchContext, backend: Backend, launchId: string) => () =>
   vmSessions(backend, context.stateDir, launchId);
 
-export const vmShareCoverage = (
-  context: LaunchContext,
-  backend: Backend,
-  sessions: HostSessions,
-  binds: HostBind[],
-) => backend.vm.coverage(vmPathsOf(context, sessions, binds));
+export const vmShareCoverage = (context: LaunchContext, backend: Backend, sessions: HostSessions) =>
+  backend.vm.coverage(vmPathsOf(context, sessions));
 
 export const reconcileVm = async (
   deps: CliDeps,
   context: LaunchContext,
   backend: Backend,
-  parts: { sessions: HostSessions; launchId: string; plan: VmSharePlan; binds: HostBind[] },
+  parts: { sessions: HostSessions; launchId: string; plan: VmSharePlan },
 ) => {
   writeNotices(deps, parts.plan.notices);
 
@@ -224,7 +184,7 @@ export const reconcileVm = async (
     {
       size: vmTargetOf(context.effective.config.vm),
       shares: parts.plan.shares,
-      needs: vmPathsOf(context, parts.sessions, parts.binds),
+      needs: vmPathsOf(context, parts.sessions),
     },
     { busy: vmBusy(context, backend, parts.launchId), report: report(deps) },
   );

@@ -18,7 +18,6 @@ interface PiPackageList {
 interface PackageInstallInput {
   backend: Engine;
   containerId: string;
-  env: Record<string, string>;
   packages?: PackageChanges;
   failedPath: string;
   offline: boolean;
@@ -165,7 +164,7 @@ class NoticeError extends Error {}
 const runPi = (input: PackageInstallInput, command: string[], timeoutMs: number) =>
   execCapture(
     input.backend,
-    { containerId: input.containerId, command, env: input.env, workdir: "/" },
+    { containerId: input.containerId, command, env: {}, workdir: "/" },
     "",
     timeoutMs,
   );

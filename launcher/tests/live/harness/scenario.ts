@@ -5,7 +5,6 @@ import type { LiveSandbox } from "./sandbox.ts";
 
 export interface FixtureConfigOptions {
   allow?: string[];
-  extraCa?: string[];
   egress?: Record<string, unknown>;
   extra?: Record<string, unknown>;
 }
@@ -19,7 +18,6 @@ export const fixtureConfig = (sandbox: LiveSandbox, options: FixtureConfigOption
     privateHosts: ALL_FIXTURE_HOSTS,
     ...options.egress,
   },
-  tls: { extraCa: [sandbox.ca.certPath, ...(options.extraCa ?? [])].map((file) => ({ file })) },
   ...options.extra,
 });
 

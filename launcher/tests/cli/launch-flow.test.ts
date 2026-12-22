@@ -1,5 +1,4 @@
 import { EventEmitter } from "node:events";
-import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { describe, expect, it, vi } from "vitest";
@@ -364,12 +363,8 @@ describe("signals from the launch registration to the end of the session", () =>
       },
     };
     const harness = await createHarness({ backend: () => backend });
-    const source = join(harness.root, "reference");
-
-    await mkdir(source);
-
     await harness.writeJson(harness.userConfigFile, {
-      mounts: { binds: [{ source, target: join(harness.repoRoot, "reference") }] },
+      mounts: { volumes: [join(harness.repoRoot, "reference")] },
     });
 
     expect(await run([], harness.deps)).toBe(1);

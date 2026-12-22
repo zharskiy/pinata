@@ -73,6 +73,6 @@ export const projectSkillLinkNotices = async (cwd: string, top: string, mounts: 
   return links.length === 0
     ? []
     : [
-        `project skills: links that dangle in the sandbox, because their targets lie outside the folders it mounts: ${links.map((link) => `${relative(cwd, link.path)} -> ${link.target}`).join(", ")}; move each target inside the workspace root, or bind its folder read-only at the same absolute path with mounts.binds in the user config`,
+        `project skills: links that dangle in the sandbox, because their targets lie outside the folders it mounts: ${links.map((link) => `${relative(cwd, link.path)} -> ${link.target}`).join(", ")}; move each target inside the workspace root`,
       ];
 };

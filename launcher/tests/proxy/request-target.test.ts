@@ -33,12 +33,8 @@ describe("parseAuthority", () => {
 });
 
 describe("parseRequestTarget", () => {
-  it("keeps an origin-form path and decodes it for rule matching", () => {
-    expect(parse("/v1/team%20a/x?q=%2e%2e")).toEqual({
-      ok: true,
-      path: "/v1/team%20a/x?q=%2e%2e",
-      decodedPath: "/v1/team a/x",
-    });
+  it("keeps an origin-form path as sent", () => {
+    expect(parse("/v1/team%20a/x?q=%2e%2e")).toEqual({ ok: true, path: "/v1/team%20a/x?q=%2e%2e" });
   });
 
   it("rewrites an absolute-form target with the terminated authority to origin form", () => {

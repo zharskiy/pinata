@@ -1,7 +1,6 @@
 import { errorMessage } from "../../shared/helpers/index.ts";
 import { LauncherError, launcherPaths, readJsonFile } from "../shared/index.ts";
-import { defaultConfig } from "./defaults.ts";
-import { mergeConfig } from "./merge.ts";
+import { configuredKeys, withDefaults } from "./defaults.ts";
 import type { EffectiveConfig } from "./types.ts";
 import { validateConfig } from "./validate.ts";
 
@@ -28,5 +27,5 @@ export const loadEffectiveConfig = async (options: LoadOptions = {}): Promise<Ef
   const paths = launcherPaths({ env: options.env, home: options.home });
   const config = await readConfig(paths.userConfigFile);
 
-  return mergeConfig(defaultConfig(), config);
+  return { config: withDefaults(config), configured: configuredKeys(config) };
 };

@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { run } from "../../cli/index.ts";
 import { createFakeBackend, createHarness, fakeHarness } from "./harness.ts";
@@ -6,16 +7,9 @@ describe("env-sourced credentials", () => {
   it("refuses a secret value with a line break before the sandbox starts", async () => {
     const { fake, harness } = await fakeHarness({ env: { CORP_TOKEN: "abc\r\nX-Evil: 1" } });
 
-    await harness.writeJson(harness.userConfigFile, {
-      credentials: {
-        rules: [
-          {
-            id: "corp",
-            host: "corp.example.test",
-            placeholder: "pinata-corp",
-            secret: { env: "CORP_TOKEN" },
-          },
-        ],
+    await harness.writeJson(join(harness.hostAgentDir, "mcp.json"), {
+      mcpServers: {
+        corp: { url: "https://corp.example.test/mcp", headers: { Authorization: "$CORP_TOKEN" } },
       },
     });
 

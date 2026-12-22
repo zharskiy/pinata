@@ -187,7 +187,7 @@ describe("volumeSeeds", () => {
   it("pairs each source with its volume's guest target and Docker name, as written in the config", () => {
     const config = sandboxConfig({
       mounts: {
-        volumes: ["/opt/plain", { target: "~/.m2/repository/", name: "maven", source: "~/.m2/repository" }],
+        volumes: ["/opt/plain", { target: "~/.m2/repository/", source: "~/.m2/repository" }],
       },
     });
     const seeds = volumeSeeds(config, "/state", [
@@ -201,7 +201,7 @@ describe("volumeSeeds", () => {
         shownSource: "~/.m2/repository",
         shownTarget: "~/.m2/repository/",
         target: TARGET,
-        volume: configVolumeName("/state", "maven"),
+        volume: configVolumeName("/state", "~/.m2/repository/"),
       },
     ]);
   });

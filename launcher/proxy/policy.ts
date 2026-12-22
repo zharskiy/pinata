@@ -4,8 +4,6 @@ import {
   isHostName,
   isLoopbackName,
   isNumericName,
-  matchesDenyEntry,
-  matchesPattern,
   normalizeHost,
   parseEntry,
   TLS_PORT,
@@ -13,7 +11,6 @@ import {
 
 export interface EgressPolicy {
   allow: string[];
-  deny?: string[];
   credentialHosts?: string[];
 }
 
@@ -145,18 +142,13 @@ const notAllowed = (host: string, port: number) => {
 };
 
 interface AllowEntry {
-  pattern: string;
+  host: string;
   port: number;
   rule: AllowRule;
 }
 
-type ParsedEntry = ReturnType<typeof parseEntry>;
-
 const allowEntries = (entries: string[], rule: AllowRule): AllowEntry[] =>
-  entries.map(parseEntry).map((entry) => ({ pattern: entry.pattern, port: entry.port ?? TLS_PORT, rule }));
-
-const isDenied = (host: string, port: number, deny: ParsedEntry[]) =>
-  deny.some((entry) => matchesDenyEntry(host, entry.pattern) && (entry.port ?? port) === port);
+  entries.map(parseEntry).map((entry) => ({ host: entry.host, port: entry.port ?? TLS_PORT, rule }));
 
 const literalDecision = (host: string): Denial => {
   const restricted = restrictedAddress(host);
@@ -168,15 +160,10 @@ const literalDecision = (host: string): Denial => {
 
 const isLiteral = (host: string) => isIP(host.replace(/^\[|\]$/g, "")) !== 0;
 
-interface CompiledPolicy {
-  allow: AllowEntry[];
-  deny: ParsedEntry[];
-}
-
 const hostDecision = (
   host: string,
   port: number,
-  policy: CompiledPolicy,
+  allow: AllowEntry[],
   extra: AllowEntry[],
 ): ConnectDecision => {
   if (isLiteral(host)) {
@@ -195,13 +182,7 @@ const hostDecision = (
     return deny("loopback", `${host} is a loopback name`);
   }
 
-  if (isDenied(host, port, policy.deny)) {
-    return deny("egress.deny", `${host} is in egress.deny`);
-  }
-
-  const allowing = [...policy.allow, ...extra].find(
-    (entry) => entry.port === port && matchesPattern(host, entry.pattern),
-  );
+  const allowing = [...allow, ...extra].find((entry) => entry.port === port && entry.host === host);
 
   return allowing === undefined ? notAllowed(host, port) : { allowed: true, rule: allowing.rule };
 };
@@ -218,19 +199,11 @@ export const sniDenial = (host: string, sni: string | undefined): Denial | undef
 };
 
 export const compilePolicy = (policy: EgressPolicy): EgressDecider => {
-  const compiled: CompiledPolicy = {
-    allow: [
-      ...allowEntries(policy.credentialHosts ?? [], "credential"),
-      ...allowEntries(policy.allow, "egress.allow"),
-    ],
-    deny: (policy.deny ?? []).map(parseEntry),
-  };
+  const allow = [
+    ...allowEntries(policy.credentialHosts ?? [], "credential"),
+    ...allowEntries(policy.allow, "egress.allow"),
+  ];
 
   return (request, extra = []) =>
-    hostDecision(
-      normalizeHost(request.host),
-      request.port,
-      compiled,
-      allowEntries(extra, "grant-or-derived"),
-    );
+    hostDecision(normalizeHost(request.host), request.port, allow, allowEntries(extra, "grant-or-derived"));
 };

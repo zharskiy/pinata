@@ -55,7 +55,7 @@ describe("collectImages", () => {
     expect(fake.imageRemovals).toEqual([dangling]);
   });
 
-  it("removes what earlier pinata versions left, which carries no install label, and never a pulled image", async () => {
+  it("removes what earlier pinata versions left, which carries no install label, and never an image pinata did not build", async () => {
     const { fake, stateDir } = await setup();
     const dangling = fake.plantImage([], MANAGED);
 

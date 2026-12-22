@@ -5,8 +5,6 @@ import { createConfigFile } from "./fixtures.ts";
 
 const volumesProblem = (volumes: unknown) => configProblem({ mounts: { volumes } });
 
-const bindsProblem = (binds: unknown) => configProblem({ mounts: { binds } });
-
 const loadWith = async (config?: unknown) => {
   const file = await createConfigFile();
 
@@ -18,7 +16,7 @@ const loadWith = async (config?: unknown) => {
 };
 
 describe("mounts.volumes", () => {
-  it("accepts home paths, absolute paths outside the home and entries with a name", () => {
+  it("accepts home paths, absolute paths outside the home and the object form", () => {
     expect(
       volumesProblem([
         "~/.cache/pip",
@@ -34,8 +32,7 @@ describe("mounts.volumes", () => {
         "/libexec",
         "/tmp/x",
         "/tmp/pinata-readyx",
-        { target: "~/.gradle" },
-        { target: "/srv/cache", name: "shared-cache" },
+        { target: "~/.gradle", source: "~/.gradle" },
       ]),
     ).toBeUndefined();
   });
@@ -99,41 +96,27 @@ describe("mounts.volumes", () => {
     expect(volumesProblem([target])).toBe(message);
   });
 
-  it("refuses a scope, a bad name and an entry without a target", () => {
-    expect(volumesProblem([{ target: "/opt/a", scope: "repo" }])).toBe(
-      "config: mounts.volumes[0].scope is not a known key",
-    );
-    expect(volumesProblem([{ target: "/opt/a", name: "Big Name" }])).toBe(
-      "config: mounts.volumes[0].name must be lowercase letters, digits, dot, dash or underscore",
-    );
-    expect(volumesProblem([{ name: "data" }])).toBe("config: mounts.volumes[0].target is required");
+  it("refuses an object without a target or a source", () => {
+    expect(volumesProblem([{ source: "/data" }])).toBe("config: mounts.volumes[0].target is required");
+    expect(volumesProblem([{ target: "/opt/a" }])).toBe("config: mounts.volumes[0].source is required");
   });
 
   it("refuses the same target twice, also when one entry has a trailing slash", () => {
-    expect(volumesProblem(["~/.npm", { target: "~/.npm/" }])).toBe(
-      "config: mounts lists the target /home/pi/.npm twice",
+    expect(volumesProblem(["~/.npm", { target: "~/.npm/", source: "~/.npm" }])).toBe(
+      "config: mounts.volumes lists the target /home/pi/.npm twice",
     );
   });
 
   it("refuses a target nested in another one", () => {
     expect(volumesProblem(["~/.cache/pip", "~/.cache"])).toBe(
-      "config: mounts lists the target /home/pi/.cache/pip inside another target",
+      "config: mounts.volumes lists the target /home/pi/.cache/pip inside another target",
     );
-  });
-
-  it("refuses one name twice", () => {
-    expect(
-      volumesProblem([
-        { target: "/opt/a", name: "data" },
-        { target: "/opt/b", name: "data" },
-      ]),
-    ).toBe("config: mounts.volumes names the volume data twice");
   });
 
   it("accepts a host source on the object form, an absolute path or ~/, and refuses a relative one", () => {
     expect(
       volumesProblem([
-        { target: "~/.m2/repository", name: "maven", source: "~/.m2/repository" },
+        { target: "~/.m2/repository", source: "~/.m2/repository" },
         { target: "/opt/data", source: "/Volumes/data/seed" },
       ]),
     ).toBeUndefined();
@@ -151,42 +134,6 @@ describe("mounts.volumes", () => {
     });
 
     expect(config.mounts.volumes).toEqual([{ target: "~/.m2/repository", source: "~/.m2/repository" }]);
-  });
-});
-
-describe("mounts.binds", () => {
-  it("accepts a host source and a container target", () => {
-    expect(
-      bindsProblem([
-        { source: "~/tools/conf", target: "/etc/tool" },
-        { source: "/Volumes/data/ref", target: "~/ref" },
-        { source: "/Volumes/data/conf", target: "/etc/app/conf.d" },
-        { source: "/Volumes/data/opt", target: "/opt/tool" },
-        { source: "/Volumes/data/state", target: "/var/lib/app/state" },
-      ]),
-    ).toBeUndefined();
-  });
-
-  it("needs both a source and a target", () => {
-    expect(bindsProblem([{ target: "/etc/tool" }])).toBe("config: mounts.binds[0].source is required");
-    expect(bindsProblem([{ source: "/data" }])).toBe("config: mounts.binds[0].target is required");
-  });
-
-  it("refuses a relative source and a target the sandbox needs", () => {
-    expect(bindsProblem([{ source: "data", target: "/etc/tool" }])).toBe(
-      "config: mounts.binds[0].source data must be an absolute path or start with ~/",
-    );
-    expect(bindsProblem([{ source: "/data", target: "/usr/local/bin" }])).toBe(
-      "config: mounts.binds[0].target /usr/local/bin overlaps /usr, which the sandbox needs",
-    );
-  });
-
-  it("refuses a bind target inside a volume target", () => {
-    expect(
-      configProblem({
-        mounts: { volumes: ["/opt/data"], binds: [{ source: "/data", target: "/opt/data/ref" }] },
-      }),
-    ).toBe("config: mounts lists the target /opt/data/ref inside another target");
   });
 });
 

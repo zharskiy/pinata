@@ -35,6 +35,7 @@ import {
   type ProxyRecord,
   parseEgressSettings,
 } from "./files.ts";
+import { withOldDaemonFields } from "./old-daemon-egress.ts";
 import { openLauncherCa } from "./tls-ca.ts";
 
 type SpawnProcess = (command: string, args: string[], options: SpawnOptions) => ChildProcess;
@@ -71,10 +72,9 @@ const LOG_TAIL_BYTES = 4096;
 const TOKEN_BYTES = 32;
 
 const CHANGED =
-  "the credential, parent proxy or CA settings changed; the pi sessions running in the sandbox keep the earlier ones until they all exit (egress allow and deny changes apply now)";
+  "the credential, parent proxy or CA settings changed; the pi sessions running in the sandbox keep the earlier ones until they all exit (egress changes apply now)";
 
-const EGRESS_CHANGED =
-  "the network allow and deny settings changed and now apply to every pi running in the sandbox";
+const EGRESS_CHANGED = "the egress settings changed and now apply to every pi running in the sandbox";
 
 const proxyFiles = (stateDir: string) => stateLayout(stateDir).proxy;
 
@@ -119,7 +119,6 @@ const proxyInputHash = async (stateDir: string, input: ProxyInput) => {
     envSecrets,
     parentAuth,
     allow: _allow,
-    deny: _deny,
     privateHosts: _privateHosts,
     derivedHosts: _derivedHosts,
     hostMcp: _hostMcp,
@@ -287,7 +286,7 @@ export const ensureProxy = async (options: EnsureProxyOptions): Promise<ProxySta
 
   const previous = parseEgressSettings(await readJsonObject(files.egress));
 
-  await writeJsonFile(files.egress, settings, { mode: PRIVATE_FILE_MODE });
+  await writeJsonFile(files.egress, withOldDaemonFields(settings), { mode: PRIVATE_FILE_MODE });
 
   const others = { live: undefined as boolean | undefined };
   const othersLive = async () => {

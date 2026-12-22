@@ -17,10 +17,10 @@ describe("dotted paths", () => {
   });
 
   it("removes a key and the parents it leaves empty, and leaves a config without the key as it is", () => {
-    const value = { vm: { cpus: 4 }, writeBack: { enabled: true, exclude: {} } };
+    const value = { vm: { cpus: 4 }, writeBack: { enabled: true, add: {} } };
 
-    expect(withoutPath(value, "vm.cpus")).toEqual({ writeBack: { enabled: true, exclude: {} } });
-    expect(withoutPath(value, "writeBack.enabled")).toEqual({ vm: { cpus: 4 }, writeBack: { exclude: {} } });
+    expect(withoutPath(value, "vm.cpus")).toEqual({ writeBack: { enabled: true, add: {} } });
+    expect(withoutPath(value, "writeBack.enabled")).toEqual({ vm: { cpus: 4 }, writeBack: { add: {} } });
     expect(withoutPath(value, "vm.diskGiB")).toEqual(value);
     expect(withoutPath({ vm: 3 }, "vm.cpus")).toEqual({ vm: 3 });
   });

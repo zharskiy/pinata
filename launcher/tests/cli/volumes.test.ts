@@ -14,7 +14,7 @@ const DATA = "/opt/data";
 
 const volumeHarness = async () => {
   const { fake, harness } = await fakeHarness();
-  const volumes = [SHARED, { target: DATA }];
+  const volumes = [SHARED, DATA];
   const config = sandboxConfig({ mounts: { volumes } });
 
   await writeFile(join(harness.repoRoot, "package-lock.json"), "{}");

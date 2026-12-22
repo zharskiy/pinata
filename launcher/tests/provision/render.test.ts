@@ -686,7 +686,6 @@ describe("symlinks in the rendered host entries", () => {
     const status = {
       resources: { cpus: 2, pids: 256, shmMiB: 64 },
       volumes: ["/home/pi/.m2", "/home/pi/.gradle"],
-      binds: ["/data"],
       setup: [["npm", "ci"]],
       services: [],
     };
@@ -715,7 +714,6 @@ describe("symlinks in the rendered host entries", () => {
       },
       resources: { cpus: 2, pids: 256, shmMiB: 64 },
       volumes: [{ target: "/home/pi/.m2" }, { target: "/home/pi/.gradle" }],
-      binds: [{ target: "/data" }],
       setup: [["npm", "ci"]],
       services: [],
     });

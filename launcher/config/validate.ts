@@ -1,21 +1,15 @@
-import { errorMessage, isPlainObject, isWithin, parsedUrl } from "../../shared/helpers/index.ts";
+import { errorMessage, isPlainObject, isWithin } from "../../shared/helpers/index.ts";
 import {
   GUEST_HOME,
   guestReservedOver,
   HOST_MCP_NAME,
   isLauncherSetVariable,
-  isSecretName,
-  isToolConfigKey,
   LauncherError,
   printable,
   referenceProblem,
-  TOOL_CONFIG_FORMATS,
-  type ToolConfigFormat,
-  URL_PARTS,
 } from "../shared/index.ts";
 import { agentFileProblem } from "./agent-files.ts";
-import { DEFAULT_SERVICE_USER } from "./defaults.ts";
-import { MAX_PORT, parseHostEntry, SECRET_MARKER } from "./egress-entry.ts";
+import { MAX_PORT, parseHostEntry } from "./egress-entry.ts";
 import { removedKeyProblem } from "./removed-keys.ts";
 import {
   at,
@@ -32,21 +26,16 @@ import {
   problemOf,
   type Spec,
   shape,
-  shown,
 } from "./shape.ts";
 import type { UserConfig, VolumeEntry } from "./types.ts";
-import { builtInKeysOf } from "./write-back.ts";
 import {
-  isNeverWritten,
   MAX_WRITE_BACK_CHARS,
-  type ValueType,
-  valueSpecProblem,
+  SETTINGS_FILE_NAME,
+  type UserValueSpec,
   writeBackFileProblem,
 } from "./write-back-table.ts";
 
 const VARIABLE = /^[A-Za-z_][A-Za-z0-9_]*$/;
-
-const HEADER = /^[A-Za-z0-9-]+$/;
 
 const FINGERPRINT = /^([0-9A-Fa-f]:?){63}[0-9A-Fa-f]$/;
 
@@ -70,33 +59,15 @@ const PRIVATE_HOME_PATHS = [
 
 const VOLUME_NAME = /^[a-z0-9][a-z0-9._-]{0,62}$/;
 
-const NPM_PACKAGE = /^(@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*@[0-9][0-9A-Za-z.+-]*$/;
-
 const nonEmpty: Check = (value) => (value.trim() === "" ? "must not be empty" : undefined);
 
-const hostCheck =
-  (wildcard: boolean, port: boolean): Check =>
-  (value) => {
-    const entry = parseHostEntry(value, { wildcard, port });
+const hostName: Check = (value) => {
+  const entry = parseHostEntry(value, false);
 
-    return "problem" in entry ? entry.problem : undefined;
-  };
-
-const egressEntry = hostCheck(true, true);
-
-const hostName = hostCheck(false, false);
-
-const hostPattern = hostCheck(true, false);
+  return "problem" in entry ? entry.problem : undefined;
+};
 
 const variable: Check = (value) => (VARIABLE.test(value) ? undefined : "is not an environment variable name");
-
-const launcherSet: Check = (value) =>
-  isLauncherSetVariable(value) ? "is set by pinata and is not forwarded" : undefined;
-
-const forwardableVariable: Check = (value) =>
-  variable(value) ??
-  launcherSet(value) ??
-  (isSecretName(value) ? "looks like a secret and stays on the host" : undefined);
 
 const settableVariable: Check = (value) =>
   variable(value) ?? (isLauncherSetVariable(value) ? "is set by pinata and cannot be set" : undefined);
@@ -157,32 +128,19 @@ const guestTarget: Check = (value) => {
 const volumeName: Check = (value) =>
   VOLUME_NAME.test(value) ? undefined : "must be lowercase letters, digits, dot, dash or underscore";
 
-const httpsUrl: Check = (value) =>
-  parsedUrl(value)?.protocol === "https:" ? undefined : "must be an https URL";
-
-const header: Check = (value) => (HEADER.test(value) ? undefined : "must be a header name");
-
 const fingerprint: Check = (value) =>
   FINGERPRINT.test(value) ? undefined : "must be 64 hex digits, colons optional";
 
 const ruleId: Check = (value) =>
   RULE_ID.test(value) ? undefined : "must be letters, digits, dot, dash or underscore";
 
-const pathPrefix: Check = (value) => (value.startsWith("/") ? undefined : "must start with /");
-
 const placeholder: Check = (value) =>
   PLACEHOLDER.test(value) ? undefined : "must start with pinata- or sk-pinata-";
-
-const template: Check = (value) =>
-  value.includes(SECRET_MARKER) ? undefined : `must contain ${SECRET_MARKER}`;
 
 const mcpServerName: Check = (value) =>
   HOST_MCP_NAME.test(value) ? undefined : "is not an MCP server name (letters, digits, _ and -, at most 63)";
 
 const aptPackage: Check = (value) => (APT_PACKAGE.test(value) ? undefined : "must be a package name");
-
-const npmPackage: Check = (value) =>
-  NPM_PACKAGE.test(value) ? undefined : "must be an npm name@version, no URL, path or git source";
 
 const notEmptyList: ListCheck = (value) => (value.length === 0 ? "must not be empty" : undefined);
 
@@ -202,25 +160,9 @@ const firstNested = (paths: string[]) =>
 const uniqueIds: ListCheck = (value) =>
   firstDuplicate(value.map((item) => fieldOf(item, "id"))) === undefined ? undefined : "has a duplicate id";
 
-const ruleMode: ObjectCheck = (value) => {
-  if (value.placeholder === undefined && value.header === undefined) {
-    return "needs a placeholder or a header";
-  }
-
-  return value.template !== undefined && value.header === undefined ? "template needs a header" : undefined;
-};
-
-const fileSecretKey: ObjectCheck = (value) => {
-  const format = (value.format ?? "json") as ToolConfigFormat;
-
-  return isToolConfigKey(format, String(value.key)) ? undefined : `key does not fit the ${format} format`;
-};
-
 const text = (check?: Check): Spec => ({ type: "string", check });
 
 const namedText = (check: Check): Spec => ({ type: "string", check, named: true });
-
-const choice = (values: readonly string[]): Spec => ({ type: "string", values });
 
 const list = (check?: Check): Spec => ({ type: "array", items: text(check) });
 
@@ -228,72 +170,27 @@ const namedList = (check: Check): Spec => ({ type: "array", items: namedText(che
 
 const positive: Spec = { type: "number", exclusiveMinimum: 0 };
 
-const port: Spec = { type: "number", exclusiveMinimum: 0, maximum: MAX_PORT, integer: true };
-
 const flag: Spec = { type: "boolean" };
 
 const ARGV: Spec = { type: "array", items: text(withoutNul), check: command };
 
-const SECRET_REF: Spec = {
-  type: "keyed",
-  variants: {
-    env: shape({ env: text(variable), url: choice(URL_PARTS) }, ["env"]),
-    file: {
-      ...shape(
-        {
-          file: text(absolutePath),
-          format: choice(TOOL_CONFIG_FORMATS),
-          key: text(nonEmpty),
-          url: choice(URL_PARTS),
-        },
-        ["file", "key"],
-      ),
-      check: fileSecretKey,
-    },
-    command: shape({ command: { type: "array", items: text(nonEmpty), check: notEmptyList } }, ["command"]),
-    piAuth: shape({ piAuth: text(nonEmpty), bearer: flag }, ["piAuth"]),
-    mcpOAuth: shape({ mcpOAuth: shape({ server: text(nonEmpty), url: text(httpsUrl) }, ["server", "url"]) }, [
-      "mcpOAuth",
-    ]),
-  },
-};
-
-const CREDENTIAL_RULE: ObjectSpec = {
-  type: "object",
-  required: ["id", "host", "secret"],
-  check: ruleMode,
-  properties: {
+const CREDENTIAL_RULE = shape(
+  {
     id: text(ruleId),
     host: text(hostName),
-    port,
-    pathPrefix: text(pathPrefix),
     placeholder: text(placeholder),
-    header: text(header),
-    template: text(template),
-    secret: SECRET_REF,
+    secret: shape({ command: { type: "array", items: text(nonEmpty), check: notEmptyList } }, ["command"]),
   },
-};
+  ["id", "host", "placeholder", "secret"],
+);
 
-const EXTRA_CA: Spec = {
-  type: "keyed",
-  variants: {
-    sha256: shape({ sha256: text(fingerprint) }, ["sha256"]),
-    file: shape({ file: namedText(absolutePath) }, ["file"]),
-  },
-};
+const EXTRA_CA = shape({ sha256: text(fingerprint) }, ["sha256"]);
 
 const WRITE_BACK_KEY = /^[A-Za-z][A-Za-z0-9_-]*$/;
 
 const MAX_KEY_CHARS = 100;
 
-const anyNumber: Spec = { type: "number" };
-
-const wholeNumber: Spec = { type: "number", integer: true };
-
-const orderedRange: ObjectCheck = (value) =>
-  typeof value.min === "number" && typeof value.max === "number" && value.min > value.max
-    ? "sets min above max"
-    : undefined;
+type UserValueType = UserValueSpec["type"];
 
 const scalarProblem = (value: unknown, path: string): Problem | undefined => {
   if (typeof value === "string") {
@@ -311,111 +208,44 @@ const scalarProblem = (value: unknown, path: string): Problem | undefined => {
 const typed = (properties: Record<string, Spec>, required: readonly string[] = []) =>
   shape({ type: text(), ...properties }, ["type", ...required]);
 
-const MAX_ANY_OF_DEPTH = 4;
-
-const VALUE_SPECS: Record<Exclude<ValueType, "anyOf">, ObjectSpec> = {
-  string: typed({ maxLength: { type: "number", minimum: 1, maximum: MAX_WRITE_BACK_CHARS, integer: true } }),
-  boolean: typed({}),
-  integer: { ...typed({ min: wholeNumber, max: wholeNumber }), check: orderedRange },
-  number: { ...typed({ min: anyNumber, max: anyNumber }), check: orderedRange },
+const VALUE_SPECS: Record<UserValueType, ObjectSpec> = {
+  string: typed({}),
   enum: typed(
     { values: { type: "array", items: { type: "custom", problem: scalarProblem }, check: notEmptyList } },
     ["values"],
   ),
-  stringList: typed({ maxItems: { type: "number", minimum: 1, integer: true } }),
-  fileName: typed({}),
-  version: typed({}),
   json: typed({}),
 };
 
-const anyOfSpec = (depth: number): ObjectSpec =>
-  typed(
-    {
-      of: {
-        type: "array",
-        items: { type: "custom", problem: (value, path) => valueSpecAt(value, path, depth + 1) },
-        check: notEmptyList,
-      },
-    },
-    ["of"],
-  );
+const VALUE_TYPES = Object.keys(VALUE_SPECS) as UserValueType[];
 
-const VALUE_TYPES: readonly ValueType[] = [...(Object.keys(VALUE_SPECS) as ValueType[]), "anyOf"];
+const isValueType = (value: unknown): value is UserValueType => VALUE_TYPES.includes(value as UserValueType);
 
-const isValueType = (value: unknown): value is ValueType => VALUE_TYPES.includes(value as ValueType);
-
-const valueSpecAt = (value: unknown, path: string, depth = 1): Problem | undefined => {
+const valueSpecAt = (value: unknown, path: string): Problem | undefined => {
   if (!isPlainObject(value)) {
     return { path, problem: "must be an object" };
   }
 
-  if (!isValueType(value.type)) {
-    return { path: joinPath(path, "type"), problem: `must be one of ${VALUE_TYPES.join(", ")}` };
-  }
-
-  if (value.type !== "anyOf") {
-    return objectProblem(VALUE_SPECS[value.type], value, path);
-  }
-
-  return depth > MAX_ANY_OF_DEPTH
-    ? { path, problem: `nests anyOf more than ${MAX_ANY_OF_DEPTH} levels deep` }
-    : objectProblem(anyOfSpec(depth), value, path);
+  return isValueType(value.type)
+    ? objectProblem(VALUE_SPECS[value.type], value, path)
+    : { path: joinPath(path, "type"), problem: `must be one of ${VALUE_TYPES.join(", ")}` };
 };
 
-const excludedKeysAt = (file: string, keys: unknown, path: string): Problem | undefined => {
-  const builtIn = builtInKeysOf(file);
+const addedKeyProblem = (key: string) =>
+  WRITE_BACK_KEY.test(key) && key.length <= MAX_KEY_CHARS
+    ? undefined
+    : "must be a key name of letters, digits, dash or underscore, starting with a letter";
 
-  if (builtIn === undefined) {
-    return { path, problem: "is not a file of the built-in write-back list" };
-  }
+const addedKeyAt = (key: string, spec: unknown, path: string) =>
+  firstProblem([() => at(path, addedKeyProblem(key)), () => valueSpecAt(spec, path)]);
 
-  const listed = problemOf(list(), keys, path);
-
-  if (listed !== undefined) {
-    return listed;
-  }
-
-  return firstProblem(
-    (keys as string[]).map(
-      (key, index) => () =>
-        Object.hasOwn(builtIn, key)
-          ? undefined
-          : {
-              path: `${path}[${index}]`,
-              problem: `${shown(key)} is not a built-in write-back key of ${file}`,
-            },
-    ),
-  );
-};
-
-const excludeAt = (value: unknown, path: string): Problem | undefined =>
-  isPlainObject(value)
-    ? firstProblem(
-        Object.entries(value).map(
-          ([file, keys]) =>
-            () =>
-              excludedKeysAt(file, keys, keyPath(path, file)),
-        ),
-      )
-    : { path, problem: "must be an object" };
-
-const addedKeyProblem = (file: string, key: string) => {
-  if (!WRITE_BACK_KEY.test(key) || key.length > MAX_KEY_CHARS) {
-    return "must be a key name of letters, digits, dash or underscore, starting with a letter";
-  }
-
-  return isNeverWritten(file, key) ? `is host-owned and never written back to the host` : undefined;
-};
-
-const addedKeyAt = (file: string, key: string, spec: unknown, path: string) =>
-  firstProblem([
-    () => at(path, addedKeyProblem(file, key)),
-    () => valueSpecAt(spec, path),
-    () => at(path, valueSpecProblem(file, key, spec as never)),
-  ]);
+const addedFileProblem = (file: string) =>
+  file === SETTINGS_FILE_NAME
+    ? "takes no added keys; only its built-in keys are written back"
+    : writeBackFileProblem(file);
 
 const addedFileAt = (file: string, keys: unknown, path: string): Problem | undefined => {
-  const fileProblem = writeBackFileProblem(file);
+  const fileProblem = addedFileProblem(file);
 
   if (fileProblem !== undefined) {
     return { path, problem: fileProblem };
@@ -426,7 +256,7 @@ const addedFileAt = (file: string, keys: unknown, path: string): Problem | undef
         Object.entries(keys).map(
           ([key, spec]) =>
             () =>
-              addedKeyAt(file, key, spec, keyPath(path, key)),
+              addedKeyAt(key, spec, keyPath(path, key)),
         ),
       )
     : { path, problem: "must be an object" };
@@ -443,40 +273,18 @@ const addAt = (value: unknown, path: string): Problem | undefined =>
       )
     : { path, problem: "must be an object" };
 
-const excludedAndAdded: ObjectCheck = (value) => {
-  const exclude = (value.exclude ?? {}) as Record<string, string[]>;
-  const add = (value.add ?? {}) as Record<string, Record<string, unknown>>;
-  const clash = Object.entries(exclude)
-    .flatMap(([file, keys]) => keys.map((key) => [file, key] as const))
-    .find(([file, key]) => Object.hasOwn(add, file) && Object.hasOwn(add[file], key));
-
-  return clash === undefined ? undefined : `excludes and adds ${clash[1]} of ${clash[0]}`;
-};
-
-const VOLUME = shape(
-  { target: namedText(guestTarget), name: text(volumeName), source: namedText(absolutePath) },
-  ["target"],
-);
+const VOLUME = shape({ target: namedText(guestTarget), source: namedText(absolutePath) }, [
+  "target",
+  "source",
+]);
 
 const volumeAt = (value: unknown, path: string): Problem | undefined =>
   typeof value === "string" ? at(path, named(value, guestTarget(value))) : problemOf(VOLUME, value, path);
 
-const BIND = shape({ source: namedText(absolutePath), target: namedText(guestTarget) }, ["source", "target"]);
-
-const nameOf = (entry: unknown) =>
-  isPlainObject(entry) && typeof entry.name === "string" ? entry.name : undefined;
-
-const distinctVolumeNames: ListCheck = (value) => {
-  const duplicate = firstDuplicate(value.flatMap((entry) => nameOf(entry) ?? []));
-
-  return duplicate === undefined ? undefined : `names the volume ${duplicate} twice`;
-};
-
 const targetOf = (entry: unknown) => String(isPlainObject(entry) ? entry.target : entry);
 
-const apartTargets: ObjectCheck = (value) => {
-  const lists = [value.volumes, value.binds].map((list) => (Array.isArray(list) ? list : []));
-  const targets = lists.flat().map((entry) => guestPathOf(targetOf(entry)));
+const apartTargets: ListCheck = (value) => {
+  const targets = value.map((entry) => guestPathOf(targetOf(entry)));
   const duplicate = firstDuplicate(targets);
 
   if (duplicate !== undefined) {
@@ -488,14 +296,7 @@ const apartTargets: ObjectCheck = (value) => {
   return nested === undefined ? undefined : `lists the target ${nested} inside another target`;
 };
 
-const WRITE_BACK: ObjectSpec = {
-  ...shape({
-    enabled: flag,
-    exclude: { type: "custom", problem: excludeAt },
-    add: { type: "custom", problem: addAt },
-  }),
-  check: excludedAndAdded,
-};
+const WRITE_BACK = shape({ enabled: flag, add: { type: "custom", problem: addAt } });
 
 export const VM_BOUNDS = {
   cpus: { min: 1, max: 64 },
@@ -541,38 +342,14 @@ export const defaultVmMemoryProblem = (
     `the ${defaultGiB} GiB the VM gets by default on this Mac (vm.memoryGiB is not set)`,
   );
 
-const servicesWithinVm: ObjectCheck = (value) => {
+const configCheck: ObjectCheck = (value) => {
   const memoryGiB = fieldOf(value.vm, "memoryGiB");
   const vm = typeof memoryGiB === "number" ? memoryGiB : undefined;
 
   return memoryWithinVm(serviceMemoryOf(value.services), vm, `vm.memoryGiB ${vm}`);
 };
 
-const agentVolumeNames = (mounts: unknown) => {
-  const volumes = fieldOf(mounts, "volumes");
-
-  return (Array.isArray(volumes) ? volumes : [])
-    .map((entry) => fieldOf(entry, "name"))
-    .filter((name) => name !== undefined);
-};
-
-const agentSharesAsDefaultUser: ObjectCheck = (value) => {
-  const shared = new Set<unknown>(agentVolumeNames(value.mounts));
-  const services = Array.isArray(value.services) ? value.services : [];
-  const clash = volumeUsers(services).find(
-    (entry) => shared.has(entry.name) && entry.user !== DEFAULT_SERVICE_USER,
-  );
-
-  return clash === undefined
-    ? undefined
-    : `services: mounts the volume ${String(clash.name)} as ${clash.user}, but mounts.volumes shares it with the agent, so every service that mounts it runs as ${DEFAULT_SERVICE_USER}`;
-};
-
-const configCheck: ObjectCheck = (value) => servicesWithinVm(value) ?? agentSharesAsDefaultUser(value);
-
 const SERVICE_NAME = /^[a-z][a-z0-9-]{0,30}$/;
-
-const SERVICE_USER = /^[1-9][0-9]{0,9}:[1-9][0-9]{0,9}$/;
 
 const MAX_READY_SECONDS = 3600;
 
@@ -580,18 +357,6 @@ const serviceName: Check = (value) =>
   SERVICE_NAME.test(value)
     ? undefined
     : "must start with a lowercase letter and hold at most 31 lowercase letters, digits or dashes";
-
-const MAX_SERVICE_ID = 2147483647;
-
-const serviceUser: Check = (value) => {
-  if (!SERVICE_USER.test(value)) {
-    return "must be uid:gid, two numbers above 0 without leading zeros";
-  }
-
-  return value.split(":").some((id) => Number(id) > MAX_SERVICE_ID)
-    ? `must be uid:gid, each at most ${MAX_SERVICE_ID}`
-    : undefined;
-};
 
 const MOUNT_SEPARATORS = /[:,]/;
 
@@ -616,8 +381,7 @@ const SERVICE_TMP = "/tmp";
 
 const pathsApart: ObjectCheck = (value) => {
   const volumes = Array.isArray(value.volumes) ? value.volumes : [];
-  const tmpfs = Array.isArray(value.tmpfs) ? value.tmpfs : [];
-  const paths = [SERVICE_TMP, ...volumes.map(targetOf), ...tmpfs.map(String)];
+  const paths = [SERVICE_TMP, ...volumes.map(targetOf)];
   const duplicate = firstDuplicate(paths);
 
   if (duplicate !== undefined) {
@@ -626,22 +390,18 @@ const pathsApart: ObjectCheck = (value) => {
 
   const nested = firstNested(paths);
 
-  return nested === undefined ? undefined : `lists ${nested} inside another volume target or tmpfs path`;
+  return nested === undefined ? undefined : `lists ${nested} inside another volume target or ${SERVICE_TMP}`;
 };
 
 const SERVICE: ObjectSpec = {
   ...shape(
     {
       name: text(serviceName),
-      image: text(nonEmpty),
       command: ARGV,
-      user: text(serviceUser),
-      env: { type: "map", key: variable, value: text(withoutNul) },
       volumes: {
         type: "array",
         items: shape({ name: text(volumeName), target: namedText(servicePath) }, ["name", "target"]),
       },
-      tmpfs: namedList(servicePath),
       ready: shape(
         {
           command: ARGV,
@@ -650,7 +410,6 @@ const SERVICE: ObjectSpec = {
         ["command"],
       ),
       memoryGiB: positive,
-      shmMiB: wholeWithin(RESOURCE_BOUNDS.shmMiB.min, RESOURCE_BOUNDS.shmMiB.max),
       ports: { type: "array", items: wholeWithin(1, MAX_PORT) },
     },
     ["name", "command"],
@@ -666,23 +425,6 @@ const distinctServiceNames: ListCheck = (value) => {
   return duplicate === undefined ? undefined : `names the service ${String(duplicate)} twice`;
 };
 
-const volumeUsers = (value: unknown[]) =>
-  value.flatMap((service) => {
-    const user = String(fieldOf(service, "user") ?? DEFAULT_SERVICE_USER);
-    const volumes = fieldOf(service, "volumes");
-
-    return (Array.isArray(volumes) ? volumes : []).map((volume) => ({ name: fieldOf(volume, "name"), user }));
-  });
-
-const oneUserPerVolume: ListCheck = (value) => {
-  const users = volumeUsers(value);
-  const clash = users.find((entry) =>
-    users.some((other) => other.name === entry.name && other.user !== entry.user),
-  );
-
-  return clash === undefined ? undefined : `mounts the volume ${String(clash.name)} as two different users`;
-};
-
 const distinctPorts: ListCheck = (value) => {
   const ports = value.flatMap((service) => {
     const listed = fieldOf(service, "ports");
@@ -694,8 +436,7 @@ const distinctPorts: ListCheck = (value) => {
   return duplicate === undefined ? undefined : `lists the port ${String(duplicate)} twice`;
 };
 
-const servicesCheck: ListCheck = (value) =>
-  distinctServiceNames(value) ?? oneUserPerVolume(value) ?? distinctPorts(value);
+const servicesCheck: ListCheck = (value) => distinctServiceNames(value) ?? distinctPorts(value);
 
 const CONFIG_SPEC: ObjectSpec = {
   type: "object",
@@ -704,37 +445,29 @@ const CONFIG_SPEC: ObjectSpec = {
     $schema: text(),
     image: shape({
       packages: namedList(aptPackage),
-      npmGlobal: list(npmPackage),
       dockerfile: namedText(absolutePath),
       lockfile: namedText(absolutePath),
     }),
     credentials: shape({
       rules: { type: "array", items: CREDENTIAL_RULE, check: uniqueIds },
-      derive: shape({ hosts: list(hostPattern) }),
     }),
     egress: shape({
-      allow: list(egressEntry),
-      deny: list(egressEntry),
-      privateHosts: list(hostPattern),
+      allow: list(hostName),
+      privateHosts: list(hostName),
       hostMcp: namedList(mcpServerName),
     }),
     tls: shape({ extraCa: { type: "array", items: EXTRA_CA } }),
     workspaceRoot: namedText(workspaceRootPath),
-    mounts: {
-      ...shape({
-        volumes: {
-          type: "array",
-          items: { type: "custom", problem: volumeAt, keys: VOLUME },
-          check: distinctVolumeNames,
-        },
-        binds: { type: "array", items: BIND },
-      }),
-      check: apartTargets,
-    },
+    mounts: shape({
+      volumes: {
+        type: "array",
+        items: { type: "custom", problem: volumeAt, keys: VOLUME },
+        check: apartTargets,
+      },
+    }),
     env: {
       type: "object",
       properties: {
-        allow: namedList(forwardableVariable),
         set: { type: "map", key: settableVariable, value: text(settableValue) },
       },
     },
@@ -751,7 +484,6 @@ const CONFIG_SPEC: ObjectSpec = {
       memoryGiB: wholeWithin(VM_BOUNDS.memoryGiB.min, VM_BOUNDS.memoryGiB.max),
       diskGiB: wholeWithin(VM_BOUNDS.diskGiB.min, VM_BOUNDS.diskGiB.max),
     }),
-    terminal: shape({ clipboard: flag }),
     writeBack: WRITE_BACK,
     agentFiles: namedList(agentFileProblem),
     setup: { type: "array", items: ARGV },
@@ -810,10 +542,6 @@ const keysOf = (spec: Spec, path: string): string[] => {
     ]);
   }
 
-  if (spec.type === "keyed") {
-    return [...new Set(Object.values(spec.variants).flatMap((variant) => keysOf(variant, path)))];
-  }
-
   if (spec.type === "custom") {
     return spec.keys === undefined ? [] : keysOf(spec.keys, path);
   }
@@ -822,10 +550,3 @@ const keysOf = (spec: Spec, path: string): string[] => {
 };
 
 export const configKeys = () => keysOf(CONFIG_SPEC, "");
-
-const leavesOf = (spec: Spec, path: string): string[] =>
-  spec.type === "object" && spec.atomic !== true
-    ? Object.entries(spec.properties).flatMap(([key, child]) => leavesOf(child, joinPath(path, key)))
-    : [path];
-
-export const leafKeys = () => leavesOf(CONFIG_SPEC, "").filter((key) => key !== "$schema");

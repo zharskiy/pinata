@@ -17,8 +17,6 @@ const WRITTEN_PORT = /^(.*):([0-9]+)$/;
 
 const DECIMAL_PORT = /^[1-9][0-9]{0,4}$/;
 
-const WILDCARD = "*.";
-
 export const SECRET_MARKER = "{secret}";
 
 export const normalizeHost = (host: string) => host.trim().toLowerCase().replace(/\.$/, "");
@@ -27,26 +25,8 @@ export const parseEntry = (entry: string) => {
   const withPort = WRITTEN_PORT.exec(entry.trim());
 
   return withPort === null
-    ? { pattern: normalizeHost(entry), port: undefined }
-    : { pattern: normalizeHost(withPort[1] ?? ""), port: Number(withPort[2]) };
-};
-
-export const matchesPattern = (host: string, pattern: string) => {
-  if (pattern.startsWith("*.")) {
-    const suffix = pattern.slice(1);
-    const label = host.slice(0, -suffix.length);
-
-    return host.endsWith(suffix) && label.length > 0 && !label.includes(".");
-  }
-
-  return host === pattern;
-};
-
-export const matchesDenyEntry = (host: string, pattern: string) => {
-  const domain = pattern.startsWith("*.") ? pattern.slice(2) : pattern;
-  const below = host.endsWith(`.${domain}`);
-
-  return pattern.startsWith("*.") ? below : host === domain || below;
+    ? { host: normalizeHost(entry), port: undefined }
+    : { host: normalizeHost(withPort[1] ?? ""), port: Number(withPort[2]) };
 };
 
 export const authorityOf = (host: string, port: number) => (port === TLS_PORT ? host : `${host}:${port}`);
@@ -58,20 +38,7 @@ export const isHostName = (host: string) =>
 
 export const isNumericName = (host: string) => NUMERIC_LABEL.test(host.split(".").at(-1) ?? "");
 
-interface EntryShape {
-  wildcard: boolean;
-  port: boolean;
-}
-
-export type HostEntry = { pattern: string; port: number | undefined } | { problem: string };
-
-const shapeText = (shape: EntryShape) => {
-  if (shape.port) {
-    return "must be a host name or host:port";
-  }
-
-  return shape.wildcard ? "must be a host name or *.domain" : "must be a host name";
-};
+export type HostEntry = { host: string; port: number | undefined } | { problem: string };
 
 const portProblem = (text: string) => {
   if (!DECIMAL_PORT.test(text) || Number(text) > MAX_PORT) {
@@ -81,9 +48,9 @@ const portProblem = (text: string) => {
   return Number(text) === HTTP_PORT ? "names port 80, and plain HTTP is never forwarded" : undefined;
 };
 
-const nameProblem = (name: string, shape: EntryShape) => {
+const nameProblem = (name: string, withPort: boolean) => {
   if (!isHostName(name)) {
-    return shapeText(shape);
+    return withPort ? "must be a host name or host:port" : "must be a host name";
   }
 
   if (isNumericName(name)) {
@@ -93,25 +60,24 @@ const nameProblem = (name: string, shape: EntryShape) => {
   return isLoopbackName(name) ? "must not name loopback" : undefined;
 };
 
-export const parseHostEntry = (text: string, shape: EntryShape): HostEntry => {
+export const parseHostEntry = (text: string, withPort: boolean): HostEntry => {
   const lower = text.toLowerCase();
 
   if (isIP(lower.replace(/^\[|\]$/g, "")) !== 0) {
     return { problem: "must not be an IP address" };
   }
 
-  const written = shape.port ? WRITTEN_PORT.exec(lower) : null;
+  const written = withPort ? WRITTEN_PORT.exec(lower) : null;
   const host = written === null ? lower : (written[1] ?? "");
-  const port = written === null ? undefined : portProblem(written[2] ?? "");
-  const wildcard = shape.wildcard && host.startsWith(WILDCARD);
-  const problem = port ?? nameProblem(wildcard ? host.slice(WILDCARD.length) : host, shape);
+  const problem =
+    (written === null ? undefined : portProblem(written[2] ?? "")) ?? nameProblem(host, withPort);
 
   if (problem !== undefined) {
     return { problem };
   }
 
-  return { pattern: host, port: written === null ? undefined : Number(written[2]) };
+  return { host, port: written === null ? undefined : Number(written[2]) };
 };
 
-export const fillTemplate = (template: string | undefined, secret: string) =>
-  replaceLiteral(template ?? SECRET_MARKER, SECRET_MARKER, secret);
+export const fillTemplate = (template: string, secret: string) =>
+  replaceLiteral(template, SECRET_MARKER, secret);

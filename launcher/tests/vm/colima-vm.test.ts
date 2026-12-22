@@ -22,7 +22,6 @@ interface ColimaAnswers {
 interface Setup {
   colima?: ColimaAnswers;
   profile?: boolean;
-  config?: unknown;
   proxy?: boolean;
 }
 
@@ -97,10 +96,6 @@ const setupWith = async (setup: Setup = {}) => {
     await writeColimaMounts(harness.deps.home, harness.shares);
 
     await writeLimaMounts(harness.deps.home, harness.shares);
-  }
-
-  if (setup.config !== undefined) {
-    await harness.writeJson(harness.userConfigFile, setup.config);
   }
 
   return {

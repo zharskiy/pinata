@@ -208,9 +208,6 @@ const rootAbove = (
   return issuer === undefined || hops === 0 ? undefined : rootAbove(issuer, candidates, hops - 1);
 };
 
-const PEM_HINT =
-  'if it is not in a macOS keychain, export it to PEM and add { "file": "<path to the PEM>" } instead';
-
 const untrusted = (presented: Presented, host: HostTls) => {
   const certificates = presented.chain.flatMap((pem) => parsedCertificate(pem) ?? []);
   const top = certificates.at(-1);
@@ -227,7 +224,7 @@ const untrusted = (presented: Presented, host: HostTls) => {
     const issuer = commonName(top.issuer);
     const detail = `TLS to ${TLS_PROBE_HOST} is signed by "${issuer}", which the sandbox does not trust`;
     const issuerName = top.issuer.replaceAll("\n", ", ");
-    const askIt = `ask your IT for the root CA certificate of "${issuer}" as PEM and add { "file": "<path to the PEM>" } to tls.extraCa in ${host.configFile}`;
+    const askIt = `ask your IT for the root CA certificate of "${issuer}", add it to your login keychain and run pinata doctor again for the sha256 to add to tls.extraCa in ${host.configFile}`;
     const unreadable = host.unreadableKeychains;
 
     if (unreadable.length > 0) {
@@ -251,7 +248,7 @@ const untrusted = (presented: Presented, host: HostTls) => {
 
   return failed(
     `TLS to ${TLS_PROBE_HOST} is signed by "${commonName(root.subject)}" (sha256 ${fingerprint}), which the sandbox does not trust`,
-    { hint: `add { "sha256": "${fingerprint}" } to tls.extraCa in ${host.configFile}\n${PEM_HINT}` },
+    { hint: `add { "sha256": "${fingerprint}" } to tls.extraCa in ${host.configFile}` },
   );
 };
 

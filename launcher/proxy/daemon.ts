@@ -1,5 +1,4 @@
 import { mkdir, rm } from "node:fs/promises";
-import { homedir } from "node:os";
 import { rootCertificates } from "node:tls";
 import { parseArgs } from "node:util";
 import {
@@ -92,7 +91,6 @@ const run = async (args: DaemonArgs) => {
   const envSecrets: ReadonlyMap<string, string> = new Map(Object.entries(input.envSecrets));
   const resolver = createSecretResolver({
     runner,
-    home: homedir(),
     now: Date.now,
     piCommand: input.piCommand,
     stateDir: args.stateDir,

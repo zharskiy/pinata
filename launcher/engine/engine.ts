@@ -215,7 +215,6 @@ export const createEngine = (options: EngineOptions): Engine => {
   return {
     hostAlias: options.hostAlias,
     detect,
-    pullImage: images.pullImage,
     resolveImage: images.resolveImage,
     buildImage: images.buildImage,
     listImages: images.listImages,

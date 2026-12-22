@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -16,9 +16,8 @@ import { createProcessRunner, GUEST_PATHS, launcherRoot, type TarContents } from
 import { runBackendConformance } from "../engine/conformance.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
 import { listNetworks, removeNetwork } from "./harness/engine.ts";
-import { liveRoot, shareLiveRoot } from "./harness/sandbox.ts";
 
-const PULLABLE = "busybox:1.36";
+const BASE_IMAGE = "busybox:1.36";
 
 const RUNNABLE = "pinata-conformance:busybox";
 
@@ -26,7 +25,7 @@ const RELAY = "pinata-relay-test:node";
 
 const READY = "pinata-live-ready:busybox";
 
-const READY_DOCKERFILE = `FROM ${PULLABLE}\nCMD ["sh", "-c", ": > ${GUEST_PATHS.ready} && exec sleep 3600"]\n`;
+const READY_DOCKERFILE = `FROM ${BASE_IMAGE}\nCMD ["sh", "-c", ": > ${GUEST_PATHS.ready} && exec sleep 3600"]\n`;
 
 const socketPath = [join(homedir(), ".colima", "pinata", "docker.sock")].find((path) => existsSync(path));
 
@@ -80,16 +79,13 @@ runBackendConformance(
     const runner = createProcessRunner();
     const backend = createBackend({ home: "", stateDir: "", socketPath: socketPath ?? "", runner });
 
-    await backend.pullImage(PULLABLE);
-
-    await buildFrom(backend.buildImage, RUNNABLE, `FROM ${PULLABLE}\nCMD ["sleep", "3600"]\n`);
+    await buildFrom(backend.buildImage, RUNNABLE, `FROM ${BASE_IMAGE}\nCMD ["sleep", "3600"]\n`);
 
     await buildFrom(backend.buildImage, RELAY, "FROM node:24-bookworm-slim\n");
 
     return {
       backend,
       install: installIdOf(""),
-      pullableImage: PULLABLE,
       runnableImage: RUNNABLE,
       relayImage: RELAY,
       networks: {
@@ -151,8 +147,6 @@ hooks.describe("colima volume ownership", () => {
     async () => {
       state.dir = await mkdtemp(join(tmpdir(), "pinata-live-ownership-"));
 
-      await backend.pullImage(PULLABLE);
-
       await buildFrom(backend.buildImage, READY, READY_DOCKERFILE);
 
       const ensured = await startLaunchContainer({
@@ -171,92 +165,6 @@ hooks.describe("colima volume ownership", () => {
       hooks.expect(written).toEqual({ code: 0, stdout: "1000\n", stderr: "" });
     },
   );
-});
-
-const BINDS_CONTAINER = `pinata-live-binds-${randomBytes(4).toString("hex")}`;
-
-hooks.describe("colima read-only binds on the share", () => {
-  const backend = createBackend({
-    home: "",
-    stateDir: "",
-    socketPath: socketPath ?? "",
-    runner: createProcessRunner(),
-  });
-  const state = { dir: "", id: "", git: "", launchId: newLaunch() };
-
-  const spec = (work: string, git: string): LauncherContainerSpec => ({
-    name: BINDS_CONTAINER,
-    image: READY,
-    labels: launchLabels(state.launchId),
-    mounts: [
-      { kind: "bind", source: work, target: work, readOnly: false },
-      { kind: "bind", source: join(git, "hooks"), target: join(git, "hooks"), readOnly: true },
-    ],
-    network: { kind: "none" },
-    env: {},
-    workdir: "/",
-    readOnlyRoot: true,
-    tmpfs: [{ path: "/tmp", mode: "1777" }],
-    init: true,
-    resources: { memoryGiB: 0.25, pids: 4096 },
-    capabilities: ["CHOWN"],
-    autoRemove: true,
-    ownedPaths: [],
-  });
-
-  const probe = (script: string) =>
-    execCapture(backend, { containerId: state.id, command: ["sh", "-c", script], env: {}, workdir: "/" });
-
-  hooks.beforeAll(async () => {
-    const root = liveRoot();
-
-    await shareLiveRoot();
-
-    state.dir = await mkdtemp(join(root, "binds-"));
-
-    const work = join(state.dir, "work");
-
-    state.git = join(work, "repo", ".git");
-
-    await mkdir(join(state.git, "hooks"), { recursive: true });
-    await writeFile(join(state.git, "config"), "[core]\n");
-
-    await backend.pullImage(PULLABLE);
-
-    await buildFrom(backend.buildImage, READY, READY_DOCKERFILE);
-
-    state.id = (
-      await startLaunchContainer({
-        backend,
-        spec: spec(work, state.git),
-      })
-    ).id;
-  }, 300_000);
-
-  hooks.afterAll(async () => {
-    await cleanUp([() => removeLaunchContainer(backend, state.launchId), () => removeIfMade(state.dir)]);
-  });
-
-  hooks.it(
-    "a read-only folder bind refuses a write under its own name and under another letter case",
-    async () => {
-      const written = await probe(
-        `for name in hooks HOOKS; do (echo planted > ${state.git}/$name/x) 2>&1; done; true`,
-      );
-
-      hooks.expect(written.stdout.match(/Read-only file system/g)).toHaveLength(2);
-      hooks.expect(existsSync(join(state.git, "hooks", "x"))).toBe(false);
-    },
-  );
-
-  hooks.it("the rest of the git dir stays writable through the folder's own bind", async () => {
-    hooks.expect(await probe(`printf '[user]\\n' >> ${state.git}/config`)).toEqual({
-      code: 0,
-      stdout: "",
-      stderr: "",
-    });
-    hooks.expect(await readFile(join(state.git, "config"), "utf8")).toBe("[core]\n[user]\n");
-  });
 });
 
 const HINT_CONTAINER = `pinata-live-bash-hint-${randomBytes(4).toString("hex")}`;
@@ -339,7 +247,7 @@ hooks.describe("colima sandbox image missing-command hint", () => {
       hooks.expect(probed.code).toBe(0);
       hooks.expect(JSON.parse(probed.stdout)).toEqual({
         stderr:
-          "bash: pinata-missing-tool: command not found\npinata: pinata-missing-tool is not in the sandbox image; add its Debian package to image.packages or its npm package to image.npmGlobal in pinata/config.json under pi's agent dir on the host (~/.pi/agent unless PI_CODING_AGENT_DIR is set)\n",
+          "bash: pinata-missing-tool: command not found\npinata: pinata-missing-tool is not in the sandbox image; add its Debian package to image.packages in pinata/config.json under pi's agent dir on the host (~/.pi/agent unless PI_CODING_AGENT_DIR is set)\n",
         status: 127,
       });
     },

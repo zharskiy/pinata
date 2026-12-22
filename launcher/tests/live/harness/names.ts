@@ -4,7 +4,6 @@ export const FIXTURE_HOSTS = {
   oauthMcp: "mcp-oauth.fixtures.test",
   auth: "auth.fixtures.test",
   tools: "tools.fixtures.test",
-  page: "page.fixtures.test",
   git: "git.fixtures.test",
 } as const;
 

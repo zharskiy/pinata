@@ -9,7 +9,7 @@ The agent works on a checkout on the VM's disk, at the root's own path. Two form
 - **A synced copy.** A sync program keeps a VM-disk copy and the Mac folder equal in both directions, over its own connection, never through the share. The Mac's files stay live for the IDE, a moment late. This is attempt 1's plan ([attempt-1-architecture.md](../synced-workspace/attempt-1-architecture.md)).
 - **A clone in the VM.** The checkout is filled by a clone inside the VM, with no copy back; work reaches the Mac as fetched branches. This is attempt 1's ["Later: workspace not on the Mac at all"](../synced-workspace/attempt-1-architecture.md#later-workspace-not-on-the-mac-at-all) mode and design E of [git.md](research/git.md#e-separate-clone-in-the-vm). Its open question is the editor.
 
-What crosses the share then is small and fixed: the session dir, pinata's render dir, configured binds, and in the synced form each repository's `.git`.
+What crosses the share then is small and fixed: the session dir, pinata's render dir, and in the synced form each repository's `.git`.
 
 ## Why it is the end state
 
@@ -76,5 +76,5 @@ With the agent's tree off the share, these parts of the product have nothing lef
 - Where git lives (the table above). For a private git dir: the HEAD policy ("follow", "review", or a rule against Mac-side work-tree git during a session), alternates over the share against a one-time copy of the objects, and a git in the image newer than Debian 12's 2.39.5 or a replay step that works on it ([git.md](research/git.md#other-hard-parts)).
 - The default name list and which names are per install.
 - Repositories created or renamed during a session, submodules, and linked worktrees made on the Mac: not covered by attempt 1's listing at first.
-- The numbers on the real root, and what the share still costs in Mac descriptors once only the session dir, render dir, binds and `.git` cross.
+- The numbers on the real root, and what the share still costs in Mac descriptors once only the session dir, render dir and `.git` cross.
 - What the Mac's IDE needs from the agent's tree beyond the sources: the container's `node_modules` and `target` never reach it.

@@ -20,79 +20,47 @@ const problemOf = (config: unknown) => {
 describe("services config", () => {
   it("accepts a full entry and returns it unchanged", () => {
     const entry = service({
-      image: "docker.io/library/postgres:17",
-      user: "70:70",
-      env: { POSTGRES_PASSWORD: "local" },
       volumes: [{ name: "pgdata", target: "/var/lib/postgresql/data" }],
-      tmpfs: ["/run/postgresql"],
       ready: { command: ["pg_isready"], timeoutSeconds: 120 },
       memoryGiB: 2,
-      shmMiB: 256,
+      ports: [5432],
     });
 
     expect(validateConfig({ services: [entry] })).toEqual({ services: [entry] });
   });
 
-  it("refuses root and non-numeric users", () => {
-    expect(problemOf({ services: [service({ user: "0:0" })] })).toContain("services[0].user must be uid:gid");
-    expect(problemOf({ services: [service({ user: "1000:0" })] })).toContain(
-      "services[0].user must be uid:gid",
-    );
-    expect(problemOf({ services: [service({ user: "postgres" })] })).toContain(
-      "services[0].user must be uid:gid",
-    );
-  });
-
   it("takes only absolute normalised paths other than / and names each refused one", () => {
-    expect(problemOf({ services: [service({ tmpfs: ["/"] })] })).toBe(
-      "config: services[0].tmpfs[0] / must be an absolute path other than /",
+    expect(problemOf({ services: [service({ volumes: [{ name: "d", target: "/" }] })] })).toBe(
+      "config: services[0].volumes[0].target / must be an absolute path other than /",
     );
-    expect(problemOf({ services: [service({ tmpfs: ["/run/"] })] })).toContain("must be a normalised path");
+    expect(problemOf({ services: [service({ volumes: [{ name: "d", target: "/run/" }] })] })).toContain(
+      "must be a normalised path",
+    );
     expect(problemOf({ services: [service({ volumes: [{ name: "d", target: "/a/../b" }] })] })).toBe(
       "config: services[0].volumes[0].target /a/../b must be a normalised path: no trailing slash and no empty, . or .. segments",
     );
   });
 
-  it("keeps volume targets and tmpfs paths apart, /tmp included", () => {
-    expect(problemOf({ services: [service({ tmpfs: ["/tmp"] })] })).toBe(
+  it("keeps volume targets apart from each other and from /tmp", () => {
+    expect(problemOf({ services: [service({ volumes: [{ name: "d", target: "/tmp" }] })] })).toBe(
       "config: services[0] lists /tmp twice (/tmp is always a tmpfs)",
     );
     expect(problemOf({ services: [service({ volumes: [{ name: "d", target: "/tmp/data" }] })] })).toBe(
-      "config: services[0] lists /tmp/data inside another volume target or tmpfs path",
+      "config: services[0] lists /tmp/data inside another volume target or /tmp",
     );
-    expect(
-      problemOf({ services: [service({ volumes: [{ name: "d", target: "/data" }], tmpfs: ["/data/run"] })] }),
-    ).toBe("config: services[0] lists /data/run inside another volume target or tmpfs path");
+    const nested = [
+      { name: "d", target: "/data" },
+      { name: "e", target: "/data/run" },
+    ];
+
+    expect(problemOf({ services: [service({ volumes: nested })] })).toBe(
+      "config: services[0] lists /data/run inside another volume target or /tmp",
+    );
   });
 
   it("does not apply the agent's reserved paths to a service", () => {
     expect(problemOf({ services: [service({ volumes: [{ name: "d", target: "/usr/local/data" }] })] })).toBe(
       undefined,
-    );
-  });
-
-  it("refuses one volume mounted by two services as different users", () => {
-    const volumes = [{ name: "shared", target: "/data" }];
-
-    expect(
-      problemOf({ services: [service({ volumes }), service({ name: "other", volumes, user: "70:70" })] }),
-    ).toBe("config: services mounts the volume shared as two different users");
-    expect(
-      problemOf({ services: [service({ volumes }), service({ name: "other", volumes, user: "1000:1000" })] }),
-    ).toBe(undefined);
-  });
-
-  it("runs every service that mounts a volume the agent shares as the agent's user", () => {
-    const volumes = [{ name: "db-logs", target: "/logs" }];
-    const config = (user?: string) => ({
-      mounts: { volumes: [{ target: "/var/log/db", name: "db-logs" }] },
-      services: [service({ volumes, ...(user === undefined ? {} : { user }) })],
-    });
-
-    expect(problemOf(config())).toBe(undefined);
-    expect(problemOf(config("1000:1000"))).toBe(undefined);
-    expect(problemOf(config("70:70"))).toBe(
-      "config: services: mounts the volume db-logs as 70:70, but mounts.volumes shares it with the agent, so every service that mounts it runs as 1000:1000",
     );
   });
 
@@ -109,8 +77,8 @@ describe("services config", () => {
   });
 
   it("refuses : and , in service paths, which the engine reads as separators", () => {
-    expect(problemOf({ services: [service({ tmpfs: ["/run/a,b"] })] })).toBe(
-      "config: services[0].tmpfs[0] /run/a,b must not hold : or , (the container engine reads them as separators)",
+    expect(problemOf({ services: [service({ volumes: [{ name: "d", target: "/run/a,b" }] })] })).toBe(
+      "config: services[0].volumes[0].target /run/a,b must not hold : or , (the container engine reads them as separators)",
     );
     expect(problemOf({ services: [service({ volumes: [{ name: "d", target: "/data:ro" }] })] })).toContain(
       "services[0].volumes[0].target /data:ro must not hold : or ,",

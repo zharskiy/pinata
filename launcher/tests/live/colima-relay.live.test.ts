@@ -69,8 +69,6 @@ describe.skipIf(!enabled)("colima egress relay (live)", () => {
   };
 
   beforeAll(async () => {
-    await backend.pullImage("busybox:1.36");
-
     await buildImage(backend, CLIENT_IMAGE, 'FROM busybox:1.36\nCMD ["sleep", "3600"]\n');
 
     await buildImage(backend, RELAY_IMAGE, "FROM node:24-bookworm-slim\n");

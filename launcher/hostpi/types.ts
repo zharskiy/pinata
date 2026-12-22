@@ -1,4 +1,4 @@
-import type { CredentialRule, DeriveConfig } from "../config/index.ts";
+import type { CredentialRule } from "../config/index.ts";
 import type { CommandRunner, HostMcpRoute, JsonObject } from "../shared/index.ts";
 
 export type { JsonObject } from "../shared/index.ts";
@@ -38,7 +38,6 @@ export interface DeriveInput {
   hostMcp?: string[];
   salt: string;
   env: Record<string, string | undefined>;
-  derive: DeriveConfig;
 }
 
 interface DerivedFiles {

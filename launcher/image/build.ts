@@ -41,14 +41,13 @@ export const sandboxInputs = async (source: InputsSource): Promise<ContextBuild>
   const args = {
     PI_VERSION: checkedPiVersion(source.piVersion),
     PINATA_PACKAGES: sortedUnique(image.packages).join(" "),
-    PINATA_NPM_GLOBAL: sortedUnique(image.npmGlobal).join(" "),
   };
   const files = {
     Dockerfile: await sandboxDockerfile(image.dockerfile, home),
     ...(await assetFiles()),
     [JDK_NET_PROPERTIES]: jdkNetProperties(),
     ...(await caFiles({ proxyCaPem: source.proxyCaPem, extraPem: source.trustPem })),
-    ...(await lockFiles(image, home, args.PI_VERSION)),
+    ...(await lockFiles(image.lockfile, home, args.PI_VERSION)),
   };
 
   return { tag: `${TAG_PREFIX}${shortHash(stableHash({ args, files }))}`, args, files };

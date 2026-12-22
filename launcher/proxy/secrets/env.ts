@@ -1,11 +1,11 @@
-import { type CredentialRule, parentProxyOf, type SecretRef } from "../../config/index.ts";
-import { LauncherError, urlPartOf } from "../../shared/index.ts";
+import { type CredentialRule, parentProxyOf } from "../../config/index.ts";
+import { LauncherError } from "../../shared/index.ts";
 import type { CachedSecret } from "./cache.ts";
 import { unavailable } from "./errors.ts";
 
 interface EnvSecretEntry {
   key: string;
-  ref: SecretRef;
+  name: string;
 }
 
 const LINE_BREAK = /[\r\n]/;
@@ -24,11 +24,8 @@ export const envSecret = (key: string, envSecrets: ReadonlyMap<string, string>):
   return { value };
 };
 
-const envNameOf = (entry: EnvSecretEntry) =>
-  "env" in entry.ref && typeof entry.ref.env === "string" ? entry.ref.env : undefined;
-
 const envSecretEntries = (rules: CredentialRule[]): EnvSecretEntry[] =>
-  rules.filter((rule) => "env" in rule.secret).map((rule) => ({ key: rule.id, ref: rule.secret }));
+  rules.flatMap((rule) => ("env" in rule.secret ? [{ key: rule.id, name: rule.secret.env }] : []));
 
 export const parentProxyAuth = (env: NodeJS.ProcessEnv) => {
   const target = parentProxyOf(env);
@@ -37,26 +34,17 @@ export const parentProxyAuth = (env: NodeJS.ProcessEnv) => {
 };
 
 const assertSingleLine = (entries: EnvSecretEntry[], env: NodeJS.ProcessEnv) => {
-  const broken = entries
-    .map(envNameOf)
-    .find((name) => name !== undefined && LINE_BREAK.test(env[name] ?? ""));
+  const broken = entries.map((entry) => entry.name).find((name) => LINE_BREAK.test(env[name] ?? ""));
 
   if (broken !== undefined) {
     throw new LauncherError(`${broken} contains a line break and cannot be used as a credential`);
   }
 };
 
-const envValueOf = (entry: EnvSecretEntry, env: NodeJS.ProcessEnv) => {
-  const name = envNameOf(entry);
-  const value = name === undefined ? undefined : env[name];
-
-  return "env" in entry.ref ? urlPartOf(value, entry.ref.url) : value;
-};
-
 const envValues = (entries: EnvSecretEntry[], env: NodeJS.ProcessEnv) =>
   Object.fromEntries(
     entries.flatMap((entry) => {
-      const value = envValueOf(entry, env);
+      const value = env[entry.name];
 
       return value === undefined || value === "" ? [] : [[entry.key, value] as const];
     }),

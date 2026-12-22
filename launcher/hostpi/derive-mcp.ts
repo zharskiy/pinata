@@ -237,9 +237,7 @@ const maskedServer = (context: DeriveContext, name: string, server: JsonObject) 
 };
 
 const uncoveredNotice = (name: string, masked: MaskedField[], rules: CredentialRule[]) => {
-  const covered = new Set(
-    rules.flatMap((rule) => (rule.placeholder === undefined ? [] : [rule.placeholder])),
-  );
+  const covered = new Set(rules.map((rule) => rule.placeholder));
   const fields = masked.filter((item) => !covered.has(item.placeholder)).map((item) => item.field);
 
   return fields.length === 0
@@ -274,7 +272,9 @@ const serverSection = (
     return {
       value: [name, undefined],
       rules: [],
-      notices: [`mcp ${name}: the url carries a credential in its query string; add a header rule instead`],
+      notices: [
+        `mcp ${name}: the url carries a credential in its query string; send it in a headers entry, which pinata derives`,
+      ],
       dropped: true,
     };
   }

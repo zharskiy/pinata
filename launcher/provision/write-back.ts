@@ -47,32 +47,17 @@ const THEME_NAME = /^[A-Za-z0-9._-]+$/;
 
 const VERSION_NAME = /^\d{1,6}(\.\d{1,6}){1,3}([-+][0-9A-Za-z.-]{1,40})?$/;
 
-const stringWithin =
-  (maxLength = MAX_WRITE_BACK_CHARS) =>
-  (value: unknown): value is string =>
-    typeof value === "string" && value.length <= Math.min(maxLength, MAX_WRITE_BACK_CHARS);
-
-const isBoundedString = stringWithin();
+const isBoundedString = (value: unknown): value is string =>
+  typeof value === "string" && value.length <= MAX_WRITE_BACK_CHARS;
 
 const isThemeName = (value: unknown) =>
   isBoundedString(value) && THEME_NAME.test(value) && value !== "." && value !== "..";
 
 const isVersionName = (value: unknown) => typeof value === "string" && VERSION_NAME.test(value);
 
-const inRange = (value: number, spec: { min?: number; max?: number }) =>
-  (spec.min === undefined || value >= spec.min) && (spec.max === undefined || value <= spec.max);
-
 const checkOf = (spec: ValueSpec): ValueCheck => {
   if (spec.type === "string") {
-    return stringWithin(spec.maxLength);
-  }
-
-  if (spec.type === "integer") {
-    return (value) => Number.isInteger(value) && inRange(value as number, spec);
-  }
-
-  if (spec.type === "number") {
-    return (value) => typeof value === "number" && Number.isFinite(value) && inRange(value, spec);
+    return isBoundedString;
   }
 
   if (spec.type === "enum") {
@@ -80,10 +65,7 @@ const checkOf = (spec: ValueSpec): ValueCheck => {
   }
 
   if (spec.type === "stringList") {
-    return (value) =>
-      Array.isArray(value) &&
-      value.every(isBoundedString) &&
-      (spec.maxItems === undefined || value.length <= spec.maxItems);
+    return (value) => Array.isArray(value) && value.every(isBoundedString);
   }
 
   if (spec.type === "anyOf") {

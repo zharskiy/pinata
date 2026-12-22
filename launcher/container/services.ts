@@ -1,10 +1,5 @@
 import { errorMessage, inSequence, pollUntil } from "../../shared/helpers/index.ts";
-import {
-  DEFAULT_PIDS,
-  DEFAULT_READY_SECONDS,
-  DEFAULT_SERVICE_USER,
-  type ServiceEntry,
-} from "../config/index.ts";
+import { DEFAULT_PIDS, DEFAULT_READY_SECONDS, type ServiceEntry } from "../config/index.ts";
 import {
   type ContainerSpec,
   type ContainerSummary,
@@ -15,7 +10,7 @@ import {
   SERVICES_ALIAS,
 } from "../engine/index.ts";
 import { LauncherError, stableHash } from "../shared/index.ts";
-import { chownRoots, discard, discardContainer } from "./lifecycle.ts";
+import { chownRoots, discard, discardContainer, SANDBOX_USER } from "./lifecycle.ts";
 import { configVolumeName, podName, serviceContainerName } from "./names.ts";
 import { HANDOVER_CAPABILITIES, volume } from "./spec.ts";
 import { serviceVolumeNames } from "./volumes.ts";
@@ -33,15 +28,10 @@ export interface ServicesInput {
 interface ResolvedService {
   index: number;
   name: string;
-  image: string;
   command: string[];
-  user: string;
-  env: Record<string, string>;
   volumes: Array<{ name: string; target: string }>;
-  tmpfs: string[];
   ready?: { command: string[]; timeoutSeconds: number };
   memoryGiB?: number;
-  shmMiB?: number;
 }
 
 const SERVICE_STOP_SECONDS = 30;
@@ -61,44 +51,28 @@ const SERVICE_TMPFS = { mode: "1777" };
 const CHANGED_NOTICE =
   "pinata: the services in the config changed; they restart once every pi session has ended";
 
-const resolveService = async (
-  input: ServicesInput,
-  service: ServiceEntry,
-  index: number,
-): Promise<ResolvedService> => {
-  const image = service.image === undefined ? input.image : (await input.backend.pullImage(service.image)).id;
-  return {
-    index,
-    name: service.name,
-    image,
-    command: service.command,
-    user: service.user ?? DEFAULT_SERVICE_USER,
-    env: service.env ?? {},
-    volumes: (service.volumes ?? []).map((entry) => ({
-      name: configVolumeName(input.stateDir, entry.name),
-      target: entry.target,
-    })),
-    tmpfs: ["/tmp", ...(service.tmpfs ?? [])],
-    memoryGiB: service.memoryGiB,
-    shmMiB: service.shmMiB,
-    ready:
-      service.ready === undefined
-        ? undefined
-        : {
-            command: service.ready.command,
-            timeoutSeconds: service.ready.timeoutSeconds ?? DEFAULT_READY_SECONDS,
-          },
-  };
-};
+const resolveService = (stateDir: string, service: ServiceEntry, index: number): ResolvedService => ({
+  index,
+  name: service.name,
+  command: service.command,
+  volumes: (service.volumes ?? []).map((entry) => ({
+    name: configVolumeName(stateDir, entry.name),
+    target: entry.target,
+  })),
+  memoryGiB: service.memoryGiB,
+  ready:
+    service.ready === undefined
+      ? undefined
+      : {
+          command: service.ready.command,
+          timeoutSeconds: service.ready.timeoutSeconds ?? DEFAULT_READY_SECONDS,
+        },
+});
 
 const servicesHashOf = (image: string, services: ResolvedService[]) => stableHash({ image, services });
 
-const distinctVolumes = (services: ResolvedService[]) => [
-  ...new Map(
-    services.flatMap((service) =>
-      service.volumes.map((entry) => [entry.name, { ...entry, user: service.user }]),
-    ),
-  ).values(),
+const distinctVolumeNames = (services: ResolvedService[]) => [
+  ...new Set(services.flatMap((service) => service.volumes.map((entry) => entry.name))),
 ];
 
 const podTarget = (name: string) => `${POD_VOLUMES}/${name}`;
@@ -112,7 +86,7 @@ const podSpec = (
   name: podName(installIdOf(input.stateDir)),
   image: input.image,
   labels: { [LABELS.role]: "pod", [LABELS.servicesHash]: hash },
-  mounts: distinctVolumes(services).map((entry) => volume(entry.name, podTarget(entry.name))),
+  mounts: distinctVolumeNames(services).map((name) => volume(name, podTarget(name))),
   network: { kind: "internal", name: network, alias: SERVICES_ALIAS },
   env: {},
   readOnlyRoot: true,
@@ -126,18 +100,23 @@ const podSpec = (
   autoRemove: false,
 });
 
-const serviceSpec = (install: string, service: ResolvedService, pod: string): ContainerSpec => ({
+const serviceSpec = (
+  install: string,
+  image: string,
+  service: ResolvedService,
+  pod: string,
+): ContainerSpec => ({
   name: serviceContainerName(install, service.name),
-  image: service.image,
+  image,
   labels: { [LABELS.role]: "service", [LABELS.serviceName]: service.name },
   mounts: service.volumes.map((entry) => volume(entry.name, entry.target)),
   network: { kind: "container", id: pod },
-  env: service.env,
+  env: {},
   readOnlyRoot: true,
-  tmpfs: service.tmpfs.map((path) => ({ path, ...SERVICE_TMPFS })),
+  tmpfs: [{ path: "/tmp", ...SERVICE_TMPFS }],
   init: true,
-  resources: { pids: DEFAULT_PIDS, memoryGiB: service.memoryGiB, shmMiB: service.shmMiB },
-  user: service.user,
+  resources: { pids: DEFAULT_PIDS, memoryGiB: service.memoryGiB },
+  user: SANDBOX_USER,
   entrypoint: service.command,
   command: [],
   capabilities: [],
@@ -145,20 +124,20 @@ const serviceSpec = (install: string, service: ResolvedService, pod: string): Co
 });
 
 const handOver = async (input: ServicesInput, pod: string, services: ResolvedService[]) => {
-  const volumes = distinctVolumes(services);
-  const users = [...new Set(volumes.map((entry) => entry.user))];
+  const paths = distinctVolumeNames(services).map(podTarget);
 
-  await inSequence(users, async (user) => {
-    const paths = volumes.filter((entry) => entry.user === user).map((entry) => podTarget(entry.name));
-    const result = await chownRoots(input.backend, pod, user, paths);
+  if (paths.length === 0) {
+    return;
+  }
 
-    if (result.code !== 0) {
-      throw new LauncherError(
-        `the service volumes could not be handed to ${user}: ${result.stderr.trim()}`,
-        "check the volumes in services",
-      );
-    }
-  });
+  const result = await chownRoots(input.backend, pod, paths);
+
+  if (result.code !== 0) {
+    throw new LauncherError(
+      `the service volumes could not be handed to ${SANDBOX_USER}: ${result.stderr.trim()}`,
+      "check the volumes in services",
+    );
+  }
 };
 
 const readyOnce = (input: ServicesInput, id: string, service: ResolvedService, deadline: number) => {
@@ -168,7 +147,7 @@ const readyOnce = (input: ServicesInput, id: string, service: ResolvedService, d
 
   return input.backend
     .exec(
-      { containerId: id, command, env: {}, workdir: "/", user: service.user },
+      { containerId: id, command, env: {}, workdir: "/", user: SANDBOX_USER },
       { stdout: discard(), stderr: discard(), tty: false, signal },
     )
     .then(
@@ -247,7 +226,9 @@ const startService = async (input: ServicesInput, service: ResolvedService, pod:
 
   await Promise.all(service.volumes.map((entry) => input.backend.ensureVolume(entry.name)));
 
-  const { id } = await input.backend.createContainer(serviceSpec(installIdOf(input.stateDir), service, pod));
+  const { id } = await input.backend.createContainer(
+    serviceSpec(installIdOf(input.stateDir), input.image, service, pod),
+  );
 
   await input.backend.startContainer(id);
 
@@ -379,9 +360,7 @@ const bringUp = async (input: ServicesInput, services: ResolvedService[]) => {
 };
 
 export const ensureServices = async (input: ServicesInput) => {
-  const services = await Promise.all(
-    input.services.map((service, index) => resolveService(input, service, index)),
-  );
+  const services = input.services.map((service, index) => resolveService(input.stateDir, service, index));
 
   try {
     await bringUp(input, services);

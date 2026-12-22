@@ -1,4 +1,3 @@
-export { confirmBinds, type HostBind, hostBinds, hostVolumeSources, type VolumeSource } from "./binds.ts";
 export { discoverWorkspace, workspaceFolder } from "./discover.ts";
 export { assertHostSessionsDir, assertSafeMounts } from "./guard.ts";
 export {
@@ -20,3 +19,4 @@ export {
 } from "./roots.ts";
 export { hostLinkGuard, sandboxWriteRootOf, sandboxWriteRoots } from "./sandbox-reach.ts";
 export type { Workspace } from "./types.ts";
+export { hostVolumeSources, type VolumeSource } from "./volume-sources.ts";
