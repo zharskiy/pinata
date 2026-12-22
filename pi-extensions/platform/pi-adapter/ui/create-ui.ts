@@ -2,6 +2,7 @@ import { copyToClipboard, type ExtensionContext, keyText } from "@earendil-works
 import {
   isKeyRelease,
   type Keybinding,
+  replaceControlCharacters,
   ScrollView,
   type TUI,
   type TuiMouseEvent,
@@ -55,13 +56,6 @@ export const createScrollPane = (requestRender: () => void): ScrollPane => {
 
 type TerminalOut = { write(data: string): unknown };
 
-const CONTROL_CHARS = new RegExp(
-  `[${String.fromCharCode(0)}-${String.fromCharCode(31)}${String.fromCharCode(127)}-${String.fromCharCode(159)}]+`,
-  "g",
-);
-
-const cleanText = (text: string) => text.replace(CONTROL_CHARS, " ").trim();
-
 type TerminalEnv = { TERM?: string; TERM_PROGRAM?: string };
 
 const OSC_777_TERMINALS = /rxvt/i;
@@ -72,7 +66,7 @@ const usesOsc777 = (env: TerminalEnv) =>
 const OSC_777_TITLE = "pi";
 
 export const notificationSequence = (message: string, channel: NotifyChannel, env: TerminalEnv) => {
-  const text = cleanText(message);
+  const text = replaceControlCharacters(message).trim();
 
   if (channel === "bell") {
     return "\x07";

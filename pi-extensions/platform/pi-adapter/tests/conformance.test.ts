@@ -204,6 +204,7 @@ describe("pi adapter conformance", () => {
       "Key",
       "matchesKey",
       "mixColors",
+      "replaceControlCharacters",
       "ScrollView",
       "Text",
       "truncateToWidth",

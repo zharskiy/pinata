@@ -106,7 +106,7 @@ export const createPiRuntime = (
   options: { namespace: string; exclude: readonly string[] },
 ): AgentRuntime & { disposeModelRuntime(): Promise<void> } => {
   const recordEntry = promptRecordEntry(options.namespace);
-  const defaultProvider = () => (parent.settings() as { defaultProvider?: string }).defaultProvider;
+  const defaultProvider = () => parent.settings().defaultProvider;
 
   const mainTools = () =>
     parent
