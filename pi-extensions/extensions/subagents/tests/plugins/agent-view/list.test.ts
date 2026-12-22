@@ -168,6 +168,9 @@ describe("agents list", () => {
     });
 
     harness.services.provide("runner", {
+      startBatch: () => {
+        throw new Error("not started in this test");
+      },
       stop,
       route: async () => ({ ok: true, delivery: "steer" }),
       abort: async () => {},

@@ -6,7 +6,7 @@ export const PROPOSAL_TOOL = "agent_skills_proposal";
 
 const MAX_SKILLS = 5;
 
-export const RECORDED = "Recorded; the user reviews it in a form.";
+export const RECORDED = "Recorded; the user reviews it in a form. Now answer in one line.";
 
 export type ProposalParams = {
   project: string;
@@ -58,7 +58,7 @@ export const proposalDefinition: Pick<
 > = {
   name: PROPOSAL_TOOL,
   label: "Agent skills proposal",
-  description: `Answer the skills brief: the project kind and up to ${MAX_SKILLS} skills per lead agent, most useful first. Call once; it ends your turn.`,
+  description: `Answer the skills brief: the project kind and up to ${MAX_SKILLS} skills per lead agent, most useful first. Call once, then answer in one line.`,
   parameters: PARAMETERS,
   executionMode: "sequential",
   modelOnly: true,

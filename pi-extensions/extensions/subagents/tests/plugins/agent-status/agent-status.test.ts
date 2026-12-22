@@ -9,6 +9,7 @@ import type {
   AgentStatusDetails,
   AgentStatusParams,
 } from "../../../core/agent-status/snapshot.ts";
+import { SETUP_CALLER } from "../../../core/model/agent-record.ts";
 import type { RunAgentParams } from "../../../core/run-agent/tools.ts";
 import { createHarness } from "../../support/subagents-harness.ts";
 
@@ -103,6 +104,30 @@ describe("agent_status", () => {
 
     await harness.host.shutdown("quit");
     vi.useRealTimers();
+  });
+
+  it("hides the /agents suggest agent and the agents it started from the main session, listed or by id", async () => {
+    const harness = setup();
+    const runner = harness.services.require("runner");
+
+    await harness.runAgent.execute({ agents: [{ agent: "scout", task: "main's" }] }, {});
+
+    const suggestion = runner.startBatch([{ agent: "general", task: "suggest" }], { callerId: SETUP_CALLER })
+      .records[0];
+
+    await flushMicrotasks();
+
+    const helper = runner.startBatch([{ agent: "scout", task: "look" }], { callerId: suggestion.id })
+      .records[0];
+    const [mine] = harness.services.require("registry").list();
+
+    const listed = await harness.status.execute({}, {});
+    const asked = await harness.status.execute({ ids: [suggestion.id, helper.id] }, {});
+
+    expect(listed.details?.agents.map((agent) => agent.id)).toEqual([mine.id]);
+    expect(asked.details).toEqual({ agents: [], unknown: [suggestion.id, helper.id] });
+
+    await harness.host.shutdown("quit");
   });
 
   it("tells every caller it is woken and must not poll", () => {

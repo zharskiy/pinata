@@ -1,4 +1,4 @@
-The user wants each lead agent below to get the skills that fit this project. Nobody can answer questions; decide yourself from what this brief tells you.
+The user ran /agents suggest and wants each lead agent below to get the skills that fit this project. Nobody can answer questions; decide yourself. Read the project (manifests, config, a few source files) with your own tools when the entries below do not tell you enough. Change no files, start no agents and ask the user nothing.
 
 Project: {{project}}
 Top-level entries: {{listing}}
@@ -11,7 +11,7 @@ Rules, in this order:
 5. A lead whose skills are `all` keeps every skill when you leave it out of the call; give it a list only when a narrower one fits its job better.
 6. Never pick a skill whose description implies asking the user something; agents cannot ask anyone.
 
-Answer by calling agent_skills_proposal once with the project line, one assignment per lead whose list should change, and one reason line per proposed skill. Use only the lead and skill names below. If the tool refuses, fix the call as the message says and call it again. The call ends your turn; the user reviews the proposal in a form.
+Answer by calling agent_skills_proposal once with the project line, one assignment per lead whose list should change, and one reason line per proposed skill. Use only the lead and skill names below. If the tool refuses, fix the call as the message says and call it again. The user reviews the recorded proposal in a form. After the tool records it, end with one line of text: the project line. Your work is done when the proposal is recorded.
 
 Leads:
 {{leads}}

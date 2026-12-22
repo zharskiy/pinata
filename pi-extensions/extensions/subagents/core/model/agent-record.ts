@@ -8,6 +8,11 @@ import { AGENT_SCOPE_ALL, type AgentFrontmatter, type Grant } from "./agent-sche
 
 export const MAIN_CALLER = "main";
 
+/** `/agents suggest`: starts agents like the main session but has no outbox, so nothing it starts wakes anyone. */
+export const SETUP_CALLER = "agents-setup";
+
+export const isTopCaller = (callerId: string) => callerId === MAIN_CALLER || callerId === SETUP_CALLER;
+
 export type AgentState = "queued" | "running" | "grace" | "done" | "failed" | "stopped" | "handoff";
 
 export const isClosed = (state: AgentState) => state !== "queued" && state !== "running" && state !== "grace";
@@ -53,6 +58,24 @@ export const callerLink = (registry: ChainLookup, record: AgentRecord): AgentRec
   const caller = callerId === MAIN_CALLER ? undefined : registry.get(callerId);
 
   return caller && chainTerminal(registry, caller);
+};
+
+export const rootCallerId = (registry: ChainLookup, record: AgentRecord): string => {
+  const seen = new Set<string>();
+
+  const climb = (current: AgentRecord): string => {
+    const caller = callerLink(registry, current);
+
+    if (!caller || seen.has(caller.id)) {
+      return chainStart(registry, current).callerId;
+    }
+
+    seen.add(caller.id);
+
+    return climb(caller);
+  };
+
+  return climb(record);
 };
 
 export const chainText = (names: string[]) => `${names.join(" → ")} (${names.length} sessions)`;
@@ -176,7 +199,10 @@ export type RouteResult =
   | { ok: true; delivery: "steer" | "followUp" | "held" }
   | { ok: false; error: string };
 
+type StartItem = { agent: string; task: string; description?: string; tools?: AnyToolSpec[] };
+
 export type AgentRunner = {
+  startBatch(items: StartItem[], options: { callerId: string }): { batchId: string; records: AgentRecord[] };
   stop(id: string): Promise<boolean>;
   route(id: string, message: AgentMessage): Promise<RouteResult>;
   abort(id: string, reason: string): Promise<void>;

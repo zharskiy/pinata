@@ -8,7 +8,13 @@ import {
   snapshotOf,
   unknownText,
 } from "../../core/agent-status/snapshot.ts";
-import { type AgentRecord, type AgentRegistry, chainTerminal } from "../../core/model/agent-record.ts";
+import {
+  type AgentRecord,
+  type AgentRegistry,
+  chainTerminal,
+  rootCallerId,
+  SETUP_CALLER,
+} from "../../core/model/agent-record.ts";
 import { recordLimit } from "../../core/model/context-limit.ts";
 import type { Plugin } from "../../core/model/plugin.ts";
 import { statusCall, statusResult } from "../../ui/agent-status/status-text.ts";
@@ -23,11 +29,25 @@ type StatusScope = {
 const description = (listed: string) =>
   `Report state, model, elapsed time, tokens, context use, last output line and result path for one or several agents in one call. Omit ids to list ${listed}. Does not wake or disturb agents. You are woken when a batch you started is done; do not call this in a loop.`;
 
-const defaultIds = ({ registry, callerId }: StatusScope) =>
-  registry
+const visible = ({ registry, callerId }: StatusScope, record: AgentRecord) =>
+  callerId !== undefined || rootCallerId(registry, record) !== SETUP_CALLER;
+
+const defaultIds = (scope: StatusScope) =>
+  scope.registry
     .list()
-    .filter((record) => (callerId === undefined || record.callerId === callerId) && !record.successorId)
+    .filter(
+      (record) =>
+        (scope.callerId === undefined || record.callerId === scope.callerId) &&
+        !record.successorId &&
+        visible(scope, record),
+    )
     .map((record) => record.id);
+
+const lookup = (scope: StatusScope, id: string) => {
+  const record = scope.registry.get(id);
+
+  return record && visible(scope, record) ? record : undefined;
+};
 
 const statusTool = (scope: StatusScope): ToolSpec<AgentStatusParams, AgentStatusDetails> => ({
   name: "agent_status",
@@ -46,11 +66,11 @@ const statusTool = (scope: StatusScope): ToolSpec<AgentStatusParams, AgentStatus
   execute: async (params) => {
     const now = Date.now();
     const wanted = params.ids && params.ids.length > 0 ? params.ids : defaultIds(scope);
-    const unknownIds = wanted.filter((id) => !scope.registry.get(id));
+    const unknownIds = wanted.filter((id) => !lookup(scope, id));
 
     const agents = wanted
       .flatMap((id) => {
-        const record = scope.registry.get(id);
+        const record = lookup(scope, id);
 
         const terminal = record && chainTerminal(scope.registry, record);
 

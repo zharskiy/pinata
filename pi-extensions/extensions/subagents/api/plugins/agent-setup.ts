@@ -5,9 +5,7 @@ import {
   autosetupBrief,
   candidateSkills,
   projectListing,
-  type Suggestion,
-  type SuggestionOutcome,
-  startSuggestion,
+  proposalTool,
 } from "../../core/agent-setup/autosetup.ts";
 import { type Proposal, proposalUnchanged } from "../../core/agent-setup/proposal.ts";
 import type { SetupChange } from "../../core/agent-setup/scope.ts";
@@ -17,7 +15,14 @@ import {
   resetFields,
   writeChanges,
 } from "../../core/agent-setup/write.ts";
-import { type AgentDefinition, isLead, type SetupWord } from "../../core/model/agent-record.ts";
+import {
+  type AgentDefinition,
+  type AgentRecord,
+  chainTerminal,
+  isLead,
+  SETUP_CALLER,
+  type SetupWord,
+} from "../../core/model/agent-record.ts";
 import { INHERIT_MODEL } from "../../core/model/agent-schema.ts";
 import { NAMESPACE, readPrompt } from "../../core/model/paths.ts";
 import type { Plugin } from "../../core/model/plugin.ts";
@@ -47,8 +52,13 @@ const RESETS: Record<ResetWord, { fields: ResetField[]; title: string; removes: 
   },
 };
 
-const SUGGEST_STARTED =
-  "suggesting skills for the lead agents in the background; the setup form opens when the proposal is ready";
+const SUGGEST_AGENT = "general";
+
+const SUGGEST_STARTED = `started the ${SUGGEST_AGENT} agent to suggest skills for the lead agents; it shows in the agents panel and the setup form opens when its proposal is ready`;
+
+const SUGGEST_LABEL = "suggest skills for the lead agents";
+
+type PendingSuggestion = { batchId: string; recordId: string; found: { proposal?: Proposal } };
 
 const changeSummary = (changes: SetupChange[]) =>
   changes.map((change) => `${change.name} (${Object.keys(change.patch).join(", ")})`).join(", ");
@@ -56,11 +66,11 @@ const changeSummary = (changes: SetupChange[]) =>
 export const agentSetupPlugin: Plugin = {
   id: "agent-setup",
   requires: ["agent-definitions"],
-  enable: ({ host, runtime, bus, services, settings, paths }) => {
+  enable: ({ host, runtime, bus, services, paths }) => {
     const definitions = services.require("definitions");
     const autosetupPrompt = readPrompt(paths.root, "autosetup-skills.md");
 
-    let suggestion: Promise<Suggestion | { error: string }> | undefined;
+    let suggestion: PendingSuggestion | undefined;
     let stopped = false;
 
     const notify = (message: string, level: "info" | "warning" | "error") =>
@@ -186,26 +196,50 @@ export const agentSetupPlugin: Plugin = {
       }
     };
 
-    const finishSuggestion = async (outcome: SuggestionOutcome) => {
-      if (stopped) {
+    const finishSuggestion = async (record: AgentRecord, proposal: Proposal | undefined) => {
+      if (record.state !== "done" || !proposal) {
+        const how =
+          record.state === "done"
+            ? "ended without a proposal"
+            : `${record.state}${record.error ? ` (${record.error})` : ""}`;
+
+        notify(`the skills suggestion ${how}; nothing to review`, "warning");
         return;
       }
 
-      if ("error" in outcome) {
-        notify(outcome.error, "error");
-        return;
-      }
-
-      if (proposalUnchanged(outcome.proposal, (lead) => definitions.get(lead)?.skills)) {
+      if (proposalUnchanged(proposal, (lead) => definitions.get(lead)?.skills)) {
         notify("nothing to change: the proposal matches the current lists", "info");
         return;
       }
 
-      apply(await reviewProposal(outcome.proposal));
+      apply(await reviewProposal(proposal));
     };
+
+    const settleSuggestion = (batchId: string) => {
+      const pending = suggestion;
+      const registry = services.require("registry");
+      const first = pending && registry.get(pending.recordId);
+
+      if (stopped || !pending || pending.batchId !== batchId || !first) {
+        return;
+      }
+
+      suggestion = undefined;
+
+      finishSuggestion(chainTerminal(registry, first), pending.found.proposal).catch((error: unknown) =>
+        notify(`skills suggestion failed: ${errorMessage(error)}`, "error"),
+      );
+    };
+
+    const offSettled = bus.on("batch:settled", ({ batchId }) => settleSuggestion(batchId));
 
     const suggest = async (args: string) => {
       if (takesArgs("suggest", args) || outsideTerminal("suggest")) {
+        return;
+      }
+
+      if (!services.has("runner")) {
+        notify("/agents suggest needs the run-agent plugin, which is disabled", "error");
         return;
       }
 
@@ -223,42 +257,38 @@ export const agentSetupPlugin: Plugin = {
       }
 
       const { cwd } = host.session();
-
-      suggestion = startSuggestion({
-        runtime,
-        cwd,
-        brief: autosetupBrief({
-          template: autosetupPrompt,
-          cwd,
-          listing: projectListing(cwd),
-          leads: leadAgents,
-          candidates,
-        }),
-        known: {
+      const found: PendingSuggestion["found"] = {};
+      const tool = proposalTool(
+        {
           agents: definitions.list().map((definition) => definition.name),
           leads: leadAgents.map((definition) => definition.name),
           skills: candidates.map((skill) => skill.name),
           interactive,
         },
-        reserveTokens: settings.reserveTokens,
-        report: (payload) => bus.emit("agent:usage", payload),
+        (proposal) => {
+          found.proposal = proposal;
+        },
+      );
+      const task = autosetupBrief({
+        template: autosetupPrompt,
+        cwd,
+        listing: projectListing(cwd),
+        leads: leadAgents,
+        candidates,
       });
 
-      const started = await suggestion;
+      const item = { agent: SUGGEST_AGENT, task, description: SUGGEST_LABEL, tools: [tool] };
 
-      if ("error" in started) {
-        suggestion = undefined;
-        notify(started.error, "error");
+      try {
+        const started = services.require("runner").startBatch([item], { callerId: SETUP_CALLER });
+
+        suggestion = { batchId: started.batchId, recordId: started.records[0].id, found };
+      } catch (error) {
+        notify(`cannot start the skills suggestion: ${errorMessage(error)}`, "error");
         return;
       }
 
       notify(SUGGEST_STARTED, "info");
-      started.done
-        .then(finishSuggestion)
-        .catch((error: unknown) => notify(`skills suggestion failed: ${errorMessage(error)}`, "error"))
-        .finally(() => {
-          suggestion = undefined;
-        });
     };
 
     const reset = (word: ResetWord) => async (args: string) => {
@@ -320,14 +350,9 @@ export const agentSetupPlugin: Plugin = {
       },
     });
 
-    return async () => {
+    return () => {
       stopped = true;
-
-      const running = await suggestion;
-
-      if (running && "stop" in running) {
-        await running.stop();
-      }
+      offSettled();
     };
   },
 };

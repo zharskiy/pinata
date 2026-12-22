@@ -2,15 +2,16 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "n
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { ToolSpec } from "../../../../../platform/pi-adapter/index.ts";
-import { AWAITING_INPUT_CHANNEL, USAGE_CHANNEL } from "../../../../../platform/shared/index.ts";
-import { type FakeForm, flushMicrotasks, key, usageTotals } from "../../../../../test/framework/index.ts";
+import { AWAITING_INPUT_CHANNEL } from "../../../../../platform/shared/index.ts";
+import { type FakeForm, flushMicrotasks, key } from "../../../../../test/framework/index.ts";
 import { agentDefinitionsPlugin } from "../../../api/plugins/agent-definitions.ts";
 import { agentRegistryPlugin } from "../../../api/plugins/agent-registry.ts";
 import { agentSetupPlugin } from "../../../api/plugins/agent-setup.ts";
 import { agentViewPlugin } from "../../../api/plugins/agent-view.ts";
 import { runAgentPlugin } from "../../../api/plugins/run-agent.ts";
-import { usageReportPlugin } from "../../../api/plugins/usage-report.ts";
 import type { ProposalParams } from "../../../core/agent-setup/proposal.ts";
+import { SETUP_CALLER } from "../../../core/model/agent-record.ts";
+import type { Runner } from "../../../core/run-agent/runner.ts";
 import { createHarness, tempDir } from "../../support/subagents-harness.ts";
 
 const APPLIES = "agents started from now on use it";
@@ -27,7 +28,6 @@ const setup = ({ trusted = false } = {}) => {
     agentRegistryPlugin,
     agentDefinitionsPlugin,
     runAgentPlugin,
-    usageReportPlugin,
     agentSetupPlugin,
     agentViewPlugin,
   ]);
@@ -178,7 +178,7 @@ describe("/agents setup form", () => {
 
 const suggesting = (options: { trusted?: boolean } = {}) => {
   const harness = setup(options);
-  const { host, runtime } = harness;
+  const { host, runtime, services } = harness;
   const skillsDir = tempDir();
   const asker = join(skillsDir, "asker", "SKILL.md");
 
@@ -188,6 +188,8 @@ const suggesting = (options: { trusted?: boolean } = {}) => {
 
   const start = async () => {
     await host.runCommand("agents", "suggest");
+    await flushMicrotasks();
+    host.settle();
 
     const child = runtime.children[0];
 
@@ -195,10 +197,12 @@ const suggesting = (options: { trusted?: boolean } = {}) => {
       throw new Error("no suggestion agent started");
     }
 
+    const tool = child.spec.customTools.find((spec) => spec.name === "agent_skills_proposal");
     const propose = (params: ProposalParams) =>
-      (child.spec.customTools[0] as unknown as ToolSpec<ProposalParams>).execute(params, {});
+      (tool as unknown as ToolSpec<ProposalParams>).execute(params, {});
+    const record = services.require("registry").get(child.id);
 
-    return { child, propose };
+    return { child, propose, record };
   };
 
   const awaiting = () =>
@@ -206,24 +210,11 @@ const suggesting = (options: { trusted?: boolean } = {}) => {
       .filter((entry) => entry.channel === AWAITING_INPUT_CHANNEL)
       .map((entry) => (entry.data as { waiting: boolean }).waiting);
 
-  const spent = () =>
-    host.published
-      .filter((entry) => entry.channel === USAGE_CHANNEL)
-      .map((entry) => {
-        const { source, usage, model } = entry.data as {
-          source: string;
-          usage: { cost: { total: number } };
-          model: string;
-        };
-
-        return [source, usage.cost.total, model];
-      });
-
-  return { ...harness, start, awaiting, spent };
+  return { ...harness, start, awaiting };
 };
 
 const STARTED =
-  "pi-subagents: suggesting skills for the lead agents in the background; the setup form opens when the proposal is ready";
+  "pi-subagents: started the general agent to suggest skills for the lead agents; it shows in the agents panel and the setup form opens when its proposal is ready";
 
 const REVIEWER_PROPOSAL: ProposalParams = {
   project: "A TypeScript library",
@@ -232,19 +223,15 @@ const REVIEWER_PROPOSAL: ProposalParams = {
 };
 
 describe("/agents suggest", () => {
-  it("starts an agent with the leads and skills brief on the main session's model and sends nothing to the main session", async () => {
+  it("starts the general agent under the setup caller with the leads and skills brief and sends nothing to the main session", async () => {
     const { host, start } = suggesting();
-    const { child } = await start();
+    const { child, record } = await start();
 
-    expect(child.spec).toMatchObject({
-      model: "fake/model",
-      thinking: "medium",
-      tools: [],
-      mcp: false,
-      skills: [],
+    expect(record).toMatchObject({
+      agent: "general",
+      callerId: SETUP_CALLER,
+      description: "suggest skills for the lead agents",
     });
-    expect(child.spec.sessionDir).toBeUndefined();
-    expect(child.spec.customTools.map((tool) => tool.name)).toEqual(["agent_skills_proposal"]);
 
     const brief = child.task ?? "";
 
@@ -253,51 +240,40 @@ describe("/agents suggest", () => {
     expect(brief).not.toContain("- scout: ");
     expect(brief).not.toContain("asker");
     expect(brief).not.toContain("{{");
-    expect(host.hidden).toEqual([]);
     expect(host.forms).toEqual([]);
     expect(host.notices.map((notice) => notice.message)).toEqual([STARTED]);
+
+    child.finish("A TypeScript library");
+    await flushMicrotasks();
+
+    expect(host.hidden).toEqual([]);
   });
 
-  it("returns a bad proposal to the agent to fix and ends its turn on the third", async () => {
+  it("returns a bad proposal to the agent as an error to fix", async () => {
     const { start } = suggesting();
     const { propose } = await start();
-    const bad: ProposalParams = {
-      project: "x",
-      assignments: [
-        { lead: "general", skills: ["docs"] },
-        { lead: "scout", skills: ["docs"] },
-        { lead: "planner", skills: ["asker", "ghost"] },
-      ],
-      reasons: [],
-    };
 
-    const refused = await propose(bad);
+    const refused = await propose({
+      ...REVIEWER_PROPOSAL,
+      assignments: [{ lead: "scout", skills: ["docs"] }],
+    });
 
     expect(refused).toMatchObject({ isError: true });
-    expect(refused.terminate).toBeFalsy();
-    expect(refused.text).not.toContain("general is not set up here");
     expect(refused.text).toContain("scout is not set up here");
-    expect(refused.text).toContain('"asker" asks the user; agents cannot use it');
-    expect(refused.text).toContain('no skill named "ghost" here');
-    expect((await propose(bad)).terminate).toBeFalsy();
-    expect(await propose(bad)).toMatchObject({ isError: true, terminate: true });
+    expect(await propose(REVIEWER_PROPOSAL)).not.toMatchObject({ isError: true });
   });
 
   it("opens the form with the proposal and saves the leads' lists in the proposed order", async () => {
-    const { host, start, projectFile, definition, awaiting, noticesOf, spent } = suggesting({
-      trusted: true,
-    });
+    const { host, start, projectFile, definition, awaiting, noticesOf } = suggesting({ trusted: true });
     const { child, propose } = await start();
 
-    expect(await propose(REVIEWER_PROPOSAL)).toMatchObject({ terminate: true });
-    child.usage = usageTotals(0.25);
-    child.finish("");
+    await propose(REVIEWER_PROPOSAL);
+    child.finish("A TypeScript library");
     await flushMicrotasks();
 
     const form = host.form();
 
     expect(awaiting()).toEqual([true]);
-    expect(spent()).toEqual([["agents", 0.25, "fake/model"]]);
 
     goToSubmit(form);
     expect(form.render(400)).toContain(" reviewer: skills search, docs (suggested) (was none)");
@@ -312,30 +288,43 @@ describe("/agents suggest", () => {
     );
   });
 
-  it("reports an agent that ends without a proposal, with pi's error", async () => {
-    const { host, start, noticesOf, spent } = suggesting();
-    const { child } = await start();
+  it.each([
+    {
+      ending: "ends without calling the tool",
+      end: async () => undefined,
+      notice: "pi-subagents: the skills suggestion ended without a proposal; nothing to review",
+    },
+    {
+      ending: "is stopped after recording a proposal",
+      end: async ({ services, record, propose }: Ending) => {
+        await propose(REVIEWER_PROPOSAL);
+        await (services.require("runner") as Runner).stop(record?.id ?? "", { immediate: true });
+      },
+      notice: "pi-subagents: the skills suggestion stopped (stopped by the user); nothing to review",
+    },
+  ])("gives a notice and no form when the agent $ending", async ({ end, notice }) => {
+    const harness = suggesting();
+    const started = await harness.start();
 
-    child.usage = usageTotals(0.1);
-    child.finish("", { stopReason: "error", error: "rate limited" });
+    await end({ ...harness, ...started });
+    started.child.finish("Done");
+    await flushMicrotasks();
+
+    expect(harness.host.forms).toEqual([]);
+    expect(harness.noticesOf("warning")).toEqual([notice]);
+  });
+
+  it("opens no form when the suggestion settles after the plugin is disabled", async () => {
+    const { host, manager, start, projectFile, userFile } = suggesting({ trusted: true });
+    const { child, propose } = await start();
+
+    await propose(REVIEWER_PROPOSAL);
+    await manager.disableAll();
+    child.finish("A TypeScript library");
     await flushMicrotasks();
 
     expect(host.forms).toEqual([]);
-    expect(noticesOf("error")).toEqual(["pi-subagents: the suggestion agent gave no proposal: rate limited"]);
-    expect(spent()).toEqual([["agents", 0.1, "fake/model"]]);
-  });
-
-  it("stops the running suggestion when the plugin is disabled at session shutdown", async () => {
-    const { host, manager, start, spent } = suggesting();
-    const { child } = await start();
-
-    child.usage = usageTotals(0.3);
-    await manager.disableAll();
-
-    expect(child).toMatchObject({ aborted: true, disposed: true });
-    expect(spent()).toEqual([["agents", 0.3, "fake/model"]]);
-    expect(host.forms).toEqual([]);
-    expect(host.notices).toHaveLength(1);
+    expect([existsSync(projectFile), existsSync(userFile)]).toEqual([false, false]);
   });
 
   it("starts no agent outside the terminal", async () => {
@@ -349,6 +338,8 @@ describe("/agents suggest", () => {
     expect(noticesOf("error")[0]).toContain("/agents suggest needs the interactive terminal");
   });
 });
+
+type Ending = ReturnType<typeof suggesting> & Awaited<ReturnType<ReturnType<typeof suggesting>["start"]>>;
 
 const resetting = ({ trusted = true } = {}) => {
   const harness = setup({ trusted });

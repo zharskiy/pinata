@@ -6,6 +6,7 @@ import { agentDefinitionsPlugin } from "../../../api/plugins/agent-definitions.t
 import { agentRegistryPlugin } from "../../../api/plugins/agent-registry.ts";
 import { agentStatusPlugin } from "../../../api/plugins/agent-status.ts";
 import { runAgentPlugin } from "../../../api/plugins/run-agent.ts";
+import { SETUP_CALLER } from "../../../core/model/agent-record.ts";
 import type { Runner } from "../../../core/run-agent/runner.ts";
 import type { RunAgentDetails, RunAgentParams } from "../../../core/run-agent/tools.ts";
 import { agentFile, createHarness, PACKAGE_ROOT, writeUserAgent } from "../../support/subagents-harness.ts";
@@ -78,6 +79,24 @@ describe("run_agent batches", () => {
     expect(hiddenMessageTexts(host)[0]).toMatch(
       /scout-\w+ \(scout\) - failed\nTask: task 1\nFailed · rate limited · /,
     );
+  });
+
+  it("starts an agent for /agents suggest uncapped with the session's skills and wakes nobody when it ends", async () => {
+    const { runtime, host, registry, services } = setup({ maxChildrenPerAgent: 0 });
+    const runner = services.require("runner") as Runner;
+
+    runtime.sessionSkills = ["docs", "search"];
+    runner.startBatch([{ agent: "general", task: "suggest" }], { callerId: SETUP_CALLER });
+    await flushMicrotasks();
+    host.settle();
+
+    expect(runtime.children[0].spec.skills).toEqual(["docs", "search"]);
+
+    runtime.children[0].finish("A TypeScript library");
+    await flushMicrotasks();
+
+    expect(registry.list().map((record) => record.state)).toEqual(["done"]);
+    expect(hiddenMessageTexts(host)).toEqual([]);
   });
 
   it("treats an empty final answer and an aborted run as failures", async () => {

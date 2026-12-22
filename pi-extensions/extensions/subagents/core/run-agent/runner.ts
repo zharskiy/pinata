@@ -32,6 +32,7 @@ import {
   chainTerminal,
   grantedSubagents,
   isClosed,
+  isTopCaller,
   MAIN_CALLER,
   type RouteResult,
 } from "../model/agent-record.ts";
@@ -66,6 +67,8 @@ export type BatchItem = {
   description?: string;
   model?: string;
   skills?: string[];
+  /** Custom tools added to the agent's own, kept by its handoff successors. */
+  tools?: AnyToolSpec[];
 };
 
 type BatchOptions = { callerId: string };
@@ -74,7 +77,7 @@ type StartedBatch = { batchId: string; records: AgentRecord[] };
 
 type StopOptions = { immediate?: boolean; reason?: string };
 
-export type Runner = AgentRunner & {
+export type Runner = Omit<AgentRunner, "startBatch"> & {
   startBatch(items: BatchItem[], options: BatchOptions): StartedBatch;
   stop(id: string, options?: StopOptions): Promise<boolean>;
   shutdown(reason: string): Promise<void>;
@@ -732,7 +735,7 @@ export const createRunner = (deps: RunnerDeps): Runner => {
         model: slot.plan.model,
         thinking: slot.plan.thinking,
         tools: allowlist(definition.tools),
-        customTools: deps.toolsFor(record),
+        customTools: [...deps.toolsFor(record), ...(slot.item.tools ?? [])],
         skills: record.skills ?? [],
         mcp: definition.mcp ?? true,
         promptAppend: deps.definitions.promptAppend(definition),
@@ -796,7 +799,7 @@ export const createRunner = (deps: RunnerDeps): Runner => {
   };
 
   const allowedSubagents = (callerId: string) => {
-    if (callerId === MAIN_CALLER) {
+    if (isTopCaller(callerId)) {
       return undefined;
     }
 
@@ -806,7 +809,7 @@ export const createRunner = (deps: RunnerDeps): Runner => {
   };
 
   const callerSkills = (callerId: string) =>
-    callerId === MAIN_CALLER ? deps.runtime.sessionSkillNames() : (deps.registry.get(callerId)?.skills ?? []);
+    isTopCaller(callerId) ? deps.runtime.sessionSkillNames() : (deps.registry.get(callerId)?.skills ?? []);
 
   const skillNamesFor = (definition: AgentDefinition, item: BatchItem, callerId: string) => {
     const own = definition.skills === AGENT_SCOPE_ALL ? callerSkills(callerId) : definition.skills;
@@ -842,7 +845,7 @@ export const createRunner = (deps: RunnerDeps): Runner => {
   };
 
   const capError = (callerId: string, count: number) => {
-    if (callerId === MAIN_CALLER) {
+    if (isTopCaller(callerId)) {
       return undefined;
     }
 
@@ -913,7 +916,7 @@ export const createRunner = (deps: RunnerDeps): Runner => {
       (plan, index): LaunchSlot => ({ item: items[index], definition: definitions[index], plan }),
     );
 
-    if (options.callerId !== MAIN_CALLER) {
+    if (!isTopCaller(options.callerId)) {
       const root = chainRoot(options.callerId);
 
       spawned.set(root, (spawned.get(root) ?? 0) + items.length);

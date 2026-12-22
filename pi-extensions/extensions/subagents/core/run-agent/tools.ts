@@ -12,7 +12,7 @@ import { AGENT_SCOPE_ALL, type AgentFrontmatter } from "../model/agent-schema.ts
 import type { BatchItem, Runner } from "./runner.ts";
 import { REPLY_RULE } from "./task.ts";
 
-export type RunAgentParams = { agents: BatchItem[] };
+export type RunAgentParams = { agents: Omit<BatchItem, "tools">[] };
 
 export type RunAgentDetails = {
   batchId?: string;
