@@ -128,7 +128,7 @@ export const stateLayout = (stateDir: string) => ({
   mcpLoginLock: (key: string) =>
     join(stateDir, "locks", `mcp-login-${shortHash(sha256Hex(key), KEPT_NAME_HASH)}.lock`),
   providerHostsDir: join(stateDir, "provider-hosts"),
-  providerHosts: (piVersion: string) => join(stateDir, "provider-hosts", `${piVersion}.json`),
+  providerHosts: (piVersion: string) => join(stateDir, "provider-hosts", `v2-${piVersion}.json`),
   ca: join(stateDir, "ca"),
   caKey: join(stateDir, "ca", "ca-key.pem"),
   caCert: join(stateDir, "ca", "ca-cert.pem"),

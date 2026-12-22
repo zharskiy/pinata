@@ -57,7 +57,7 @@ describe("readProviderHosts", () => {
 
     await readProviderHosts({ stateDir, runner: fake.runner, pi: PI });
 
-    expect((await readdir(layout.providerHostsDir)).sort()).toEqual(["1.4.0.json", "1.5.0.json"]);
+    expect((await readdir(layout.providerHostsDir)).sort()).toEqual(["v2-1.4.0.json", "v2-1.5.0.json"]);
   });
 
   it("returns an empty table with a notice when the script fails or prints something else", async () => {
@@ -82,6 +82,17 @@ describe("readProviderHosts", () => {
     expect(failed).toEqual({ hosts: {}, notices: [expect.stringContaining("boom")] });
     expect(unreadable.hosts).toEqual({});
     expect(unreadable.notices).toHaveLength(1);
+  });
+
+  it("does not reuse a table cached by a release with another table version", async () => {
+    const stateDir = tempDir("provider-hosts");
+    const fake = await sampleRunner();
+
+    await writeText(join(stateLayout(stateDir).providerHostsDir, "1.5.0.json"), "{}");
+
+    await readProviderHosts({ stateDir, runner: fake.runner, pi: PI });
+
+    expect(fake.calls).toHaveLength(1);
   });
 
   it("ignores a broken cache file and runs the script again", async () => {
@@ -137,7 +148,9 @@ const AI_PATH = join("node_modules", "@earendil-works", "pi-ai");
 
 const PI_PATH = join("node_modules", "@earendil-works", "pi-coding-agent");
 
-const writeFakeAi = async (aiDir: string, host: string) => {
+const NO_KEY = "async () => undefined";
+
+const writeFakeAi = async (aiDir: string, host: string, resolve = NO_KEY) => {
   await writeText(
     join(aiDir, "package.json"),
     JSON.stringify({ exports: { "./providers/*": { import: "./dist/providers/*.js" } } }),
@@ -147,7 +160,9 @@ const writeFakeAi = async (aiDir: string, host: string) => {
     join(aiDir, "dist", "providers", "all.js"),
     [
       'export const getBuiltinProviders = () => ["example"];',
-      `export const getBuiltinModels = () => [{ baseUrl: "https://${host}/v1" }];`,
+      "export const getBuiltinModels = () => [];",
+      `export const getAllBuiltinModels = () => [{ baseUrl: "https://${host}/v1" }];`,
+      `export const builtinProviders = () => [{ id: "example", auth: { apiKey: { resolve: ${resolve} } } }];`,
     ].join("\n"),
   );
 };
@@ -192,6 +207,28 @@ describe("provider-hosts.mjs finds pi-ai in both install layouts", () => {
     await writeFakeAi(join(prefix, "lib", AI_PATH), "sibling.example.com");
 
     expect(await tableFrom(piDir)).toEqual({ example: { hosts: ["nested.example.com"] } });
+  });
+});
+
+describe("provider-hosts.mjs reads the variables of a provider", () => {
+  it("keeps every variable sent as the key or a header, in order, and no other", async () => {
+    const piDir = join(tempDir("provider-hosts-variables"), PI_PATH);
+    const resolve = `async ({ ctx }) => {
+      const baseUrl = await ctx.env("BASE_URL");
+      const token = await ctx.env("AUTH_TOKEN");
+
+      return token === undefined
+        ? { auth: { baseUrl, apiKey: await ctx.env("API_KEY") } }
+        : { auth: { baseUrl, headers: { Authorization: "Bearer " + token } } };
+    }`;
+
+    await writeText(join(piDir, "package.json"), "{}");
+
+    await writeFakeAi(join(piDir, AI_PATH), "api.example.com", resolve);
+
+    expect(await tableFrom(piDir)).toEqual({
+      example: { hosts: ["api.example.com"], envVars: ["AUTH_TOKEN", "API_KEY"] },
+    });
   });
 });
 

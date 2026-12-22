@@ -48,7 +48,7 @@ describe("stateLayout", () => {
     expect(layout.mcpLoginLock("mcp__docs|https://docs.test/")).toMatch(
       /^\/state\/locks\/mcp-login-[0-9a-f]{8}\.lock$/,
     );
-    expect(layout.providerHosts("1.5.0")).toBe("/state/provider-hosts/1.5.0.json");
+    expect(layout.providerHosts("1.5.0")).toBe("/state/provider-hosts/v2-1.5.0.json");
     expect(layout.gcRecord).toBe("/state/gc.json");
     expect(layout.daily).toEqual({
       log: "/state/daily/daily.log",

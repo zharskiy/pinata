@@ -6,8 +6,6 @@ const AI_PACKAGE = join("@earendil-works", "pi-ai");
 
 const PROVIDERS_EXPORT = "./providers/*";
 
-const ENV_KEYS_FILE = "env-api-keys.js";
-
 const PLAIN_HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 
 const installRoot = (dir) => {
@@ -61,26 +59,29 @@ const providersTarget = (aiDir) => {
   return join(aiDir, target.replace("*", "all"));
 };
 
-const EVERY_VARIABLE_SET = new Proxy({}, { get: () => "set" });
+const keyVariables = async (apiKey, found = []) => {
+  const asked = [];
+  const ctx = {
+    env: async (name) => {
+      asked.push(name);
 
-const envKeysFinder = async (providersFile) => {
-  const file = join(dirname(dirname(providersFile)), ENV_KEYS_FILE);
+      return found.includes(name) ? undefined : `<${name}>`;
+    },
+    fileExists: async () => false,
+  };
+  const result = await apiKey.resolve({ ctx, signal: new AbortController().signal });
+  const sent = JSON.stringify([result?.auth.apiKey, result?.auth.headers]);
+  const used = asked.filter((name) => sent.includes(`<${name}>`));
 
-  if (!existsSync(file)) {
-    return () => undefined;
-  }
-
-  const { findEnvKeys } = await import(pathToFileURL(file).href);
-
-  return typeof findEnvKeys === "function" ? (id) => findEnvKeys(id, EVERY_VARIABLE_SET) : () => undefined;
+  return used.length === 0 ? found : keyVariables(apiKey, [...found, ...used]);
 };
 
-const entryOf = (providers, envKeys, id) => {
-  const envVars = envKeys(id);
+const entryOf = async (providers, id) => {
+  const hosts = hostsOf(providers, id);
+  const apiKey = providers.builtinProviders().find((provider) => provider.id === id)?.auth.apiKey;
+  const envVars = apiKey === undefined ? [] : await keyVariables(apiKey);
 
-  return Array.isArray(envVars) && envVars.length > 0
-    ? { hosts: hostsOf(providers, id), envVars }
-    : { hosts: hostsOf(providers, id) };
+  return envVars.length > 0 ? { hosts, envVars } : { hosts };
 };
 
 const hostOf = (baseUrl) => {
@@ -95,7 +96,7 @@ const hostOf = (baseUrl) => {
 
 const hostsOf = (providers, id) => {
   const hosts = providers
-    .getBuiltinModels(id)
+    .getAllBuiltinModels(id)
     .map((model) => hostOf(model.baseUrl))
     .filter((host) => host !== "");
 
@@ -112,13 +113,11 @@ const main = async (piPackageDir) => {
     throw new Error(`${piPackageDir}: ${AI_PACKAGE} not found`);
   }
 
-  const providersFile = providersTarget(aiDir);
-  const providers = await import(pathToFileURL(providersFile).href);
-  const envKeys = await envKeysFinder(providersFile);
+  const providers = await import(pathToFileURL(providersTarget(aiDir)).href);
   const ids = [...providers.getBuiltinProviders()].sort();
-  const table = Object.fromEntries(ids.map((id) => [id, entryOf(providers, envKeys, id)]));
+  const entries = await Promise.all(ids.map(async (id) => [id, await entryOf(providers, id)]));
 
-  process.stdout.write(`${JSON.stringify(table)}\n`);
+  process.stdout.write(`${JSON.stringify(Object.fromEntries(entries))}\n`);
 };
 
 main(process.argv[2] ?? process.cwd()).catch((error) => {

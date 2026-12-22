@@ -226,7 +226,7 @@ The slug is pi's formula, copied because pinata may not import pi.
 | `<state>/daily/daily.log`, `last-run.json` | the `daily` run |
 | `<state>/proxy/proxy.json`, `egress.json`, `token`, `proxy.log*`, `access.log*` | proxy start; `egress.json` each launch; `proxy.json` removed at stop, `token` at ground teardown |
 | `<state>/salt`, `grants.json`, `grants.json.lock`, `image.json`, `gc.json`, `mcp-login.json` | as named; `image.json` removed by restart |
-| `<state>/provider-hosts/<pi version>.json` | first launch under that pi version; others go after 4 weeks |
+| `<state>/provider-hosts/v2-<pi version>.json` | first launch under that pi version; others go after 4 weeks |
 | `<state>/ca/` (`ca-cert.pem`, `ca-key.pem`, `ca.lock`, `extra.pem`, temporary `new-*`, `work-*`, swept after an hour) | first launch |
 | `<state>/locks/*.lock` (launches, ground, vm, build, render, agent, sync, daily, `prepare-<h>`, `seed-<hash>`, `mcp-login-*`) and `<lock>.takeover`, one more `.takeover` per dead guard | while held |
 | `<state>/mcp-login-<random>/` | empty cwd of a host job; removed after use, else by the sweep after a day |
