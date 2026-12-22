@@ -1,8 +1,8 @@
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { useTempDirs } from "../../../../test/framework/index.ts";
-import { readHeader } from "../../core/sweep/session-header.ts";
+import { useTempDirs } from "../../../test/framework/index.ts";
+import { readSessionHeader } from "../runtime/session-file.ts";
 
 const temp = useTempDirs();
 
@@ -48,7 +48,7 @@ describe("the session header", () => {
 
     writeFileSync(file, text);
 
-    expect(await readHeader(file)).toEqual({ header: expected });
+    expect(await readSessionHeader(file)).toEqual({ header: expected });
   });
 
   it("tells a vanished file and a folder apart from a header", async () => {
@@ -56,8 +56,8 @@ describe("the session header", () => {
 
     mkdirSync(join(dir, "folder.jsonl"));
 
-    expect(await readHeader(join(dir, "missing.jsonl"))).toEqual({ gone: true });
-    expect(await readHeader(join(dir, "folder.jsonl"))).toEqual({ error: "EISDIR" });
+    expect(await readSessionHeader(join(dir, "missing.jsonl"))).toEqual({ gone: true });
+    expect(await readSessionHeader(join(dir, "folder.jsonl"))).toEqual({ error: "EISDIR" });
   });
 
   it.skipIf(process.getuid?.() === 0)("fails on an unreadable file", async () => {
@@ -66,6 +66,6 @@ describe("the session header", () => {
     writeFileSync(file, `${header({ id: "s-1" })}\n`);
     chmodSync(file, 0o000);
 
-    expect(await readHeader(file)).toEqual({ error: "EACCES" });
+    expect(await readSessionHeader(file)).toEqual({ error: "EACCES" });
   });
 });

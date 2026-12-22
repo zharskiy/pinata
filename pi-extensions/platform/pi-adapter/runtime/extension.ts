@@ -69,4 +69,6 @@ export const createPiExtension =
     );
 
     boot(host, runtime, { root: options.root, agentDir: getAgentDir() });
+
+    pi.on("session_shutdown", () => runtime.disposeModelRuntime());
   };

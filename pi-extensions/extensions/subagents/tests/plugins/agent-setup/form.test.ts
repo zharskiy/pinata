@@ -17,6 +17,16 @@ const optionRows = (lines: string[]) => lines.filter((line) => /^ [› ] \S/.tes
 const ALL_SKILLS = "all (every skill of the agent's caller)";
 
 describe("agent setup form", () => {
+  it("moves the scope pointer to either end with Page Down and Page Up on the submit tab", () => {
+    const ctx = context();
+    const onSubmit = { ...initialSetup(ctx), tab: ctx.agents.length };
+
+    const down = press(ctx, onSubmit, key("pageDown"));
+
+    expect(down.state.scope).toBe(scopeOptions(ctx).length - 1);
+    expect(press(ctx, down.state, key("pageUp")).state.scope).toBe(0);
+  });
+
   it("starts on the first agent and the first scope: the project when trusted, the user file otherwise", () => {
     expect(initialSetup(context()).scope).toBe(0);
     expect(scopeOptions(context())).toEqual(["project", "user"]);

@@ -164,22 +164,11 @@ export const clearTargets = (id: string, visible: AgentRecord[]): string[] => {
     return [];
   }
 
-  const memo = new Map<string, boolean>();
-
-  const below = (record: AgentRecord): boolean => {
-    const known = memo.get(record.id);
-
-    if (known !== undefined) {
-      return known;
-    }
-
+  const below = memoised<boolean>((record, self) => {
     const caller = isListRoot(record) ? undefined : callerOf(record);
-    const found = caller !== undefined && (caller.id === id || below(caller));
 
-    memo.set(record.id, found);
-
-    return found;
-  };
+    return caller !== undefined && (caller.id === id || self(caller));
+  });
 
   return [
     id,

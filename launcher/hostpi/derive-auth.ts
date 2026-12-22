@@ -1,6 +1,6 @@
 import { isPlainObject } from "../../shared/helpers/index.ts";
 import type { SecretRef } from "../config/index.ts";
-import { isSecretName, isSecretShapedValue, jwtShapedPlaceholder } from "../shared/index.ts";
+import { isSecretName, jwtShapedPlaceholder } from "../shared/index.ts";
 import { noHostNotice, providerEndpoints } from "./provider-endpoints.ts";
 import {
   type DeriveContext,
@@ -11,6 +11,7 @@ import {
   rulesFor,
   type Section,
 } from "./rules.ts";
+import { isSecretValue } from "./secret-fields.ts";
 import type { JsonObject, ProviderHosts } from "./types.ts";
 
 export interface AuthSources {
@@ -59,7 +60,7 @@ const envOf = (context: DeriveContext, id: string, env: unknown) => {
 
   const entries = Object.entries(env).map(([name, value]) => [
     name,
-    typeof value === "string" && (isSecretName(name) || isSecretShapedValue(value))
+    typeof value === "string" && (isSecretName(name) || isSecretValue(value))
       ? placeholderOf(context, `auth:${id}:env:${name}`)
       : value,
   ]);
@@ -71,10 +72,10 @@ const apiKeyEntry = (
   context: DeriveContext,
   sources: AuthSources,
   id: string,
-  extra: { env?: unknown; secret?: SecretRef } = {},
+  extra: { key: unknown; env?: unknown; secret?: SecretRef },
 ): EntrySection => {
   const identity = `auth:${id}:key`;
-  const placeholder = placeholderOf(context, identity);
+  const placeholder = placeholderOf(context, identity, extra.key);
 
   return withRules(
     sources,
@@ -95,7 +96,11 @@ const oauthEntry = (
   const access = typeof entry.access === "string" ? entry.access : "";
   const placeholder = jwtShapedPlaceholder(access, context.salt, identity);
   const kept = Object.entries(entry).filter(
-    ([key, value]) => isPrimitive(value) && !OAUTH_SECRET_FIELDS.has(key) && !isSecretName(key),
+    ([key, value]) =>
+      isPrimitive(value) &&
+      !OAUTH_SECRET_FIELDS.has(key) &&
+      !isSecretName(key) &&
+      !isSecretValue(String(value)),
   );
   const rendered = {
     ...Object.fromEntries(kept),
@@ -123,7 +128,7 @@ const hostEntry = (
   const type = isPlainObject(entry) ? entry.type : undefined;
 
   if (type === "api_key" && isPlainObject(entry)) {
-    return apiKeyEntry(context, sources, id, { env: entry.env });
+    return apiKeyEntry(context, sources, id, { key: entry.key, env: entry.env });
   }
 
   if (type === "oauth" && isPlainObject(entry)) {
@@ -140,7 +145,9 @@ const envProviders = (context: DeriveContext, sources: AuthSources) =>
   Object.entries(sources.providerHosts).flatMap(([id, entry]) => {
     const variable = sources.auth[id] === undefined ? envKeyOf(sources, entry.envVars) : undefined;
 
-    return variable === undefined ? [] : [apiKeyEntry(context, sources, id, { secret: { env: variable } })];
+    return variable === undefined
+      ? []
+      : [apiKeyEntry(context, sources, id, { key: sources.env[variable], secret: { env: variable } })];
   });
 
 export const deriveAuth = (context: DeriveContext, sources: AuthSources): AuthSection => {

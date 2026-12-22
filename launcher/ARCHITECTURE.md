@@ -79,7 +79,7 @@ sandbox-contract
 
 ## Invariants
 
-- No real secret enters the container: derivers and renderers take placeholders only (`pinata-` plus a salted hash, JWT-shaped for a JWT so claims still read), the proxy never substitutes in a query or body and scrubs secrets from response headers; `tests/support/expect-no-leak.ts` checks specs, argv, env, stdin and render files.
+- No real secret enters the container: derivers and renderers take placeholders (`pinata-` plus a salted hash; keeps `sk-ant-oat` or `sk-` and JWT claims pi reads), the proxy never substitutes in a query or body, scrubs secrets from response headers; `tests/support/expect-no-leak.ts` checks specs, argv, env, stdin and render files.
 - The container's only way out is the install's proxy through the relay, on an internal network with an isolated gateway; the SNI check and the private-range deny are always on.
 - `workspaceRoot` is never the home or above it, holds no protected path, and holds the git dir and common dir of every launch folder. It is mounted read-write whole, since a file bind is bypassed by letter case.
 - Host executables and inputs (host pi, git, the `update.check` and `daily` argvs, `mcp.json`) must lie outside the sandbox-writable roots by path and by real path. A local `pi install` source inside them only gets a warning.
@@ -175,7 +175,7 @@ The Dockerfile is ordered for the engine's layer cache, from what changes least 
 
 ### pi
 
-- Pi reads project settings only from `<cwd>/.pi/settings.json`, and builds a full runtime for top-level `--help` and `--list-models`, which therefore get `--no-extensions` and the other `--no-*` flags.
+- Pi reads project settings only from `<cwd>/.pi/settings.json`, and loads all resources for top-level `--help` and `--list-models`, which therefore get `--no-extensions` and the other `--no-*` flags.
 - Pi exports before it loads any settings resource or extension, so `--export` runs in the cwd.
 
 ### Node, npm and macOS
@@ -226,7 +226,7 @@ The slug is pi's formula, copied because pinata may not import pi.
 | `<state>/daily/daily.log`, `last-run.json` | the `daily` run |
 | `<state>/proxy/proxy.json`, `egress.json`, `token`, `proxy.log*`, `access.log*` | proxy start; `egress.json` each launch; `proxy.json` removed at stop, `token` at ground teardown |
 | `<state>/salt`, `grants.json`, `grants.json.lock`, `image.json`, `gc.json`, `mcp-login.json` | as named; `image.json` removed by restart |
-| `<state>/provider-hosts/<pi version>.json` | first launch under that pi version; others go after 4 weeks |
+| `<state>/provider-hosts/v2-<pi version>.json` | first launch under that pi version; others go after 4 weeks |
 | `<state>/ca/` (`ca-cert.pem`, `ca-key.pem`, `ca.lock`, `extra.pem`, temporary `new-*`, `work-*`, swept after an hour) | first launch |
 | `<state>/locks/*.lock` (launches, ground, vm, build, render, agent, sync, daily, `prepare-<h>`, `seed-<hash>`, `mcp-login-*`) and `<lock>.takeover`, one more `.takeover` per dead guard | while held |
 | `<state>/mcp-login-<random>/` | empty cwd of a host job; removed after use, else by the sweep after a day |

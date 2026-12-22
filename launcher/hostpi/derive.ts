@@ -28,8 +28,8 @@ export const deriveSandboxPi = (input: DeriveInput): DerivedSandboxPi => {
     env: input.env,
   });
   const modelsSection = deriveModels(context, { ...models, providers }, input.providerHosts);
-  const mcp = deriveMcp(context, objectOr(input.files.mcp), auth.credentials, input.hostMcp ?? []);
   const manual = input.manual;
+  const mcp = deriveMcp(context, objectOr(input.files.mcp), auth.credentials, input.hostMcp ?? [], manual);
   const gitIdentity = input.gitIdentity ?? { value: {}, notices: [] };
   const sections = mergeSections<unknown>([auth, modelsSection, mcp]);
   const derived = keptDerived(sections.rules, manual, input.derive);

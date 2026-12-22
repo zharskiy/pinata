@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { useTempDirs } from "../../../test/framework/index.ts";
 import { namedTool, offlineModel } from "../../../test/framework/pi/index.ts";
 import { contextHost } from "../context/context-facts.ts";
+import { promptFacts } from "../context/context-prompt.ts";
 import type { HostState } from "../ui/tui-context.ts";
 
 const temp = useTempDirs();
@@ -152,6 +153,35 @@ describe("contextFacts", () => {
     ]);
     expect(facts?.tools).toEqual([{ name: "mine", source: "extension", onDemand: false, chars: 52 }]);
     expect(facts?.messages).toEqual([{ role: "user", tokens: 2, blocks: [] }]);
+  });
+
+  it("applies added and removed sections and tools in order", () => {
+    const messages = [
+      {
+        role: "system",
+        content: "",
+        timestamp: 0,
+        sections: { preamble: "You are explorer.", cwd: "Current directory: /repo" },
+        toolsAdded: [
+          { name: "read", description: "Read a file.", parameters: {} },
+          { name: "ls", description: "List a directory.", parameters: {} },
+        ],
+      },
+      { role: "user", content: "x", timestamp: 0 },
+      { role: "system", content: "", timestamp: 0, sections: { cwd: null }, toolsRemoved: [{ name: "ls" }] },
+    ];
+
+    const { sections, tools } = promptFacts(fakeApi(), messages, () => "ignored");
+
+    expect(sections).toEqual([{ name: "preamble", text: "You are explorer." }]);
+    expect(tools).toEqual([
+      {
+        name: "read",
+        source: "extension",
+        onDemand: false,
+        chars: JSON.stringify({ name: "read", description: "Read a file.", parameters: {} }).length,
+      },
+    ]);
   });
 
   it("estimates every conversation message and each assistant block, skipping system messages", () => {

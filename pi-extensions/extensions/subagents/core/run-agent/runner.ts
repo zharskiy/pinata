@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { dirname } from "node:path";
-import { errorMessage, settlesWithin } from "../../../../../shared/helpers/index.ts";
+import { errorMessage, settlesWithin, timerSlot } from "../../../../../shared/helpers/index.ts";
 import {
   type AgentRuntime,
   type AnyToolSpec,
@@ -107,7 +107,7 @@ type Live = {
   pending: AgentMessage[];
   unsubscribe?: () => void;
   release?: () => void;
-  graceTimer?: ReturnType<typeof setTimeout>;
+  graceTimer: ReturnType<typeof timerSlot>;
   answering: boolean;
   turn: "idle" | "waiting" | "running" | "held";
   handoff?: HeldHandoff;
@@ -153,6 +153,7 @@ export const createRunner = (deps: RunnerDeps): Runner => {
       answering: false,
       turn: "idle",
       idleHandlers: [],
+      graceTimer: timerSlot({ unref: false }),
     };
 
     lives.set(id, created);
@@ -569,12 +570,7 @@ export const createRunner = (deps: RunnerDeps): Runner => {
     deps.registry.close(record.id, { state: "done", ...result, statusLine });
   };
 
-  const clearGrace = (live: Live | undefined) => {
-    if (live) {
-      clearTimeout(live.graceTimer);
-      live.graceTimer = undefined;
-    }
-  };
+  const clearGrace = (live: Live | undefined) => live?.graceTimer.clear();
 
   const closeStopped = (record: AgentRecord, error: string) => {
     const live = lives.get(record.id);
@@ -607,7 +603,7 @@ export const createRunner = (deps: RunnerDeps): Runner => {
     const graceMs = deps.settings.stopGraceSeconds * 1_000;
 
     deps.registry.update(id, { graceEndsAt: Date.now() + graceMs });
-    live.graceTimer = setTimeout(() => void expireGrace(id), graceMs);
+    live.graceTimer.arm(() => void expireGrace(id), graceMs);
   };
 
   const settleGrace = (record: AgentRecord, live: Live) => {
@@ -1060,7 +1056,7 @@ export const createRunner = (deps: RunnerDeps): Runner => {
     await abortChild(child);
 
     const current = deps.registry.get(id);
-    const idle = current?.state === "grace" && !live.graceTimer && !live.answering;
+    const idle = current?.state === "grace" && !live.graceTimer.armed() && !live.answering;
 
     if (idle) {
       armGrace(id, live);

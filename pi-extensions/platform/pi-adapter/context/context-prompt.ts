@@ -1,5 +1,5 @@
+import { getCurrentSystemMessage } from "@earendil-works/pi-ai";
 import type { ExtensionAPI, ToolInfo } from "@earendil-works/pi-coding-agent";
-import { promptToolOf, replaySystemMessages } from "../runtime/session-file.ts";
 import { toolSourceOf } from "../tools/tool-source.ts";
 import type { ContextSection, ContextTool } from "../types/context.ts";
 import type { PromptTool } from "../types/messages.ts";
@@ -11,6 +11,16 @@ const PROMPT_SECTIONS: readonly string[] = ["project_context", "skills"];
 const ON_DEMAND: readonly string[] = ["deferred", "codemode"];
 
 const UNDECLARED: readonly string[] = ["hidden", ...ON_DEMAND];
+
+const promptToolOf = (tool: {
+  name: string;
+  description?: string;
+  parameters: PromptTool["parameters"];
+}): PromptTool => ({
+  name: tool.name,
+  description: tool.description ?? "",
+  parameters: tool.parameters,
+});
 
 const charsOf = (tool: PromptTool) => JSON.stringify(tool).length;
 
@@ -56,15 +66,17 @@ const toolFacts = (declared: readonly PromptTool[], all: readonly ToolInfo[]): C
   return [...loaded, ...waiting];
 };
 
-export const promptFacts = (pi: PromptApi, messages: readonly unknown[], prompt: () => string) => {
-  const replay = replaySystemMessages(messages);
-  const replayed = replay.sections.size > 0 || replay.tools.size > 0;
+export const promptFacts = (pi: PromptApi, messages: readonly { role: string }[], prompt: () => string) => {
+  const { sections = {}, toolsAdded = [] } = getCurrentSystemMessage(messages) ?? {};
+  const replayed = Object.keys(sections).length > 0 || toolsAdded.length > 0;
   const all = pi.getAllTools();
-  const declared = replayed ? Array.from(replay.tools.values()) : activeDeclarations(pi, all);
 
-  const sections = replayed
-    ? Array.from(replay.sections, ([name, text]) => ({ name, text }))
-    : sectionsOfPrompt(prompt());
+  if (!replayed) {
+    return { sections: sectionsOfPrompt(prompt()), tools: toolFacts(activeDeclarations(pi, all), all) };
+  }
 
-  return { sections, tools: toolFacts(declared, all) };
+  return {
+    sections: Object.entries(sections).map(([name, text]) => ({ name, text: text ?? "" })),
+    tools: toolFacts(toolsAdded.map(promptToolOf), all),
+  };
 };

@@ -13,14 +13,8 @@ import { usageHost } from "./usage-events.ts";
 
 type ContextApi = PromptApi & Pick<ExtensionAPI, "getSettings">;
 
-type CompactionSettings = {
-  enabled?: boolean;
-  reserveTokens?: number;
-  modelOverrides?: Record<string, { reserveTokens?: number } | undefined>;
-};
-
 const reserveOf = (pi: ContextApi, model: ExtensionContext["model"]) => {
-  const compaction = (pi.getSettings() as { compaction?: CompactionSettings }).compaction;
+  const compaction = pi.getSettings().compaction;
 
   if ((compaction?.enabled ?? DEFAULT_COMPACTION_SETTINGS.enabled) === false) {
     return 0;

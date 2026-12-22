@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createBus } from "../../../../../platform/extension-manager/index.ts";
@@ -53,6 +53,24 @@ describe("agent registry", () => {
       error: "manifest not written: disk full",
     });
     expect(events).toEqual(["changed queued", "changed running", "changed done", "closed done"]);
+  });
+
+  it("replaces the manifest file on every update", () => {
+    const dir = tempDir();
+    const registry = createRegistry({
+      bus: createBus<BusEvents>(),
+      handoffPath: (id) => `/tmp/${id}-handoff.md`,
+    });
+    const record = registry.create(newAgent(dir));
+    const manifest = join(dir, record.id, MANIFEST_FILE);
+
+    registry.update(record.id, { state: "running" });
+
+    const before = statSync(manifest).ino;
+
+    registry.update(record.id, { state: "done" });
+
+    expect(statSync(manifest).ino).not.toBe(before);
   });
 
   it("skips an id whose directory already exists from an earlier run of the session", () => {

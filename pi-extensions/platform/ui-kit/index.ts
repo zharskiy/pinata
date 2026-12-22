@@ -16,6 +16,7 @@ export {
 export {
   CANCEL_HINT,
   clampIndex,
+  cursorKey,
   listKey,
   listLines,
   SELECT_HINTS,

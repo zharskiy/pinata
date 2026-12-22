@@ -12,6 +12,11 @@ export interface McpSignIn extends McpOAuthServer {
 const hasCredentialHeader = (headers: unknown) =>
   isPlainObject(headers) && Object.entries(headers).some(([name, value]) => carriesCredential(name, value));
 
+const HTTP_TYPES: unknown[] = [undefined, "http", "streamable-http"];
+
+export const isHttpServer = (definition: JsonObject) =>
+  typeof definition.url === "string" && HTTP_TYPES.includes(definition.type);
+
 export const isDisabledServer = (definition: JsonObject) => definition.enabled === false;
 
 export const providerAuthOf = (definition: JsonObject) =>
@@ -23,7 +28,7 @@ export const oauthTarget = (name: string, definition: unknown) => {
   if (
     !MCP_SERVER_NAME.test(name) ||
     !isPlainObject(definition) ||
-    typeof definition.url !== "string" ||
+    !isHttpServer(definition) ||
     isDisabledServer(definition) ||
     definition.auth !== undefined
   ) {

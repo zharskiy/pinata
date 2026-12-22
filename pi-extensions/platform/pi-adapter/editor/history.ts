@@ -1,34 +1,12 @@
-import type {
-  CustomEditor,
-  ExtensionContext,
-  SessionEntry,
-  SessionStartEvent,
-} from "@earendil-works/pi-coding-agent";
+import { contentText } from "@earendil-works/pi-ai";
+import type { ExtensionContext, SessionEntry, SessionStartEvent } from "@earendil-works/pi-coding-agent";
 
-export type HistoryRecord = { history?: string[]; seed?: string[] };
-
-export type EditorHistory = { attach(editor: CustomEditor): void };
-
-type Recall = { history: string[] };
+export type HistoryRecord = { inputs?: Set<string>; seed?: string[] };
 
 const SEEDED_REASONS: ReadonlySet<SessionStartEvent["reason"]> = new Set(["resume", "fork"]);
 
-const userText = (entry: SessionEntry) => {
-  if (entry.type !== "message" || entry.message.role !== "user") {
-    return "";
-  }
-
-  const content = entry.message.content;
-
-  if (typeof content === "string") {
-    return content;
-  }
-
-  return content
-    .filter((block) => block.type === "text")
-    .map((block) => block.text)
-    .join("");
-};
+const userText = (entry: SessionEntry) =>
+  entry.type === "message" && entry.message.role === "user" ? contentText(entry.message.content, "") : "";
 
 export const seedHistory = (
   record: HistoryRecord,
@@ -40,20 +18,16 @@ export const seedHistory = (
     : undefined;
 };
 
-export const takeHistory = (record: HistoryRecord): EditorHistory => {
-  record.history ??= [];
+export const takeHistory = (record: HistoryRecord) => {
+  record.inputs ??= new Set();
 
-  const history = record.history;
-  const seed = record.seed ?? [];
+  const { inputs } = record;
 
+  (record.seed ?? []).forEach((text) => {
+    inputs.delete(text);
+    inputs.add(text);
+  });
   record.seed = undefined;
 
-  return {
-    attach: (editor) => {
-      (editor as unknown as Recall).history = history;
-      seed.splice(0).forEach((text) => {
-        editor.addToHistory(text);
-      });
-    },
-  };
+  return inputs;
 };

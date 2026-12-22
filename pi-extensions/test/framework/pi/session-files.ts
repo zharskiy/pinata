@@ -1,9 +1,7 @@
 import { readFileSync } from "node:fs";
+import { getCurrentTools, type Message } from "@earendil-works/pi-ai";
 import { messageText } from "../../../platform/pi-adapter/runtime/message-text.ts";
-import {
-  readSessionEntries,
-  replaySystemMessages,
-} from "../../../platform/pi-adapter/runtime/session-file.ts";
+import { readSessionEntries } from "../../../platform/pi-adapter/runtime/session-file.ts";
 import { sessionEvents } from "./live/session-events.ts";
 
 export {
@@ -37,7 +35,9 @@ export const sessionFacts = (file: string) => {
       isError: message.isError === true,
     }));
 
-  return { tools: [...replaySystemMessages(messages).tools.keys()], events, calls, results };
+  const tools = getCurrentTools(messages as Message[]).map((tool) => tool.name);
+
+  return { tools, events, calls, results };
 };
 
 type SessionLine = {

@@ -4,6 +4,7 @@ import { createRequire, findPackageJSON } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { stripVTControlCharacters } from "node:util";
+import * as ai from "@earendil-works/pi-ai";
 import {
   fauxAssistantMessage,
   fauxProvider,
@@ -29,7 +30,7 @@ import { CODEMODE_WORKERS_SETTING } from "../child/codemode.ts";
 import { availableModels } from "../child/model-catalog.ts";
 import { discoverSkills } from "../child/skills.ts";
 import { type SessionFill, THINKING_LEVELS } from "../index.ts";
-import { mcpBuiltinLoaded, sessionSkillFiles } from "../runtime/extension.ts";
+import { createPiExtension, mcpBuiltinLoaded, sessionSkillFiles } from "../runtime/extension.ts";
 import { createPiHost } from "../runtime/host.ts";
 import { finalRunTexts } from "../runtime/message-text.ts";
 import { ASSISTANT_DELTA_TYPES } from "../runtime/phase.ts";
@@ -185,6 +186,7 @@ describe("pi adapter conformance", () => {
       "getAgentDir",
       "getMarkdownTheme",
       "initTheme",
+      "formatReadLineRange",
       "keyText",
       "copyToClipboard",
       "getDocsPath",
@@ -203,6 +205,7 @@ describe("pi adapter conformance", () => {
       "Key",
       "matchesKey",
       "mixColors",
+      "replaceControlCharacters",
       "ScrollView",
       "Text",
       "truncateToWidth",
@@ -210,7 +213,10 @@ describe("pi adapter conformance", () => {
       "wrapTextWithAnsi",
     ];
 
+    const requiredAi = ["contentText", "getCurrentSystemMessage", "getSupportedThinkingLevels"];
+
     expect(required.filter((name) => !(name in pi))).toEqual([]);
+    expect(requiredAi.filter((name) => !(name in ai))).toEqual([]);
     expect(requiredTui.filter((name) => !(name in tui))).toEqual([]);
   });
 
@@ -500,20 +506,6 @@ describe("pi adapter conformance", () => {
     ]);
   });
 
-  it("keeps the editor's input history in one array that addToHistory changes in place", () => {
-    const editor = new tui.Editor(
-      { terminal: { rows: 40 }, requestRender: () => {} } as never,
-      { borderColor: (text: string) => text, selectList: {} } as never,
-    );
-    const history: string[] = ["older"];
-
-    (editor as unknown as { history: string[] }).history = history;
-    editor.addToHistory("newer");
-
-    expect((editor as unknown as { history: string[] }).history).toBe(history);
-    expect(history).toEqual(["newer", "older"]);
-  });
-
   it("gives children in-memory settings with compaction off, a reserve and no cache warming", () => {
     const snapshot = { compaction: { enabled: true, keepRecentTokens: 20_000 }, defaultProvider: "beta" };
     const settings = pi.SettingsManager.inMemory(childSettings(snapshot, 16_384), { projectTrusted: false });
@@ -589,6 +581,68 @@ describe("pi adapter conformance", () => {
       ["message", undefined],
     ]);
     expect(finalRunTexts(session.getEntries())).toEqual(["new answer"]);
+  });
+
+  it("disposes the children's model runtime after every plugin's shutdown handler, late, slow and failing ones included", async () => {
+    const dir = temp.make("pi-conformance-");
+    const events: string[] = [];
+    let spawnChild: (() => Promise<void>) | undefined;
+
+    const factory = createPiExtension(
+      (host, runtime) => {
+        spawnChild = async () => {
+          const { dispose } = await runtime.spawn({
+            id: "a1",
+            cwd: dir,
+            sessionDir: join(dir, "a1"),
+            model: "fake/main",
+            thinking: "off",
+            tools: [],
+            skills: [],
+            promptAppend: [],
+            reserveTokens: 100,
+            customTools: [],
+          });
+
+          host.onSessionShutdown(async () => {
+            await dispose();
+
+            events.push("child disposed");
+          });
+        };
+
+        host.onSessionShutdown(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 5));
+
+          events.push("slow handler done");
+        });
+
+        host.onSessionShutdown(() => {
+          throw new Error("boom");
+        });
+      },
+      { root: "/ext", namespace: "test-ext" },
+    );
+
+    const { session } = await startPiSession({
+      agentDir: dir,
+      cwd: dir,
+      factory,
+      settings: {},
+      models: [{ id: "main" }],
+    });
+
+    await spawnChild?.();
+
+    const disposed = vi.spyOn(pi.ModelRuntime.prototype, "dispose").mockImplementation(async () => {
+      events.push("model runtime disposed");
+    });
+
+    await session.extensionRunner.emit({ type: "session_shutdown", reason: "quit" });
+
+    disposed.mockRestore();
+
+    expect(events).toEqual(["slow handler done", "child disposed", "model runtime disposed"]);
   });
 
   describe("custom messages in a session", () => {

@@ -11,7 +11,7 @@ import type { EditorUi } from "../types/host-ui.ts";
 import type { EditorFrame, EditorKeyHandler } from "../types/view.ts";
 import { keyPress } from "../ui/key-events.ts";
 import { themeLike } from "../ui/theme-bridge.ts";
-import { type EditorHistory, type HistoryRecord, seedHistory, takeHistory } from "./history.ts";
+import { type HistoryRecord, seedHistory, takeHistory } from "./history.ts";
 
 type EditorFactory = Parameters<ExtensionContext["ui"]["setEditorComponent"]>[0];
 
@@ -42,6 +42,7 @@ type EmptyKey = "emptyLeft" | "emptyDown";
 class HostEditor extends CustomEditor {
   private readonly keys: KeybindingsManager;
   private readonly hooks: SharedEditor;
+  private readonly inputs: Set<string>;
   private bottomBorder = "";
   private scrolled = false;
 
@@ -50,12 +51,22 @@ class HostEditor extends CustomEditor {
     theme: EditorTheme,
     keybindings: KeybindingsManager,
     hooks: SharedEditor,
-    history: EditorHistory,
+    inputs: Set<string>,
   ) {
     super(tui, theme, keybindings, { embedWorkingStatus: true });
     this.keys = keybindings;
     this.hooks = hooks;
-    history.attach(this);
+    this.inputs = inputs;
+
+    [...inputs].forEach((text) => {
+      this.addToHistory(text);
+    });
+  }
+
+  addToHistory(text: string) {
+    this.inputs.delete(text);
+    this.inputs.add(text);
+    super.addToHistory(text);
   }
 
   protected renderTopBorder(width: number, hidden: number): string {
@@ -194,9 +205,9 @@ export const createEditorHooks = (tuiCtx: () => ExtensionContext | undefined): E
     }
 
     if (!active) {
-      const history = takeHistory(hooks);
+      const inputs = takeHistory(hooks);
 
-      hooks.installed = (tui, theme, keybindings) => new HostEditor(tui, theme, keybindings, hooks, history);
+      hooks.installed = (tui, theme, keybindings) => new HostEditor(tui, theme, keybindings, hooks, inputs);
       ctx.ui.setEditorComponent(hooks.installed);
     }
   };

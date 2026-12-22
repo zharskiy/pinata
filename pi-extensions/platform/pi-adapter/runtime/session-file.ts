@@ -1,13 +1,16 @@
 import { closeSync, openSync, readFileSync, readSync } from "node:fs";
+import { open } from "node:fs/promises";
 import {
   buildContextEntries,
+  type FileEntry,
   migrateSessionEntries,
   parseSessionEntries,
   type SessionEntry,
+  SessionManager,
   sessionEntryToContextMessages,
 } from "@earendil-works/pi-coding-agent";
 import { KIB } from "../../../../shared/helpers/index.ts";
-import type { PromptTool, SessionRecord } from "../types/messages.ts";
+import type { SessionRecord } from "../types/messages.ts";
 import type { SessionHeader } from "../types/session.ts";
 import type { TranscriptItem } from "../types/view.ts";
 import { messageText } from "./message-text.ts";
@@ -20,15 +23,11 @@ type RawMessage = {
   role?: string;
   toolCallId?: string;
   content?: string | ContentPart[];
-  sections?: Record<string, string | null>;
-  toolsAdded?: PromptTool[];
-  toolsRemoved?: { name: string }[];
 };
 
 type RawEntry = {
   id?: string;
   parentSession?: string;
-  parentId?: string | null;
   type?: string;
   customType?: string;
   data?: unknown;
@@ -40,49 +39,6 @@ type RawEntry = {
 };
 
 type PromptRecordData = { providerPayload?: unknown };
-
-export const promptToolOf = (tool: {
-  name: string;
-  description?: string;
-  parameters: PromptTool["parameters"];
-}): PromptTool => ({
-  name: tool.name,
-  description: tool.description ?? "",
-  parameters: tool.parameters,
-});
-
-export type Replay = { sections: Map<string, string>; tools: Map<string, PromptTool> };
-
-const replaySystemMessage = (replay: Replay, message: RawMessage) => {
-  Object.entries(message.sections ?? {}).forEach(([name, text]) => {
-    if (text === null) {
-      replay.sections.delete(name);
-      return;
-    }
-
-    replay.sections.set(name, text);
-  });
-
-  (message.toolsRemoved ?? []).forEach((tool) => {
-    replay.tools.delete(tool.name);
-  });
-
-  (message.toolsAdded ?? []).forEach((tool) => {
-    replay.tools.set(tool.name, promptToolOf(tool));
-  });
-};
-
-export const replaySystemMessages = (messages: readonly unknown[]): Replay => {
-  const replay: Replay = { sections: new Map(), tools: new Map() };
-
-  (messages as RawMessage[])
-    .filter((message) => message.role === "system")
-    .forEach((message) => {
-      replaySystemMessage(replay, message);
-    });
-
-  return replay;
-};
 
 const transcriptItem = (entry: RawEntry): TranscriptItem | undefined => {
   if (entry.type === "custom_message") {
@@ -173,6 +129,30 @@ export const readSessionId = (file: string): string | undefined => {
   }
 };
 
+const firstLine = async (file: string) => {
+  const handle = await open(file, "r");
+
+  try {
+    const { bytesRead, buffer } = await handle.read(Buffer.alloc(HEADER_LIMIT), 0, HEADER_LIMIT, 0);
+
+    return lineIn(buffer, bytesRead);
+  } finally {
+    await handle.close();
+  }
+};
+
+type SessionHeaderRead = { header: SessionHeader | undefined } | { gone: true } | { error: string };
+
+export const readSessionHeader = async (file: string): Promise<SessionHeaderRead> => {
+  try {
+    return { header: headerOf(await firstLine(file)) };
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+
+    return code === "ENOENT" ? { gone: true } : { error: code ?? String(error) };
+  }
+};
+
 const sessionRecord = (entries: RawEntry[], recordEntry: string): SessionRecord => {
   const recordData = entries
     .filter((entry) => entry.type === "custom" && entry.customType === recordEntry)
@@ -214,38 +194,23 @@ const branchItems = (entry: RawEntry): TranscriptItem[] => {
 
 type SessionBranch = { items: TranscriptItem[]; custom: { customType: string; data: unknown }[] };
 
-const leafOf = (entries: RawEntry[], byId: Map<string | undefined, RawEntry>, leafId: string | null) => {
+const leafPath = (entries: FileEntry[], leafId: string | null) => {
   if (leafId === null) {
-    return undefined;
+    return [];
   }
 
-  return byId.get(leafId) ?? entries.at(-1);
-};
+  const session = SessionManager.inMemory(undefined, undefined, entries);
 
-const leafPath = (entries: RawEntry[], leafId: string | null) => {
-  const byId = new Map(entries.map((entry) => [entry.id, entry]));
-  const parentOf = (entry: RawEntry) => (entry.parentId ? byId.get(entry.parentId) : undefined);
-
-  const step = ({ at, path }: { at?: RawEntry; path: RawEntry[] }) => {
-    if (!at) {
-      return { path };
-    }
-
-    path.push(at);
-
-    return { at: parentOf(at), path };
-  };
-
-  return entries.reduce(step, { at: leafOf(entries, byId, leafId), path: [] }).path.reverse();
+  return session.getBranch(session.getEntry(leafId) ? leafId : undefined);
 };
 
 export const readSessionBranch = (file: string, leafId: string | null): SessionBranch => {
   const entries = parseEntries(readFileSync(file, "utf8"));
   const branch = buildContextEntries(entries as SessionEntry[], leafId) as RawEntry[];
 
-  const custom = leafPath(entries, leafId)
+  const custom = leafPath(entries as FileEntry[], leafId)
     .filter((entry) => entry.type === "custom")
-    .map((entry) => ({ customType: entry.customType ?? "", data: entry.data }));
+    .map(({ customType, data }) => ({ customType: customType ?? "", data }));
 
   return { items: branch.flatMap(branchItems), custom };
 };

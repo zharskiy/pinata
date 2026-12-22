@@ -1,8 +1,6 @@
 import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const UNICODE_SPACES = /[  -   　]/g;
-
 const SKILL_FILE = "SKILL.md";
 
 const pathArg = (args: unknown) => {
@@ -16,18 +14,15 @@ const pathArg = (args: unknown) => {
 };
 
 const expanded = (raw: string, home: string) => {
-  const unprefixed = raw.startsWith("@") ? raw.slice(1) : raw;
-  const spaced = unprefixed.replace(UNICODE_SPACES, " ");
-
-  if (spaced.startsWith("file://")) {
-    return fileURLToPath(spaced);
+  if (raw.startsWith("file://")) {
+    return fileURLToPath(raw);
   }
 
-  if (spaced === "~") {
+  if (raw === "~") {
     return home;
   }
 
-  return spaced.startsWith("~/") ? `${home}${spaced.slice(1)}` : spaced;
+  return raw.startsWith("~/") ? `${home}${raw.slice(1)}` : raw;
 };
 
 export const skillOfRead = (

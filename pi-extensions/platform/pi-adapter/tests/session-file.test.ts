@@ -4,9 +4,9 @@ import { describe, expect, it } from "vitest";
 import { useTempDirs } from "../../../test/framework/index.ts";
 import {
   parseSessionLines,
+  readSessionBranch,
   readSessionEntries,
   readSessionId,
-  replaySystemMessages,
 } from "../runtime/session-file.ts";
 
 const temp = useTempDirs();
@@ -85,29 +85,68 @@ describe("session file entries", () => {
   });
 });
 
-describe("system message replay", () => {
-  it("applies added and removed sections and tools in order", () => {
-    const messages = [
-      {
-        role: "system",
-        sections: { preamble: "You are explorer.", cwd: "Current directory: /repo" },
-        toolsAdded: [
-          { name: "read", description: "Read a file.", parameters: {} },
-          { name: "ls", description: "List a directory.", parameters: {} },
-        ],
-      },
-      { role: "user", sections: { ignored: "x" } },
-      { role: "system", sections: { cwd: null }, toolsRemoved: [{ name: "ls" }] },
-    ];
-
-    const replay = replaySystemMessages(messages);
-
-    expect([...replay.sections]).toEqual([["preamble", "You are explorer."]]);
-    expect([...replay.tools.values()]).toEqual([
-      { name: "read", description: "Read a file.", parameters: {} },
-    ]);
+describe("session branch", () => {
+  const custom = (id: string, parentId: string | null) => ({
+    type: "custom",
+    id,
+    parentId,
+    customType: "note",
+    data: id,
   });
 
+  const message = (id: string, parentId: string | null, text: string) => ({
+    type: "message",
+    id,
+    parentId,
+    message: { role: "user", content: text },
+  });
+
+  const entries = [
+    { type: "session", version: 3, id: "s", cwd: "/repo" },
+    custom("c1", null),
+    message("m1", "c1", "first"),
+    message("m2", "m1", "abandoned"),
+    custom("c2", "m2"),
+    message("m3", "m1", "kept"),
+    {
+      type: "compaction",
+      id: "k",
+      parentId: "m3",
+      summary: "earlier",
+      firstKeptEntryId: "m3",
+      tokensBefore: 1,
+    },
+    custom("c3", "k"),
+  ];
+
+  const branchOf = (leafId: string | null) => {
+    const file = join(temp.make("pi-session-branch-"), "session.jsonl");
+
+    writeFileSync(file, entries.map((line) => JSON.stringify(line)).join("\n"));
+
+    const { items, custom } = readSessionBranch(file, leafId);
+
+    return {
+      items: items.map((item) => (item.kind === "user" ? item.text : item.kind)),
+      custom: custom.map((entry) => entry.data),
+    };
+  };
+
+  it("follows the leaf's own branch", () => {
+    expect(branchOf("c2")).toEqual({ items: ["entry", "first", "abandoned", "entry"], custom: ["c1", "c2"] });
+  });
+
+  it("keeps the custom entries a compaction dropped from the transcript", () => {
+    expect(branchOf("c3")).toEqual({ items: ["summary", "kept", "entry"], custom: ["c1", "c3"] });
+  });
+
+  it("falls back to the last entry for an unknown leaf and is empty for none", () => {
+    expect(branchOf("gone")).toEqual(branchOf("c3"));
+    expect(branchOf(null)).toEqual({ items: [], custom: [] });
+  });
+});
+
+describe("session id", () => {
   it("reads the session id from the header and nothing from a missing or headerless file", () => {
     const dir = temp.make("pi-session-id-");
     const named = join(dir, "renamed.jsonl");
@@ -121,31 +160,6 @@ describe("system message replay", () => {
 
     expect([named, headerless, join(dir, "missing.jsonl")].map(readSessionId)).toEqual([
       "s-1",
-      undefined,
-      undefined,
-    ]);
-  });
-
-  it("reads the session id from the first line only", () => {
-    const file = join(temp.make("pi-session-id-"), "late.jsonl");
-
-    writeFileSync(file, `${user}\n${JSON.stringify({ type: "session", id: "s-late", cwd: "/repo" })}\n`);
-
-    expect(readSessionId(file)).toBeUndefined();
-  });
-
-  it("reads no session id from an empty, headerless or blank-first file, or one whose first line passes 64 KiB", () => {
-    const dir = temp.make("pi-session-header-");
-    const header = JSON.stringify({ type: "session", id: "s-1", cwd: "x".repeat(64 * 1024) });
-    const files = { empty: "", headerless: `${user}\n`, blank: `\n${header}\n`, long: `${header}\n` };
-
-    Object.entries(files).forEach(([name, text]) => {
-      writeFileSync(join(dir, name), text);
-    });
-
-    expect(Object.keys(files).map((name) => readSessionId(join(dir, name)))).toEqual([
-      undefined,
-      undefined,
       undefined,
       undefined,
     ]);

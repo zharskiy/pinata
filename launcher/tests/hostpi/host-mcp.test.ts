@@ -68,6 +68,14 @@ describe("deriveSandboxPi with egress.hostMcp", () => {
     expect(urlOf(result, "four")).toBe("http://four.mcp.pinata.internal/x");
   });
 
+  it("does not route an entry that pi runs as a stdio server", () => {
+    const server = { type: "stdio", command: "npx", url: "http://localhost:1/stream" };
+    const result = derive({ local: server }, ["local"]);
+
+    expect(result.hostMcp).toEqual([]);
+    expect(result.notices).toContain(NOT_LOCAL("local"));
+  });
+
   it("lowercases the sandbox name", () => {
     const result = derive({ JetBrains: { url: "http://localhost:1/stream" } }, ["JetBrains"]);
 

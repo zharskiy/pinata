@@ -5,7 +5,7 @@ import {
   THINKING_LEVELS,
 } from "../../../../platform/pi-adapter/index.ts";
 import type { SettingsScope } from "../../../../platform/shared/index.ts";
-import { type MultiState, multiKey, tabStep } from "../../../../platform/ui-kit/index.ts";
+import { cursorKey, type MultiState, multiKey, tabStep } from "../../../../platform/ui-kit/index.ts";
 import type { AgentKind } from "../../core/agent-setup/agent-template.ts";
 import { SCOPES, type SetupChange } from "../../core/agent-setup/scope.ts";
 import { editableFields, OVERRIDE_FIELDS } from "../../core/model/agent-override.ts";
@@ -17,7 +17,6 @@ import {
   type Grant,
   INHERIT_MODEL,
 } from "../../core/model/agent-schema.ts";
-import { isCursorKey, stepCursor } from "../components/cursor.ts";
 import { blockRows, listHeight } from "./setup-layout.ts";
 
 type Draft = { model: string; thinking?: string; skills: Grant };
@@ -284,9 +283,6 @@ const modelPatch = (context: SetupContext, state: SetupState, model: string): Pa
   return accepted ? { model } : { model, thinking: undefined };
 };
 
-const listStep = (key: KeyPress, cursor: number, count: number, page = count) =>
-  isCursorKey(key.name) ? stepCursor(key.name, cursor, count, page) : undefined;
-
 const chooseFromList = (
   context: SetupContext,
   state: SetupState,
@@ -308,7 +304,7 @@ const chooseFromList = (
     );
   }
 
-  const cursor = listStep(key, picker.cursor, shown.length, listHeight(BLOCK_ROWS, picker.field));
+  const cursor = cursorKey(key, picker.cursor, shown.length, listHeight(BLOCK_ROWS, picker.field));
 
   return cursor === undefined ? state : { ...state, picker: { ...picker, cursor } };
 };
@@ -358,7 +354,8 @@ const submitKey = (context: SetupContext, state: SetupState, key: KeyPress): Set
     return { state, done: "save" };
   }
 
-  const scope = listStep(key, state.scope, scopeOptions(context).length);
+  const count = scopeOptions(context).length;
+  const scope = cursorKey(key, state.scope, count, count);
 
   return { state: scope === undefined ? state : { ...state, scope } };
 };
@@ -377,7 +374,7 @@ const agentKey = (context: SetupContext, state: SetupState, key: KeyPress): Setu
     return isPreset(row) ? applyPreset(context, state, row) : openPicker(context, state);
   }
 
-  const field = listStep(key, state.field, rows.length);
+  const field = cursorKey(key, state.field, rows.length, rows.length);
 
   return field === undefined ? state : { ...state, field };
 };

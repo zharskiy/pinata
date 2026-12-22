@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { errorMessage } from "../../../../../shared/helpers/index.ts";
+import { errorMessage, writeFileAtomicSync } from "../../../../../shared/helpers/index.ts";
 import { withSessionFolderRetry } from "../../../../platform/pi-adapter/index.ts";
 import type { RunManifest } from "../../../../platform/shared/index.ts";
 import { type AgentRecord, type AgentRegistry, isClosed, type NewAgent } from "../model/agent-record.ts";
@@ -49,7 +49,7 @@ const writeManifestFile = withSessionFolderRetry((record: AgentRecord) => {
     cost: record.cost,
   } satisfies RunManifest & Record<string, unknown>;
 
-  writeFileSync(join(record.dir, MANIFEST_FILE), `${JSON.stringify(manifest, null, 2)}\n`);
+  writeFileAtomicSync(join(record.dir, MANIFEST_FILE), `${JSON.stringify(manifest, null, 2)}\n`);
 });
 
 export const createRegistry = (options: RegistryOptions): AgentRegistry => {

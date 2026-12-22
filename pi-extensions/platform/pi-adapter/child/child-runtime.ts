@@ -104,9 +104,9 @@ const pickSkillFiles = (available: SkillInfo[], wanted: readonly string[]) =>
 export const createPiRuntime = (
   parent: ParentSource,
   options: { namespace: string; exclude: readonly string[] },
-): AgentRuntime => {
+): AgentRuntime & { disposeModelRuntime(): Promise<void> } => {
   const recordEntry = promptRecordEntry(options.namespace);
-  const defaultProvider = () => (parent.settings() as { defaultProvider?: string }).defaultProvider;
+  const defaultProvider = () => parent.settings().defaultProvider;
 
   const mainTools = () =>
     parent
@@ -120,6 +120,12 @@ export const createPiRuntime = (
     modelRuntime ??= ModelRuntime.create();
 
     return modelRuntime;
+  };
+
+  const disposeModelRuntime = async () => {
+    const live = await modelRuntime?.catch(() => undefined);
+
+    await live?.dispose();
   };
 
   const spawn = async (spec: SpawnSpec): Promise<ChildSession> => {
@@ -430,5 +436,6 @@ export const createPiRuntime = (
     skillNames: () => skillCatalog().map((skill) => skill.name),
     sessionSkillNames: () => parent.sessionSkillFiles().map((skill) => skill.name),
     reserveCodemodeWorkers,
+    disposeModelRuntime,
   };
 };

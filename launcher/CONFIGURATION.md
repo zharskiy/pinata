@@ -263,7 +263,8 @@ Git on both sides shares `.git`, and a `git status` that rewrites `.git/index` m
 
 Every launch reads host pi's `auth.json`, provider API keys in your shell, `models.json`, `mcp.json` HTTP servers and your git identity. Inside they hold placeholders the proxy replaces. Package registries and glab get nothing: add their [recipes](TOOL-CREDENTIALS.md).
 
-- An HTTP MCP server whose url carries a secret-like query parameter is left out of the sandbox; give it a header instead.
+- An HTTP MCP server with a secret-like url query is left out; use a header.
+- Headers of a provider, model or override get a rule. Other `models.json` and `mcp.json` fields follow the [name and value rules](#secrets-of-stdio-mcp-servers), request-body ones only the value rule, plus header names in `headers`; a plain value in `secrets: { … }` stays.
 
 ### Rules you write
 
@@ -271,7 +272,7 @@ Every launch reads host pi's `auth.json`, provider API keys in your shell, `mode
 { "credentials": { "rules": [{ "id": "llm-gateway", "host": "gateway.example.internal", "header": "authorization", "template": "Bearer {secret}", "secret": { "command": ["/usr/local/bin/example-sso", "token"] } }] } }
 ```
 
-A rule makes its `host` (and optional `port`, `pathPrefix`) reachable and either sets `header` from `template`, or swaps a `placeholder` (`pinata-…`) you put in a tool's config for the secret. Your rules win over derived ones.
+A rule makes its `host` (and optional `port`, `pathPrefix`) reachable and sets `header` from `template` or swaps a `placeholder` (`pinata-…` or `sk-pinata-…`) you put in a tool's config for the secret. Your rules win over derived ones.
 
 | `secret` | the secret is |
 | --- | --- |
@@ -282,17 +283,17 @@ A rule makes its `host` (and optional `port`, `pathPrefix`) reachable and either
 | `{ "piAuth": "<provider>" }` | host pi's credential; `"bearer": true` for its bearer token |
 | `{ "mcpOAuth": { "server": "<name>", "url": "https://…" } }` | the token of an MCP server signed in with `pi mcp login` |
 
-`env` and `file` take `"url": "password"` or `"url": "username"` to use part of a URL. A command is not checked when the config loads, only when the proxy first needs it, and runs with a minimal environment, so give an absolute path; a password-manager CLI that needs a session variable fails. Its result is kept for 300 s, or until 30 s before its `expiresAt`.
+`env` and `file` take `"url": "password"` or `"url": "username"` for part of a URL. A command is first checked when the proxy needs it and runs with a minimal environment, so give an absolute path; a password-manager CLI that needs a session variable fails. Its result is kept for 300 s, or until 30 s before its `expiresAt`.
 
 ### Secrets of stdio MCP servers
 
-A stdio server's env values and flag values become placeholders when:
+A stdio env or flag value is masked when:
 
 - the name, split into words (`camelCase` too), has a word ending in `token`, `secret`, `password`, `passwd`, `passphrase`, `authorization`, `cookie`, `credential`, `apikey` or `privatekey`, the word `pass`, `pat`, `jwt` or `dsn`, or ends in `key`, and does not start or end with a qualifier such as `file`, `path`, `url`, `max` or `timeout`;
 - an env value contains `${` or starts with `!`;
-- the value is a `Bearer`, `Basic` or `Token` value, a JWT or a URL with a user or password.
+- the value is a `Bearer`, `Basic` or `Token` value, a JWT or a URL with userinfo or a secret-like query.
 
-Empty values, `true`, `false`, `yes`, `no`, `on`, `off` and numbers stay. Nothing fills these placeholders until a credential rule covers the host the server calls.
+Empty values, `true`, `false`, `yes`, `no`, `on`, `off` and numbers stay. A launch names each server with a placeholder no rule's `placeholder` equals.
 
 ### MCP sign-in
 

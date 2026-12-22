@@ -99,6 +99,77 @@ describe("deriveSandboxPi auth.json", () => {
   });
 });
 
+describe("deriveSandboxPi API key prefix", () => {
+  const derivedFrom = (key: string) => {
+    const { files, rules } = deriveSandboxPi(
+      input({
+        files: {
+          agentDir: AGENT_DIR,
+          auth: { keyed: { type: "api_key", key } },
+          models: { providers: { custom: { baseUrl: "https://llm.custom.example/v1", apiKey: key } } },
+          mcp: {},
+        },
+        env: { ENVONLY_API_KEY: key },
+      }),
+    );
+    const providers = files["models.json"].providers as Record<string, { apiKey: string }>;
+
+    return {
+      rendered: [files["auth.json"].keyed, files["auth.json"].envOnly, { key: providers.custom?.apiKey }],
+      swapped: rules.map((rule) => rule.placeholder),
+    };
+  };
+
+  const plain = [P("auth:keyed:key"), P("auth:envOnly:key"), P("models:custom:apiKey")];
+
+  it("keeps only the sk- of an API key from auth.json, the environment and models.json", () => {
+    const prefixed = plain.map((placeholder) => `sk-${placeholder}`);
+    const { rendered, swapped } = derivedFrom("sk-proj-SECRET");
+
+    expect(rendered).toMatchObject(prefixed.map((key) => ({ key })));
+    expect(swapped).toEqual(prefixed);
+  });
+
+  it.each(["SECRET-sk-1", "$SOME_KEY", "!print-key"])("adds no prefix for the host value %s", (key) => {
+    expect(derivedFrom(key).swapped).toEqual(plain);
+  });
+});
+
+describe("deriveSandboxPi login token prefix", () => {
+  const OAT = "sk-ant-oat01-FAKE-TOKEN-NOT-REAL";
+
+  const derivedFrom = (auth: Record<string, unknown>, env: Record<string, string> = {}) => {
+    const { files, rules } = deriveSandboxPi(
+      input({ files: { agentDir: AGENT_DIR, auth, models: {}, mcp: {} }, env }),
+    );
+
+    return { auth: files["auth.json"], rules };
+  };
+
+  it("keeps sk-ant-oat on the access placeholder of an opaque OAuth login", () => {
+    const { auth, rules } = derivedFrom({
+      opaque: { type: "oauth", access: OAT, refresh: "fake-refresh", expires: 1 },
+    });
+    const access = `sk-ant-oat-${P("auth:opaque:access")}`;
+
+    expect(auth.opaque).toMatchObject({ access, refresh: P("auth:opaque:refresh") });
+    expect(rulesOf(rules, "derived:auth:opaque:access")[0]).toMatchObject({
+      placeholder: access,
+      secret: { piAuth: "opaque", bearer: true },
+    });
+    expect(JSON.stringify(auth)).not.toContain("FAKE-TOKEN");
+  });
+
+  it("keeps sk-ant-oat on an OAuth token that comes from an environment variable", () => {
+    const { auth, rules } = derivedFrom({}, { ENVONLY_API_KEY: OAT });
+    const key = `sk-ant-oat-${P("auth:envOnly:key")}`;
+
+    expect(auth.envOnly).toEqual({ type: "api_key", key });
+    expect(rulesOf(rules, "derived:auth:envOnly:key")[0]).toMatchObject({ placeholder: key });
+    expect(JSON.stringify(auth)).not.toContain("FAKE-TOKEN");
+  });
+});
+
 describe("deriveSandboxPi models.json", () => {
   const custom = () => {
     const providers = deriveSandboxPi(input()).files["models.json"].providers as Record<
@@ -152,7 +223,7 @@ describe("deriveSandboxPi models.json", () => {
     const resolve = async () => {
       const secret = rules[0]?.secret;
 
-      return secret !== undefined && "format" in secret
+      return secret !== undefined && "file" in secret
         ? toolConfigValue(await readFile(secret.file, "utf8"), secret)
         : undefined;
     };
@@ -198,6 +269,120 @@ describe("deriveSandboxPi models.json", () => {
       "models unknownHost: no known API host, so no credential rule; add credentials.rules for it",
     );
     expect(result.rules.filter((rule) => rule.id.startsWith("derived:models:local"))).toEqual([]);
+  });
+});
+
+describe("deriveSandboxPi models.json override maps", () => {
+  const overrideHeaders = (map: string) => {
+    const models = {
+      providers: {
+        custom: {
+          baseUrl: "https://llm.custom.example/v1",
+          [map]: { "model-x": { name: "X", headers: { "X-Api-Key": `${map}-SECRET`, "X-Trace": "plain" } } },
+        },
+      },
+    };
+    const result = deriveSandboxPi(input({ files: { agentDir: AGENT_DIR, models } }));
+    const providers = result.files["models.json"].providers as Record<
+      string,
+      Record<string, Record<string, { headers: Record<string, string> }>>
+    >;
+
+    return { result, headers: providers.custom?.[map]["model-x"].headers };
+  };
+
+  it.each(["modelOverrides", "imageModelOverrides", "classifierModelOverrides", "futureModelOverrides"])(
+    "masks a header secret in %s",
+    (map) => {
+      const { result, headers } = overrideHeaders(map);
+
+      expect(headers["X-Api-Key"]).toBe(P(`models:custom:${map}:model-x:header:x-api-key`));
+      expect(headers["X-Trace"]).toBe("plain");
+      expect(JSON.stringify(result)).not.toContain(`${map}-SECRET`);
+      expect(result.rules.map((rule) => rule.host)).toContain("llm.custom.example");
+    },
+  );
+});
+
+describe("deriveSandboxPi unknown fields", () => {
+  it("masks secret-looking names and values at any depth of models.json, with a notice", () => {
+    const models = {
+      relayPassword: "LEAK-TOP",
+      providers: {
+        custom: {
+          baseUrl: "https://llm.custom.example/v1",
+          clientSecret: "LEAK-NAME",
+          relay: "https://relay.example?api-key=LEAK-QUERY",
+          models: [
+            {
+              id: "a",
+              samplingParams: { tools: [{ note: "Bearer LEAK-VALUE", headers: { "X-Key": "LEAK-BODY" } }] },
+            },
+          ],
+        },
+      },
+    };
+    const result = deriveSandboxPi(input({ files: { agentDir: AGENT_DIR, models }, env: {} }));
+
+    expect(JSON.stringify(result)).not.toContain("LEAK-");
+    expect(result.files["models.json"]).toMatchObject({
+      providers: { custom: { clientSecret: P("models:custom:field:clientSecret") } },
+    });
+    expect(result.notices).toContain(
+      "models custom: clientSecret is a placeholder in the sandbox; add credentials.rules for the host it calls",
+    );
+    expect(result.notices).toContain(
+      "models custom: samplingParams.tools.0.headers.X-Key is a placeholder in the sandbox; the proxy fills none in a request body",
+    );
+    expect(result.rules).toEqual([]);
+  });
+
+  it("leaves pi's own settings with secret-like names alone", () => {
+    const custom = {
+      baseUrl: "https://llm.custom.example/v1",
+      compat: {
+        maxTokensField: "max_completion_tokens",
+        thinkingTokenBudgetField: "thinking_token_budget",
+        promptCacheKeyMode: "enabled",
+        chatTemplateKwargs: { bos_token: "<s>" },
+      },
+      models: [
+        { id: "a", name: "Basic model", maxTokens: 1024, samplingParams: { prompt_cache_key: "team" } },
+      ],
+      modelOverrides: { b: { samplingParamsByThinkingLevel: { high: { eos_token: "</s>" } } } },
+    };
+    const server = { command: "npx", description: "Token counter", toolExposure: { get_token: "hidden" } };
+    const files = {
+      agentDir: AGENT_DIR,
+      models: { providers: { custom } },
+      mcp: { mcpServers: { srv: server } },
+    };
+    const result = deriveSandboxPi(input({ files }));
+
+    expect(result.files["models.json"]).toEqual(files.models);
+    expect(result.files["mcp.json"]).toEqual(files.mcp);
+  });
+
+  const LEAKY = {
+    args: ["--token=LEAK-ARG"],
+    env: { API_KEY: "LEAK-ENV" },
+    headers: { "X-Auth": "LEAK-HEADER" },
+    oauth: { clientSecret: "LEAK-OAUTH" },
+    relayToken: "LEAK-UNKNOWN",
+  };
+
+  it.each([
+    ["http with stdio fields", { url: "https://a.example/mcp", command: "npx" }, ["a.example"]],
+    ["stdio with http fields", { command: "npx" }, []],
+    ["stdio by type", { type: "stdio", command: "npx", url: "https://a.example/mcp?token=LEAK-URL" }, []],
+    ["a type pi rejects", { type: "sse", url: "https://a.example/mcp" }, []],
+    ["neither url nor command", {}, []],
+  ])("leaks nothing from an mcp.json entry that is %s", (_kind, entry, hosts) => {
+    const mcp = { sharedSecret: "LEAK-TOP", mcpServers: { srv: { ...entry, ...LEAKY } } };
+    const result = deriveSandboxPi(input({ files: { agentDir: AGENT_DIR, mcp }, env: {} }));
+
+    expect(JSON.stringify(result)).not.toContain("LEAK-");
+    expect(result.rules.map((rule) => rule.host)).toEqual(hosts);
   });
 });
 
@@ -302,7 +487,7 @@ describe("deriveSandboxPi mcp.json", () => {
       MODE: "fast",
     });
     expect(result.notices).toContain(
-      "mcp tools: API_TOKEN is a placeholder in the sandbox; add credentials.rules for the host it calls",
+      "mcp tools: will likely fail in the sandbox: API_TOKEN, FROM_ENV, RUN are masked there; add credentials.rules for the host it calls",
     );
   });
 
@@ -318,8 +503,15 @@ describe("deriveSandboxPi mcp.json", () => {
             "https://me:URL-ARG-SECRET@db.example/x",
             "--db=postgres://u:FLAG-URL-SECRET@db.example/app",
             "--port=8080",
+            "https://mcp.example/?api_key=QUERY-ARG-SECRET",
           ],
-          env: { DATABASE_URL: "postgres://admin:ENV-URL-SECRET@db.example/app", MODE: "fast" },
+          env: {
+            DATABASE_URL: "postgres://admin:ENV-URL-SECRET@db.example/app",
+            ENDPOINT: "https://mcp.example/?token=QUERY-ENV-SECRET",
+            FIELD_ENCRYPTION_KEY: "FIELD-SECRET",
+            X_TOKEN_FIELD: "TOKEN-FIELD-SECRET",
+            MODE: "fast",
+          },
         },
       },
     };
@@ -334,14 +526,17 @@ describe("deriveSandboxPi mcp.json", () => {
       P("mcp:cli:arg:3"),
       `--db=${P("mcp:cli:arg:4")}`,
       "--port=8080",
+      P("mcp:cli:arg:6"),
     ]);
-    expect(cli?.env).toEqual({ DATABASE_URL: P("mcp:cli:env:DATABASE_URL"), MODE: "fast" });
-    expect(result.notices).toEqual(
-      expect.arrayContaining([
-        "mcp cli: --api-key is a placeholder in the sandbox; add credentials.rules for the host it calls",
-        "mcp cli: args[3] is a placeholder in the sandbox; add credentials.rules for the host it calls",
-        "mcp cli: DATABASE_URL is a placeholder in the sandbox; add credentials.rules for the host it calls",
-      ]),
+    expect(cli?.env).toEqual({
+      DATABASE_URL: P("mcp:cli:env:DATABASE_URL"),
+      ENDPOINT: P("mcp:cli:env:ENDPOINT"),
+      FIELD_ENCRYPTION_KEY: P("mcp:cli:env:FIELD_ENCRYPTION_KEY"),
+      X_TOKEN_FIELD: P("mcp:cli:env:X_TOKEN_FIELD"),
+      MODE: "fast",
+    });
+    expect(result.notices).toContain(
+      "mcp cli: will likely fail in the sandbox: --api-key, -token, args[3], --db, args[6], DATABASE_URL, ENDPOINT, FIELD_ENCRYPTION_KEY, X_TOKEN_FIELD are masked there; add credentials.rules for the host it calls",
     );
   });
 
@@ -701,6 +896,7 @@ describe("deriveSandboxPi fix round", () => {
         refresh: SECRETS.refresh,
         expires: 1,
         accountId: "account-7",
+        session: `Bearer ${SECRETS.idToken}`,
         extra: { id_token: SECRETS.idToken },
         list: [SECRETS.idToken],
       },
@@ -722,7 +918,7 @@ describe("deriveSandboxPi fix wave", () => {
         access: JWT_ACCESS,
         refresh: SECRETS.refresh,
         expires: 1,
-        env: { AUTH: `Bearer ${SECRETS.idToken}` },
+        env: { AUTH: `Bearer ${SECRETS.idToken}`, BASE: `https://gw.example/?key=${SECRETS.idToken}` },
       },
     };
     const result = deriveSandboxPi(input({ files: { agentDir: AGENT_DIR, auth } }));
@@ -734,6 +930,7 @@ describe("deriveSandboxPi fix wave", () => {
     });
     expect((result.files["auth.json"].jwt as Record<string, unknown>).env).toEqual({
       AUTH: P("auth:jwt:env:AUTH"),
+      BASE: P("auth:jwt:env:BASE"),
     });
     expect(JSON.stringify(result.files)).not.toMatch(/x-real/);
   });
@@ -782,5 +979,93 @@ describe("deriveSandboxPi fix wave", () => {
       ]),
     );
     expect(result.notices.some((notice) => notice.startsWith("mcp npx:"))).toBe(false);
+  });
+});
+
+describe("deriveSandboxPi stdio servers that will likely fail", () => {
+  const prefix = "will likely fail in the sandbox";
+
+  const failing = (mcpServers: Record<string, unknown>, manual: CredentialRule[] = []) =>
+    deriveSandboxPi(input({ files: { agentDir: AGENT_DIR, mcp: { mcpServers } }, manual })).notices.filter(
+      (notice) => notice.includes(prefix),
+    );
+
+  const rule = (placeholder: string): CredentialRule => ({
+    id: "corp",
+    host: "api.corp.example",
+    placeholder,
+    secret: { env: "CORP_KEY" },
+  });
+
+  it("names a server once with its env variables and each form of flag", () => {
+    const args = ["--token", "FAKE-next", "--api-key=FAKE-inline", "https://u:FAKE-userinfo@db.example/x"];
+    const notices = failing({ srv: { command: "srv", args, env: { API_TOKEN: "FAKE-env", MODE: "fast" } } });
+
+    expect(notices).toEqual([
+      "mcp srv: will likely fail in the sandbox: --token, --api-key, args[3], API_TOKEN are masked there; add credentials.rules for the host it calls",
+    ]);
+  });
+
+  it("never prints a value or a placeholder", () => {
+    const result = deriveSandboxPi(
+      input({
+        files: {
+          agentDir: AGENT_DIR,
+          mcp: {
+            mcpServers: {
+              srv: { command: "srv", args: ["--token", "FAKE-next"], env: { API_TOKEN: "FAKE-env" } },
+            },
+          },
+        },
+      }),
+    );
+    const text = result.notices.join("\n");
+
+    expect(text).not.toContain("FAKE");
+    expect(text).not.toContain(P("mcp:srv:env:API_TOKEN"));
+    expect(text).not.toContain(P("mcp:srv:arg:1"));
+  });
+
+  it("lists only the fields no rule covers by placeholder, and nothing once all are covered", () => {
+    const srv = { command: "srv", env: { API_TOKEN: "FAKE-a", OTHER_SECRET: "FAKE-b" } };
+
+    expect(failing({ srv }, [rule(P("mcp:srv:env:API_TOKEN"))])).toEqual([
+      "mcp srv: will likely fail in the sandbox: OTHER_SECRET is masked there; add credentials.rules for the host it calls",
+    ]);
+    expect(failing({ srv }, [rule(P("mcp:srv:env:API_TOKEN")), rule(P("mcp:srv:env:OTHER_SECRET"))])).toEqual(
+      [],
+    );
+  });
+
+  it("counts a rule's placeholder for a flag value but not a header rule", () => {
+    const srv = { command: "srv", args: ["--api-key=FAKE-inline"] };
+    const header: CredentialRule = {
+      id: "corp",
+      host: "api.corp.example",
+      header: "Authorization",
+      secret: { env: "CORP_KEY" },
+    };
+
+    expect(failing({ srv }, [header])).toHaveLength(1);
+    expect(failing({ srv }, [rule(P("mcp:srv:arg:0"))])).toEqual([]);
+  });
+
+  it("names nothing for a disabled server, a server without secrets or an HTTP server's env", () => {
+    expect(
+      failing({
+        off: { command: "srv", enabled: false, env: { API_TOKEN: "FAKE-a" } },
+        plain: { command: "srv", args: ["--verbose"], env: { MODE: "fast" } },
+        web: { url: "https://web.example/mcp", env: { API_TOKEN: "FAKE-b" }, args: ["--token", "FAKE-c"] },
+      }),
+    ).toEqual([]);
+  });
+
+  it("gives two servers two lines", () => {
+    const notices = failing({
+      a: { command: "a", env: { API_TOKEN: "FAKE-a" } },
+      b: { command: "b", env: { API_TOKEN: "FAKE-b" } },
+    });
+
+    expect(notices.map((notice) => notice.slice(0, 6))).toEqual(["mcp a:", "mcp b:"]);
   });
 });

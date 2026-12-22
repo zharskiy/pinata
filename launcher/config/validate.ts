@@ -7,7 +7,6 @@ import {
   isSecretName,
   isToolConfigKey,
   LauncherError,
-  PLACEHOLDER_PREFIX,
   printable,
   referenceProblem,
   TOOL_CONFIG_FORMATS,
@@ -52,6 +51,8 @@ const HEADER = /^[A-Za-z0-9-]+$/;
 const FINGERPRINT = /^([0-9A-Fa-f]:?){63}[0-9A-Fa-f]$/;
 
 const RULE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+const PLACEHOLDER = /^(?:sk-)?pinata-./;
 
 const APT_PACKAGE = /^[a-z0-9][a-z0-9+.-]*(=[A-Za-z0-9.+:~-]+)?$/;
 
@@ -170,9 +171,7 @@ const ruleId: Check = (value) =>
 const pathPrefix: Check = (value) => (value.startsWith("/") ? undefined : "must start with /");
 
 const placeholder: Check = (value) =>
-  value.startsWith(PLACEHOLDER_PREFIX) && value.length > PLACEHOLDER_PREFIX.length
-    ? undefined
-    : `must start with ${PLACEHOLDER_PREFIX}`;
+  PLACEHOLDER.test(value) ? undefined : "must start with pinata- or sk-pinata-";
 
 const template: Check = (value) =>
   value.includes(SECRET_MARKER) ? undefined : `must contain ${SECRET_MARKER}`;

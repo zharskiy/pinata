@@ -57,17 +57,24 @@ const digitOf = (key: KeyPress) =>
 
 export const clampIndex = (index: number, count: number) => Math.max(0, Math.min(count - 1, index));
 
-const MOVES: Partial<Record<KeyPress["name"], (index: number, count: number) => number>> = {
+type Move = (index: number, count: number, page: number) => number;
+
+const MOVES: Partial<Record<KeyPress["name"], Move>> = {
   up: (index) => index - 1,
   down: (index) => index + 1,
   home: () => 0,
   end: (_, count) => count - 1,
 };
 
-export const cursorKey = (key: KeyPress, index: number, count: number) => {
-  const move = MOVES[key.name];
+const PAGE_MOVES: Partial<Record<KeyPress["name"], Move>> = {
+  pageUp: (index, _, page) => index - page,
+  pageDown: (index, _, page) => index + page,
+};
 
-  return move ? clampIndex(move(index, count), count) : undefined;
+export const cursorKey = (key: KeyPress, index: number, count: number, page?: number) => {
+  const move = MOVES[key.name] ?? (page === undefined ? undefined : PAGE_MOVES[key.name]);
+
+  return move ? clampIndex(move(index, count, page ?? count), count) : undefined;
 };
 
 export const listKey = (key: KeyPress, index: number, count: number) => {
