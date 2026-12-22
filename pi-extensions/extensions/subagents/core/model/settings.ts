@@ -43,6 +43,8 @@ export type Settings = {
 
 export const SETTINGS_FILE = `${NAMESPACE}.json`;
 
+export const DEFAULTS_FILE = `${NAMESPACE}-defaults.json`;
+
 export const KNOWLEDGE_FILE = `${NAMESPACE}-knowledge.md`;
 
 export const defaultSettings = (): Settings => ({
@@ -75,19 +77,20 @@ const OVERRIDE_PARSERS: Record<string, (value: unknown) => OverrideField> = {
   skills: overrideSkills,
 };
 
-const parseOverride = (name: string, raw: unknown) => {
+const DEFAULT_FIELDS = ["model", "thinking"] as const;
+
+const parseOverride = (name: string, raw: unknown, allowed: readonly string[]) => {
   if (!isPlainObject(raw)) {
-    return { errors: [`${name} must be an object with ${OVERRIDE_FIELDS.join(", ")}`] };
+    return { errors: [`${name} must be an object with ${allowed.join(", ")}`] };
   }
 
-  const unknownKeys = Object.keys(raw).filter((key) => !(OVERRIDE_FIELDS as readonly string[]).includes(key));
+  const unknownKeys = Object.keys(raw).filter((key) => !allowed.includes(key));
   const errors = unknownKeys.map(
-    (key) =>
-      `${name}.${key} cannot be overridden (only ${OVERRIDE_FIELDS.join(", ")}); create an own agent instead`,
+    (key) => `${name}.${key} cannot be overridden (only ${allowed.join(", ")}); create an own agent instead`,
   );
-  const fields = OVERRIDE_FIELDS.filter((key) => raw[key] !== undefined).map((key) =>
-    OVERRIDE_PARSERS[key](raw[key]),
-  );
+  const fields = allowed
+    .filter((key) => raw[key] !== undefined)
+    .map((key) => OVERRIDE_PARSERS[key](raw[key]));
 
   errors.push(
     ...fields.flatMap((field) =>
@@ -100,8 +103,11 @@ const parseOverride = (name: string, raw: unknown) => {
   return { override, errors };
 };
 
-const parseOverrides = (value: Record<string, unknown>): ObjectParse => {
-  const parsed = Object.entries(value).map(([name, raw]) => ({ name, ...parseOverride(name, raw) }));
+const parseOverrides = (
+  value: Record<string, unknown>,
+  allowed: readonly string[] = OVERRIDE_FIELDS,
+): ObjectParse => {
+  const parsed = Object.entries(value).map(([name, raw]) => ({ name, ...parseOverride(name, raw, allowed) }));
   const overrides: AgentOverrides = Object.fromEntries(
     parsed.flatMap(({ name, override }) => (override ? [[name, override]] : [])),
   );
@@ -142,6 +148,10 @@ const settingsSchema: SettingsSchema<Settings> = {
   },
 };
 
+const defaultsSchema: SettingsSchema<Pick<Settings, "agents">> = {
+  agents: { type: "object", of: "agent defaults", parse: (value) => parseOverrides(value, DEFAULT_FIELDS) },
+};
+
 export const settingsPaths = (info: { agentDir: string; cwd: string }) => ({
   project: settingsPath(info, "project", SETTINGS_FILE),
   user: settingsPath(info, "user", SETTINGS_FILE),
@@ -177,7 +187,11 @@ export const loadSettings = (location: SettingsLocation) => {
       ),
   );
 
-  const agents = mergeOverrides(user.agents, projectPatch.agents);
+  const defaults = readSettingsFiles(defaultsSchema, DEFAULTS_FILE, location, "user");
+
+  errors.push(...defaults.errors);
+
+  const agents = mergeOverrides(mergeOverrides(defaults.user.agents, user.agents), projectPatch.agents);
   const customKnowledge =
     user.knowledgeTool === undefined ? undefined : readCustomKnowledge(location, errors);
 

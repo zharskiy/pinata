@@ -98,6 +98,8 @@ Shipped agents name specific models. Without credentials for them, pick one of y
 | `disabledPlugins` | `[]` | User file only. Parts to switch off, such as `interrupt` or `agent-panel`. |
 | `knowledgeTool` | unset | User file only. An MCP server name; the main session and agents with MCP are told to search it first. `~/.pi/agent/pi-subagents-knowledge.md` replaces the text, with `{{server}}` for the tool prefix. |
 
+`~/.pi/agent/pi-subagents-defaults.json`, read from the user dir only, holds default agent models as `{ "agents": { "<name>": { "model", "thinking" } } }`; each field sits over the agent file and under both `pi-subagents.json` files. `/agents setup` never writes it.
+
 Saving to the project creates `.pi/` when needed with a `.pi/.gitignore` of `*`; delete that file to track `.pi/`. In an untrusted project `/agents setup` saves to the user file.
 
 ## Development

@@ -1,2 +1,2 @@
 /** @public */
-export { default, KNOWLEDGE_FILE, SETTINGS_FILE, userAgentsDir } from "./api/extension.ts";
+export { DEFAULTS_FILE, default, KNOWLEDGE_FILE, SETTINGS_FILE, userAgentsDir } from "./api/extension.ts";

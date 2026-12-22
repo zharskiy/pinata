@@ -5,6 +5,7 @@ import { copiedFilesOf, validateConfig, writeBackTableOf } from "../launcher/con
 import { INTERVALS, SETTINGS_FILE as PRUNE_FILE } from "../pi-extensions/extensions/prune/index.ts";
 import { SETTINGS_FILE as STYLE_FILE, styleSchema } from "../pi-extensions/extensions/style/index.ts";
 import {
+  DEFAULTS_FILE,
   KNOWLEDGE_FILE,
   SETTINGS_FILE as SUBAGENTS_FILE,
   userAgentsDir,
@@ -98,7 +99,8 @@ describe("the rollout example's write-back rows against the extensions", () => {
     );
   });
 
-  it("carries in subagents' knowledge file and user agents folder", () => {
+  it("carries in subagents' knowledge file and user agents folder, writing no defaults back", () => {
+    expect(tableKeys(DEFAULTS_FILE)).toEqual([]);
     expect(fragment.agentFiles).toEqual(expect.arrayContaining([KNOWLEDGE_FILE]));
     expect(fragment.agentFiles?.map((name) => join("/x", name))).toContain(userAgentsDir({ agentDir: "/x" }));
   });
@@ -136,7 +138,7 @@ describe("the rollout example's write-back rows against the extensions", () => {
     );
 
     expect([...copied].sort()).toEqual(
-      [...settingsFiles, SUBAGENTS_FILE, STYLE_FILE, seenFileWritten().file].sort(),
+      [...settingsFiles, SUBAGENTS_FILE, DEFAULTS_FILE, STYLE_FILE, seenFileWritten().file].sort(),
     );
   });
 });
