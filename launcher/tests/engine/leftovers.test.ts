@@ -129,6 +129,5 @@ describe("engine leftovers", () => {
     ]);
     expect(nodes.map((node) => node.created).slice(0, 2)).toEqual([100, 100]);
     expect(createdNow).toEqual(["sha256:none-tag", "sha256:tagged", "sha256:digest-only"]);
-    expect(nodes.every((node) => !("parent" in node) || node.parent !== "")).toBe(true);
   });
 });

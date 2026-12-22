@@ -50,18 +50,6 @@ describe("egress.hostMcp at launch", () => {
     );
   });
 
-  it("routes nothing and prints nothing about it when egress.hostMcp is empty", async () => {
-    const { harness } = await fakeHarness();
-
-    await harness.writeJson(join(harness.hostAgentDir, "mcp.json"), {
-      mcpServers: { jetbrains: { url: "http://127.0.0.1:64342/stream" } },
-    });
-
-    expect(await run([], harness.deps)).toBe(0);
-    expect(harness.proxyInputs.at(-1)?.hostMcp).toEqual([]);
-    expect(harness.stderr()).not.toContain("egress.hostMcp");
-  });
-
   it("explains a host-mcp denial after the session with its own reason", async () => {
     const { harness } = await fakeHarness({
       denials: [

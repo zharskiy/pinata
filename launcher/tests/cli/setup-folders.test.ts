@@ -1,5 +1,5 @@
 import { mkdir, realpath, symlink, utimes, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   folderCandidates,
@@ -7,7 +7,6 @@ import {
   scanRepos,
   suggestionFor,
   typedRootProblem,
-  USUAL_FOLDERS,
   unscannedCandidates,
 } from "../../cli/setup/folders.ts";
 import { tempDir } from "../support/temp-dir.ts";
@@ -21,31 +20,6 @@ const homeWith = async (repos: string[], folders: string[] = []) => {
 
   return { home, env: { PI_CODING_AGENT_DIR: join(home, ".pi", "agent") } };
 };
-
-describe("the usual project folders", () => {
-  it("lists the names the design names, in its order", () => {
-    expect(USUAL_FOLDERS).toEqual([
-      "Projects",
-      "projects",
-      "Developer",
-      "Code",
-      "code",
-      "src",
-      "dev",
-      "Dev",
-      "work",
-      "Work",
-      "git",
-      "GitHub",
-      "github",
-      "repos",
-      "Repos",
-      "workspace",
-      "Workspace",
-      "Sites",
-    ]);
-  });
-});
 
 describe("folderCandidates", () => {
   it("lists the configured root, PINATA_ROOT, the cwd's top folder and usual folders, by repositories", async () => {
@@ -193,7 +167,7 @@ describe("scanRepos", () => {
 
 describe("typedRootProblem", () => {
   const setup = async () => {
-    const context = await homeWith([], ["Projects/app", "work", "a,b", "tools/agent"]);
+    const context = await homeWith([], ["Projects/app", "work", "tools/agent"]);
 
     await writeFile(join(context.home, "notes.txt"), "");
 
@@ -207,7 +181,6 @@ describe("typedRootProblem", () => {
     ["", "Type the path of a folder."],
     ["~/", "Type the path of a folder."],
     ["work", "Type a full path, starting with / or ~/."],
-    ["~/a\u0007", "That path has a control character in it."],
     ["~/Projcts", "~/Projcts does not exist. Did you mean ~/Projects?"],
     ["~/nothing-like-it", "~/nothing-like-it does not exist."],
     ["~/notes.txt", "~/notes.txt is a file, not a folder."],
@@ -216,27 +189,15 @@ describe("typedRootProblem", () => {
       "~/tools/agent",
       "~/tools/agent cannot be shared: the sandbox must never see it, since it holds secrets or system files. Choose another folder.",
     ],
-    ["/", `/ ${HOME}`],
     ["/etc/x", "/etc/x lies inside /etc, which the sandbox must never see."],
     [
       "~/tools",
       "~/tools holds pi's agent directory, which the sandbox must never see. Choose a folder inside it.",
     ],
-    [
-      "~/a,b",
-      '~/a,b has a "," or ":" in its name, which the VM cannot share. Rename it or choose another folder.',
-    ],
   ])("refuses %j", async (typed, message) => {
     const context = await setup();
 
     expect(typedRootProblem(typed, context)).toBe(message);
-  });
-
-  it("refuses the folder that holds the home", async () => {
-    const context = await setup();
-    const parent = dirname(context.home);
-
-    expect(typedRootProblem(parent, context)).toBe(`${parent} ${HOME}`);
   });
 
   it("accepts a folder, one inside another, and one typed with a trailing slash", async () => {

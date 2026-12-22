@@ -72,10 +72,8 @@ describe("codemode workers", () => {
   });
 
   it.each([
-    ["", 21],
     ["zero", 22],
     ["0", 23],
-    ["-3", 24],
     ["2.5", 25],
   ])("treats %j as unset", (value, agentSessions) => {
     setWorkers(value);

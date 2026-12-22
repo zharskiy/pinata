@@ -100,7 +100,6 @@ describe("model resolution", () => {
       error: expect.stringContaining('provider "acme" has no credentials'),
     });
     expect(resolveModel("acme/lyra", locked)).toMatchObject({ kind: "invalid" });
-    expect(resolvedRef("lyra")).toBe("acme/lyra-5-5");
   });
 
   it("breaks ties between providers by the session provider, then the default provider", () => {

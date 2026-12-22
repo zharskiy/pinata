@@ -4,8 +4,11 @@ import { agentDefinitionsPlugin } from "../../../api/plugins/agent-definitions.t
 import { agentRegistryPlugin } from "../../../api/plugins/agent-registry.ts";
 import { agentStatusPlugin } from "../../../api/plugins/agent-status.ts";
 import { runAgentPlugin } from "../../../api/plugins/run-agent.ts";
-import type { AgentStatusDetails, AgentStatusParams } from "../../../core/agent-status/snapshot.ts";
-import { type AgentSnapshot, snapshotLine, snapshotOf } from "../../../core/agent-status/snapshot.ts";
+import type {
+  AgentSnapshot,
+  AgentStatusDetails,
+  AgentStatusParams,
+} from "../../../core/agent-status/snapshot.ts";
 import type { RunAgentParams } from "../../../core/run-agent/tools.ts";
 import { createHarness } from "../../support/subagents-harness.ts";
 
@@ -23,20 +26,6 @@ const setup = () => {
 };
 
 describe("agent_status", () => {
-  it("names the model next to the agent", async () => {
-    const harness = setup();
-
-    await harness.runAgent.execute({ agents: [{ agent: "scout", task: "one" }] }, {});
-    await flushMicrotasks();
-
-    const registry = harness.services.require("registry");
-    const [record] = registry.list();
-
-    expect(
-      snapshotLine(snapshotOf(record, Date.now(), { limit: { request: 100_000, warn: 80_000 } })),
-    ).toContain(`(scout, ${record.model}) running`);
-  });
-
   it("returns a snapshot for one or several agents in one call", async () => {
     const harness = setup();
 

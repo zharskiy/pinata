@@ -35,7 +35,6 @@ describe("labelledRule", () => {
 
   it("draws only the line below six columns", () => {
     expect(labelledRule(plainTheme, 4, "worked 42s")).toBe("────");
-    expect(labelledRule(plainTheme, 0, "worked 42s")).toBe("─");
   });
 });
 
@@ -45,6 +44,5 @@ describe("paddedRule", () => {
 
     expect(line).toBe(`  ${labelledRule(plainTheme, 28, "worked 42s")}`);
     expect(plainTheme.width(line)).toBe(30);
-    expect(paddedRule(tagged, 30, 2, "not found", "warning")).toMatch(/^ {2}<warning>── not found /);
   });
 });

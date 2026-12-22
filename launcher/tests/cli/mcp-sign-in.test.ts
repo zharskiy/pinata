@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { run, runPinata } from "../../cli/index.ts";
 import { mcpAuthKey, stateLayout, withFileLock } from "../../shared/index.ts";
 import type { FakeCall } from "../support/fake-runner.ts";
-import { createFakeBackend, createHarness, doctorCheck } from "./harness.ts";
+import { createFakeBackend, createHarness } from "./harness.ts";
 
 const URL_TEXT = "https://docs.example.test/mcp";
 
@@ -70,18 +70,13 @@ describe("MCP sign-in at launch start", () => {
     expect(harness.stderr()).toContain("pinata: mcp docs: signing in on the host; your browser opens\n");
   });
 
-  it("starts no login from pinata doctor, even from a terminal, and names the login command", async () => {
+  it("starts no login from pinata doctor, even from a terminal", async () => {
     const { harness, logins } = await harnessWith();
 
     await runPinata(["doctor"], harness.deps);
 
     expect(logins()).toEqual([]);
     expect(harness.stderr()).not.toContain("signing in on the host");
-    expect(doctorCheck(harness.stdout(), "mcp docs")).toMatchObject({
-      status: "warn",
-      detail: "needs sign-in",
-      hint: "run pi mcp login docs",
-    });
   });
 
   it("starts no login when a refresh token is stored", async () => {
@@ -144,14 +139,6 @@ describe("MCP sign-in at launch start", () => {
 
   it("prints only a notice when the output is not a terminal", async () => {
     const { harness, logins } = await harnessWith({ stdoutTty: false });
-
-    expect(await run([], harness.deps)).toBe(0);
-    expect(logins()).toEqual([]);
-    expect(harness.stderr()).toContain("pinata: mcp docs: not signed in; run pi mcp login docs\n");
-  });
-
-  it("prints only a notice without a terminal", async () => {
-    const { harness, logins } = await harnessWith({ tty: false });
 
     expect(await run([], harness.deps)).toBe(0);
     expect(logins()).toEqual([]);

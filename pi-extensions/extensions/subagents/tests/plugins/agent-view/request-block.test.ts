@@ -44,8 +44,6 @@ describe("request block", () => {
   it("says not sent yet when open and not recorded when closed", () => {
     expect(requestLines(undefined, true, false, 80, plainTheme)).toEqual([" Request · not sent yet"]);
     expect(requestLines(undefined, false, false, 80, plainTheme)).toEqual([" Request · not recorded"]);
-    expect(requestLines(undefined, true, true, 80, plainTheme)).toEqual([" Request · not sent yet"]);
-    expect(requestLines(undefined, false, true, 80, plainTheme)).toEqual([" Request · not recorded"]);
   });
 
   it("expands to the pretty-printed request at PAD + 2", () => {

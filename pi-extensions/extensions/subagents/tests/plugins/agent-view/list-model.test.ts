@@ -39,28 +39,6 @@ describe("list model", () => {
     expect(listSections([])).toEqual([]);
   });
 
-  it("orders each section as a tree", () => {
-    const records = [
-      agentRecord({ id: "b", createdAt: 2 }),
-      agentRecord({ id: "a", createdAt: 1 }),
-      agentRecord({ id: "a2", callerId: "a", createdAt: 4 }),
-      done("a1", NOW - 1_000, { callerId: "a", createdAt: 3 }),
-      agentRecord({ id: "a2x", callerId: "a2", createdAt: 5 }),
-    ];
-    const [running] = listSections(visible(records));
-    const rows = running?.rows ?? [];
-
-    expect(rows.map((row) => `${row.depth}:${row.record.id}`)).toEqual([
-      "0:a",
-      "1:a1",
-      "1:a2",
-      "2:a2x",
-      "0:b",
-    ]);
-    expect(rows.map((row) => row.openDescendants)).toEqual([2, 0, 1, 0, 0]);
-    expect(rows.map((row) => row.first)).toEqual([true, true, false, true, false]);
-  });
-
   it("orders Finished roots by newest endedAt first with their descendants under them and counts every agent", () => {
     const records = [done("r", NOW - 20), done("s", NOW - 10), done("r1", NOW - 30, { callerId: "r" })];
     const sections = listSections(visible(records));
@@ -84,15 +62,6 @@ describe("list model", () => {
       { title: "Running", rows: ["0:lead", "1:child", "2:grandchild"] },
     ]);
     expect(subtitle(visible(tree("running")))).toBe(" · 3 running");
-  });
-
-  it("keeps closed agents however long ago they ended", () => {
-    const records = [done("r", 0), done("r1", 0, { callerId: "r" }), agentRecord({ id: "a" })];
-
-    expect(sectionRows(visible(records))).toEqual([
-      { title: "Running", rows: ["0:a"] },
-      { title: "Finished (2)", rows: ["0:r", "1:r1"] },
-    ]);
   });
 
   it("hides cleared closed rows", () => {

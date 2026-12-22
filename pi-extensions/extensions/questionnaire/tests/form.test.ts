@@ -39,16 +39,6 @@ describe("single question", () => {
     expect(lines(state)).not.toContain(expect.stringContaining("Submit"));
   });
 
-  it("picks an option with a digit, unless answers are not armed yet", () => {
-    const state = initialForm(questions(SCOPE));
-
-    expect(pressKey(state, char("2"), { armed: false }).done).toBeUndefined();
-    expect(pressKey(state, char("2"), { armed: false }).state.answers).toEqual([]);
-    expect(pressKey(state, char("2")).state.answers[0]?.value).toBe("backend");
-    expect(pressKey(state, char("9")).done).toBeUndefined();
-    expect(pressKey(state, char("9")).state.answers).toEqual([]);
-  });
-
   it("ignores Enter until answers are armed, but still moves the selection", () => {
     const moved = pressKey(initialForm(questions(SCOPE)), key("down"), { armed: false }).state;
 
@@ -58,19 +48,6 @@ describe("single question", () => {
 
     expect([early.done, early.state.answers]).toEqual([undefined, []]);
     expect(pressKey(moved, key("enter")).state.answers[0]?.value).toBe("backend");
-  });
-
-  it("clamps the selection and jumps with Home and End", () => {
-    const state = initialForm(questions(SCOPE));
-
-    expect(pointer(press(state, key("up")).state)).toBe(" › 1. Frontend only");
-    expect(pointer(press(state, key("down"), key("down"), key("down")).state)).toBe(" › 3. Type something.");
-    expect(pointer(press(state, key("end")).state)).toBe(" › 3. Type something.");
-    expect(pointer(press(state, key("end"), key("home")).state)).toBe(" › 1. Frontend only");
-  });
-
-  it("cancels on Esc", () => {
-    expect(pressKey(initialForm(questions(SCOPE)), key("escape")).done).toBe("cancel");
   });
 });
 

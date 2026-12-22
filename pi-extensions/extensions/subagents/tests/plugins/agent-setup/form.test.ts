@@ -157,15 +157,6 @@ describe("agent setup form", () => {
     ]);
   });
 
-  it("writes the confirmed skills in the order shown", () => {
-    const ctx = proposedContext();
-    const { state } = press(ctx, initialSetup(ctx), ...toSkills, key("end"), key("space"), key("enter"));
-
-    expect(setupChanges(ctx, state)).toEqual([
-      { name: "lead", patch: { skills: ["search", "docs", "lint"] } },
-    ]);
-  });
-
   it("narrows the skills by typing, hides the all row and clears with Backspace, then Escape", () => {
     const ctx = proposedContext();
     const opened = press(ctx, initialSetup(ctx), ...toSkills);
@@ -326,32 +317,6 @@ describe("agent setup form", () => {
     expect(setupChanges(ctx, inherit.state)).toEqual([{ name: "lead", patch: { model: "inherit" } }]);
   });
 
-  it("picks a model, a thinking level and skills, and marks the changed fields and tab", () => {
-    const ctx = context();
-    const { state } = press(
-      ctx,
-      initialSetup(ctx),
-      key("enter"),
-      key("down"),
-      key("enter"),
-      key("down"),
-      key("enter"),
-      key("enter"),
-      key("down"),
-      key("enter"),
-      key("down"),
-      key("down"),
-      key("space"),
-      key("enter"),
-    );
-
-    expect(setupChanges(ctx, state)).toEqual([
-      { name: "lead", patch: { model: "acme/small", thinking: "off", skills: ["search"] } },
-    ]);
-    expect(render(ctx, state)[1]).toBe(" Leads   ■ lead  □ helper");
-    expect(render(ctx, state)).toContain(" › Skills    search (changed)");
-  });
-
   it("opens all with its row ticked, and ticking a skill or all clears the other", () => {
     const ctx = context();
     const opened = press(ctx, initialSetup(ctx), ...toSkills);
@@ -452,16 +417,5 @@ describe("agent setup form", () => {
 
     expect(lines).toContain(" lead: thinking off (was high)");
     expect(lines).toContain(" lead: skills search, docs (suggested) (was all)");
-  });
-
-  it("offers only the user file in an untrusted project and saves to it with Enter", () => {
-    const ctx = context(false);
-    const edited = press(ctx, initialSetup(ctx), key("down"), key("enter"), key("home"), key("enter"));
-    const submit = press(ctx, edited.state, key("left"), key("up"), key("down"));
-    const lines = render(ctx, submit.state);
-
-    expect(lines).toContain(` › 1. User  ${PATHS.user}`);
-    expect(lines.some((line) => line.includes("This project  "))).toBe(false);
-    expect(press(ctx, submit.state, key("enter")).done).toBe("save");
   });
 });

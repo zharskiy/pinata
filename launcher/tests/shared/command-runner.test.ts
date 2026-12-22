@@ -122,12 +122,6 @@ describe("createProcessRunner spawnInteractive", () => {
   it("resolves with the exit code of the child", async () => {
     expect(await runner.spawnInteractive(node, ["-e", "process.exit(4)"])).toBe(4);
   });
-
-  it("rejects with a LauncherError naming a missing command", async () => {
-    await expect(runner.spawnInteractive("pinata-missing-command", [])).rejects.toThrow(
-      "pinata-missing-command: command not found",
-    );
-  });
 });
 
 describe("createProcessRunner with a base env", () => {

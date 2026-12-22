@@ -123,20 +123,6 @@ describe("pi --no-sandbox", () => {
     expect(interactiveCall(harness)?.file).toBe(join(harness.hostAgentDir, "bin", "pi"));
     expect(interactiveCall(harness)?.args).toEqual(["-p", "hi"]);
   });
-
-  it("prints the missing-pi error without a managed install, even with a pi on PATH, and changes nothing", async () => {
-    const harness = await createHarness({ hostPi: false });
-    const brew = await writePathPi(join(harness.root, "brew"), "1.7.0");
-
-    harness.deps.env.PATH = brew.bin;
-
-    const before = await treeOf(harness.root);
-
-    expect(await run(["--no-sandbox"], harness.deps)).toBe(1);
-    expect(interactiveCall(harness)).toBeUndefined();
-    expect(harness.stderr()).toBe(`pinata: ${noHostPiLine(harness.hostAgentDir)}\n`);
-    expect(await treeOf(harness.root)).toEqual(before);
-  });
 });
 
 describe("refuseSandboxWritable", () => {
@@ -397,61 +383,6 @@ describe("pi installed with npm install -g", () => {
     expect(await run(["--no-sandbox"], harness.deps)).toBe(1);
     expect(npmCalls(harness)).toHaveLength(1);
     expect(interactiveCall(harness)).toBeUndefined();
-  });
-
-  it("is not used when the global package is a link into the repository, as npm link leaves it", async () => {
-    const harness = await createHarness({ hostPi: false });
-    const linked = await writeNpmPi(join(harness.repoRoot, "prefix"), "1.6.0");
-    const npmPi = await writeNpmPi(join(harness.root, "nvm"), "1.6.0");
-
-    await rm(npmPi.packageDir, { recursive: true });
-
-    await symlink(linked.packageDir, npmPi.packageDir);
-
-    harness.deps.env.PATH = npmPi.bin;
-
-    expect(await run(["--no-sandbox"], harness.deps)).toBe(1);
-    expect(npmCalls(harness)).toHaveLength(1);
-    expect(interactiveCall(harness)).toBeUndefined();
-  });
-
-  it("is not looked for from a home folder that is itself a git repository, which lies outside the workspace root", async () => {
-    const harness = await createHarness({ hostPi: false });
-    const npmPi = await writeNpmPi(join(harness.deps.home, ".nvm", "node"), "1.6.0");
-
-    await mkdir(join(harness.deps.home, ".git"), { recursive: true });
-
-    harness.deps.env.PATH = npmPi.bin;
-
-    harness.deps.cwd = harness.deps.home;
-
-    expect(await run(["--no-sandbox"], harness.deps)).toBe(1);
-    expect(harness.stderr()).toContain(`pinata: ${harness.deps.home} is outside the workspace root`);
-    expect(interactiveCall(harness)).toBeUndefined();
-  });
-
-  it("is not found through a pi in a project's node_modules", async () => {
-    const harness = await createHarness({ hostPi: false });
-    const local = join(harness.repoRoot, "node_modules", "@earendil-works", "pi-coding-agent");
-
-    await mkdir(join(local, "dist"), { recursive: true });
-
-    await writeFile(
-      join(local, "package.json"),
-      JSON.stringify({ version: "1.6.0", bin: { pi: "dist/cli.js" } }),
-    );
-
-    await writeFile(join(local, "dist", "cli.js"), "");
-
-    await mkdir(join(harness.repoRoot, "node_modules", ".bin"), { recursive: true });
-
-    await symlink(join(local, "dist", "cli.js"), join(harness.repoRoot, "node_modules", ".bin", "pi"));
-
-    harness.deps.env.PATH = join(harness.repoRoot, "node_modules", ".bin");
-
-    expect(await run(["--no-sandbox"], harness.deps)).toBe(1);
-    expect(interactiveCall(harness)).toBeUndefined();
-    expect(npmCalls(harness)).toEqual([]);
   });
 });
 

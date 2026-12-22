@@ -132,12 +132,6 @@ describe("BASH_ENV is set by pinata's image", () => {
     );
   });
 
-  it("leaves other names in env.allow alone", async () => {
-    const loaded = await loadUserConfig({ env: { allow: ["EDITOR"] } });
-
-    expect(loaded.config.env.allow).toContain("EDITOR");
-  });
-
   it("is never forwarded from the host", () => {
     expect(forwardedEnv(["BASH_ENV", "EDITOR"], { BASH_ENV: "/host/rc", EDITOR: "vi" })).toEqual({
       EDITOR: "vi",

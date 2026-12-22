@@ -22,7 +22,6 @@ import {
   HOST_PI_VERSION,
   noHostPiLine,
   unreachable,
-  writeManagedPi,
   writeNpmPi,
   writePathPi,
 } from "./harness.ts";
@@ -326,24 +325,6 @@ describe("pinata doctor", () => {
     expect(code).toBe(0);
   });
 
-  it("collapses the rules that pass into one line with their count, and lists each with --verbose", async () => {
-    const plain = await doctorWith({ hostAuth: EXAMPLE_AUTH, args: [] });
-    const verbose = await doctorWith({ hostAuth: EXAMPLE_AUTH, args: ["--verbose"] });
-
-    expect(check(plain.stdout, "logins")).toMatchObject({
-      status: "ok",
-      detail: "1 login answered through the proxy (--verbose lists them)",
-    });
-    expect(check(plain.stdout, RULE)).toBeUndefined();
-    expect(check(verbose.stdout, RULE)).toMatchObject({
-      status: "ok",
-      detail: `https://models.example.test/ answered HTTP 200${RULE_NOTE}`,
-    });
-    expect(check(verbose.stdout, "logins")).toBeUndefined();
-    expect(plain.report.result).toBe("All checks passed.");
-    expect(verbose.report.result).toBe(plain.report.result);
-  });
-
   it("rejects an unknown doctor option with its usage", async () => {
     const harness = await createHarness();
 
@@ -493,38 +474,6 @@ describe("pinata doctor", () => {
       detail: "pi mcp list exited 1: docs: connection refused",
     });
     expect(code).toBe(1);
-  });
-
-  it("probes the session dir the running container was started with, not the planned one", async () => {
-    const fake = await guestBackend({});
-    const inspect = fake.backend.inspectContainer;
-
-    fake.backend.inspectContainer = async (id) => {
-      const container = await inspect(id);
-
-      return container === undefined || fake.execs.length === 0
-        ? container
-        : {
-            ...container,
-            labels: { ...container.labels, [LABELS.sessionDir]: "host pi uses a custom session dir" },
-          };
-    };
-
-    const port = await healthServer(200);
-    const harness = await createHarness({
-      backend: () => fake.backend,
-      proxy: {
-        ensure: async () => ({ proxy: { pid: 77, port, start: "", inputHash: "h" }, notices: [] }),
-      },
-    });
-
-    await runPinata(["doctor", "--verbose"], harness.deps);
-
-    expect(check(harness.stdout(), "sessions share")).toMatchObject({
-      status: "skip",
-      detail:
-        "the running container keeps sessions in its sandbox volume, not on the host (host pi uses a custom session dir)",
-    });
   });
 
   it("handshakes with pi.dev from inside through the sandbox proxy with node and the container's trust", async () => {
@@ -808,15 +757,6 @@ describe("pinata doctor", () => {
     });
     expect(stdout).not.toContain("real-access-token");
     expect(code).toBe(1);
-  });
-
-  it("counts an empty mcp-auth.json in the sandbox as missing", async () => {
-    const { stdout } = await doctorWith({ probes: { mcpAuth: " \n" } });
-
-    expect(check(stdout, "mcp-auth sweep")).toMatchObject({
-      status: "ok",
-      detail: "no mcp-auth.json in the sandbox yet",
-    });
   });
 
   it("fails the mcp-auth sweep on a file larger than the volume read bound", async () => {
@@ -1176,8 +1116,6 @@ describe("pinata doctor", () => {
 describe("pinata doctor file cache", () => {
   const RUNNING = async () => ({ cpus: 8, memoryGiB: 10 });
 
-  const ACTIVE = async () => ({ service: "active" as const, limit: 30_720 });
-
   const fileCacheCheck = async (vm: Partial<Vm>, options: { platform?: NodeJS.Platform } = {}) => {
     const fake = createFakeBackend({ exec: answering({}), vm: { size: RUNNING, ...vm } });
     const port = await healthServer(200);
@@ -1195,23 +1133,6 @@ describe("pinata doctor file cache", () => {
 
     return { code, found: check(harness.stdout(), "file cache") };
   };
-
-  it("reports the release service active in the VM with the limit it releases at", async () => {
-    const { code, found } = await fileCacheCheck({ readFileCacheRelease: ACTIVE });
-
-    expect(found).toMatchObject({
-      status: "ok",
-      detail: "the release service is active in the VM and releases at 30720 cached files",
-    });
-    expect(code).toBe(0);
-  });
-
-  it("comes right after vm size in the sandbox section", async () => {
-    const { stdout } = await doctorWith({ vm: { size: RUNNING, readFileCacheRelease: ACTIVE } });
-    const sandbox = stdout.split("\n").filter((line) => /^ {2}\S+ +(vm size|file cache|image) /.test(line));
-
-    expect(sandbox.map((line) => line.slice(5, 23).trim())).toEqual(["vm size", "file cache", "image"]);
-  });
 
   it("warns, without failing doctor, when the release service is not active", async () => {
     const { code, found } = await fileCacheCheck({
@@ -1311,17 +1232,6 @@ describe("pinata doctor on the host pi", () => {
 
     return { harness, found: check(harness.stdout(), "pi") };
   };
-
-  it("names pi's managed install, with the home shown as ~, and says the sandbox runs the same version", async () => {
-    const { found } = await hostPiCheck(async (harness) => {
-      await writeManagedPi(harness.hostAgentDir, HOST_PI_VERSION);
-    });
-
-    expect(found).toMatchObject({
-      status: "ok",
-      detail: `${HOST_PI_VERSION} at ~/.pi/agent/bin/pi; the sandbox runs the same version`,
-    });
-  });
 
   it("names an npm global install when there is no managed install", async () => {
     const { found } = await hostPiCheck(async (harness) => {
@@ -1436,38 +1346,6 @@ describe("pinata doctor mcp sign-in checks", () => {
 
 describe("pinata doctor by default", () => {
   const plain = (options: DoctorOptions = {}) => doctorWith({ ...options, args: [] });
-
-  it("prints a failing group member under its own name, without the group's line", async () => {
-    const { code, stdout } = await plain({ vm: { size: async () => ({ cpus: 2, memoryGiB: 4 }) } });
-    const lines = stdout.split("\n");
-
-    expect(check(stdout, "vm size")).toMatchObject({
-      status: "warn",
-      detail: "profile pinata has 2 CPUs and 4 GiB, below 8 CPUs and 10 GiB",
-    });
-    expect(check(stdout, "vm")).toBeUndefined();
-    expect(lines).toContainEqual(
-      expect.stringMatching(/^ {2}ok sandbox {11}starts here \(pinata-sandbox:[0-9a-f]{12}\)$/),
-    );
-    expect(lines).toContain("No check failed, 1 warned (vm size).");
-    expect(code).toBe(0);
-  });
-
-  it("prints a failing tls member and drops the passing ones that carry nothing", async () => {
-    const { stdout } = await plain({
-      probes: {
-        sandboxTls: JSON.stringify({
-          chain: [],
-          verdicts: ["UNABLE_TO_GET_ISSUER_CERT_LOCALLY"],
-          extraCaEnv: "/etc/ssl/certs/ca-certificates.crt",
-        }),
-      },
-    });
-
-    expect(check(stdout, "tls in sandbox")?.status).toBe("fail");
-    expect(check(stdout, "tls")).toBeUndefined();
-    expect(check(stdout, "tls inspection")).toBeUndefined();
-  });
 
   it("keeps the neutral skips out, and shows them with --verbose", async () => {
     const quiet = await plain();

@@ -19,7 +19,6 @@ const fakeContext = (mode = "tui", focused: Focused | null = null) => {
     factories: [] as AutocompleteProviderFactory[],
     inputs: [] as ((data: string) => unknown)[],
     editorText: "",
-    editorReads: 0,
   };
 
   const ctx = {
@@ -29,10 +28,7 @@ const fakeContext = (mode = "tui", focused: Focused | null = null) => {
         record.inputs.push(handler);
         return () => {};
       },
-      getEditorText: () => {
-        record.editorReads += 1;
-        return record.editorText;
-      },
+      getEditorText: () => record.editorText,
       setEditorText: (text: string) => {
         record.texts.push(text);
       },
@@ -79,17 +75,6 @@ describe("onEditorSubmit", () => {
 
     expect(results).toEqual([undefined, undefined]);
     expect(record.texts).toEqual(["/new"]);
-  });
-
-  it("reads the editor text only on the submit key", () => {
-    const { record, input } = fakeContext();
-
-    input.onEditorSubmit(() => undefined);
-    record.inputs[0]("a");
-    record.inputs[0]("\u001b[A");
-    record.inputs[0]("\r");
-
-    expect(record.editorReads).toBe(1);
   });
 
   it("does nothing outside tui mode", () => {

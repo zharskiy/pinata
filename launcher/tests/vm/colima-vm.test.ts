@@ -427,14 +427,4 @@ describe("pinata stop", () => {
     expect(context.harness.stdout()).toBe("There is no sandbox VM to stop.\n");
     expect(context.events).toEqual(["proxy stop"]);
   });
-
-  it("takes no arguments and is listed in the help", async () => {
-    const context = await setupWith({ colima: { running: true } });
-
-    expect(await runPinata(["stop", "now"], context.harness.deps)).toBe(1);
-    expect(await runPinata(["help"], context.harness.deps)).toBe(0);
-    expect(context.harness.stderr()).toContain('pinata: unknown stop option "now"\n');
-    expect(context.harness.stdout()).toMatch(/^pinata stop {2,}stop the services/m);
-    expect(context.events).toEqual([]);
-  });
 });

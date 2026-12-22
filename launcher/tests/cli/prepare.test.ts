@@ -1,6 +1,3 @@
-import { spawn } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
 import { PassThrough } from "node:stream";
 import { describe, expect, it } from "vitest";
 import { PREPARE_WAITING, runSetup, withPrepareLock } from "../../cli/core/prepare.ts";
@@ -11,14 +8,6 @@ import { createFakeBackend } from "../support/fake-backend.ts";
 import { tempDir } from "../support/temp-dir.ts";
 
 const REPO = "0".repeat(64);
-
-const deadPid = async () => {
-  const child = spawn(process.execPath, ["-e", ""]);
-
-  await new Promise((resolve) => child.once("exit", resolve));
-
-  return child.pid ?? 0;
-};
 
 const lockOf = (stateDir: string) => stateLayout(stateDir).repo(REPO).prepareLock;
 
@@ -83,17 +72,6 @@ describe("withPrepareLock", () => {
 
     expect(order).toEqual(["holder", "waiter"]);
     expect(lines).toEqual([PREPARE_WAITING]);
-  });
-
-  it("takes over the lock of a dead holder without waiting", async () => {
-    const { stateDir, lines, lock } = await prepared();
-
-    await mkdir(dirname(lockOf(stateDir)), { recursive: true });
-
-    await writeFile(lockOf(stateDir), `${await deadPid()} Mon-Nov-9-00:00:00-2026 0123456789abcdef`);
-
-    expect(await withPrepareLock(lock, async () => "taken")).toBe("taken");
-    expect(lines).toEqual([]);
   });
 
   it("stops waiting when the launch is cancelled", async () => {

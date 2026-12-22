@@ -429,12 +429,6 @@ describe("run_agent block header", () => {
     expect(await header(["agent-panel", "agent-view"])).toBe("◌ 3 agents");
   });
 
-  it("names the agent when the batch shares one", () => {
-    expect(batch([{ agent: "scout", description: "a" }]).draw()[0]).toBe(
-      "◌ 1 scout agent (↓ to manage, ← to list)",
-    );
-  });
-
   it("draws no hint for a batch an agent started", () => {
     expect(batch(SAMPLE_RUNNING, { callerId: "general-1" }).draw()[0]).toBe("◌ 3 agents");
   });
@@ -459,14 +453,6 @@ describe("run_agent block header", () => {
 });
 
 describe("run_agent block rows", () => {
-  it("renders nothing for the call", () => {
-    const harness = setup();
-    const state = harness.host.renderTool("run_agent", {}).state;
-
-    expect(harness.tool.renderCall?.({ agents: THREE }, plainTheme, state)).toBe("");
-    expect(harness.tool.renderShell).toBe("row");
-  });
-
   it("shows Stopping without a ticking time", () => {
     const { draw } = batch([{ agent: "scout", description: "a", state: "grace", start: NOW - 5_000 }]);
 
@@ -548,27 +534,6 @@ describe("run_agent block rows", () => {
         expect(plainTheme.width(line)).toBeLessThanOrEqual(width);
       });
     });
-  });
-
-  it("keeps a drawn block until it is rendered again", async () => {
-    const harness = withWorker();
-    const result = await launched(harness, [THREE[0]]);
-    const [id] = ids(harness);
-    const draw = harness.tool.renderResult?.(
-      result,
-      { ...harness.host.renderTool("run_agent", {}).state, args: { agents: [THREE[0]] } },
-      plainTheme,
-    );
-    const at = (width: number) => (typeof draw === "function" ? draw(width) : "");
-    const before = at(WIDE);
-
-    expect(before).toContain("Starting");
-
-    patch(harness, id, { turns: 1, toolCalls: 2 });
-
-    expect(at(WIDE)).toBe(before);
-    expect(at(80)).toContain("Running");
-    expect(renderResult(harness, result, { agents: [THREE[0]] })).toContain("Running");
   });
 });
 

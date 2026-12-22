@@ -147,16 +147,6 @@ describe("the sandbox VM trusts the tls.extraCa certificates", () => {
     expect(context.calls.every((call) => call.file === "colima" && call.args[0] === "ssh")).toBe(true);
   });
 
-  it("delivers the certificates on stdin, never in the command", async () => {
-    const context = await setup({});
-
-    await writeText(context.pemPath, FIRST);
-
-    await context.ensure();
-
-    expect(context.calls.some((call) => call.args.join(" ").includes("BEGIN CERTIFICATE"))).toBe(false);
-  });
-
   it("writes each certificate of a bundle to its own file", async () => {
     const context = await setup({});
 

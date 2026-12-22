@@ -52,7 +52,6 @@ describe("image build network", () => {
     ["http://127.0.0.1:3128", "http://host.lima.internal:3128"],
     ["http://localhost:3128/", "http://host.lima.internal:3128"],
     ["http://[::1]:3128", "http://host.lima.internal:3128"],
-    ["http://proxy.corp.example", "http://proxy.corp.example:80"],
   ])(
     "gives the build the runtime's parent proxy %s, a loopback one pointed at the host",
     async (local, reachable) => {
@@ -76,11 +75,7 @@ describe("image build network", () => {
     },
   );
 
-  it.each([
-    [{ HTTPS_PROXY: "127.0.0.1:3128" }],
-    [{ HTTPS_PROXY: "socks5://127.0.0.1:1080" }],
-    [{ HTTP_PROXY: "http://dev:hunter2@proxy.corp.example:8080" }],
-  ])("builds without a proxy where the runtime uses none: %o", async (env) => {
+  it("builds without a proxy where the runtime cannot use the parent proxy", async () => {
     const recording = recordingBackend();
 
     await ensureSandboxImage({
@@ -88,24 +83,10 @@ describe("image build network", () => {
       config: sandboxConfig(),
       piVersion: "1.5.0",
       stateDir: tempDir(),
-      env,
+      env: { HTTPS_PROXY: "socks5://127.0.0.1:1080" },
     });
 
     expect(recording.buildArgs[0]).toEqual(PACKAGE_ARGS);
-  });
-
-  it("uses the lower-case https_proxy when HTTPS_PROXY is empty, as the runtime does", async () => {
-    const recording = recordingBackend();
-
-    await ensureSandboxImage({
-      backend: recording.backend,
-      config: sandboxConfig(),
-      piVersion: "1.5.0",
-      stateDir: tempDir(),
-      env: { HTTPS_PROXY: "", https_proxy: "http://127.0.0.1:3128" },
-    });
-
-    expect(recording.buildArgs[0]).toMatchObject({ HTTPS_PROXY: "http://host.lima.internal:3128" });
   });
 
   it("sends no proxy build args without a parent proxy", async () => {

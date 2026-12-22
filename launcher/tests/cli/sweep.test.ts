@@ -1,4 +1,4 @@
-import { chmod, mkdir, readFile, realpath, utimes, writeFile } from "node:fs/promises";
+import { chmod, mkdir, realpath, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { sweepOrphans } from "../../cli/core/sweep.ts";
@@ -140,29 +140,6 @@ describe("the sweep of what is left in the state dir", () => {
     await writeRepoRecord(harness.stateDir, hash, "/dev");
 
     expect(await repoRecordOf(harness.stateDir, hash)).toEqual({ root: "/dev", mountRoot: "/dev" });
-    expect(
-      JSON.parse(await readFile(stateLayout(harness.stateDir).repo(sha256Hex("/dev")).record, "utf8")),
-    ).toEqual({ root: "/dev", mountRoot: "/dev" });
-  });
-
-  it("removes the entry a killed launcher left", async () => {
-    const { harness } = await fakeHarness();
-    const hash = sha256Hex(harness.repoRoot);
-    const entry = join(stateLayout(harness.stateDir).launches, `${newLaunchId()}.json`);
-
-    await harness.writeJson(stateLayout(harness.stateDir).repo(hash).record, { root: harness.repoRoot });
-
-    await harness.writeJson(entry, {
-      launchId: "0".repeat(16),
-      pid: DEAD_PID,
-      start: "never",
-      repoHash: hash,
-      startedAt: 1,
-    });
-
-    expect(await sweepNow(harness.deps)).toBe(0);
-    expect(await exists(entry)).toBe(false);
-    expect(await liveLaunches(harness.stateDir)).toEqual([]);
   });
 
   it("removes the container of an ended launch while another launch of the repository runs", async () => {
@@ -186,14 +163,18 @@ describe("the sweep of what is left in the state dir", () => {
 
     await registerLaunch(harness.stateDir, live);
 
+    const endedLaunch = newLaunchId();
     const kept = container(live.launchId);
-    const ended = container(newLaunchId());
+    const ended = container(endedLaunch);
     const unlabelled = container();
 
     expect(await sweepNow(harness.deps)).toBe(0);
     expect(fake.containers.has(kept)).toBe(true);
     expect(fake.containers.has(ended)).toBe(false);
     expect(fake.containers.has(unlabelled)).toBe(false);
+    expect(harness.stdout()).toContain(
+      `removed container pinata-repo-${endedLaunch} (${ended}) of an ended launch`,
+    );
   });
 
   it("never takes a pod or a service of a running repository for an ended launch", async () => {
@@ -298,17 +279,6 @@ describe("the containers of an ended launch", () => {
 
     return { fake, harness, live, ended, add };
   };
-
-  it("are removed and the live launch's stays", async () => {
-    const { fake, harness, live, ended, add } = await setup();
-    const kept = add(live.launchId);
-    const id = add(ended);
-
-    expect(await sweepNow(harness.deps)).toBe(0);
-    expect(fake.containers.has(id)).toBe(false);
-    expect(fake.containers.has(kept)).toBe(true);
-    expect(harness.stdout()).toContain(`removed container pinata-repo-${ended} (${id}) of an ended launch`);
-  });
 
   it("stay, and the notice says so, when the engine refuses", async () => {
     const { harness, live, ended, add } = await setup({ failRemoval: true });

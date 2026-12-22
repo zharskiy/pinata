@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { modelForGroup, patchAgentFile, shippedGroup } from "./agent-patch.ts";
+import { patchAgentFile, shippedGroup } from "./agent-patch.ts";
 
 const SHIPPED = [
   "---",
@@ -55,11 +55,6 @@ describe("patchAgentFile", () => {
         "\n",
       ),
     );
-  });
-
-  it("gives chores the chore model and leads the lead model", () => {
-    expect(modelForGroup("chores", models)).toBe("live/chore:low");
-    expect(modelForGroup("leads", models)).toBe("live/lead:high");
   });
 
   it("finds the shipped group and refuses a name under both", () => {

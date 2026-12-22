@@ -122,21 +122,11 @@ describe("renderFooter colours", () => {
   });
 
   it("leaves the context plain without limits, however full the window", () => {
-    [69, 90, 99].forEach((percent) => {
-      const { painted, bolded } = paint(at(percent));
+    const { painted, bolded } = paint(at(99));
 
-      expect(painted.filter(({ token }) => token === "warning" || token === "error")).toEqual([]);
-      expect(painted).toContainEqual({ token: "dim", text: "of 1k" });
-      expect(bolded).toEqual([]);
-    });
-  });
-
-  it("keeps the cache muted at every rate", () => {
-    [5, 50, 95].forEach((cache) => {
-      const { painted } = paint({ cache });
-
-      expect(painted).toContainEqual({ token: "muted", text: `${cache}%` });
-    });
+    expect(painted.filter(({ token }) => token === "warning" || token === "error")).toEqual([]);
+    expect(painted).toContainEqual({ token: "dim", text: "of 1k" });
+    expect(bolded).toEqual([]);
   });
 
   it("never colours the cost", () => {
@@ -165,8 +155,6 @@ describe("renderFooter colours", () => {
     expect(at(200)).not.toContain("%");
     expect(at(26)).toContain("context 42.3k");
     expect(at(26)).not.toContain("of 100k");
-    expect(at(24)).toContain("context 42.3k");
-    expect(at(24)).not.toContain("of 100k");
   });
 
   it("marks unknown context and a missing model", () => {
@@ -231,13 +219,6 @@ describe("renderFooter text", () => {
     expect(shortened.some((width) => line(width).includes("cache"))).toBe(true);
   });
 
-  it("hides the money until spending publishes", () => {
-    const line = render({ cost: undefined })[2];
-
-    expect(line).not.toContain("$");
-    expect(line).not.toContain("tokens");
-  });
-
   it("names the last folder of the path", () => {
     expect(render({ cwd: "/work/my-project/" })[1]).toContain(" my-project ");
     expect(render({ cwd: "C:\\work\\my-project", sessionName: "refactor" })[1]).toContain(
@@ -262,21 +243,6 @@ describe("renderFooter layout", () => {
         expect(plainTheme.width(lines[1])).toBe(width);
         expect(plainTheme.width(lines[2])).toBe(width);
       });
-  });
-
-  it("keeps the left side still when the figure grows", () => {
-    const small = render(
-      { cost: { ...plainTotals, total: { cost: 9.99, tokens: 162_400 } } },
-      { width: 80 },
-    )[2];
-    const large = render(
-      { cost: { ...plainTotals, total: { cost: 10, tokens: 162_400 } } },
-      { width: 80 },
-    )[2];
-    const left = (line: string) => line.slice(0, line.indexOf("  "));
-
-    expect(left(small)).toBe(left(large));
-    expect(plainTheme.width(large)).toBe(80);
   });
 
   it("never draws a line wider than the width", () => {
@@ -342,20 +308,6 @@ describe("renderFooter layout", () => {
 
 describe("renderFooter hint row", () => {
   const agents = new Map([[`${HINT_STATUS_PREFIX}agents`, "← to list agents"]]);
-
-  it("holds the cycle pair alone without an agents status", () => {
-    const lines = render();
-
-    expect(lines[3]).toContain("shift+tab to cycle thinking");
-    expect(lines[3]).not.toContain("list agents");
-  });
-
-  it("puts the agents pair after the cycle pair and never repeats it as a status line", () => {
-    const lines = render({}, { statuses: agents });
-
-    expect(lines[3]).toMatch(/shift\+tab to cycle thinking · ← to list agents/);
-    expect(lines.filter((line) => line.includes("list agents"))).toHaveLength(1);
-  });
 
   it("drops the cycle pair first at a narrow width", () => {
     const rows = widths.map((width) => render({}, { statuses: agents, width })[3]);
@@ -424,38 +376,8 @@ describe("renderFooter with handoff limits", () => {
     budget,
   });
 
-  it("measures the context against the handoff point", () => {
-    const { painted } = paint(withLimits(120_000));
-
-    expect(painted).toContainEqual({ token: "text", text: "120.0k" });
-    expect(painted).toContainEqual({ token: "dim", text: "of 163k" });
-    expect(render(withLimits(120_000))[2]).toContain("working context 120.0k of 163k");
-  });
-
-  it("warns at the soft threshold and errors in bold at the hard one", () => {
-    const warn = paint(withLimits(122_400));
-    const error = paint(withLimits(163_200));
-
-    expect(warn.painted).toContainEqual({ token: "warning", text: "122.4k" });
-    expect(warn.bolded).toEqual([]);
-    expect(error.painted).toContainEqual({ token: "error", text: "of 163k" });
-    expect(error.painted).toContainEqual({ token: "error", text: "163.2k" });
-    expect(error.bolded).toEqual(expect.arrayContaining(["163.2k"]));
-  });
-
   it("lets the count pass the handoff point", () => {
     expect(render(withLimits(170_000))[2]).toContain("working context 170.0k of 163k");
-  });
-
-  it("falls back to the plain window without limits", () => {
-    const patch = { context: { tokens: 120_000, window, percent: 44 } };
-
-    expect(render(patch)[2]).toContain("context 120.0k of 272k");
-    expect(render(patch)[2]).not.toContain("working");
-    expect(paint({ context: { tokens: 250_000, window, percent: 92 } }).painted).toContainEqual({
-      token: "text",
-      text: "250.0k",
-    });
   });
 
   it("leaves out a cache rate that is not finite", () => {

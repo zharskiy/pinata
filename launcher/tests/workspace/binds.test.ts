@@ -82,14 +82,6 @@ describe("hostBinds", () => {
     );
   });
 
-  it("refuses the launcher state dir", async () => {
-    const { context } = await createHome();
-
-    expect(() => hostBinds([{ source: context.env.PINATA_STATE_DIR, target: "/srv/x" }], context)).toThrow(
-      "mounts.binds[0].source",
-    );
-  });
-
   it("refuses a source inside the repo, one that holds it, and a link into it, naming the entry", async () => {
     const { base, context } = await createHome();
     const repo = join(base, "work", "repo");

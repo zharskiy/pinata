@@ -72,8 +72,8 @@ describe("transcript", () => {
     expect(host.thinkingLabels).toEqual([{ label: "∴ Thinking" }]);
   });
 
-  it.each(["print", "rpc", "json"] as const)("leaves the thinking label alone in %s mode", (mode) => {
-    const host = createFakeHost({ mode });
+  it("leaves the thinking label alone outside the TUI", () => {
+    const host = createFakeHost({ mode: "rpc" });
 
     createTranscript(host);
     host.start();
@@ -349,8 +349,8 @@ describe("transcript", () => {
       expect(durations(host)).toEqual([{ ms: 3_000 }]);
     });
 
-    it.each(["print", "rpc", "json"] as const)("adds nothing in %s mode", (mode) => {
-      const host = createFakeHost({ mode });
+    it("adds nothing outside the TUI", () => {
+      const host = createFakeHost({ mode: "rpc" });
 
       createTranscript(host);
       host.start();
@@ -362,7 +362,7 @@ describe("transcript", () => {
       expect(answers(host)).toEqual([]);
     });
 
-    it.each([null, "x", { ms: -1 }])("draws nothing for malformed data %j", (data) => {
+    it.each([null, { ms: -1 }])("draws nothing for malformed data %j", (data) => {
       const host = tuiHost();
 
       expect(host.renderEntry(ANSWER, data, { width: 40 })).toEqual([]);

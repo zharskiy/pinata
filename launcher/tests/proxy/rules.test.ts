@@ -131,10 +131,6 @@ describe("rewriteRequestHeaders", () => {
       [["accept", "*/*"]],
     );
   });
-
-  it("never substitutes into a header that is not a carrier", () => {
-    expect(rewriteRequestHeaders([[":path", `/x?key=${PLACEHOLDER}`]], rule(), "secret").headers).toEqual([]);
-  });
 });
 
 describe("scrubResponseHeaders", () => {

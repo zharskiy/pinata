@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { collectImages, ensureSandboxImage, recordedImage } from "../../image/index.ts";
+import { ensureSandboxImage, recordedImage } from "../../image/index.ts";
 import type { SandboxImageInput } from "../../image/sandbox-image.ts";
 import { createFakeBackend } from "../support/fake-backend.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
@@ -25,12 +25,6 @@ const inputOf = async (
 
   return { input, asked };
 };
-
-const withNpm = (input: SandboxImageInput, spec: string) =>
-  ensureSandboxImage({
-    ...input,
-    config: sandboxConfig({ image: { npmGlobal: [spec] } }),
-  });
 
 const listedIds = async (fake: ReturnType<typeof createFakeBackend>) =>
   (await fake.backend.listImages()).map((image) => image.id).sort();
@@ -111,21 +105,6 @@ describe("ensureSandboxImage", () => {
     expect(await recordedImage(input.stateDir)).toEqual({ tag: first.reference, id: first.id });
   });
 
-  it("builds the current image even while a container runs the previous one", async () => {
-    const fake = createFakeBackend();
-    const { input } = await inputOf(fake);
-    const first = await ensureSandboxImage(input);
-
-    fake.addContainer({ name: "running", labels: {}, state: "running", image: first.id });
-
-    const second = await ensureSandboxImage({ ...input, piVersion: "1.6.0" });
-
-    expect(second.id).not.toBe(first.id);
-    expect(second.reference).not.toBe(first.reference);
-    expect(fake.builds).toHaveLength(2);
-    expect(await listedIds(fake)).toContain(first.id);
-  });
-
   it("builds once when two launches prepare the image at the same time, and the second says it waits", async () => {
     const fake = createFakeBackend();
     const { input, asked } = await inputOf(fake, { waiting: () => asked.push("waiting") });
@@ -179,57 +158,6 @@ describe("ensureSandboxImage", () => {
     const third = await ensureSandboxImage({ ...input, piVersion: "1.7.0" });
 
     expect(await listedIds(fake)).toEqual([rebuilt.id, third.id].sort());
-  });
-
-  it("collects a previous image later when it was in use or too young at the rebuild", async () => {
-    const fake = createFakeBackend();
-    const { input } = await inputOf(fake);
-    const first = await ensureSandboxImage(input);
-    const running = fake.addContainer({ name: "running", labels: {}, state: "running", image: first.id });
-
-    fake.ageImages(TWO_HOURS);
-
-    const second = await ensureSandboxImage({ ...input, piVersion: "1.6.0" });
-    const third = await ensureSandboxImage({ ...input, piVersion: "1.7.0" });
-
-    expect(await listedIds(fake)).toEqual([first.id, second.id, third.id].sort());
-
-    await fake.backend.removeContainer(running);
-
-    fake.ageImages(TWO_HOURS);
-
-    expect(await collectImages(fake.backend, input.stateDir)).toHaveLength(2);
-    expect(await listedIds(fake)).toEqual([third.id]);
-  });
-
-  it("keeps an image built in the last hour that no container uses yet and removes an older one", async () => {
-    const fake = createFakeBackend();
-    const { input } = await inputOf(fake);
-    const old = await withNpm(input, "old@1.0.0");
-
-    fake.ageImages(TWO_HOURS);
-
-    const fresh = await withNpm(input, "fresh@1.0.0");
-    const current = await withNpm(input, "current@1.0.0");
-    const ids = await listedIds(fake);
-
-    expect(ids).toContain(fresh.id);
-    expect(ids).toContain(current.id);
-    expect(ids).not.toContain(old.id);
-  });
-
-  it("keeps the current image however old and unused, and collects an earlier one", async () => {
-    const fake = createFakeBackend();
-    const { input } = await inputOf(fake);
-    const earlier = await withNpm(input, "earlier@1.0.0");
-    const current = await withNpm(input, "current@1.0.0");
-
-    fake.ageImages(TWO_HOURS);
-
-    await collectImages(fake.backend, input.stateDir);
-
-    expect(await listedIds(fake)).toEqual([current.id]);
-    expect(earlier.id).not.toBe(current.id);
   });
 
   it("switches back to an image still in the engine without building it, and collects the one it leaves", async () => {

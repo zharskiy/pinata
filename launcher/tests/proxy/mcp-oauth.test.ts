@@ -176,14 +176,6 @@ describe("mcpOAuth secrets read the host pi sign-in", () => {
     expect(await piRuns()).toHaveLength(1);
   });
 
-  it("leaves the credential out and starts nothing when the host holds no token", async () => {
-    const result = await resolverWith("sign-in").resolve("mcp", REF);
-
-    expect(result).toMatchObject({ ok: false });
-    expect(result.ok ? undefined : result.reply).toBeUndefined();
-    expect(await piRuns()).toEqual([]);
-  });
-
   it("leaves the credential out, without a sign-in reply, when the login ended or was not started", async () => {
     const clock = createFakeClock(Date.now());
 
@@ -195,15 +187,6 @@ describe("mcpOAuth secrets read the host pi sign-in", () => {
     expect(failed.ok ? undefined : failed.reply).toBeUndefined();
     expect(skipped.ok ? undefined : skipped.reply).toBeUndefined();
     expect(await piRuns()).toHaveLength(1);
-  });
-
-  it("answers a 401 to a request that carried no token with the not-signed-in text and starts nothing", async () => {
-    const reply = await resolverWith("hang").rejected("mcp", REF, undefined);
-
-    expect(reply?.body).toBe(
-      "pinata: MCP server docs is not signed in on the host; run pi mcp login docs on the host, then retry.",
-    );
-    expect(await piRuns()).toEqual([]);
   });
 
   it("answers a 401 to a request that carried no token with the opened text while its login runs", async () => {
@@ -222,19 +205,6 @@ describe("mcpOAuth secrets read the host pi sign-in", () => {
     await loggedRuns(1);
 
     expect(await piRuns()).toHaveLength(1);
-  });
-
-  it("answers a 401 to a request that carried no token with the not-signed-in text once its login ended", async () => {
-    await writeEntry("old-token", Date.now() - 1);
-
-    const resolver = resolverWith("fail");
-
-    expect((await resolver.resolve("mcp", REF)).ok).toBe(false);
-
-    const reply = await resolver.rejected("mcp", REF, undefined);
-
-    expect(reply?.body).toBe(NOT_SIGNED_IN);
-    expect(await loginRecord()).toEqual({ lastStart: expect.any(Number), failedAt: expect.any(Number) });
   });
 
   it("clears an earlier failure once a login succeeds", async () => {

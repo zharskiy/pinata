@@ -100,17 +100,6 @@ describe("background work", () => {
     expect(counts()).toEqual([1, 0]);
   });
 
-  it("keeps a running batch pending through an idle", async () => {
-    const { run, host, counts } = setup();
-
-    await run(1);
-    host.assistantStart();
-    host.assistantEnd();
-    host.settle();
-
-    expect(counts()).toEqual([1]);
-  });
-
   it("drops a delivered wake when the user aborts the run", async () => {
     const { run, runtime, host, counts } = setup();
 

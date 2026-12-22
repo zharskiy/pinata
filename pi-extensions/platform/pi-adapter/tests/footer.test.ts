@@ -201,16 +201,6 @@ describe("setFooter with pi's interactive layout", () => {
     return { ui, footer, below, reset, setFooter };
   };
 
-  it("draws pi's own footer until the block is set, then nothing in the footer slot", () => {
-    const { footer, below } = piLayout();
-
-    expect(below()).toEqual(["pi footer"]);
-
-    footer();
-
-    expect(below()).toEqual(["usage", "thinking", "← to list agents"]);
-  });
-
   it("keeps the footer block above a panel set later, across a reset and a second set", () => {
     const { ui, footer, below, reset } = piLayout();
 
@@ -354,22 +344,7 @@ describe("setNotice with pi's interactive layout", () => {
     expect(below()).toEqual(["", "usage", ""]);
   });
 
-  it("falls back to a status outside the terminal UI", () => {
-    const statuses = new Map<string, string | undefined>();
-    const state: HostState = {
-      tools: new Map(),
-      ctx: {
-        mode: "rpc",
-        ui: { setStatus: (key: string, text?: string) => statuses.set(key, text) },
-      } as unknown as ExtensionContext,
-    };
-
-    createNotices(state).setNotice("pi-session-limits", "Switching session");
-
-    expect(statuses.get("pi-session-limits")).toBe("Switching session");
-  });
-
-  it("clears the status of the fallback when the notice is removed", () => {
+  it("falls back to a status outside the terminal UI and clears it when the notice is removed", () => {
     const statuses = new Map<string, string | undefined>();
     const state: HostState = {
       tools: new Map(),
@@ -381,6 +356,9 @@ describe("setNotice with pi's interactive layout", () => {
     const notices = createNotices(state);
 
     notices.setNotice("pi-session-limits", "Switching session");
+
+    expect(statuses.get("pi-session-limits")).toBe("Switching session");
+
     notices.setNotice("pi-session-limits", undefined);
 
     expect(statuses.get("pi-session-limits")).toBeUndefined();

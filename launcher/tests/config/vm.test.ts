@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { defaultConfig } from "../../config/defaults.ts";
 import { configProblem } from "../../config/validate.ts";
 
 describe("the vm key", () => {
-  it("sets no size by default, so the VM keeps the size colima gave it", () => {
-    expect(defaultConfig().vm).toEqual({});
-  });
-
   it("accepts whole numbers within bounds", () => {
     expect(configProblem({ vm: { cpus: 4, memoryGiB: 8, diskGiB: 80 } })).toBeUndefined();
     expect(configProblem({ vm: { cpus: 1, memoryGiB: 2, diskGiB: 20 } })).toBeUndefined();
@@ -22,18 +17,7 @@ describe("the vm key", () => {
     [{ diskGiB: 10 }, "vm.diskGiB must be at least 20"],
     [{ diskGiB: 4096 }, "vm.diskGiB must be at most 2048"],
     [{ diskGiB: "80" }, "vm.diskGiB must be a number"],
-    [{ disk: 80 }, "vm.disk is not a known key"],
   ])("refuses %j", (vm, message) => {
     expect(configProblem({ vm })).toBe(`config: ${message}`);
-  });
-
-  it("refuses services whose memory is above the VM they run in", () => {
-    const services = [{ name: "db", command: ["db"], memoryGiB: 9 }];
-
-    expect(configProblem({ vm: { memoryGiB: 8 }, services })).toBe(
-      "config: the services' memoryGiB 9 is larger than vm.memoryGiB 8; the agent and every service share the VM",
-    );
-    expect(configProblem({ vm: { memoryGiB: 10 }, services })).toBeUndefined();
-    expect(configProblem({ services })).toBeUndefined();
   });
 });

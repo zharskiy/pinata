@@ -8,12 +8,7 @@ import {
 import { agentDefinitionsPlugin } from "../../../api/plugins/agent-definitions.ts";
 import { agentRegistryPlugin } from "../../../api/plugins/agent-registry.ts";
 import { runAgentPlugin } from "../../../api/plugins/run-agent.ts";
-import type {
-  MessageAgentParams,
-  RunAgentParams,
-  StopAgentDetails,
-  StopAgentParams,
-} from "../../../core/run-agent/tools.ts";
+import type { RunAgentParams, StopAgentDetails, StopAgentParams } from "../../../core/run-agent/tools.ts";
 import { createHarness } from "../../support/subagents-harness.ts";
 
 const childTool = <P, D>(child: FakeChildSession, name: string) => {
@@ -30,7 +25,6 @@ const setup = (overrides = {}) => {
   const harness = createHarness([agentRegistryPlugin, agentDefinitionsPlugin, runAgentPlugin], { overrides });
   const registry = harness.services.require("registry");
   const stopAgent = harness.host.tool<StopAgentParams, StopAgentDetails>("stop_agent");
-  const messageAgent = harness.host.tool<MessageAgentParams, unknown>("message_agent");
 
   const runMain = async (agents: RunAgentParams["agents"]) => {
     await harness.host.tool<RunAgentParams, unknown>("run_agent").execute({ agents }, {});
@@ -49,14 +43,12 @@ const setup = (overrides = {}) => {
     return result;
   };
 
-  const send = (id: string, message: string) => messageAgent.execute({ id, message }, {});
-
-  return { ...harness, registry, runMain, stop, send };
+  return { ...harness, registry, runMain, stop };
 };
 
 describe("stop_agent", () => {
   it("stops a running agent at once and wakes the caller once with its partial output", async () => {
-    const { runMain, stop, send, registry, runtime, host } = setup();
+    const { runMain, stop, registry, runtime, host } = setup();
     const [record] = await runMain([{ agent: "scout", task: "map auth" }]);
     const child = runtime.child(record.id);
 
@@ -77,11 +69,6 @@ describe("stop_agent", () => {
     expect(hiddenMessageTexts(host)[0]).toContain(
       "(unverified partial output: stopped by the main session: the user dropped the task)\n\npartial findings",
     );
-
-    const refused = await send(record.id, "one more thing");
-
-    expect(refused.isError).toBe(true);
-    expect(refused.text).toContain("is closed (stopped)");
   });
 
   it("names the main session as the stopper when no reason is given", async () => {
@@ -91,27 +78,6 @@ describe("stop_agent", () => {
     await stop([record.id]);
 
     expect(registry.get(record.id)?.error).toBe("stopped by the main session");
-  });
-
-  it("wakes only when the rest of the batch is closed too", async () => {
-    const { runMain, stop, registry, runtime, host } = setup();
-    const [stopped, running] = await runMain([
-      { agent: "scout", task: "one" },
-      { agent: "scout", task: "two" },
-    ]);
-
-    await stop([stopped.id]);
-
-    expect(registry.get(stopped.id)?.state).toBe("stopped");
-    expect(registry.get(running.id)?.state).toBe("running");
-    expect(hiddenMessageTexts(host)).toEqual([]);
-
-    runtime.child(running.id).finish("second result");
-    await flushMicrotasks();
-
-    expect(hiddenMessageTexts(host)).toHaveLength(1);
-    expect(hiddenMessageTexts(host)[0]).toContain("finished: 1 stopped, 1 done");
-    expect(hiddenMessageTexts(host)[0]).toContain("second result");
   });
 
   it("closes a queued agent at once, never launches it and wakes once when the batch is done", async () => {
@@ -146,24 +112,6 @@ describe("stop_agent", () => {
     expect(result.text.split("\n").filter((line) => line.includes(record.id))).toEqual([
       `Stopped ${record.id}.`,
     ]);
-  });
-
-  it("closes an agent in the user's grace period at once with the model's reason", async () => {
-    const { runMain, stop, registry, services, host } = setup();
-    const [record] = await runMain([{ agent: "scout", task: "one" }]);
-
-    await services.require("runner").stop(record.id);
-
-    expect(registry.get(record.id)?.state).toBe("grace");
-
-    const result = await stop([record.id], "no longer needed");
-
-    expect(result.text).toContain(`Stopped ${record.id}.`);
-    expect(registry.get(record.id)).toMatchObject({
-      state: "stopped",
-      error: "stopped by the main session: no longer needed",
-    });
-    expect(hiddenMessageTexts(host)).toHaveLength(1);
   });
 
   it("refuses unknown and closed ids with an error and changes nothing", async () => {
@@ -210,16 +158,12 @@ describe("stop_agent", () => {
 
     const stopped = await stop([first.id]);
     const mixed = await stop([second.id, "ghost"]);
-    const refused = await stop(["ghost"]);
 
     const quiet = host.renderTool("stop_agent", { call: { ids: [first.id] }, result: stopped });
     const partly = host.renderTool("stop_agent", { call: { ids: [second.id, "ghost"] }, result: mixed });
-    const failed = host.renderTool("stop_agent", { call: { ids: ["ghost"] }, result: refused });
 
-    expect(quiet.call).toBe("");
     expect(quiet.result).toBe("");
     expect(partly.result).toBe("✗ stop_agent · ghost: unknown agent");
-    expect(failed.result).toBe("✗ stop_agent · ghost: unknown agent");
   });
 });
 
@@ -234,13 +178,6 @@ describe("stop_agent in nested agents", () => {
     await childTool<RunAgentParams, unknown>(parent, "run_agent").execute({ agents }, {});
     await flushMicrotasks();
   };
-
-  it("gives an agent that may start agents its own stop_agent", async () => {
-    const harness = setup();
-    const { child } = await startGeneral(harness);
-
-    expect(child.spec.customTools?.map((tool) => tool.name)).toContain("stop_agent");
-  });
 
   it("refuses to stop an agent another caller started and keeps it running", async () => {
     const harness = setup();

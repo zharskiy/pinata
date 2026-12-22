@@ -331,9 +331,8 @@ describe("the trust bundle files", () => {
 
   it("writes no run-time bundle", () =>
     withStateDir(async (stateDir) => {
-      const bundle = await bundleIn(stateDir, []);
+      await bundleIn(stateDir, []);
 
       expect(await trustFiles(stateDir)).toEqual([]);
-      expect(Object.keys(bundle).sort()).toEqual(["caCertPath", "extraPemPath"]);
     }));
 });

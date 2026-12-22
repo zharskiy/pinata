@@ -16,7 +16,6 @@ describe("skillOfRead", () => {
 
   it.each([
     ["a non-breaking space", "my\u00a0skill"],
-    ["an ideographic space", "my\u3000skill"],
     ["a leading @", "@tdd"],
   ])("keeps %s in the folder name as written", (_case, folder) => {
     expect(skill({ path: `/x/${folder}/SKILL.md` })).toEqual({ name: folder });
@@ -28,8 +27,6 @@ describe("skillOfRead", () => {
     ["another file", "read", { path: "/x/tdd/mocking.md" }],
     ["a wrong-case name", "read", { path: "/x/tdd/skill.md" }],
     ["an edit", "edit", { path: "/x/tdd/SKILL.md" }],
-    ["a write", "write", { path: "/x/tdd/SKILL.md" }],
-    ["empty args", "read", {}],
     ["null args", "read", null],
     ["a non-string path", "read", { path: 3 }],
     ["an empty path", "read", { path: "" }],

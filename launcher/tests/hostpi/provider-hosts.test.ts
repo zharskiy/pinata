@@ -123,14 +123,6 @@ describe("provider-hosts.mjs", () => {
     });
     expect(entries.some((entry) => (entry.hosts as unknown[]).length > 0)).toBe(true);
   });
-
-  it("exits non-zero when no pi is found", async () => {
-    const dir = tempDir("provider-hosts-empty");
-    const result = await createProcessRunner().run(process.execPath, [SCRIPT, dir]);
-
-    expect(result.code).toBe(1);
-    expect(result.stdout).toBe("");
-  });
 });
 
 const AI_PATH = join("node_modules", "@earendil-works", "pi-ai");

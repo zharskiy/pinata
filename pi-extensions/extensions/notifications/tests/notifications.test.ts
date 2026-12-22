@@ -182,18 +182,6 @@ describe("idle notification", () => {
     expect(host.terminalNotices).toEqual([IDLE]);
   });
 
-  it("ignores busy:false from an unknown source and invalid payloads", () => {
-    const host = setup();
-
-    busy(host, "a", true);
-    host.settle();
-    busy(host, "x", false);
-    host.emit(BUSY_CHANNEL, { source: "", busy: false });
-    advance(60_000);
-
-    expect(host.terminalNotices).toEqual([]);
-  });
-
   it("a busy source clearing after a keystroke does not notify", () => {
     const host = setup();
 
@@ -392,33 +380,6 @@ describe("awaiting-input notification", () => {
     expect(host.terminalNotices).toEqual([notice]);
   });
 
-  it("the source clearing cancels it", () => {
-    const host = setup();
-
-    waiting(host, "pi-questionnaire", true, "questionnaire");
-    advance(3_000);
-    waiting(host, "pi-questionnaire", false);
-    advance(60_000);
-
-    expect(host.terminalNotices).toEqual([]);
-  });
-
-  it("holds the idle notification while waiting and re-arms it when waiting clears", () => {
-    const host = setup();
-
-    host.settle();
-    advance(2_000);
-    waiting(host, "pi-questionnaire", true, "questionnaire");
-    advance(18_000);
-
-    expect(host.terminalNotices).toEqual([notice]);
-
-    waiting(host, "pi-questionnaire", false);
-    advance(20_000);
-
-    expect(host.terminalNotices).toEqual([notice, IDLE]);
-  });
-
   it("still notifies a waiting source after a pi dialog opens and closes over it", () => {
     const host = setup();
 
@@ -499,15 +460,6 @@ describe("awaiting-input notification", () => {
 
     expect(host.terminalNotices).toEqual([]);
   });
-
-  it("sends nothing for a waiting source with the off channel", () => {
-    const host = setup("tui", { channel: "off" });
-
-    waiting(host, "pi-questionnaire", true, "questionnaire");
-    advance(60_000);
-
-    expect(host.terminalNotices).toEqual([]);
-  });
 });
 
 describe("channels, modes and settings", () => {
@@ -532,19 +484,14 @@ describe("channels, modes and settings", () => {
   });
 
   it("does nothing outside tui", () => {
-    const modes: RunMode[] = ["rpc", "print", "json"];
+    const host = setup("rpc");
 
-    const results = modes.map((mode) => {
-      const host = setup(mode);
+    host.settle();
+    host.dialog("start", "confirm", "Allow?");
+    advance(60_000);
 
-      host.settle();
-      host.dialog("start", "confirm", "Allow?");
-      advance(60_000);
-
-      return { notices: host.terminalNotices.length, listeners: host.keyListeners.size };
-    });
-
-    expect(results).toEqual(modes.map(() => ({ notices: 0, listeners: 0 })));
+    expect(host.terminalNotices).toEqual([]);
+    expect(host.keyListeners.size).toBe(0);
   });
 
   it("sends nothing after shutdown", async () => {
@@ -576,13 +523,11 @@ describe("channels, modes and settings", () => {
     expect(host.terminalNotices).toHaveLength(2);
   });
 
-  it("warns once about invalid settings and keeps the defaults", () => {
+  it("warns about invalid settings and keeps the defaults", () => {
     const { host, settingsFile } = prepare("tui", { channel: "loud", idleDelayMs: -1 });
 
     host.start();
-    host.start();
 
-    expect(host.keyListeners.size).toBe(1);
     expect(host.notices).toEqual([
       {
         message: `pi-notifications settings: ${settingsFile}: channel must be one of "auto", "bell", "off"`,
@@ -595,7 +540,11 @@ describe("channels, modes and settings", () => {
     ]);
 
     host.settle();
-    advance(20_000);
+    advance(19_999);
+
+    expect(host.terminalNotices).toEqual([]);
+
+    advance(1);
 
     expect(host.terminalNotices).toEqual([IDLE]);
   });

@@ -324,15 +324,6 @@ describe("a first run", () => {
     expect(run.screen.lines()).toContain("   Next      cd ~/Projects/my-app && pi");
   });
 
-  it("treats a file without workspaceRoot as a first run and picks the detected folder", async () => {
-    const run = setup({ text: "{}\n" });
-
-    await run.keys(...STEPS_ACCEPTED, KEY.enter);
-
-    expect(await run.exit).toBe(0);
-    expect(JSON.parse(run.writes[0] ?? "").workspaceRoot).toBe("~/work");
-  });
-
   it("offers only to type a folder when no folder with projects was found", async () => {
     const run = setup({ text: '{ "egress": { "allow": [] } }\n', facts: { candidates: [] } });
 

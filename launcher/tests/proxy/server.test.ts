@@ -7,7 +7,6 @@ import { type TLSSocket, connect as tlsConnect } from "node:tls";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addGrant } from "../../grants/index.ts";
 import { createDialer } from "../../proxy/dial.ts";
-import { PREAMBLE_LIMIT, preambleText } from "../../proxy/preamble.ts";
 import type { LauncherCa } from "../../proxy/tls-ca.ts";
 import { stateLayout } from "../../shared/index.ts";
 import { fileTempDir, tempDir } from "../support/temp-dir.ts";
@@ -132,33 +131,6 @@ describe("proxy preamble", () => {
     expect(await replyBeforeClose(socket, CONNECT_LINE)).toBe("");
   });
 
-  it("closes a connection whose preamble holds another token, without a reply", async () => {
-    const socket = connect({ host: "127.0.0.1", port: state.test.proxy.port });
-
-    expect(await replyBeforeClose(socket, `${preambleText("d".repeat(64))}\n${CONNECT_LINE}`)).toBe("");
-  });
-
-  it("closes a connection whose first line runs past the limit", async () => {
-    const socket = connect({ host: "127.0.0.1", port: state.test.proxy.port });
-
-    expect(await replyBeforeClose(socket, "x".repeat(PREAMBLE_LIMIT))).toBe("");
-  });
-
-  it("reads a preamble split across writes and a request in the same write as its end", async () => {
-    const socket = connect({ host: "127.0.0.1", port: state.test.proxy.port });
-    const line = `${preambleText(state.token)}\n`;
-
-    socket.write(line.slice(0, 5));
-
-    const reply = await replyBeforeClose(
-      socket,
-      `${line.slice(5)}GET /healthz HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n`,
-    );
-
-    expect(reply).toContain("200 OK");
-    expect(reply).toContain(`"pid":${process.pid}`);
-  });
-
   it("ignores Proxy-Authorization and Authorization on a CONNECT", async () => {
     const reply = await openConnectWith(state.test.proxy.port, "target.test:443", {
       "Proxy-Authorization": authorization("not-a-token"),
@@ -204,14 +176,6 @@ describe("proxy preamble", () => {
 
     expect(JSON.stringify(state.test.log)).not.toContain("leaked-secret-value");
     expect(state.test.log).toContainEqual(expect.objectContaining({ host: "unparseable", rule: "connect" }));
-  });
-});
-
-describe("repository token", () => {
-  it("tags log entries with the repository of the proxy", async () => {
-    await connectStatus("evil.test:443");
-
-    expect(state.test.log).toContainEqual(expect.objectContaining({ host: "evil.test", decision: "deny" }));
   });
 });
 

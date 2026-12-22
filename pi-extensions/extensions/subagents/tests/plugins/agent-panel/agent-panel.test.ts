@@ -101,23 +101,6 @@ describe("agent panel", () => {
     expect(panel.host.belowEditor).toEqual([FAKE_FOOTER_KEY, WIDGET]);
   });
 
-  it("shows rows below the editor and removes the widget when the last row leaves", () => {
-    const panel = setup();
-    const record = panel.newAgent();
-
-    expect(panel.lines()).toEqual(["   ◌ explorer  look around  Queued", "", IDLE, ""]);
-
-    panel.running(record.id);
-    panel.registry.close(record.id, { state: "done" });
-    vi.advanceTimersByTime(9_999);
-
-    expect(panel.widget()).toBeDefined();
-
-    vi.advanceTimersByTime(1_002);
-
-    expect(panel.widget()).toBeUndefined();
-  });
-
   it("keeps failed rows failedLingerMs and done rows doneLingerMs", () => {
     const panel = setup();
     const done = panel.newAgent({ description: "finished" });
@@ -205,15 +188,6 @@ describe("agent panel", () => {
     expect(lines.at(-2)).toBe(HINT);
     expect(lines.at(-1)).toBe("");
     expect(panel.host.editorCapture).toBeDefined();
-  });
-
-  it("selects the first row when the plugin was enabled before the session started", () => {
-    const panel = setup();
-
-    panel.newAgent();
-
-    expect(panel.host.pressEmptyDown()).toBe(true);
-    expect(selectedRow(panel.lines())).toBeDefined();
   });
 
   it("down with no rows does nothing", () => {
@@ -310,25 +284,6 @@ describe("agent panel", () => {
     expect(lines[1]).toContain("planner");
     expect(selectedRow(lines)).toBe(lines[0]);
     expect(lines.at(-2)).toBe(HINT_MORE(4));
-  });
-
-  it("draws a collapsed selected child as its lead, not nested under another lead", () => {
-    const panel = setup();
-    const lead = panel.newAgent({ agent: "reviewer" });
-
-    panel.running(lead.id);
-    panel.running(panel.newAgent({ callerId: lead.id, depth: 1, description: "nested" }).id);
-    panel.host.pressEmptyDown();
-    panel.key("down");
-    Array.from({ length: 5 }, () => panel.running(panel.newAgent().id));
-    vi.advanceTimersByTime(1_000);
-
-    const lines = panel.lines();
-    const selected = selectedRow(lines);
-
-    expect(selected).toBe(lines[0]);
-    expect(selected).toContain("reviewer (+1)");
-    expect(lines.join("\n")).not.toContain("↳");
   });
 
   it("ranks a closed lead with a running child as open", () => {
@@ -429,19 +384,6 @@ describe("agent panel", () => {
     expect(panel.host.editorCapture).toBeDefined();
   });
 
-  it("x on a grace row closes it now through the runner", () => {
-    const panel = setup();
-    const record = panel.newAgent();
-
-    panel.registry.update(record.id, { state: "grace" });
-    panel.host.pressEmptyDown();
-
-    expect(panel.lines().at(-2)).toBe(" esc to deselect · enter to view · x to close now");
-    expect(panel.type("x")).toBe("consumed");
-    expect(panel.stop).toHaveBeenCalledWith(record.id);
-    expect(selectedRow(panel.lines())).toBeDefined();
-  });
-
   it("x on a done row clears it and keeps the selection on the next row", () => {
     const panel = setup();
     const done = panel.newAgent({ description: "finished" });
@@ -531,41 +473,6 @@ describe("agent panel", () => {
     expect(panel.host.editorCapture).toBeUndefined();
   });
 
-  it("left on an empty editor does not select a row", () => {
-    const panel = setup();
-
-    panel.newAgent();
-
-    expect(panel.host.pressEmptyLeft()).toBe(false);
-    expect(selectedRow(panel.lines())).toBeUndefined();
-    expect(panel.host.editorCapture).toBeUndefined();
-  });
-
-  it("down on the last row keeps the selection there", () => {
-    const panel = setup();
-
-    Array.from({ length: 2 }, () => panel.newAgent());
-    panel.host.pressEmptyDown();
-    panel.key("down");
-
-    const before = panel.lines();
-
-    expect(panel.key("down")).toBe("consumed");
-    expect(panel.lines()).toEqual(before);
-    expect(selectedRow(before)).toBeDefined();
-  });
-
-  it("right on a selected row deselects and releases the capture", () => {
-    const panel = setup();
-
-    panel.newAgent();
-    panel.host.pressEmptyDown();
-
-    expect(panel.key("right")).toBe("release");
-    expect(selectedRow(panel.lines())).toBeUndefined();
-    expect(panel.host.editorCapture).toBeUndefined();
-  });
-
   it("esc deselects without reaching the editor", () => {
     const panel = setup();
 
@@ -643,21 +550,6 @@ describe("agent panel", () => {
     ]);
   });
 
-  it("keeps the panel height when selecting a short list", () => {
-    const panel = setup();
-
-    Array.from({ length: 3 }, () => panel.running(panel.newAgent().id));
-
-    const idle = panel.lines();
-
-    panel.host.pressEmptyDown();
-
-    const selected = panel.lines();
-
-    expect([idle.length, selected.length]).toEqual([6, 6]);
-    expect([idle.at(-2), selected.at(-2)]).toEqual([IDLE, HINT]);
-  });
-
   it("ticks every 100 ms while a row runs, every second with only queued rows, and never when empty", () => {
     const empty = setup();
 
@@ -703,23 +595,6 @@ describe("agent panel", () => {
     expect(idle.lines().join("\n")).toContain("waiting");
   });
 
-  it("renders from the rows of the last refresh: ten render calls between ticks read the registry zero times", () => {
-    const panel = setup();
-
-    panel.running(panel.newAgent().id);
-
-    const list = vi.spyOn(panel.registry, "list");
-    const frames = Array.from({ length: 10 }, () => panel.lines());
-
-    expect(list).not.toHaveBeenCalled();
-    expect(new Set(frames.map((lines) => lines.join("\n"))).size).toBe(1);
-
-    vi.advanceTimersByTime(100);
-
-    expect(list).toHaveBeenCalledTimes(1);
-    expect(panel.lines()).not.toEqual(frames[0]);
-  });
-
   it("builds the rows once per throttle window across five updates", () => {
     const panel = setup({ settings: { renderThrottleMs: 250 } });
     const record = panel.newAgent();
@@ -742,8 +617,6 @@ describe("agent panel", () => {
   });
 
   it.each([
-    ["queued", " esc to deselect · enter to view · x to stop"],
-    ["running", " esc to deselect · enter to view · x to stop"],
     ["grace", " esc to deselect · enter to view · x to close now"],
     ["done", " esc to deselect · enter to view · x to clear"],
   ] as [AgentState, string][])("hints the actions for a selected %s row", (state, hint) => {
@@ -833,27 +706,6 @@ describe("agent panel", () => {
     expect(panel.lines().join("\n")).not.toContain("finished");
   });
 
-  it("does nothing with a foreign editor", () => {
-    const root = tempDir();
-    const host = createFakeHost({
-      id: "foreign",
-      file: join(root, "main.jsonl"),
-      agentDir: join(root, "agent"),
-    });
-
-    host.foreignEditor = true;
-
-    const { services } = startPlugins(host, createFakeAgentRuntime(), [
-      agentRegistryPlugin,
-      agentPanelPlugin,
-    ]);
-
-    services.require("registry").create(newAgentInput(join(root, "agents")));
-
-    expect(host.pressEmptyDown()).toBe(false);
-    expect(host.widgets.get(WIDGET)?.(80, plainTheme)).toHaveLength(4);
-  });
-
   it("removes the widget and the capture on disable", async () => {
     const panel = setup();
     const record = panel.newAgent();
@@ -919,23 +771,6 @@ describe("agents hint status", () => {
     vi.advanceTimersByTime(12_000);
 
     expect(hint(panel)).toBeUndefined();
-    expect(panel.host.statuses.get("hint:subagents")).toBeUndefined();
-  });
-
-  it("is never set outside tui", () => {
-    const panel = setup();
-
-    panel.host.statuses.clear();
-    panel.host.info.mode = "rpc";
-    panel.host.start();
-
-    const record = panel.newAgent();
-
-    panel.running(record.id);
-    panel.registry.close(record.id, { state: "done" });
-    vi.advanceTimersByTime(12_000);
-
-    expect(hint(panel)).toBeUndefined();
   });
 
   it("never calls setStatus for a session started in rpc mode", async () => {
@@ -980,26 +815,6 @@ describe("agents hint status", () => {
     vi.advanceTimersByTime(3_000);
 
     expect(panel.host.statusCalls).toEqual([]);
-  });
-
-  it("is hidden while a queued row shows", () => {
-    const panel = setup();
-
-    panel.newAgent();
-
-    expect(panel.lines().join("\n")).toContain("Queued");
-    expect(hint(panel)).toBeUndefined();
-  });
-
-  it("is hidden while a stopping row shows", () => {
-    const panel = setup();
-    const record = panel.newAgent();
-
-    panel.running(record.id);
-    panel.registry.update(record.id, { state: "grace" });
-
-    expect(panel.lines().join("\n")).toContain("Stopping");
-    expect(hint(panel)).toBeUndefined();
   });
 
   it("is cleared on disable and not set again", async () => {

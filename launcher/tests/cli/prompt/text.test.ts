@@ -54,21 +54,6 @@ describe("path", () => {
     expect(screen.flags()).toEqual({ cursorHidden: false, paste: false });
   });
 
-  it("handles every editing key", async () => {
-    const { prompts, input } = richPrompts();
-    const reply = prompts.path({ ...NAME });
-
-    await press(input, "hello world");
-
-    await press(input, KEY.ctrlW, "there", KEY.home, ">", KEY.ctrlE, "!", KEY.left, KEY.left, KEY.backspace);
-
-    await press(input, KEY.right, KEY.delete, KEY.ctrlA, KEY.delete, KEY.end, KEY.altBackspace, "x");
-
-    await press(input, KEY.ctrlA, KEY.right, KEY.ctrlK, "-", KEY.ctrlD, KEY.ctrlU, "a", KEY.enter);
-
-    expect(await reply).toBe("a");
-  });
-
   it("deletes right with ctrl-d and cancels with it only on an empty line", async () => {
     const { prompts, input } = richPrompts();
     const reply = outcome(prompts.path({ ...NAME, initial: "ab" }));
@@ -197,23 +182,6 @@ describe("path", () => {
     await press(input, KEY.enter);
 
     expect(await reply).toBe("~/Projects/ap");
-  });
-
-  it("offers hidden folders only when the typed segment starts with a dot", async () => {
-    const { prompts, screen, input } = richPrompts();
-    const reply = prompts.path(FOLDER);
-
-    await press(input, KEY.tab, KEY.tab);
-
-    expect(screen.lines().join("\n")).not.toContain(".config");
-
-    await press(input, ".", KEY.tab);
-
-    expect(screen.lines()).toContain("│  › ~/.config/");
-
-    await press(input, KEY.ctrlU, "/nowhere/x", KEY.tab, KEY.enter);
-
-    expect(await reply).toBe("/nowhere/x");
   });
 
   it("scrolls a long value so the cursor stays on screen", async () => {

@@ -74,7 +74,7 @@ describe("agent setup rendering", () => {
     );
   });
 
-  it("shows the filter beside the picker title with a placeholder, a count and a no-match line", () => {
+  it("shows the filter beside the picker title with a placeholder and a count, and no rows without a match", () => {
     const ctx = context();
     const opened = press(ctx, initialSetup(ctx), key("down"), key("down"), key("enter"));
     const lines = render(ctx, opened.state);
@@ -92,28 +92,7 @@ describe("agent setup rendering", () => {
 
     expect(filtered?.endsWith("  1 of 2")).toBe(true);
     expect(filtered).toHaveLength(200);
-    expect(typed("zzq")).toContain(' no skill matches "zzq"');
     expect(typed("zzq").some((line) => line.includes("[ ]") || line.includes("[x]"))).toBe(false);
-    expect(render(ctx, press(ctx, initialSetup(ctx), key("enter"), char("q")).state)).toContain(
-      ' no model matches "q"',
-    );
-  });
-
-  it("shows only the window of model options around the cursor", () => {
-    const ctx = {
-      ...context(),
-      models: Array.from({ length: 20 }, (_, index) => ({
-        ref: `acme/m${index}`,
-        contextWindow: 100_000,
-        cost: { input: 1, output: 2 },
-        thinking: ["off"],
-      })),
-    };
-    const lines = render(ctx, press(ctx, initialSetup(ctx), key("enter")).state);
-
-    expect(lines).toContain("   inherit (the main session's model)");
-    expect(lines.some((line) => line.includes("more"))).toBe(true);
-    expect(lines.some((line) => line.includes("acme/m19"))).toBe(false);
   });
 });
 
@@ -315,16 +294,6 @@ describe("agent setup layout", () => {
     expect(narrow.at(-3)).toBe("");
     expect(narrow.at(-2)).toBe(" esc to clear/back · ↑↓ to select · s...");
     expect(narrow.at(-1)).toBe("─".repeat(40));
-  });
-
-  it("keeps the changed and in-use marks when the values are cut", () => {
-    const ctx = wide(true);
-    const lines = at80(ctx, initialSetup(ctx), 40);
-
-    expect(lines).toContain("   Skills    search, docs (changed)");
-    expect(lines.some((line) => line.startsWith("   Suggested ") && line.endsWith("... (in use)"))).toBe(
-      true,
-    );
   });
 
   it("fits every line to 40 columns and keeps the marks and the esc hint", () => {

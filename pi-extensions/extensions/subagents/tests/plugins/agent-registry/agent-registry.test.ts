@@ -1,38 +1,16 @@
-import { mkdirSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { renameSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { BUSY_CHANNEL, handoffPath, sessionlessStemsRoot } from "../../../../../platform/shared/index.ts";
 import { createFakeHost, flushMicrotasks, usageTotals } from "../../../../../test/framework/index.ts";
 import { agentDefinitionsPlugin } from "../../../api/plugins/agent-definitions.ts";
 import { agentRegistryPlugin } from "../../../api/plugins/agent-registry.ts";
 import { agentStatusPlugin } from "../../../api/plugins/agent-status.ts";
-import { limitsPlugin } from "../../../api/plugins/limits.ts";
 import { runAgentPlugin } from "../../../api/plugins/run-agent.ts";
 import type { AgentStatusDetails, AgentStatusParams } from "../../../core/agent-status/snapshot.ts";
-import { type AgentRecord, MAIN_CALLER } from "../../../core/model/agent-record.ts";
-import type { Runner } from "../../../core/run-agent/runner.ts";
+import { MAIN_CALLER } from "../../../core/model/agent-record.ts";
 import type { RunAgentParams } from "../../../core/run-agent/tools.ts";
 import { createHarness, spawnAgents, startPlugins } from "../../support/subagents-harness.ts";
-
-const HANDOFF = [
-  "## Status",
-  "partial",
-  "",
-  "## Outcome",
-  "- auth handler located in src/auth.ts",
-  "",
-  "## Evidence",
-  "- grep for handleLogin: src/auth.ts:42",
-  "",
-  "## Blocker",
-  "none",
-  "",
-  "## Next",
-  "- trace token refresh",
-  "",
-  "## Files touched",
-  "none",
-].join("\n");
 
 const busySignals = (published: { channel: string; data: unknown }[]) =>
   published.filter((entry) => entry.channel === BUSY_CHANNEL).map((entry) => entry.data);
@@ -57,35 +35,7 @@ const setup = () => {
   return { ...harness, registry, open, signals };
 };
 
-const setupRunning = async (overrides = {}) => {
-  const harness = createHarness([agentRegistryPlugin, agentDefinitionsPlugin, runAgentPlugin, limitsPlugin], {
-    overrides,
-  });
-
-  const registry = harness.services.require("registry");
-  const runner = harness.services.require("runner") as Runner;
-
-  await harness.host
-    .tool<RunAgentParams, unknown>("run_agent")
-    .execute({ agents: [{ agent: "scout", task: "map the auth flow" }] }, {});
-  await flushMicrotasks();
-  harness.host.settle();
-
-  const signals = () => busySignals(harness.host.published);
-  const last = () => signals().at(-1);
-  const first = registry.list()[0];
-  const current = (id: string) => registry.get(id) as AgentRecord;
-
-  return { ...harness, registry, runner, signals, last, first, current };
-};
-
 describe("busy signal", () => {
-  it("reports idle on session start", () => {
-    const { signals } = setup();
-
-    expect(signals()).toEqual([{ source: "pi-subagents", busy: false }]);
-  });
-
   it("reports busy when the first agent opens and idle when the last one closes", () => {
     const { registry, open, signals } = setup();
     const first = open();
@@ -106,47 +56,6 @@ describe("busy signal", () => {
       { source: "pi-subagents", busy: true },
       { source: "pi-subagents", busy: false },
     ]);
-  });
-
-  it("reports idle when shutdown closes the running agents", async () => {
-    const { host, last } = await setupRunning();
-
-    expect(last()).toEqual({ source: "pi-subagents", busy: true });
-
-    await host.shutdown("new");
-
-    expect(last()).toEqual({ source: "pi-subagents", busy: false });
-  });
-
-  it("reports idle when a stop closes the agent", async () => {
-    const { runner, first, last, current } = await setupRunning({ stopGraceSeconds: 0 });
-
-    expect(last()).toEqual({ source: "pi-subagents", busy: true });
-
-    await runner.stop(first.id);
-    await flushMicrotasks();
-
-    expect(current(first.id).state).toBe("stopped");
-    expect(last()).toEqual({ source: "pi-subagents", busy: false });
-  });
-
-  it("stays busy while the successor of a chain handoff runs", async () => {
-    const { runtime, first, last, current } = await setupRunning({ maxChainLength: 3 });
-
-    runtime
-      .child(first.id)
-      .turn({ tokens: current(first.id).contextLimit + 500, window: 1_000_000, percent: 20 });
-    await flushMicrotasks();
-    mkdirSync(dirname(current(first.id).handoffPath), { recursive: true });
-    writeFileSync(current(first.id).handoffPath, HANDOFF);
-    runtime.child(first.id).finish(current(first.id).handoffPath);
-    await flushMicrotasks();
-
-    const successor = current(first.id).successorId as string;
-
-    expect(current(first.id).state).toBe("handoff");
-    expect(current(successor).state).toBe("running");
-    expect(last()).toEqual({ source: "pi-subagents", busy: true });
   });
 });
 

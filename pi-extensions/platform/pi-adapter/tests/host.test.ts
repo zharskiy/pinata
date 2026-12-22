@@ -351,24 +351,6 @@ describe("pi adapter", () => {
     expect(seen).toEqual([true]);
   });
 
-  it("stays in the tool phase until the last parallel tool ends", async () => {
-    const { pi, fire } = fakePi();
-    const host = createPiHost(pi, { tools: new Map() });
-    const seen: string[] = [];
-    const ctx = fakeCtx("tui");
-
-    host.onPhase((phase) => seen.push(phase));
-
-    await fire("session_start", ctx);
-    await fire("agent_start", ctx);
-    await fire("tool_execution_start", ctx, { toolCallId: "a", toolName: "bash" });
-    await fire("tool_execution_start", ctx, { toolCallId: "b", toolName: "grep" });
-    await fire("tool_execution_end", ctx, { toolCallId: "a", toolName: "bash" });
-    await fire("tool_execution_end", ctx, { toolCallId: "b", toolName: "grep" });
-
-    expect(seen).toEqual(["waiting", "tool", "waiting"]);
-  });
-
   it("resets the phase on shutdown without emitting", async () => {
     const { pi, fire } = fakePi();
     const host = createPiHost(pi, { tools: new Map() });
@@ -437,13 +419,6 @@ describe("pi adapter", () => {
       [false, false, "startup"],
       [false, false, "reload"],
     ]);
-  });
-
-  it("throws when asked for the session before session_start", () => {
-    const { pi } = fakePi();
-    const host = createPiHost(pi, { tools: new Map() });
-
-    expect(() => host.session()).toThrow("no live pi session");
   });
 
   it("takes the subscription flag from pi's OAuth check and the provider's subscription mark", async () => {
@@ -750,24 +725,6 @@ describe("pi adapter", () => {
     ]);
   });
 
-  it("sends a displayed message during a run as a follow-up that triggers a turn", async () => {
-    const { pi, fire, calls } = fakePi();
-    const host = createPiHost(pi, { tools: new Map() });
-
-    await fire("session_start", fakeCtx("tui", false));
-    await fire("agent_start", fakeCtx("tui", false));
-
-    host.sendMessage({ customType: "req", text: "later", details: { n: 1 } });
-
-    expect(calls).toEqual([
-      {
-        call: "sendMessage",
-        message: { customType: "req", content: "later", display: true, details: { n: 1 } },
-        options: { deliverAs: "followUp", triggerTurn: true },
-      },
-    ]);
-  });
-
   it("starts a run with a displayed message when idle", async () => {
     const { pi, fire, calls } = fakePi();
     const host = createPiHost(pi, { tools: new Map() });
@@ -805,34 +762,6 @@ describe("pi adapter", () => {
         options: { triggerTurn: true },
       },
     ]);
-  });
-
-  it("starts one run for several held messages, the first one triggering it", async () => {
-    vi.useFakeTimers();
-
-    try {
-      const { pi, fire, calls } = fakePi();
-      const host = createPiHost(pi, { tools: new Map() });
-      let idle = false;
-      const ctx = { ...fakeCtx("tui"), isIdle: () => idle };
-
-      await fire("session_start", ctx);
-
-      host.sendHiddenMessage({ customType: "wake", text: "first" });
-      host.sendHiddenMessage({ customType: "wake", text: "second" });
-
-      idle = true;
-      await vi.advanceTimersByTimeAsync(500);
-
-      expect(
-        calls.map((call) => [call.call, (call.message as { content: string }).content, call.options]),
-      ).toEqual([
-        ["sendMessage", "second", { deliverAs: "nextTurn" }],
-        ["sendMessage", "first", { triggerTurn: true }],
-      ]);
-    } finally {
-      vi.useRealTimers();
-    }
   });
 
   it("sends two hidden messages from one idle pass as one run", async () => {

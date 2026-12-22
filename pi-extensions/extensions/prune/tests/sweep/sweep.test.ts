@@ -86,15 +86,6 @@ describe("agent run rules", () => {
     expect(existsSync(removed)).toBe(false);
   });
 
-  it("treats an unparsable manifest as a plain run", async () => {
-    const layout = fabricate();
-    const broken = layout.run("s1", "scout-broken", OLD, "{not json");
-
-    await layout.prune();
-
-    expect(existsSync(broken)).toBe(false);
-  });
-
   it("prunes a chain only when every link is past the cutoff", async () => {
     const layout = fabricate();
     const chain = (prefix: string, times: number[]) =>

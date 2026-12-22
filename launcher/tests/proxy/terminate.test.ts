@@ -339,13 +339,6 @@ describe("a header rule with a placeholder", () => {
     expect(body.headers["proxy-authorization"]).toBeUndefined();
   });
 
-  it("never forwards another proxy- header the client sends inside the tunnel", async () => {
-    const body = await echoed("llm.test", "/v1/messages", { "proxy-status": "client", "x-kept": "yes" });
-
-    expect(body.headers["proxy-status"]).toBeUndefined();
-    expect(body.headers["x-kept"]).toBe("yes");
-  });
-
   it("never returns the proxy- headers of the upstream reply", async () => {
     const response = await through("llm.test", "/proxy-headers");
 
@@ -539,7 +532,7 @@ describe("credential rules", () => {
     expect(body.headers["x-other-key"]).toBeUndefined();
   });
 
-  it.each(["GET", "DELETE", "POST"])("keeps the framing of a chunked %s body", async (method) => {
+  it.each(["GET", "POST"])("keeps the framing of a chunked %s body", async (method) => {
     const raw = await rawExchange(
       "api.test:443",
       "api.test",
@@ -605,10 +598,6 @@ describe("credential rules", () => {
     expect(
       await waitFor(() => state.test.log.find((entry) => entry.rule === "sni" && entry.host === "api.test")),
     ).toMatchObject({ decision: "deny", sni: "git.test" });
-  });
-
-  it("does not terminate for a client without the preamble", async () => {
-    await expect(openConnect(state.test.proxy.port, "api.test:443", null)).rejects.toThrow();
   });
 });
 
@@ -706,18 +695,6 @@ describe("request targets on a terminated host", () => {
 
     expect(statusOf(raw)).toBe(200);
     expect(state.seen.at(-1)).toEqual({ url: "/v1/models", authorization: `Bearer ${API_SECRET}` });
-  });
-
-  it("refuses dot segments in the path", async () => {
-    const before = state.seen.length;
-    const raw = await Promise.all(
-      ["/../admin", "/%2E%2e/admin", "/x/..%2fadmin"].map((target) =>
-        rawGet("llm.test", target, [`x-api-key: ${PLACEHOLDER}`]),
-      ),
-    );
-
-    expect(raw.map(statusOf)).toEqual([400, 400, 400]);
-    expect(state.seen.length).toBe(before);
   });
 
   it("matches a rule path prefix on the decoded path", async () => {

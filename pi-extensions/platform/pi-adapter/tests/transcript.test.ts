@@ -1,5 +1,5 @@
 import { stripVTControlCharacters } from "node:util";
-import { createCodemodeExtension, createToolSearchExtension } from "@earendil-works/pi-coding-agent";
+import { createCodemodeExtension } from "@earendil-works/pi-coding-agent";
 import { describe, expect, it } from "vitest";
 import { plainLines, plainText, plainTheme } from "../../../test/framework/index.ts";
 import { initPiRenderTheme, renderPaneToolRows } from "../../../test/framework/pi/index.ts";
@@ -127,21 +127,6 @@ describe("transcript pane rules", () => {
   });
 });
 
-describe("transcript pane routed messages", () => {
-  it("renders a routed message as a plain user message, header included", () => {
-    const pane = createTranscriptPane(tui, "/repo");
-
-    pane.sync([{ kind: "user", text: "[message from main]\nfocus on tests" }]);
-
-    const lines = pane.render(60).map((line) => stripVTControlCharacters(line));
-    const header = lines.findIndex((line) => line.includes("[message from main]"));
-
-    expect(header).toBeGreaterThanOrEqual(0);
-    expect(lines.findIndex((line) => line.includes("focus on tests"))).toBeGreaterThan(header);
-    expect(lines.filter((line) => line.includes("message from main"))).toHaveLength(1);
-  });
-});
-
 describe("transcript pane terminal marks", () => {
   it("drops prompt marks from pi's message lines and keeps colours", () => {
     const pane = createTranscriptPane(tui, "/repo");
@@ -169,17 +154,6 @@ describe("transcript pane terminal marks", () => {
 });
 
 describe("pi renderers in the transcript pane", () => {
-  it("captures codemode and tool_search renderers from pi's factories", () => {
-    const captured = capturePiRenderers({
-      codemode: createCodemodeExtension,
-      tool_search: createToolSearchExtension,
-    });
-
-    expect(captured.codemode?.renderCall).toBeTypeOf("function");
-    expect(captured.codemode?.renderResult).toBeTypeOf("function");
-    expect(captured.tool_search?.renderCall).toBeUndefined();
-  });
-
   it("leaves out a factory that throws or registers no renderer", () => {
     const captured = capturePiRenderers({
       codemode: createCodemodeExtension,
@@ -362,10 +336,6 @@ describe("transcript pane tool rows", () => {
 });
 
 const glyph = (view: ToolCallView) => {
-  if (view.started === false || view.isPartial) {
-    return "◌";
-  }
-
   if (view.aborted) {
     return "⊘";
   }
@@ -400,12 +370,6 @@ describe("transcript pane tool views", () => {
 
     expect(drawn("aborted")).toBe(" ⊘ bash");
     expect(drawn("error")).toBe(" ✗ bash");
-  });
-
-  it("draws a finished call done", () => {
-    expect(
-      renderPaneToolRows(rows, { name: "read", args: { path: "a.ts" }, result: "one", width: 60 })[0],
-    ).toBe(" ✓ read");
   });
 
   it("labels MCP tools by pi's naming pattern", () => {

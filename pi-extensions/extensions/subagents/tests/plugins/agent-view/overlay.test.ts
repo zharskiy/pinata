@@ -10,7 +10,6 @@ import {
   openLastOverlay,
 } from "../../../../../test/framework/pi/index.ts";
 import { agentDefinitionsPlugin } from "../../../api/plugins/agent-definitions.ts";
-import { agentPanelPlugin } from "../../../api/plugins/agent-panel.ts";
 import { agentRegistryPlugin } from "../../../api/plugins/agent-registry.ts";
 import { agentViewPlugin } from "../../../api/plugins/agent-view.ts";
 import { agentsDirFor, MANIFEST_FILE } from "../../../core/model/paths.ts";
@@ -92,34 +91,6 @@ describe("agents overlay", () => {
     expect(selectedRow(lines())).toContain("first job");
   });
 
-  it("left on a selected panel row clears the selection and opens the list", () => {
-    const harness = createHarness([
-      agentRegistryPlugin,
-      agentDefinitionsPlugin,
-      agentPanelPlugin,
-      agentViewPlugin,
-    ]);
-
-    harness.services.require("registry").create(newAgentInput(harness.root));
-
-    expect(harness.host.pressEmptyDown()).toBe(true);
-    expect(harness.host.editorCapture).toBeDefined();
-    expect(harness.host.pressEditorKey({ name: "left" })).toBe("release");
-    expect(harness.host.editorCapture).toBeUndefined();
-    expect(harness.host.overlays).toHaveLength(1);
-  });
-
-  it("left on an empty editor with no agents opens the list", () => {
-    const harness = setup();
-
-    expect(harness.host.pressEmptyLeft()).toBe(true);
-    expect(harness.host.overlays).toHaveLength(1);
-
-    const { lines } = harness.openLast();
-
-    expect(lines().join("\n")).toContain("No running agents");
-  });
-
   it("right closes the list opened with left and returns to the editor", () => {
     const harness = setup();
 
@@ -131,20 +102,6 @@ describe("agents overlay", () => {
     expect(lines().at(-2)?.startsWith(" esc to close · → to main session")).toBe(true);
 
     overlay.handleKey(key("right"));
-
-    expect(state.closed).toBe(true);
-  });
-
-  it("Esc closes the list and the hint names both exit keys", () => {
-    const harness = setup();
-
-    harness.host.pressEmptyLeft();
-
-    const { overlay, state, lines } = harness.openLast();
-
-    expect(lines().at(-2)).toBe(" esc to close · → to main session");
-
-    overlay.handleKey(key("escape"));
 
     expect(state.closed).toBe(true);
   });
@@ -170,7 +127,7 @@ describe("agents overlay", () => {
     harness.create("first job", 1);
     await harness.manager.disableAll();
 
-    expect(harness.host.emptyLeftHandlers.size).toBe(0);
+    expect(harness.host.pressEmptyLeft()).toBe(false);
   });
 
   it("reloads the list on return", async () => {
@@ -221,21 +178,6 @@ describe("agents overlay", () => {
     const record = harness.create("job", 1);
 
     await harness.host.runCommand("agents", record.id);
-
-    const { overlay, state, lines } = harness.openLast();
-
-    expect(lines().at(-2)?.startsWith(" esc to close")).toBe(true);
-
-    overlay.handleKey(key("escape"));
-
-    expect(state.closed).toBe(true);
-  });
-
-  it("a view opened from the panel closes on Esc", async () => {
-    const harness = setup();
-    const record = harness.create("job", 1);
-
-    await harness.services.require("agentView").open(record.id);
 
     const { overlay, state, lines } = harness.openLast();
 

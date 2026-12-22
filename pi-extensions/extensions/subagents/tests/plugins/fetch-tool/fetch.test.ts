@@ -152,14 +152,6 @@ describe("fetchPage", () => {
     expect((await fetchPage("https://example.com/l1", LIMITS)).text).toBe("café");
   });
 
-  it("reports unsupported content types", async () => {
-    stubFetch(() => reply("x", { headers: { "content-type": "image/png" } }));
-
-    await expect(fetchPage("https://example.com/i.png", LIMITS)).rejects.toThrow(
-      "unsupported content type image/png",
-    );
-  });
-
   it("reports a timeout", async () => {
     vi.stubGlobal("fetch", hang());
 

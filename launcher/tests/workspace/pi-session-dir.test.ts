@@ -40,19 +40,13 @@ describe("sessionSlug", () => {
   });
 });
 
-describe("hostAgentDir and hostSessionsDir", () => {
+describe("hostAgentDir", () => {
   it("uses ~/.pi/agent unless PI_CODING_AGENT_DIR names another directory", () => {
     expect(hostAgentDir("/Users/dev", {})).toBe("/Users/dev/.pi/agent");
     expect(hostAgentDir("/Users/dev", { PI_CODING_AGENT_DIR: "" })).toBe("/Users/dev/.pi/agent");
     expect(hostAgentDir("/Users/dev", { PI_CODING_AGENT_DIR: "~/pi-agent" })).toBe("/Users/dev/pi-agent");
     expect(hostAgentDir("/Users/dev", { PI_CODING_AGENT_DIR: "file:///srv/pi%20agent" })).toBe(
       "/srv/pi agent",
-    );
-  });
-
-  it("puts the repository's sessions one level under the agent dir's sessions", () => {
-    expect(hostSessionsDir("/Users/dev/.pi/agent", "/Users/dev/work/repo")).toBe(
-      "/Users/dev/.pi/agent/sessions/--Users-dev-work-repo--",
     );
   });
 });

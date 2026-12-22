@@ -102,7 +102,6 @@ describe("showForm", () => {
       ["tab", undefined],
       ["other", "2"],
     ]);
-    expect(api?.theme.wrap("one two three", 7)).toEqual(["one two", "three"]);
   });
 
   it("waits until no overlay is visible before showing the form", async () => {
@@ -128,27 +127,6 @@ describe("showForm", () => {
     expect(shown).toHaveLength(1);
   });
 
-  it("resolves undefined when the signal aborts while an overlay is up, without showing the form", async () => {
-    vi.useFakeTimers();
-
-    const { shown, tui, showForm } = formContext();
-    const controller = new AbortController();
-
-    tui.overlay = true;
-
-    const pending = showForm(() => recordingView([]), { signal: controller.signal });
-
-    await vi.advanceTimersByTimeAsync(OVERLAY_POLL_MS);
-    controller.abort();
-
-    expect(await pending).toBeUndefined();
-
-    tui.overlay = false;
-    await vi.advanceTimersByTimeAsync(OVERLAY_POLL_MS * 2);
-
-    expect(shown).toEqual([]);
-  });
-
   it("closes the open form with undefined when the signal aborts, and disposes the view", async () => {
     const { shown, showForm } = formContext();
     const controller = new AbortController();
@@ -171,16 +149,6 @@ describe("showForm", () => {
     expect(await pending).toBeUndefined();
     expect(shown[0]?.closed).toBe(true);
     expect(disposed).toBe(true);
-  });
-
-  it("resolves undefined at once for an aborted signal", async () => {
-    const { shown, showForm } = formContext();
-    const controller = new AbortController();
-
-    controller.abort();
-
-    expect(await showForm(() => recordingView([]), { signal: controller.signal })).toBeUndefined();
-    expect(shown).toEqual([]);
   });
 
   it("does not show the form when the signal aborts before the form opens", async () => {

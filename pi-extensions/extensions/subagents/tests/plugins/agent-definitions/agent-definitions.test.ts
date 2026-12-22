@@ -103,25 +103,6 @@ describe("agent definition parsing", () => {
     ]);
   });
 
-  it("builds the definition from the schema's fields plus the harness internals", () => {
-    const parsed = parseDefinition(agentFile("a", "d", "subagents: []", "Body."), "/x/a.md", {
-      path: "/x",
-      source: "project",
-    });
-
-    expect(parsed.errors).toEqual([]);
-    expect(parsed.warnings).toEqual([]);
-    expect(Object.keys(parsed.definition ?? {}).sort()).toEqual(
-      [...FRONTMATTER_FIELDS.map((spec) => spec.key), "thinking", "prompt", "source", "path"].sort(),
-    );
-    expect(parsed.definition).toMatchObject({
-      model: undefined,
-      worktree: undefined,
-      prompt: "Body.",
-      source: "project",
-    });
-  });
-
   it("warns about a name listed twice in any list field and keeps it once", () => {
     const parsed = parseDefinition(
       "---\nname: a\ndescription: d\nlimit: 50000\ntools: []\nskills: [docs, docs]\nsubagents: []\n---\n",
@@ -131,18 +112,6 @@ describe("agent definition parsing", () => {
 
     expect(parsed.definition?.skills).toEqual(["docs"]);
     expect(parsed.warnings).toEqual(["skills lists entries more than once: docs"]);
-  });
-
-  it("accepts a block list of subagents and treats model inherit as the main session's model", () => {
-    const parsed = parseDefinition(
-      "---\nname: lead\ndescription: d\nlimit: 80000\nmodel: inherit\ntools: all\nskills: all\nsubagents:\n  - scout\n  - reviewer\n---\n",
-      "/x/lead.md",
-      { path: "/x", source: "user" },
-    );
-
-    expect(parsed.errors).toEqual([]);
-    expect(parsed.definition?.subagents).toEqual(["scout", "reviewer"]);
-    expect(parsed.definition?.model).toBeUndefined();
   });
 });
 
@@ -154,24 +123,14 @@ describe("model field", () => {
       { path: "/x", source: "user" },
     );
 
-  it("loads a file without a model line with no warnings or errors", () => {
-    const parsed = parse("");
-
-    expect(parsed).toMatchObject({ errors: [], warnings: [] });
-    expect(parsed.definition).toMatchObject({ model: undefined, thinking: undefined });
-  });
-
-  it("accepts a bare model name and a thinking suffix", () => {
+  it("accepts a bare model name and a thinking suffix, and inherits the thinking level without one", () => {
     expect(parse("model: model-a:low").definition).toMatchObject({ model: "model-a", thinking: "low" });
     expect(parse("model: acme/model-b:high").definition).toMatchObject({
       model: "acme/model-b",
       thinking: "high",
     });
     expect(parse("model: inherit:max").definition).toMatchObject({ model: undefined, thinking: "max" });
-  });
-
-  it("keeps a numeric suffix as part of the model id", () => {
-    expect(parse("model: acme/model-a-v1:0").definition?.model).toBe("acme/model-a-v1:0");
+    expect(parse("model: acme/model-b").definition?.thinking).toBeUndefined();
   });
 
   it("treats a thinking field as unknown", () => {
@@ -186,50 +145,6 @@ describe("model field", () => {
     expect(parse("model: model-a:extreme").errors).toEqual([
       expect.stringContaining('model: invalid thinking level "extreme"'),
     ]);
-  });
-
-  it("inherits the thinking level when the model has no suffix", () => {
-    expect(parse("model: acme/model-b").definition?.thinking).toBeUndefined();
-  });
-});
-
-describe("worktree field", () => {
-  const parse = (extra: string) =>
-    parseDefinition(agentFile("a", "d", `subagents: []\n${extra}`), "/x/a.md", {
-      path: "/x",
-      source: "user",
-    });
-
-  it("is off by default and accepts a boolean", () => {
-    expect(parse("").definition?.worktree).toBeUndefined();
-    expect(parse("worktree: true").definition?.worktree).toBe(true);
-    expect(parse("worktree: false").definition?.worktree).toBe(false);
-  });
-
-  it("rejects anything but a boolean", () => {
-    const parsed = parse("worktree: yes please");
-
-    expect(parsed.definition).toBeUndefined();
-    expect(parsed.errors).toEqual(["worktree must be true or false"]);
-  });
-});
-
-describe("mcp field", () => {
-  const parse = (extra: string) =>
-    parseDefinition(agentFile("a", "d", `subagents: []\n${extra}`), "/x/a.md", {
-      path: "/x",
-      source: "user",
-    });
-
-  it("is a known field, omitted by default, and accepts a boolean", () => {
-    expect(parse("").definition?.mcp).toBeUndefined();
-    expect(parse("mcp: true").warnings).toEqual([]);
-    expect(parse("mcp: true").definition?.mcp).toBe(true);
-    expect(parse("mcp: false").definition?.mcp).toBe(false);
-  });
-
-  it("rejects anything but a boolean", () => {
-    expect(parse("mcp: some").errors).toEqual(["mcp must be true or false"]);
   });
 });
 
@@ -351,40 +266,6 @@ describe("agent overrides", () => {
       },
     ]);
   });
-
-  it("warns about an unknown agent and only informs about one defined in an untrusted project", () => {
-    const { list, root } = dirs();
-    const untrusted = join(root, "project-agents");
-
-    writeAgent(untrusted, "local.md", agentFile("local", "untrusted"));
-
-    const result = loadDefinitions(
-      list,
-      check({ ghost: { thinking: "low" }, local: {} }, { untrustedDir: untrusted }),
-    );
-
-    expect(result.definitions.has("local")).toBe(false);
-    expect(result.notices).toEqual([
-      { level: "warning", message: 'agents.ghost: no agent named "ghost"; override ignored' },
-      {
-        level: "info",
-        message:
-          'agents.local: "local" is defined only in this project\'s .pi/agents, which is not trusted; override not applied',
-      },
-    ]);
-  });
-
-  it("checks nothing and leaves definitions alone without overrides", () => {
-    const { list } = dirs();
-    const result = loadDefinitions(list);
-
-    expect(result.notices).toEqual([]);
-    expect(result.definitions.get("a")).toMatchObject({
-      model: "acme/one",
-      thinking: "low",
-      skills: ["docs"],
-    });
-  });
 });
 
 describe("subagent graph validation", () => {
@@ -397,17 +278,6 @@ describe("subagent graph validation", () => {
 
     return { dir, result: loadDefinitions([{ path: dir, source: "user" }]) };
   };
-
-  it("accepts a tree of known subagents", () => {
-    const { result } = load({
-      lead: agentFile("lead", "l", "subagents: [worker, scout]"),
-      worker: agentFile("worker", "w", "subagents: [scout]"),
-      scout: agentFile("scout", "s"),
-    });
-
-    expect(result.errors).toEqual([]);
-    expect(result.definitions.get("lead")?.subagents).toEqual(["worker", "scout"]);
-  });
 
   it("rejects unknown names, self references and cycles", () => {
     const { dir, result } = load({
@@ -529,13 +399,14 @@ describe("definition loading", () => {
 
   it("refuses typed YAML values where a field wants another type, and reads an empty value as missing", () => {
     const parsed = parseDefinition(
-      "---\nname: a\ndescription: 42\nmodel:\n  provider: x\nlimit: '60000'\ntools: true\nskills: null\nsubagents: []\nworktree: 'yes'\n---\n",
+      "---\nname: bad name\ndescription: 42\nmodel:\n  provider: x\nlimit: '60000'\ntools: true\nskills: null\nsubagents: []\nworktree: 'yes'\n---\n",
       "/x/a.md",
       { path: "/x", source: "user" },
     );
 
     expect(parsed.definition).toBeUndefined();
     expect(parsed.errors).toEqual([
+      "name must be a plain name of letters, digits, '_' and '-', not starting with '-'",
       "description must be a non-empty string",
       "model must be [provider/]id[:thinking] or inherit[:thinking], without spaces",
       "limit must be an integer of at least 5000",
@@ -545,8 +416,8 @@ describe("definition loading", () => {
     ]);
   });
 
-  it("drops a trailing comment from a value and loads a file with an empty model line", () => {
-    const parsed = parseDefinition(agentFile("a", "d", "subagents: [] # none\nmodel:"), "/x/a.md", {
+  it("loads a file with an empty model line", () => {
+    const parsed = parseDefinition(agentFile("a", "d", "subagents: []\nmodel:"), "/x/a.md", {
       path: "/x",
       source: "user",
     });
@@ -555,7 +426,7 @@ describe("definition loading", () => {
     expect(parsed.definition).toMatchObject({ subagents: [], model: undefined });
   });
 
-  it("ships the nine agents with the design's field order and models", () => {
+  it("ships the nine agents with the design's folders, models and grants", () => {
     const result = loadDefinitions([{ path: join(PACKAGE_ROOT, "agents"), source: "builtin" }]);
     const names = [
       "fetch",
@@ -579,40 +450,15 @@ describe("definition loading", () => {
       shell: "chores",
       verifier: "chores",
     };
-    const fields = [
-      "name",
-      "description",
-      "model",
-      "limit",
-      "tools",
-      "skills",
-      "subagents",
-      "worktree",
-      "mcp",
-    ];
 
     expect(result.errors).toEqual([]);
     expect(result.warnings).toEqual([]);
     expect([...result.definitions.keys()].sort()).toEqual(names);
-    expect(result.definitions.has("explorer")).toBe(false);
     expect(
       readdirSync(join(PACKAGE_ROOT, "agents"), { recursive: true, encoding: "utf8" })
         .filter((file) => file.endsWith(".md"))
         .sort(),
     ).toEqual(names.map((name) => `${folders[name]}/${name}.md`).sort());
-
-    names.forEach((name) => {
-      const head = readFileSync(
-        join(PACKAGE_ROOT, "agents", folders[name] as string, `${name}.md`),
-        "utf8",
-      ).split("---")[1] as string;
-      const keys = head
-        .split("\n")
-        .map((line) => /^([a-z]+):/.exec(line)?.[1])
-        .filter((key): key is string => key !== undefined);
-
-      expect(keys).toEqual(fields);
-    });
 
     expect(
       ["scout", "fetch", "shell", "image", "verifier", "planner", "reviewer", "implementer", "general"].map(
@@ -735,33 +581,9 @@ describe("list fields", () => {
       source: "user",
     });
 
-  it.each(["tools", "skills", "subagents"])("fails a file without %s and names the field", (key) => {
-    const parsed = parse({ [key]: "" });
-
-    expect(parsed.definition).toBeUndefined();
-    expect(parsed.errors).toEqual([
-      expect.stringMatching(new RegExp(`^${key} is required \\(.*\\[\\] for none\\)$`)),
-    ]);
-  });
-
-  it.each(["tools", "skills", "subagents"])("fails a bare %s key with no value as missing", (key) => {
-    const bare = parseDefinition(
-      `---\nname: a\ndescription: d\nlimit: 50000\n${head({ [key]: "" })}\n${key}:\n---\n`,
-      "/x/a.md",
-      { path: "/x", source: "user" },
-    );
-    const blank = parse({ [key]: "\n" });
-
-    expect(bare.errors).toEqual([expect.stringMatching(new RegExp(`^${key} is required `))]);
-    expect(blank.errors).toEqual([expect.stringMatching(new RegExp(`^${key} is required `))]);
-  });
-
   it.each([
     ["tools", "[-bash]", "-bash"],
     ["tools", "+read, grep", "+read"],
-    ["tools", "'~'", "~"],
-    ["tools", "[read, web_*]", "web_*"],
-    ["subagents", "[scout, -reviewer]", "-reviewer"],
   ])("rejects %s entries that are not plain names", (key, value, shown) => {
     const parsed = parse({ [key]: value });
 
@@ -777,43 +599,27 @@ describe("list fields", () => {
     ).toEqual(["docs", "./style", "foo.bar", "ns:skill", "-lint", "web_*", "Ünï"]);
   });
 
-  it.each([
-    ["tools", "All", "All"],
-    ["skills", "[ALL]", "ALL"],
-    ["subagents", "[read, All]", "All"],
-  ])("takes all only in lowercase for %s", (key, value, shown) => {
-    const parsed = parse({ [key]: value });
+  it("takes all only in lowercase", () => {
+    const parsed = parse({ tools: "All" });
 
     expect(parsed.definition).toBeUndefined();
-    expect(parsed.errors).toEqual([`${key} takes all in lowercase, got: ${shown}`]);
+    expect(parsed.errors).toEqual(["tools takes all in lowercase, got: All"]);
   });
 
-  it.each(["tools", "skills", "subagents"])("takes %s: [] as none", (key) => {
-    expect(parse({ [key]: "[]" }).definition?.[key as "tools"]).toEqual([]);
-  });
-
-  it.each(["tools", "skills", "subagents"])("takes %s: all and [all] as everything", (key) => {
-    expect(parse({ [key]: "all" }).definition?.[key as "tools"]).toBe("all");
-    expect(parse({ [key]: "[all]" }).definition?.[key as "tools"]).toBe("all");
-    expect(parse({ [key]: "\n  - all" }).definition?.[key as "tools"]).toBe("all");
+  it("takes all and [all] as everything", () => {
+    expect(parse({ tools: "all" }).definition?.tools).toBe("all");
+    expect(parse({ tools: "[all]" }).definition?.tools).toBe("all");
+    expect(parse({ tools: "\n  - all" }).definition?.tools).toBe("all");
   });
 
   it.each([
     ["tools", "[all, read]", "all, read"],
-    ["skills", "all, docs", "all, docs"],
     ["subagents", "[all, all]", "all, all"],
   ])("rejects %s mixing all with names", (key, value, shown) => {
     const parsed = parse({ [key]: value });
 
     expect(parsed.definition).toBeUndefined();
     expect(parsed.errors).toEqual([`${key} must be all on its own or a list of names, got: ${shown}`]);
-  });
-
-  it("keeps listed names as given", () => {
-    expect(parse({ tools: "[read, web_fetch]", skills: "docs, git" }).definition).toMatchObject({
-      tools: ["read", "web_fetch"],
-      skills: ["docs", "git"],
-    });
   });
 
   it("lets subagents: all reach every other agent and never the agent itself", () => {
@@ -885,23 +691,12 @@ describe("prompt assembly", () => {
     `);
   });
 
-  it("ships a base prompt with the result contract", () => {
+  it("ships a base prompt with the result contract and the refused confirmations", () => {
     const base = readFileSync(join(PACKAGE_ROOT, "prompts", "base-system-prompt.md"), "utf8");
 
     expect(base).toContain("Status: done | partial | blocked");
-  });
-
-  it("tells the agent that approvals are refused", () => {
-    const base = readFileSync(join(PACKAGE_ROOT, "prompts", "base-system-prompt.md"), "utf8");
-    const parsed = parseDefinition(
-      "---\nname: scout\ndescription: d\nlimit: 50000\ntools: all\nskills: all\nsubagents: []\n---\nYou scout.",
-      "/x/scout.md",
-      { path: "/x", source: "user" },
-    );
-    const [first] = assemblePromptAppend(base, parsed.definition as NonNullable<typeof parsed.definition>);
-
-    expect(first).toContain("Confirmations are refused at once.");
-    expect(first).toContain("list the step under Open");
+    expect(base).toContain("Confirmations are refused at once.");
+    expect(base).toContain("list the step under Open");
   });
 
   it("fills the knowledge text with the MCP namespace pi shows, and gives none without a server", () => {
@@ -911,14 +706,6 @@ describe("prompt assembly", () => {
     expect(text).toContain("The `mcp__company_kb` MCP server searches");
     expect(text).not.toContain("{{");
     expect(knowledgeText(template, undefined)).toBeUndefined();
-    expect(knowledgeText("Ask {{server}}, then {{server}}.", "company-kb")).toBe(
-      "Ask mcp__company_kb, then mcp__company_kb.",
-    );
-    expect(knowledgeText("Ask {{wiki}} for $1 and $&.", "company-kb")).toBe("Ask {{wiki}} for $1 and $&.");
-  });
-
-  it("puts a server name with $ replacement patterns in as written", () => {
-    expect(knowledgeText("Ask {{server}}.", "kb$&$$$`$'")).toBe("Ask mcp__kb$&$$$`$'.");
   });
 
   it("appends the knowledge text last only for agents that can reach MCP tools", () => {

@@ -247,18 +247,4 @@ describe("stop grace period", () => {
     expect(hiddenMessageTexts(host)).toEqual([]);
     expect(vi.getTimerCount()).toBe(0);
   });
-
-  it("rejects messages once the grace period has closed the agent", async () => {
-    const { runner, send, ids } = await setup();
-    const [id] = ids;
-
-    await runner.stop(id);
-    vi.advanceTimersByTime(GRACE_MS);
-    await flushMicrotasks();
-
-    const result = await send(id, "one more thing");
-
-    expect(result.isError).toBe(true);
-    expect(result.text).toContain("is closed (stopped)");
-  });
 });

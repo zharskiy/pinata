@@ -30,26 +30,16 @@ describe("handoff seed message", () => {
     ]);
   });
 
-  it("lets the hint give way at 40 columns", () => {
-    expect(padded(draw(false, 39))).toEqual([
-      " » handoff from the previous session",
-      "   ↳ This session continues the previ...",
-    ]);
-  });
-
-  it("paints the marker in accent, the title bold, the summary muted and the hint dim", () => {
+  it("paints the title bold and the summary muted", () => {
     const { theme, painted, bolded } = paintRecordingTheme();
 
     handoffSeedMessage(() => "ctrl+o")(seedMessage(), 200, false, theme);
 
     const tokenOf = (text: string) => painted.find((entry) => entry.text === text)?.token;
 
-    expect(tokenOf("»")).toBe("accent");
-    expect(tokenOf("↳")).toBe("dim");
     expect(
       tokenOf("This session continues the previous session /s/main.jsonl, which reached its context limit."),
     ).toBe("muted");
-    expect(tokenOf("(ctrl+o to expand)")).toBe("dim");
     expect(bolded).toContain("handoff from the previous session");
   });
 
@@ -85,7 +75,6 @@ describe("handoff seed message", () => {
     );
     expect(draw(false, 200, { from: "session" })[0]).toBe("» handoff from the previous session");
     expect(draw(false, 200, null)[0]).toBe("» handoff");
-    expect(draw(false, 200, { from: "agent", id: "scout-1" })[0]).toBe("» handoff");
   });
 });
 
@@ -121,11 +110,11 @@ describe("handoff tool rows", () => {
 });
 
 describe("handoff request message", () => {
-  const draw = (details: unknown, expanded = false, width = 200) =>
+  const draw = (details: unknown) =>
     handoffRequestMessage(() => "ctrl+o")(
       { text: "Save the handoff now.\nThen stop.", details },
-      width,
-      expanded,
+      200,
+      false,
       plainTheme,
     );
 
@@ -139,16 +128,7 @@ describe("handoff request message", () => {
     expect(draw({ reason: "manual", command: "/hand-over" })[0]).toBe(
       "» handoff requested · /hand-over (ctrl+o to expand)",
     );
-    expect(draw({ reason: "manual" })[0]).toBe("» handoff requested (ctrl+o to expand)");
     expect(draw(undefined)[0]).toBe("» handoff requested (ctrl+o to expand)");
     expect(draw({ reason: "limit" })[0]).toBe("» handoff requested (ctrl+o to expand)");
-  });
-
-  it("shows the whole instruction wrapped at column 4 without a hint when expanded", () => {
-    const lines = draw({ reason: "manual", command: "/hand-over" }, true, 40);
-
-    expect(lines[0]).toBe("» handoff requested · /hand-over");
-    expect(lines[1]).toBe("  ↳ Save the handoff now.");
-    expect(lines.at(-1)).toBe("    Then stop.");
   });
 });

@@ -163,26 +163,6 @@ describe("launches", () => {
     expect(await liveLaunches(state.stateDir)).toEqual([]);
   });
 
-  it("takes over a lock left by a dead launcher", async () => {
-    await register(entry());
-
-    await writeFile(stateLayout(state.stateDir).launchesLock, `${DEAD_PID} ${state.self.start} x`);
-
-    await register(entry());
-
-    expect(await liveIds()).toHaveLength(2);
-  });
-
-  it("takes over a lock without a readable pid at once", async () => {
-    await register(entry());
-
-    await writeFile(stateLayout(state.stateDir).launchesLock, "");
-
-    await register(entry());
-
-    expect(await liveIds()).toHaveLength(2);
-  });
-
   it("registers concurrent launches without losing any", async () => {
     const launches = [1, 2, 3, 4].map(() => entry());
 

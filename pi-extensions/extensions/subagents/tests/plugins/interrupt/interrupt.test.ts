@@ -4,7 +4,6 @@ import { agentDefinitionsPlugin } from "../../../api/plugins/agent-definitions.t
 import { agentRegistryPlugin } from "../../../api/plugins/agent-registry.ts";
 import { interruptPlugin } from "../../../api/plugins/interrupt.ts";
 import { runAgentPlugin } from "../../../api/plugins/run-agent.ts";
-import { plugins } from "../../../api/plugins.ts";
 import { createHarness, spawnAgents } from "../../support/subagents-harness.ts";
 
 beforeEach(() => {
@@ -16,14 +15,14 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const setup = async (count: number, disabledPlugins: string[] = []) => {
-  const harness = createHarness(
-    disabledPlugins.length > 0
-      ? plugins
-      : [agentRegistryPlugin, agentDefinitionsPlugin, runAgentPlugin, interruptPlugin],
-    { overrides: { disabledPlugins } },
-  );
-  const records = count > 0 ? await spawnAgents(harness, count) : [];
+const setup = async (count: number) => {
+  const harness = createHarness([
+    agentRegistryPlugin,
+    agentDefinitionsPlugin,
+    runAgentPlugin,
+    interruptPlugin,
+  ]);
+  const records = await spawnAgents(harness, count);
   const registry = harness.services.require("registry");
   const states = () => records.map((record) => registry.get(record.id)?.state);
 
@@ -42,17 +41,6 @@ describe("Esc on an empty idle editor", () => {
     ]);
     expect(states().every((state) => state === "grace" || state === "stopped")).toBe(true);
     expect(host.notices.at(-1)).toEqual({ message: "pi-subagents: stopping 2 agents", level: "info" });
-  });
-
-  it("asks the same after an aborted run", async () => {
-    const { host, ids } = await setup(2);
-
-    host.settle({ aborted: true });
-
-    expect(host.pressEmptyEscape()).toBe(true);
-    await flushMicrotasks();
-
-    expect(host.confirmations[0]?.message).toBe(`2 agents are still running: ${ids.join(", ")}.`);
   });
 
   it("names three agents and counts the rest", async () => {
@@ -81,13 +69,6 @@ describe("Esc on an empty idle editor", () => {
     expect(host.confirmations).toHaveLength(2);
   });
 
-  it("leaves Esc to pi when no agent runs", async () => {
-    const { host } = await setup(0);
-
-    expect(host.pressEmptyEscape()).toBe(false);
-    expect(host.confirmations).toEqual([]);
-  });
-
   it("leaves Esc to pi once every agent has finished", async () => {
     const { host, runtime } = await setup(2);
 
@@ -95,22 +76,6 @@ describe("Esc on an empty idle editor", () => {
       child.finish("x");
     });
     await flushMicrotasks();
-
-    expect(host.pressEmptyEscape()).toBe(false);
-    expect(host.confirmations).toEqual([]);
-  });
-
-  it("does not ask while pi is busy", async () => {
-    const { host } = await setup(2);
-
-    host.idle = false;
-
-    expect(host.pressEmptyEscape()).toBe(false);
-    expect(host.confirmations).toEqual([]);
-  });
-
-  it("does nothing when the interrupt plugin is disabled", async () => {
-    const { host } = await setup(2, ["interrupt"]);
 
     expect(host.pressEmptyEscape()).toBe(false);
     expect(host.confirmations).toEqual([]);

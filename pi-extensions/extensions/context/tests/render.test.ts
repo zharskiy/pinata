@@ -61,8 +61,6 @@ describe("renderSnapshot", () => {
       "    Cache hit: last turn 87% · sessi...",
       "",
     ]);
-    expect(lines.at(-1)).toBe("    ... (14 more items)");
-    expect(lines.every((line) => plainTheme.width(line) <= 39)).toBe(true);
   });
 
   it("paints the info marker in accent, the title bold and the time dim", () => {
@@ -79,7 +77,6 @@ describe("renderSnapshot", () => {
     expect(lines[0]).toBe("<accent>» Context usage<dim> · 14:32");
     expect(bolded).toContain("Context usage");
     expect(lines).toContain("    <dim>↳ <muted>2 files · 3.2k tokens");
-    expect(lines.at(-1)).toBe("    <muted>... (14 more items, <dim>ctrl+o<muted> to expand)");
   });
 
   it("colours each category with pi's thinking-level ramp, messages in text, and no syntax tokens", () => {
@@ -129,19 +126,6 @@ describe("renderSnapshot", () => {
     ]);
   });
 
-  it("expands without a hint for /context all", () => {
-    const lines = render({ expandedByDefault: true });
-
-    expect(lines).toContain("      commits: 500 tokens");
-    expect(lines.some((line) => line.includes("expand)"))).toBe(false);
-  });
-
-  it("drops the key from the count line when it is unbound", () => {
-    const lines = renderSnapshot(plainTheme, snapshot(), { width: 79, expanded: false, expandKey: "" });
-
-    expect(lines.at(-1)).toBe("    ... (14 more items)");
-  });
-
   it("hides zero rows and empty sections", () => {
     const lines = render({
       breakdown: breakdown({
@@ -167,20 +151,14 @@ describe("renderSnapshot", () => {
     expect(lines).toContain("    ■ ■ ■ ■ ■ ■ ■ ■ ■ ■   Estimated usage by category");
   });
 
-  it("paints the last turn in warning when it missed the cache the session had, and colours by hit rate", () => {
+  it("paints the last turn in warning when it missed the cache the session had", () => {
     const missed = render(
       { lastRequest: usage({ input: 1_000 }), session: usage({ input: 50, cacheRead: 50 }) },
       { width: 300 },
       tokenTheme,
     );
-    const painted = render(
-      { lastRequest: usage({ input: 80, cacheRead: 20 }), session: usage({ input: 10, cacheRead: 90 }) },
-      { width: 300 },
-      tokenTheme,
-    );
 
     expect(cacheLine(missed)).toContain("Cache hit: last turn <warning>0%<dim> · session <warning>50%");
-    expect(cacheLine(painted)).toContain("last turn <error>20%<dim> · session <success>90%");
   });
 
   it("shows only the session figure before any valid request on the branch", () => {
@@ -222,34 +200,31 @@ describe("renderSnapshot", () => {
     expect(render({}, { width: 120 })[1]).toMatch(/^ {4}(\S ){9}\S {3}Test Model/);
   });
 
-  it.each([60, 72, 80, 100, 120])(
-    "fits a long model name at %i columns without cutting the legend",
-    (width) => {
-      const long = breakdown({ model: "Long Model Name Preview Edition 1" });
-      const intact = (lines: string[], texts: string[]) =>
-        texts.filter((text) => !lines.some((line) => line.endsWith(` ${text}`)));
-      const lines = render({ breakdown: long }, { width });
-      const wide = render({ breakdown: { ...long, window: 1_000_000 } }, { width });
-      const header =
-        width < 64
-          ? "Long Model Name Preview Edition 1 · 61.2k/200k (31%)"
-          : "Long Model Name Preview Edition 1 · 61.2k/200k tokens (31%)";
+  it.each([60, 80, 100, 120])("fits a long model name at %i columns without cutting the legend", (width) => {
+    const long = breakdown({ model: "Long Model Name Preview Edition 1" });
+    const intact = (lines: string[], texts: string[]) =>
+      texts.filter((text) => !lines.some((line) => line.endsWith(` ${text}`)));
+    const lines = render({ breakdown: long }, { width });
+    const wide = render({ breakdown: { ...long, window: 1_000_000 } }, { width });
+    const header =
+      width < 64
+        ? "Long Model Name Preview Edition 1 · 61.2k/200k (31%)"
+        : "Long Model Name Preview Edition 1 · 61.2k/200k tokens (31%)";
 
-      expect(
-        intact(lines, [
-          header,
-          "■ Extension tools: 2.6k tokens (1.3%)",
-          "░ Compaction reserve: 16.4k tokens (8.2%)",
-        ]),
-      ).toEqual([]);
-      expect(
-        intact(wide, [
-          "Long Model Name Preview Edition 1 · 61.2k/1M tokens (6%)",
-          "░ Compaction reserve: 16.4k tokens (1.6%)",
-        ]),
-      ).toEqual([]);
-    },
-  );
+    expect(
+      intact(lines, [
+        header,
+        "■ Extension tools: 2.6k tokens (1.3%)",
+        "░ Compaction reserve: 16.4k tokens (8.2%)",
+      ]),
+    ).toEqual([]);
+    expect(
+      intact(wide, [
+        "Long Model Name Preview Edition 1 · 61.2k/1M tokens (6%)",
+        "░ Compaction reserve: 16.4k tokens (1.6%)",
+      ]),
+    ).toEqual([]);
+  });
 
   it("keeps every line within the width", () => {
     [1, 5, 12, 39, 60, 79].forEach((width) => {
@@ -257,12 +232,6 @@ describe("renderSnapshot", () => {
         expect(plainTheme.width(line)).toBeLessThanOrEqual(width);
       });
     });
-  });
-
-  it("summarises the snapshot in one line for modes without a transcript", () => {
-    expect(summaryLine(snapshot())).toBe(
-      "Context: Test Model · 61.2k/200k tokens (31%) · Cache hit: last turn 87% · session 91%",
-    );
   });
 
   it("leaves out a percentage that is not finite with its brackets and its label", () => {

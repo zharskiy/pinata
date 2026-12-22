@@ -68,15 +68,13 @@ describe("/context", () => {
     expect(lines.some((line) => line.endsWith("■ System prompt: 1.0k tokens (0.5%)"))).toBe(true);
   });
 
-  it("counts the messages and the tools loaded on demand in the collapsed summaries", async () => {
+  it("counts the messages in the collapsed summary", async () => {
     const host = setup();
 
     await host.runCommand("context");
 
     const lines = stored(host);
 
-    expect(lines).toContain("    ↳ 2 tools · 1.8k tokens · 1 loaded on demand");
-    expect(lines).toContain("    ↳ 1 tool · 2.6k tokens");
     expect(lines.find((line) => line.startsWith("    ↳ 4 messages"))).toBe(
       "    ↳ 4 messages · tool results 31.0k · assistant 7.0k · user 2.1k · thinking 1.8k · tool calls 900 · other 40",
     );

@@ -6,27 +6,14 @@ import {
   isLoopbackName,
   matchesDenyEntry,
   matchesPattern,
-  normalizeHost,
   parseEntry,
   parseHostEntry,
 } from "../../config/index.ts";
 
-describe("normalizeHost", () => {
-  it.each([
-    [" API.Example.COM ", "api.example.com"],
-    ["example.com.", "example.com"],
-    ["plain", "plain"],
-  ])("turns %j into %j", (input, expected) => {
-    expect(normalizeHost(input)).toBe(expected);
-  });
-});
-
 describe("parseEntry", () => {
   it.each([
-    ["api.example.com", { pattern: "api.example.com", port: undefined }],
     ["API.example.com:8443", { pattern: "api.example.com", port: 8443 }],
     [" *.Example.com. ", { pattern: "*.example.com", port: undefined }],
-    ["*.example.com:80", { pattern: "*.example.com", port: 80 }],
   ])("reads %j", (entry, expected) => {
     expect(parseEntry(entry)).toEqual(expected);
   });

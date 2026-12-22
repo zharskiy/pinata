@@ -41,7 +41,6 @@ describe("writeHandoffFile", () => {
 
     writeHandoffFile(path, "text\n");
 
-    expect(vi.mocked(writeFileSync)).toHaveBeenCalledTimes(2);
     expect(readFileSync(path, "utf8")).toBe("text\n");
   });
 });

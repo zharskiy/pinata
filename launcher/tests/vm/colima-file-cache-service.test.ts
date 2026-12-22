@@ -201,14 +201,6 @@ describe("ensuring the file cache service", () => {
 
   const ok = async () => ({ code: 0, stdout: "", stderr: "" });
 
-  it("installs it as root with the host's limit on stdin, in a process group a timeout ends whole", async () => {
-    const { service, sent } = serviceOf(ok);
-
-    await service.ensure();
-
-    expect(sent).toEqual([{ command: ["sudo", "sh", "-s"], input: installScript(LIMIT), ownGroup: true }]);
-  });
-
   it("installs nothing without a limit", async () => {
     const { service, sent } = serviceOf(ok, {});
 

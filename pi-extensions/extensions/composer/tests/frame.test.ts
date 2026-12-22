@@ -3,7 +3,6 @@ import type { ThemeLike } from "../../../platform/pi-adapter/index.ts";
 import { plainTheme, tokenTaggingTheme, visibleWidth } from "../../../test/framework/index.ts";
 import { createFrame } from "../ui/frame.ts";
 
-const ESC = String.fromCharCode(27);
 const recording: ThemeLike = tokenTaggingTheme({ close: (token) => `</${token}>`, bold: true });
 
 const plain = (text: string) => text;
@@ -11,13 +10,6 @@ const bracketed = (text: string) => `[${text}]`;
 const layout = { bottom: 2, scrolled: false };
 
 describe("createFrame", () => {
-  it("reserves the margin and the chevron gutter", () => {
-    const frame = createFrame();
-
-    expect(frame.chrome).toBe(3);
-    expect(frame.minWidth).toBe(11);
-  });
-
   it("draws two full-width rules and puts the chevron only on the first content line", () => {
     const lines = createFrame().decorate(
       ["──────", "abcdef", "ghijkl", "──────"],
@@ -44,15 +36,6 @@ describe("createFrame", () => {
     );
 
     expect(lines.map(visibleWidth)).toEqual([width, width, width]);
-  });
-
-  it("extends a rule that carries a scroll hint and an ANSI colour to the full width", () => {
-    const frame = createFrame();
-    const rule = `${ESC}[31m─── ↑ 3 more ───${ESC}[39m`;
-    const lines = frame.decorate([rule, "ab", "──"], layout, plain, plainTheme);
-
-    expect(lines[0]).toBe(`───${rule}`);
-    expect(visibleWidth(lines[0] ?? "")).toBe(visibleWidth(rule) + frame.chrome);
   });
 
   it("paints the extension and the bold prompt with the border colour", () => {

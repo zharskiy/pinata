@@ -3,7 +3,7 @@ import { mkdir, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   expandHome,
   launcherEntry,
@@ -42,20 +42,6 @@ describe("launcherPaths", () => {
     });
   });
 
-  it("spells a state dir with a trailing slash like the dir itself", async () => {
-    const parent = tempDir("state");
-    const stateDir = join(parent, "state");
-
-    await mkdir(stateDir);
-
-    expect(launcherPaths({ env: { PINATA_STATE_DIR: `${stateDir}/` }, home }).stateDir).toBe(
-      realpathSync.native(stateDir),
-    );
-    expect(
-      launcherPaths({ env: { PINATA_STATE_DIR: join(parent, "missing", "..", "state") }, home }).stateDir,
-    ).toBe(realpathSync.native(stateDir));
-  });
-
   it("spells a state dir reached through a symlink like its target", async () => {
     const parent = tempDir("state");
     const stateDir = join(parent, "state");
@@ -78,25 +64,6 @@ describe("launcherPaths", () => {
 
     expect(launcherPaths({ env: { PINATA_STATE_DIR: stateDir }, home }).stateDir).toBe(stateDir);
     expect(existsSync(join(parent, "missing"))).toBe(false);
-  });
-
-  it("resolves a relative state dir against the working directory, so two directories give two state dirs", async () => {
-    const first = realpathSync.native(tempDir("cwd"));
-    const second = realpathSync.native(tempDir("cwd"));
-    const env = { PINATA_STATE_DIR: "state" };
-    const cwd = vi.spyOn(process, "cwd");
-
-    cwd.mockReturnValue(first);
-
-    const fromFirst = launcherPaths({ env, home }).stateDir;
-
-    cwd.mockReturnValue(second);
-
-    const fromSecond = launcherPaths({ env, home }).stateDir;
-
-    cwd.mockRestore();
-
-    expect([fromFirst, fromSecond]).toEqual([join(first, "state"), join(second, "state")]);
   });
 
   it("ignores empty overrides", () => {

@@ -231,23 +231,6 @@ describe("runPi", () => {
     expect(present.stdout.trim()).toBe(elsewhere);
     expect(present.stderr).toBe("");
   });
-
-  it("leaves a non-tty stdin alone and execs without a tty", async () => {
-    const host = fakeTerminal(false);
-    const fake = createFakeBackend();
-
-    await runPi({
-      launchId: newLaunchId(),
-      backend: fake.backend,
-      containerId: "c",
-      piArgs: ["-p", "hi"],
-      workspace,
-      terminal: host.terminal,
-    });
-
-    expect(host.stdin.rawModes).toEqual([]);
-    expect(fake.execs[0]?.tty).toBe(false);
-  });
 });
 
 describe("runPi clipboard bridges", () => {

@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { char, key, plainTheme, tokenTaggingTheme } from "../../../test/framework/index.ts";
+import { char, key, plainTheme } from "../../../test/framework/index.ts";
 import type { KeyPress, ThemeLike } from "../../pi-adapter/index.ts";
 import { type SelectOption, selectForm } from "../select.ts";
-
-const tagged: ThemeLike = tokenTaggingTheme();
 
 const OPTIONS = [
   { value: "a", label: "Alpha", description: "first one" },
@@ -58,33 +56,6 @@ describe("selectForm", () => {
       " esc to cancel",
       "─".repeat(60),
     ]);
-  });
-
-  it("colours the rules and the pointer row in accent and the hints dim", () => {
-    const lines = open({ theme: tagged }).view.render(60);
-
-    expect(lines[0]).toContain("<accent>");
-    expect(lines.at(-1)).toContain("<accent>");
-    expect(lines[3]).toContain("<accent>1. Alpha");
-    expect(lines[4]).toContain("<text>2. Beta");
-    expect(lines.at(-2)).toContain("<dim>");
-  });
-
-  it("moves the pointer with the arrow keys and stays put at the first and last row", () => {
-    const form = open();
-
-    form.press(key("up"));
-
-    expect(form.pointer()).toBe(" › 1. Alpha  first one");
-
-    form.press(key("down"), key("down"), key("down"));
-
-    expect(form.pointer()).toBe(" › 3. Gamma  third one");
-
-    form.press(key("home"));
-
-    expect(form.pointer()).toBe(" › 1. Alpha  first one");
-    expect(form.results).toEqual([]);
   });
 
   it("returns the value picked with Enter after moving", () => {

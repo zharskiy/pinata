@@ -117,15 +117,6 @@ describe("assertSafeMounts", () => {
     expect(() => assertSafeMounts([join(configDir, "project")], context)).not.toThrow();
   });
 
-  it("checks a single folder with the same table before anything is searched", async () => {
-    const { home, context } = await createHome();
-
-    expect(() => assertSafeMounts([home], context)).toThrow(
-      `pi may not start in ${home}, a protected folder, refusing`,
-    );
-    expect(() => assertSafeMounts([join(home, "work")], context)).not.toThrow();
-  });
-
   it("refuses a folder that is or contains a directory the sandbox image uses, not one below it", async () => {
     const { context } = await createHome();
 

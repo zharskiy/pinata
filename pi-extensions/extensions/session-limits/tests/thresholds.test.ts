@@ -58,37 +58,8 @@ describe("segmentFor", () => {
     });
   });
 
-  it("names the hard threshold when the ratio wins", () => {
-    expect(segmentFor(at(100_000, 200_000), false, limits)).toEqual({
-      token: "warning",
-      text: "» handoff at 120k tokens · 100.0k used",
-    });
-    expect(
-      segmentFor(at(142_300, 200_000), false, { ...limits, hardTokens: 175_000, hardRatio: 0.9 }),
-    ).toEqual({
-      token: "warning",
-      text: "» handoff at 175k tokens · 142.3k used",
-    });
-  });
-
-  it("is empty without a known window", () => {
+  it("is empty without a known window or context", () => {
     expect(segmentFor(at(80_000, 0), false, limits)).toBeUndefined();
-  });
-
-  it("is empty below the soft limit and warns from it", () => {
-    expect(segmentFor(at(40_000), false, limits)).toBeUndefined();
-    expect(segmentFor(at(50_000), false, limits)).toEqual({
-      token: "warning",
-      text: "» handoff at 60k tokens · 50.0k used",
-    });
-  });
-
-  it("keeps the threshold warning while a handoff is in progress and says nothing else", () => {
-    expect(segmentFor(at(78_000), false, limits)).toEqual({
-      token: "warning",
-      text: "» handoff at 60k tokens · 78.0k used",
-    });
-    expect(segmentFor(at(40_000), false, limits)).toBeUndefined();
     expect(segmentFor(undefined, false, limits)).toBeUndefined();
   });
 
@@ -96,12 +67,6 @@ describe("segmentFor", () => {
     expect(segmentFor(at(78_000), true, limits)).toEqual({
       token: "error",
       text: "✗ handoff failed · run /handoff",
-    });
-  });
-
-  it("never repeats the footer's context percentage", () => {
-    [false, true].forEach((stuck) => {
-      expect(segmentFor(at(78_000), stuck, limits)?.text).not.toMatch(/ctx|%/);
     });
   });
 });

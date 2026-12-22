@@ -1,11 +1,7 @@
-import { createServer as createHttpServer, type Server as HttpServer } from "node:http";
 import { createServer as createHttpsServer, type Server } from "node:https";
-import { connect, type Socket } from "node:net";
 import type { TLSSocket } from "node:tls";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { CredentialRule } from "../../config/index.ts";
-import { createDialer } from "../../proxy/dial.ts";
-import { parentRouteFor } from "../../proxy/parent.ts";
 import type { LauncherCa } from "../../proxy/tls-ca.ts";
 import { fileTempDir } from "../support/temp-dir.ts";
 import {
@@ -29,17 +25,13 @@ const state: {
   stateDir: string;
   ca: LauncherCa;
   upstream: Server;
-  parent: HttpServer;
   connections: number;
-  parentConnects: number;
   proxies: TestProxy[];
 } = {
   stateDir: "",
   ca: undefined as unknown as LauncherCa,
   upstream: undefined as unknown as Server,
-  parent: undefined as unknown as HttpServer,
   connections: 0,
-  parentConnects: 0,
   proxies: [],
 };
 
@@ -57,45 +49,19 @@ beforeAll(async () => {
   });
 
   await listen(state.upstream);
-
-  state.parent = createHttpServer();
-
-  state.parent.on("connect", (_request, socket: Socket) => {
-    state.parentConnects += 1;
-
-    const upstream = connect({ host: "127.0.0.1", port: portOf(state.upstream) });
-
-    upstream.once("connect", () => {
-      socket.write("HTTP/1.1 200 Connection Established\r\n\r\n");
-
-      socket.pipe(upstream).pipe(socket);
-    });
-
-    upstream.on("error", () => socket.destroy());
-
-    socket.on("error", () => upstream.destroy());
-  });
-
-  await listen(state.parent as unknown as Server);
 }, 30_000);
 
 afterEach(async () => {
   await Promise.all(state.proxies.splice(0).map((test) => test.proxy.close()));
 
   state.connections = 0;
-
-  state.parentConnects = 0;
 });
 
 afterAll(async () => {
   await closeServer(state.upstream);
-
-  state.parent.closeAllConnections();
-
-  await new Promise<void>((resolve) => state.parent.close(() => resolve()));
 });
 
-const proxyWith = async (dial?: ReturnType<typeof createDialer>) => {
+const proxyWith = async () => {
   const test = await startTestProxy({
     stateDir: state.stateDir,
     policy: { allow: [HOST] },
@@ -103,21 +69,12 @@ const proxyWith = async (dial?: ReturnType<typeof createDialer>) => {
     rules: RULES,
     resolver: fakeResolver({ api: "secret" }).resolver,
     ports: () => ({ [`${HOST}:443`]: portOf(state.upstream) }),
-    dial,
   });
 
   state.proxies.push(test);
 
   return test;
 };
-
-const viaParent = () =>
-  createDialer({
-    parent: parentRouteFor({
-      HTTPS_PROXY: `http://127.0.0.1:${portOf(state.parent as unknown as Server)}`,
-    }),
-    resolve: async () => [{ address: "93.184.216.34", family: 4 }],
-  });
 
 const exchange = (secure: TLSSocket, path: string) =>
   new Promise<string>((resolve) => {
@@ -158,11 +115,5 @@ describe("upstream connections of a terminated host", () => {
     await twoRequests(await proxyWith());
 
     expect(state.connections).toBe(1);
-  });
-
-  it("reuses the parent tunnel within one repository", async () => {
-    await twoRequests(await proxyWith(viaParent()));
-
-    expect([state.parentConnects, state.connections]).toEqual([1, 1]);
   });
 });

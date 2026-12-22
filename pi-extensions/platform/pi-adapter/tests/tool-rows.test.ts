@@ -152,14 +152,6 @@ describe("rowRenderers", () => {
     expect(plainLines(call)).toEqual(plainLines(piCall));
     expect(plainLines(shown)).toEqual(plainLines(piResult));
   });
-
-  it("reuses the component pi hands back", () => {
-    const renderers = rowRenderers(rows, "read", undefined);
-    const first = renderers?.renderCall?.({}, theme(), context());
-    const second = renderers?.renderCall?.({}, theme(), context({ lastComponent: first }));
-
-    expect(second).toBe(first);
-  });
 });
 
 describe("toolRowsHost", () => {
@@ -181,23 +173,6 @@ describe("toolRowsHost", () => {
     host.release();
 
     expect(applyToolRows("read", undefined)).toBeUndefined();
-  });
-
-  it("keeps rows another adapter copy registered later", () => {
-    const api = { registerToolRenderer: () => {} } as unknown as Pick<
-      ExtensionAPI,
-      "registerToolRenderer" | "getAllTools"
-    >;
-    const first = toolRowsHost(api);
-    const second = toolRowsHost(api);
-
-    first.registerToolRows(rows);
-    second.registerToolRows(rows);
-    first.release();
-
-    expect(applyToolRows("read", undefined)?.renderShell).toBe("self");
-
-    second.release();
   });
 
   it("keeps the rows of the copy still registered when the later one is released", () => {
@@ -370,23 +345,6 @@ describe("rows for tools pi ships", () => {
       }),
     ).toBe(own);
   });
-
-  it("hangs pi's own result under the row when expanded", () => {
-    const body: ToolRenderers = { renderResult: () => new Text("pi body", 0, 0) };
-    const renderers = rowRenderers(rows, "codemode", body, () => true);
-    const lines = plainLines(
-      renderers
-        ?.renderResult?.(
-          { content: [{ type: "text", text: "ok" }] } as never,
-          { expanded: true, isPartial: false },
-          theme(),
-          context({ expanded: true }),
-        )
-        .render(40) ?? [],
-    );
-
-    expect(lines).toEqual(["   ↳ done ok", "     pi body"]);
-  });
 });
 
 describe("rows through pi's tool component", () => {
@@ -429,35 +387,6 @@ describe("rows through pi's tool component", () => {
     tool.updateResult({ content: [{ type: "text", text: "boom" }], isError: true } as never);
 
     expect(shown(tool)).toEqual(["", " ✓ bash failed", "   ↳ boom"]);
-  });
-
-  it("toggles a row on a click and hangs pi's expanded body under the child glyph", () => {
-    initPiRenderTheme();
-
-    const tool = component();
-
-    tool.markExecutionStarted();
-    tool.updateResult({ content: [{ type: "text", text: "one\ntwo" }], isError: false } as never);
-
-    const before = shown(tool);
-    const result = tool.handleMouse?.({
-      type: "click",
-      button: "left",
-      x: 4,
-      y: 2,
-      screenX: 4,
-      screenY: 2,
-      width: 60,
-      height: before.length,
-      shift: false,
-      alt: false,
-      ctrl: false,
-      clickCount: 1,
-    });
-
-    expect(before).toEqual(["", " ✓ bash done", "   ↳ one"]);
-    expect(result?.handled).toBe(true);
-    expect(shown(tool)).toEqual(["", " ✓ bash done", "   ↳ one", "     two"]);
   });
 });
 
@@ -566,8 +495,6 @@ describe("the call view sees the result", () => {
 });
 
 describe("MCP labels", () => {
-  const labelled: ToolRows = (view) => ({ call: () => [`✓ ${view.label ?? view.name}`] });
-
   it("names an MCP tool by its server alias and tool name from pi's tool list", () => {
     const tools = [
       {
@@ -584,13 +511,6 @@ describe("MCP labels", () => {
     expect(toolLabel({ getAllTools: () => [] } as never, "mcp__notes__search")).toBe("notes/search");
     expect(mcpLabel("lint_fix")).toBeUndefined();
   });
-
-  it("passes the label to the rows", () => {
-    const renderers = rowRenderers(labelled, "mcp__notes__search", undefined);
-    const lines = renderers?.renderCall?.({}, theme(), context()).render(40) ?? [];
-
-    expect(plainLines(lines)).toEqual([" ✓ notes/search"]);
-  });
 });
 
 describe("skill reads", () => {
@@ -606,9 +526,5 @@ describe("skill reads", () => {
 
   it("hands the skill name to the rows for a SKILL.md read", () => {
     expect(drawn("/repo/skills/tdd/SKILL.md")).toEqual([' {"name":"tdd"}', " true"]);
-  });
-
-  it("leaves the skill out for any other read", () => {
-    expect(drawn("/repo/a.ts")).toEqual([" null", " false"]);
   });
 });

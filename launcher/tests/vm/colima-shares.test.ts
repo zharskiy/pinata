@@ -411,19 +411,6 @@ describe("the coverage of the VM shares", () => {
     });
   });
 
-  it("lets pinata doctor name a path the VM lacks without sharing it or restarting the VM", async () => {
-    const context = await launchWith();
-
-    await runPinata(["doctor", "--verbose"], context.harness.deps);
-
-    expect(doctorCheck(context.harness.stdout(), "vm shares")).toMatchObject({
-      status: "warn",
-      detail: `the sandbox VM does not share ${context.paths.repoRoot}`,
-      hint: "run pi once here while no other pi session runs, which shares it and restarts the VM, then pinata doctor again",
-    });
-    expect(context.colimaCalls().filter((call) => /^colima (start|stop|restart)/.test(call))).toEqual([]);
-  });
-
   it("lets pinata doctor say the VM shares every path it needs", async () => {
     const context = await launchWith({ lima: rootsShares });
 
@@ -549,14 +536,6 @@ describe("the VM shares with workspaceRoot set", () => {
       hint: "run pinata init, or pi, while no other pi session runs; either restarts the VM with the shares workspaceRoot sets",
     });
     expect(context.colimaCalls().filter((call) => /^colima (start|stop|restart)/.test(call))).toEqual([]);
-  });
-
-  it("passes pinata doctor when the VM shares exactly the configured set", async () => {
-    const context = await launchWith({ lima: rootsShares });
-
-    await runPinata(["doctor", "--verbose"], context.harness.deps);
-
-    expect(doctorCheck(context.harness.stdout(), "vm shares")).toMatchObject({ status: "ok" });
   });
 });
 

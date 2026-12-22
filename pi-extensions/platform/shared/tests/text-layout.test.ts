@@ -19,21 +19,14 @@ describe("fixedBlock", () => {
     expect(fixedBlock(plainTheme, "alpha beta gamma", 10, 2)).toEqual(["alpha beta", "gamma"]);
   });
 
-  it("cuts the last row with an ellipsis when text remains", () => {
+  it("cuts the last row with an ellipsis inside the width when text remains", () => {
     expect(fixedBlock(plainTheme, "alpha beta gamma delta epsilon", 10, 2)).toEqual([
       "alpha beta",
       "gamma...",
     ]);
-  });
-
-  it("keeps the ellipsis inside the width", () => {
-    const [, last] = fixedBlock(plainTheme, "alpha beta gammadelta epsilon", 10, 2);
-
-    expect(last).toBe("gammade...");
-    expect(last?.length).toBeLessThanOrEqual(10);
-  });
-
-  it("gives blank rows for empty text", () => {
-    expect(fixedBlock(plainTheme, "", 10, 2)).toEqual(["", ""]);
+    expect(fixedBlock(plainTheme, "alpha beta gammadelta epsilon", 10, 2)).toEqual([
+      "alpha beta",
+      "gammade...",
+    ]);
   });
 });

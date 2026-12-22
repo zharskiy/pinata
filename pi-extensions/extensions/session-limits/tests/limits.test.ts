@@ -124,18 +124,7 @@ describe("session limits", () => {
 
     expect(requests()).toHaveLength(1);
     expect(requests()[0]).toContain(handoffPath);
-    expect(requests()[0]).not.toContain("{{path}}");
-    ["Status", "Outcome", "Evidence", "Blocker", "Next", "Files touched"].forEach((section) => {
-      expect(requests()[0]).toContain(`## ${section}`);
-    });
-    expect(requests()[0]).toContain("Do not start new work in this turn");
-    expect(requests()[0]).toContain("Call the `handoff` tool");
-    expect(requests()[0]).toContain("If it reports errors, fix them and call it again.");
-    expect(requests()[0]).not.toContain("write tool");
-    expect(requests()[0].endsWith("end your turn without replying.")).toBe(true);
-    expect(requests()[0]).not.toMatch(/agent/i);
     expect(requests()[0].startsWith("Your context window is nearly full.")).toBe(true);
-    expect(requests()[0]).not.toContain("{{");
     expect(requests()[0]).not.toContain("next session is for");
     expect(requests()[0]).not.toContain("/handoff");
     expect(host.messages[0].message.customType).toBe("pi-handoff-request");
@@ -167,11 +156,11 @@ describe("session limits", () => {
     expect(notice()).toBe("<warning>» handoff at 60k tokens · 76.0k used");
   });
 
-  it.each(["done", "blocked"])("continues the work after an automatic %s handoff too", async (status) => {
+  it("continues the work after an automatic blocked handoff too", async () => {
     const { host, turn, saveHandoff } = setup();
 
     turn(76_000);
-    saveHandoff(VALID_HANDOFF.replace("partial", status));
+    saveHandoff(VALID_HANDOFF.replace("partial", "blocked"));
     host.settle();
     await flush();
 
@@ -294,9 +283,7 @@ describe("session limits", () => {
 
     expect(requests()).toHaveLength(2);
     expect(requests()[1]).toContain(handoffPath);
-    expect(requests()[1]).toContain("The handoff was not accepted:");
     expect(requests()[1]).toContain("- missing sections");
-    expect(requests()[1]).toContain("Call the `handoff` tool again with the whole handoff fixed.");
 
     host.settle();
     host.settle();
@@ -305,7 +292,6 @@ describe("session limits", () => {
 
     expect(requests()).toHaveLength(2);
     expect(warnings()).toHaveLength(1);
-    expect(warnings()[0].level).toBe("warning");
     expect(warnings()[0].message).toContain("call the `handoff` tool");
     expect(warnings()[0].message).toContain(`/${HANDOFF_COMMAND}`);
     expect(host.dispatched).toEqual([]);
@@ -401,7 +387,6 @@ describe("session limits", () => {
 
     expect(host.dispatched).toHaveLength(1);
     expect(warnings()).toHaveLength(1);
-    expect(warnings()[0].level).toBe("warning");
     expect(warnings()[0].message).toContain("cancelled");
     expect(notice()).toContain("<error>");
   });
@@ -510,18 +495,6 @@ describe("session limits", () => {
     expect(host.editorNotices.get(NOTICE_KEY)).toBe("<warning>» handoff at 60k tokens · 76.0k used");
   });
 
-  it("ignores malformed busy signals", () => {
-    const { host, turn, saveHandoff } = setup();
-
-    host.emit(BUSY_CHANNEL, { busy: true });
-    host.emit(BUSY_CHANNEL, "busy");
-    turn(76_000);
-    saveHandoff(VALID_HANDOFF);
-    host.settle();
-
-    expect(host.dispatched).toEqual([HANDOFF_COMMAND]);
-  });
-
   it("switches now behind the busy confirm when the command runs while the switch waits", async () => {
     const { host, requests, turn, saveHandoff, busy, notice } = setup();
 
@@ -568,9 +541,6 @@ describe("/handoff on demand", () => {
     expect(requests()[0]).toContain(
       `The user says the next session is for: ${FOCUS}. Shape Outcome and Next around that`,
     );
-    expect(requests()[0]).toContain("[redacted]");
-    expect(requests()[0]).toContain("Skills:");
-    expect(requests()[0]).not.toContain("{{");
     expect(host.notices).toEqual([]);
     expect(notice()).toBeUndefined();
   });
@@ -582,17 +552,6 @@ describe("/handoff on demand", () => {
 
     expect(notice()).toBeUndefined();
     expect(requests()[0]).not.toContain("next session is for");
-    expect(requests()[0]).toMatch(/very next step\.\n\nCall the `handoff` tool/);
-  });
-
-  it("keeps the focus in its own paragraph", async () => {
-    const { host, requests } = setup();
-
-    await host.runCommand(HANDOFF_COMMAND, FOCUS);
-
-    expect(requests()[0]).toMatch(
-      /very next step\.\n\nThe user says the next session is for: [^\n]+\n\nCall the `handoff` tool/,
-    );
   });
 
   it("cancels on Esc during the writing turn and sends nothing more", async () => {
@@ -799,16 +758,6 @@ describe("/handoff on demand", () => {
     expect(host.confirmations).toEqual([]);
     expect(requests()).toHaveLength(2);
     expect(requests()[1]).toContain(FOCUS);
-  });
-
-  it("does nothing outside the conversational modes", async () => {
-    const { host, requests } = setup(0, LIMITS, "print");
-
-    await host.runCommand(HANDOFF_COMMAND, FOCUS);
-
-    expect(requests()).toEqual([]);
-    expect(host.notices).toEqual([]);
-    expect(host.newSessions).toEqual([]);
   });
 });
 

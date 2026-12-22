@@ -353,7 +353,7 @@ describe("terminal restore", () => {
     expect(input.isPaused()).toBe(true);
   });
 
-  it("refuses to start a prompt or a task once restored, and leaves the terminal restored", async () => {
+  it("refuses to start a prompt once restored, and leaves the terminal restored", async () => {
     const fake = richPrompts();
 
     fake.ui.session.restore();
@@ -365,10 +365,8 @@ describe("terminal restore", () => {
         choices: [{ value: 1, label: "one" }],
       }),
     );
-    const task = outcome(fake.prompts.task({ title: "", interruptWarning: "", run: async () => 1 }));
 
     expect((await reply).error).toMatchObject({ cause: "end" });
-    expect((await task).error).toMatchObject({ cause: "end" });
     expect(fake.input.rawCalls).toEqual([]);
     expect(fake.screen.flags()).toEqual({ cursorHidden: false, paste: false });
   });

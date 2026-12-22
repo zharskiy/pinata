@@ -11,15 +11,7 @@ import {
 import { ROOT_EXEC_ENV } from "../../container/lifecycle.ts";
 import { configVolumeName } from "../../container/names.ts";
 import { decide } from "../../container/services.ts";
-import {
-  type ContainerSpec,
-  type ContainerSummary,
-  installIdOf,
-  LABELS,
-  roleOf,
-  SERVICES_ALIAS,
-} from "../../engine/index.ts";
-import { createdBodyOf } from "../support/engine-body.ts";
+import { type ContainerSummary, installIdOf, LABELS, roleOf, SERVICES_ALIAS } from "../../engine/index.ts";
 import { createFakeBackend, FAKE_INSTALL, FAKE_NETWORK } from "../support/fake-backend.ts";
 import { rejectionOf } from "../support/rejection.ts";
 
@@ -75,22 +67,7 @@ const started = async (fake: Fake, fields: Partial<ServicesInput> = {}) => {
   return podOf(fake);
 };
 
-const tmpfsSent = async (entry: { spec?: ContainerSpec } | undefined) =>
-  JSON.stringify((await createdBodyOf(entry?.spec as ContainerSpec)).HostConfig.Tmpfs);
-
 describe("ensureServices", () => {
-  it("sends the engine each pod and service tmpfs mount as mode 1777", async () => {
-    const fake = createFakeBackend();
-
-    await ensureServices(inputOf(fake).input);
-
-    const [podEntry, dbEntry, cacheEntry] = fake.created;
-
-    expect(await tmpfsSent(podEntry)).toBe('{"/tmp":"mode=1777"}');
-    expect(await tmpfsSent(dbEntry)).toBe('{"/tmp":"mode=1777","/run/db":"mode=1777"}');
-    expect(await tmpfsSent(cacheEntry)).toBe('{"/tmp":"mode=1777"}');
-  });
-
   it("starts one pod for the install on its own network, then the services in order, each joined to the pod and confined", async () => {
     const fake = createFakeBackend();
     const { input, lines } = inputOf(fake);
@@ -110,6 +87,7 @@ describe("ensureServices", () => {
       autoRemove: false,
       entrypoint: ["sleep", "infinity"],
       mounts: [{ kind: "volume", source: dbVolume }],
+      tmpfs: [{ path: "/tmp", mode: "1777" }],
       labels: { [LABELS.role]: "pod" },
     });
     expect(podEntry?.spec?.labels[LABELS.repoHash]).toBeUndefined();

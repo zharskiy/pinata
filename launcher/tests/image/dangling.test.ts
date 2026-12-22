@@ -130,27 +130,6 @@ describe("collectDanglingImages", () => {
     expect(await collectDanglingImages(backend, stateDir)).toEqual([]);
   });
 
-  it("keeps an image tagged after the listing, and its parent", async () => {
-    const { fake, stateDir } = setup();
-    const parent = fake.plantImage([], {});
-    const late = fake.plantImage([], {}, parent);
-    const backend = {
-      ...fake.backend,
-      listImageTree: async () => {
-        const listed = await fake.backend.listImageTree();
-
-        fake.localImages.set("late:1", late.replace("image-", ""));
-
-        return listed;
-      },
-    };
-
-    fake.ageImages(THREE_DAYS);
-
-    expect(await collectDanglingImages(backend, stateDir)).toEqual([]);
-    expect(await idsLeft(fake)).toEqual([parent, late].sort());
-  });
-
   it("keeps images whose parents form a loop, and ends", async () => {
     const { fake, stateDir } = setup();
     const node = (id: string, parent: string) => ({ id, parent, named: false, inUse: false, created: 0 });

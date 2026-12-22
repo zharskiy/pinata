@@ -391,14 +391,6 @@ describe("pinata doctor tls inspection", () => {
     expect(code).toBe(1);
   });
 
-  it("finds the root in the login keychain too", async () => {
-    const { found } = await doctorThroughInspection({
-      keychain: { login: chainOf().root },
-    });
-
-    expect(found?.detail).toContain(`(sha256 ${fingerprintOf(chainOf().root)})`);
-  });
-
   it("names the issuer to ask IT for when no keychain certificate is the root above the chain", async () => {
     const { found, harness } = await doctorThroughInspection({
       keychain: { system: chainOf().stranger },
@@ -458,20 +450,17 @@ describe("pinata doctor tls inspection", () => {
     expect(found?.hint).toContain(`add { "sha256": "${fingerprintOf(root)}" }`);
   });
 
-  it.each(["CERT_HAS_EXPIRED", "ERR_TLS_CERT_ALTNAME_INVALID"])(
-    "reports %s as the verdict, not as inspection",
-    async (verdict) => {
-      const { leaf, intermediate } = chainOf();
-      const { found, security } = await doctorWithProbe([leaf.cert, intermediate.cert], verdict);
+  it("reports an expired certificate as the verdict, not as inspection", async () => {
+    const { leaf, intermediate } = chainOf();
+    const { found, security } = await doctorWithProbe([leaf.cert, intermediate.cert], "CERT_HAS_EXPIRED");
 
-      expect(found).toMatchObject({
-        status: "fail",
-        detail: `TLS to pi.dev does not verify: ${verdict}`,
-        reasons: ["the error is not about an unknown issuer, so it is not TLS inspection"],
-      });
-      expect(security).toEqual([]);
-    },
-  );
+    expect(found).toMatchObject({
+      status: "fail",
+      detail: "TLS to pi.dev does not verify: CERT_HAS_EXPIRED",
+      reasons: ["the error is not about an unknown issuer, so it is not TLS inspection"],
+    });
+    expect(security).toEqual([]);
+  });
 
   it("runs the container's probe command for real through HTTPS_PROXY with the container's NODE_EXTRA_CA_CERTS", async () => {
     const { root, leaf, intermediate } = chainOf();

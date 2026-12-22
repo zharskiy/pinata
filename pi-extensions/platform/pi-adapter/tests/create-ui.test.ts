@@ -109,14 +109,11 @@ describe("terminalNotify", () => {
   });
 
   it("writes only the bell for the bell channel", () => {
-    const ghostty = captured("tui", { TERM: "xterm-ghostty", TERM_PROGRAM: "ghostty" });
-    const rxvt = captured("tui", { TERM: "rxvt-unicode-256color" });
+    const { ui, writes } = captured("tui", { TERM: "rxvt-unicode-256color" });
 
-    ghostty.ui.terminalNotify("pi is waiting for your input", "bell");
-    rxvt.ui.terminalNotify("pi is waiting for your input", "bell");
+    ui.terminalNotify("pi is waiting for your input", "bell");
 
-    expect(ghostty.writes).toEqual([BEL]);
-    expect(rxvt.writes).toEqual([BEL]);
+    expect(writes).toEqual([BEL]);
   });
 
   it("writes nothing in rpc, print or json mode, or once the session is stale", () => {

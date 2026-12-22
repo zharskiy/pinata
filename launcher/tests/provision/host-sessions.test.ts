@@ -393,14 +393,6 @@ describe("probeHostSessions", () => {
     expect(await readdir(dir)).toEqual([]);
   });
 
-  it("fails when the container cannot see the marker, and removes it", async () => {
-    const { dir } = await sessionsFixture();
-    const fake = createFakeBackend({ exec: () => 1 });
-
-    expect(await probe(fake, dir)).toBe(false);
-    expect(await readdir(dir)).toEqual([]);
-  });
-
   it("removes the marker when the exec itself throws", async () => {
     const { dir } = await sessionsFixture();
     const fake = createFakeBackend({

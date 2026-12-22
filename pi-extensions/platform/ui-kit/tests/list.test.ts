@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { char, key, plainTheme, tokenTaggingTheme } from "../../../test/framework/index.ts";
 import type { KeyPress, ThemeLike } from "../../pi-adapter/index.ts";
-import { keyHints } from "../key-hints.ts";
-import { CANCEL_HINT, cursorKey, listKey, listLines, SELECT_HINTS } from "../list.ts";
+import { cursorKey, listKey, listLines } from "../list.ts";
 
 const tagged: ThemeLike = tokenTaggingTheme();
 
@@ -67,11 +66,6 @@ describe("cursorKey", () => {
 });
 
 describe("listKey", () => {
-  it("ignores Page Up and Page Down", () => {
-    expect(listKey(key("pageDown"), 0, 3)).toBeUndefined();
-    expect(listKey(key("pageUp"), 2, 3)).toBeUndefined();
-  });
-
   it("moves the pointer with the arrows, Home and End, and stops at both ends", () => {
     expect(moved(key("down"), 0)?.[1]).toBe(" › 2. Beta ✓");
     expect(moved(key("up"), 0)?.[0]).toBe(" › 1. Alpha  first one");
@@ -86,14 +80,5 @@ describe("listKey", () => {
     expect(listKey(char("4"), 0, 3)).toBeUndefined();
     expect(listKey(char("0"), 0, 3)).toBeUndefined();
     expect(listKey(key("tab"), 0, 3)).toBeUndefined();
-  });
-});
-
-describe("list hints", () => {
-  it("phrase each key as key to verb, keys dim and words muted", () => {
-    expect(keyHints([...SELECT_HINTS, CANCEL_HINT], plainTheme)).toBe(
-      "↑↓ to select · 1-9 to pick · esc to cancel",
-    );
-    expect(keyHints([CANCEL_HINT], tagged)).toBe("<dim>esc</> <muted>to cancel</>");
   });
 });

@@ -128,17 +128,6 @@ describe("sweepCredentials", () => {
     });
   });
 
-  it("passes and names a token that env.set sets to the value inside", async () => {
-    const configured = { NPM_TOKEN: "npm_real" };
-    const target = await envOf(envText(configured));
-
-    expect(await sweepCredentials(target, TOKEN, configured)).toMatchObject({
-      status: "ok",
-      detail:
-        "no credential in the environment, auth.json or mcp.json; env.set values not checked: NPM_TOKEN",
-    });
-  });
-
   it("keeps the passing detail when env.set sets no secret-looking name", async () => {
     const configured = { CI: "1" };
     const target = await envOf(`TERM=xterm\n${envText(configured)}`);

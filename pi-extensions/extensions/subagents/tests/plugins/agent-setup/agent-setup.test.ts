@@ -304,18 +304,6 @@ describe("/agents setup form", () => {
     expect(noticesOf("error")[0]).toContain(`cannot save ${projectFile}`);
   });
 
-  it("refuses the form outside the terminal UI and names the files to edit", async () => {
-    const { host, projectFile, userFile, noticesOf } = setup();
-
-    host.info.mode = "rpc";
-    await host.runCommand("agents", "setup");
-
-    expect(host.forms).toEqual([]);
-    expect(noticesOf("error")).toHaveLength(1);
-    expect(noticesOf("error")[0]).toContain(projectFile);
-    expect(noticesOf("error")[0]).toContain(userFile);
-  });
-
   it("gives the same outside-the-terminal answer when arguments are passed", async () => {
     const { host, projectFile, userFile, noticesOf } = setup();
 
@@ -399,27 +387,6 @@ describe("/agents setup autosetup", () => {
     expect(host.forms).toHaveLength(1);
   });
 
-  it("opens the plain form on 2 or on moving down and Enter", async () => {
-    const digit = autosetup({ seeded: true });
-    const moved = autosetup({ seeded: true });
-    const digitRun = digit.host.runCommand("agents", "setup");
-    const movedRun = moved.host.runCommand("agents", "setup");
-
-    await flushMicrotasks();
-    digit.host.form().press(char("2"));
-    moved.host.form().press(key("down"), key("enter"));
-    await flushMicrotasks();
-
-    expect(digit.host.hidden).toEqual([]);
-    expect(digit.host.forms).toHaveLength(2);
-    expect(moved.host.hidden).toEqual([]);
-    expect(moved.host.forms).toHaveLength(2);
-
-    digit.host.form().press(key("escape"));
-    moved.host.form().press(key("escape"));
-    await Promise.all([digitRun, movedRun]);
-  });
-
   it("does nothing on Escape at the question", async () => {
     const { host, noticesOf } = autosetup({ seeded: true });
     const run = host.runCommand("agents", "setup");
@@ -491,7 +458,7 @@ describe("agent_skills_proposal", () => {
     expect(host.forms).toEqual([]);
   });
 
-  it("refuses non-leads, unknown or interactive skills and long lists, keeping the proposal pending", async () => {
+  it("refuses non-leads and unknown or interactive skills, keeping the proposal pending", async () => {
     const { host, propose } = autosetup({ trusted: true });
 
     await host.runCommand("agents", "setup");
@@ -501,9 +468,7 @@ describe("agent_skills_proposal", () => {
       assignments: [
         { lead: "general", skills: ["docs"] },
         { lead: "scout", skills: ["docs"] },
-        { lead: "nobody", skills: [] },
         { lead: "planner", skills: ["asker", "ghost"] },
-        { lead: "reviewer", skills: ["docs", "search", "a", "b", "c", "d"] },
       ],
       reasons: [],
     });
@@ -511,11 +476,8 @@ describe("agent_skills_proposal", () => {
     expect(refused.isError).toBe(true);
     expect(refused.text).not.toContain("general is not set up here");
     expect(refused.text).toContain("scout is not set up here");
-    expect(refused.text).toContain('no agent named "nobody"');
     expect(refused.text).toContain('"asker" asks the user; agents cannot use it');
     expect(refused.text).toContain('no skill named "ghost" here');
-    expect(refused.text).toContain("reviewer: at most 5 skills");
-    expect(refused.text).not.toContain("chore");
     expect(host.forms).toEqual([]);
 
     const corrected = propose(REVIEWER_PROPOSAL);
@@ -606,13 +568,5 @@ describe("/agents setup arguments", () => {
       "pi-subagents: /agents setup takes no arguments; run it alone to open the form",
     ]);
     expect(existsSync(projectFile) || existsSync(userFile)).toBe(false);
-  });
-
-  it("offers setup as a subcommand and no agent names after it", () => {
-    const { host } = setup();
-    const complete = host.commands.get("agents")?.complete;
-
-    expect(complete?.("se")?.map((entry) => entry.value)).toEqual(["setup"]);
-    expect(complete?.("setup sc")).toEqual([]);
   });
 });

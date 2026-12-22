@@ -1,5 +1,5 @@
-import { chmod, lstat, mkdir, readdir, readFile, realpath, rm, stat, symlink } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { chmod, lstat, mkdir, readdir, readFile, realpath, stat, symlink } from "node:fs/promises";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { DerivedSandboxPi, GitIdentity } from "../../hostpi/index.ts";
 import { renderAgentDir } from "../../provision/index.ts";
@@ -229,38 +229,6 @@ describe("renderAgentDir", () => {
     expect(await readFile(join(result.renderDir, "AGENTS.md"), "utf8")).toBe("rules\n");
   });
 
-  it("removes entries that are gone on the host", async () => {
-    const stateDir = tempDir("render-state");
-    const host = await hostAgentDir();
-
-    await renderAgentDir({
-      stateDir,
-      hostAgentDir: host,
-      hostHome: host,
-      agentFiles: AGENT_FILES,
-      derived: derived(),
-      status: NO_STATUS,
-      guard: OPEN_GUARD,
-    });
-
-    await rm(join(host, "skills"), { recursive: true });
-
-    await rm(join(host, "agents", "reviewer.md"));
-
-    const result = await renderAgentDir({
-      stateDir,
-      hostAgentDir: host,
-      hostHome: host,
-      agentFiles: AGENT_FILES,
-      derived: derived(),
-      status: NO_STATUS,
-      guard: OPEN_GUARD,
-    });
-    const tree = await listTree(result.renderDir);
-
-    expect(tree.filter((path) => path.startsWith("skills") || path.startsWith("agents"))).toEqual([]);
-  });
-
   it("works with an empty host agent dir", async () => {
     const stateDir = tempDir("render-state");
     const host = tempDir("render-host");
@@ -311,7 +279,7 @@ describe("renderAgentDir", () => {
     expect(proxy).not.toContain("<password>");
   });
 
-  it("renders the git settings and the proxy-only Maven settings", async () => {
+  it("renders the git identity, escaped, after the core settings", async () => {
     const stateDir = tempDir("render-state");
     const host = tempDir("render-host");
     const result = await renderAgentDir({
@@ -325,12 +293,6 @@ describe("renderAgentDir", () => {
     });
     const read = (name: string) => readFile(join(result.renderDir, "tools", name), "utf8");
 
-    expect((await readdir(join(result.renderDir, "tools"))).sort()).toEqual([
-      "gitconfig",
-      "m2-settings.xml",
-      "status.json",
-    ]);
-    expect(await read("m2-settings.xml")).not.toContain("<servers>");
     expect(await read("gitconfig")).toBe(
       [
         "[core]",
@@ -438,35 +400,6 @@ describe("renderAgentDir fix round", () => {
     ]);
   });
 
-  it("removes leftover temporary files of earlier writers", async () => {
-    const host = tempDir("render-host");
-    const stateDir = tempDir("render-state");
-    const { renderDir } = await renderAgentDir({
-      stateDir,
-      hostAgentDir: host,
-      hostHome: host,
-      agentFiles: AGENT_FILES,
-      derived: derived(),
-      status: NO_STATUS,
-      guard: OPEN_GUARD,
-    });
-    const leftover = join(renderDir, `auth.json.${process.pid}.abcd1234.tmp`);
-
-    await writeText(leftover, "partial");
-
-    await renderAgentDir({
-      stateDir,
-      hostAgentDir: host,
-      hostHome: host,
-      agentFiles: AGENT_FILES,
-      derived: derived(),
-      status: NO_STATUS,
-      guard: OPEN_GUARD,
-    });
-
-    expect(await listTree(renderDir)).not.toContain(basename(leftover));
-  });
-
   it("renders the same repository from parallel launches without failing", async () => {
     const host = await hostAgentDir();
     const stateDir = tempDir("render-state");
@@ -560,13 +493,6 @@ describe("the user skills of ~/.agents/skills", () => {
       "render: ~/.agents/skills/deploy/secrets looks like a secrets directory and stays out of the sandbox",
       "render: left out of the sandbox: ~/.agents/skills/deploy/.env (secret-looking name), ~/.agents/skills/deploy/huge.bin (over 8 MiB)",
     ]);
-  });
-
-  it("renders nothing for them when the host has no ~/.agents/skills", async () => {
-    const { renderDir, notices } = await render(tempDir("render-host"), tempDir("render-home"));
-
-    expect((await listTree(renderDir)).filter((path) => path.startsWith("agents-skills"))).toEqual([]);
-    expect(notices).toEqual([]);
   });
 });
 

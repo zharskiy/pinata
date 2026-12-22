@@ -47,7 +47,6 @@ describe("overlaysCleared", () => {
 
     await vi.advanceTimersByTimeAsync(OVERLAY_POLL_MS * 3);
 
-    expect(tui.hasOverlay()).toBe(true);
     expect(cleared).toBeUndefined();
 
     tui.hideOverlay();

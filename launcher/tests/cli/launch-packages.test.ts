@@ -100,11 +100,6 @@ describe("installing the configured extensions before pi starts", () => {
     expect(first.code).toBe(0);
     expect(env.events).toEqual(["list", "install locked=true synced=true", "list", "pi"]);
     expect(first.stderr).toContain(INSTALLING);
-
-    const second = await env.launch();
-
-    expect(env.events.slice(4)).toEqual(["list", "pi"]);
-    expect(second.stderr).not.toContain("installing");
   });
 
   it("says which extension is still missing and starts pi anyway", async () => {

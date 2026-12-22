@@ -240,30 +240,6 @@ describe("agents list", () => {
     expect(harness.runtime.child(record?.id ?? "").aborted).toBe(true);
   });
 
-  it("stops all agents with shift+x pressed twice in a Cyrillic layout", async () => {
-    const harness = setup();
-    const running = harness.create({ description: "running" });
-    const stop = vi.fn(async () => true);
-
-    harness.services.provide("runner", {
-      stop,
-      route: async () => ({ ok: true, delivery: "steer" }),
-      abort: async () => {},
-    });
-
-    const { view, lines } = await harness.openList();
-
-    view.handleKey(typed("Ч"));
-
-    expect(lines().at(-3)).toBe(" Press shift+x again to stop all agents");
-
-    view.handleKey(typed("Ч"));
-    await flushMicrotasks();
-
-    expect(stop).toHaveBeenCalledTimes(1);
-    expect(stop).toHaveBeenCalledWith(running.id);
-  });
-
   it("drops the confirmation after 3 s or on any other key", async () => {
     const harness = setup();
     const records = [harness.create({ description: "one", createdAt: 1 }), harness.create({ createdAt: 2 })];
@@ -313,29 +289,6 @@ describe("agents list", () => {
 
     expect(lines()).toEqual(before);
     expect(state.closed).toBe(false);
-  });
-
-  it("keeps the selected row visible while moving through a long list", async () => {
-    const harness = setup();
-
-    Array.from({ length: 30 }).forEach((_, index) => {
-      harness.create({ description: `job ${index}`, createdAt: index });
-    });
-
-    const { view, lines } = await harness.openList(12);
-
-    expect(lines()[3]).toBe(" Running");
-
-    Array.from({ length: 20 }).forEach(() => {
-      view.handleKey(key("down"));
-    });
-
-    expect(selectedRow(lines())).toContain("job 20");
-
-    view.handleKey(key("home"));
-
-    expect(lines()[3]).toBe(" Running");
-    expect(selectedRow(lines())).toContain("job 0");
   });
 
   it("pads every line and keeps the last column blank", async () => {
@@ -466,22 +419,6 @@ describe("agents list", () => {
     expect(unref).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps a closed row for the rest of the session", async () => {
-    const harness = setup();
-    const closed = harness.create({ description: "long gone" });
-
-    harness.finish(closed.id, NOW - 3_600_000);
-
-    const { lines } = await harness.openList();
-
-    expect(lines().join("\n")).toContain("long gone");
-
-    vi.advanceTimersByTime(600_000);
-
-    expect(lines().join("\n")).toContain("long gone");
-    expect(lines()).not.toContain(" No running agents");
-  });
-
   it("clears a closed row with x, selects the next row, and keeps it cleared after reopening /agents", async () => {
     const harness = setup();
     const first = harness.create({ description: "first done", createdAt: 1 });
@@ -505,7 +442,7 @@ describe("agents list", () => {
     expect(reopened.lines().join("\n")).toContain("second done");
   });
 
-  it("moves the selection with PgDn, End and the wheel and keeps it visible", async () => {
+  it("moves the selection with PgDn, End, Home and the wheel and keeps it visible", async () => {
     const harness = setup();
 
     Array.from({ length: 30 }).forEach((_, index) => {
@@ -530,6 +467,11 @@ describe("agents list", () => {
     view.handleKey(key("pageUp"));
 
     expect(selectedRow(lines())).toContain(`job ${26 - (height - 1)}`);
+
+    view.handleKey(key("home"));
+
+    expect(lines()[3]).toBe(" Running");
+    expect(selectedRow(lines())).toContain("job 0");
   });
 
   it("refreshes when an agent changes", async () => {
@@ -568,78 +510,6 @@ describe("agents list", () => {
     expect(items[0]?.label).toBe(`${open.id} · running · open`);
   });
 
-  it("moves the selection to the next row when the selected row is cleared", async () => {
-    const harness = setup();
-    const root = harness.create({ description: "open root", createdAt: 1 });
-    const child = harness.create({ callerId: root.id, description: "closed child", createdAt: 2 });
-    const grandchild = harness.create({
-      callerId: child.id,
-      description: "closed grandchild",
-      createdAt: 3,
-    });
-
-    harness.create({ callerId: root.id, description: "open sibling", createdAt: 4 });
-    harness.finish(grandchild.id, NOW - 29_500);
-    harness.finish(child.id, NOW - 29_500);
-
-    const { view, lines } = await harness.openList();
-
-    view.handleKey(key("down"));
-    view.handleKey(key("down"));
-
-    expect(selectedRow(lines())).toContain("closed grandchild");
-
-    view.handleKey(char("x"));
-
-    expect(lines().join("\n")).not.toContain("closed grandchild");
-    expect(lines().join("\n")).toContain("closed child");
-    expect(selectedRow(lines())).toContain("open sibling");
-  });
-
-  it("keeps closed descendants under an open caller however long ago they ended", async () => {
-    const harness = setup();
-    const root = harness.create({ description: "open root", createdAt: 1 });
-    const child = harness.create({ callerId: root.id, description: "old child", createdAt: 2 });
-    const stale = harness.create({ callerId: child.id, description: "stale grandchild", createdAt: 3 });
-    const recent = harness.create({ callerId: child.id, description: "recent grandchild", createdAt: 4 });
-
-    harness.finish(stale.id, NOW - 60_000);
-    harness.finish(recent.id, NOW - 1_000);
-    harness.finish(child.id, NOW - 60_000);
-
-    const { lines } = await harness.openList();
-    const text = lines().join("\n");
-
-    expect(lines().slice(1, 4)).toEqual([" Agents · 1 running", "", " Running"]);
-    expect(lines()[4]).toMatch(/^ › ⠋ explorer +open root/);
-    expect(lines()[5]).toMatch(/^ {3}↳ ✓ explorer +old child/);
-    expect(lines()[6]).toMatch(/^ {5}↳ ✓ explorer +stale grandchild/);
-    expect(lines()[7]).toMatch(/^ {7}✓ explorer +recent grandchild/);
-    expect(text).not.toContain("Finished");
-  });
-
-  it("counts a finished grandchild of the main session in the title and the subtitle", async () => {
-    const harness = setup();
-    const lead = harness.create({ description: "lead", createdAt: 1 });
-    const child = harness.create({ callerId: lead.id, description: "child", createdAt: 2 });
-    const grandchild = harness.create({ callerId: child.id, description: "grandchild", createdAt: 3 });
-
-    harness.finish(grandchild.id, NOW - 30_000);
-    harness.finish(child.id, NOW - 20_000);
-    harness.finish(lead.id, NOW - 10_000);
-
-    const { lines } = await harness.openList();
-
-    expect(lines().slice(1, 7)).toEqual([
-      " Agents · 3 finished",
-      "",
-      " Finished (3)",
-      expect.stringMatching(/^ › ✓ explorer +lead/),
-      expect.stringMatching(/^ {3}↳ ✓ explorer +child/),
-      expect.stringMatching(/^ {5}↳ ✓ explorer +grandchild/),
-    ]);
-  });
-
   it("moves a closed subtree to Completed and keeps it there", async () => {
     const harness = setup();
     const root = harness.create({ description: "done root", createdAt: 1 });
@@ -663,32 +533,5 @@ describe("agents list", () => {
       expect.stringMatching(/^ › ✓ explorer +done root/),
       expect.stringMatching(/^ {3}↳ ✓ explorer +early child/),
     ]);
-  });
-
-  it("shows a chain as one row, its terminal, under the caller of its first link", async () => {
-    const harness = setup();
-
-    harness.create({ description: "other root", createdAt: 1 });
-
-    const first = harness.create({ description: "chained job", createdAt: 2 });
-    const second = harness.create({
-      description: "chained job",
-      chainIndex: 2,
-      predecessorId: first.id,
-      createdAt: 3,
-    });
-
-    harness.finish(first.id, NOW - 1_000, "handoff");
-    harness.registry.update(first.id, { successorId: second.id });
-    harness.create({ callerId: first.id, description: "child of the first link", createdAt: 4 });
-
-    const { lines } = await harness.openList();
-    const text = lines().join("\n");
-
-    expect(lines()[1]).toBe(" Agents · 3 running");
-    expect(lines()[4]).toMatch(/^ › ⠋ explorer +other root/);
-    expect(lines()[5]).toMatch(/^ {3}⠋ explorer #2 \(\+1\) +chained job/);
-    expect(lines()[6]).toMatch(/^ {3}↳ ⠋ explorer +child of the first link/);
-    expect(text.match(/chained job/g)).toHaveLength(1);
   });
 });

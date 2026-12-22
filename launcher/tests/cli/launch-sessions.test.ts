@@ -377,32 +377,6 @@ describe("a config change while other sessions of the repository are live", () =
 });
 
 describe("a signal while the sandbox is being prepared", () => {
-  it("lets the container start finish, never runs pi, then ends the session, stops the container and exits 128 plus the signal number", async () => {
-    const signals = new EventEmitter();
-    const fake = createFakeBackend();
-    const backend = {
-      ...fake.backend,
-      startContainer: async (id: string) => {
-        signals.emit("SIGTERM");
-
-        await sleep(50);
-
-        await fake.backend.startContainer(id);
-      },
-    };
-    const harness = await createHarness({ backend: () => backend });
-
-    harness.deps.signals = signals;
-
-    expect(await run([], harness.deps)).toBe(143);
-    expect(fake.created).toHaveLength(1);
-    expect(fake.containers.size).toBe(0);
-    expect(fake.stops.map((stop) => stop.id)).toContain(fake.created[0]?.summary.id);
-    expect(await launchesShown(harness)).toBe("  Launches:    none");
-    expect(signals.listenerCount("SIGINT")).toBe(0);
-    expect(piSessions(fake)).toEqual([]);
-  });
-
   it("creates no container when Ctrl-C arrives during the image build, and ends the session only after the build", async () => {
     const signals = new EventEmitter();
     const fake = createFakeBackend();

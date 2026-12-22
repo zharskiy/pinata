@@ -238,13 +238,6 @@ describe("installPackages", () => {
     expect(env.commands()).toEqual([]);
   });
 
-  it("checks the list when the sync could not say what it wrote", async () => {
-    const env = await setup([{ stdout: INSTALLED }]);
-
-    expect(await env.install({ packages: undefined })).toEqual([]);
-    expect(env.commands()).toEqual([LIST_COMMAND]);
-  });
-
   it("turns a failed install or a timeout in the sandbox into one notice", async () => {
     const listed = [BOLD("User packages:"), "  npm:tool@1.1.0", ""].join("\n");
     const failed = await setup([{ stdout: listed }, { code: 1 }]);
@@ -275,9 +268,15 @@ describe("installPackages", () => {
     ]);
   });
 
-  it("bounds both commands in the sandbox, so a stuck pi does not outlive the launch", () => {
-    expect(LIST_COMMAND).toEqual(["timeout", "-k", "10", "60", "pi", "list"]);
-    expect(INSTALL_COMMAND).toEqual(["timeout", "-k", "10", "600", "pi", "--help"]);
+  it("bounds both commands in the sandbox, so a stuck pi does not outlive the launch", async () => {
+    const env = await setup([{ stdout: INSTALLED }, { code: 0 }]);
+
+    await env.install({ packages: { sources: ["npm:tool@1.1.0"], changed: ["npm:tool"] } });
+
+    expect(env.commands()).toEqual([
+      ["timeout", "-k", "10", "60", "pi", "list"],
+      ["timeout", "-k", "10", "600", "pi", "--help"],
+    ]);
   });
 });
 

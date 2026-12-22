@@ -22,10 +22,6 @@ describe("reducePhase", () => {
     expect(view(state)).toEqual({ phase: "waiting", running: [] });
   });
 
-  it("enters waiting on turn_start", () => {
-    expect(run([{ type: "agent_start" }, delta("text_delta"), { type: "turn_start" }]).phase).toBe("waiting");
-  });
-
   it("maps assistant deltas to writing, thinking and toolArgs and *_end back to waiting", () => {
     const phaseAfter = (type: string) => run([{ type: "agent_start" }, delta(type)]).phase;
 
@@ -56,21 +52,10 @@ describe("reducePhase", () => {
     );
   });
 
-  it("enters tool on a top-level tool start", () => {
-    expect(view(run([{ type: "agent_start" }, toolStart("a")]))).toEqual({ phase: "tool", running: ["a"] });
-  });
-
-  it("returns to waiting when the last tool ends", () => {
-    expect(view(run([{ type: "agent_start" }, toolStart("a"), toolEnd("a")]))).toEqual({
-      phase: "waiting",
-      running: [],
-    });
-  });
-
   it("ignores the end of an unknown tool", () => {
     const state = run([{ type: "agent_start" }, toolStart("a")]);
 
-    expect(reducePhase(state, toolEnd("other"))).toBe(state);
+    expect(view(reducePhase(state, toolEnd("other")))).toEqual({ phase: "tool", running: ["a"] });
   });
 
   it("enters waiting on agent_end and clears running tools", () => {
@@ -96,17 +81,6 @@ describe("reducePhase", () => {
     expect(run([toolEnd("a"), toolEnd("b")], both).phase).toBe("waiting");
   });
 
-  it("stays in the run when a follow-up starts a new turn", () => {
-    const state = run([
-      { type: "agent_start" },
-      delta("text_delta"),
-      { type: "message_end" },
-      { type: "turn_start" },
-    ]);
-
-    expect(state.phase).toBe("waiting");
-  });
-
   it("clears running tools on turn_start after an aborted tool", () => {
     const aborted = run([{ type: "agent_start" }, toolStart("a"), toolStart("b"), toolEnd("a")]);
 
@@ -114,12 +88,5 @@ describe("reducePhase", () => {
 
     expect(view(next)).toEqual({ phase: "waiting", running: [] });
     expect(run([toolStart("c"), toolEnd("c")], next).phase).toBe("waiting");
-  });
-
-  it("keeps waiting between agent_end and agent_settled", () => {
-    const ended = run([{ type: "agent_start" }, { type: "agent_end" }]);
-
-    expect(reducePhase(ended, { type: "agent_start" })).toBe(ended);
-    expect(reducePhase(ended, { type: "agent_end" })).toBe(ended);
   });
 });

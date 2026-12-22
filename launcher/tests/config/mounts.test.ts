@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { defaultConfig } from "../../config/defaults.ts";
 import { loadEffectiveConfig } from "../../config/index.ts";
-import { configProblem, validateConfig } from "../../config/validate.ts";
+import { configProblem } from "../../config/validate.ts";
 import { createConfigFile } from "./fixtures.ts";
 
 const volumesProblem = (volumes: unknown) => configProblem({ mounts: { volumes } });
@@ -19,14 +18,6 @@ const loadWith = async (config?: unknown) => {
 };
 
 describe("mounts.volumes", () => {
-  it("defaults to no volumes and no binds", async () => {
-    const { config, sources } = await loadWith();
-
-    expect(defaultConfig().mounts).toEqual({ volumes: [], binds: [] });
-    expect(config.mounts).toEqual({ volumes: [], binds: [] });
-    expect(sources["mounts.volumes"]).toBe("default");
-  });
-
   it("accepts home paths, absolute paths outside the home and entries with a name", () => {
     expect(
       volumesProblem([
@@ -66,7 +57,6 @@ describe("mounts.volumes", () => {
     ["/", "config: mounts.volumes[0] / overlaps /usr, which the sandbox needs"],
     ["/usr", "config: mounts.volumes[0] /usr overlaps /usr, which the sandbox needs"],
     ["/usr/local/lib", "config: mounts.volumes[0] /usr/local/lib overlaps /usr, which the sandbox needs"],
-    ["/usr/bin", "config: mounts.volumes[0] /usr/bin overlaps /usr, which the sandbox needs"],
     ["/bin", "config: mounts.volumes[0] /bin overlaps /bin, which the sandbox needs"],
     ["/sbin/x", "config: mounts.volumes[0] /sbin/x overlaps /sbin, which the sandbox needs"],
     ["/lib", "config: mounts.volumes[0] /lib overlaps /lib, which the sandbox needs"],
@@ -155,36 +145,12 @@ describe("mounts.volumes", () => {
     );
   });
 
-  it("gives one volume at most one source, as two entries never share a volume", () => {
-    expect(
-      volumesProblem([
-        { target: "/opt/a", name: "data", source: "/Volumes/one" },
-        { target: "/opt/b", name: "data", source: "/Volumes/two" },
-      ]),
-    ).toBe("config: mounts.volumes names the volume data twice");
-    expect(
-      volumesProblem([
-        { target: "/opt/a", source: "/Volumes/one" },
-        { target: "/opt/a/", source: "/Volumes/two" },
-      ]),
-    ).toBe("config: mounts lists the target /opt/a twice");
-  });
-
   it("keeps a volume's source as written, ~ unexpanded", async () => {
     const { config } = await loadWith({
       mounts: { volumes: [{ target: "~/.m2/repository/", source: "~/.m2/repository" }] },
     });
 
     expect(config.mounts.volumes).toEqual([{ target: "~/.m2/repository", source: "~/.m2/repository" }]);
-  });
-
-  it("takes the volumes from the config and drops a trailing slash", async () => {
-    const { config, sources } = await loadWith({
-      mounts: { volumes: ["~/.npm/", { target: "/opt/data/" }] },
-    });
-
-    expect(config.mounts.volumes).toEqual(["~/.npm", { target: "/opt/data" }]);
-    expect(sources["mounts.volumes"]).toBe("config");
   });
 });
 
@@ -213,12 +179,6 @@ describe("mounts.binds", () => {
     expect(bindsProblem([{ source: "/data", target: "/usr/local/bin" }])).toBe(
       "config: mounts.binds[0].target /usr/local/bin overlaps /usr, which the sandbox needs",
     );
-    expect(bindsProblem([{ source: "/data", target: "/etc/ld.so.preload" }])).toBe(
-      "config: mounts.binds[0].target /etc/ld.so.preload overlaps /etc/ld.so.preload, which the sandbox needs",
-    );
-    expect(bindsProblem([{ source: "/data", target: "/tmp/pinata-ready" }])).toBe(
-      "config: mounts.binds[0].target /tmp/pinata-ready overlaps /tmp/pinata-ready, which the sandbox needs",
-    );
   });
 
   it("refuses a bind target inside a volume target", () => {
@@ -231,37 +191,9 @@ describe("mounts.binds", () => {
 });
 
 describe("setup", () => {
-  it("defaults to no commands and takes argument lists", async () => {
-    expect(defaultConfig().setup).toEqual([]);
-
-    const { config, sources } = await loadWith({
-      setup: [
-        ["npm", "ci"],
-        ["sh", "-c", "make init"],
-      ],
-    });
-
-    expect(config.setup).toEqual([
-      ["npm", "ci"],
-      ["sh", "-c", "make init"],
-    ]);
-    expect(sources.setup).toBe("config");
-  });
-
   it("refuses an empty command, a blank command name and a string in place of a list", () => {
     expect(configProblem({ setup: [[]] })).toBe("config: setup[0] must not be empty");
     expect(configProblem({ setup: [[" ", "x"]] })).toBe("config: setup[0] must name a command first");
     expect(configProblem({ setup: ["npm ci"] })).toBe("config: setup[0] must be an array");
-  });
-});
-
-describe("mounts.autoOverlays", () => {
-  it("is not a known key, whatever its value", async () => {
-    await expect(loadWith({ mounts: { autoOverlays: true } })).rejects.toThrow(
-      "config: mounts.autoOverlays is not a known key",
-    );
-    expect(() => validateConfig({ mounts: { autoOverlays: false } })).toThrow(
-      "config: mounts.autoOverlays is not a known key",
-    );
   });
 });

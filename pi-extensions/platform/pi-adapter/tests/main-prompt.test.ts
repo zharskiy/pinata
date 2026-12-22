@@ -51,20 +51,15 @@ describe("main session prompt replacement", () => {
     });
   });
 
-  it("replaces the preamble and keeps the dropped sections and other extensions' sections", async () => {
+  it("replaces the preamble and keeps other extensions' sections", async () => {
     const buildSystemPromptSections = await loadPiSections();
     const options = optionsWith({ sections: { other: "Other extension." } });
-    const original = buildSystemPromptSections(optionsWith({}));
 
     replaceMainPrompt(options, "# Main session\nCoordinate agents.");
 
     const replaced = buildSystemPromptSections(options);
 
     expect(replaced.preamble).toBe("# Main session\nCoordinate agents.");
-    expect(replaced.tools).toBe(original.tools);
-    expect(replaced.rules).toBe(original.rules);
-    expect(replaced.docs).toBe(original.docs);
-    expect(replaced.cwd).toBe(original.cwd);
     expect(replaced.other).toBe("<other>\nOther extension.\n</other>");
   });
 

@@ -6,16 +6,13 @@ const MANAGED = { "pinata.managed": "true" };
 const withRole = (role: string) => ({ ...MANAGED, "pinata.role": role });
 
 describe("container roles", () => {
-  it("reads the role a container is labelled with", () => {
+  it("reads the role a container is labelled with, and none without a role label", () => {
     expect(["agent", "relay", "pod", "service"].map((role) => roleOf(withRole(role)))).toEqual([
       "agent",
       "relay",
       "pod",
       "service",
     ]);
-  });
-
-  it("gives a managed container without a role label no role", () => {
     expect(roleOf(MANAGED)).toBeUndefined();
   });
 
@@ -24,11 +21,5 @@ describe("container roles", () => {
       "agent",
     ]);
     expect(isSession(MANAGED)).toBe(false);
-  });
-
-  it("tells the relay apart from the other roles", () => {
-    expect(["agent", "relay", "pod", "service"].filter((role) => roleOf(withRole(role)) !== "relay")).toEqual(
-      ["agent", "pod", "service"],
-    );
   });
 });

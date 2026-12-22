@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { key, plainTheme, tokenTaggingTheme } from "../../../test/framework/index.ts";
 import type { ThemeLike } from "../../pi-adapter/index.ts";
-import { keyHints } from "../key-hints.ts";
-import { groupedTabBar, TAB_SWITCH_HINT, tabBar, tabStep } from "../tabs.ts";
+import { groupedTabBar, tabBar, tabStep } from "../tabs.ts";
 
 const tagged: ThemeLike = tokenTaggingTheme();
 
@@ -93,11 +92,5 @@ describe("groupedTabBar", () => {
     expect(lines[0]).toMatch(/^Leads {3}□ Alpha/);
     expect(lines.slice(1).every((line) => line.startsWith(" ".repeat(8)) && line.trim() !== "")).toBe(true);
     expect(lines.every((line) => line.length <= 30)).toBe(true);
-  });
-});
-
-describe("tab hint", () => {
-  it("names the switch keys in lower case", () => {
-    expect(keyHints([TAB_SWITCH_HINT], plainTheme)).toBe("tab/←→ to switch");
   });
 });

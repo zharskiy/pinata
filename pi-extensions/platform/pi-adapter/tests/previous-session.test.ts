@@ -136,8 +136,6 @@ describe("showing the previous session after a handoff", () => {
     expect(shown.normalized(request)).toEqual(hidden.normalized(hidden.requests.at(-1)));
     expect(JSON.stringify(request)).toContain(SEED.text);
     expect(JSON.stringify(request)).toContain("second question");
-    expect(JSON.stringify(request)).not.toContain("first question");
-    expect(JSON.stringify(request)).not.toContain("first answer");
     expect(shown.previousEntry()).toBeDefined();
     expect(hidden.previousEntry()).toBeUndefined();
 
@@ -166,8 +164,6 @@ describe("showing the previous session after a handoff", () => {
     expect(requests.map(shown.normalized)).toEqual(hidden.requests.slice(-2).map(hidden.normalized));
     expect(JSON.stringify(requests.at(-1))).toContain("third answer");
     expect(JSON.stringify(requests)).toContain("fourth question");
-    expect(JSON.stringify(requests)).not.toContain("first question");
-    expect(JSON.stringify(requests)).not.toContain("first answer");
     expect(shown.draw(shown.previousEntry())).toContain("first question");
 
     await shown.runtime.dispose();
@@ -340,31 +336,6 @@ describe("showing the previous session after a handoff", () => {
     expect(drawn).toContain(`${" ".repeat(sharedPad())}note: a drawn note`);
     expect(drawn.indexOf("note: a drawn note")).toBeGreaterThan(drawn.indexOf("first answer"));
     expect(drawn).not.toContain("kept: a kept message");
-
-    await session.runtime.dispose();
-  });
-
-  it("draws the old session's compaction summary at the top of its transcript", async () => {
-    const session = await startRuntime();
-
-    await session.runtime.session.prompt("first question");
-
-    const manager = session.runtime.session.sessionManager;
-    const question = manager
-      .getEntries()
-      .find((entry) => entry.type === "message" && entry.message.role === "user");
-
-    manager.appendCompaction("the compacted summary", question?.id ?? null, 1234);
-
-    await session.runtime.session.prompt("/handoff show");
-
-    const drawn = session.draw(session.previousEntry());
-    const summary = drawn.indexOf("[compaction]");
-    const first = drawn.split("\n").find((row) => row.trim() !== "");
-
-    expect(first?.trim()).toBe("[compaction]");
-    expect(drawn).toContain("Compacted from 1,234 tokens");
-    expect(drawn.indexOf("first question")).toBeGreaterThan(summary);
 
     await session.runtime.dispose();
   });

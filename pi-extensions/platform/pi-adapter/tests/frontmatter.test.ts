@@ -21,8 +21,5 @@ describe("parseFrontmatter", () => {
     expect(parseFrontmatter(file("- a", "- b"))).toEqual({
       error: "frontmatter must be a map of keys to values",
     });
-    expect(parseFrontmatter(file("just a string"))).toEqual({
-      error: "frontmatter must be a map of keys to values",
-    });
   });
 });

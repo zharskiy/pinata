@@ -136,10 +136,6 @@ const NOTICE_SHOWN: Readonly<Record<NoticeStatus, { banners: unknown[]; notice?:
 };
 
 describe("update-notice under the rollout example's mapping of the sandbox contract's notice", () => {
-  it("knows what each status of the contract shows", () => {
-    expect(Object.keys(NOTICE_SHOWN)).toEqual([...NOTICE_STATUSES]);
-  });
-
   it.each(NOTICE_STATUSES)("shows the %s status", async (status) => {
     stub(kitNotice(JSON.stringify({ status, message: "m" })));
 

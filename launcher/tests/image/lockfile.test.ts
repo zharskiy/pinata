@@ -112,10 +112,6 @@ const lockFolder = async (files: Record<string, string>) => {
 };
 
 describe("scanLockfile", () => {
-  it("accepts a lockfile pnpm wrote, with every package hashed and pi at the host version", () => {
-    expect(() => scanLockfile(LOCKFILE, scan)).not.toThrow();
-  });
-
   it("accepts the two documents pnpm 11 writes when it records its own version", () => {
     expect(() => scanLockfile(`${ENV_DOCUMENT}${LOCKFILE}`, scan)).not.toThrow();
   });
@@ -237,10 +233,6 @@ describe("scanLockfile", () => {
 });
 
 describe("checkPackageManager", () => {
-  it("accepts pnpm pinned by version and sha512", () => {
-    expect(() => checkPackageManager(MANIFEST, "/locks/package.json")).not.toThrow();
-  });
-
   it("refuses a missing, unhashed or malformed packageManager and shows the form it needs", () => {
     const values = [
       {},

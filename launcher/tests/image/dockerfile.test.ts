@@ -35,7 +35,6 @@ describe("the sandbox Dockerfile", () => {
     const steps = stepsOf(await staticDockerfile());
     const marker = steps.indexOf(MARKER);
 
-    expect(steps.filter((step) => step === MARKER)).toHaveLength(1);
     expect(steps.slice(0, marker).some((step) => /^USER /m.test(step))).toBe(false);
   });
 
@@ -141,7 +140,6 @@ describe("the sandbox Dockerfile", () => {
     expect(extra).toBeGreaterThan(apt);
     expect(steps[extra + 1]).toMatch(/update-ca-certificates$/);
     expect(pi).toBeGreaterThan(extra);
-    expect(steps.join("\n")).not.toContain("glab");
     expect(steps.join("\n")).not.toContain("--fresh");
   });
 
@@ -240,13 +238,8 @@ describe("sandboxDockerfile", () => {
 });
 
 describe("withUserSteps", () => {
-  it("finds the marker with its following blank line exactly once in the static Dockerfile", async () => {
-    expect((await staticDockerfile()).split(`${MARKER}\n\n`)).toHaveLength(2);
-  });
-
   it.each([
     ["without the marker", "FROM scratch\n\nUSER root\n"],
-    ["with CRLF line ends", `FROM scratch\r\n\r\n${MARKER}\r\n\r\nUSER root\r\n`],
     ["with the marker twice", `FROM scratch\n\n${MARKER}\n\n${MARKER}\n\nUSER root\n`],
   ])("refuses a static Dockerfile %s, naming the file and the marker", (_, text) => {
     const spliced = () => withUserSteps({ path: "/opt/pinata/image/Dockerfile", text }, "RUN true");

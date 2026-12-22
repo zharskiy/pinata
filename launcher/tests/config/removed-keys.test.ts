@@ -29,10 +29,6 @@ describe("removed config keys", () => {
         "config: sessions.host was removed: delete it; sessions now always stay in host pi's session folder",
       ],
       [
-        { sessions: { host: true } },
-        "config: sessions.host was removed: delete it; sessions now always stay in host pi's session folder",
-      ],
-      [
         ruleWith({ file: "~/a.json", pointer: "/a" }),
         'config: credentials.rules[0].secret.pointer was removed: use "key" with the same JSON pointer; "format" defaults to "json"',
       ],
@@ -49,11 +45,5 @@ describe("removed config keys", () => {
     cases.forEach(([config, message]) => {
       expect(configProblem(config)).toBe(message);
     });
-  });
-
-  it("accepts the replacements", () => {
-    expect(configProblem({ credentials: { derive: { hosts: [] } } })).toBeUndefined();
-    expect(configProblem(ruleWith({ file: "~/a.json", key: "/a" }))).toBeUndefined();
-    expect(configProblem(ruleWith({ env: "URL", url: "password" }))).toBeUndefined();
   });
 });

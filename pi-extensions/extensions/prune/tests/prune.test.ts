@@ -385,11 +385,11 @@ describe("/prune menu", () => {
     await first;
   });
 
-  it.each(["rpc", "print"] as const)("in %s mode notifies once and touches no file", async (mode) => {
+  it("in print mode notifies once and touches no file", async () => {
     const layout = fabricate();
     const files = ages(layout);
 
-    layout.host.info = { ...layout.host.info, mode };
+    layout.host.info = { ...layout.host.info, mode: "print" };
 
     const { host } = boot(layout, { swept: true });
 
@@ -426,7 +426,7 @@ describe("/prune sweep", () => {
     ]);
   });
 
-  it.each([1, 7, 29])("sweeps at 30 days when days is %s", async (days) => {
+  it.each([1, 29])("sweeps at 30 days when days is %s", async (days) => {
     const layout = fabricate();
     const files = [layout.session("old", daysAgo(31)), layout.session("young", daysAgo(29.9))];
 

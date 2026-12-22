@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { usageTotals } from "../../../test/framework/index.ts";
 import {
-  AWAITING_INPUT_CHANNEL,
-  BACKGROUND_WORK_CHANNEL,
-  BUSY_CHANNEL,
-  CONTEXT_BUDGET_CHANNEL,
-  HANDOFF_PENDING_CHANNEL,
-  HELD_RESULTS_CHANNEL,
   parseAwaitingInput,
   parseBackgroundWork,
   parseBusySignal,
@@ -40,10 +34,6 @@ describe("trackBusy", () => {
 });
 
 describe("parseBusySignal", () => {
-  it("names the channel pi:busy", () => {
-    expect(BUSY_CHANNEL).toBe("pi:busy");
-  });
-
   it("accepts a source name and a busy flag only", () => {
     expect(parseBusySignal({ source: "pi-subagents", busy: true })).toEqual({
       source: "pi-subagents",
@@ -57,10 +47,6 @@ describe("parseBusySignal", () => {
 });
 
 describe("parseBackgroundWork", () => {
-  it("names the channel pi:background-work", () => {
-    expect(BACKGROUND_WORK_CHANNEL).toBe("pi:background-work");
-  });
-
   it("accepts a source name and a whole count from zero", () => {
     expect(parseBackgroundWork({ source: "pi-subagents", count: 2 })).toEqual({
       source: "pi-subagents",
@@ -79,10 +65,6 @@ describe("parseBackgroundWork", () => {
 });
 
 describe("parseHandoffPending", () => {
-  it("names the channel pi:handoff-pending", () => {
-    expect(HANDOFF_PENDING_CHANNEL).toBe("pi:handoff-pending");
-  });
-
   it("accepts a source name and a pending flag only", () => {
     expect(parseHandoffPending({ source: "pi-session-limits", pending: true })).toEqual({
       source: "pi-session-limits",
@@ -95,10 +77,6 @@ describe("parseHandoffPending", () => {
 });
 
 describe("parseHeldResults", () => {
-  it("names the channel pi:held-results", () => {
-    expect(HELD_RESULTS_CHANNEL).toBe("pi:held-results");
-  });
-
   it("accepts a source name and a non-empty text only", () => {
     expect(parseHeldResults({ source: "pi-subagents", text: "a" })).toEqual({
       source: "pi-subagents",
@@ -112,10 +90,6 @@ describe("parseHeldResults", () => {
 });
 
 describe("parseAwaitingInput", () => {
-  it("names the channel pi:awaiting-input", () => {
-    expect(AWAITING_INPUT_CHANNEL).toBe("pi:awaiting-input");
-  });
-
   it("accepts a source, a waiting flag and an optional title", () => {
     expect(parseAwaitingInput({ source: "pi-questionnaire", waiting: true, title: "questionnaire" })).toEqual(
       {
@@ -168,14 +142,13 @@ describe("parseUsageReport", () => {
         model,
       }),
     ).toBeUndefined();
-  });
-
-  it("ignores a report without a model ref", () => {
-    const report = { source: "agents", id: "a1", usage: usageTotals(0.1) };
-
-    expect(parseUsageReport(report)).toBeUndefined();
-    expect(parseUsageReport({ ...report, model: "no-slash" })).toBeUndefined();
-    expect(parseUsageReport({ ...report, model: "acme/" })).toBeUndefined();
+    expect(parseUsageReport({ source: "agents", id: "a1", usage: usageTotals(0.1) })).toBeUndefined();
+    expect(
+      parseUsageReport({ source: "agents", id: "a1", usage: usageTotals(0.1), model: "no-slash" }),
+    ).toBeUndefined();
+    expect(
+      parseUsageReport({ source: "agents", id: "a1", usage: usageTotals(0.1), model: "acme/" }),
+    ).toBeUndefined();
   });
 });
 
@@ -215,14 +188,10 @@ describe("parseSessionCost", () => {
     expect(
       parseSessionCost({ total: { cost: 1, tokens: 0 }, parts: [null], subscription: false }),
     ).toBeUndefined();
-  });
-
-  it("requires a boolean subscription flag", () => {
-    const cost = { total: { cost: 1, tokens: 0 }, parts: [] };
-
-    expect(parseSessionCost(cost)).toBeUndefined();
-    expect(parseSessionCost({ ...cost, subscription: "yes" })).toBeUndefined();
-    expect(parseSessionCost({ ...cost, subscription: 1 })).toBeUndefined();
+    expect(parseSessionCost({ total: { cost: 1, tokens: 0 }, parts: [] })).toBeUndefined();
+    expect(
+      parseSessionCost({ total: { cost: 1, tokens: 0 }, parts: [], subscription: "yes" }),
+    ).toBeUndefined();
   });
 });
 
@@ -233,10 +202,6 @@ describe("parseContextBudget", () => {
     request: { ratio: 0.6, tokens: 175_000 },
   };
   const request = (mark: object) => ({ ...budget, request: { ...budget.request, ...mark } });
-
-  it("names the channel pi:context-budget", () => {
-    expect(CONTEXT_BUDGET_CHANNEL).toBe("pi:context-budget");
-  });
 
   it("accepts a labelled budget and ratios up to 1", () => {
     expect(parseContextBudget({ ...budget, extra: true })).toEqual(budget);

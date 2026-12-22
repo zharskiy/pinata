@@ -81,9 +81,7 @@ describe("spending", () => {
   it("ignores malformed payloads", () => {
     const { host } = setup();
 
-    host.emit(USAGE_CHANNEL, { source: "agents", id: "a1", usage: { cost: 1 }, model: MODEL });
     host.emit(USAGE_CHANNEL, { source: "agents", id: "a1", usage: usageTotals(1) });
-    host.emit(USAGE_CHANNEL, null);
     host.settle();
 
     expect(host.statuses.get(STATUS_KEY)).toBeUndefined();

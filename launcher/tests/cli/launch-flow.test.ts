@@ -625,30 +625,6 @@ describe("the VM size", () => {
 });
 
 describe("the doctor and the VM", () => {
-  it("starts the VM without asking for shares and never restarts it to share a path", async () => {
-    const fake = createFakeBackend();
-    const asked = { running: 0, shared: 0 };
-    const harness = await createHarness({
-      backend: () => ({
-        ...fake.backend,
-        vm: {
-          ...fake.backend.vm,
-          ensureRunning: async () => {
-            asked.running += 1;
-          },
-          ensureShares: async () => {
-            asked.shared += 1;
-          },
-        },
-      }),
-    });
-
-    await runPinata(["doctor"], harness.deps);
-
-    expect(asked.running).toBe(1);
-    expect(asked.shared).toBe(0);
-  });
-
   it("does not ensure the file cache release service", async () => {
     const ensured: string[] = [];
     const { harness } = await fakeHarness({

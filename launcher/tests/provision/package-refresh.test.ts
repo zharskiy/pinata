@@ -383,23 +383,31 @@ describe("sandbox packages follow the host", () => {
     expect(await env.stamp()).toEqual({});
   });
 
-  it("pins range and tag npm sources, scoped names included", async () => {
+  it("pins range and tag npm sources, scoped names and tags holding _ included", async () => {
     const env = await setup();
 
     await env.hostNpm("x", "1.4.2");
 
     await env.hostNpm("y", "3.0.0");
 
+    await env.hostNpm("z", "0.9.0");
+
     await env.hostNpm("@scope/tool", "2.1.5");
 
-    await env.sync(["npm:x@^1.2", "npm:y@latest", "npm:@scope/tool@>=2 <3"]);
+    await env.sync(["npm:x@^1.2", "npm:y@latest", "npm:z@beta_1", "npm:@scope/tool@>=2 <3"]);
 
     expect((await env.volumeSettings()).packages).toEqual([
       "npm:x@1.4.2",
       "npm:y@3.0.0",
+      "npm:z@0.9.0",
       "npm:@scope/tool@2.1.5",
     ]);
-    expect(await env.stamp()).toEqual({ "npm:x": "1.4.2", "npm:y": "3.0.0", "npm:@scope/tool": "2.1.5" });
+    expect(await env.stamp()).toEqual({
+      "npm:x": "1.4.2",
+      "npm:y": "3.0.0",
+      "npm:z": "0.9.0",
+      "npm:@scope/tool": "2.1.5",
+    });
   });
 
   it("leaves a git source unpinned when the host commit is not on the remote and still clears it on a change", async () => {
@@ -514,16 +522,6 @@ describe("sandbox packages follow the host", () => {
     expect(result.notices).toEqual([]);
     expect((await env.volumeSettings()).packages).toEqual(["git:example.org/team/ext#v1"]);
     expect(await env.stamp()).toEqual({});
-  });
-
-  it("pins an npm tag holding _", async () => {
-    const env = await setup();
-
-    await env.hostNpm("x", "1.4.2");
-
-    await env.sync(["npm:x@beta_1"]);
-
-    expect((await env.volumeSettings()).packages).toEqual(["npm:x@1.4.2"]);
   });
 
   it("reads a git:// source as a protocol URL", async () => {

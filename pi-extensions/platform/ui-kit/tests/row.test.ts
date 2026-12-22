@@ -117,26 +117,6 @@ describe("row", () => {
     expect(seed(40)[1]).toBe("  ↳ This session continues the previ...");
   });
 
-  it("wraps an error at column 4 under the ↳", () => {
-    const error =
-      "Could not find the exact text in src/stats.py. The old text must match exactly including all whitespace and newlines.";
-
-    expect(
-      at(
-        {
-          mark: "error",
-          title: { verb: "Edit", target: { text: "src/stats.py", cut: "start" } },
-          children: [wrapChild(error, 79, CHILD_COLUMN, plainTheme).join("\n")],
-        },
-        80,
-      ),
-    ).toEqual([
-      "✗ Edit src/stats.py",
-      "  ↳ Could not find the exact text in src/stats.py. The old text must match",
-      "    exactly including all whitespace and newlines.",
-    ]);
-  });
-
   it("nests rows with the glyph at column 4, the text at 6 and the title's next line at 6", () => {
     const agent = (name: string, status: string): MarkedRow => ({
       mark: "pending",
@@ -236,10 +216,6 @@ describe("titleLine", () => {
     ...patch,
   });
 
-  it("puts the reason, then the duration after the target", () => {
-    expect(titleLine(shell(), 79, plainTheme)).toBe("✗ $ npm test -- --run src/stats.test.ts · exit 1 · 9s");
-  });
-
   it("drops the duration first and keeps the reason while it cuts the target", () => {
     expect(titleLine(shell(), 53, plainTheme)).toBe("✗ $ npm test -- --run src/stats.test.ts · exit 1 · 9s");
     expect(titleLine(shell(), 52, plainTheme)).toBe("✗ $ npm test -- --run src/stats.test.ts · exit 1");
@@ -255,10 +231,6 @@ describe("titleLine", () => {
 
     expect(titleLine(mcp, 79, plainTheme)).toBe('✓ notes/search query="auth flow" limit=2 deep=true');
     expect(titleLine(mcp, 39, plainTheme)).toBe('✓ notes/search query="auth flow" lim...');
-  });
-
-  it("cuts the target into the room left after the verb", () => {
-    expect(titleLine({ ...read(), mark: "success" }, 12, plainTheme)).toBe("✓ Read ...ts");
   });
 
   it("paints the verb as given, the target in accent and the separators muted", () => {

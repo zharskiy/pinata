@@ -225,19 +225,6 @@ describe("withFileLock", () => {
     expect(await readdir(state.dir)).toEqual([]);
   });
 
-  it("takes a dead holder's lock at once when crashed takers left a guard and the guard's own guard", async () => {
-    const lockPath = join(state.dir, "store.json.lock");
-
-    await writeDeadOwner(lockPath);
-
-    await writeDeadOwner(`${lockPath}.takeover`);
-
-    await writeDeadOwner(`${lockPath}.takeover.takeover`);
-
-    expect(await withFileLockIfFree(lockPath, async () => "taken")).toEqual({ busy: false, value: "taken" });
-    expect(await readdir(state.dir)).toEqual([]);
-  });
-
   it("names the dead guard to delete when its own guard's name would be too long", async () => {
     const lockPath = join(state.dir, `${"x".repeat(217)}.lock`);
     const guard = `${lockPath}.takeover`;

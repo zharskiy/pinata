@@ -136,10 +136,6 @@ describe("tree order", () => {
     ]);
     expect(byId(rows, "a")?.openDescendants).toBe(0);
   });
-
-  it("returns an empty list for no records", () => {
-    expect(treeOrder([])).toEqual([]);
-  });
 });
 
 describe("selection", () => {

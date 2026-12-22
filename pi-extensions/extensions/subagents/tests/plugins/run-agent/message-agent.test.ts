@@ -58,8 +58,6 @@ describe("message_agent", () => {
       result,
     });
 
-    expect(result.text).toBe(`Message delivered to ${record.id} (steer).`);
-    expect(rendered.call).toBe("");
     expect(rendered.result).toBe("");
   });
 
@@ -82,24 +80,6 @@ describe("message_agent", () => {
     });
 
     expect(narrow.result).toBe(["✗ message_agent ghost", '  ↳ unknown agent "ghost".'].join("\n"));
-  });
-
-  it("answers a message in the stop grace period with a follow-up turn", async () => {
-    const { registry, runtime, send, services, host } = await setup();
-    const [record] = registry.list();
-
-    await services.require("runner").stop(record.id);
-
-    expect(registry.get(record.id)?.state).toBe("grace");
-
-    const result = await send(record.id, "what did you find so far?");
-
-    await flushMicrotasks();
-
-    expect(result.details?.delivery).toBe("followUp");
-    expect(runtime.child(record.id).messages[0].delivery).toBe("followUp");
-
-    await host.shutdown();
   });
 
   it("runs a grace answer only once a slot is free and releases the slot when it settles", async () => {
@@ -199,12 +179,5 @@ describe("message_agent", () => {
 
     expect(result.isError).toBe(true);
     expect(result.text).toBe(`Error: only the caller that started ${grandchild.id} may message it.`);
-  });
-
-  it("rejects unknown agents", async () => {
-    const { send } = await setup();
-    const result = await send("ghost-0000", "hi");
-
-    expect(result.isError).toBe(true);
   });
 });

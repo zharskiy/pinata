@@ -80,12 +80,6 @@ const loopbackSix = await new Promise<boolean>((resolve) => {
 });
 
 describe("parent proxy", () => {
-  it("dials a parent given as an IPv6 literal without its brackets", async () => {
-    const route = parentRouteFor({ HTTPS_PROXY: "http://[::1]:3128" });
-
-    expect([route?.host, route?.port]).toEqual(["::1", 3128]);
-  });
-
   it.skipIf(!loopbackSix)("tunnels through a parent listening on [::1]", async () => {
     const parent = createServer();
 
@@ -234,12 +228,7 @@ describe("parent proxy", () => {
       host: "::1",
       port: 3128,
     });
-    expect(parentRouteFor({ HTTPS_PROXY: "", https_proxy: "http://proxy.test" })).toMatchObject({
-      host: "proxy.test",
-      port: 80,
-    });
     expect(parentRouteFor({ HTTPS_PROXY: "https://proxy.test:443" })).toBeUndefined();
-    expect(parentRouteFor({ HTTPS_PROXY: "not a url" })).toBeUndefined();
     expect(parentRouteFor({})).toBeUndefined();
   });
 

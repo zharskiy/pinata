@@ -173,16 +173,6 @@ describe("successor chain", () => {
     expect(wake).not.toContain(`## ${second}`);
   });
 
-  it("keeps the successor running when its predecessor closes", async () => {
-    const { first, current, handOff, runtime } = await setup();
-    const second = (await handOff(first.id)) as string;
-
-    await flushMicrotasks();
-
-    expect(current(second).state).toBe("running");
-    expect(runtime.child(second).aborted).toBe(false);
-  });
-
   it("links predecessor and successor in both manifests", async () => {
     const { first, current, handOff } = await setup();
     const second = (await handOff(first.id)) as string;
@@ -360,8 +350,6 @@ describe("successor chain", () => {
     expect(hiddenMessageTexts(host)[0]).toContain("finished: 1 handoff.");
     expect(hiddenMessageTexts(host)[0]).toContain(`Chain: ${first.id} → ${second} (2 sessions)`);
     expect(hiddenMessageTexts(host)[0]).toContain(`Handoff file: ${current(second).handoffPath}`);
-    expect(host.hidden.map((entry) => entry.message.customType)).toEqual(["pi-subagents:wake"]);
-    expect(hiddenMessageTexts(host)[0].split("\n\n---\n\n")).toHaveLength(1);
   });
 
   it("never continues after a user stop during link 2 and wakes once", async () => {

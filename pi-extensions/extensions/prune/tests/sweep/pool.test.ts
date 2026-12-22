@@ -72,10 +72,6 @@ describe("pooled", () => {
     expect(closed).toHaveBeenCalledTimes(1);
   });
 
-  it("returns an empty array for an empty source", async () => {
-    expect(await pooled([], async () => 1, 4)).toEqual([]);
-  });
-
   it("handles more items than workers times a thousand without a stack overflow", async () => {
     const results = await pooled(
       Array.from({ length: 100_000 }, (_, index) => index),

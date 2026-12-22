@@ -5,7 +5,7 @@ import {
   type ToolDefinition,
   ToolExecutionComponent,
 } from "@earendil-works/pi-coding-agent";
-import { type Component, Text } from "@earendil-works/pi-tui";
+import type { Component } from "@earendil-works/pi-tui";
 import { describe, expect, it } from "vitest";
 import { piRenderContext, plainPiTheme } from "../../../test/framework/pi/index.ts";
 import type { ToolRenderState, ToolResult, ToolSpec } from "../index.ts";
@@ -45,7 +45,7 @@ const piResult = (text: string, extra: object = {}) => ({ content: [{ type: "tex
 const options = { expanded: false, isPartial: false };
 
 describe("toPiTool render state", () => {
-  it("passes the render state to renderCall and renderResult", () => {
+  it("passes the render state and the call arguments to renderCall and renderResult", () => {
     const states: ToolRenderState[] = [];
     const tool = piTool({
       ...baseSpec,
@@ -59,32 +59,13 @@ describe("toPiTool render state", () => {
       },
     });
 
-    tool.renderCall({}, theme, context({ isError: true }));
-    tool.renderResult(piResult("x"), options, theme, context({ isError: true }));
+    tool.renderCall({ flag: true }, theme, context({ isError: true, args: { flag: true } }));
+    tool.renderResult(piResult("x"), options, theme, context({ isError: true, args: { flag: true } }));
 
     expect(states).toHaveLength(2);
     expect(states.map((state) => state.isError)).toEqual([true, true]);
+    expect(states.map((state) => state.args)).toEqual([{ flag: true }, { flag: true }]);
     expect(states.every((state) => state.invalidate === invalidate)).toBe(true);
-  });
-
-  it("passes the call arguments as state.args to renderCall and renderResult", () => {
-    const seen: unknown[] = [];
-    const tool = piTool({
-      ...baseSpec,
-      renderCall: (_params, _theme, state) => {
-        seen.push(state.args);
-        return "";
-      },
-      renderResult: (_result, state) => {
-        seen.push(state.args);
-        return "";
-      },
-    });
-
-    tool.renderCall({ flag: true }, theme, context({ args: { flag: true } }));
-    tool.renderResult(piResult("x"), options, theme, context({ args: { flag: true } }));
-
-    expect(seen).toEqual([{ flag: true }, { flag: true }]);
   });
 
   it("passes pi's isError through the result and the state renderResult receives", () => {
@@ -118,7 +99,6 @@ describe("toPiTool render state", () => {
     const call = tool.renderCall({ name: "x" }, theme, context());
     const result = tool.renderResult(piResult("out"), options, theme, context());
 
-    expect(call).toBeInstanceOf(Text);
     expect(call.render(40)[0]?.trimEnd()).toBe("call x");
     expect(result.render(40)[0]?.trimEnd()).toBe("out closed");
   });

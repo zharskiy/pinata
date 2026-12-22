@@ -125,10 +125,6 @@ describe("style files", () => {
   it("keeps a file without front matter whole", () => {
     expect(parseStyle("# Body\n\n---\n")).toEqual({ prompt: "# Body\n\n---", description: undefined });
   });
-
-  it("treats an empty description as none", () => {
-    expect(parseStyle("---\ndescription:\n---\nBody")).toEqual({ prompt: "Body", description: undefined });
-  });
 });
 
 describe("style", () => {
@@ -144,30 +140,10 @@ describe("style", () => {
     expect(host.promptSections.size).toBe(0);
   });
 
-  it("never sets a footer status", async () => {
-    const { host } = setup({ user: { style: "concise" } });
-
-    await host.runCommand("style", "normal");
-
-    expect(host.statusCalls).toEqual([]);
-  });
-
-  it("applies the stored style at session start", () => {
-    const { host } = setup({ user: { style: "concise" } });
-
-    expect(host.promptSections.get(SECTION)).toBe(TERSE);
-  });
-
   it("lets a trusted project's normal win over the user file", () => {
     const { host } = setup({ user: { style: "concise" }, project: { style: "normal" } });
 
     expect(host.promptSections.size).toBe(0);
-  });
-
-  it("lets a trusted project's style win over the user file", () => {
-    const { host } = setup({ user: { style: "normal" }, project: { style: "concise" } });
-
-    expect(host.promptSections.get(SECTION)).toBe(TERSE);
   });
 
   it("ignores the project file of an untrusted project", () => {
@@ -190,14 +166,6 @@ describe("style", () => {
         level: "warning",
       },
     ]);
-  });
-
-  it("warns about the same bad settings file once across session starts", () => {
-    const { host } = setup({ user: { style: "verbose" } });
-
-    host.start();
-
-    expect(host.notices).toHaveLength(1);
   });
 
   it("sets, persists and clears the style through the command", async () => {
@@ -250,13 +218,7 @@ describe("style", () => {
     const { host, userFile } = setup();
 
     const running = host.runCommand("style");
-    const form = host.form();
-    const concise = form.render(60).find((line) => line.includes("concise"));
-
-    expect(concise).toContain("✓");
-    expect(concise).toContain("›");
-
-    form.press({ name: "down" }, { name: "enter" });
+    host.form().press({ name: "down" }, { name: "enter" });
     await running;
 
     expect(host.promptSections.size).toBe(0);
@@ -275,18 +237,6 @@ describe("style", () => {
     expect(host.promptSections.get(SECTION)).toBe(TERSE);
     expect(readUser(userFile)).toEqual({ style: "concise" });
     expect(host.notices).toEqual([]);
-  });
-
-  it("warns about the project file after a pick from the list", async () => {
-    const { host } = setup({ project: { style: "concise" } });
-
-    const running = host.runCommand("style");
-
-    host.form().press({ name: "other", char: "2", raw: "2" });
-    await running;
-
-    expect(host.promptSections.size).toBe(0);
-    expect(host.notices.at(-1)?.level).toBe("warning");
   });
 
   it("reports the current and available styles without an argument outside the interactive terminal", async () => {

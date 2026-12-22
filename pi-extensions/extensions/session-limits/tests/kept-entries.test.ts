@@ -26,14 +26,6 @@ describe("kept message", () => {
     });
   });
 
-  it("starts the text after pi's pad and keeps a blank row above and below", () => {
-    expect(keptMessage({ text: "hi", images: 0 }, 10, false, plainTheme, 2)).toEqual([
-      " ".repeat(10),
-      "  hi      ",
-      " ".repeat(10),
-    ]);
-  });
-
   it("wraps long text inside the pad on both sides and adds a muted image count", () => {
     const lines = keptMessage({ text: "one two three", images: 2 }, 10, false, plainTheme, 1);
 

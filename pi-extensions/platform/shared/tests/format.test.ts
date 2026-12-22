@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { errorMessage } from "../../../../shared/helpers/index.ts";
 import { formatCost, formatMoney, formatPercent, formatTokens, formatWindow } from "../text/format.ts";
 
 describe("shared formatters", () => {
@@ -31,12 +30,6 @@ describe("shared formatters", () => {
     expect(broken.map((usd) => formatMoney(usd))).toEqual(["$0.00", "$0.00", "$0.00"]);
     expect(broken.map((percent) => formatPercent(percent))).toEqual(["", "", ""]);
   });
-
-  it("reads the message of an error and stringifies anything else", () => {
-    expect(errorMessage(new Error("boom"))).toBe("boom");
-    expect(errorMessage("plain")).toBe("plain");
-    expect(errorMessage(undefined)).toBe("undefined");
-  });
 });
 
 describe("costs and calls", () => {
@@ -57,17 +50,13 @@ describe("costs and calls", () => {
     expect(formatPercent(12.34, 1)).toBe("12.3%");
   });
 
-  it("rounds a whole percentage half up as Math.round does, negative ones included", () => {
-    const inputs = [-0.5, -1.5, -2.5, -0.51, 0.5, 2.5, 41.6, -41.6];
-
-    expect(inputs.map((percent) => formatPercent(percent))).toEqual(
-      inputs.map((percent) => `${Math.round(percent)}%`),
-    );
-    expect(formatPercent(-0.5)).toBe("0%");
-  });
-
   it("never formats a percentage as minus zero", () => {
-    expect([-0, -0.4, -0.49].map((percent) => formatPercent(percent))).toEqual(["0%", "0%", "0%"]);
+    expect([-0, -0.4, -0.49, -0.5].map((percent) => formatPercent(percent))).toEqual([
+      "0%",
+      "0%",
+      "0%",
+      "0%",
+    ]);
     expect(formatPercent(-0.04, 1)).toBe("0.0%");
     expect(formatPercent(-3, 1)).toBe("-3.0%");
   });

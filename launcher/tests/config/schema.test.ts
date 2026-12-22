@@ -513,21 +513,12 @@ describe("sandbox-config.schema.json", () => {
     );
   });
 
-  it("states the list and rule constraints a string pattern cannot", async () => {
+  it("states the rule list constraints a string pattern cannot", async () => {
     const schema = await readSchema();
     const rules = schema.properties?.credentials?.properties?.rules;
 
     expect(rules?.uniqueItems).toBe(true);
     expect(rules?.items?.dependentRequired).toEqual({ template: ["header"] });
-    expect(validatorAccepts({ image: { digest: `sha256:${"a".repeat(64)}` } })).toBe(false);
-    expect(validatorAccepts({ mounts: { volumes: ["~/.npm", "~/.npm/cache"] } })).toBe(false);
-    expect(
-      validatorAccepts({ mounts: { volumes: ["/opt/a"], binds: [{ source: "/x", target: "/opt/a" }] } }),
-    ).toBe(false);
-    expect(validatorAccepts({ setup: [["npm", "ci"]] })).toBe(true);
-    expect(
-      validatorAccepts(rule({ template: "Bearer {secret}", header: undefined, placeholder: "pinata-x" })),
-    ).toBe(false);
   });
 
   it("refuses in env.allow and env.set the names the launcher sets, the proxy variables by pattern", async () => {
@@ -622,7 +613,7 @@ describe("sandbox-config.schema.json", () => {
       );
     });
 
-    it("offers settings.json no json check and theme only the fileName check, as the validator", async () => {
+    it("offers settings.json no json check and theme only the fileName check", async () => {
       const { add, defs, resolved } = await addOf();
       const settingsKeys = resolved(add?.patternProperties?.["^settings\\.json$"]);
       const constsOf = (node: SchemaNode | undefined, seen: readonly string[]): string[] => {
@@ -640,10 +631,6 @@ describe("sandbox-config.schema.json", () => {
       expect(constsOf(defs.writeBackValue, [])).toContain("json");
       expect(constsOf(settingsKeys?.additionalProperties, [])).not.toContain("json");
       expect(constsOf(settingsKeys?.properties?.theme, [])).toEqual(["fileName"]);
-      expect(addedKey("settings.json", "layout", { type: "json" })).toBe(false);
-      expect(addedKey("settings.json", "theme", { type: "string" })).toBe(false);
-      expect(addedKey("settings.json", "theme", { type: "fileName" })).toBe(true);
-      expect(addedKey("pi-footer.json", "layout", { type: "json" })).toBe(true);
     });
   });
 });

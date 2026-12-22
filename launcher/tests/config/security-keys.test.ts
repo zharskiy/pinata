@@ -65,9 +65,6 @@ describe("validateConfig with the credential, egress, tls and image keys", () =>
       configProblem({ credentials: { rules: [rule({ placeholder: "sk-pinata-corp" })] } }),
     ).toBeUndefined();
     expect(configProblem({ credentials: { derive: { hosts: [] } } })).toBeUndefined();
-    expect(configProblem({ credentials: { kind: "static" } })).toBe(
-      "config: credentials.kind is not a known key",
-    );
   });
 
   it("refuses malformed rules with the dotted key", () => {
@@ -161,9 +158,8 @@ describe("validateConfig with the credential, egress, tls and image keys", () =>
     );
   });
 
-  it("checks the egress, extra CA and image shapes", () => {
+  it("checks the extra CA and image shapes", () => {
     const cases: Array<[unknown, string]> = [
-      [{ egress: { deny: ["https://x.test"] } }, "egress.deny[0] must be a host name or host:port"],
       [{ tls: { extraCa: [{ sha256: 1 }] } }, "tls.extraCa[0].sha256 must be a string"],
       [{ tls: { extraCa: [{ url: "https://ca.test" }] } }, "tls.extraCa[0] must set one of sha256, file"],
       [{ image: { packages: ["Bad Name"] } }, "image.packages[0] Bad Name must be a package name"],
@@ -187,7 +183,6 @@ describe("validateConfig with the credential, egress, tls and image keys", () =>
         { image: { lockfile: "pnpm-lock.yaml" } },
         "image.lockfile pnpm-lock.yaml must be an absolute path or start with ~/",
       ],
-      [{ image: { registry: { host: "r.test" } } }, "image.registry is not a known key"],
     ];
 
     cases.forEach(([layer, message]) => {

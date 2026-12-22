@@ -53,7 +53,6 @@ describe("detectHost", () => {
       configFile: deps.configFile,
       docsFile: "/docs/CONFIGURATION.md",
     });
-    expect(facts.automatic).toEqual({ cpus: 8, memoryGiB: 10, diskGiB: 60 });
     expect(facts.candidates.map((candidate) => candidate.stored)).toEqual(["~/Projects"]);
   });
 

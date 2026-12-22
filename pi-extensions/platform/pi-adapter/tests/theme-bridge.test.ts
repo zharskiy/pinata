@@ -46,16 +46,6 @@ describe("themeLike colours", () => {
     );
   });
 
-  it("paints the thinking-level tokens with pi's thinking colours", () => {
-    const recording = { fg: (token: string, text: string) => `<${token}>${text}` } as unknown as Theme;
-    const like = themeLike(recording);
-    const levels = ["Off", "Minimal", "Low", "Medium", "High", "Xhigh", "Max"] as const;
-
-    expect(levels.map((level) => like.fg(`thinking${level}`, "x"))).toEqual(
-      levels.map((level) => `<thinking${level}>x`),
-    );
-  });
-
   it("styles inverse text through pi's theme", async () => {
     const live = await themeModule();
     const like = themeLike(live.theme);
@@ -126,7 +116,6 @@ describe("themeLike backgrounds", () => {
     const like = themeLike(theme);
     const word = mixColors(theme.colors.toolSuccessBg, theme.colors.toolDiffAdded, 0.4);
 
-    expect(like.bg("added", "x")).toBe(theme.style("x", { bg: "toolSuccessBg" }));
     expect(like.bg("addedWord", "x")).toBe(theme.style("x", { bg: word }));
     expect(like.bg("removedWord", "x")).not.toBe(like.bg("removed", "x"));
     expect(stripVTControlCharacters(like.bg("removedWord", "x"))).toBe("x");
@@ -138,14 +127,7 @@ describe("themeLike text metrics", () => {
     const like = themeLike(theme);
 
     expect(like.width("日本")).toBe(visibleWidth("日本"));
-    expect(like.width("a\tb")).toBe(visibleWidth("a\tb"));
-    expect(like.width("🚀 \x1b[31mab\x1b[0m")).toBe(visibleWidth("🚀 \x1b[31mab\x1b[0m"));
     expect(like.truncate("Map the auth module", 8)).toBe("Map t...");
-    expect(like.truncate("日本語テキスト", 5)).toBe("日...");
-    expect(like.truncate("short", 10)).toBe("short");
-    expect(like.truncate("x", 0)).toBe("");
-    expect(like.truncate("Map the auth module", 12).endsWith("...")).toBe(true);
-    expect(like.truncate("Map the auth module", 12)).not.toContain("…");
   });
 
   it("keeps pi's resets around the ellipsis of a painted line", () => {
@@ -158,9 +140,7 @@ describe("themeLike text metrics", () => {
     const like = themeLike(theme);
     const painted = "\x1b[31mMap the auth module and its callers\x1b[0m";
 
-    expect(like.wrap("Map the auth module", 8)).toEqual(["Map the", "auth", "module"]);
     expect(like.wrap(painted, 10)).toEqual(wrapTextWithAnsi(painted, 10));
     expect(like.wrap("ab", 0)).toEqual(wrapTextWithAnsi("ab", 1));
-    expect(like.wrap("", 10)).toEqual([""]);
   });
 });

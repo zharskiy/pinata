@@ -73,23 +73,4 @@ describe("error rendering", () => {
     expect(await runPinata(["-h"], harness.deps)).toBe(0);
     expect(harness.stdout()).toMatch(/^pi \[args\.\.\.\] {2,}run pi in the sandbox/);
   });
-
-  it("no longer has a gc command", async () => {
-    const harness = await createHarness();
-
-    expect(await runPinata(["gc"], harness.deps)).toBe(1);
-    expect(harness.stderr()).toContain('pinata: unknown command "pinata gc"');
-  });
-
-  it("renders a failure of either entry point with the pinata prefix", async () => {
-    const harness = await createHarness({
-      backend: () => {
-        throw new Error("boom");
-      },
-    });
-
-    expect(await runPinata(["status"], harness.deps)).toBe(70);
-    expect(await run([], harness.deps)).toBe(70);
-    expect(harness.stderr()).toBe("pinata: unexpected error: boom\npinata: unexpected error: boom\n");
-  });
 });

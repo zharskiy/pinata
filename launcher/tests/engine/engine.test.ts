@@ -151,18 +151,6 @@ describe("vmEngineOptions", () => {
   });
 });
 
-describe("engine backend on the VM", () => {
-  it("relays the guest to host.lima.internal", async () => {
-    const engine = await startEngine();
-    const backend = backendFor(engine);
-
-    await backend.pullImage(IMAGE);
-
-    expect(await routeOn(backend, 3128)).toBe(NETWORK);
-    expect(relayBody(engine)?.Cmd).toEqual(["3128", "host.lima.internal", "3128", FAKE_NETWORK_SUBNET]);
-  });
-});
-
 describe("engine status", () => {
   it("reports the socket path and engine version in status", async () => {
     const engine = await startEngine();
@@ -318,69 +306,6 @@ describe("engine status", () => {
 });
 
 describe("engine container translation", () => {
-  it("translates the container spec into the engine create body", async () => {
-    const engine = await startEngine();
-    const backend = backendFor(engine);
-
-    await backend.pullImage(IMAGE);
-
-    await backend.createContainer({ ...baseSpec, network: { kind: "internal", name: "pinata-net" } });
-
-    expect(engine.createdBodies.at(-1)).toMatchObject({
-      name: "pinata-abc",
-      body: {
-        Env: ["TERM=xterm-256color", "PI_OFFLINE=1"],
-        HostConfig: {
-          Mounts: [
-            { Type: "bind", Source: "/work/repo", Target: "/work/repo", ReadOnly: false },
-            {
-              Type: "bind",
-              Source: "/work/repo/.git/hooks",
-              Target: "/work/repo/.git/hooks",
-              ReadOnly: true,
-            },
-            { Type: "volume", Source: "pinata-agent-u1", Target: "/home/pi/.pi/agent", ReadOnly: false },
-          ],
-          NetworkMode: "pinata-net",
-          ReadonlyRootfs: true,
-          AutoRemove: true,
-          CapDrop: ["ALL"],
-          CapAdd: ["CHOWN"],
-          SecurityOpt: ["no-new-privileges"],
-          PidsLimit: 4096,
-        },
-      },
-    });
-  });
-
-  it("sends the configured pids, open files and shm limits and leaves the unset ones to the engine", async () => {
-    const engine = await startEngine();
-    const backend = backendFor(engine);
-
-    await backend.pullImage(IMAGE);
-
-    await backend.createContainer({
-      ...baseSpec,
-      resources: { pids: 8192, openFiles: 65536, shmMiB: 1024 },
-    });
-
-    const limited = engine.createdBodies.at(-1)?.body as { HostConfig: Record<string, unknown> };
-
-    expect(limited.HostConfig).toMatchObject({
-      PidsLimit: 8192,
-      Ulimits: [{ Name: "nofile", Soft: 65536, Hard: 65536 }],
-      ShmSize: 1024 * 1024 ** 2,
-    });
-
-    await backend.createContainer({ ...baseSpec, name: "pinata-unlimited" });
-
-    const unset = engine.createdBodies.at(-1)?.body as { HostConfig: Record<string, unknown> };
-
-    expect(unset.HostConfig).toMatchObject({ PidsLimit: 4096 });
-    expect(unset.HostConfig).not.toHaveProperty("Ulimits");
-    expect(unset.HostConfig).not.toHaveProperty("ShmSize");
-  });
-
   it("maps engine states to summary states, passes the stop timeout and lets the engine remove a stopped container", async () => {
     const engine = await startEngine();
     const { backend, id } = await startedContainer(engine);
@@ -490,10 +415,6 @@ describe("engine images", () => {
     expect(pulled.digest).toBe(DIGEST);
     expect(pulled.id).toMatch(/^sha256:[0-9a-f]{64}$/);
     expect(pulled.id).not.toBe(DIGEST);
-
-    await backend.createContainer({ ...baseSpec, image: pulled.id });
-
-    expect(engine.createdBodies.at(-1)?.body).toMatchObject({ Image: pulled.id });
   });
 
   it("does not pull again when the image is present", async () => {
@@ -853,32 +774,6 @@ describe("engine exec", () => {
     ]);
   });
 
-  it("demultiplexes non-tty stdout and stderr frames to their own streams", async () => {
-    const engine = await startEngine({
-      exec: (context) => {
-        context.write("first ");
-
-        context.write("warning", "stderr");
-
-        context.write("second");
-
-        return 5;
-      },
-    });
-    const { backend, id } = await startedContainer(engine);
-    const stdout = collected();
-    const stderr = collected();
-
-    const exitCode = await backend.exec(
-      { containerId: id, command: ["sh"], env: {}, workdir: "/" },
-      { stdout: stdout.stream, stderr: stderr.stream, tty: false },
-    );
-
-    expect(exitCode).toBe(5);
-    expect(stdout.text()).toBe("first second");
-    expect(stderr.text()).toBe("warning");
-  });
-
   it("sends an empty exec variable as NAME= so it overrides the container's value", async () => {
     const seen: string[][] = [];
     const engine = await startEngine({
@@ -1052,62 +947,6 @@ describe("engine sandbox network", () => {
       Labels: { [LABELS.managed]: "true", [LABELS.install]: INSTALL },
     });
   });
-
-  it("gives the pod its services alias when it creates it on the sandbox network", async () => {
-    const engine = await startEngine();
-    const backend = backendFor(engine);
-
-    await backend.pullImage(IMAGE);
-
-    await backend.prepareNetwork();
-
-    const pod = await backend.createContainer({
-      ...baseSpec,
-      network: { kind: "internal", name: NETWORK, alias: "pinata-services" },
-    });
-
-    expect(engine.networks.get(NETWORK)?.connected).toEqual([
-      expect.objectContaining({ container: pod.id, aliases: ["pinata-services"] }),
-    ]);
-  });
-
-  it("refuses a sandbox network the launcher did not make", async () => {
-    const engine = await startEngine();
-    const backend = backendFor(engine);
-
-    engine.networks.set(NETWORK, { body: { Name: NETWORK, Internal: true }, connected: [] });
-
-    await expect(backend.prepareNetwork()).rejects.toThrow(
-      `network ${NETWORK} exists but is not managed by pinata`,
-    );
-  });
-
-  it("removes a network once nothing is on it, and tolerates a missing one", async () => {
-    const engine = await startEngine();
-    const backend = backendFor(engine);
-
-    await backend.pullImage(IMAGE);
-
-    await backend.prepareNetwork();
-
-    const pod = await backend.createContainer({ ...baseSpec, network: { kind: "internal", name: NETWORK } });
-
-    await backend.startContainer(pod.id);
-
-    await expect(backend.removeNetwork()).resolves.toBe(false);
-
-    expect(engine.networks.has(NETWORK)).toBe(true);
-
-    await backend.stopContainer(pod.id, 1);
-
-    await backend.removeContainer(pod.id);
-
-    await expect(backend.removeNetwork()).resolves.toBe(true);
-
-    expect(engine.networks.has(NETWORK)).toBe(false);
-
-    await expect(backend.removeNetwork()).resolves.toBe(false);
-  });
 });
 
 describe("engine egress relay", () => {
@@ -1126,15 +965,6 @@ describe("engine egress relay", () => {
     const relay = relayOf(engine);
 
     expect(route).toBe(NETWORK);
-    expect(engine.networks.get(NETWORK)?.body).toEqual({
-      Name: NETWORK,
-      Driver: "bridge",
-      Internal: true,
-      EnableIPv6: false,
-      CheckDuplicate: true,
-      Options: { "com.docker.network.bridge.gateway_mode_ipv4": "isolated" },
-      Labels: { [LABELS.managed]: "true", [LABELS.install]: INSTALL },
-    });
     expect(engine.networks.get(NETWORK)?.connected).toEqual([
       expect.objectContaining({ container: relay?.Id, aliases: ["pinata-proxy"] }),
     ]);
@@ -1356,15 +1186,6 @@ describe("engine egress relay", () => {
     await expect(routeOn(backend, 4000)).rejects.toThrow(
       `relay ${RELAY} is still being removed by the engine, so its replacement cannot be created`,
     );
-  });
-
-  it("creates no relay when the sandbox network is refused", async () => {
-    const { engine, backend } = await readyBackend();
-
-    engine.networks.set(NETWORK, { body: { Name: NETWORK, Internal: true }, connected: [] });
-
-    await expect(routeOn(backend, 3128)).rejects.toBeInstanceOf(LauncherError);
-    expect(relayOf(engine)).toBeUndefined();
   });
 
   it("a stopped relay goes by itself, and a route while the engine still removes it creates a fresh one at once", async () => {

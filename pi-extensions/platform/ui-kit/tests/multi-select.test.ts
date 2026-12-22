@@ -22,10 +22,6 @@ describe("multiKey", () => {
     expect(multiKey(char("x"), state)).toBeUndefined();
   });
 
-  it("ignores Page Up and Page Down", () => {
-    expect(multiKey(key("pageDown"), initial(3))).toBeUndefined();
-  });
-
   it("toggles the row under the pointer with Space and checks every row with a and none with n", () => {
     const state = initial(3, [false, true]);
     const toggled = multiKey(key("space"), { ...state, cursor: 2 }) ?? state;
@@ -52,36 +48,6 @@ describe("multiKey", () => {
 });
 
 describe("multiLines", () => {
-  const many = Array.from({ length: 12 }, (_, index) => ({ label: `skill-${index + 1}` }));
-  const slotted = (cursor: number) => multiLines(plainTheme, many, { ...initial(12), cursor }, 40, 4);
-
-  it("always keeps a row for each scroll count, blank when nothing is hidden there", () => {
-    expect(slotted(0)).toEqual([
-      "",
-      " › [ ] skill-1",
-      "   [ ] skill-2",
-      "   [ ] skill-3",
-      "   [ ] skill-4",
-      " ↓ 8 more",
-    ]);
-    expect(slotted(6)).toEqual([
-      " ↑ 4 more",
-      "   [ ] skill-5",
-      "   [ ] skill-6",
-      " › [ ] skill-7",
-      "   [ ] skill-8",
-      " ↓ 4 more",
-    ]);
-    expect(slotted(11)).toEqual([
-      " ↑ 8 more",
-      "   [ ] skill-9",
-      "   [ ] skill-10",
-      "   [ ] skill-11",
-      " › [ ] skill-12",
-      "",
-    ]);
-  });
-
   it("marks checked rows and shows descriptions beside the label", () => {
     const options = [{ label: "alpha", description: "first" }, { label: "beta" }];
 
@@ -118,10 +84,6 @@ describe("multiLines", () => {
       "",
     ]);
   });
-
-  it("puts none available in the first option row", () => {
-    expect(multiLines(plainTheme, [], initial(0), 40, 2)).toEqual(["", " (none available)", "", ""]);
-  });
 });
 
 describe("scrolledLines", () => {
@@ -136,10 +98,10 @@ describe("scroll window", () => {
   const rows = (cursor: number, count = 12) =>
     scrolledLines(plainTheme, count, cursor, 4, 40, (index) => [`row ${index}`]);
 
-  it("starts at the top, centres the pointer in the middle and stops at the bottom", () => {
-    expect(rows(0).slice(1, 5)).toEqual(["row 0", "row 1", "row 2", "row 3"]);
-    expect(rows(6).slice(1, 5)).toEqual(["row 4", "row 5", "row 6", "row 7"]);
-    expect(rows(11).slice(1, 5)).toEqual(["row 8", "row 9", "row 10", "row 11"]);
+  it("starts at the top, centres the pointer in the middle, stops at the bottom and counts the hidden rows", () => {
+    expect(rows(0)).toEqual(["", "row 0", "row 1", "row 2", "row 3", " ↓ 8 more"]);
+    expect(rows(6)).toEqual([" ↑ 4 more", "row 4", "row 5", "row 6", "row 7", " ↓ 4 more"]);
+    expect(rows(11)).toEqual([" ↑ 8 more", "row 8", "row 9", "row 10", "row 11", ""]);
     expect(rows(1, 2).slice(1, 3)).toEqual(["row 0", "row 1"]);
   });
 

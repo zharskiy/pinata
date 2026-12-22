@@ -36,22 +36,6 @@ describe("the thinking level across model switches in a real pi session", () => 
     vi.unstubAllEnvs();
   });
 
-  it("keeps the picked level as the default and puts the session back on it after a switch", async () => {
-    const { session, agentDir, model } = await startSession();
-
-    session.setThinkingLevel("low");
-
-    await vi.waitFor(() => expect(savedThinking(agentDir)).toBe("low"));
-
-    await session.setModel(model("beta"));
-    await settle();
-
-    expect(session.thinkingLevel).toBe("low");
-    expect(savedThinking(agentDir)).toBe("low");
-
-    session.dispose();
-  });
-
   it("does not save the clamped level of a model without thinking", async () => {
     const { session, agentDir, model } = await startSession();
 

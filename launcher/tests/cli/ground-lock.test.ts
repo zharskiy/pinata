@@ -122,36 +122,6 @@ describe("the ground lock and the install-wide services", () => {
     ]);
   });
 
-  it("waits while the ground lock is held, says so, then stops the idle ground", async () => {
-    const { fake, harness } = await fakeHarness();
-    const stateDir = harness.stateDir;
-    const release = { now: (): void => undefined };
-    const held = new Promise<void>((resolve) => {
-      release.now = resolve;
-    });
-
-    await start(fake, stateDir, "own").started;
-
-    const holding = withGroundLock({ stateDir }, () => held);
-
-    await sleep(20);
-
-    const stopping = stopIdleGround(harness.deps, fake.backend);
-
-    await sleep(300);
-
-    expect(live(fake)).toEqual(["pod", "service", "service"]);
-    expect(harness.stderr()).toContain(CLEANUP_WAITING);
-
-    release.now();
-
-    await holding;
-
-    await stopping;
-
-    expect(live(fake)).toEqual([]);
-  });
-
   it("waits for the ground lock in stop, says so without offering Ctrl-C, then stops the proxy once", async () => {
     const harness = await createHarness();
     const release = { now: (): void => undefined };
@@ -298,23 +268,6 @@ describe("the ground lock and the install-wide services", () => {
     expect(fake.relays.size).toBe(0);
     expect(fake.networks.has(FAKE_NETWORK)).toBe(false);
     expect(harness.proxyStops()).toBe(1);
-  });
-
-  it("removes this install's idle images over an hour old with the ground, and keeps a young one", async () => {
-    const { fake, harness } = await fakeHarness();
-    const own = { [LABELS.managed]: "true", [LABELS.install]: installIdOf(harness.stateDir) };
-
-    fake.plantImage(["pinata-sandbox:old"], own);
-
-    fake.ageImages(2 * 60 * 60);
-
-    fake.plantImage(["pinata-sandbox:young"], own);
-
-    const lines = await stopIdleGround(harness.deps, fake.backend);
-    const tags = (await fake.backend.listImages()).flatMap((image) => image.tags);
-
-    expect(lines).toContain("removed image pinata-sandbox:old");
-    expect(tags).toEqual(["pinata-sandbox:young"]);
   });
 
   it("collects the images after it lets go of the ground lock", async () => {

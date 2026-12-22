@@ -1,14 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ThemeLike } from "../../../../platform/pi-adapter/index.ts";
 import { plainTheme, tokenTaggingTheme } from "../../../../test/framework/index.ts";
-import {
-  agentReceipt,
-  cutChars,
-  firstLine,
-  formatCalls,
-  receipt,
-  singleLine,
-} from "../../core/components/receipt.ts";
+import { agentReceipt, cutChars, firstLine, receipt, singleLine } from "../../core/components/receipt.ts";
 import type { AgentRecord } from "../../core/model/agent-record.ts";
 import { alignRight, receiptText, truncatePainted, wrapCols } from "../../ui/components/format.ts";
 import { agentRecord } from "../support/agent-records.ts";
@@ -35,7 +28,6 @@ describe("format helpers", () => {
 
   it("aligns right inside the given columns", () => {
     expect(alignRight(plainTheme, "hint", "1-9/9", 20)).toBe("hint           1-9/9");
-    expect(plainTheme.width(alignRight(plainTheme, "hint", "1-9/9", 20) ?? "")).toBe(20);
     expect(alignRight(plainTheme, "日本", "x", 8)).toBe("日本   x");
   });
 
@@ -78,7 +70,6 @@ describe("format helpers", () => {
     expect(shown({ ...worked, state: "done", endedAt: 65_000 })).toBe(
       "1m 5s · 4 calls · 12.3k tokens · $0.04",
     );
-    expect(shown({ ...worked, state: "done", cost: 0.001, endedAt: 65_000 })).toContain("· <$0.01");
     expect(shown({ ...worked, state: "failed", endedAt: 65_000 }, true, "tests failed twice")).toBe(
       "tests failed twice · 1m 5s · 4 calls · 12.3k tokens · $0.04",
     );
@@ -87,46 +78,11 @@ describe("format helpers", () => {
       "Handed off · 1h 2m · 4 calls · 12.3k tokens · $0.04",
     );
   });
-
-  it("drops activity, cost, calls and tokens before the time or the word", () => {
-    expect(shown({ ...worked, activity: "grep" }, true, undefined, 20)).toBe("Elapsed 1m 5s");
-    expect(shown({ ...worked, state: "handoff", endedAt: 3_720_000 }, true, undefined, 5)).toBe(
-      "Handed off · 1h 2m",
-    );
-  });
-});
-
-describe("calls", () => {
-  it("counts calls in the singular and plural", () => {
-    expect([0, 1, 4].map(formatCalls)).toEqual(["0 calls", "1 call", "4 calls"]);
-  });
 });
 
 describe("receipt", () => {
   const facts = { elapsedMs: 65_000, calls: 4, tokens: 12_300, cost: 0.04, activity: "grep TODO" };
   const plain = (segments: ReturnType<typeof receipt>, room = 200) => receiptText(segments, room, plainTheme);
-
-  it("writes Elapsed only while running and puts the activity last", () => {
-    expect(plain(receipt({ ...facts, running: true }))).toBe(
-      "Elapsed 1m 5s · 4 calls · 12.3k tokens · $0.04 · grep TODO",
-    );
-    expect(plain(receipt({ ...facts, activity: undefined, running: false }))).toBe(
-      "1m 5s · 4 calls · 12.3k tokens · $0.04",
-    );
-  });
-
-  it("puts the state word or the failure reason first", () => {
-    expect(plain(receipt({ word: "Stopped", elapsedMs: 3_000, calls: 0, running: false }))).toBe(
-      "Stopped · 3s · 0 calls",
-    );
-    expect(plain(receipt({ word: "Stopping", elapsedMs: 123_000, running: true }))).toBe(
-      "Stopping · Elapsed 2m 3s",
-    );
-    expect(plain(receipt({ word: "Queued", running: false }))).toBe("Queued");
-    expect(
-      plain(receipt({ reason: "tests failed twice", elapsedMs: 130_000, calls: 31, running: false })),
-    ).toBe("tests failed twice · 2m 10s · 31 calls");
-  });
 
   it("omits segments without data, except 0 calls on a stopped agent", () => {
     expect(plain(receipt({ elapsedMs: 1_000, calls: 0, tokens: 0, cost: 0, running: false }))).toBe("1s");

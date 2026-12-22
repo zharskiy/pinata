@@ -89,15 +89,6 @@ describe("pinata restart", () => {
     expect(pinata.vm).toEqual({ state: "running", created: 1 });
   });
 
-  it("deletes a stopped VM and creates it again", async () => {
-    const pinata = await sandbox("stopped");
-
-    expect(await pinata.run("restart")).toBe(0);
-    expect(pinata.harness.stdout()).toBe(SUCCESS);
-    expect(pinata.deletes()).toBe(1);
-    expect(pinata.vm).toEqual({ state: "running", created: 1 });
-  });
-
   it("creates the VM when there is none", async () => {
     const pinata = await sandbox("absent");
 

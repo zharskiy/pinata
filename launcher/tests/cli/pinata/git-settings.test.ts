@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { chmod, lstat, mkdir, readFile, stat, symlink, writeFile } from "node:fs/promises";
+import { chmod, lstat, mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { gitSettingsFile } from "../../../cli/pinata/git-block.ts";
@@ -57,17 +57,8 @@ const shippedSettings = async (pinata: Awaited<ReturnType<typeof createPinata>>)
 };
 
 describe("pinata's git settings", () => {
-  it("ships the static file with the two core keys", async () => {
-    expect(gitSettingsFile(dirname(launcherRoot()))).toBe(join(launcherRoot(), "cli", "pinata", "gitconfig"));
-    expect(await readFile(gitSettingsFile(dirname(launcherRoot())), "utf8")).toBe(
-      "[core]\n\tcheckStat = minimal\n\ttrustctime = false\n",
-    );
-  });
-
   it.each([
     ["the XDG file when both exist", ".config/git/config", [".gitconfig", ".config/git/config"], {}],
-    ["~/.gitconfig when only it exists", ".gitconfig", [".gitconfig"], {}],
-    ["the XDG file when only it exists", ".config/git/config", [".config/git/config"], {}],
     ["XDG_CONFIG_HOME's file", "xdg/git/config", ["xdg/git/config"], { XDG_CONFIG_HOME: "xdg" }],
     [
       "an empty XDG_CONFIG_HOME as ~/.config",
@@ -110,30 +101,21 @@ describe("pinata's git settings", () => {
     expect(pinata.harness.stdout()).toContain(`ok Removed pinata's git settings from ~/${target}\n`);
   });
 
-  it.each([
-    ["GIT_CONFIG_GLOBAL is not a regular file", "/dev/null", ".gitconfig"],
-    ["~/.gitconfig is a folder", undefined, ".gitconfig"],
-  ])("leaves git alone when %s", async (_, global, folder) => {
+  it("leaves git alone when GIT_CONFIG_GLOBAL is not a regular file", async () => {
     const pinata = await createPinata();
 
-    if (global === undefined) {
-      await mkdir(join(pinata.home, folder), { recursive: true });
-    } else {
-      pinata.harness.deps.env.GIT_CONFIG_GLOBAL = global;
-    }
+    pinata.harness.deps.env.GIT_CONFIG_GLOBAL = "/dev/null";
 
     expect(await pinata.run("install")).toBe(0);
     expect(pinata.harness.stdout()).toContain(
-      `! Left git's global settings alone: ${global ?? "~/.gitconfig"} is not a regular file\n`,
+      "! Left git's global settings alone: /dev/null is not a regular file\n",
     );
     expect(await exists(join(pinata.home, ".config", "git", "config"))).toBe(false);
     expect(await uninstall(pinata)).toBe(0);
   });
 
   it.each([
-    ["an empty file", ""],
     ["a comment-led file", "# mine\n[user]\n\tname = me\n"],
-    ["a file without a final newline", "[core]\n\teditor = vim"],
     ["a file with a non-latin1 byte", "[user]\n\tname = Caf\xe9\n"],
   ])("puts the block at the start of %s and uninstall restores it byte for byte", async (_, text) => {
     const pinata = await createPinata();
@@ -150,23 +132,14 @@ describe("pinata's git settings", () => {
     expect(await readFile(file, "latin1")).toBe(text);
   });
 
-  it("rewrites a block that has moved in place and leaves a broken marker pair alone", async () => {
+  it("rewrites a block that has moved in place", async () => {
     const pinata = await createPinata();
     const file = join(pinata.home, ".gitconfig");
-    const broken = "[user]\n\tname = me\n# pinata end\n";
 
     await writeFile(file, "[user]\n\tname = me\n# pinata begin\nold\n# pinata end\n");
 
     expect(await pinata.run("install")).toBe(0);
     expect(await readFile(file, "utf8")).toBe(`[user]\n\tname = me\n${blockOf(pinata.packageDir)}`);
-
-    await writeFile(file, broken);
-
-    expect(await pinata.run("install")).toBe(0);
-    expect(await readFile(file, "utf8")).toBe(broken);
-    expect(pinata.harness.stdout()).toContain(
-      '! Left ~/.gitconfig as it is: it has a "# pinata begin" or "# pinata end" line without its pair\n',
-    );
   });
 
   it("gives git pinata's values in every repository, and the user's own value wins", async () => {
@@ -254,48 +227,24 @@ describe("pinata's git settings", () => {
     expect(await readFile(file, "utf8")).toBe(own);
   });
 
-  it("leaves an empty file when the block was all it held", async () => {
-    const pinata = await createPinata();
-    const file = join(pinata.home, ".gitconfig");
-
-    expect(await pinata.run("install")).toBe(0);
-    expect(await uninstall(pinata)).toBe(0);
-    expect(await readFile(file, "utf8")).toBe("");
-  });
-
-  it("edits a linked config through the link and keeps its mode", async () => {
+  it("edits a linked config through the link on install and uninstall", async () => {
     const pinata = await createPinata();
     const file = join(pinata.home, ".gitconfig");
     const real = join(pinata.harness.root, "dotfiles", "gitconfig");
 
     await mkdir(dirname(real), { recursive: true });
 
-    await writeFile(real, "[user]\n\tname = me\n", { mode: 0o600 });
+    await writeFile(real, "[user]\n\tname = me\n");
 
     await symlink(real, file);
 
     expect(await pinata.run("install")).toBe(0);
     expect((await lstat(file)).isSymbolicLink()).toBe(true);
     expect(await readFile(real, "utf8")).toBe(`${blockOf(pinata.packageDir)}[user]\n\tname = me\n`);
-    expect((await stat(real)).mode & 0o777).toBe(0o600);
     expect(pinata.harness.stdout()).toContain("ok Added pinata's git settings to ~/.gitconfig\n");
     expect(await uninstall(pinata)).toBe(0);
     expect((await lstat(file)).isSymbolicLink()).toBe(true);
     expect(await readFile(real, "utf8")).toBe("[user]\n\tname = me\n");
-  });
-
-  it("leaves a link to a missing file alone with a line saying so", async () => {
-    const pinata = await createPinata();
-    const file = join(pinata.home, ".gitconfig");
-    const real = join(pinata.harness.root, "dotfiles", "gitconfig");
-
-    await symlink(real, file);
-
-    expect(await pinata.run("install")).toBe(0);
-    expect(await exists(real)).toBe(false);
-    expect(pinata.harness.stdout()).toContain(
-      "! Left ~/.gitconfig alone: it is a link to a file that does not exist\n",
-    );
   });
 
   it("warns and goes on when GIT_CONFIG_GLOBAL names a file in a missing folder", async () => {

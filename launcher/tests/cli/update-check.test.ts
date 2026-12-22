@@ -230,13 +230,17 @@ writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));`,
     expect(await exists(marker)).toBe(false);
   });
 
-  it("refuses a script inside the root this launch mounts before any config names it", async () => {
+  it("refuses and does not run a script inside the root this launch mounts before any config names it", async () => {
     const { check, dir } = await startCheck("", { root: "mounted" });
     const marker = join(await realpath(dir), "ran");
 
     expect(check.failure()).toMatch(
       new RegExp(`^update\\.check: ${marker} is inside .*, which a sandbox can write$`),
     );
+
+    await delay(300);
+
+    expect(await exists(marker)).toBe(false);
   });
 
   it("runs a script inside the current root on a launch without a sandbox", async () => {

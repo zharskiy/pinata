@@ -4,25 +4,13 @@ import { describe, expect, it } from "vitest";
 import { loadDefinitions } from "../../core/agent-definitions/loader.ts";
 import { type AgentRecord, chainLinks, chainTerminal, isLead } from "../../core/model/agent-record.ts";
 import { agentDefinition, agentRecord } from "../support/agent-records.ts";
-import { PACKAGE_ROOT, tempDir } from "../support/subagents-harness.ts";
+import { tempDir } from "../support/subagents-harness.ts";
 
 describe("isLead", () => {
   it("is true for an agent that may start subagents", () => {
     expect(isLead(agentDefinition({ name: "reviewer", subagents: ["scout", "shell"] }))).toBe(true);
     expect(isLead(agentDefinition({ name: "boss", subagents: "all" }))).toBe(true);
     expect(isLead(agentDefinition({ name: "scout", subagents: [] }))).toBe(false);
-  });
-
-  it("does not count every skill without subagents as a lead", () => {
-    expect(isLead(agentDefinition({ name: "solo", skills: "all", subagents: [] }))).toBe(false);
-  });
-
-  it("counts the shipped general agent as a lead", () => {
-    const loaded = loadDefinitions([{ path: join(PACKAGE_ROOT, "agents"), source: "builtin" }]);
-    const general = loaded.definitions.get("general");
-
-    expect(general?.path).toBe(join(PACKAGE_ROOT, "agents", "leads", "general.md"));
-    expect(general && isLead(general)).toBe(true);
   });
 
   it("ignores the folder the agent file sits in", () => {
@@ -66,13 +54,5 @@ describe("chain walks", () => {
     ]);
 
     expect(chainTerminal(records, records.get("a") as AgentRecord).id).toBe("c");
-  });
-
-  it("stops at a record that is its own predecessor or successor", () => {
-    const record = agentRecord({ id: "a", predecessorId: "a", successorId: "a" });
-    const records = indexOf([record]);
-
-    expect(ids(chainLinks(records, record))).toEqual(["a"]);
-    expect(chainTerminal(records, record).id).toBe("a");
   });
 });

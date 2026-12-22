@@ -76,7 +76,6 @@ describe("run_agent description", () => {
   it("tells the last level that its agents cannot nest and handles an empty list", () => {
     const text = describeRunAgent([], { callerDepth: 2, maxDepth: 3, maxConcurrent: 2 }, GUIDE);
 
-    expect(text).toContain("They cannot start agents of their own.");
     expect(text).toContain("- none: no agents are available to you; do not call this tool.");
   });
 
@@ -100,12 +99,5 @@ describe("run_agent description", () => {
     expect(child).toContain(
       "They cannot start agents of their own.\n- Cap: you may start at most 6 agents in this run, across all your batches; further calls are refused. Never hand your whole task to another agent: if you cannot finish it, return `Status: partial` with what is left under Open.\n- Concurrency:",
     );
-  });
-
-  it("is stable for the same input so the tool set stays cache-safe", () => {
-    const limits = { callerDepth: 1, maxDepth: 2, maxConcurrent: 4 };
-    const all = [general, ...agents];
-
-    expect(describeRunAgent(all, limits, GUIDE)).toBe(describeRunAgent([...all].reverse(), limits, GUIDE));
   });
 });

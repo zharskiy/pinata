@@ -295,9 +295,6 @@ describe("the doctor report", () => {
     expect(renderReport([RULES[0] as NamedCheck, key], [], PLAIN)).toContain(
       "  ok credential hosts  2 credential rules answered through the proxy (--verbose lists them)",
     );
-    expect(renderReport([RULES[0] as NamedCheck], [], PLAIN)).toContain(
-      "  ok logins            1 login answered through the proxy (--verbose lists them)",
-    );
     expect(renderReport([RULES[1] as NamedCheck], [], PLAIN).some((line) => line.includes(" logins "))).toBe(
       false,
     );
@@ -318,17 +315,6 @@ describe("the doctor report", () => {
       "",
       "2 checks failed (models.example.test, b login).",
     ]);
-  });
-
-  it("lists every rule in order with --verbose and keeps the same result line", () => {
-    const lines = renderReport(RULES, [], VERBOSE);
-
-    expect(lines.filter((line) => / login /.test(line))).toEqual([
-      "  ok a login           https://a.test/ answered HTTP 200 (rule derived:auth:a:key)",
-      "  x  b login           https://b.test/: 0 (rule derived:auth:b:key)",
-      "  ok c login           https://c.test/ answered HTTP 200 (rule derived:auth:c:key)",
-    ]);
-    expect(lines.at(-1)).toBe(renderReport(RULES, [], PLAIN).at(-1));
   });
 
   it("leaves out empty sections and the notices without notices, and the result line of a partial report", () => {

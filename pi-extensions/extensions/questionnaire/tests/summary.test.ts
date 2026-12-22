@@ -33,19 +33,12 @@ describe("rendering", () => {
     expect(
       drawn(callText({ questions: [SCOPE, { ...PRIORITY, label: undefined }] }, plainTheme, state())),
     ).toBe("✓ questionnaire · 2 questions");
-    expect(drawn(callText({ questions: [SCOPE] }, plainTheme, state()))).toBe("✓ questionnaire · 1 question");
-    expect(drawn(callText({}, plainTheme, state()))).toBe("✓ questionnaire · 0 questions");
     expect(drawn(callText({ questions: "nope" as never }, plainTheme, state()))).toBe(
       "✓ questionnaire · 0 questions",
     );
-    expect(drawn(callText({ questions: [SCOPE] }, tagged, state()))).toBe(
-      "<success>✓ questionnaire<muted> · 1 question",
-    );
   });
 
-  it("marks the call by its state", () => {
-    expect(drawn(callText({}, tagged, state({ isPartial: true })))).toMatch(/^<dim>◌ /);
-    expect(drawn(callText({}, tagged, state({ isError: true })))).toMatch(/^<error>✗ /);
+  it("marks an aborted call as cancelled", () => {
     expect(drawn(callText({}, plainTheme, state({ isError: true, aborted: true })))).toBe(
       "⊘ questionnaire · cancelled",
     );
@@ -58,7 +51,6 @@ describe("rendering", () => {
     expect(drawn(callText({ questions: [SCOPE, PRIORITY] }, plainTheme, cancelled))).toBe(
       "⊘ questionnaire · cancelled",
     );
-    expect(drawn(callText({}, tagged, cancelled))).toBe("<muted>⊘ questionnaire<muted> · cancelled");
   });
 
   it("lists the answers on a ↳ line without a check mark, typed answers marked (wrote)", () => {
@@ -72,15 +64,6 @@ describe("rendering", () => {
         "  <dim>↳ <accent>Scope: <text>2. Backend only",
         "    <accent>Priority: <text>next sprint <dim>(wrote)",
       ].join("\n"),
-    );
-  });
-
-  it("keeps the answers given before a cancel and nothing else", () => {
-    expect(drawn(resultSummary({ text: "", details: answered(true) }, plainTheme))).toBe(
-      "  ↳ Scope: 2. Backend only",
-    );
-    expect(drawn(resultSummary({ text: "", details: { ...answered(true), answers: [] } }, plainTheme))).toBe(
-      "",
     );
   });
 

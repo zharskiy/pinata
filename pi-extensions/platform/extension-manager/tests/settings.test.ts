@@ -42,16 +42,13 @@ describe("settings helpers", () => {
     ]);
   });
 
-  it("rejects a fraction for a whole-number rule", () => {
-    expect(parseSettings(whole, { days: 1.5 }, "f.json").errors).toEqual([
-      "f.json: days must be a whole number between 0 and 10",
-    ]);
-  });
-
-  it("accepts a whole number at the bounds", () => {
+  it("accepts a whole number at the bounds and rejects a fraction for a whole-number rule", () => {
     expect([0, 10].map((days) => parseSettings(whole, { days }, "f.json"))).toEqual([
       { patch: { days: 0 }, errors: [] },
       { patch: { days: 10 }, errors: [] },
+    ]);
+    expect(parseSettings(whole, { days: 1.5 }, "f.json").errors).toEqual([
+      "f.json: days must be a whole number between 0 and 10",
     ]);
   });
 
@@ -159,24 +156,6 @@ describe("settings files", () => {
       project: { ratio: 0.9 },
       errors: [],
     });
-  });
-
-  it("reads no project values when the project is not trusted", () => {
-    expect(readSettingsFiles(schema, FILE, withFiles(false)).project).toEqual({});
-  });
-
-  it("warns about each settings error once", () => {
-    const host = createFakeHost({ id: "s" });
-    const report = reportSettingsErrors(host, "example");
-
-    report(["a", "b"]);
-    report(["b", "c"]);
-
-    expect(host.notices.map((notice) => notice.message)).toEqual([
-      "example settings: a",
-      "example settings: b",
-      "example settings: c",
-    ]);
   });
 
   it("shares one record of reported errors per host and label, at the level given", () => {

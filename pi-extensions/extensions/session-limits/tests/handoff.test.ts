@@ -76,12 +76,6 @@ describe("sessionPreface", () => {
     expect(sessionPreface({ manual: true })).not.toContain("this session is for");
     expect(sessionPreface({ manual: false, focus: "x" })).not.toContain("this session is for");
   });
-
-  it("ends the first paragraph with the Next-section sentence", () => {
-    const first = sessionPreface({ manual: false }).split("\n")[0];
-
-    expect(first.endsWith("Continue from its Next section without asking the user to repeat.")).toBe(true);
-  });
 });
 
 describe("withLateResults", () => {

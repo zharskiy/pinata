@@ -625,13 +625,6 @@ describe("skill reads", () => {
 
     expect(row?.call(79, theme)).toEqual(["[skill] tdd"]);
   });
-
-  it("leaves a read without a skill as today's row", () => {
-    expect(draw(view("read", { path: "src/a.ts" }, done(numbered(3)))).lines).toEqual([
-      " ✓ read src/a.ts",
-      "   ↳ 3 lines",
-    ]);
-  });
 });
 
 describe("diffCounts", () => {

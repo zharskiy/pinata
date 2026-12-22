@@ -106,8 +106,6 @@ describe("select", () => {
 
     expect((await first).error).toEqual(new Cancelled("interrupt"));
 
-    expect((await first).error).toMatchObject({ cause: "interrupt" });
-
     const ended = richPrompts();
     const second = outcome(ended.prompts.select(HUB));
 

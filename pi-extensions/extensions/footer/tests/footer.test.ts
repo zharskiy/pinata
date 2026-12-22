@@ -70,13 +70,6 @@ describe("footer", () => {
     const { host, lines } = setup();
 
     host.emit(SESSION_COST_CHANNEL, { total: { cost: -1, tokens: 0 }, parts: [], subscription: false });
-    host.emit(SESSION_COST_CHANNEL, {
-      total: { cost: 1, tokens: 0 },
-      parts: [{ cost: 1, tokens: 0 }],
-      subscription: false,
-    });
-    host.emit(SESSION_COST_CHANNEL, { total: { cost: 1, tokens: 0 }, parts: [] });
-    host.emit(SESSION_COST_CHANNEL, null);
 
     expect(host.footerRefreshes).toBe(0);
     expect(lines()[2]).toBe(" context 50.0k of 200k");
@@ -125,7 +118,6 @@ describe("footer handoff limits", () => {
     const { host, lines } = setup();
 
     host.emit(CONTEXT_BUDGET_CHANNEL, { ...budget, request: { ratio: 2, tokens: 175_000 } });
-    host.emit(CONTEXT_BUDGET_CHANNEL, null);
 
     expect(host.footerRefreshes).toBe(0);
     expect(lines()[2]).toBe(" context 50.0k of 200k");

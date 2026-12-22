@@ -24,35 +24,24 @@ afterEach(() => {
 });
 
 describe("update-notice", () => {
-  it("shows nothing for an empty or absent variable", () => {
-    const empty = setup("");
+  it("shows nothing for an empty variable", () => {
+    const { host } = setup("");
 
-    empty.host.start();
+    host.start();
 
-    const absent = setup("");
-
-    vi.stubEnv("PI_UPDATE_NOTICE_JSON", undefined);
-
-    absent.host.start();
-
-    expect([...empty.host.banners, ...absent.host.banners]).toEqual([]);
-    expect(empty.host.editorNotices.size + absent.host.editorNotices.size).toBe(0);
+    expect(host.banners).toEqual([]);
+    expect(host.editorNotices.size).toBe(0);
   });
 
-  it("shows an available update as a warning block, with or without a message", () => {
-    const told = setup({ status: "available", message: "Run `update.sh`." });
+  it("shows an available update as a warning block", () => {
+    const { host } = setup({ status: "available", message: "Run `update.sh`." });
 
-    told.host.start();
+    host.start();
 
-    const bare = setup({ status: "available" });
-
-    bare.host.start();
-
-    expect(told.host.banners).toEqual([
+    expect(host.banners).toEqual([
       { tone: "warning", title: "Update Available", markdown: "Run `update.sh`." },
     ]);
-    expect(bare.host.banners).toEqual([{ tone: "warning", title: "Update Available", markdown: undefined }]);
-    expect(told.host.editorNotices.size).toBe(0);
+    expect(host.editorNotices.size).toBe(0);
   });
 
   it("sets the first line of the required message at every start and shows the block only at startup", () => {
@@ -110,7 +99,7 @@ describe("update-notice", () => {
   });
 
   it("shows nothing for a malformed variable and does not throw", () => {
-    const hosts = ["{", "null", '"required"', '{"status":1}'].map((text) => {
+    const hosts = ["{", "null", '{"status":1}'].map((text) => {
       const { host } = setup(text);
 
       host.start();

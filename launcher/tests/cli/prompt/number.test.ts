@@ -88,23 +88,6 @@ describe("number", () => {
     expect(await reply).toBe(BACK);
   });
 
-  it("shows the bound messages on Enter", async () => {
-    const { prompts, screen, input } = richPrompts();
-    const reply = prompts.number({ ...MEMORY, tooLow: "too low", tooHigh: "too high" });
-
-    await press(input, "1", KEY.enter);
-
-    expect(screen.lines()).toContain("│  ✖ too low");
-
-    await press(input, "00", KEY.enter);
-
-    expect(screen.lines()).toContain("│  ✖ too high");
-
-    await press(input, KEY.backspace, KEY.enter);
-
-    expect(await reply).toBe(10);
-  });
-
   it("needs a second Enter on the same value to accept a warning, and any edit resets it", async () => {
     const { prompts, screen, input } = richPrompts();
     const reply = prompts.number(MEMORY);

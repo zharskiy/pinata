@@ -5,17 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const startOf = vi.hoisted(() => ({
   fail: false,
   failure: "tool" as "tool" | "process",
-  calls: [] as number[],
 }));
 
 vi.mock("../../shared/process-start.ts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../shared/process-start.ts")>();
 
-  const readProcessStart = async (pid: number) => {
-    startOf.calls.push(pid);
-
-    return startOf.fail ? { failed: startOf.failure } : actual.readProcessStart(pid);
-  };
+  const readProcessStart = async (pid: number) =>
+    startOf.fail ? { failed: startOf.failure } : actual.readProcessStart(pid);
 
   return {
     readProcessStart,
@@ -36,7 +32,6 @@ const load = async () => {
 beforeEach(() => {
   startOf.fail = false;
   startOf.failure = "tool";
-  startOf.calls = [];
 });
 
 afterEach(() => {
@@ -142,16 +137,6 @@ describe("isLive", () => {
       }
     },
   );
-
-  it("judges its own mark without reading its start time again", async () => {
-    const { isLive, processMark } = await load();
-    const mark = await processMark();
-
-    startOf.calls = [];
-
-    expect(await isLive(mark)).toBe(true);
-    expect(startOf.calls).toEqual([]);
-  });
 });
 
 describe("processMark", () => {

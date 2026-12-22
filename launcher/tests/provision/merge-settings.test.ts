@@ -274,7 +274,7 @@ describe("syncVolumeFiles for settings.json", () => {
     expect(result.notices).toEqual([]);
   });
 
-  it("drops command and session dir settings, whatever the volume held", async () => {
+  it("drops command, proxy and session dir settings, whatever the volume held", async () => {
     const planted = {
       npmCommand: ["sh", "-c", "planted"],
       selfUpdateCommand: ["planted"],
@@ -292,18 +292,11 @@ describe("syncVolumeFiles for settings.json", () => {
       npmCommand: ["/opt/homebrew/bin/npm"],
       externalEditor: "code --wait",
       sessionDir: "/Users/me/pi-sessions",
+      httpProxy: "http://corp:PROXY-REAL-PW@proxy.corp.test:3128",
       theme: "host",
     });
 
     expect(await env.volume("settings.json")).toEqual({ theme: "host" });
-  });
-
-  it("never syncs the host httpProxy, which may carry the proxy password", async () => {
-    const env = await setup({});
-
-    await env.sync({ httpProxy: "http://corp:PROXY-REAL-PW@proxy.corp.test:3128", theme: "dark" });
-
-    expect(await env.volume("settings.json")).toEqual({ theme: "dark" });
     expect(await env.fake.guestFile("settings.json")).not.toContain("PROXY-REAL-PW");
   });
 

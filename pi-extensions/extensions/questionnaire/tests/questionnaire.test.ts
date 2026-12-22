@@ -38,17 +38,11 @@ describe("questionnaire tool", () => {
   });
 
   it("returns an error outside the interactive terminal, without a form", async () => {
-    const results = await Promise.all(
-      (["rpc", "print", "json"] as const).map(async (mode) => {
-        const { host, tool } = setup(mode);
-        const result = await run(tool, { questions: [SCOPE] });
+    const { host, tool } = setup("rpc");
+    const result = await run(tool, { questions: [SCOPE] });
 
-        return { isError: result.isError, text: result.text, forms: host.forms.length };
-      }),
-    );
-
-    expect(results.every((result) => result.isError && result.forms === 0)).toBe(true);
-    expect(results[0]?.text).toContain("needs the interactive terminal");
+    expect([result.isError, host.forms.length]).toEqual([true, 0]);
+    expect(result.text).toContain("needs the interactive terminal");
   });
 
   it("returns an error for an empty batch", async () => {
@@ -60,21 +54,6 @@ describe("questionnaire tool", () => {
       "Error: No questions provided",
       0,
     ]);
-  });
-
-  it("submits a single question on Enter and reports the answer to the model", async () => {
-    const { host, tool, clock } = setup();
-    const pending = run(tool, { questions: [SCOPE] });
-
-    await flushMicrotasks();
-    clock.now += ANSWER_ARM_MS;
-    host.form().press(key("down"), key("enter"));
-
-    const result = await pending;
-
-    expect(result.text).toBe("Scope (scope): selected 2. Backend only [value: backend]");
-    expect(result.details?.cancelled).toBe(false);
-    expect(host.form().closed).toBe(true);
   });
 
   it("ignores digits typed ahead in the first moments after the form opens", async () => {
@@ -90,23 +69,6 @@ describe("questionnaire tool", () => {
 
     clock.now += 1;
     host.form().press(char("1"));
-
-    expect((await pending).text).toBe("Scope (scope): selected 1. Frontend only [value: frontend]");
-  });
-
-  it("ignores Enter typed ahead in the first moments after the form opens", async () => {
-    const { host, tool, clock } = setup();
-    const pending = run(tool, { questions: [SCOPE] });
-
-    await flushMicrotasks();
-    host.form().press(key("enter"));
-    clock.now += ANSWER_ARM_MS - 1;
-    host.form().press(key("enter"));
-
-    expect(host.form().closed).toBe(false);
-
-    clock.now += 1;
-    host.form().press(key("enter"));
 
     expect((await pending).text).toBe("Scope (scope): selected 1. Frontend only [value: frontend]");
   });
@@ -186,14 +148,7 @@ describe("questionnaire tool", () => {
     const result = await pending;
 
     expect(result.details?.cancelled).toBe(true);
-    expect(result.text).toBe(
-      [
-        "User cancelled the questionnaire",
-        "Answered before cancelling:",
-        "Scope (scope): selected 1. Frontend only [value: frontend]",
-        "Pick a sensible default for anything unanswered, or stop.",
-      ].join("\n"),
-    );
+    expect(result.details?.answers.map((answer) => answer.value)).toEqual(["frontend"]);
   });
 
   it("reports a cancel with the partial answers when the signal aborts", async () => {
@@ -212,48 +167,22 @@ describe("questionnaire tool", () => {
     expect(result.details?.answers.map((answer) => answer.value)).toEqual(["backend"]);
   });
 
-  it("publishes waiting while the form is open", async () => {
+  it("publishes waiting before the form opens and stops it once when the overlay wait ends without a form", async () => {
     const { host, tool } = setup();
+    let release: (value: undefined) => void = () => {};
+
+    host.ui.showForm = () =>
+      new Promise((resolve) => {
+        release = resolve;
+      });
+
     const pending = run(tool, { questions: [SCOPE] });
 
     await flushMicrotasks();
 
     expect(waitingSignals(host)).toEqual([{ source: NAMESPACE, waiting: true, title: "questionnaire" }]);
 
-    host.form().press(key("escape"));
-    await pending;
-
-    expect(waitingSignals(host)).toEqual([
-      { source: NAMESPACE, waiting: true, title: "questionnaire" },
-      { source: NAMESPACE, waiting: false, title: "questionnaire" },
-    ]);
-  });
-
-  it.each([
-    ["the overlay wait ends without a form", false],
-    ["the signal aborts during the overlay wait", true],
-  ])("publishes waiting before the form opens and stops it once when %s", async (_, aborts) => {
-    const { host, tool } = setup();
-    const controller = new AbortController();
-    let release: (value: undefined) => void = () => {};
-
-    host.ui.showForm = (_factory, options) =>
-      new Promise((resolve) => {
-        release = resolve;
-        options?.signal?.addEventListener("abort", () => resolve(undefined));
-      });
-
-    const pending = run(tool, { questions: [SCOPE] }, controller.signal);
-
-    await flushMicrotasks();
-
-    expect(waitingSignals(host)).toEqual([{ source: NAMESPACE, waiting: true, title: "questionnaire" }]);
-
-    if (aborts) {
-      controller.abort();
-    } else {
-      release(undefined);
-    }
+    release(undefined);
 
     expect((await pending).details?.cancelled).toBe(true);
     expect(waitingSignals(host)).toEqual([

@@ -53,7 +53,7 @@ interface Proposed {
   origin: FolderCandidate["origin"];
 }
 
-export const USUAL_FOLDERS = [
+const USUAL_FOLDERS = [
   "Projects",
   "projects",
   "Developer",

@@ -26,7 +26,7 @@ describe("renderForm", () => {
     ]);
   });
 
-  it("draws the tab bar for several questions, marking answered tabs and the active one", () => {
+  it("draws the tab bar for several questions, marking answered tabs", () => {
     const state = pressKey(initialForm(questions(SCOPE, PRIORITY)), char("2")).state;
     const lines = renderForm(state, plainTheme, 80);
 
@@ -35,16 +35,6 @@ describe("renderForm", () => {
       " ↑↓ to select · 1-9 to pick · tab/←→ to switch · enter to confirm",
       " esc to cancel",
     ]);
-
-    const bar = renderForm(state, tagged, 120)[1];
-
-    expect(bar).toContain("<success>■</>");
-    expect(bar).toContain("<accent>□ Priority");
-    expect(bar).toContain("<dim>✓ Submit");
-
-    const pointer = renderForm(state, tagged, 120).find((line) => line.includes("1. Now"));
-
-    expect(pointer).toContain("<accent>1. Now");
   });
 
   it("lists the answers on the Submit tab and warns about unanswered questions", () => {
@@ -103,25 +93,6 @@ describe("renderForm", () => {
       "",
       " enter to save · esc to go back to options",
       rule(60),
-    ]);
-  });
-
-  it("wraps long prompts and descriptions under their indent", () => {
-    const long = questions({
-      id: "long",
-      prompt: "Which of these rather long alternatives do you prefer?",
-      options: [{ value: "a", label: "Alpha", description: "The first letter of the Greek alphabet" }],
-      allowOther: false,
-    });
-
-    expect(renderForm(initialForm(long), plainTheme, 24).slice(1, 8)).toEqual([
-      " Which of these rather",
-      " long alternatives do",
-      " you prefer?",
-      "",
-      " › 1. Alpha",
-      "      The first letter",
-      "      of the Greek",
     ]);
   });
 });

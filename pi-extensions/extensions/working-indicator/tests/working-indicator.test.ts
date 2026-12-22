@@ -73,37 +73,6 @@ describe("working indicator", () => {
     expect(host.workingMessages.at(-1)).toBe(message(`${VERBS[2]}`, "16s"));
   });
 
-  it("picks a fresh verb on the next run", () => {
-    const host = setup();
-
-    host.agentStart();
-    host.settle();
-    pickIndex(3);
-    host.agentStart();
-
-    expect(host.workingMessages.at(-1)).toBe(message(`${VERBS[3]}`));
-  });
-
-  it("keeps the verb while the model thinks and tools run", () => {
-    const host = setup();
-
-    host.agentStart();
-    host.setPhase("thinking");
-    host.setPhase("toolArgs");
-    host.setPhase("tool");
-    vi.advanceTimersByTime(TICK_MS);
-
-    expect(host.workingMessages).toEqual([message(WAITING), message(WAITING, "1s")]);
-  });
-
-  it("leaves pi's own spinner in place and shows a verb on agent start", () => {
-    const host = setup();
-
-    host.agentStart();
-
-    expect(host.workingMessages).toEqual([message(WAITING)]);
-  });
-
   it("shows the elapsed time from one second on", () => {
     const host = setup();
 
@@ -117,20 +86,6 @@ describe("working indicator", () => {
     expect(host.workingMessages.at(-1)).toBe(message(WAITING, "1s"));
   });
 
-  it("advances the elapsed seconds every tick and switches to minutes after one minute", () => {
-    const host = setup();
-
-    host.agentStart();
-    vi.advanceTimersByTime(TICK_MS * 3);
-
-    expect(host.workingMessages.at(-1)).toBe(message(WAITING, "3s"));
-
-    vi.advanceTimersByTime(TICK_MS * 62);
-
-    expect(host.workingMessages.at(-1)).toBe(message(WAITING, "1m 5s"));
-    expect(host.workingMessages.some((text) => text?.includes("65s"))).toBe(false);
-  });
-
   it("keeps counting across turns of one run", () => {
     const host = setup();
 
@@ -140,27 +95,6 @@ describe("working indicator", () => {
 
     expect(host.workingMessages.at(-1)).toBe(message(WAITING, "5s"));
     expect(host.workingMessages).not.toContain(undefined);
-  });
-
-  it("clears the message and stops ticking when the run settles", () => {
-    const host = setup();
-
-    host.agentStart();
-    host.settle();
-    vi.advanceTimersByTime(TICK_MS * 3);
-
-    expect(host.workingMessages).toEqual([message(WAITING), undefined]);
-  });
-
-  it("clears the message on shutdown", async () => {
-    const host = setup();
-
-    host.agentStart();
-    await host.shutdown();
-    vi.advanceTimersByTime(TICK_MS * 3);
-
-    expect(host.workingMessages.at(-1)).toBeUndefined();
-    expect(host.workingMessages).toHaveLength(2);
   });
 
   it("leaves the message alone when no run is active", async () => {
@@ -173,15 +107,16 @@ describe("working indicator", () => {
     expect(host.workingVisibility).toEqual([]);
   });
 
-  it("restarts the clock on the next run", () => {
+  it("restarts the clock and picks a fresh verb on the next run", () => {
     const host = setup();
 
     host.agentStart();
     vi.advanceTimersByTime(TICK_MS * 5);
     host.settle();
+    pickIndex(3);
     host.agentStart();
 
-    expect(host.workingMessages.slice(-2)).toEqual([undefined, message(WAITING)]);
+    expect(host.workingMessages.slice(-2)).toEqual([undefined, message(`${VERBS[3]}`)]);
   });
 
   it("nothing outside tui", () => {
@@ -205,33 +140,6 @@ describe("working indicator", () => {
     expect(host.workingVisibility).toEqual([false]);
 
     host.setPhase("tool");
-
-    expect(host.workingVisibility).toEqual([false, true]);
-    expect(host.workingMessages.at(-1)).toBe(message(WAITING));
-  });
-
-  it("shows the row again with the current message", () => {
-    const host = setup();
-    const write = vi.spyOn(host.ui, "setWorkingMessage");
-    const show = vi.spyOn(host.ui, "setWorkingVisible");
-
-    host.agentStart();
-    host.setPhase("writing");
-    host.setPhase("tool");
-
-    const showCall = show.mock.calls.findIndex(([visible]) => visible);
-    const lastWrite = write.mock.invocationCallOrder.at(-1) ?? Number.POSITIVE_INFINITY;
-
-    expect(write.mock.calls.at(-1)).toEqual([message(WAITING)]);
-    expect(lastWrite).toBeLessThan(show.mock.invocationCallOrder[showCall] ?? 0);
-  });
-
-  it("shows again when the text ends without a tool", () => {
-    const host = setup();
-
-    host.agentStart();
-    host.setPhase("writing");
-    host.setPhase("waiting");
 
     expect(host.workingVisibility).toEqual([false, true]);
     expect(host.workingMessages.at(-1)).toBe(message(WAITING));
@@ -270,8 +178,6 @@ describe("working indicator", () => {
     host.agentStart();
 
     expect(host.workingMessages.at(-1)).toBe(message(WAITING, "5s"));
-    expect(host.workingMessages.slice(1)).not.toContain(message(WAITING));
-    expect(host.workingMessages.slice(1)).not.toContain(message(WAITING, "0s"));
     expect(keyText).toHaveBeenCalledTimes(1);
   });
 

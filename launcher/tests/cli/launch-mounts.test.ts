@@ -12,6 +12,12 @@ const commandsOf = (fake: ReturnType<typeof createFakeBackend>) =>
 
 const isPi = (command: string[]) => command.includes("pi");
 
+const MAVEN = { target: "~/.m2/repository", name: "maven", source: "~/.m2/repository" };
+
+const MARKER = "/home/pi/.m2/repository/.pinata-seeded";
+
+const isMarkerCheck = (command: string[]) => command[0] === "test" && command[2] === MARKER;
+
 const appInRoot = async (fake: ReturnType<typeof createFakeBackend>, workspaceRoot: string) => {
   const app = { path: "" };
   const harness = await createHarness({
@@ -287,17 +293,21 @@ describe("setup", () => {
     expect(fake.containers.size).toBe(0);
   });
 
-  it("is skipped by the doctor, with the binds", async () => {
+  it("is skipped by the doctor, with the binds and the volume sources", async () => {
     const { fake, harness } = await fakeHarness();
 
     await harness.writeJson(harness.userConfigFile, {
-      mounts: { binds: [{ source: join(harness.root, "missing"), target: "/etc/reference" }] },
+      mounts: {
+        binds: [{ source: join(harness.root, "missing"), target: "/etc/reference" }],
+        volumes: [MAVEN],
+      },
       setup: [["make", "init"]],
     });
 
     await runPinata(["doctor"], harness.deps);
 
     expect(commandsOf(fake).some((command) => command[0] === "make")).toBe(false);
+    expect(commandsOf(fake).some(isMarkerCheck)).toBe(false);
     expect(
       fake.created.some((created) => created.spec?.mounts.some((mount) => mount.target === "/etc/reference")),
     ).toBe(false);
@@ -324,12 +334,6 @@ describe("setup", () => {
 });
 
 describe("mounts.volumes source", () => {
-  const MAVEN = { target: "~/.m2/repository", name: "maven", source: "~/.m2/repository" };
-
-  const MARKER = "/home/pi/.m2/repository/.pinata-seeded";
-
-  const isMarkerCheck = (command: string[]) => command[0] === "test" && command[2] === MARKER;
-
   it("checks the marker after the hand-over and before setup and pi, and copies nothing when it is there", async () => {
     const { fake, harness } = await fakeHarness({
       fake: { exec: (spec) => (isMarkerCheck(spec.command) ? 0 : undefined) },
@@ -398,15 +402,5 @@ describe("mounts.volumes source", () => {
       `pinata: config: mounts.volumes[0].source: ${harness.repoRoot} overlaps ${harness.repoRoot}, which the sandbox already mounts`,
     );
     expect(fake.created).toEqual([]);
-  });
-
-  it("is skipped by the doctor's probe", async () => {
-    const { fake, harness } = await fakeHarness();
-
-    await harness.writeJson(harness.userConfigFile, { mounts: { volumes: [MAVEN] } });
-
-    await runPinata(["doctor"], harness.deps);
-
-    expect(commandsOf(fake).some(isMarkerCheck)).toBe(false);
   });
 });

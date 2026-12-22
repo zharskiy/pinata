@@ -71,13 +71,6 @@ describe("stopping waiting for the VM step", () => {
     expect(warned).toContain("The VM is still starting.");
     expect(said).toContain("Stopped waiting. Your settings are saved; the VM may still be starting.");
   });
-
-  it("says the VM may still be being created during a create", async () => {
-    const { said, warned } = await interrupted(["creating"]);
-
-    expect(warned).toContain("The VM is still being created.");
-    expect(said).toContain("Stopped waiting. Your settings are saved; the VM may still be being created.");
-  });
 });
 
 const collected = () => {

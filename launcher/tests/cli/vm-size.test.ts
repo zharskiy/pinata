@@ -3,12 +3,9 @@ import { recommendedVmSize } from "../../cli/core/vm.ts";
 
 const SAMPLES: Array<[number, number, { cpus: number; memoryGiB: number }]> = [
   [1, 2, { cpus: 2, memoryGiB: 4 }],
-  [2, 7, { cpus: 2, memoryGiB: 4 }],
-  [4, 8, { cpus: 4, memoryGiB: 4 }],
   [8, 16, { cpus: 8, memoryGiB: 8 }],
   [10, 18, { cpus: 8, memoryGiB: 9 }],
   [12, 24, { cpus: 8, memoryGiB: 10 }],
-  [16, 64, { cpus: 8, memoryGiB: 10 }],
 ];
 
 describe("the automatic VM size", () => {

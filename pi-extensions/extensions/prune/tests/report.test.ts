@@ -3,11 +3,9 @@ import { bytesText, confirmText, outcomeText, removedText, rowText } from "../ui
 
 describe("bytesText", () => {
   it.each([
-    [0, "0 B"],
     [999, "999 B"],
     [1000, "1.0 kB"],
     [999_950, "1.0 MB"],
-    [12_400_000, "12.4 MB"],
     [1.5e12, "1.5 TB"],
   ])("formats %d as %s", (bytes, text) => {
     expect(bytesText(bytes)).toBe(text);

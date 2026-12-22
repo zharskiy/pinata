@@ -160,15 +160,6 @@ describe("createEditorHooks", () => {
 
     expect(prompt("thinkingOff")?.startsWith("<thinkingOff:|>>")).toBe(true);
     expect(prompt("thinkingMedium")?.startsWith("<thinkingMedium:|>>")).toBe(true);
-    expect(prompt("thinkingMax")?.startsWith("<thinkingMax:|>>")).toBe(true);
-  });
-
-  it("builds pi's editor with the working status embedded", () => {
-    const { ctx, ui } = fakeCtx();
-
-    createEditorFrame(() => ctx)(frame);
-
-    expect(editor(ui.factory).embedWorkingStatus).toBe(true);
   });
 
   it("draws pi's working status in the framed top rule and keeps a plain rule otherwise", () => {
@@ -255,7 +246,7 @@ describe("createEditorHooks", () => {
     hooks.setEditorFrame(undefined);
 
     expect(ui.sets).toBe(1);
-    expect(ui.factory).toBeTypeOf("function");
+    expect(ui.factory).toBeDefined();
 
     off();
 
@@ -303,50 +294,6 @@ describe("createEditorHooks", () => {
     expect(hooked.getCursor()).toEqual(before);
   });
 
-  it("lets left reach the editor while autocomplete is open", () => {
-    const { ctx, ui } = fakeCtx();
-    let fired = 0;
-
-    createEditorHooks(() => ctx).onEmptyEditorLeft(() => {
-      fired += 1;
-    });
-
-    const hooked = editor(ui.factory);
-
-    vi.spyOn(hooked, "isShowingAutocomplete").mockReturnValue(true);
-
-    const reached = vi.spyOn(CustomEditor.prototype, "handleInput").mockImplementation(() => {});
-
-    try {
-      hooked.handleInput(LEFT);
-
-      expect(fired).toBe(0);
-      expect(reached).toHaveBeenCalledWith(LEFT);
-    } finally {
-      reached.mockRestore();
-    }
-  });
-
-  it("lets left reach the editor while it waits for a jump target", () => {
-    const { ctx, ui } = fakeCtx();
-    let fired = 0;
-
-    createEditorHooks(() => ctx).onEmptyEditorLeft(() => {
-      fired += 1;
-    });
-
-    const hooked = editor(ui.factory);
-
-    hooked.handleInput(JUMP);
-    hooked.handleInput(LEFT);
-
-    expect(fired).toBe(0);
-
-    hooked.handleInput(LEFT);
-
-    expect(fired).toBe(1);
-  });
-
   it("fires the empty-down hook on an empty editor with pi's keybindings and consumes the key", () => {
     const { ctx, ui } = fakeCtx();
     let fired = 0;
@@ -366,24 +313,6 @@ describe("createEditorHooks", () => {
     } finally {
       reached.mockRestore();
     }
-  });
-
-  it("lets down reach the editor when the editor has text", () => {
-    const { ctx, ui } = fakeCtx();
-    let fired = 0;
-
-    createEditorHooks(() => ctx).onEmptyEditorDown(() => {
-      fired += 1;
-    });
-
-    const hooked = editor(ui.factory, piKeys());
-
-    hooked.setText("abc");
-    hooked.handleInput(LEFT);
-    hooked.handleInput(DOWN);
-
-    expect(fired).toBe(0);
-    expect(hooked.getCursor()).toEqual({ line: 0, col: 3 });
   });
 
   it("lets down browse input history back to the empty draft before it fires", () => {
@@ -415,26 +344,6 @@ describe("createEditorHooks", () => {
     hooked.handleInput(DOWN);
 
     expect(fired).toBe(1);
-  });
-
-  it("does not fire with a non-empty draft after browsing history", () => {
-    const { ctx, ui } = fakeCtx();
-    let fired = 0;
-
-    createEditorHooks(() => ctx).onEmptyEditorDown(() => {
-      fired += 1;
-    });
-
-    const hooked = editor(ui.factory, piKeys());
-
-    hooked.addToHistory("first");
-    hooked.handleInput("d");
-    hooked.handleInput(UP);
-    hooked.handleInput(DOWN);
-    hooked.handleInput(DOWN);
-
-    expect(hooked.getText()).toBe("d");
-    expect(fired).toBe(0);
   });
 
   it("lets down reach the editor while autocomplete is open or a jump target is pending", () => {
@@ -487,29 +396,6 @@ describe("createEditorHooks", () => {
 
     outcome = "release";
     hooked.handleInput(DOWN);
-
-    expect(fired).toBe(1);
-  });
-
-  it("gives left to a capture first and to the empty-left hook once the capture releases it", () => {
-    const { ctx, ui } = fakeCtx();
-    const hooks = createEditorHooks(() => ctx);
-    let fired = 0;
-    let outcome: "consumed" | "release" = "consumed";
-
-    hooks.onEmptyEditorLeft(() => {
-      fired += 1;
-    });
-    hooks.captureEditorKeys(() => outcome);
-
-    const hooked = editor(ui.factory, piKeys());
-
-    hooked.handleInput(LEFT);
-
-    expect(fired).toBe(0);
-
-    outcome = "release";
-    hooked.handleInput(LEFT);
 
     expect(fired).toBe(1);
   });

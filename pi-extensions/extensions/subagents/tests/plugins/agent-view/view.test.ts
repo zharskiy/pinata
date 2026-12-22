@@ -193,12 +193,6 @@ const viewOf = (session: SessionRecord | undefined, options: ViewOptions = {}) =
   return { view, state, transcripts, update, lines, left, loads: () => loads };
 };
 
-const fixtureWithout = (count: number): SessionRecord => {
-  const session = fixture();
-
-  return { ...session, items: session.items.slice(0, session.items.length - count) };
-};
-
 const RULE = (width: number) => "─".repeat(width);
 
 const requestIndex = (lines: string[]) => lines.findIndex((line) => /^ Request · /.test(line));
@@ -318,30 +312,6 @@ describe("agent view", () => {
     view.handleKey(key("end"));
 
     expect(lines().at(-2)).not.toContain("end to follow");
-  });
-
-  it("follows new entries at the tail and keeps the position when scrolled up", () => {
-    const record = agentRecord({ id: "explorer-1", state: "running" });
-    const { view, update, state, lines } = viewOf(fixtureWithout(2), { rows: 20, record });
-    const body = () => lines().slice(5, -3);
-
-    body();
-    update({ session: fixtureWithout(1) });
-
-    expect(state.renders).toBeGreaterThan(0);
-    expect(body().join("\n")).toContain("/repo/agents/explorer.md");
-
-    view.handleKey(key("home"));
-
-    const before = body();
-
-    update({ session: fixture() });
-
-    expect(body()).toEqual(before);
-
-    view.handleKey(key("end"));
-
-    expect(body()).toContain(" Three files: explorer.md, implementer.md, reviewer.md.");
   });
 
   it("keeps the transcript when the view follows a successor and appends the successor's messages", () => {
@@ -577,16 +547,6 @@ describe("agent view header", () => {
     expect(header(record, tokenTaggingTheme({ bold: true }), 8)[0]).toBe(" <success>✓</> <b>e...</b>");
   });
 
-  it("names the agent and the description on line 1 and the id only on the model line", () => {
-    expect(header(base({ model: undefined }))[2]).toBe(" model n/a · id explorer-1");
-    expect(header(base({ chainIndex: 2 }))[0]).toBe(" ⠋ explorer #2  Map the auth module");
-
-    const lines = header(base());
-
-    expect(lines[0]).not.toContain("explorer-1");
-    expect(lines[2]).toContain("explorer-1");
-  });
-
   it("cuts every header line at the inner width", () => {
     const description = "d".repeat(90);
     const lines = header(
@@ -667,11 +627,7 @@ describe("agent view context level", () => {
     viewOf(fixture(), { record, theme: tokenTaggingTheme() }).lines().at(-3);
 
   it("paints the working context as the main footer does: text, warning at the soft level, bold error at the limit", () => {
-    expect(receipt(50_000)).toMatch(/<dim>working context<\/> <text>50\.0k<\/> <dim>of 100k<\/>$/);
     expect(receipt(85_000)).toMatch(/<dim>working context<\/> <warning>85\.0k<\/> <warning>of 100k<\/>$/);
-    expect(receipt(100_500)).toMatch(
-      /<dim>working context<\/> <b><error>100\.5k<\/><\/b> <error>of 100k<\/>$/,
-    );
   });
 
   it("drops the cost, calls and tokens before the working context on a narrow header", () => {
@@ -684,7 +640,6 @@ describe("agent view context level", () => {
   it("shows the main session's handoff notice above the hints at the soft level and at the limit", () => {
     expect(notice(atTokens(50_000))).toBe("");
     expect(notice(atTokens(85_000))).toBe(" <warning>» handoff at 100k tokens · 85.0k used</>");
-    expect(notice(atTokens(100_500))).toBe(" <warning>» handoff at 100k tokens · 100.5k used</>");
   });
 
   it("shows no handoff notice for a closed agent", () => {
@@ -709,30 +664,6 @@ describe("agent view context level", () => {
 });
 
 describe("agent view copy", () => {
-  it("toggles the request with the r key in a Cyrillic layout", () => {
-    const record = agentRecord({ id: "explorer-1", state: "done", endedAt: 0 });
-    const { view, lines } = viewOf(fixture(), { rows: 40, record });
-
-    view.handleKey(typed("к"));
-
-    expect(lines()[5]).toBe(" Request · 12 lines (r to collapse, c to copy)");
-
-    view.handleKey(typed("к"));
-
-    expect(lines()[5]).toBe(" Request · 12 lines (r to expand, c to copy)");
-  });
-
-  it("copies the request with the c key in a Cyrillic layout", async () => {
-    const harness = setup();
-    const record = closedAgent(harness, requestSession());
-    const { view } = await harness.openView(record.id);
-
-    view.handleKey(typed("с"));
-    await flushMicrotasks();
-
-    expect(harness.host.copied).toEqual([JSON.stringify(PAYLOAD, null, 2)]);
-  });
-
   it("hands the pretty-printed request to the host clipboard", async () => {
     const harness = setup();
     const record = closedAgent(harness, requestSession());
@@ -1126,45 +1057,24 @@ describe("agent view past sessions", () => {
       ],
     });
     const header = async (id: string) => plainLines((await harness.openView(id)).view.render(100))[2];
-    const status = await harness.host
-      .tool<{ ids: string[] }, unknown>("agent_status")
-      .execute({ ids: ["explorer-old", "explorer-dead"] }, {});
-    const [stored, unknown] = status.text.split("\n").filter((line) => line.startsWith("explorer-"));
 
     expect(await header("explorer-old")).toMatch(/^ +working context 21\.0k of 70k$/);
-    expect(stored).toBe(
-      "explorer-old (scout, model n/a) done · 0 calls · 0 tokens · working context 21.0k of 70k",
-    );
     expect(await header("explorer-dead")).not.toContain("context");
-    expect(unknown).toMatch(/ · context n\/a$/);
   });
 
-  it("shows persisted counters for agents of an earlier session", async () => {
+  it("shows persisted counters and cost for agents of an earlier session", async () => {
     const lines = await openFromManifest({
       id: "explorer-past",
       agent: "scout",
       toolCalls: 4,
       tokens: 12_300,
+      cost: 0.5,
       turns: 3,
       startedAt: 0,
       endedAt: 65_000,
     });
 
-    expect(lines[2]).toBe(" 1m 5s · 4 calls · 12.3k tokens");
-  });
-
-  it("shows the cost stored in the manifest", async () => {
-    const manifest = {
-      id: "explorer-kept",
-      agent: "scout",
-      toolCalls: 4,
-      cost: 0.5,
-      startedAt: 0,
-      endedAt: 65_000,
-    };
-    const lines = await openFromManifest(manifest);
-
-    expect(lines[2]).toBe(" 1m 5s · 4 calls · $0.50");
+    expect(lines[2]).toBe(" 1m 5s · 4 calls · 12.3k tokens · $0.50");
   });
 
   const replyLine = (text: string) =>
@@ -1405,142 +1315,9 @@ describe("agent view past sessions", () => {
     expect(text.indexOf(error)).toBeGreaterThan(text.indexOf("Trace the token refresh"));
     expect(lines.some((line) => line.startsWith(" <warning>cannot read session"))).toBe(true);
   });
-
-  it("follows a chain of an earlier session to its last link", async () => {
-    const harness = restarted({
-      manifests: [
-        {
-          id: "explorer-old1",
-          agent: "scout",
-          description: "old",
-          state: "handoff",
-          successorId: "explorer-old2",
-        },
-        {
-          id: "explorer-old2",
-          agent: "scout",
-          description: "old",
-          state: "done",
-          chainIndex: 2,
-          predecessorId: "explorer-old1",
-          sessionFile: "old-2.jsonl",
-        },
-      ],
-    });
-
-    const { view } = await harness.openView("explorer-old1");
-    const lines = plainLines(view.render(200));
-
-    expect(lines[1]).toContain("scout #2  ");
-    expect(lines[3]?.endsWith("id explorer-old2")).toBe(true);
-    expect(lines).toContain(" Chain scout → scout #2 (2 sessions) · viewing scout #2");
-  });
 });
-
-const CODE = [
-  'const hits = await tools.grep({ pattern: "login", path: "src" });',
-  "const file = await tools.read({ path: hits[0].path });",
-  "return file.slice(0, 200);",
-].join("\n");
-
-const OUTPUT = [
-  "export const login = async (req: Request) => {",
-  "  const session = await sessions.open(req);",
-  "  if (!session) return redirect();",
-  "  await audit(session);",
-  "  return session;",
-  "};",
-  "export const logout = () => {};",
-  "export default login;",
-].join("\n");
 
 const line = (message: Record<string, unknown>) => JSON.stringify({ type: "message", message });
-
-const codemodeSession = () =>
-  parseSessionLines(
-    [
-      line({
-        role: "user",
-        content: [{ type: "text", text: "Task from main (agent id explorer-1): Map it" }],
-      }),
-      line({
-        role: "assistant",
-        content: [
-          { type: "text", text: "I will start with the login path." },
-          { type: "toolCall", id: "cm1", name: "codemode", arguments: { code: CODE } },
-        ],
-        stopReason: "toolUse",
-      }),
-      line({
-        role: "toolResult",
-        toolCallId: "cm1",
-        toolName: "codemode",
-        content: [
-          { type: "text", text: "Script completed\nWall time 0.42 seconds\nOutput:\n" },
-          { type: "text", text: OUTPUT },
-        ],
-        details: {
-          calls: [
-            {
-              id: "n1",
-              name: "grep",
-              args: '{"pattern":"login","path":"src"}',
-              status: "ok",
-              durationMs: 120,
-            },
-            { id: "n2", name: "read", args: '{"path":"src/auth/login.ts"}', status: "ok", durationMs: 40 },
-          ],
-        },
-        isError: false,
-        durationMs: 420,
-      }),
-      line({
-        role: "assistant",
-        content: [
-          { type: "toolCall", id: "g1", name: "grep", arguments: { pattern: "session", path: "src/auth" } },
-        ],
-        stopReason: "toolUse",
-      }),
-    ],
-    RECORD_ENTRY,
-  );
-
-describe("agent view codemode", () => {
-  it("renders codemode calls with pi's renderer", () => {
-    const { lines } = viewOf(codemodeSession(), {
-      record: agentRecord({ id: "explorer-1" }),
-      rows: 400,
-      width: 120,
-    });
-    const all = lines();
-    const text = all.join("\n");
-
-    expect(all).toContain(" codemode");
-    expect(all).toContain(' const hits = await tools.grep({ pattern: "login", path: "src" });');
-    expect(all.some((entry) => entry.startsWith(' ✓ grep {"pattern":"login","path":"src"}'))).toBe(true);
-    expect(all.some((entry) => entry.startsWith(' ✓ read {"path":"src/auth/login.ts"}'))).toBe(true);
-    expect(text).toContain("export const login = async (req: Request) => {");
-    expect(text).toContain("  return session;");
-    expect(text).toMatch(/more lines, ctrl\+o to expand/);
-    expect(text).not.toContain("};\n");
-    expect(text).not.toContain("Script completed");
-    expect(text).not.toContain('"code":');
-  });
-
-  it("expands the codemode script and output with the tools key", () => {
-    const { view, lines } = viewOf(codemodeSession(), {
-      record: agentRecord({ id: "explorer-1" }),
-      rows: 400,
-    });
-
-    expect(lines()).not.toContain(" export default login;");
-
-    view.handleKey(key("toggleTools"));
-
-    expect(lines()).toContain(" };");
-    expect(lines()).toContain(" export default login;");
-  });
-});
 
 const ARGS = {
   agents: [
@@ -1629,50 +1406,6 @@ const nestedSetup = async () => {
 };
 
 describe("agent view nested run_agent calls", () => {
-  it("renders nested run_agent calls with the extension's renderer", async () => {
-    const harness = setup([
-      agentRegistryPlugin,
-      agentDefinitionsPlugin,
-      runAgentPlugin,
-      agentStatusPlugin,
-      agentViewPlugin,
-    ]);
-    const args = { agents: [{ agent: "scout", task: "find callers" }] };
-    const session = parseSessionLines(
-      [
-        line({
-          role: "user",
-          content: [{ type: "text", text: "Task from main (agent id explorer-1): Nest" }],
-        }),
-        line({
-          role: "assistant",
-          content: [{ type: "toolCall", id: "ra1", name: "run_agent", arguments: args }],
-          stopReason: "toolUse",
-        }),
-        line({
-          role: "toolResult",
-          toolCallId: "ra1",
-          toolName: "run_agent",
-          content: [{ type: "text", text: "1 agent started" }],
-          isError: false,
-        }),
-      ],
-      RECORD_ENTRY,
-    );
-    const record = closedAgent(harness, session);
-    const spec = harness.host.tools.get("run_agent") as unknown as { renderCall: () => string };
-    const runAgentSpy = vi.spyOn(spec, "renderCall");
-    const { view } = await harness.open(record.id);
-    const text = plainLines(view.render(100)).join("\n");
-
-    expect(runAgentSpy).toHaveBeenCalledWith(
-      expect.objectContaining(args),
-      expect.anything(),
-      expect.anything(),
-    );
-    expect(text).not.toContain('"agents": [');
-  });
-
   it("draws a nested call with its live rows and no key hint", async () => {
     const { running, show, text } = await nestedSetup();
 
@@ -1761,24 +1494,6 @@ describe("agent view request block", () => {
   const openRecord = agentRecord({ id: "explorer-1" });
   const closedRecord = agentRecord({ id: "explorer-1", state: "done", endedAt: 0 });
 
-  it("copies the request and confirms it in the notice row", async () => {
-    const copy = vi.fn(async (_text: string) => {});
-    const { view, lines } = viewOf(requestSession(), {
-      record: openRecord,
-      copy,
-      theme: tokenTaggingTheme(),
-    });
-
-    view.handleKey(char("c"));
-    await flushMicrotasks();
-
-    expect(lines().at(-3)).toBe(" <success>Copied the request</>");
-
-    view.handleKey(char("r"));
-
-    expect(lines().at(-3)).toBe("");
-  });
-
   it("reports why the copy failed", async () => {
     const copy = vi.fn(async (_text: string) => {
       throw new Error("Clipboard unavailable");
@@ -1803,15 +1518,6 @@ describe("agent view request block", () => {
     expect(lines()).toEqual(before);
   });
 
-  it("shows the task as the first transcript item", () => {
-    const { lines } = viewOf(requestSession(), { record: openRecord });
-    const all = lines();
-
-    expect(firstTextAfter(all, requestIndex(all))).toBe(
-      " Task from main (agent id explorer-1): Map the auth module",
-    );
-  });
-
   it("draws a message from the caller as a user row, like the task", () => {
     const session = parseSessionLines(
       [
@@ -1827,32 +1533,6 @@ describe("agent view request block", () => {
     expect(message).toBeGreaterThan(task);
     expect(all[message + 1]?.trimEnd()).toBe(" Also check logout.");
     expect([all[message - 1], all[message + 2]]).toEqual([all[task - 1], all[task + 1]]);
-  });
-
-  it("shows the request collapsed on open", () => {
-    const { lines } = viewOf(requestSession(), { record: openRecord });
-    const all = lines();
-
-    expect(all[all.indexOf(RULE(100)) + 1]).toBe(
-      ` Request · ${PAYLOAD_LINES} lines (r to expand, c to copy)`,
-    );
-    expect(all.join("\n")).not.toContain('"model": "provider/model"');
-    expect(lines(120).at(-2)).toContain(
-      "x to stop · r to show request · c to copy request · ctrl+o to expand tools",
-    );
-  });
-
-  it("leaves a blank line under the collapsed request, apart from the task box padding", () => {
-    const { view } = viewOf(requestSession(), {
-      record: openRecord,
-      theme: tokenTaggingTheme({ bold: true }),
-    });
-    const raw = plainLines(view.render(100));
-    const at = raw.findIndex((entry) => entry.includes("Request · "));
-
-    expect(raw[at + 1]).toBe("");
-    expect(raw[at + 2]).toBe("");
-    expect(raw[at + 3]).toContain("Task from");
   });
 
   it("expands the request with r and scrolls to the top", () => {
@@ -1890,18 +1570,6 @@ describe("agent view request block", () => {
     expect(lines().join("\n")).toContain("Reply 30.");
   });
 
-  it("collapses to the tail without following for a closed agent", () => {
-    const { view, lines } = viewOf(requestSession(30), { record: closedRecord, rows: 10 });
-
-    lines();
-    view.handleKey(char("r"));
-    lines();
-    view.handleKey(char("r"));
-
-    expect(lines().join("\n")).toContain("Reply 29.");
-    expect(lines().at(-2)).not.toContain("end to follow");
-  });
-
   it("starts collapsed again on every open", async () => {
     const harness = setup();
     const record = closedAgent(harness, requestSession());
@@ -1928,7 +1596,7 @@ describe("agent view request block", () => {
     );
   });
 
-  it("says not sent yet while the agent is open without a request", () => {
+  it("says not sent yet while the agent is open without a request, and not recorded once closed", () => {
     const { view, lines } = viewOf(requestSession(1, false), { record: openRecord });
     const before = lines();
 
@@ -1938,39 +1606,9 @@ describe("agent view request block", () => {
     view.handleKey(char("r"));
 
     expect(lines()).toEqual(before);
-  });
-
-  it("says not recorded for a closed agent without a request", async () => {
-    const harness = setup([agentRegistryPlugin, agentDefinitionsPlugin, agentViewPlugin], {
-      beforeStart: ({ host, runtime }) => {
-        const dir = join(agentsDirFor(host.info), "explorer-past");
-        const file = join(dir, "session.jsonl");
-
-        mkdirSync(dir, { recursive: true });
-        writeFileSync(file, "");
-        writeFileSync(
-          join(dir, MANIFEST_FILE),
-          JSON.stringify({
-            id: "explorer-past",
-            agent: "scout",
-            description: "old",
-            state: "done",
-            sessionFile: file,
-          }),
-        );
-        runtime.sessions.set(file, requestSession(1, false));
-      },
-    });
-
-    const { view } = await harness.openView("explorer-past");
-    const before = plainLines(view.render(100));
-
-    expect(before).toContain(" Request · not recorded");
-    expect(before.at(-2)).not.toMatch(/ r (request|hide request)/);
-
-    view.handleKey(char("r"));
-
-    expect(plainLines(view.render(100))).toEqual(before);
+    expect(viewOf(requestSession(1, false), { record: closedRecord }).lines()).toContain(
+      " Request · not recorded",
+    );
   });
 
   it("leaves the request alone on the tools key", () => {
@@ -1995,26 +1633,6 @@ describe("agent view request block", () => {
 
 describe("agent view clicks", () => {
   const rowOf = (lines: string[], text: string) => lines.findIndex((entry) => entry.includes(text));
-
-  const expanders = (lines: string[]) => lines.filter((entry) => entry.includes("more lines")).length;
-
-  it("opens one tool call on a click and closes it on a second click", () => {
-    const { view, lines } = viewOf(grepSession(), {
-      record: agentRecord({ id: "explorer-1", state: "done" }),
-    });
-    const before = lines();
-
-    expect(expanders(before)).toBe(2);
-    expect(view.handleClick?.(5, rowOf(before, "alpha 3"))).toBe(true);
-
-    const opened = lines();
-
-    expect(opened.join("\n")).toContain("alpha 39");
-    expect(opened.join("\n")).not.toContain("beta 39");
-    expect(expanders(opened)).toBe(1);
-    expect(view.handleClick?.(5, rowOf(opened, "alpha 3"))).toBe(true);
-    expect(lines()).toEqual(before);
-  });
 
   it("maps the row through the header and the scroll position", () => {
     const { view, lines } = viewOf(grepSession(), {

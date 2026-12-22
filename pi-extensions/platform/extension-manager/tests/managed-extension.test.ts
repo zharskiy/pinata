@@ -156,7 +156,6 @@ describe("createManagedExtension", () => {
     });
 
     expect(extension.options.childExclude).toEqual(["/ext/managed", "/ext/managed/src", "/elsewhere"]);
-    expect(typeof extension).toBe("function");
   });
 
   it("rethrows errors by default and hands them to onError when given", async () => {

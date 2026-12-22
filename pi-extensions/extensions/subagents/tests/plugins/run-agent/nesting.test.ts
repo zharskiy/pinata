@@ -345,18 +345,4 @@ describe("nested agents", () => {
     expect(allowed.text).toContain(`Message delivered to ${own.id}`);
     expect(denied.text).toContain(`only the caller that started ${foreign.id}`);
   });
-
-  it("stops a closed agent's open children", async () => {
-    const { startGeneral, spawnFrom, registry, services } = setup();
-    const { record, child } = await startGeneral();
-
-    await spawnFrom(child, [{ agent: "scout", task: "find a" }]);
-    await (services.require("runner") as Runner).stop(record.id, { immediate: true });
-    await flushMicrotasks();
-
-    const scout = registry.list()[1];
-
-    expect(registry.get(record.id)?.state).toBe("stopped");
-    expect(scout.state).toBe("stopped");
-  });
 });

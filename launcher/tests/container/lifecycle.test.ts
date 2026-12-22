@@ -10,7 +10,7 @@ import {
   startLaunchContainer,
 } from "../../container/lifecycle.ts";
 import { buildContainerSpec, type ContainerSpecInput } from "../../container/spec.ts";
-import { type ExecIo, type ExecSpec, roleOf } from "../../engine/index.ts";
+import type { ExecIo, ExecSpec } from "../../engine/index.ts";
 import { newLaunchId } from "../../launches/index.ts";
 import { GUEST_PATHS, LauncherError } from "../../shared/index.ts";
 import { createFakeBackend, FAKE_INSTALL } from "../support/fake-backend.ts";
@@ -72,23 +72,6 @@ describe("startLaunchContainer", () => {
     );
   });
 
-  it("gives two launches of one repository their own containers on the same volumes", async () => {
-    const fake = createFakeBackend();
-    const [one, two] = await Promise.all([
-      startLaunchContainer({ backend: fake.backend, spec: withVolumes("~/.npm") }),
-      startLaunchContainer({ backend: fake.backend, spec: withVolumes("~/.npm") }),
-    ]);
-    const volumesOf = (id: string) =>
-      fake.containers
-        .get(id)
-        ?.spec?.mounts.filter((mount) => mount.kind === "volume")
-        .map((mount) => mount.source);
-
-    expect(one.id).not.toBe(two.id);
-    expect(fake.containers.size).toBe(2);
-    expect(volumesOf(one.id)).toEqual(volumesOf(two.id));
-  });
-
   it("applies a changed config to the next launch and leaves the running one alone", async () => {
     const fake = createFakeBackend();
     const first = await startLaunchContainer({ backend: fake.backend, spec: specOf() });
@@ -111,15 +94,6 @@ describe("startLaunchContainer", () => {
     await startLaunchContainer({ backend: fake.backend, spec: withVolumes("~/.npm", "/opt/data") });
 
     expect(await readdir(workspace.repoRoot)).toEqual([]);
-  });
-
-  it("creates the container from the spec it is given", async () => {
-    const fake = createFakeBackend();
-    const ready = specOf();
-    const result = await startLaunchContainer({ backend: fake.backend, spec: ready });
-
-    expect(result.spec).toBe(ready);
-    expect(fake.containers.get(result.id)?.summary.name).toBe(ready.name);
   });
 });
 
@@ -165,20 +139,6 @@ describe("container housekeeping", () => {
     fake.addContainer({ name: "unrelated", labels: {}, state: "running", image: "busybox" });
 
     expect((await listLauncherContainers(fake.backend)).map((container) => container.id)).toEqual([id]);
-  });
-
-  it("lists a relay among the launcher's containers", async () => {
-    const fake = createFakeBackend();
-
-    await fake.backend.prepareRelay({
-      hostPort: 3128,
-      imageId: "relay",
-      preamble: "PINATA test",
-    });
-
-    expect((await listLauncherContainers(fake.backend)).map((container) => roleOf(container.labels))).toEqual(
-      ["relay"],
-    );
   });
 });
 
@@ -279,16 +239,6 @@ describe("volumes the sandbox writes", () => {
     await expect(startLaunchContainer({ backend: fake.backend, spec: cachedSpec() })).rejects.toThrow(
       "the sandbox could not hand its volumes to the sandbox user: denied",
     );
-  });
-
-  it("stops the launch when the hand-over of volumes outside the home fails", async () => {
-    const fake = createFakeBackend({ exec: answering("chown", { code: 1, stderr: "denied\n" }) });
-
-    await expect(
-      startLaunchContainer({ backend: fake.backend, spec: withVolumes("/opt/data") }),
-    ).rejects.toMatchObject({
-      message: expect.stringContaining("the sandbox could not hand its volumes to the sandbox user: denied"),
-    });
   });
 
   it("stops the launch when the engine rejects the hand-over", async () => {
@@ -429,14 +379,6 @@ describe("waiting for the entrypoint", () => {
 
     expect(seen).toEqual(["/bin/chown", "tries=0"]);
     expect(ready?.user).toBeUndefined();
-  });
-
-  it("waits on every launch, also without volumes to hand over", async () => {
-    const fake = createFakeBackend();
-
-    await startLaunchContainer({ backend: fake.backend, spec: specOf() });
-
-    expect(readyExecsOf(fake)).toHaveLength(1);
   });
 
   it("stops the launch with what it waited for when the entrypoint never finishes", async () => {

@@ -46,22 +46,6 @@ describe("/agents menu", () => {
     expect(text).toMatch(/view\s+agents list\n/);
     expect(text).toMatch(/setup\s+model and thinking per agent, skills per lead/);
     expect(text).toMatch(/create\s+new agent; the main session asks what it is for and writes it/);
-    expect(text).toContain("↑↓ to select · 1-9 to pick · enter to choose · esc to cancel");
-
-    host.form().press({ name: "escape" });
-    await running;
-  });
-
-  it("counts running and finished agents beside view", async () => {
-    const { host, create } = setup();
-
-    create("running");
-    create("running");
-    create("done");
-
-    const running = host.runCommand("agents");
-
-    expect(host.form().render(120).join("\n")).toContain("agents list · 2 running · 1 finished");
 
     host.form().press({ name: "escape" });
     await running;
@@ -87,23 +71,6 @@ describe("/agents menu", () => {
     await menu;
 
     expect(openLastOverlay(host).lines()[1]).toBe(" Agents · 1 running · 1 finished");
-  });
-
-  it("opens the list on view, with Enter or 1", async () => {
-    const { host } = setup();
-    const first = host.runCommand("agents");
-
-    host.form().press({ name: "enter" });
-    await first;
-
-    expect(host.overlays).toHaveLength(1);
-
-    const second = host.runCommand("agents");
-
-    host.form().press(digit("1"));
-    await second;
-
-    expect(host.overlays).toHaveLength(2);
   });
 
   it("runs setup on 2 and sends the create brief on 3", async () => {

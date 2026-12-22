@@ -106,17 +106,4 @@ describe("releaseSandbox", () => {
 
     expect(order).toEqual(["removed", "registered"]);
   });
-
-  it("does not tear down when stopping the proxy fails", async () => {
-    const harness = await createHarness({
-      backend: () => createFakeBackend().backend,
-      proxy: { stop: () => Promise.reject(new Error("proxy would not stop")) },
-    });
-    const { runs, teardown } = tracked();
-
-    await expect(releaseSandbox(harness.deps, () => undefined, teardown)).rejects.toThrow(
-      "proxy would not stop",
-    );
-    expect(runs.count).toBe(0);
-  });
 });

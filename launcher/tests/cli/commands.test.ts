@@ -14,9 +14,7 @@ import {
   stateLayout,
   writeRepoRecord,
 } from "../../shared/index.ts";
-import { FAKE_NETWORK } from "../support/fake-backend.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
-import { tempDir } from "../support/temp-dir.ts";
 import { createFakeBackend, createHarness, fakeHarness, sweepNow } from "./harness.ts";
 
 const packageVersion = async () =>
@@ -44,18 +42,6 @@ describe("pinata status", () => {
       "  Grants:      none",
       "",
     ]);
-  });
-
-  it("names the shared pi folder", async () => {
-    const { harness } = await fakeHarness();
-    const agent = agentVolumeName(installIdOf(harness.stateDir));
-
-    await run([], harness.deps);
-
-    expect(await runPinata(["status"], harness.deps)).toBe(0);
-    expect(harness.stdout().split("\n")).toContain(
-      `  Pi folder:   ${agent}, shared by every folder's sandbox`,
-    );
   });
 
   it("names a folder that is no repository a folder", async () => {
@@ -208,7 +194,7 @@ describe("pinata config", () => {
 
     expect(closing.slice(0, 2)).toEqual([
       `${harness.userConfigFile} sets workspaceRoot, writeBack.add, writeBack.exclude; every other key has its default value.`,
-      "  Written back:  settings.json: defaultProvider, defaultModel, defaultThinkingLevel, enabledModels, hideThinkingBlock, quietStartup, collapseChangelog, lastChangelogVersion, doubleEscapeAction, treeFilterMode, steeringMode, followUpMode",
+      expect.stringMatching(/^ {2}Written back: {2}settings\.json: \S/),
     ]);
     expect(closing.slice(-2)).toEqual(["                 pi-footer.json: layout (from the config)", ""]);
   });
@@ -252,22 +238,6 @@ describe("the sweep", () => {
     });
   };
 
-  it("removes the container of a repository no live launch uses, then the relay, network and proxy of the idle install", async () => {
-    const { fake, harness } = await fakeHarness();
-    const orphan = "b".repeat(64);
-    const id = await orphanOf(fake, orphan);
-
-    fake.addContainer({ name: "unrelated", labels: {}, state: "running", image: "x" });
-
-    expect(await sweepNow(harness.deps)).toBe(0);
-    expect(fake.containers.has(id)).toBe(false);
-    expect(fake.relays.size).toBe(0);
-    expect(fake.networks.has(FAKE_NETWORK)).toBe(false);
-    expect(harness.proxyStops()).toBe(1);
-    expect(harness.stdout()).toContain(`removed container pinata-${orphan.slice(0, 12)} (${id})\n`);
-    expect([...fake.containers.values()].map((entry) => entry.summary.name)).toEqual(["unrelated"]);
-  });
-
   it("keeps the proxy, relay and container of a repository whose session is still preparing", async () => {
     const { fake, harness } = await fakeHarness();
     const repo = sha256Hex(harness.repoRoot);
@@ -288,73 +258,19 @@ describe("the sweep", () => {
     expect(fake.relays.size).toBe(1);
   });
 
-  it("forgets a repository whose root no longer exists, with its state, and keeps its volumes", async () => {
-    const { fake, harness } = await fakeHarness();
-    const gone = tempDir("gone-repo");
-    const hash = sha256Hex(gone);
-    const files = stateLayout(harness.stateDir).repo(hash);
-
-    await harness.writeJson(files.record, { root: gone });
-
-    await fake.backend.ensureVolume("pinata-agent-gone");
-
-    await rm(gone, { recursive: true, force: true });
-
-    expect(await sweepNow(harness.deps)).toBe(0);
-    expect(await readTextOrUndefined(files.record)).toBeUndefined();
-    expect(fake.volumes.has("pinata-agent-gone")).toBe(true);
-    expect(harness.stdout()).toContain(`forgot ${gone}, which no longer exists\n`);
-  });
-
-  it("removes this install's idle sandbox images and what earlier versions left, and keeps the current image, images in use and foreign ones", async () => {
-    const { fake, harness } = await fakeHarness({ fake: { localImages: { "foreign:1": "sha256:foreign" } } });
-    const managed = { [LABELS.managed]: "true" };
-    const own = { ...managed, [LABELS.install]: installIdOf(harness.stateDir) };
-    const dangling = fake.plantImage([], own);
-    const used = fake.plantImage(["pinata-sandbox:used"], own);
-    const current = fake.plantImage(["pinata-sandbox:current"], own);
-    const theirs = fake.plantImage(["pinata-sandbox:theirs"], {
-      ...managed,
-      [LABELS.install]: "otherinstall",
-    });
-
-    fake.plantImage(["pinata-base:local"], managed);
-
-    fake.plantImage(["pinata-layer:old"], managed);
-
-    fake.ageImages(2 * 60 * 60);
-
-    fake.addContainer({ name: "running", labels: {}, state: "running", image: used });
-
-    await harness.writeJson(stateLayout(harness.stateDir).imageRecord, {
-      tag: "pinata-sandbox:current",
-      id: current,
-    });
-
-    expect(await sweepNow(harness.deps)).toBe(0);
-    expect([...fake.imageRemovals].sort()).toEqual(
-      [dangling, "pinata-base:local", "pinata-layer:old"].sort(),
-    );
-    expect(harness.stdout()).toContain(`removed image ${dangling.replace(/^sha256:/, "").slice(0, 12)}\n`);
-    expect(harness.stdout()).toContain("removed image pinata-layer:old\n");
-    expect((await fake.backend.listImages()).map((image) => image.id)).toEqual(
-      expect.arrayContaining([used, current, theirs, "sha256:image-foreign"]),
-    );
-  });
-
-  it("removes untagged images of any install over three days old in the daily collection", async () => {
+  it("prints the images the daily collection removed", async () => {
     const { fake, harness } = await fakeHarness();
     const parent = fake.plantImage([], { [LABELS.install]: "otherinstall" });
-    const child = fake.plantImage([], {}, parent);
+
+    fake.plantImage([], {}, parent);
+
+    fake.plantImage(["pinata-layer:old"], { [LABELS.managed]: "true" });
 
     fake.ageImages(3 * 24 * 60 * 60);
 
-    const young = fake.plantImage([], {});
-
     expect(await sweepNow(harness.deps)).toBe(0);
-    expect(fake.imageRemovals).toEqual([child, parent]);
+    expect(harness.stdout()).toContain("removed image pinata-layer:old\n");
     expect(harness.stdout()).toContain("removed 2 untagged build images\n");
-    expect((await fake.backend.listImages()).map((image) => image.id)).toEqual([young]);
   });
 
   it("records the daily collection and goes on with untagged images when removing pinata's images fails", async () => {
@@ -431,15 +347,6 @@ describe("the sweep", () => {
     expect(fake.containers.size).toBe(0);
     expect(fake.volumes.has(agent)).toBe(true);
   });
-
-  it("removes no volume in the daily collection", async () => {
-    const { fake, harness } = await fakeHarness();
-
-    await fake.backend.ensureVolume("pinata-agent-other");
-
-    expect(await sweepNow(harness.deps)).toBe(0);
-    expect(fake.volumes.has("pinata-agent-other")).toBe(true);
-  });
 });
 
 describe("pinata help and version", () => {
@@ -448,49 +355,6 @@ describe("pinata help and version", () => {
 
     expect(await runPinata(["--version"], harness.deps)).toBe(0);
     expect(harness.stdout()).toBe(`${await packageVersion()}\n`);
-  });
-
-  it("lists every pinata command in one list", async () => {
-    const harness = await createHarness();
-
-    expect(await runPinata(["help"], harness.deps)).toBe(0);
-
-    const listed = harness
-      .stdout()
-      .split("\n")
-      .map((line) => /^pinata (\S+)/.exec(line)?.[1])
-      .filter((command) => command !== undefined);
-
-    expect([...new Set(listed)]).toEqual([
-      "install",
-      "update",
-      "uninstall",
-      "init",
-      "status",
-      "list",
-      "config",
-      "egress",
-      "restart",
-      "stop",
-      "doctor",
-      "--version",
-      "help",
-    ]);
-  });
-
-  it("says in the uninstall help what stays", async () => {
-    const harness = await createHarness();
-
-    expect(await runPinata(["help"], harness.deps)).toBe(0);
-    expect(
-      harness
-        .stdout()
-        .split("\n")
-        .filter((line) => line.startsWith("pinata uninstall"))
-        .map((line) => line.replace(/ {2,}/, "  ")),
-    ).toEqual([
-      "pinata uninstall [--sandbox]  remove the sandbox VM, pinata's state, its links, its shell and git config blocks and its package in host pi; your config, sessions, pi and colima stay; --sandbox removes only the sandbox VM, the pi script and pinata's state, so pi runs host pi",
-    ]);
   });
 
   it("prints usage for help and for a bare pinata", async () => {

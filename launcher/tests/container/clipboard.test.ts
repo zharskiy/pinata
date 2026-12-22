@@ -304,24 +304,15 @@ describe("pasteBridge", () => {
     expect(run.imports).toEqual([]);
   });
 
-  it("forwards Ctrl+V silently for a visible file reference whose path holds control characters", async () => {
+  it("forwards Ctrl+V silently for a visible file reference whose path holds control or bidi characters", async () => {
     const mounts: MountSpec[] = [{ kind: "bind", source: root.dir, target: root.dir, readOnly: true }];
     const runs = await Promise.all(
-      ["x\x1b[201~\r!cmd\r.png", "tab\there.png", "del\x7f.png", "c1\x9b.png"].map((name) =>
+      ["x\x1b[201~\r!cmd\r.png", "tab\there.png", "del\x7f.png", "c1\x9b.png", "shot‏.png"].map((name) =>
         bridged(["\x16"], { content: { file: join(root.dir, name) }, mounts }),
       ),
     );
 
     expect(runs.map((run) => [run.text, run.notices])).toEqual(runs.map(() => ["\x16", []]));
-  });
-
-  it("forwards a bare Ctrl+V for a visible image whose name holds a right-to-left mark", async () => {
-    const mounts: MountSpec[] = [{ kind: "bind", source: root.dir, target: root.dir, readOnly: true }];
-    const run = await bridged(["\x16"], { content: { file: join(root.dir, "shot‏.png") }, mounts });
-
-    expect(run.text).toBe("\x16");
-    expect(run.imports).toEqual([]);
-    expect(run.notices).toEqual([]);
   });
 
   it("forwards Ctrl+V silently for a non-image file reference", async () => {

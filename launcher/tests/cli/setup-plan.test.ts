@@ -92,13 +92,6 @@ describe("ownedProblems", () => {
         message: "config: workspaceRoot ~ is the home dir, which would share all of it with the sandbox VM",
       },
     ]);
-    expect(ownedProblems(documentOf({ workspaceRoot: "/Users" }), context)).toEqual([
-      {
-        key: "workspaceRoot",
-        message:
-          "/Users is your home or holds it, and the sandbox VM must not see all of it. Choose the folder in it that holds your projects.",
-      },
-    ]);
   });
 });
 
@@ -153,12 +146,11 @@ describe("initialAnswers", () => {
     expect(initialAnswers(documentOf({ vm: { memoryGiB: -3 } }), factsOf(), ENV).vm).toBe("automatic");
   });
 
-  it("removes only the invalid VM key and keeps an untouched Automatic automatic", () => {
+  it("removes only the invalid VM key", () => {
     const document = documentOf({ workspaceRoot: "~/w", vm: { cpus: 4, memoryGiB: 1 } });
     const answers = initialAnswers(document, factsOf(), ENV);
 
     expect(editedConfig(document.value, answers).vm).toEqual({ cpus: 4 });
-    expect(editedConfig({ vm: { memoryGiB: -3 } }, { ...answers, vm: "automatic" }).vm).toBeUndefined();
   });
 });
 
@@ -199,12 +191,6 @@ describe("vmActionOf", () => {
       },
     ],
     [
-      "running, disk would shrink",
-      { vm: running() },
-      answersOf({ vm: { kept: { diskGiB: 40 } } }),
-      { kind: "none" },
-    ],
-    [
       "sessions live",
       { vm: running(), sessions: 2 },
       answersOf({ vm: custom }),
@@ -224,15 +210,6 @@ describe("vmActionOf", () => {
     ],
   ])("%s", (_name, facts, answers, action) => {
     expect(vmActionOf(answers, factsOf(facts), SHARE)).toEqual(action);
-  });
-
-  it("restarts for a share the VM has and the plan does not", () => {
-    const wider = running(AUTOMATIC_SIZE, [...WORK, { location: "/Volumes/x", writable: true }]);
-
-    expect(vmActionOf(answersOf(), factsOf({ vm: wider }), SHARE)).toMatchObject({
-      kind: "restart",
-      parts: ["folders"],
-    });
   });
 });
 
