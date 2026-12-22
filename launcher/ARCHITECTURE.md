@@ -175,7 +175,7 @@ The Dockerfile is ordered for the engine's layer cache, from what changes least 
 
 ### pi
 
-- Pi reads project settings only from `<cwd>/.pi/settings.json`, and builds a full runtime for top-level `--help` and `--list-models`, which therefore get `--no-extensions` and the other `--no-*` flags.
+- Pi reads project settings only from `<cwd>/.pi/settings.json`, and loads all resources for top-level `--help` and `--list-models`, which therefore get `--no-extensions` and the other `--no-*` flags.
 - Pi exports before it loads any settings resource or extension, so `--export` runs in the cwd.
 
 ### Node, npm and macOS
