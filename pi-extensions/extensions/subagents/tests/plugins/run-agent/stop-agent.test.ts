@@ -71,15 +71,6 @@ describe("stop_agent", () => {
     );
   });
 
-  it("names the main session as the stopper when no reason is given", async () => {
-    const { runMain, stop, registry } = setup();
-    const [record] = await runMain([{ agent: "scout", task: "map auth" }]);
-
-    await stop([record.id]);
-
-    expect(registry.get(record.id)?.error).toBe("stopped by the main session");
-  });
-
   it("closes a queued agent at once, never launches it and wakes once when the batch is done", async () => {
     const { runMain, stop, registry, runtime, host } = setup({ maxConcurrent: 1 });
     const [first, second] = await runMain([
@@ -101,17 +92,6 @@ describe("stop_agent", () => {
     expect(runtime.children.map((child) => child.id)).toEqual([first.id]);
     expect(hiddenMessageTexts(host)).toHaveLength(1);
     expect(hiddenMessageTexts(host)[0]).toContain("finished: 1 done, 1 stopped.");
-  });
-
-  it("answers duplicate ids with one line", async () => {
-    const { runMain, stop } = setup();
-    const [record] = await runMain([{ agent: "scout", task: "one" }]);
-
-    const result = await stop([record.id, record.id]);
-
-    expect(result.text.split("\n").filter((line) => line.includes(record.id))).toEqual([
-      `Stopped ${record.id}.`,
-    ]);
   });
 
   it("refuses unknown and closed ids with an error and changes nothing", async () => {

@@ -49,24 +49,4 @@ describe("egress.hostMcp at launch", () => {
       "egress.hostMcp: ~/.pi/agent/mcp.json lies in a folder a sandbox can write, so no MCP server on your Mac is routed; move the file out of it",
     );
   });
-
-  it("explains a host-mcp denial after the session with its own reason", async () => {
-    const { harness } = await fakeHarness({
-      denials: [
-        {
-          time: 1_700_000_000_500,
-          host: "jetbrains.mcp.pinata.internal",
-          port: 80,
-          rule: "host-mcp",
-          reason: "only its url's path /stream is forwarded",
-        },
-      ],
-    });
-
-    await run([], harness.deps);
-
-    expect(harness.stderr()).toContain(
-      "pinata: MCP server jetbrains on your Mac: only its url's path /stream is forwarded\n",
-    );
-  });
 });

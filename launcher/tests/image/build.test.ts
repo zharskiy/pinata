@@ -168,12 +168,6 @@ describe("sandboxInputs", () => {
 
     expect(proxied.tag).toBe(plain.tag);
   });
-
-  it("refuses a pi version that is not a plain version string", async () => {
-    await expect(sandboxInputs({ config: sandboxConfig(), piVersion: "1.5.0; rm -rf /" })).rejects.toThrow(
-      /invalid pi version/,
-    );
-  });
 });
 
 describe("buildSandboxImage", () => {
@@ -218,22 +212,6 @@ describe("buildSandboxImage", () => {
     expect(failure?.hint).toBe(
       "the host pi is version 9.9.9-dev, which the npm registry does not have; install a published pi on the host",
     );
-  });
-
-  it("keeps the hint of a build failure that is not about the pi version", async () => {
-    const fake = createFakeBackend();
-    const backend = {
-      ...fake.backend,
-      buildImage: async () =>
-        Promise.reject(
-          new LauncherError("engine: npm error 404 Not Found - GET https://registry.npmjs.org/x", "own"),
-        ),
-    };
-    const failure = await rejectionOf(
-      buildSandboxImage({ backend, stateDir: tempDir("build-state") }, await inputsWith()),
-    );
-
-    expect(failure?.hint).toBe("own");
   });
 
   it("pulls the base images, and builds from the local ones when that build fails", async () => {

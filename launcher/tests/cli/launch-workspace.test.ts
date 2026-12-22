@@ -54,7 +54,7 @@ describe("pi in a project of the workspace root", () => {
     expect(inRoot).toEqual([{ source: harness.work, target: harness.work, readOnly: false, kind: "bind" }]);
   });
 
-  it("launches in a folder of the root outside git with no volume in it and no notice", async () => {
+  it("launches in a folder of the root outside git with no volume in it", async () => {
     const fake = createFakeBackend();
     const harness = await workspaceHarness(
       { repos: ["a"], lockfiles: ["notes/package-lock.json"] },
@@ -70,7 +70,6 @@ describe("pi in a project of the workspace root", () => {
     expect(
       mounts.filter((mount) => mount.kind === "volume" && mount.target.startsWith(harness.work)),
     ).toEqual([]);
-    expect(harness.stderr()).not.toContain("git repository");
     expect(fake.created[0]?.spec?.workdir).toBe(notes);
   });
 

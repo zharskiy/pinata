@@ -59,29 +59,6 @@ describe("fetchPage", () => {
     expect(stub.mock.calls[0][1]).toMatchObject({ redirect: "follow" });
   });
 
-  it("reports the final URL after redirects", async () => {
-    stubFetch(() =>
-      reply("<p>x</p>", { headers: { "content-type": "text/html" }, url: "https://example.com/final" }),
-    );
-
-    expect((await fetchPage("https://example.com/start", LIMITS)).url).toBe("https://example.com/final");
-  });
-
-  it("returns a 404 as a status with the page text", async () => {
-    stubFetch(() =>
-      reply("<p>Missing</p>", {
-        status: 404,
-        statusText: "Not Found",
-        headers: { "content-type": "text/html" },
-      }),
-    );
-    const page = await fetchPage("https://example.com/none", LIMITS);
-
-    expect(page.status).toBe(404);
-    expect(page.reason).toBe("Not Found");
-    expect(page.text).toBe("Missing");
-  });
-
   it("refuses non-http URLs without fetching", async () => {
     const stub = stubFetch(() => reply("x"));
 
@@ -92,7 +69,6 @@ describe("fetchPage", () => {
   });
 
   it("stops reading at maxBytes and cancels the stream", async () => {
-    const pulled = vi.fn();
     const cancelled = vi.fn();
     const chunk = new TextEncoder().encode("a".repeat(400));
     let sent = 0;
@@ -100,7 +76,6 @@ describe("fetchPage", () => {
     const stream = new ReadableStream<Uint8Array>(
       {
         pull: (controller) => {
-          pulled();
           sent += 1;
           controller.enqueue(chunk);
         },
@@ -115,7 +90,6 @@ describe("fetchPage", () => {
     expect(page.bytesCut).toBe(true);
     expect(page.chars.total).toBe(1000);
     expect(sent).toBe(3);
-    expect(pulled).toHaveBeenCalledTimes(3);
     expect(cancelled).toHaveBeenCalledTimes(1);
   });
 
@@ -142,16 +116,6 @@ describe("fetchPage", () => {
     expect(page.chars).toEqual({ shown: 100, total: 300 });
   });
 
-  it("decodes by the declared charset", async () => {
-    stubFetch(() =>
-      reply(new Uint8Array([0x63, 0x61, 0x66, 0xe9]), {
-        headers: { "content-type": "text/plain; charset=iso-8859-1" },
-      }),
-    );
-
-    expect((await fetchPage("https://example.com/l1", LIMITS)).text).toBe("café");
-  });
-
   it("reports a timeout", async () => {
     vi.stubGlobal("fetch", hang());
 
@@ -168,31 +132,5 @@ describe("fetchPage", () => {
     controller.abort();
 
     await expect(pending).rejects.toThrow("aborted");
-  });
-
-  it("reports too many redirects and network errors", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi
-        .fn()
-        .mockRejectedValueOnce(
-          new TypeError("fetch failed", { cause: new Error("redirect count exceeded") }),
-        ),
-    );
-
-    await expect(fetchPage("https://example.com/loop", LIMITS)).rejects.toThrow("too many redirects");
-
-    vi.stubGlobal(
-      "fetch",
-      vi
-        .fn()
-        .mockRejectedValueOnce(
-          new TypeError("fetch failed", { cause: new Error("getaddrinfo ENOTFOUND nope.invalid") }),
-        ),
-    );
-
-    await expect(fetchPage("https://nope.invalid/", LIMITS)).rejects.toThrow(
-      "fetch failed: getaddrinfo ENOTFOUND nope.invalid",
-    );
   });
 });

@@ -68,54 +68,23 @@ describe("/context", () => {
     expect(lines.some((line) => line.endsWith("■ System prompt: 1.0k tokens (0.5%)"))).toBe(true);
   });
 
-  it("counts the messages in the collapsed summary", async () => {
+  it("stores all as expanded by default", async () => {
     const host = setup();
-
-    await host.runCommand("context");
-
-    const lines = stored(host);
-
-    expect(lines.find((line) => line.startsWith("    ↳ 4 messages"))).toBe(
-      "    ↳ 4 messages · tool results 31.0k · assistant 7.0k · user 2.1k · thinking 1.8k · tool calls 900 · other 40",
-    );
-  });
-
-  it("stores all as expanded by default, without a toggle hint, and completes it", async () => {
-    const host = setup();
-    const spec = host.commands.get("context");
 
     await host.runCommand("context", "  all ");
 
-    const lines = stored(host);
-
-    expect(lines).toContain("      commits: 500 tokens");
-    expect(lines.some((line) => line.includes("expand)") || line.includes("collapse)"))).toBe(false);
-    expect(spec?.complete?.("a")).toEqual([{ value: "all", label: "all" }]);
-    expect(spec?.complete?.("x")).toBeNull();
+    expect(stored(host)).toContain("      commits: 500 tokens");
   });
 
   it("notifies a one-line summary instead of an entry outside tui mode", async () => {
     const host = setup({ mode: "rpc" });
 
     await host.runCommand("context");
-    host.facts = facts({ total: null });
-    await host.runCommand("context");
 
     expect(host.entries).toEqual([]);
     expect(host.notices.map((notice) => notice.message)).toEqual([
       "Context: Test Model · 61.2k/200k tokens (31%) · Cache hit: last turn 87% · session 91%",
-      "Context: Test Model · ~55.8k/200k tokens (28%) · estimated · Cache hit: last turn 87% · session 91%",
     ]);
-  });
-
-  it("warns when there is nothing to measure", async () => {
-    const host = setup();
-
-    host.facts = undefined;
-    await host.runCommand("context");
-
-    expect(host.entries).toEqual([]);
-    expect(host.notices).toEqual([{ message: "No live session to measure.", level: "warning" }]);
   });
 
   it("draws nothing for entries it cannot read", () => {

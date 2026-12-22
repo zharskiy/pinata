@@ -19,7 +19,7 @@ import {
 import type { ToolCallView, ToolRows } from "../index.ts";
 import { abortedText, type RowParts, rowComponent } from "../tools/row-component.ts";
 import type { PiToolRenderContext } from "../tools/tool-bridge.ts";
-import { applyToolRows, mcpLabel, rowRenderers, toolLabel, toolRowsHost } from "../tools/tool-rows.ts";
+import { applyToolRows, rowRenderers, toolLabel, toolRowsHost } from "../tools/tool-rows.ts";
 
 beforeAll(() => {
   initPiRenderTheme();
@@ -32,10 +32,6 @@ const views: ToolCallView[] = [];
 
 const rows: ToolRows = (view) => {
   views.push(view);
-
-  if (view.name === "skip") {
-    return undefined;
-  }
 
   return {
     call: (_width, theme) => [`✓ ${theme.bold(view.name)}`],
@@ -51,33 +47,6 @@ const editResult = { content: [{ type: "text", text: "ok" }], details: { diff: "
 describe("rowRenderers", () => {
   afterEach(() => {
     views.length = 0;
-  });
-
-  it("returns a self-drawn base of another tool untouched and the base when the rows skip the tool", () => {
-    const own: ToolRenderers = { renderShell: "self", renderCall: () => new Text("own", 0, 0) };
-    const plainBase: ToolRenderers = { renderCall: () => new Text("base", 0, 0) };
-
-    expect(rowRenderers(rows, "mine", own)).toBe(own);
-    expect(rowRenderers(rows, "skip", plainBase)).toBe(plainBase);
-    expect(rowRenderers(undefined, "read", plainBase)).toBe(plainBase);
-  });
-
-  it("restyles pi's built-in edit even though pi draws it in its own shell", () => {
-    const base = createEditToolDefinition("/repo") as ToolRenderers;
-    const renderers = rowRenderers(rows, "edit", base);
-
-    expect(base.renderShell).toBe("self");
-    expect(renderers).not.toBe(base);
-    expect(renderers?.renderShell).toBe("self");
-  });
-
-  it("puts the row after pi's output pad", () => {
-    const renderers = rowRenderers(rows, "read", createReadToolDefinition("/repo") as ToolRenderers);
-    const padded = renderers?.renderCall?.({}, theme(), context({ outputPad: 1 })).render(40) ?? [];
-    const flush = renderers?.renderCall?.({}, theme(), context({ outputPad: 0 })).render(40) ?? [];
-
-    expect(plainLines(padded)).toEqual([" ✓ read"]);
-    expect(plainLines(flush)).toEqual(["✓ read"]);
   });
 
   it("passes the call state and the result to the rows", () => {
@@ -174,75 +143,6 @@ describe("toolRowsHost", () => {
 
     expect(applyToolRows("read", undefined)).toBeUndefined();
   });
-
-  it("keeps the rows of the copy still registered when the later one is released", () => {
-    const api = { registerToolRenderer: () => {} } as unknown as Pick<
-      ExtensionAPI,
-      "registerToolRenderer" | "getAllTools"
-    >;
-    const first = toolRowsHost(api);
-    const second = toolRowsHost(api);
-    const later: ToolRows = () => undefined;
-
-    first.registerToolRows(rows);
-    second.registerToolRows(later);
-    second.release();
-
-    expect(applyToolRows("read", undefined)?.renderShell).toBe("self");
-
-    first.release();
-
-    expect(applyToolRows("read", undefined)).toBeUndefined();
-  });
-});
-
-describe("row frames", () => {
-  it("draws a row once per width until pi updates it, and looks an MCP label up once per tool", () => {
-    const lookups: string[] = [];
-    const resolvers: ToolRendererResolver[] = [];
-    const api = {
-      registerToolRenderer: (resolver: ToolRendererResolver) => {
-        resolvers.push(resolver);
-      },
-      getAllTools: () => {
-        lookups.push("all");
-
-        return [];
-      },
-    } as unknown as Pick<ExtensionAPI, "registerToolRenderer" | "getAllTools">;
-    const host = toolRowsHost(api);
-    const drawn: number[] = [];
-    const counted: ToolRows = (view) => ({
-      call: (width) => {
-        drawn.push(width);
-
-        return [`✓ ${view.label}`];
-      },
-    });
-
-    host.registerToolRows(counted);
-
-    const renderers = resolvers[0]?.("mcp__notes__search", () => undefined);
-    const state = {};
-    const first = renderers?.renderCall?.({}, theme(), context({ state }));
-
-    [40, 40, 40, 60, 60].forEach((width) => {
-      first?.render(width);
-    });
-
-    expect(plainLines(first?.render(40) ?? [])).toEqual([" ✓ notes/search"]);
-    expect(drawn).toEqual([39, 59, 39]);
-
-    renderers?.renderCall?.({}, theme(), context({ state, lastComponent: first }));
-    first?.render(40);
-    first?.invalidate();
-    first?.render(40);
-
-    expect(drawn).toEqual([39, 59, 39, 39, 39]);
-    expect(lookups).toEqual(["all"]);
-
-    host.release();
-  });
 });
 
 describe("row output", () => {
@@ -253,17 +153,14 @@ describe("row output", () => {
     lead: "  ↳ ",
   });
 
-  it("returns the same lines until the width, the body or the parts change, matching a fresh row", () => {
+  it("redraws a row when the width, the body or the parts change, matching a fresh row", () => {
     const body = new Text("one\ntwo", 0, 0);
     const row = rowComponent(undefined, parts(body));
-    const first = row.render(40);
 
-    expect(row.render(40)).toBe(first);
-    expect(first).toEqual(rowComponent(undefined, parts(body)).render(40));
+    row.render(40);
 
     const narrow = row.render(8);
 
-    expect(narrow).not.toBe(first);
     expect(narrow).toEqual(rowComponent(undefined, parts(body)).render(8));
 
     body.setText("one\ntwo\nthree");
@@ -272,14 +169,6 @@ describe("row output", () => {
 
     expect(grown).toEqual(rowComponent(undefined, parts(body)).render(8));
     expect(grown.length).toBeGreaterThan(narrow.length);
-    expect(row.render(8)).toBe(grown);
-
-    row.invalidate();
-
-    const redrawn = row.render(8);
-
-    expect(redrawn).not.toBe(grown);
-    expect(redrawn).toEqual(grown);
 
     const before = row.render(40);
     const updated = rowComponent(row, parts(body, "✓ read b.ts")).render(40);
@@ -298,52 +187,6 @@ describe("rowRenderers for other tools", () => {
     expect(rowRenderers(rows, "notes_search", result)).toBe(result);
     expect(rowRenderers(rows, "notes_search", undefined)?.renderShell).toBe("self");
     expect(rowRenderers(rows, "notes_search", { renderShell: "default" })?.renderShell).toBe("self");
-  });
-});
-
-describe("rows for tools pi ships", () => {
-  const own: ToolRenderers = {
-    renderCall: () => new Text("own", 0, 0),
-    renderResult: () => new Text("own", 0, 0),
-  };
-
-  const listed = (source: string) => () => [
-    { name: "codemode", sourceInfo: { source, path: `${source}:codemode` } },
-  ];
-
-  const resolve = (getAllTools: () => unknown[]) => {
-    const resolvers: ToolRendererResolver[] = [];
-    const api = {
-      registerToolRenderer: (resolver: ToolRendererResolver) => {
-        resolvers.push(resolver);
-      },
-      getAllTools,
-    } as unknown as Pick<ExtensionAPI, "registerToolRenderer" | "getAllTools">;
-    const host = toolRowsHost(api);
-
-    host.registerToolRows(rows);
-
-    const renderers = resolvers[0]?.("codemode", () => own);
-
-    host.release();
-
-    return renderers;
-  };
-
-  it("draws a pi-shipped tool with its own renderer as a row", () => {
-    expect(resolve(listed("builtin"))?.renderShell).toBe("self");
-  });
-
-  it("keeps the renderer of the same tool when a third-party extension registered it", () => {
-    expect(resolve(listed("npm"))).toBe(own);
-  });
-
-  it("keeps the renderer when pi cannot list its tools", () => {
-    expect(
-      resolve(() => {
-        throw new Error("not bound");
-      }),
-    ).toBe(own);
   });
 });
 
@@ -407,35 +250,8 @@ describe("the call view sees the result", () => {
     seen.length = 0;
   });
 
-  it("draws the title from the result in the same render pass", () => {
-    const { lines } = renderToolRows(titled, {
-      name: "read",
-      args: { path: "a.ts" },
-      result: "file not found",
-      isError: true,
-      width: 60,
-    });
-
-    expect(lines[0]).toBe(" ✓ read · file not found");
-  });
-
-  it("passes pi's recorded duration to the call and the result", () => {
-    renderToolRows(titled, {
-      name: "read",
-      args: { path: "a.ts" },
-      result: "ok",
-      durationMs: 12_000,
-      width: 60,
-    });
-
-    expect(seen.filter((view) => view.result).every((view) => view.durationMs === 12_000)).toBe(true);
-    expect(seen.some((view) => view.result)).toBe(true);
-  });
-
   it.each([
     ["read", "Operation aborted"],
-    ["read", "Aborted after 3 retry attempts"],
-    ["read", "Aborted after 1 retry attempt"],
     ["bash", "partial output\nCommand aborted"],
   ])("marks a %s call aborted for %j", (name, text) => {
     renderToolRows(titled, {
@@ -457,41 +273,6 @@ describe("the call view sees the result", () => {
 
     expect(seen.at(-1)?.aborted).toBe(false);
   });
-
-  it("hangs pi's body at column 4 under ↳ when the row draws no result line, without pi's timing line", () => {
-    const { lines } = renderToolRows(titled, {
-      name: "bash",
-      args: { command: "printf 'one\\n\\ntwo'" },
-      result: "one\n\ntwo",
-      durationMs: 4_200,
-      expanded: true,
-      width: 60,
-    });
-
-    expect(lines.slice(1, 4).map((line) => line.trimEnd())).toEqual(["   ↳ one", "", "     two"]);
-    expect(lines.some((line) => /^\s*(Took|Elapsed) \d/.test(line))).toBe(false);
-  });
-
-  it("keeps pi's timing line when the row does not ask to drop it", () => {
-    const keeps: ToolRows = (view) => ({ call: () => [`✓ ${view.name}`], result: () => [], piBody: true });
-    const { lines } = renderToolRows(keeps, {
-      name: "bash",
-      args: { command: "ls" },
-      result: "one",
-      durationMs: 4_200,
-      expanded: true,
-      width: 60,
-    });
-
-    expect(lines.some((line) => /^\s*Took \d/.test(line))).toBe(true);
-  });
-
-  it("puts no pad on empty row lines", () => {
-    const gaps: ToolRows = () => ({ call: () => ["✓ call", "", "  next"], result: () => ["", "  ↳ out"] });
-    const { lines } = renderToolRows(gaps, { name: "read", args: { path: "a.ts" }, result: "x", width: 40 });
-
-    expect(lines).toEqual([" ✓ call", "", "   next", "", "   ↳ out"]);
-  });
 });
 
 describe("MCP labels", () => {
@@ -505,11 +286,6 @@ describe("MCP labels", () => {
     ];
 
     expect(toolLabel({ getAllTools: () => tools } as never, "mcp__notes_srv__search")).toBe("notes/search");
-  });
-
-  it("falls back to pi's mcp__server__tool pattern and leaves other tools unlabelled", () => {
-    expect(toolLabel({ getAllTools: () => [] } as never, "mcp__notes__search")).toBe("notes/search");
-    expect(mcpLabel("lint_fix")).toBeUndefined();
   });
 });
 

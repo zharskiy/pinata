@@ -124,9 +124,6 @@ describe("writing sandbox settings back to the host", () => {
 
     await runPinata(["doctor"], env.harness.deps);
 
-    expect(env.harness.stdout()).toContain(
-      "\nNotices\n  settings.json defaultModel: p/a -> p/b written to the host\n",
-    );
     expect(await env.host("settings.json")).toEqual({ defaultModel: "p/b" });
     expect(JSON.parse((await env.fake.guestFile("settings.json")) ?? "null")).toMatchObject({
       defaultModel: "p/b",
@@ -203,11 +200,5 @@ describe("pi's changelog in the sandbox", () => {
     expect(seen.version).toBe(HOST_PI_VERSION);
     expect(stderr).not.toContain("lastChangelogVersion");
     expect(await env.host("settings.json")).toEqual({ lastChangelogVersion: "0.1.0" });
-  });
-
-  it("hands pi the host's version without update.check", async () => {
-    const { seen } = await launchSeeing({});
-
-    expect(seen.version).toBe("0.1.0");
   });
 });

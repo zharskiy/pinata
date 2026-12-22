@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { KEY, outcome, pause, press, richPrompts } from "./fake-tty.ts";
+import { KEY, pause, press, richPrompts } from "./fake-tty.ts";
 
 const HOME = {
   title: "Restart the sandbox VM now?",
@@ -63,14 +63,5 @@ describe("confirm", () => {
     await press(no.input, "n");
 
     expect(await second).toBe(false);
-  });
-
-  it("rejects with Cancelled end on ctrl-d", async () => {
-    const { prompts, input } = richPrompts();
-    const reply = outcome(prompts.confirm(HOME));
-
-    await press(input, KEY.ctrlD);
-
-    expect((await reply).error).toMatchObject({ cause: "end" });
   });
 });

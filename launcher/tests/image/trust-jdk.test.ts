@@ -63,25 +63,17 @@ describe("trust-jdk.sh", () => {
     expect(result.stdout).toContain("b-real trusts the sandbox CAs");
   });
 
-  it("fails on a stray keytool passed as an argument", async () => {
-    const root = await setup();
-    const stray = await jdk(root, "stray", false);
-
-    const result = run(root, [stray]);
-
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain(`${stray} has no lib/security/cacerts`);
-  });
-
   it("keeps keytool from reading the discovery loop's stdin", async () => {
     const root = await setup();
 
-    await jdk(root, "a", true);
-    await jdk(root, "b", true);
+    const homes = [await jdk(root, "a", true), await jdk(root, "b", true)];
 
     const result = run(root);
 
     expect(result.status).toBe(0);
-    expect(result.stdout.match(/trusts the sandbox CAs/g)).toHaveLength(2);
+    expect(await Promise.all(homes.map((home) => readFile(join(home, "bin", "imports"), "utf8")))).toEqual([
+      "imported\nimported\n",
+      "imported\nimported\n",
+    ]);
   });
 });

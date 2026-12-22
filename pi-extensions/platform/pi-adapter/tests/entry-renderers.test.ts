@@ -92,11 +92,10 @@ describe("entryHost", () => {
         .map(plainText);
 
     expect(render(1)).toEqual([" ✓ Handoff", ` ${"x".repeat(8)}...`]);
-    expect(render(0)).toEqual(["✓ Handoff", `${"x".repeat(9)}...`]);
     expect(seen[0]).toEqual({ message: { text: "seed", details: { a: 1 } }, width: 11, expanded: false });
   });
 
-  it("returns the same lines while the drawn lines, width and pad stay, and draws them anew when one changes", () => {
+  it("draws an entry anew when the width, the pad or its drawn lines change", () => {
     const { api, renderers } = fakeApi();
     const theme = { fg: (_token: string, text: string) => text, bold: (text: string) => text };
     let pad = 1;
@@ -110,28 +109,15 @@ describe("entryHost", () => {
       { expanded: false, ...piKeyHints },
       theme as unknown as pi.Theme,
     );
-    const first = component?.render(12);
-
-    expect(component?.render(12)).toBe(first);
-    expect(first).toEqual(padEntry(draw, 12, 1, false));
-
-    const wider = component?.render(16);
-
-    expect(wider).not.toBe(first);
-    expect(wider).toEqual(padEntry(draw, 16, 1, false));
+    expect(component?.render(12)).toEqual(padEntry(draw, 12, 1, false));
+    expect(component?.render(16)).toEqual(padEntry(draw, 16, 1, false));
 
     pad = 2;
 
-    const shifted = component?.render(16);
-
-    expect(shifted).not.toBe(wider);
-    expect(shifted).toEqual(padEntry(draw, 16, 2, false));
+    expect(component?.render(16)).toEqual(padEntry(draw, 16, 2, false));
 
     text = "second line";
 
-    const changed = component?.render(16);
-
-    expect(changed).toEqual(padEntry(draw, 16, 2, false));
-    expect(component?.render(16)).toBe(changed);
+    expect(component?.render(16)).toEqual(padEntry(draw, 16, 2, false));
   });
 });

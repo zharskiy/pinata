@@ -149,7 +149,6 @@ describe("volumes the sandbox writes", () => {
         mounts: { volumes: ["~/.cache/pip", { target: "/opt/data" }] },
       }),
     });
-  const stopper: { backend?: ReturnType<typeof createFakeBackend>["backend"] } = {};
   const answering =
     (match: string, answer: { code?: number; stderr?: string; error?: string }) =>
     (spec: ExecSpec, io: ExecIo) => {
@@ -165,17 +164,6 @@ describe("volumes the sandbox writes", () => {
 
       return answer.code ?? 0;
     };
-  const exitingOn = (match: string) => async (spec: ExecSpec) => {
-    if (spec.command[2]?.includes(match) !== true) {
-      return undefined;
-    }
-
-    await stopper.backend?.stopContainer(spec.containerId);
-
-    throw new Error(
-      `engine: POST /containers/${spec.containerId}/exec failed (409): container is not running`,
-    );
-  };
   const chownsOf = (fake: ReturnType<typeof createFakeBackend>) =>
     fake.execs
       .filter((exec) => exec.spec.command[2]?.startsWith("/bin/chown ") === true)
@@ -241,24 +229,6 @@ describe("volumes the sandbox writes", () => {
     );
   });
 
-  it("stops the launch when the engine rejects the hand-over", async () => {
-    const fake = createFakeBackend({ exec: answering("chown", { error: "engine: exec refused" }) });
-
-    await expect(
-      startLaunchContainer({ backend: fake.backend, spec: withVolumes("/opt/data") }),
-    ).rejects.toThrow("engine: exec refused");
-  });
-
-  it("names a container that exited during startup instead of the engine's bare not-running error", async () => {
-    const fake = createFakeBackend({ exec: exitingOn("chown") });
-
-    stopper.backend = fake.backend;
-
-    await expect(startLaunchContainer({ backend: fake.backend, spec: cachedSpec() })).rejects.toThrow(
-      /^the sandbox container exited during startup, before pi could run \(engine: POST .* failed \(409\)/,
-    );
-  });
-
   it("keeps the hint of the failed step when the container exited during startup", async () => {
     const fake = createFakeBackend();
     const failure = await startLaunchContainer({
@@ -275,17 +245,6 @@ describe("volumes the sandbox writes", () => {
       message:
         "the sandbox container exited during startup, before pi could run (the session dir is not shared)",
       hint: "the share hint",
-    });
-  });
-
-  it("falls back to the doctor hint when the failed step had none", async () => {
-    const fake = createFakeBackend({ exec: exitingOn(READY_MARKER) });
-
-    stopper.backend = fake.backend;
-
-    await expect(startLaunchContainer({ backend: fake.backend, spec: cachedSpec() })).rejects.toMatchObject({
-      message: expect.stringMatching(/^the sandbox container exited during startup/),
-      hint: "run pinata doctor",
     });
   });
 

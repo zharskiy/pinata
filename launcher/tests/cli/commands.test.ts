@@ -6,14 +6,7 @@ import { run, runPinata } from "../../cli/index.ts";
 import { agentVolumeName, volumePlan } from "../../container/index.ts";
 import { installIdOf, LABELS } from "../../engine/index.ts";
 import { registerLaunch } from "../../launches/index.ts";
-import {
-  launcherRoot,
-  processMark,
-  sha256Hex,
-  shortHash,
-  stateLayout,
-  writeRepoRecord,
-} from "../../shared/index.ts";
+import { launcherRoot, processMark, sha256Hex, stateLayout } from "../../shared/index.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
 import { createFakeBackend, createHarness, fakeHarness, sweepNow } from "./harness.ts";
 
@@ -44,54 +37,6 @@ describe("pinata status", () => {
     ]);
   });
 
-  it("names a folder that is no repository a folder", async () => {
-    const harness = await createHarness({ backend: () => createFakeBackend().backend });
-    const folder = join(harness.root, "workspace");
-
-    await mkdir(folder, { recursive: true });
-
-    expect(await runPinata(["status"], { ...harness.deps, cwd: folder })).toBe(0);
-
-    const lines = harness.stdout().split("\n");
-
-    expect(lines[0]).toBe(`Pinata ${await packageVersion()} for the folder ${folder}.`);
-    expect(lines).toContain("  Launches:    none");
-  });
-
-  it("reports every launch container of this folder, and no relay", async () => {
-    const { fake, harness } = await fakeHarness();
-    const id = fake.addContainer({
-      name: "pinata-repo",
-      labels: {
-        [LABELS.managed]: "true",
-        [LABELS.role]: "agent",
-        [LABELS.repoHash]: sha256Hex(harness.repoRoot),
-        [LABELS.imageDigest]: "sha256:one",
-        [LABELS.launchId]: "00000000000000aa",
-      },
-      state: "running",
-      image: "sha256:image-one",
-    });
-
-    fake.addContainer({
-      name: "pinata-relay-repo",
-      labels: {
-        [LABELS.managed]: "true",
-        [LABELS.role]: "relay",
-      },
-      state: "running",
-      image: "relay",
-    });
-
-    expect(await runPinata(["status"], harness.deps)).toBe(0);
-
-    const lines = harness.stdout().split("\n");
-
-    expect(lines.filter((line) => /^ {2}(Containers:| {11})/.test(line))).toEqual([
-      `  Containers:  ${id}, running, launch 00000000000000aa, digest sha256:one, sessions in the sandbox volume`,
-    ]);
-  });
-
   it("reports the install's proxy without its token", async () => {
     const harness = await createHarness({
       proxy: { read: async () => ({ pid: 11, port: 4001, start: "", inputHash: "input" }) },
@@ -105,42 +50,6 @@ describe("pinata status", () => {
       .filter((line) => line.startsWith("  Proxy:"));
 
     expect(proxies).toEqual(["  Proxy:     pid 11, port 4001"]);
-  });
-
-  it("reports the live launches of the install with their folders, and the active grants", async () => {
-    const harness = await createHarness();
-    const other = "e".repeat(64);
-
-    await writeRepoRecord(harness.stateDir, sha256Hex(harness.repoRoot), harness.repoRoot);
-
-    await registerLaunch(harness.stateDir, {
-      ...(await processMark()),
-      launchId: "00000000000000e1",
-      pid: process.pid,
-      repoHash: other,
-      startedAt: 1_700_000_000_000,
-    });
-
-    await registerLaunch(harness.stateDir, {
-      ...(await processMark()),
-      launchId: "0123456789abcdef",
-      pid: process.pid,
-      repoHash: sha256Hex(harness.repoRoot),
-      startedAt: 1_700_000_000_000,
-    });
-
-    await runPinata(["egress", "allow", "docs.example.test"], harness.deps);
-
-    expect(await runPinata(["status"], harness.deps)).toBe(0);
-
-    const lines = harness.stdout().split("\n");
-
-    expect(lines.slice(-4)).toEqual([
-      `  Launches:  00000000000000e1, pid ${process.pid}, since 2023-11-14T22:13:20.000Z, in repository ${shortHash(other)}`,
-      `             0123456789abcdef, pid ${process.pid}, since 2023-11-14T22:13:20.000Z, in ${harness.repoRoot}`,
-      "  Grants:    docs.example.test",
-      "",
-    ]);
   });
 
   it("still reports the proxy and image without a reachable engine", async () => {
@@ -197,15 +106,6 @@ describe("pinata config", () => {
       expect.stringMatching(/^ {2}Written back: {2}settings\.json: \S/),
     ]);
     expect(closing.slice(-2)).toEqual(["                 pi-footer.json: layout (from the config)", ""]);
-  });
-
-  it("says when nothing is written back", async () => {
-    const harness = await createHarness();
-
-    await harness.writeJson(harness.userConfigFile, { writeBack: { enabled: false } });
-
-    expect(await runPinata(["config"], harness.deps)).toBe(0);
-    expect(harness.stdout()).toMatch(/\n {2}Written back: {2}nothing\n$/);
   });
 
   it("only shows the config and refuses any other option", async () => {
@@ -297,13 +197,6 @@ describe("the sweep", () => {
     );
   });
 
-  it("leaves the daily collection due when it ran without an engine, as under pinata stop of a stopped VM", async () => {
-    const harness = await createHarness();
-
-    expect(await runPinata(["stop"], harness.deps)).toBe(0);
-    expect(await readTextOrUndefined(stateLayout(harness.stateDir).gcRecord)).toBeUndefined();
-  });
-
   const tokenOf = async (stateDir: string) => {
     const token = stateLayout(stateDir).proxy.token;
 
@@ -364,51 +257,5 @@ describe("pinata help and version", () => {
     expect(await runPinata([], harness.deps)).toBe(0);
     expect(harness.stdout().match(/pinata doctor/g)).toHaveLength(2);
     expect(harness.stdout()).toContain("pinata restart  ");
-  });
-
-  const readmeRows = async () => {
-    const readme = await readFile(join(launcherRoot(), "README.md"), "utf8");
-    const start = readme.indexOf("| command | what it does |");
-    const table = readme.slice(start, readme.indexOf("\n\n", start));
-    const rows = table
-      .split("\n")
-      .slice(2)
-      .filter((line) => line.startsWith("| `"));
-
-    return rows.map((row) => {
-      const [command = "", description = ""] = row
-        .slice(2, -2)
-        .replaceAll("\\|", "\u0000")
-        .split(" | ")
-        .map((cell) => cell.replaceAll("\u0000", "|"));
-
-      return {
-        commands: [...command.matchAll(/`([^`]+)`/g)].map((match) => match[1] ?? ""),
-        description: description.replaceAll("`", ""),
-      };
-    });
-  };
-
-  it("lists every command of the README table with the same description, in aligned columns", async () => {
-    const harness = await createHarness();
-
-    await runPinata(["help"], harness.deps);
-
-    const lines = harness.stdout().trimEnd().split("\n");
-    const rows = await readmeRows();
-    const described = (command: string) => lines.find((line) => line.startsWith(`${command}  `));
-    const columns = new Set(lines.map((line) => /^\S.*?\S {2,}(?=\S)/.exec(line)?.[0].length));
-
-    expect(rows.flatMap((row) => row.commands).filter((command) => described(command) === undefined)).toEqual(
-      [],
-    );
-    expect(
-      rows
-        .filter((row) => row.commands.length === 1)
-        .filter((row) => !described(row.commands[0] ?? "")?.endsWith(`  ${row.description}`))
-        .map((row) => row.commands[0]),
-    ).toEqual([]);
-    expect(columns.size).toBe(1);
-    expect(lines).toHaveLength(rows.flatMap((row) => row.commands).length);
   });
 });

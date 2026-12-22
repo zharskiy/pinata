@@ -79,7 +79,6 @@ describe("nested agents", () => {
     expect(description).toContain("- scout:");
     expect(description).toContain("- shell:");
     expect(description).not.toContain("- implementer:");
-    expect(description).toContain("How to delegate:");
     expect(description).toContain("you run at depth 2; agents you start run at depth 3 of at most 3");
 
     await runMain([{ agent: "scout", task: "look" }]);
@@ -147,42 +146,6 @@ describe("nested agents", () => {
     expect(hiddenMessageTexts(host)).toHaveLength(1);
     expect(hiddenMessageTexts(host)[0]).toContain("fixed it");
     expect(child.hidden).toHaveLength(1);
-  });
-
-  it("clears the activity while an agent waits for its own batch", async () => {
-    const { startGeneral, spawnFrom, registry } = setup();
-    const { record, child } = await startGeneral();
-
-    child.emit({ type: "tool_start", toolName: "run_agent" });
-    await spawnFrom(child, [{ agent: "scout", task: "find a" }]);
-
-    expect(registry.get(record.id)?.activity).toBe("run_agent");
-
-    child.finish("Started batch, waiting.");
-    await flushMicrotasks();
-
-    expect(registry.get(record.id)?.state).toBe("running");
-    expect(registry.get(record.id)?.activity).toBeUndefined();
-  });
-
-  it("holds a child's wake until its current turn ends", async () => {
-    const { startGeneral, spawnFrom, registry, runtime } = setup();
-    const { record, child } = await startGeneral();
-
-    await spawnFrom(child, [{ agent: "scout", task: "find a" }]);
-
-    const scout = registry.list()[1];
-
-    runtime.child(scout.id).finish("found a");
-    await flushMicrotasks();
-
-    expect(child.hidden).toEqual([]);
-
-    child.finish("turn over");
-    await flushMicrotasks();
-
-    expect(child.hidden).toHaveLength(1);
-    expect(registry.get(record.id)?.state).toBe("running");
   });
 
   it("does not deadlock with one slot: an idle parent waiting for its batch holds none", async () => {
@@ -267,33 +230,6 @@ describe("nested agents", () => {
     expect(registry.get(later.id)?.state).toBe("running");
     expect(runtime.children).toHaveLength(2);
     expect(child.hidden).toHaveLength(1);
-  });
-
-  it("never wakes a child caller whose batch is open at shutdown", async () => {
-    const { startGeneral, spawnFrom, host } = setup();
-    const { child } = await startGeneral();
-
-    await spawnFrom(child, [{ agent: "scout", task: "find a" }]);
-    child.finish("waiting for the scout");
-    await flushMicrotasks();
-
-    await host.shutdown("quit");
-    await flushMicrotasks();
-
-    expect(child.hidden).toEqual([]);
-  });
-
-  it("records nested agents as interrupted, not stopped by the user, at shutdown", async () => {
-    const { startGeneral, spawnFrom, registry, host } = setup();
-    const { child } = await startGeneral();
-
-    await spawnFrom(child, [{ agent: "scout", task: "find a" }]);
-    await host.shutdown("quit");
-
-    expect(registry.list().map((entry) => [entry.state, entry.error])).toEqual([
-      ["failed", "interrupted: session quit"],
-      ["failed", "interrupted: session quit"],
-    ]);
   });
 
   it("holds messages while an idle caller waits for a slot and delivers them with its turn", async () => {

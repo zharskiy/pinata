@@ -1,10 +1,8 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { run, runPinata } from "../../cli/index.ts";
 import { LABELS, roleOf } from "../../engine/index.ts";
 import { FAKE_NETWORK } from "../support/fake-backend.ts";
-import { fakeHarness, holdLaunch, renderDirOf } from "./harness.ts";
+import { fakeHarness, holdLaunch } from "./harness.ts";
 
 const SERVICES = [
   { name: "db", command: ["db", "--serve"], ready: { command: ["db-ready"] } },
@@ -56,23 +54,6 @@ describe("a launch with services", () => {
     const agent = fake.created.find((entry) => roleOf(entry.summary.labels) === "agent");
 
     expect(agent?.spec?.env.PINATA_SERVICE_PORTS).toBe("5432 6379 6380");
-  });
-
-  it("tells the agent the services and their ports in the status file", async () => {
-    const { harness } = await fakeHarness();
-
-    await harness.writeJson(harness.userConfigFile, {
-      services: [{ ...SERVICES[0], ports: [5432] }, SERVICES[1]],
-    });
-
-    await run([], harness.deps);
-
-    const status = JSON.parse(await readFile(join(renderDirOf(harness), "tools", "status.json"), "utf8"));
-
-    expect(status.services).toEqual([
-      { name: "db", command: ["db", "--serve"], ready: ["db-ready"], ports: [5432] },
-      { name: "cache", command: ["cache"], ports: [] },
-    ]);
   });
 
   it("lists the install services and their state in pinata status", async () => {

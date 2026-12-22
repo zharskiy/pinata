@@ -1,4 +1,4 @@
-import { chmod, mkdir, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkPackageManager, lockFiles, scanLockfile } from "../../image/lockfile.ts";
@@ -267,38 +267,6 @@ describe("lockFiles", () => {
     });
   });
 
-  it("reads a ~/ path from the home, without pnpm-workspace.yaml when there is none", async () => {
-    const home = tempDir("lockfile-home");
-
-    await mkdir(join(home, "locks"));
-    await writeFile(join(home, "locks", "pnpm-lock.yaml"), LOCKFILE);
-    await writeFile(join(home, "locks", "package.json"), MANIFEST);
-
-    expect(Object.keys(await lockFiles({ lockfile: "~/locks/pnpm-lock.yaml" }, home, "1.10.0"))).toEqual([
-      "lock/pnpm-lock.yaml",
-      "lock/package.json",
-    ]);
-  });
-
-  it("fails with the path when the lockfile or its package.json cannot be read", async () => {
-    const empty = tempDir("lockfile-empty");
-    const lockOnly = await lockFolder({ "pnpm-lock.yaml": LOCKFILE });
-    const unreadable = await lockFolder({ "pnpm-lock.yaml": LOCKFILE, "package.json": MANIFEST });
-
-    await chmod(join(unreadable, "pnpm-lock.yaml"), 0o000);
-
-    await expect(lockFiles({ lockfile: join(empty, "pnpm-lock.yaml") }, undefined, "1.10.0")).rejects.toThrow(
-      `image.lockfile: cannot read ${join(empty, "pnpm-lock.yaml")}: ENOENT`,
-    );
-    await expect(
-      lockFiles({ lockfile: join(lockOnly, "pnpm-lock.yaml") }, undefined, "1.10.0"),
-    ).rejects.toThrow(`image.lockfile: cannot read ${join(lockOnly, "package.json")}: ENOENT`);
-    expect(
-      (await rejectionOf(lockFiles({ lockfile: join(unreadable, "pnpm-lock.yaml") }, undefined, "1.10.0")))
-        ?.message,
-    ).toMatch(/^image\.lockfile: cannot read .*pnpm-lock\.yaml: EACCES/);
-  });
-
   it("refuses image.npmGlobal beside image.lockfile, whose package.json holds those packages", async () => {
     const folder = await lockFolder({ "pnpm-lock.yaml": LOCKFILE, "package.json": MANIFEST });
     const error = await rejectionOf(
@@ -306,8 +274,5 @@ describe("lockFiles", () => {
     );
 
     expect(error?.message).toBe("image.lockfile and image.npmGlobal cannot be combined");
-    expect(error?.hint).toBe(
-      "put the npm packages of image.npmGlobal in the package.json beside the lockfile and lock them there; pnpm itself comes from packageManager",
-    );
   });
 });

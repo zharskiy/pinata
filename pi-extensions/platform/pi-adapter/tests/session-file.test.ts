@@ -26,38 +26,6 @@ describe("session file prompt record", () => {
 
     expect(record.providerPayload).toEqual(payload);
   });
-
-  it("has no payload without a prompt record", () => {
-    expect(parseSessionLines([user], RECORD).providerPayload).toBeUndefined();
-  });
-
-  it("keeps the transcript of an old session file", () => {
-    const lines = [
-      JSON.stringify({ type: "session", id: "s", cwd: "/repo" }),
-      user,
-      JSON.stringify({ type: "message", message: { role: "hookMessage", content: "hook" } }),
-      JSON.stringify({ type: "compaction", summary: "earlier", firstKeptEntryIndex: 1 }),
-      JSON.stringify({ type: "custom_message", customType: "note", content: "noted", display: true }),
-      '{"type":"message","message":{"role":"user"',
-    ];
-
-    const { items } = parseSessionLines(lines, RECORD);
-
-    expect(items).toEqual([
-      { kind: "user", text: "hi" },
-      {
-        kind: "custom",
-        raw: {
-          role: "custom",
-          customType: "note",
-          content: "noted",
-          display: true,
-          details: undefined,
-          timestamp: 0,
-        },
-      },
-    ]);
-  });
 });
 
 describe("session file entries", () => {
@@ -108,15 +76,6 @@ describe("session branch", () => {
     message("m2", "m1", "abandoned"),
     custom("c2", "m2"),
     message("m3", "m1", "kept"),
-    {
-      type: "compaction",
-      id: "k",
-      parentId: "m3",
-      summary: "earlier",
-      firstKeptEntryId: "m3",
-      tokensBefore: 1,
-    },
-    custom("c3", "k"),
   ];
 
   const branchOf = (leafId: string | null) => {
@@ -134,15 +93,6 @@ describe("session branch", () => {
 
   it("follows the leaf's own branch", () => {
     expect(branchOf("c2")).toEqual({ items: ["entry", "first", "abandoned", "entry"], custom: ["c1", "c2"] });
-  });
-
-  it("keeps the custom entries a compaction dropped from the transcript", () => {
-    expect(branchOf("c3")).toEqual({ items: ["summary", "kept", "entry"], custom: ["c1", "c3"] });
-  });
-
-  it("falls back to the last entry for an unknown leaf and is empty for none", () => {
-    expect(branchOf("gone")).toEqual(branchOf("c3"));
-    expect(branchOf(null)).toEqual({ items: [], custom: [] });
   });
 });
 

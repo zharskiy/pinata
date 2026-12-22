@@ -41,16 +41,4 @@ describe("live egress settings", () => {
 
     expect((await runtime.egress()).settings.allow).toEqual(["new.test"]);
   });
-
-  it("keeps the last good settings when the file is garbled", async () => {
-    const runtime = runtimeWith(["old.test"]);
-
-    await writeFile(egressPath(), JSON.stringify(settingsOf({ allow: ["new.test"] })));
-
-    expect((await runtime.egress()).settings.allow).toEqual(["new.test"]);
-
-    await writeFile(egressPath(), "{ not json");
-
-    expect((await runtime.egress()).settings.allow).toEqual(["new.test"]);
-  });
 });

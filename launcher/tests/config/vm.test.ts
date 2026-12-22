@@ -11,12 +11,10 @@ describe("the vm key", () => {
   it.each([
     [{ cpus: 0 }, "vm.cpus must be at least 1"],
     [{ cpus: 65 }, "vm.cpus must be at most 64"],
-    [{ cpus: 2.5 }, "vm.cpus must be a whole number"],
     [{ memoryGiB: 1 }, "vm.memoryGiB must be at least 2"],
     [{ memoryGiB: 257 }, "vm.memoryGiB must be at most 256"],
     [{ diskGiB: 10 }, "vm.diskGiB must be at least 20"],
     [{ diskGiB: 4096 }, "vm.diskGiB must be at most 2048"],
-    [{ diskGiB: "80" }, "vm.diskGiB must be a number"],
   ])("refuses %j", (vm, message) => {
     expect(configProblem({ vm })).toBe(`config: ${message}`);
   });

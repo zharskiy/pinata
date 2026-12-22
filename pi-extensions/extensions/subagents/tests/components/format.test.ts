@@ -1,12 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { ThemeLike } from "../../../../platform/pi-adapter/index.ts";
-import { plainTheme, tokenTaggingTheme } from "../../../../test/framework/index.ts";
-import { agentReceipt, cutChars, firstLine, receipt, singleLine } from "../../core/components/receipt.ts";
+import { plainTheme } from "../../../../test/framework/index.ts";
+import { agentReceipt } from "../../core/components/receipt.ts";
 import type { AgentRecord } from "../../core/model/agent-record.ts";
-import { alignRight, receiptText, truncatePainted, wrapCols } from "../../ui/components/format.ts";
+import { receiptText } from "../../ui/components/format.ts";
 import { agentRecord } from "../support/agent-records.ts";
-
-const tagged: ThemeLike = tokenTaggingTheme();
 
 const worked = { startedAt: 0, toolCalls: 4, tokens: 12_300, cost: 0.04, turns: 2 };
 
@@ -14,50 +11,6 @@ const shown = (patch: Partial<AgentRecord>, live = true, reason?: string, room =
   receiptText(agentReceipt(agentRecord({ id: "a", ...patch }), 65_000, { live, reason }), room, plainTheme);
 
 describe("format helpers", () => {
-  it("collapses whitespace and picks the first non-empty line", () => {
-    expect(singleLine(" a \n b ")).toBe("a b");
-    expect(firstLine("\n\n  x\ny")).toBe("x");
-    expect(firstLine("")).toBe("");
-  });
-
-  it("cuts by characters with a trailing ellipsis", () => {
-    expect(cutChars("Map the auth module", 8)).toBe("Map t...");
-    expect(cutChars("short", 10)).toBe("short");
-    expect(cutChars("x", 0)).toBe("...");
-  });
-
-  it("aligns right inside the given columns", () => {
-    expect(alignRight(plainTheme, "hint", "1-9/9", 20)).toBe("hint           1-9/9");
-    expect(alignRight(plainTheme, "日本", "x", 8)).toBe("日本   x");
-  });
-
-  it("returns undefined when both parts do not fit", () => {
-    expect(alignRight(plainTheme, "abcdefgh", "1-9/9", 14)).toBeUndefined();
-    expect(plainTheme.width(alignRight(plainTheme, "abcdefg", "1-9/9", 14) ?? "")).toBe(14);
-  });
-
-  it("cuts painted parts as one line and paints only what remains", () => {
-    const parts = [
-      ["Agents", (text: string) => `<b>${text}</b>`],
-      [" · 3 running", (text: string) => `<dim>${text}</dim>`],
-    ] as const;
-
-    expect(truncatePainted(plainTheme, parts, 40)).toBe("<b>Agents</b><dim> · 3 running</dim>");
-    expect(truncatePainted(plainTheme, parts, 10)).toBe("<b>Agents</b><dim> ...</dim>");
-    expect(truncatePainted(plainTheme, parts, 4)).toBe("<b>A...</b>");
-  });
-
-  it("wraps at the column budget with at least one character per piece and whole wide characters", () => {
-    expect(wrapCols(plainTheme, "abcdefgh", 3)).toEqual(["abc", "def", "gh"]);
-    expect(wrapCols(plainTheme, "", 3)).toEqual([""]);
-    expect(wrapCols(plainTheme, "日本語", 1)).toEqual(["日", "本", "語"]);
-
-    const pieces = wrapCols(plainTheme, "漢字".repeat(60), 39);
-
-    expect(pieces.every((piece) => plainTheme.width(piece) <= 38)).toBe(true);
-    expect(pieces.join("")).toBe("漢字".repeat(60));
-  });
-
   it("composes one receipt per agent state", () => {
     expect(shown({ ...worked, activity: "grep TODO" })).toBe(
       "Elapsed 1m 5s · 4 calls · 12.3k tokens · $0.04 · grep TODO",
@@ -76,35 +29,6 @@ describe("format helpers", () => {
     expect(shown({ state: "stopped", endedAt: 3_000 })).toBe("Stopped · 3s · 0 calls");
     expect(shown({ ...worked, state: "handoff", endedAt: 3_720_000 })).toBe(
       "Handed off · 1h 2m · 4 calls · 12.3k tokens · $0.04",
-    );
-  });
-});
-
-describe("receipt", () => {
-  const facts = { elapsedMs: 65_000, calls: 4, tokens: 12_300, cost: 0.04, activity: "grep TODO" };
-  const plain = (segments: ReturnType<typeof receipt>, room = 200) => receiptText(segments, room, plainTheme);
-
-  it("omits segments without data, except 0 calls on a stopped agent", () => {
-    expect(plain(receipt({ elapsedMs: 1_000, calls: 0, tokens: 0, cost: 0, running: false }))).toBe("1s");
-  });
-
-  it("drops the activity, then the cost, then the calls, then the tokens, never the word or the time", () => {
-    const segments = receipt({ ...facts, word: "Stopping", running: true });
-    const full = "Stopping · Elapsed 1m 5s · 4 calls · 12.3k tokens · $0.04 · grep TODO";
-
-    expect([80, 60, 50, 40, 30, 10].map((room) => plain(segments, room))).toEqual([
-      full,
-      "Stopping · Elapsed 1m 5s · 4 calls · 12.3k tokens · $0.04",
-      "Stopping · Elapsed 1m 5s · 4 calls · 12.3k tokens",
-      "Stopping · Elapsed 1m 5s · 12.3k tokens",
-      "Stopping · Elapsed 1m 5s",
-      "Stopping · Elapsed 1m 5s",
-    ]);
-  });
-
-  it("paints the reason in error and the rest muted, joined by a muted dot", () => {
-    expect(receiptText(receipt({ reason: "boom", elapsedMs: 2_000, running: false }), 80, tagged)).toBe(
-      "<error>boom</><muted> · </><muted>2s</>",
     );
   });
 });

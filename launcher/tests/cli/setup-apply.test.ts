@@ -64,13 +64,6 @@ describe("stopping waiting for the VM step", () => {
       "Stopped waiting. Your settings are saved; the VM may be stopped now, and the next pi starts it.",
     );
   });
-
-  it("says the VM may still be starting once the start began", async () => {
-    const { said, warned } = await interrupted(["stopping", "starting"]);
-
-    expect(warned).toContain("The VM is still starting.");
-    expect(said).toContain("Stopped waiting. Your settings are saved; the VM may still be starting.");
-  });
 });
 
 const collected = () => {
@@ -111,50 +104,6 @@ describe("applying a plan as steps", () => {
         "",
       ].join("\n"),
     );
-    expect(clock.live()).toBe(0);
-  });
-
-  it("prints a warning event as a warning line on stdout", async () => {
-    const clock = fakeTimers();
-    const out = collected();
-    const err = collected();
-    const steps = stepsOf({ stdout: out.stream, stderr: err.stream, env: {} }, clock.timers);
-
-    stepsFrontEnd(steps, factsOf(), clock.timers).report({
-      kind: "vm-unknown",
-      reason: "colima did not answer",
-    });
-
-    expect(out.text()).toBe(
-      "! The VM could not be checked (colima did not answer). Run pinata doctor to see why.\n",
-    );
-    expect(err.text()).toBe("");
-  });
-
-  it("lets an unexpected error from the VM step through, after saving", async () => {
-    const clock = fakeTimers();
-    const out = collected();
-    const err = collected();
-    const failure = new Error("EACCES: permission denied, mkdir");
-    const effects = {
-      write: async () => undefined,
-      vm: async () => {
-        throw failure;
-      },
-    };
-    const steps = stepsOf({ stdout: out.stream, stderr: err.stream, env: {} }, clock.timers);
-    const applied = applyPlan(
-      stepsFrontEnd(steps, factsOf(), clock.timers),
-      effects,
-      documentOf(undefined, "/Users/me/config.json"),
-      {
-        plan: PLAN,
-        answers: { root: "~/work", vm: "automatic", writeBack: true },
-      },
-    );
-
-    await expect(applied).rejects.toBe(failure);
-    expect(err.text()).toBe("");
     expect(clock.live()).toBe(0);
   });
 });

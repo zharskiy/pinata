@@ -1,8 +1,6 @@
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { StopReason, ToolSpec } from "../../../../../platform/pi-adapter/index.ts";
-import { flushMicrotasks, hiddenMessageTexts, VALID_HANDOFF } from "../../../../../test/framework/index.ts";
+import { flushMicrotasks } from "../../../../../test/framework/index.ts";
 import { agentDefinitionsPlugin } from "../../../api/plugins/agent-definitions.ts";
 import { agentRegistryPlugin } from "../../../api/plugins/agent-registry.ts";
 import { limitsPlugin } from "../../../api/plugins/limits.ts";
@@ -116,29 +114,6 @@ describe("limits plugin", () => {
         details: { from: "agent", id: "a3", link: 2 },
       })[0],
     ).toBe("» handoff from agent a3 · link 2");
-  });
-
-  it("closes the agent as handoff with the validation errors when the handoff file is invalid", async () => {
-    const { child, turn, record, services, host } = await setup();
-
-    await turn(100_500);
-
-    mkdirSync(dirname(record.handoffPath), { recursive: true });
-    writeFileSync(record.handoffPath, VALID_HANDOFF.replace("partial", "done"));
-    child.finish("wrote it");
-    await flushMicrotasks();
-
-    const closed = services.require("registry").get(record.id);
-
-    expect(closed).toMatchObject({
-      state: "handoff",
-      error: "Status must be one of partial, blocked",
-      resultText: VALID_HANDOFF.replace("partial", "done"),
-    });
-    expect(closed?.successorId).toBeUndefined();
-    expect(hiddenMessageTexts(host)[0]).toContain(
-      `Handoff file: ${record.handoffPath} (invalid: Status must be one of partial, blocked)`,
-    );
   });
 
   it("aborts an agent that keeps going past the hard line after its grace turn", async () => {

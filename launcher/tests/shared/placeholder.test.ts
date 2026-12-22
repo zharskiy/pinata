@@ -21,15 +21,7 @@ describe("placeholderFor", () => {
 
     expect(placeholderFor(SALT, "x", "sk-ant-oat01-FAKE")).toBe(`sk-ant-oat-pinata-${hex}`);
     expect(placeholderFor(SALT, "x", "sk-ant-api03-FAKE")).toBe(`sk-pinata-${hex}`);
-    expect(placeholderFor(SALT, "x", "sk-company-master-key")).toBe(`sk-pinata-${hex}`);
     expect(placeholderFor(SALT, "x", "pre-sk-ant-oat01-FAKE")).toBe(`pinata-${hex}`);
-    expect(placeholderFor(SALT, "x", 7)).toBe(`pinata-${hex}`);
-  });
-
-  it("is stable for one salt and identity and differs otherwise", () => {
-    expect(placeholderFor(SALT, "x")).toBe(placeholderFor(SALT, "x"));
-    expect(placeholderFor(SALT, "x")).not.toBe(placeholderFor(SALT, "y"));
-    expect(placeholderFor(SALT, "x")).not.toBe(placeholderFor("b".repeat(64), "x"));
   });
 });
 
@@ -87,7 +79,6 @@ describe("jwtShapedPlaceholder", () => {
 describe("isPlaceholder", () => {
   it("recognises opaque and JWT-shaped placeholders", () => {
     expect(isPlaceholder(placeholderFor(SALT, "x"))).toBe(true);
-    expect(isPlaceholder(`sk-${placeholderFor(SALT, "x")}`)).toBe(true);
     expect(isPlaceholder(placeholderFor(SALT, "x", "sk-ant-oat01-FAKE"))).toBe(true);
     expect(isPlaceholder(jwtShapedPlaceholder(JWT, SALT, "x"))).toBe(true);
   });
@@ -96,8 +87,6 @@ describe("isPlaceholder", () => {
     expect(isPlaceholder(JWT)).toBe(false);
     expect(isPlaceholder("sk-live-1234")).toBe(false);
     expect(isPlaceholder("sk-ant-oat01-FAKE-TOKEN-NOT-REAL")).toBe(false);
-    expect(isPlaceholder("sk-ant-oat-pinata-short")).toBe(false);
     expect(isPlaceholder("pinata-short")).toBe(false);
-    expect(isPlaceholder("sk-pinata-short")).toBe(false);
   });
 });

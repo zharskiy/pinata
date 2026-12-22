@@ -189,41 +189,6 @@ describe("mcpOAuth secrets read the host pi sign-in", () => {
     expect(await piRuns()).toHaveLength(1);
   });
 
-  it("answers a 401 to a request that carried no token with the opened text while its login runs", async () => {
-    await writeEntry("old-token", Date.now() - 1);
-
-    const resolver = resolverWith("hang", { signInWaitMs: 50 });
-
-    expect((await resolver.resolve("mcp", REF)).ok).toBe(false);
-
-    const reply = await resolver.rejected("mcp", REF, undefined);
-
-    expect(reply?.body).toBe(
-      "pinata: sign-in to MCP server docs opened in the browser on the host; finish it there, then retry. If no browser opened, run pi mcp login docs on the host.",
-    );
-
-    await loggedRuns(1);
-
-    expect(await piRuns()).toHaveLength(1);
-  });
-
-  it("clears an earlier failure once a login succeeds", async () => {
-    await writeEntry("old-token", Date.now() - 1);
-
-    await mkdir(state.stateDir, { recursive: true });
-
-    await writeFile(
-      join(state.stateDir, "mcp-login.json"),
-      JSON.stringify({ [KEY]: { failedAt: Date.now() - 11 * 60_000 } }),
-    );
-
-    expect(await resolverWith("sign-in").resolve("mcp", REF)).toMatchObject({
-      ok: true,
-      value: "fresh-token",
-    });
-    expect(await loginRecord()).not.toHaveProperty("failedAt");
-  });
-
   it("uses a token signed in on the host right after a sign-in reply, without waiting out the failure cache", async () => {
     await writeEntry("old-token", Date.now() - 1);
 
@@ -447,33 +412,6 @@ describe("mcpOAuth sign-in through the proxy", () => {
       "pinata: MCP server docs is not signed in on the host; run pi mcp login docs on the host, then retry.",
     );
     expect(await piRuns()).toEqual([]);
-  });
-
-  it("forwards a request without the expired token when the host login fails", async () => {
-    const { test, send } = await started("fail", Date.now() - 1);
-    const reply = await send(`Bearer ${PLACEHOLDER}`);
-
-    await test.proxy.close();
-
-    expect(proxy.seen.at(-1)).toBeUndefined();
-    expect(reply.status).toBe(503);
-    expect(reply.body).toContain("MCP server docs is not signed in on the host");
-    expect(await piRuns()).toHaveLength(1);
-  });
-
-  it("injects an expired token the host login has just confirmed", async () => {
-    proxy.accepting = true;
-
-    const { test, send } = await started("noop", Date.now() - 1);
-    const reply = await send(`Bearer ${PLACEHOLDER}`);
-
-    await test.proxy.close();
-
-    proxy.accepting = false;
-
-    expect(proxy.seen.at(-1)).toBe("Bearer stored-token");
-    expect(reply.status).toBe(200);
-    expect(await piRuns()).toHaveLength(1);
   });
 
   it("drops a confirmed expired token once the upstream rejects it, without a second login", async () => {

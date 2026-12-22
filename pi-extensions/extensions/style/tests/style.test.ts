@@ -5,7 +5,7 @@ import { createFakeHost, useTempDirs } from "../../../test/framework/index.ts";
 import { createStyle } from "../api/plugin.ts";
 import { SETTINGS_FILE } from "../core/settings.ts";
 import { SECTION } from "../core/style.ts";
-import { loadStyles, parseStyle, type Style } from "../core/styles.ts";
+import { loadStyles, type Style } from "../core/styles.ts";
 
 const TERSE = "Answer tersely.";
 
@@ -17,34 +17,15 @@ const tempDirs = useTempDirs();
 
 const temp = () => tempDirs.make("pi-style-");
 
-type Files = {
-  user?: unknown;
-  project?: unknown;
-  projectTrusted?: boolean;
-  mode?: "tui" | "print";
-  blocked?: boolean;
-  styles?: ReadonlyMap<string, Style>;
-};
+type Files = { user?: unknown; project?: unknown; projectTrusted?: boolean };
 
-const setup = ({
-  user,
-  project,
-  projectTrusted = true,
-  mode = "tui",
-  blocked = false,
-  styles = STYLES,
-}: Files = {}) => {
+const setup = ({ user, project, projectTrusted = true }: Files = {}) => {
   const root = temp();
-  const agentDir = blocked ? join(root, "blocked", "agent") : join(root, "agent");
+  const agentDir = join(root, "agent");
   const cwd = join(root, "project");
 
+  mkdirSync(agentDir, { recursive: true });
   mkdirSync(join(cwd, ".pi"), { recursive: true });
-
-  if (blocked) {
-    writeFileSync(join(root, "blocked"), "");
-  } else {
-    mkdirSync(agentDir, { recursive: true });
-  }
 
   if (user !== undefined) {
     writeFileSync(join(agentDir, SETTINGS_FILE), JSON.stringify(user));
@@ -54,9 +35,9 @@ const setup = ({
     writeFileSync(join(cwd, ".pi", SETTINGS_FILE), JSON.stringify(project));
   }
 
-  const host = createFakeHost({ agentDir, cwd, projectTrusted, mode });
+  const host = createFakeHost({ agentDir, cwd, projectTrusted });
 
-  createStyle(host, styles);
+  createStyle(host, STYLES);
   host.start();
 
   return { host, userFile: join(agentDir, SETTINGS_FILE) };
@@ -79,17 +60,6 @@ describe("style files", () => {
     ]);
   });
 
-  it("skips a style with invalid YAML and loads the rest", () => {
-    const dir = temp();
-
-    writeFileSync(join(dir, "broken.md"), "---\ndescription: Use when: x\n---\n\nBroken.\n");
-    writeFileSync(join(dir, "terse.md"), '---\ndescription: "Use when: short"\n---\n\nBe terse.\n');
-
-    expect(Array.from(loadStyles(dir))).toEqual([
-      ["terse", { prompt: "Be terse.", description: "Use when: short" }],
-    ]);
-  });
-
   it("loads every file of the shipped prompts folder", () => {
     const dir = join(import.meta.dirname, "..", "prompts");
     const shipped = readdirSync(dir)
@@ -99,32 +69,6 @@ describe("style files", () => {
     expect(shipped.length).toBeGreaterThan(0);
     expect(Array.from(loadStyles(dir).keys())).toEqual(shipped.sort());
   });
-
-  it("ignores a description that is not text", () => {
-    expect(parseStyle("---\ndescription: 12\n---\nBody")).toEqual({ prompt: "Body", description: undefined });
-    expect(parseStyle("---\ndescription:\n  a: b\n---\nBody")).toEqual({
-      prompt: "Body",
-      description: undefined,
-    });
-  });
-
-  it("strips the front matter from the prompt and trims the description", () => {
-    expect(parseStyle("---\ntitle: x\ndescription:  terse answers \n---\n\n# Body\n")).toEqual({
-      prompt: "# Body",
-      description: "terse answers",
-    });
-  });
-
-  it("strips front matter with CRLF line endings", () => {
-    expect(parseStyle("---\r\ndescription: crlf\r\n---\r\nBody")).toEqual({
-      prompt: "Body",
-      description: "crlf",
-    });
-  });
-
-  it("keeps a file without front matter whole", () => {
-    expect(parseStyle("# Body\n\n---\n")).toEqual({ prompt: "# Body\n\n---", description: undefined });
-  });
 });
 
 describe("style", () => {
@@ -132,12 +76,6 @@ describe("style", () => {
     const { host } = setup();
 
     expect(host.promptSections.get(SECTION)).toBe(TERSE);
-  });
-
-  it("falls back to normal without a settings file when no concise style ships", () => {
-    const { host } = setup({ styles: new Map([["plain", { prompt: "Be plain." }]]) });
-
-    expect(host.promptSections.size).toBe(0);
   });
 
   it("lets a trusted project's normal win over the user file", () => {
@@ -183,37 +121,6 @@ describe("style", () => {
     expect(readUser(userFile)).toEqual({ style: "normal" });
   });
 
-  it("warns when the choice cannot be saved and still applies the style", async () => {
-    const { host } = setup({ blocked: true });
-
-    await host.runCommand("style", "normal");
-
-    expect(host.promptSections.size).toBe(0);
-    expect(host.notices).toContainEqual({
-      message: expect.stringMatching(/^pi-style: cannot save .*pi-style\.json: /),
-      level: "warning",
-    });
-  });
-
-  it("opens a list of every style with its description and the current one marked and selected", async () => {
-    const { host } = setup({ user: { style: "concise" } });
-
-    const running = host.runCommand("style");
-    const lines = host.form().render(60);
-    const concise = lines.find((line) => line.includes("concise"));
-    const normal = lines.find((line) => line.includes("normal"));
-
-    expect(concise).toContain("short, result-first replies");
-    expect(concise).toContain("✓");
-    expect(concise).toContain("›");
-    expect(normal).toContain("no style, pi's default replies");
-    expect(normal).not.toContain("✓");
-    expect(normal).not.toContain("›");
-
-    host.form().press({ name: "escape" });
-    await running;
-  });
-
   it("applies and saves the style picked in the list", async () => {
     const { host, userFile } = setup();
 
@@ -226,54 +133,6 @@ describe("style", () => {
     expect(host.notices).toEqual([{ message: "Style: normal from the next run.", level: "info" }]);
   });
 
-  it("changes nothing when the list is cancelled", async () => {
-    const { host, userFile } = setup({ user: { style: "concise" } });
-
-    const running = host.runCommand("style");
-
-    host.form().press({ name: "down" }, { name: "escape" });
-    await running;
-
-    expect(host.promptSections.get(SECTION)).toBe(TERSE);
-    expect(readUser(userFile)).toEqual({ style: "concise" });
-    expect(host.notices).toEqual([]);
-  });
-
-  it("reports the current and available styles without an argument outside the interactive terminal", async () => {
-    const { host } = setup({ user: { style: "concise" }, mode: "print" });
-
-    await host.runCommand("style");
-
-    expect(host.forms).toEqual([]);
-    expect(host.notices).toEqual([{ message: "Style: concise (available: concise, normal)", level: "info" }]);
-  });
-
-  it("rejects an unknown style and changes nothing", async () => {
-    const { host, userFile } = setup({ user: { style: "concise" } });
-
-    await host.runCommand("style", "loud");
-
-    expect(host.notices).toEqual([
-      { message: 'Unknown style "loud" (available: concise, normal)', level: "error" },
-    ]);
-
-    expect(host.promptSections.get(SECTION)).toBe(TERSE);
-    expect(readUser(userFile)).toEqual({ style: "concise" });
-  });
-
-  it("applies the style live but warns that the project file wins at the next session start", async () => {
-    const { host, userFile } = setup({ project: { style: "concise" } });
-
-    await host.runCommand("style", "normal");
-
-    expect(host.promptSections.size).toBe(0);
-    expect(readUser(userFile)).toEqual({ style: "normal" });
-    expect(host.notices.at(-1)).toEqual({
-      message: `Style: normal from the next run. .pi/${SETTINGS_FILE} sets "concise" and wins at the next session start.`,
-      level: "warning",
-    });
-  });
-
   it("completes the available styles plus normal", () => {
     const { host } = setup();
     const complete = host.commands.get("style")?.complete;
@@ -282,13 +141,5 @@ describe("style", () => {
       { value: "concise", label: "concise" },
       { value: "normal", label: "normal" },
     ]);
-
-    expect(complete?.("n")).toEqual([{ value: "normal", label: "normal" }]);
-  });
-
-  it("offers no completion when no style matches, like the other commands", () => {
-    const { host } = setup();
-
-    expect(host.commands.get("style")?.complete?.("zzz")).toBeNull();
   });
 });

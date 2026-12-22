@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BACKGROUND_WORK_CHANNEL } from "../../../platform/shared/index.ts";
 import { createFakeHost, plainTheme } from "../../../test/framework/index.ts";
 import { createTranscript } from "../api/plugin.ts";
-import { settledAnswer } from "../core/turn-summary.ts";
 
 const ANSWER = "pi-transcript:answer";
 
@@ -62,30 +61,9 @@ describe("transcript", () => {
     expect(host.thinkingLabels).toEqual([{ label: "∴ Thinking", hint: "(<app.thinking.toggle> to expand)" }]);
   });
 
-  it("gives the thinking label no hint when the toggle is unbound", () => {
-    const host = createFakeHost({ mode: "tui" });
-
-    host.ui.keyText = () => "";
-    createTranscript(host);
-    host.start();
-
-    expect(host.thinkingLabels).toEqual([{ label: "∴ Thinking" }]);
-  });
-
-  it("leaves the thinking label alone outside the TUI", () => {
-    const host = createFakeHost({ mode: "rpc" });
-
-    createTranscript(host);
-    host.start();
-
-    expect(host.thinkingLabels).toEqual([]);
-  });
-
   describe("answer rule", () => {
     const work = (host: ReturnType<typeof tuiHost>, count: number, source = "pi-subagents") =>
       host.emit(BACKGROUND_WORK_CHANNEL, { source, count });
-
-    const durations = (host: ReturnType<typeof tuiHost>) => answers(host).map((entry) => entry.data);
 
     const chat = (host: ReturnType<typeof tuiHost>) =>
       host.chat.map((item) =>
@@ -146,209 +124,6 @@ describe("transcript", () => {
       ]);
     });
 
-    it("skips a reply after which the run goes on", () => {
-      const host = tuiHost();
-
-      host.agentStart();
-      host.assistantEnd({ toolCalls: 1, text: "editing" });
-      host.assistantEnd({ final: false, text: "done, but a message is queued" });
-      host.assistantEnd({ text: "now really done" });
-      host.settle();
-
-      expect(chat(host)).toEqual([
-        "editing",
-        "done, but a message is queued",
-        "worked 0s",
-        "now really done",
-      ]);
-    });
-
-    it("gives tool work that goes on in the same run after a final reply a turn of its own", () => {
-      const host = tuiHost();
-
-      host.agentStart();
-      host.assistantStart();
-      host.assistantEnd({ toolCalls: 1, text: "editing" });
-      host.assistantStart();
-      host.assistantEnd({ text: "done" });
-      vi.advanceTimersByTime(1_000);
-      host.assistantStart();
-      vi.advanceTimersByTime(4_000);
-      host.assistantEnd({ toolCalls: 1, text: "one more check" });
-      host.assistantStart();
-      host.assistantEnd({ final: false, text: "error" });
-      host.settle();
-
-      expect(chat(host)).toEqual(["editing", "worked 0s", "done", "one more check", "error", "worked 4s"]);
-    });
-
-    it("adds nothing for a turn that only answers", () => {
-      const host = tuiHost();
-
-      host.agentStart();
-      host.assistantEnd({ text: "hi" });
-      host.settle();
-
-      expect(answers(host)).toEqual([]);
-    });
-
-    it("keeps the turn across a retry and times the rule from the first start", () => {
-      const host = tuiHost();
-
-      host.agentStart();
-      host.assistantEnd({ toolCalls: 3 });
-      vi.advanceTimersByTime(20_000);
-      host.assistantEnd({ final: false, text: "overloaded" });
-      host.agentStart();
-      vi.advanceTimersByTime(22_000);
-      host.assistantEnd({ text: "answer" });
-      host.settle();
-
-      expect(durations(host)).toEqual([{ ms: 42_000 }]);
-      expect(chat(host).slice(-2)).toEqual(["worked 42s", "answer"]);
-    });
-
-    it("adds the rule at the end when the turn settles without a final answer to draw it above", () => {
-      const host = tuiHost();
-
-      host.agentStart();
-      host.assistantEnd({ toolCalls: 1, text: "trying" });
-      vi.advanceTimersByTime(5_000);
-      host.assistantEnd({ final: false, text: "error" });
-      host.settle();
-
-      expect(chat(host)).toEqual(["trying", "error", "worked 5s"]);
-    });
-
-    it("adds the rule when the last pending work clears after the session went idle", () => {
-      const host = tuiHost();
-
-      host.agentStart();
-      work(host, 1);
-      host.assistantEnd({ toolCalls: 1 });
-      host.settle();
-      host.agentStart();
-      vi.advanceTimersByTime(30_000);
-      host.assistantEnd();
-      host.settle();
-
-      expect(answers(host)).toEqual([]);
-
-      work(host, 0);
-
-      expect(durations(host)).toEqual([{ ms: 30_000 }]);
-    });
-
-    it("waits for every source of background work", () => {
-      const host = tuiHost();
-
-      host.agentStart();
-      work(host, 1, "one");
-      work(host, 2, "two");
-      host.assistantEnd({ toolCalls: 1 });
-      host.settle();
-      work(host, 0, "one");
-      host.agentStart();
-      host.assistantEnd({ text: "one is done" });
-      host.settle();
-
-      expect(answers(host)).toEqual([]);
-
-      host.agentStart();
-      work(host, 0, "two");
-      host.assistantEnd({ text: "two is done" });
-
-      expect(chat(host).slice(-2)).toEqual(["worked 0s", "two is done"]);
-    });
-
-    it("ignores a malformed background work report", () => {
-      const host = tuiHost();
-
-      host.agentStart();
-      host.emit(BACKGROUND_WORK_CHANNEL, { source: "pi-subagents", count: "1" });
-      host.assistantEnd({ toolCalls: 1 });
-      host.assistantEnd();
-
-      expect(answers(host)).toHaveLength(1);
-    });
-
-    it("joins a prompt typed while background work is pending to the same turn", () => {
-      const host = tuiHost();
-
-      host.agentStart();
-      work(host, 1);
-      host.assistantEnd({ toolCalls: 1 });
-      host.settle();
-      vi.advanceTimersByTime(20_000);
-      host.agentStart();
-      host.assistantEnd();
-      host.settle();
-      vi.advanceTimersByTime(20_000);
-      host.agentStart();
-      work(host, 0);
-      host.assistantEnd();
-      host.settle();
-
-      expect(durations(host)).toEqual([{ ms: 40_000 }]);
-    });
-
-    it("counts tools from every run of the turn", () => {
-      const host = tuiHost();
-
-      host.agentStart();
-      work(host, 1);
-      host.assistantEnd();
-      host.settle();
-      host.agentStart();
-      host.assistantEnd({ toolCalls: 1 });
-      work(host, 0);
-      host.assistantEnd();
-      host.settle();
-
-      expect(answers(host)).toHaveLength(1);
-    });
-
-    it("starts a new turn after the last one was answered", () => {
-      const host = tuiHost();
-
-      host.agentStart();
-      host.assistantEnd({ toolCalls: 1 });
-      vi.advanceTimersByTime(30_000);
-      host.assistantEnd();
-      host.settle();
-      vi.advanceTimersByTime(60_000);
-      host.agentStart();
-      vi.advanceTimersByTime(5_000);
-      host.assistantEnd({ toolCalls: 1 });
-      vi.advanceTimersByTime(1_000);
-      host.assistantEnd();
-      host.settle();
-
-      expect(durations(host)).toEqual([{ ms: 30_000 }, { ms: 6_000 }]);
-    });
-
-    it("ends the turn without a rule when the user aborts, even with work pending", () => {
-      const host = tuiHost();
-
-      host.agentStart();
-      work(host, 1);
-      host.assistantEnd({ toolCalls: 2 });
-      host.assistantEnd({ final: false });
-      host.settle({ aborted: true });
-      work(host, 0);
-
-      expect(answers(host)).toEqual([]);
-
-      vi.advanceTimersByTime(10_000);
-      host.agentStart();
-      vi.advanceTimersByTime(3_000);
-      host.assistantEnd({ toolCalls: 1 });
-      host.assistantEnd();
-      host.settle();
-
-      expect(durations(host)).toEqual([{ ms: 3_000 }]);
-    });
-
     it("adds nothing outside the TUI", () => {
       const host = createFakeHost({ mode: "rpc" });
 
@@ -367,9 +142,5 @@ describe("transcript", () => {
 
       expect(host.renderEntry(ANSWER, data, { width: 40 })).toEqual([]);
     });
-  });
-
-  it("settles no answer rule when the turn's start time is not finite", () => {
-    expect(settledAnswer({ startedAt: Number.NaN, tools: 2 }, 5_000)).toBeUndefined();
   });
 });

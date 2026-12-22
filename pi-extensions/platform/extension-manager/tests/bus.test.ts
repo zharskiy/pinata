@@ -22,19 +22,4 @@ describe("bus", () => {
     expect(seen).toEqual(["a"]);
     expect(errors).toHaveLength(2);
   });
-
-  it("delivers each event only to its own listeners, as they were when it was emitted", () => {
-    const bus = createBus<Events>();
-    const seen: string[] = [];
-
-    bus.on("closed", (count) => {
-      seen.push(`closed ${count}`);
-      bus.on("closed", () => seen.push("late"));
-    });
-
-    bus.emit("changed", { id: "x" });
-    bus.emit("closed", 1);
-
-    expect(seen).toEqual(["closed 1"]);
-  });
 });

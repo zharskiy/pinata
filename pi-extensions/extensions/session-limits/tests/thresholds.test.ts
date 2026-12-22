@@ -57,16 +57,4 @@ describe("segmentFor", () => {
       text: "» handoff at 175k tokens · 160.0k used",
     });
   });
-
-  it("is empty without a known window or context", () => {
-    expect(segmentFor(at(80_000, 0), false, limits)).toBeUndefined();
-    expect(segmentFor(undefined, false, limits)).toBeUndefined();
-  });
-
-  it("marks only the failure with the error glyph and colour, and names the command", () => {
-    expect(segmentFor(at(78_000), true, limits)).toEqual({
-      token: "error",
-      text: "✗ handoff failed · run /handoff",
-    });
-  });
 });

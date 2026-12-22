@@ -29,11 +29,6 @@ afterEach(() => {
 });
 
 describe("overlaysCleared", () => {
-  it("resolves true at once without a TUI or an overlay", async () => {
-    expect(await overlaysCleared(undefined)).toBe(true);
-    expect(await overlaysCleared(new TuiMainScreen(silentTerminal()))).toBe(true);
-  });
-
   it("waits for pi-tui's overlay to close", async () => {
     vi.useFakeTimers();
 

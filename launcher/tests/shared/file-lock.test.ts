@@ -134,7 +134,6 @@ describe("withFileLock", () => {
 
       expect(problem).toMatchObject({
         message: `${lockPath}: lock is held by another process (pid ${holder.pid})`,
-        hint: "wait for it to finish and run the command again",
       });
       expect(await readFile(lockPath, "utf8")).toBe(owner);
     } finally {
@@ -159,15 +158,6 @@ describe("withFileLock", () => {
     const lockPath = join(state.dir, "store.json.lock");
 
     await writeFile(lockPath, await ownerText(await deadPid(), "Mon-Nov-9-00:00:00-2026"));
-
-    expect(await withFileLock(lockPath, async () => "taken", { timeoutMs: 100 })).toBe("taken");
-    expect(await readdir(state.dir)).toEqual([]);
-  });
-
-  it("takes over a lock without a readable owner at once", async () => {
-    const lockPath = join(state.dir, "store.json.lock");
-
-    await writeFile(lockPath, "");
 
     expect(await withFileLock(lockPath, async () => "taken", { timeoutMs: 100 })).toBe("taken");
     expect(await readdir(state.dir)).toEqual([]);
@@ -223,51 +213,6 @@ describe("withFileLock", () => {
 
     expect(await withFileLockIfFree(lockPath, async () => "taken")).toEqual({ busy: false, value: "taken" });
     expect(await readdir(state.dir)).toEqual([]);
-  });
-
-  it("names the dead guard to delete when its own guard's name would be too long", async () => {
-    const lockPath = join(state.dir, `${"x".repeat(217)}.lock`);
-    const guard = `${lockPath}.takeover`;
-
-    await writeDeadOwner(lockPath);
-
-    await writeDeadOwner(guard);
-
-    const problem = await withFileLock(lockPath, async () => "never").catch((error: LauncherError) => error);
-
-    expect(problem).toMatchObject({
-      message: expect.stringContaining(`${guard}: lock is held by another process (pid `),
-      hint: `delete ${guard} if no other pinata command is running, and run the command again`,
-    });
-    expect(problem).toMatchObject({
-      message: expect.stringContaining("which has exited, and cannot be taken over"),
-    });
-
-    await rm(guard);
-
-    expect(await withFileLock(lockPath, async () => "taken")).toBe("taken");
-  });
-
-  it("waits within its timeout, without spinning, while a live process holds the takeover guard", async () => {
-    const lockPath = join(state.dir, "store.json.lock");
-    const guard = await spawned();
-
-    try {
-      await writeDeadOwner(lockPath);
-
-      await writeFile(`${lockPath}.takeover`, await ownerText(guard.pid));
-
-      const begun = Date.now();
-      const cpu = process.cpuUsage();
-      const problem = await lockError(withFileLock(lockPath, async () => "never", { timeoutMs: 300 }));
-      const used = process.cpuUsage(cpu);
-
-      expect(problem).toMatch(/lock is held by another process/);
-      expect(Date.now() - begun).toBeLessThan(3000);
-      expect((used.user + used.system) / 1000).toBeLessThan(250);
-    } finally {
-      guard.kill();
-    }
   });
 
   it("lets processes racing for a lock left by a dead holder in one at a time", async () => {

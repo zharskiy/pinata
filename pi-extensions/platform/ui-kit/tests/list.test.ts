@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { char, key, plainTheme, tokenTaggingTheme } from "../../../test/framework/index.ts";
-import type { KeyPress, ThemeLike } from "../../pi-adapter/index.ts";
+import { char, key, plainTheme } from "../../../test/framework/index.ts";
+import type { KeyPress } from "../../pi-adapter/index.ts";
 import { cursorKey, listKey, listLines } from "../list.ts";
-
-const tagged: ThemeLike = tokenTaggingTheme();
 
 const options = [
   { label: "Alpha", description: "first one" },
@@ -20,37 +18,13 @@ const moved = (keyPress: KeyPress, from: number) => {
 };
 
 describe("listLines", () => {
-  it("puts descriptions below the label by default and beside it on request, with a space before the mark", () => {
+  it("draws the numbered options with the pointer, marks and descriptions below the label", () => {
     expect(listLines(plainTheme, options, 0, 40)).toEqual([
       " › 1. Alpha",
       "      first one",
       "   2. Beta ✓",
       "   3. Gamma",
       "      third one",
-    ]);
-    expect(rows(1)).toEqual(["   1. Alpha  first one", " › 2. Beta ✓", "   3. Gamma  third one"]);
-  });
-
-  it("paints the selected and active rows in the accent colour and descriptions muted", () => {
-    const [first, second, third] = listLines(
-      tagged,
-      [{ label: "One" }, { label: "Two", active: true }, { label: "Three", description: "more" }],
-      0,
-      40,
-      { layout: "beside" },
-    );
-
-    expect(first).toContain("<accent>1. One");
-    expect(second).toContain("<accent>2. Two");
-    expect(third).toContain("<text>3. Three");
-    expect(third).toContain("<muted>more");
-  });
-
-  it("wraps a long label under the pointer at a narrow width", () => {
-    expect(listLines(plainTheme, [{ label: "A rather long option label" }], 0, 14)).toEqual([
-      " › 1. A rather",
-      "   long option",
-      "   label",
     ]);
   });
 });

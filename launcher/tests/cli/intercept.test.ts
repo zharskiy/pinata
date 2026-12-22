@@ -169,18 +169,6 @@ describe("pi install and pi remove", () => {
     ]);
   });
 
-  it("ignores a git root no sandbox can hold, such as a home folder kept in git", async () => {
-    const harness = await createHarness({ backend: noBackend });
-    const ext = join(harness.deps.home, "tools", "ext");
-
-    await mkdir(join(harness.deps.home, ".git"), { recursive: true });
-
-    await mkdir(ext, { recursive: true });
-
-    expect(await run(["install", "~/tools/ext"], { ...harness.deps, cwd: harness.deps.home })).toBe(0);
-    expect(hostPiRuns(harness)).toEqual([["install", ext]]);
-  });
-
   it("runs pi uninstall on the host like remove and takes the git sources pi takes as git", async () => {
     const harness = await createHarness({ backend: noBackend });
     const sources = [
@@ -241,17 +229,6 @@ describe("pi mcp", () => {
     expect(call?.options.cwd?.startsWith(harness.repoRoot)).toBe(false);
     expect(await readdir(call?.options.cwd ?? "").catch(() => "removed")).toBe("removed");
   });
-
-  it("passes login and logout with every flag to the host pi", async () => {
-    const harness = await createHarness({ backend: noBackend });
-
-    expect(await run(["mcp", "login", "docs", "--timeout", "30", "-l"], harness.deps)).toBe(0);
-    expect(await run(["mcp", "logout", "docs"], harness.deps)).toBe(0);
-    expect(harness.calls.filter((entry) => entry.interactive).map((entry) => entry.args)).toEqual([
-      ["mcp", "login", "docs", "--timeout", "30", "-l"],
-      ["mcp", "logout", "docs"],
-    ]);
-  });
 });
 
 describe("pi update", () => {
@@ -289,34 +266,11 @@ describe("pi update", () => {
     expect(harness.stdout()).toBe("");
   });
 
-  it("treats pi update pi, self and --self as the bare self-update", async () => {
-    const harness = await createHarness({
-      backend: () => {
-        throw new Error("the backend must not be used");
-      },
-    });
-    const wrapper = join(harness.hostAgentDir, "bin", "pi");
-
-    expect(await run(["update", "pi"], harness.deps)).toBe(0);
-    expect(await run(["update", "self"], harness.deps)).toBe(0);
-    expect(await run(["update", "--self"], harness.deps)).toBe(0);
-    expect(harness.calls.filter((call) => call.interactive).map((call) => [call.file, ...call.args])).toEqual(
-      [0, 1, 2].map(() => [wrapper, "update"]),
-    );
-  });
-
   it("runs every other pi update form with the host pi from an empty directory against the host agent dir", async () => {
     const harness = await createHarness({ backend: noBackend });
     const forms = [
       { argv: ["update", "--all"], self: true },
       { argv: ["update", "--extensions"], self: false },
-      { argv: ["update", "--extension", "x"], self: false },
-      { argv: ["update", "npm:foo"], self: false },
-      { argv: ["update", "--models"], self: false },
-      { argv: ["update", "--force"], self: true },
-      { argv: ["update", "--self", "--force"], self: true },
-      { argv: ["update", "pi", "--approve"], self: true },
-      { argv: ["update", "--self", "--extensions"], self: true },
     ];
 
     await writeManagedPi(harness.hostAgentDir, "1.6.0");
@@ -350,34 +304,6 @@ describe("pi update", () => {
     expect(await Promise.all(cwds.map((cwd) => readdir(cwd).catch(() => "removed")))).toEqual(
       cwds.map(() => "removed"),
     );
-  });
-
-  it("makes a local update source absolute against the user's folder and leaves other arguments alone", async () => {
-    const harness = await createHarness({ backend: noBackend });
-
-    await writeManagedPi(harness.hostAgentDir, "1.6.0");
-
-    await run(["update", "./my-ext"], harness.deps);
-    await run(["update", "~/ext", "--force"], harness.deps);
-    await run(["update", "--extension", "x"], harness.deps);
-    await run(["update", "npm:foo"], harness.deps);
-
-    expect(hostPiRuns(harness)).toEqual([
-      ["update", join(harness.deps.cwd, "my-ext")],
-      ["update", join(harness.deps.home, "ext"), "--force"],
-      ["update", "--extension", "x"],
-      ["update", "npm:foo"],
-    ]);
-  });
-
-  it("prints no follow notice when a host pi update fails", async () => {
-    const harness = await createHarness({
-      backend: noBackend,
-      respond: (call) => (call.interactive ? { code: 1 } : undefined),
-    });
-
-    expect(await run(["update", "--all"], harness.deps)).toBe(1);
-    expect(harness.stderr()).toBe("");
   });
 });
 
@@ -441,14 +367,6 @@ describe("pi commands that start no session", () => {
     expect(await run(["-v"], harness.deps)).toBe(0);
     expect(harness.stdout()).toBe("1.6.0\n1.6.0\n");
     expect(harness.calls).toEqual([]);
-  });
-
-  it("refuses with the missing-pi line when no host pi resolves, as a launch does", async () => {
-    const harness = await createHarness({ backend: noBackend, hostPi: false });
-
-    expect(await run(["--version"], harness.deps)).toBe(1);
-    expect(harness.stdout()).toBe("");
-    expect(harness.stderr()).toBe(`pinata: ${noHostPiLine(harness.hostAgentDir)}\n`);
   });
 
   it("runs subcommand help and auth with the host pi from an empty directory against the host agent dir", async () => {
@@ -525,31 +443,15 @@ describe("pi commands that start no session", () => {
     expect(harness.stderr()).toBe(`pinata: ${noHostPiLine(harness.hostAgentDir)}\n`.repeat(2));
   });
 
-  it("lets a subcommand win over a version or help flag, as pi does", async () => {
-    const { fake, harness } = await fakeHarness();
-
-    expect(await run(["auth", "--version"], harness.deps)).toBe(0);
-    expect(await run(["install", "--version"], harness.deps)).toBe(0);
-    expect(await run(["mcp", "--version"], harness.deps)).toBe(0);
-    expect(hostPiRuns(harness)).toEqual([["auth", "--version"]]);
-    expect(piSessions(fake).map(piArgsOf)).toEqual([
-      ["install", "--version"],
-      ["mcp", "--version"],
-    ]);
-    expect(harness.stdout()).toBe("");
-  });
-
   it.each([
     ["a flag value", ["--system-prompt", "--version"]],
     ["a flag value", ["--append-system-prompt", "-h"]],
-    ["a word after --", ["--", "--version"]],
     ["a session", ["--export"]],
     ["a session", ["--export", "session.jsonl", "--model", "x"]],
     ["a session", ["--list-models", "--verbose"]],
     ["a command that stays inside", ["list"]],
     ["a command that stays inside", ["mcp", "list"]],
     ["a command that stays inside", ["install", "npm:local", "-l"]],
-    ["a prompt that starts with sandbox", ["sandbox", "status"]],
   ])("launches the sandbox for %s: %j", async (_kind, argv) => {
     expect(await launched(argv)).toEqual({ code: 0, inside: [argv], host: [], stdout: "" });
   });

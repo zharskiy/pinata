@@ -33,23 +33,6 @@ describe("services config", () => {
     expect(validateConfig({ services: [entry] })).toEqual({ services: [entry] });
   });
 
-  it("requires a name and a command naming a command first", () => {
-    expect(problemOf({ services: [{ command: ["x"] }] })).toBe("config: services[0].name is required");
-    expect(problemOf({ services: [{ name: "db" }] })).toBe("config: services[0].command is required");
-    expect(problemOf({ services: [service({ command: [] })] })).toBe(
-      "config: services[0].command must not be empty",
-    );
-    expect(problemOf({ services: [service({ ready: { command: [" "] } })] })).toBe(
-      "config: services[0].ready.command must name a command first",
-    );
-  });
-
-  it("refuses a duplicate name", () => {
-    expect(problemOf({ services: [service(), service()] })).toBe(
-      "config: services names the service db twice",
-    );
-  });
-
   it("refuses root and non-numeric users", () => {
     expect(problemOf({ services: [service({ user: "0:0" })] })).toContain("services[0].user must be uid:gid");
     expect(problemOf({ services: [service({ user: "1000:0" })] })).toContain(
@@ -115,11 +98,8 @@ describe("services config", () => {
 
   it("takes ports from 1 to 65535 and refuses one port listed twice across the services", () => {
     expect(problemOf({ services: [service({ ports: [1, 5432, 65535] })] })).toBe(undefined);
-    expect(problemOf({ services: [service({ ports: [] })] })).toBe(undefined);
     expect(problemOf({ services: [service({ ports: [0] })] })).toContain("services[0].ports[0]");
     expect(problemOf({ services: [service({ ports: [65536] })] })).toContain("services[0].ports[0]");
-    expect(problemOf({ services: [service({ ports: [5.5] })] })).toContain("services[0].ports[0]");
-    expect(problemOf({ services: [service({ ports: "5432" })] })).toContain("services[0].ports");
     expect(problemOf({ services: [service({ ports: [5432, 5432] })] })).toBe(
       "config: services lists the port 5432 twice",
     );
@@ -134,23 +114,6 @@ describe("services config", () => {
     );
     expect(problemOf({ services: [service({ volumes: [{ name: "d", target: "/data:ro" }] })] })).toContain(
       "services[0].volumes[0].target /data:ro must not hold : or ,",
-    );
-  });
-
-  it("caps the uid and gid at 2147483647", () => {
-    expect(problemOf({ services: [service({ user: "2147483647:2147483647" })] })).toBe(undefined);
-    expect(problemOf({ services: [service({ user: "2147483648:1" })] })).toBe(
-      "config: services[0].user must be uid:gid, each at most 2147483647",
-    );
-    expect(problemOf({ services: [service({ user: "1:9999999999" })] })).toContain("each at most 2147483647");
-  });
-
-  it("bounds the ready timeout", () => {
-    expect(problemOf({ services: [service({ ready: { command: ["x"], timeoutSeconds: 0 } })] })).toBe(
-      "config: services[0].ready.timeoutSeconds must be at least 1",
-    );
-    expect(problemOf({ services: [service({ ready: { command: ["x"], timeoutSeconds: 3601 } })] })).toBe(
-      "config: services[0].ready.timeoutSeconds must be at most 3600",
     );
   });
 

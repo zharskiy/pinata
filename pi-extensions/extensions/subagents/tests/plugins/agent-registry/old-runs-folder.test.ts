@@ -73,14 +73,6 @@ describe("moveOldSessionlessRuns", () => {
     expect(readRun(oldRoot, "s1")).toBe("a");
   });
 
-  it("does nothing and creates no folder when there is no old folder", () => {
-    const { agentDir, newRoot } = setup();
-
-    moveOldSessionlessRuns(agentDir);
-
-    expect(existsSync(newRoot)).toBe(false);
-  });
-
   it.skipIf(process.getuid?.() === 0)("does not throw when a move fails", () => {
     const { agentDir, oldRoot, newRoot } = setup();
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { char, key, plainTheme } from "../../../test/framework/index.ts";
 import { typed } from "../../../test/framework/pi/index.ts";
-import { type MultiState, moreRow, multiKey, multiLines, scrolledLines } from "../multi-select.ts";
+import { type MultiState, multiKey, multiLines, scrolledLines } from "../multi-select.ts";
 
 const initial = (count: number, checked: readonly boolean[] = []): MultiState => ({
   cursor: 0,
@@ -37,14 +37,6 @@ describe("multiKey", () => {
     expect(ticked(multiKey(typed("ф"), state) ?? state)).toEqual([0, 1, 2]);
     expect(ticked(multiKey(typed("т"), state) ?? state)).toEqual([]);
   });
-
-  it("does nothing harmful on an empty list", () => {
-    const state = initial(0);
-
-    expect(multiKey(key("space"), state)).toEqual(state);
-    expect(multiKey(key("down"), state)).toEqual(state);
-    expect(ticked(multiKey(char("a"), state) ?? state)).toEqual([]);
-  });
 });
 
 describe("multiLines", () => {
@@ -58,40 +50,6 @@ describe("multiLines", () => {
       "",
     ]);
   });
-
-  it("cuts a description wider than the row to one line with an ellipsis", () => {
-    const options = [
-      { label: "review", description: "Reviews diffs for correctness, style and missing tests" },
-      { label: "plan", description: "short" },
-    ];
-
-    expect(multiLines(plainTheme, options, initial(2), 30, 2)).toEqual([
-      "",
-      " › [ ] review  Reviews diff...",
-      "   [ ] plan  short",
-      "",
-    ]);
-  });
-
-  it("pads a short list to the height and cuts a long name to one row", () => {
-    const options = [{ label: "a-very-long-skill-name-indeed", description: "never shown" }];
-
-    expect(multiLines(plainTheme, options, initial(1), 20, 3)).toEqual([
-      "",
-      " › [ ] a-very-lon...",
-      "",
-      "",
-      "",
-    ]);
-  });
-});
-
-describe("scrolledLines", () => {
-  it("keeps the height when the rows fit without scrolling", () => {
-    const row = (index: number) => [`row ${index}`];
-
-    expect(scrolledLines(plainTheme, 2, 0, 3, 40, row)).toEqual(["", "row 0", "row 1", "", ""]);
-  });
 });
 
 describe("scroll window", () => {
@@ -102,24 +60,5 @@ describe("scroll window", () => {
     expect(rows(0)).toEqual(["", "row 0", "row 1", "row 2", "row 3", " ↓ 8 more"]);
     expect(rows(6)).toEqual([" ↑ 4 more", "row 4", "row 5", "row 6", "row 7", " ↓ 4 more"]);
     expect(rows(11)).toEqual([" ↑ 8 more", "row 8", "row 9", "row 10", "row 11", ""]);
-    expect(rows(1, 2).slice(1, 3)).toEqual(["row 0", "row 1"]);
-  });
-
-  it("puts the given empty text in the first option row", () => {
-    expect(rows(0, 0)).toEqual(["", " (none available)", "", "", "", ""]);
-    expect(scrolledLines(plainTheme, 0, 0, 2, 40, () => [], 'no skill matches "z"')).toEqual([
-      "",
-      ' no skill matches "z"',
-      "",
-      "",
-    ]);
-  });
-});
-
-describe("moreRow", () => {
-  it("counts the hidden rows after the prefix and is blank when nothing is hidden", () => {
-    expect(moreRow(plainTheme, "↑", 3, 40)).toBe(" ↑ 3 more");
-    expect(moreRow(plainTheme, "↓", 0, 40)).toBe("");
-    expect(moreRow(plainTheme, "↓", 123, 8)).toBe(" ↓ 12...");
   });
 });

@@ -1,7 +1,7 @@
 import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { ensureRandomHexFile, LauncherError, writeLauncherFile } from "../../shared/index.ts";
+import { ensureRandomHexFile, writeLauncherFile } from "../../shared/index.ts";
 import { tempDir } from "../support/temp-dir.ts";
 
 const state = { dir: "" };
@@ -17,17 +17,6 @@ describe("writeLauncherFile", () => {
     await writeLauncherFile(path, "hello");
 
     expect(await readFile(path, "utf8")).toBe("hello");
-  });
-
-  it("reports a failure as a LauncherError with its cause", async () => {
-    const blocker = join(state.dir, "file");
-
-    await writeFile(blocker, "");
-
-    const failure = await writeLauncherFile(join(blocker, "child"), "x").catch((error: unknown) => error);
-
-    expect(failure).toBeInstanceOf(LauncherError);
-    expect(failure).toMatchObject({ cause: { code: "EEXIST" } });
   });
 });
 

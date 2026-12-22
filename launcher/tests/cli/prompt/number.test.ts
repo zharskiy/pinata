@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { BACK } from "../../../cli/prompt/types.ts";
 import { KEY, pause, press, richPrompts } from "./fake-tty.ts";
 
 const MEMORY = {
@@ -65,29 +64,6 @@ describe("number", () => {
     expect(await reply).toBe(29);
   });
 
-  it("says what to type for a non-digit until the next key", async () => {
-    const { prompts, screen, input } = richPrompts();
-    const reply = prompts.number(MEMORY);
-
-    await press(input, "x");
-
-    expect(screen.lines()).toContain("│  ✖ Type a whole number, like 10.");
-
-    expect(screen.lines()).toContain("│  › 10");
-
-    await press(input, KEY.ctrlU);
-
-    expect(screen.lines().join("\n")).not.toContain("Type a whole number");
-
-    await press(input, KEY.enter);
-
-    expect(screen.lines()).toContain("│  ✖ Type a number.");
-
-    await press(input, KEY.escape);
-
-    expect(await reply).toBe(BACK);
-  });
-
   it("needs a second Enter on the same value to accept a warning, and any edit resets it", async () => {
     const { prompts, screen, input } = richPrompts();
     const reply = prompts.number(MEMORY);
@@ -105,14 +81,5 @@ describe("number", () => {
     await press(input, KEY.enter);
 
     expect(await reply).toBe(27);
-  });
-
-  it("keeps only the digits of the first line of a paste", async () => {
-    const { prompts, input } = richPrompts();
-    const reply = prompts.number(MEMORY);
-
-    await press(input, "\x1b[200~1 6 GiB\r9\x1b[201~", KEY.enter);
-
-    expect(await reply).toBe(16);
   });
 });

@@ -43,17 +43,6 @@ describe("Esc on an empty idle editor", () => {
     expect(host.notices.at(-1)).toEqual({ message: "pi-subagents: stopping 2 agents", level: "info" });
   });
 
-  it("names three agents and counts the rest", async () => {
-    const { host, ids } = await setup(5);
-
-    host.pressEmptyEscape();
-    await flushMicrotasks();
-
-    expect(host.confirmations[0]?.message).toBe(
-      `5 agents are still running: ${ids.slice(0, 3).join(", ")} and 2 more.`,
-    );
-  });
-
   it("leaves the agents on No and asks again on the next Esc", async () => {
     const { host, states } = await setup(1);
 

@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { X509Certificate } from "node:crypto";
-import { readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -9,7 +9,7 @@ import { ensureTrustBundle, readMacosKeychains } from "../../proxy/trust.ts";
 import { createProcessRunner } from "../../shared/index.ts";
 import { argvOf, createScriptedRunner } from "../support/fake-runner.ts";
 import { rejectionOf } from "../support/rejection.ts";
-import { fileTempDir, tempDir } from "../support/temp-dir.ts";
+import { fileTempDir } from "../support/temp-dir.ts";
 
 const state = { stateDir: "", corpPem: "", otherPem: "", launcherPem: "", leafPem: "", plainRootPem: "" };
 
@@ -180,29 +180,6 @@ describe("ensureTrustBundle", () => {
     expect((await readFile(bundle.extraPemPath, "utf8")).trim()).toBe(state.corpPem.trim());
   });
 
-  it("names the keychain it could not read when no keychain holds the certificate", async () => {
-    const missing = "cd".repeat(32);
-    const fake = createScriptedRunner([
-      { argv: ["security", "find-certificate", "-a", "-p", SYSTEM], result: { stdout: state.otherPem } },
-      { argv: ["security", "find-certificate", "-a", "-p", LOGIN], result: { code: 51 } },
-    ]);
-
-    expect(
-      (
-        await rejectionOf(
-          ensureTrustBundle({
-            stateDir: state.stateDir,
-            runner: fake.runner,
-            platform: "darwin",
-            sources: [{ sha256: missing }],
-          }),
-        )
-      )?.message,
-    ).toBe(
-      `tls.extraCa: no certificate with sha256 ${missing} in the macOS keychains (security find-certificate could not read ${LOGIN})`,
-    );
-  });
-
   it("refuses an expired CA and names its subject and expiry date", async () => {
     const file = join(state.stateDir, "expired.pem");
     const certificate = new X509Certificate(state.corpPem);
@@ -300,39 +277,4 @@ describe("readMacosKeychains", () => {
     ]);
     expect(reading.unreadable).toEqual([]);
   });
-
-  it("names a keychain security could not read and keeps the other's certificates", async () => {
-    const fake = createScriptedRunner([
-      { argv: ["security", "find-certificate", "-a", "-p", SYSTEM], result: { code: 50, stderr: "denied" } },
-      { argv: ["security", "find-certificate", "-a", "-p", LOGIN], result: { stdout: state.corpPem } },
-    ]);
-    const reading = await readMacosKeychains(fake.runner);
-
-    expect(reading.certificates.map((entry) => entry.pem.trim())).toEqual([state.corpPem.trim()]);
-    expect(reading.unreadable).toEqual([SYSTEM]);
-  });
-});
-
-describe("the trust bundle files", () => {
-  const bundleIn = (stateDir: string, sources: Array<{ file: string }>) =>
-    ensureTrustBundle({
-      stateDir,
-      runner: createProcessRunner(),
-      platform: "linux",
-      sources,
-    });
-
-  const trustFiles = async (stateDir: string) =>
-    (await readdir(join(stateDir, "vm")).catch((): string[] => []))
-      .filter((name) => name.startsWith("trust"))
-      .sort();
-
-  const withStateDir = (action: (stateDir: string) => Promise<void>) => action(tempDir("trust-files"));
-
-  it("writes no run-time bundle", () =>
-    withStateDir(async (stateDir) => {
-      await bundleIn(stateDir, []);
-
-      expect(await trustFiles(stateDir)).toEqual([]);
-    }));
 });

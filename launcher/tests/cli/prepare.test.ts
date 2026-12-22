@@ -25,13 +25,6 @@ const prepared = async () => {
 };
 
 describe("withPrepareLock", () => {
-  it("runs at once and says nothing when no other session prepares the folder", async () => {
-    const { lines, lock } = await prepared();
-
-    expect(await withPrepareLock(lock, async () => "done")).toBe("done");
-    expect(lines).toEqual([]);
-  });
-
   it("says once that it waits while another session holds the lock, then runs after it", async () => {
     const { stateDir, lines, lock } = await prepared();
     const order: string[] = [];

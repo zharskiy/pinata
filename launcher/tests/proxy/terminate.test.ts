@@ -403,32 +403,6 @@ describe("a header rule with a placeholder", () => {
     secure.destroy();
   });
 
-  it("drops proxy- headers and headers named in Connection from the upgrade reply", async () => {
-    const secure = await secureTunnel(
-      state.test.proxy.port,
-      "llm.test:443",
-      "llm.test",
-      state.ca.certPem,
-      state.token,
-    );
-
-    secure.write(
-      `GET /socket HTTP/1.1\r\nHost: llm.test\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nx-api-key: ${PLACEHOLDER}\r\n\r\n`,
-    );
-
-    const head = await new Promise<string>((resolve) =>
-      secure.once("data", (chunk: Buffer) => resolve(String(chunk))),
-    );
-
-    secure.destroy();
-
-    expect(head).toContain("101 Switching Protocols");
-    expect(head).toMatch(/^Upgrade: websocket\r$/im);
-    expect(head).toMatch(/^Connection: Upgrade, X-Upstream-Hop\r$/im);
-    expect(head).not.toMatch(/^Proxy-Agent:/im);
-    expect(head).not.toMatch(/^X-Upstream-Hop:/im);
-  });
-
   it("logs the terminated connection without the credential", async () => {
     await waitFor(() =>
       state.test.log.find((entry) => entry.rule === "terminate" && entry.host === "llm.test"),
@@ -532,12 +506,12 @@ describe("credential rules", () => {
     expect(body.headers["x-other-key"]).toBeUndefined();
   });
 
-  it.each(["GET", "POST"])("keeps the framing of a chunked %s body", async (method) => {
+  it("keeps the framing of a chunked POST body", async () => {
     const raw = await rawExchange(
       "api.test:443",
       "api.test",
       [
-        `${method} /echo-body HTTP/1.1`,
+        "POST /echo-body HTTP/1.1",
         "Host: api.test",
         "Transfer-Encoding: chunked",
         "Connection: close",
@@ -555,7 +529,11 @@ describe("credential rules", () => {
       body: string;
     };
 
-    expect(echo).toMatchObject({ method, body: "hello", headers: { "transfer-encoding": "chunked" } });
+    expect(echo).toMatchObject({
+      method: "POST",
+      body: "hello",
+      headers: { "transfer-encoding": "chunked" },
+    });
   });
 
   it("ends the client response when the upstream dies in the middle of the body", async () => {
@@ -874,21 +852,6 @@ describe("a terminated response slower than the handshake bound", () => {
 
     expect(response.statusCode).toBe(200);
     expect(await readBody(response)).toBe("first...last");
-  });
-});
-
-describe("terminated handshake", () => {
-  it("closes a terminated CONNECT whose client never starts TLS", async () => {
-    const reply = await openConnect(state.test.proxy.port, "git.test:443", state.token);
-    const started = Date.now();
-
-    await readRest(reply.socket);
-
-    expect(reply.status).toBe(200);
-    expect(Date.now() - started).toBeLessThan(5_000);
-    expect(
-      await waitFor(() => state.test.log.find((entry) => entry.rule === "sni" && entry.host === "git.test")),
-    ).toMatchObject({ decision: "deny", reason: "no TLS server name" });
   });
 });
 

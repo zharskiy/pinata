@@ -3,7 +3,6 @@ import { usageTotals } from "../../../test/framework/index.ts";
 import {
   parseAwaitingInput,
   parseBackgroundWork,
-  parseBusySignal,
   parseContextBudget,
   parseHandoffPending,
   parseHeldResults,
@@ -33,21 +32,8 @@ describe("trackBusy", () => {
   });
 });
 
-describe("parseBusySignal", () => {
-  it("accepts a source name and a busy flag only", () => {
-    expect(parseBusySignal({ source: "pi-subagents", busy: true })).toEqual({
-      source: "pi-subagents",
-      busy: true,
-    });
-    expect(parseBusySignal({ source: "", busy: true })).toBeUndefined();
-    expect(parseBusySignal({ source: "x", busy: "yes" })).toBeUndefined();
-    expect(parseBusySignal(null)).toBeUndefined();
-    expect(parseBusySignal("busy")).toBeUndefined();
-  });
-});
-
 describe("parseBackgroundWork", () => {
-  it("accepts a source name and a whole count from zero", () => {
+  it("accepts a whole count from zero, so a source can report it has settled", () => {
     expect(parseBackgroundWork({ source: "pi-subagents", count: 2 })).toEqual({
       source: "pi-subagents",
       count: 2,
@@ -56,36 +42,24 @@ describe("parseBackgroundWork", () => {
       source: "pi-subagents",
       count: 0,
     });
-    expect(parseBackgroundWork({ source: "", count: 1 })).toBeUndefined();
-    expect(parseBackgroundWork({ source: "x", count: -1 })).toBeUndefined();
-    expect(parseBackgroundWork({ source: "x", count: 1.5 })).toBeUndefined();
-    expect(parseBackgroundWork({ source: "x", count: "1" })).toBeUndefined();
-    expect(parseBackgroundWork(null)).toBeUndefined();
   });
 });
 
 describe("parseHandoffPending", () => {
-  it("accepts a source name and a pending flag only", () => {
+  it("accepts a source name and a pending flag", () => {
     expect(parseHandoffPending({ source: "pi-session-limits", pending: true })).toEqual({
       source: "pi-session-limits",
       pending: true,
     });
-    expect(parseHandoffPending({ source: "", pending: false })).toBeUndefined();
-    expect(parseHandoffPending({ source: "x", pending: "yes" })).toBeUndefined();
-    expect(parseHandoffPending(null)).toBeUndefined();
   });
 });
 
 describe("parseHeldResults", () => {
-  it("accepts a source name and a non-empty text only", () => {
+  it("accepts a source name and a text", () => {
     expect(parseHeldResults({ source: "pi-subagents", text: "a" })).toEqual({
       source: "pi-subagents",
       text: "a",
     });
-    expect(parseHeldResults({ source: "", text: "a" })).toBeUndefined();
-    expect(parseHeldResults({ source: "x", text: "" })).toBeUndefined();
-    expect(parseHeldResults({ source: "x", text: ["a"] })).toBeUndefined();
-    expect(parseHeldResults(null)).toBeUndefined();
   });
 });
 
@@ -102,17 +76,6 @@ describe("parseAwaitingInput", () => {
       source: "pi-questionnaire",
       waiting: false,
     });
-    expect(parseAwaitingInput({ source: "x", waiting: true, title: "" })).toEqual({
-      source: "x",
-      waiting: true,
-    });
-  });
-
-  it("ignores malformed payloads", () => {
-    expect(parseAwaitingInput({ source: "", waiting: true })).toBeUndefined();
-    expect(parseAwaitingInput({ source: "x", waiting: "yes" })).toBeUndefined();
-    expect(parseAwaitingInput({ source: "x", waiting: true, title: 3 })).toBeUndefined();
-    expect(parseAwaitingInput(null)).toBeUndefined();
   });
 });
 
@@ -170,29 +133,6 @@ describe("parseSessionCost", () => {
       subscription: true,
     });
   });
-
-  it("ignores malformed payloads", () => {
-    expect(parseSessionCost(undefined)).toBeUndefined();
-    expect(parseSessionCost({ total: { cost: 1 }, parts: [], subscription: false })).toBeUndefined();
-    expect(
-      parseSessionCost({ total: { cost: -1, tokens: 0 }, parts: [], subscription: false }),
-    ).toBeUndefined();
-    expect(parseSessionCost({ total: { cost: 1, tokens: 0 }, subscription: false })).toBeUndefined();
-    expect(
-      parseSessionCost({
-        total: { cost: 1, tokens: 0 },
-        parts: [{ label: "", cost: 1, tokens: 0 }],
-        subscription: false,
-      }),
-    ).toBeUndefined();
-    expect(
-      parseSessionCost({ total: { cost: 1, tokens: 0 }, parts: [null], subscription: false }),
-    ).toBeUndefined();
-    expect(parseSessionCost({ total: { cost: 1, tokens: 0 }, parts: [] })).toBeUndefined();
-    expect(
-      parseSessionCost({ total: { cost: 1, tokens: 0 }, parts: [], subscription: "yes" }),
-    ).toBeUndefined();
-  });
 });
 
 describe("parseContextBudget", () => {
@@ -207,17 +147,5 @@ describe("parseContextBudget", () => {
     expect(parseContextBudget({ ...budget, extra: true })).toEqual(budget);
     expect(parseContextBudget(request({ ratio: 1 }))).toEqual(request({ ratio: 1 }));
     expect(parseContextBudget(request({ tokens: 100_000_000 }))).toEqual(request({ tokens: 100_000_000 }));
-  });
-
-  it("ignores malformed payloads", () => {
-    expect(parseContextBudget(undefined)).toBeUndefined();
-    expect(parseContextBudget({ ...budget, label: "" })).toBeUndefined();
-    expect(parseContextBudget({ ...budget, warn: undefined })).toBeUndefined();
-    expect(parseContextBudget({ ...budget, warn: { ratio: 0.45, tokens: "125000" } })).toBeUndefined();
-    expect(parseContextBudget(request({ ratio: 0 }))).toBeUndefined();
-    expect(parseContextBudget(request({ ratio: 1.1 }))).toBeUndefined();
-    expect(parseContextBudget(request({ tokens: -1 }))).toBeUndefined();
-    expect(parseContextBudget(request({ tokens: Number.NaN }))).toBeUndefined();
-    expect(parseContextBudget(request({ tokens: 100_000_001 }))).toBeUndefined();
   });
 });

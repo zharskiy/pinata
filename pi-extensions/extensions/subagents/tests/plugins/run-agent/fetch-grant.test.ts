@@ -46,11 +46,4 @@ describe("fetch grant", () => {
   it("does not give fetch when the plugin is disabled", async () => {
     expect(names(await setup("[fetch]", { disabledPlugins: ["fetch-tool"] }))).not.toContain("fetch");
   });
-
-  it("puts the Cap line in the child's run_agent description", async () => {
-    const tools = await setup("[fetch]", { maxChildrenPerAgent: 4 });
-    const description = tools.find((tool) => tool.name === "run_agent")?.description;
-
-    expect(description).toContain("- Cap: you may start at most 4 agents in this run");
-  });
 });

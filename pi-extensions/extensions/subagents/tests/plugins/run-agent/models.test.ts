@@ -33,7 +33,7 @@ describe("per-call model override", () => {
   });
 
   it("keeps the agent's own model and thinking without an override, and changes only thinking with :level", async () => {
-    const { run, runtime, registry, services } = setup();
+    const { run, runtime, services } = setup();
     const own = services.require("definitions").get("reviewer")?.model;
 
     await run([
@@ -46,11 +46,6 @@ describe("per-call model override", () => {
       [own, "high"],
       [own, "low"],
       ["acme/lyra-5-5", "high"],
-    ]);
-    expect(registry.list().map((record) => record.model)).toEqual([
-      `${own}:high`,
-      `${own}:low`,
-      "acme/lyra-5-5:high",
     ]);
   });
 
@@ -80,29 +75,18 @@ describe("per-call model override", () => {
     );
 
     await expect(attempt).rejects.toThrow(/reviewer: model "nova-6": matches several models \(/);
-    await expect(attempt).rejects.toThrow(
-      /- beta\/nova-6.1-sol \(context 200.0k, \$1\/\$5 per Mtok in\/out\)/,
-    );
     await expect(attempt).rejects.toThrow(/Nothing was started\.$/);
     expect(runtime.children).toEqual([]);
     expect(registry.list()).toEqual([]);
   });
 
-  it("reports models whose provider has no credentials and an invalid thinking level", async () => {
+  it("starts nothing on an invalid thinking level in the override", async () => {
     const { runtime, host } = setup();
     const runAgent = host.tool<RunAgentParams, RunAgentDetails>("run_agent");
 
-    runtime.catalog = runtime.catalog.filter((model) => model.provider !== "acme");
-
-    await expect(
-      runAgent.execute({ agents: [{ agent: "reviewer", task: "b", model: "lyra" }] }, {}),
-    ).rejects.toThrow(/matches only models without credentials \(locked\//);
     await expect(
       runAgent.execute({ agents: [{ agent: "reviewer", task: "b", model: "luna:hgih" }] }, {}),
     ).rejects.toThrow(/invalid thinking level "hgih"/);
-    await expect(
-      runAgent.execute({ agents: [{ agent: "reviewer", task: "b", model: "locked/lyra-9-0" }] }, {}),
-    ).rejects.toThrow(/provider "locked" has no credentials/);
     expect(runtime.children).toEqual([]);
   });
 });

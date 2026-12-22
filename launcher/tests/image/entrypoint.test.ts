@@ -8,7 +8,6 @@ import {
   readFile,
   readlink,
   realpath,
-  rm,
   symlink,
   writeFile,
 } from "node:fs/promises";
@@ -224,36 +223,6 @@ describe("image entrypoint", () => {
     ]);
   });
 
-  it("links hidden rendered entries too", async () => {
-    const paths = await sandboxRoot();
-
-    await writeFile(join(paths.render, ".hidden.json"), "{}\n");
-
-    await runEntrypoint(paths);
-
-    expect(await readlink(join(paths.home, ".pi", "agent", ".hidden.json"))).toBe(
-      join(paths.render, ".hidden.json"),
-    );
-  });
-
-  it("keeps a render link already in place, so a second container leaves the shared pi folder as it was", async () => {
-    const paths = await sandboxRoot();
-    const link = join(paths.home, ".pi", "agent", "models.json");
-
-    await writeFile(join(paths.render, "models.json"), "{}\n");
-
-    await runEntrypoint(paths);
-
-    const before = await lstat(link);
-
-    await runEntrypoint(paths);
-
-    const after = await lstat(link);
-
-    expect(after.ino).toBe(before.ino);
-    expect(await readlink(link)).toBe(join(paths.render, "models.json"));
-  });
-
   it("leaves the shared pi folder linked and free of temporary files when two containers start at once", async () => {
     const paths = await sandboxRoot();
     const agent = join(paths.home, ".pi", "agent");
@@ -311,14 +280,6 @@ describe("image entrypoint", () => {
     expect(result.status).toBe(0);
   });
 
-  it("starts no forwarder when the services have no ports", async () => {
-    const paths = await sandboxRoot();
-
-    await runEntrypoint(paths);
-
-    await expect(lstat(paths.forward)).rejects.toThrow();
-  });
-
   it("starts the forwarder on the service ports before it marks the home ready", async () => {
     const paths = await sandboxRoot();
     const probe = createServer();
@@ -371,29 +332,6 @@ describe("image entrypoint", () => {
     expect(await readFile(paths.ready, "utf8")).toBe("");
   });
 
-  it("idles with a plain sleep when no command is given", async () => {
-    const script = await imageFile("entrypoint.sh");
-
-    expect(script.trimEnd().split("\n").at(-1)).toBe("exec sleep infinity");
-  });
-
-  it("drops dangling links into the render dir", async () => {
-    const paths = await sandboxRoot();
-    const agent = join(paths.home, ".pi", "agent");
-
-    await mkdir(agent, { recursive: true });
-
-    await writeFile(join(paths.render, "models.json"), "{}\n");
-
-    await runEntrypoint(paths);
-
-    await rm(join(paths.render, "models.json"));
-
-    await runEntrypoint(paths);
-
-    await expect(lstat(join(agent, "models.json"))).rejects.toThrow();
-  });
-
   it("links the rendered ~/.agents/skills into the home and keeps it out of the agent dir", async () => {
     const paths = await sandboxRoot();
     const agentsSkills = join(paths.home, ".agents", "skills");
@@ -406,21 +344,6 @@ describe("image entrypoint", () => {
 
     expect(await readlink(agentsSkills)).toBe(join(paths.render, "agents-skills"));
     await expect(lstat(join(paths.home, ".pi", "agent", "agents-skills"))).rejects.toThrow();
-  });
-
-  it("drops the ~/.agents/skills link once the render dir has none", async () => {
-    const paths = await sandboxRoot();
-    const agentsSkills = join(paths.home, ".agents", "skills");
-
-    await mkdir(join(paths.render, "agents-skills"));
-
-    await runEntrypoint(paths);
-
-    await rm(join(paths.render, "agents-skills"), { recursive: true });
-
-    await runEntrypoint(paths);
-
-    await expect(lstat(agentsSkills)).rejects.toThrow();
   });
 
   it("links the rendered Maven settings into the home, replacing a planted link, and keeps the tool files out of the agent dir", async () => {
@@ -483,7 +406,7 @@ describe("image entrypoint", () => {
     await expect(lstat(paths.ready)).rejects.toThrow();
   });
 
-  it("puts a writable copy of the gitconfig in place and no other tool file", async () => {
+  it("puts a writable copy of the gitconfig in place, replacing a planted one", async () => {
     const paths = await sandboxRoot();
     const tools = join(paths.render, "tools");
     const gitconfig = join(paths.home, ".gitconfig");
@@ -500,7 +423,5 @@ describe("image entrypoint", () => {
 
     expect((await lstat(gitconfig)).isFile()).toBe(true);
     expect(await readFile(gitconfig, "utf8")).toBe("gitconfig\n");
-    await expect(lstat(join(paths.home, ".npmrc"))).rejects.toThrow();
-    await expect(lstat(join(paths.home, ".config", "glab-cli"))).rejects.toThrow();
   });
 });

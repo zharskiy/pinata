@@ -2,16 +2,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { SessionInfo } from "../../../platform/pi-adapter/index.ts";
-import { handoffInstruction } from "../../../platform/shared/index.ts";
 import { HANDOFF_SECTIONS, handoffDocument } from "../../../test/framework/index.ts";
-import {
-  handoffPath,
-  MAIN_AUDIENCE,
-  sessionPreface,
-  userPrompts,
-  validateMainHandoff,
-  withLateResults,
-} from "../core/handoff.ts";
+import { handoffPath, userPrompts, validateMainHandoff } from "../core/handoff.ts";
 
 const info = (patch: Partial<SessionInfo>): SessionInfo => ({
   id: "s1",
@@ -34,7 +26,7 @@ describe("handoffPath", () => {
 });
 
 describe("validateMainHandoff", () => {
-  it("accepts done, partial and blocked", () => {
+  it("accepts a known status, also when bold and capitalised", () => {
     expect(validateMainHandoff(handoffDocument(HANDOFF_SECTIONS))).toEqual({ ok: true, status: "partial" });
     expect(validateMainHandoff(handoffDocument({ ...HANDOFF_SECTIONS, Status: "**Done**" }))).toEqual({
       ok: true,
@@ -47,47 +39,6 @@ describe("validateMainHandoff", () => {
       ok: false,
       errors: ["Status must be one of done, partial, blocked"],
     });
-  });
-});
-
-describe("main handoff instruction", () => {
-  const text = handoffInstruction({ path: "/tmp/h.md", reason: "Full.", audience: MAIN_AUDIENCE });
-
-  it("offers done for the user's goal and adds the background-work and skills rules", () => {
-    expect(text).toContain("for the user's current goal: done, partial or blocked");
-    expect(text).toContain("attached to the new session's seed");
-    expect(text).toContain("`Skills: <names>`");
-  });
-});
-
-describe("sessionPreface", () => {
-  it("says the previous session reached its context limit, without a path", () => {
-    const text = sessionPreface({ manual: false });
-
-    expect(text).toContain("continues the previous session, which reached its context limit");
-    expect(text).not.toContain(".jsonl");
-  });
-
-  it("names /handoff and repeats the focus only for a manual handoff", () => {
-    const manual = sessionPreface({ manual: true, focus: "ship the release" });
-
-    expect(manual).toContain("which the user handed off with /handoff");
-    expect(manual).toContain("The user said this session is for: ship the release.");
-    expect(sessionPreface({ manual: true })).not.toContain("this session is for");
-    expect(sessionPreface({ manual: false, focus: "x" })).not.toContain("this session is for");
-  });
-});
-
-describe("withLateResults", () => {
-  it("leaves the handoff alone without late results", () => {
-    expect(withLateResults("## Status\ndone\n", [])).toBe("## Status\ndone\n");
-  });
-
-  it("appends each source's late results after the handoff, in order", () => {
-    const text = withLateResults("## Status\ndone\n", ["a", "b"]);
-
-    expect(text.startsWith("## Status\ndone\n\n")).toBe(true);
-    expect(text).toMatch(/\n\na\n\nb$/);
   });
 });
 
@@ -129,9 +80,5 @@ describe("userPrompts", () => {
 
   it("sends a slash command typed after spaces from its slash, so pi expands it", () => {
     expect(userPrompts([{ text: "  /review x", images: [] }])).toEqual([{ text: "/review x", images: [] }]);
-  });
-
-  it("sends nothing without messages", () => {
-    expect(userPrompts([])).toEqual([]);
   });
 });

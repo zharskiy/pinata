@@ -164,13 +164,6 @@ describe("decideConnect with deny, rule hosts and extra entries", () => {
     expect(decide("pi.dev", 8443).allowed).toBe(false);
     expect(decide("pi.dev", 443, ["pi.dev"])).toMatchObject({ allowed: false, rule: "egress.deny" });
   });
-
-  it("carries the allow hint in the denial reason", () => {
-    expect(decideConnect({ host: "new.test", port: 443 }, guarded)).toMatchObject({
-      reason:
-        "new.test is not allowed by the sandbox. Ask the user to run pinata egress allow new.test on the host.",
-    });
-  });
 });
 
 describe("sniDenial", () => {

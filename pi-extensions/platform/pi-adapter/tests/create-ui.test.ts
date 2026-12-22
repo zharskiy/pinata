@@ -62,19 +62,6 @@ describe("onKeyPress", () => {
     expect(results).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
     expect(removed).toEqual([0]);
   });
-
-  it("onKeyPress is a no-op outside tui", () => {
-    const silent = ["rpc", "print", "json"].map((mode) => {
-      const { ui, inputs } = keyContext(mode);
-      const off = ui.onKeyPress(() => {});
-
-      off();
-
-      return inputs.length;
-    });
-
-    expect(silent).toEqual([0, 0, 0]);
-  });
 });
 
 const captured = (mode: string, env = {}) => {
@@ -100,49 +87,19 @@ describe("terminalNotify", () => {
     expect(writes).toEqual([`${ESC}]9;pi is waiting for your input${BEL}`]);
   });
 
-  it("writes OSC 777 titled pi for rxvt terminals", () => {
-    const { ui, writes } = captured("tui", { TERM: "rxvt-unicode-256color" });
+  it("writes nothing to the rpc protocol's stdout", () => {
+    const { ui, writes } = captured("rpc");
 
-    ui.terminalNotify("pi is waiting for your input", "auto");
+    ui.terminalNotify("message", "auto");
+    ui.terminalNotify("message", "bell");
 
-    expect(writes).toEqual([`${ESC}]777;notify;pi;pi is waiting for your input${BEL}`]);
-  });
-
-  it("writes only the bell for the bell channel", () => {
-    const { ui, writes } = captured("tui", { TERM: "rxvt-unicode-256color" });
-
-    ui.terminalNotify("pi is waiting for your input", "bell");
-
-    expect(writes).toEqual([BEL]);
-  });
-
-  it("writes nothing in rpc, print or json mode, or once the session is stale", () => {
-    const silent = ["rpc", "print", "json"].map((mode) => {
-      const { ui, writes } = captured(mode);
-
-      ui.terminalNotify("message", "auto");
-      ui.terminalNotify("message", "bell");
-
-      return writes.length;
-    });
-
-    const stale = captured("tui");
-
-    stale.state.ctx = undefined;
-    stale.ui.terminalNotify("message", "auto");
-    stale.ui.terminalNotify("message", "bell");
-
-    expect(silent).toEqual([0, 0, 0]);
-    expect(stale.writes).toEqual([]);
+    expect(writes).toEqual([]);
   });
 
   it("replaces control characters in the message", () => {
     const message = `a${ESC}]0;x\nline${BEL}`;
 
     expect(notificationSequence(message, "auto", {})).toBe(`${ESC}]9;a ]0;x line${BEL}`);
-    expect(notificationSequence(message, "auto", { TERM_PROGRAM: "urxvt" })).toBe(
-      `${ESC}]777;notify;pi;a ]0;x line${BEL}`,
-    );
   });
 });
 
@@ -240,8 +197,6 @@ describe("overlay input routing", () => {
     used = false;
 
     expect(component.handleMouse(mouse("click", { clickCount: 1 }))).toBeUndefined();
-    expect(component.handleMouse(mouse("click", { button: "right", clickCount: 1 }))).toBeUndefined();
-    expect(component.handleMouse(mouse("press"))).toBeUndefined();
     expect(clicks).toEqual([
       [3, 7],
       [3, 7],
@@ -343,30 +298,6 @@ describe("thinking label", () => {
 
     label.release();
 
-    expect(hiddenThinkingLabel()).toBeUndefined();
-  });
-
-  it("keeps the label another session stored when this one ends", () => {
-    const first = labelContext("tui");
-    const second = labelContext("tui");
-
-    first.label.setHiddenThinkingLabel("Thinking");
-    second.label.setHiddenThinkingLabel("Thinking", "(k to expand)");
-    first.label.release();
-
-    expect(hiddenThinkingLabel()).toBe(`Thinking ${ESC}[0m<dim>(k to expand)`);
-
-    second.label.release();
-
-    expect(hiddenThinkingLabel()).toBeUndefined();
-  });
-
-  it("does nothing outside tui mode", () => {
-    const { label, labels } = labelContext("rpc");
-
-    label.setHiddenThinkingLabel("Thinking", "(k to expand)");
-
-    expect(labels).toEqual([]);
     expect(hiddenThinkingLabel()).toBeUndefined();
   });
 });

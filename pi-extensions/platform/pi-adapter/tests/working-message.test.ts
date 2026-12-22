@@ -4,20 +4,16 @@ import { createWorkingUi } from "../ui/working-message.ts";
 
 const fakeCtx = () => {
   const messages: (string | undefined)[] = [];
-  const visibility: boolean[] = [];
 
   const ctx = {
     ui: {
       setWorkingMessage: (message?: string) => {
         messages.push(message);
       },
-      setWorkingVisible: (visible: boolean) => {
-        visibility.push(visible);
-      },
     },
   } as unknown as ExtensionContext;
 
-  return { ctx, messages, visibility };
+  return { ctx, messages };
 };
 
 describe("createWorkingUi", () => {
@@ -29,19 +25,6 @@ describe("createWorkingUi", () => {
     ui.setWorkingMessage(undefined);
 
     expect(messages).toEqual(["Running", undefined]);
-  });
-
-  it("forwards setWorkingVisible in tui only", () => {
-    const { ctx, visibility } = fakeCtx();
-    let tui = true;
-    const ui = createWorkingUi(() => (tui ? ctx : undefined));
-
-    ui.setWorkingVisible(false);
-    ui.setWorkingVisible(true);
-    tui = false;
-    ui.setWorkingVisible(false);
-
-    expect(visibility).toEqual([false, true]);
   });
 
   it("does nothing outside tui mode", () => {

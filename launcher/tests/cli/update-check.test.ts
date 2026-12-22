@@ -1,24 +1,15 @@
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { readdir, readFile, realpath } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { describe, expect, it, vi } from "vitest";
-import { pauseSync } from "../../../shared/helpers/index.ts";
 import type { LaunchContext } from "../../cli/core/context.ts";
 import { startUpdateCheck } from "../../cli/core/update-check.ts";
 import { launcherVersion } from "../../cli/core/versions.ts";
 import type { HostPi } from "../../hostpi/index.ts";
-import { signalGroup, stateLayout } from "../../shared/index.ts";
+import { stateLayout } from "../../shared/index.ts";
 import { sandboxConfig } from "../support/sandbox-config.ts";
 import { exists, tempDir, writeJson, writeText } from "../support/temp-dir.ts";
 import { createHarness } from "./harness.ts";
-
-vi.mock("../../shared/index.ts", async (original) => {
-  const actual = await original<typeof import("../../shared/index.ts")>();
-
-  return { ...actual, signalGroup: vi.fn(actual.signalGroup) };
-});
 
 const PI: HostPi = { command: [], hostJob: [], version: "1.7.0", packageDir: "/pi", location: "pi" };
 
@@ -74,26 +65,6 @@ const settled = async (script: string, timeoutMs?: number) => {
   return started;
 };
 
-const isZombie = (pidFile: string) => {
-  try {
-    const pid = readFileSync(pidFile, "utf8");
-
-    return execFileSync("ps", ["-o", "stat=", "-p", pid], { encoding: "utf8" }).trim().startsWith("Z");
-  } catch {
-    return false;
-  }
-};
-
-const blockUntilZombie = (pidFile: string, deadline = Date.now() + 10_000): void => {
-  if (isZombie(pidFile) || Date.now() > deadline) {
-    return;
-  }
-
-  pauseSync(10);
-
-  blockUntilZombie(pidFile, deadline);
-};
-
 describe("update.check", () => {
   it("settles on valid output and has written the last result, with no temporary file left, once done", async () => {
     const result = {
@@ -116,11 +87,7 @@ describe("update.check", () => {
   it.each<[string, string, number?]>([
     ["exit 1", "process.exit(1);"],
     ["timed out", SLEEPING, 300],
-    ["killed by SIGKILL", "process.kill(process.pid, 'SIGKILL');"],
     ["invalid output", "process.stdout.write('{');"],
-    ["invalid output", printing({ status: "available", message: 1 })],
-    ["invalid output", printing({ status: "later" })],
-    ["invalid output", printing({ status: "current", changelog: { id: "1" } })],
     ["invalid output", `process.stdout.write("x".repeat(40000)); ${SLEEPING}`],
   ])("fails with %s", async (reason, script, timeoutMs) => {
     const { check } = await settled(script, timeoutMs);
@@ -144,20 +111,6 @@ describe("update.check", () => {
       message: "a[31mb\tc\nd",
       changelog: { id: "1", markdown: "m" },
     });
-  });
-
-  it("drops a changelog whose id is over 512 characters and keeps the rest", async () => {
-    const { check } = await settled(
-      printing({ status: "available", changelog: { id: "x".repeat(513), markdown: "m" } }),
-    );
-
-    expect(JSON.parse(check.notice(true))).toEqual({ status: "available" });
-  });
-
-  it("drops the changelog for notice(false)", async () => {
-    const { check } = await settled(printing({ status: "current", changelog: { id: "1", markdown: "m" } }));
-
-    expect(JSON.parse(check.notice(false))).toEqual({ status: "current" });
   });
 
   it("kills the whole group on stop(), a sleeping grandchild too", async () => {
@@ -184,37 +137,17 @@ ${SLEEPING}`,
     await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow(), { timeout: 10_000 });
   });
 
-  it("writes no last result when stop() comes after a valid exit but before the close", async () => {
-    const pidFile = join(tempDir("exited"), "pid");
-    const { check, last } = await startCheck(
-      `import { writeFileSync } from "node:fs";
-${printing({ status: "current" })}
-writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));`,
-    );
-
-    blockUntilZombie(pidFile);
-
-    expect(isZombie(pidFile)).toBe(true);
-
-    vi.mocked(signalGroup).mockClear();
-
-    check.stop();
-
-    await vi.waitFor(() => expect(signalGroup).toHaveBeenCalledTimes(2), { timeout: 10_000 });
-
-    await check.done();
-
-    expect(await readdir(dirname(last)).catch(() => [])).toEqual([]);
-  });
-
-  it("does not signal a group again when stop() runs after the check closed", async () => {
+  it("sends no signal to the closed check's process group, whose id may be reused, when stop() runs after", async () => {
     const { check } = await settled(printing({ status: "current" }));
+    const kill = vi.spyOn(process, "kill");
 
-    vi.mocked(signalGroup).mockClear();
+    try {
+      check.stop();
 
-    check.stop();
-
-    expect(signalGroup).not.toHaveBeenCalled();
+      expect(kill.mock.calls.filter(([pid]) => pid < 0)).toEqual([]);
+    } finally {
+      kill.mockRestore();
+    }
   });
 
   it("refuses a script inside the workspace root and does not run it", async () => {

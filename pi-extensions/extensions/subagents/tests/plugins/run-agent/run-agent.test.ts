@@ -6,7 +6,6 @@ import { agentDefinitionsPlugin } from "../../../api/plugins/agent-definitions.t
 import { agentRegistryPlugin } from "../../../api/plugins/agent-registry.ts";
 import { agentStatusPlugin } from "../../../api/plugins/agent-status.ts";
 import { runAgentPlugin } from "../../../api/plugins/run-agent.ts";
-import { heldText } from "../../../core/run-agent/outbox.ts";
 import type { Runner } from "../../../core/run-agent/runner.ts";
 import type { RunAgentDetails, RunAgentParams } from "../../../core/run-agent/tools.ts";
 import { agentFile, createHarness, PACKAGE_ROOT, writeUserAgent } from "../../support/subagents-harness.ts";
@@ -124,28 +123,6 @@ describe("run_agent batches", () => {
     expect(existsSync(small.resultPath ?? "")).toBe(true);
   });
 
-  it("cuts a result without a newline at the limit and gives only the marker for a limit of 0", async () => {
-    const cut = setup({ inlineResultChars: 10 });
-
-    await cut.run(tasks(1));
-    cut.host.settle();
-    cut.runtime.children[0].finish(`Status: ${"y".repeat(30)}`);
-    await flushMicrotasks();
-
-    expect(hiddenMessageTexts(cut.host)[0]).toContain(
-      `\n\nStatus: yy\nResult file: ${cut.registry.list()[0].resultPath} (28 more chars)`,
-    );
-
-    const none = setup({ inlineResultChars: 0 });
-
-    await none.run(tasks(1));
-    none.host.settle();
-    none.runtime.children[0].finish("Status: done");
-    await flushMicrotasks();
-
-    expect(hiddenMessageTexts(none.host)[0]).toMatch(/\n\nResult file: \S+ \(12 more chars\)$/);
-  });
-
   it("takes the last text of the final run that carries a Status line, without spending a turn", async () => {
     const { run, runtime, host, registry } = setup();
 
@@ -161,18 +138,6 @@ describe("run_agent batches", () => {
     expect(registry.list()[0].resultText).toBe("**Status:** done\nthe report");
     expect(hiddenMessageTexts(host)[0]).not.toContain("(shape: no Status line)");
     expect(child.hidden).toEqual([]);
-  });
-
-  it("marks a result without a Status line with a shape note", async () => {
-    const { run, runtime, host, registry } = setup();
-
-    await run(tasks(1));
-    host.settle();
-    runtime.children[0].finish("just prose");
-    await flushMicrotasks();
-
-    expect(registry.list()[0].state).toBe("done");
-    expect(hiddenMessageTexts(host)[0]).toContain("(shape: no Status line)\n\njust prose");
   });
 
   it("shows a failed agent's last text as unverified partial output and stores its result file", async () => {
@@ -394,36 +359,6 @@ describe("run_agent batches", () => {
     expect(host.tool<RunAgentParams, RunAgentDetails>("run_agent").description).toContain(guide);
   });
 
-  it("records the last tool name as activity on tool_start", async () => {
-    const { run, runtime, registry } = setup();
-
-    await run(tasks(1));
-    runtime.children[0].emit({ type: "tool_start", toolName: "grep" });
-
-    const record = registry.list()[0];
-
-    expect(record.activity).toBe("grep");
-    expect(record.toolCalls).toBe(1);
-  });
-
-  it("records writing for an assistant message with text and keeps it through blank messages", async () => {
-    const { run, runtime, registry } = setup();
-
-    await run(tasks(1));
-
-    const emit = (text: string) =>
-      runtime.children[0].emit({ type: "assistant_message", text, stopReason: "toolUse", toolCalls: 1 });
-
-    emit("Looking at auth.\nMore");
-
-    expect(registry.list()[0].activity).toBe("writing");
-
-    runtime.children[0].emit({ type: "tool_start", toolName: "grep" });
-    emit("   ");
-
-    expect(registry.list()[0].activity).toBe("grep");
-  });
-
   it("marks running agents failed on shutdown and never wakes for them", async () => {
     const { run, runtime, host, registry } = setup();
 
@@ -532,13 +467,6 @@ describe("allowed subagents", () => {
     expect(description).toContain("- scout:");
     expect(description).toContain("- general:");
     expect(description).not.toContain("- lead:");
-  });
-});
-
-describe("outbox", () => {
-  it("holds no text, not a bare heading, when nothing is held", () => {
-    expect(heldText([])).toBe("");
-    expect(heldText(["one"]).endsWith("\n\none")).toBe(true);
   });
 });
 

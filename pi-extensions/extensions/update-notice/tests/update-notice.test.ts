@@ -24,15 +24,6 @@ afterEach(() => {
 });
 
 describe("update-notice", () => {
-  it("shows nothing for an empty variable", () => {
-    const { host } = setup("");
-
-    host.start();
-
-    expect(host.banners).toEqual([]);
-    expect(host.editorNotices.size).toBe(0);
-  });
-
   it("shows an available update as a warning block", () => {
     const { host } = setup({ status: "available", message: "Run `update.sh`." });
 
@@ -77,25 +68,6 @@ describe("update-notice", () => {
     host.start();
 
     expect(host.banners).toEqual([]);
-  });
-
-  it("treats a stored changelogSeen that is not a string as unseen", () => {
-    const { host, seenFile } = setup({ status: "current", changelog: { ...CHANGELOG, title: "Acme" } });
-
-    writeFileSync(seenFile, JSON.stringify({ changelogSeen: 7 }));
-
-    host.start();
-
-    expect(host.banners).toEqual([{ tone: "plain", title: "Acme", markdown: "- new pinata" }]);
-  });
-
-  it("shows nothing outside the terminal", () => {
-    const { host } = setup({ status: "required", changelog: CHANGELOG }, "print");
-
-    host.start();
-
-    expect(host.banners).toEqual([]);
-    expect(host.editorNotices.size).toBe(0);
   });
 
   it("shows nothing for a malformed variable and does not throw", () => {

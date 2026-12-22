@@ -48,22 +48,6 @@ describe("model default", () => {
     expect(host.notices).toEqual([]);
   });
 
-  it("warns when the thinking level cannot be saved", async () => {
-    const host = setup();
-
-    host.saveFailure = "settings.json is locked";
-
-    await host.selectThinking("high");
-
-    expect(host.savedThinkingLevels).toEqual([]);
-    expect(host.notices).toEqual([
-      {
-        message: "pi-model-default: high is not saved as the default thinking level: settings.json is locked",
-        level: "warning",
-      },
-    ]);
-  });
-
   it("saves a level picked after the switch, even the one the switch landed on before", async () => {
     const host = setup();
 

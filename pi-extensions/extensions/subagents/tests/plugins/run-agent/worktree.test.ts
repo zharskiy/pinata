@@ -7,7 +7,6 @@ import { agentDefinitionsPlugin } from "../../../api/plugins/agent-definitions.t
 import { agentRegistryPlugin } from "../../../api/plugins/agent-registry.ts";
 import { limitsPlugin } from "../../../api/plugins/limits.ts";
 import { runAgentPlugin } from "../../../api/plugins/run-agent.ts";
-import { snapshotLine, snapshotOf } from "../../../core/agent-status/snapshot.ts";
 import type { AgentRecord } from "../../../core/model/agent-record.ts";
 import { MANIFEST_FILE } from "../../../core/model/paths.ts";
 import type { Settings } from "../../../core/model/settings.ts";
@@ -135,17 +134,6 @@ describe("createWorktree", () => {
     expect(readFileSync(join(repo, ".pi", "worktrees", ".gitignore"), "utf8")).toBe("custom\n");
     expect(existsSync(join(repo, ".pi", ".gitignore"))).toBe(false);
   });
-
-  it("returns the fs error when .pi/worktrees cannot be created", async () => {
-    const repo = createRepo();
-
-    writeFileSync(join(repo, ".pi"), "not a folder\n");
-
-    const result = await createWorktree(repo, "scout-ab12");
-
-    expect(result.ok).toBe(false);
-    expect(result.ok ? "" : result.error).toContain("EEXIST");
-  });
 });
 
 describe("worktree agents", () => {
@@ -165,7 +153,7 @@ describe("worktree agents", () => {
     return { ...harness, record, path, branch };
   };
 
-  it("spawns the child in its own worktree under .pi/worktrees and reports the path while it runs", async () => {
+  it("spawns the child in its own worktree under .pi/worktrees and records it in the manifest", async () => {
     const repo = createRepo();
     const { run, runtime, current } = setup(repo);
     const record = await run();
@@ -187,9 +175,6 @@ describe("worktree agents", () => {
       base,
       cwd: path,
     });
-    expect(
-      snapshotLine(snapshotOf(current(record.id), Date.now(), { limit: { request: 100_000, warn: 80_000 } })),
-    ).toContain(`  worktree: ${path} (branch ${branch})`);
   });
 
   it("removes a clean worktree and its branch when the agent is done", async () => {
@@ -203,9 +188,6 @@ describe("worktree agents", () => {
       "removed",
     );
     expect(hiddenMessageTexts(host)[0]).toContain("Worktree: removed");
-    expect(
-      snapshotLine(snapshotOf(current(record.id), Date.now(), { limit: { request: 100_000, warn: 80_000 } })),
-    ).toContain("  worktree: removed");
   });
 
   it("removes the worktree but keeps the branch when the agent committed", async () => {

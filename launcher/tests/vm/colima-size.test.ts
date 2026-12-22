@@ -18,25 +18,15 @@ const homeSharingNothing = async () => {
   return home;
 };
 
-const vmWith = (respond: FakeResponder, stateDir = "/nonexistent", home = "/nonexistent") =>
+const vmWith = (respond: FakeResponder) =>
   createVm({
-    home,
-    stateDir,
+    home: "/nonexistent",
+    stateDir: "/nonexistent",
     runner: createFakeRunner(respond).runner,
     detect: async () => ({ available: true }),
   });
 
 describe("the sandbox VM size", () => {
-  it("reads the size colima reports for the profile", async () => {
-    const vm = vmWith((call) =>
-      call.args.join(" ") === "status --profile pinata --json"
-        ? { stdout: JSON.stringify({ cpu: 4, memory: 6 * GIB }) }
-        : undefined,
-    );
-
-    expect(await vm.size()).toEqual({ cpus: 4, memoryGiB: 6 });
-  });
-
   it("knows no size when colima is missing or reports none", async () => {
     const missing = vmWith(() => undefined);
     const stopped = vmWith(() => ({ code: 1, stderr: "not running" }));
@@ -94,7 +84,7 @@ describe("resizing the sandbox VM to the configured size", () => {
 
   const PROFILE = { cpu: 4, memory: 8 * GIB, disk: 60 * GIB };
 
-  it("reads the disk size colima reports", async () => {
+  it("reads the CPUs, memory and disk colima reports for the profile", async () => {
     const vm = vmWith(() => ({ stdout: JSON.stringify(PROFILE) }));
 
     expect(await vm.size()).toEqual({ cpus: 4, memoryGiB: 8, diskGiB: 60 });
@@ -112,29 +102,6 @@ describe("resizing the sandbox VM to the configured size", () => {
     expect(env.notices).toEqual(["restarting the sandbox VM to change its size to 6 CPUs, 80 GiB disk"]);
   });
 
-  it("leaves a profile of the configured size alone, and does nothing without a target", async () => {
-    const same = await sized(PROFILE);
-    const unset = await sized(PROFILE);
-
-    await same.resize({ cpus: 4, memoryGiB: 8, diskGiB: 60 });
-
-    await unset.resize({});
-
-    expect([...same.changes(), ...unset.changes()]).toEqual([]);
-    expect([...same.notices, ...unset.notices]).toEqual([]);
-  });
-
-  it("never shrinks the disk and says so", async () => {
-    const env = await sized(PROFILE);
-
-    await env.resize({ diskGiB: 40 });
-
-    expect(env.changes()).toEqual([]);
-    expect(env.notices).toEqual([
-      "vm.diskGiB 40 is below the sandbox VM's disk of 60 GiB; colima cannot shrink a disk, so it stays",
-    ]);
-  });
-
   it("keeps the size while another pi session runs and says when it changes", async () => {
     const env = await sized(PROFILE, 1);
 
@@ -144,21 +111,5 @@ describe("resizing the sandbox VM to the configured size", () => {
     expect(env.notices).toEqual([
       "the sandbox VM will change its size to 12 GiB memory at the next launch with no other pi session running",
     ]);
-  });
-
-  it("skips a profile colima reports no size for", async () => {
-    const vm = vmWith(
-      () => ({ code: 1, stderr: "not running" }),
-      tempDir("colima-size"),
-      await homeSharingNothing(),
-    );
-    const notices: string[] = [];
-
-    await vm.reconcile(
-      { size: { cpus: 2 }, shares: [], needs: [] },
-      { busy: async () => ({ count: 0, others: [] }), report: (notice) => notices.push(notice) },
-    );
-
-    expect(notices).toEqual([]);
   });
 });

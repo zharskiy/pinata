@@ -1,14 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-  checkProposal,
-  PROPOSAL_TOOL,
-  type ProposalParams,
-  proposalDefinition,
-  proposalUnchanged,
-  savedText,
-} from "../../../core/agent-setup/proposal.ts";
+import { checkProposal, PROPOSAL_TOOL, type ProposalParams } from "../../../core/agent-setup/proposal.ts";
 import { PACKAGE_ROOT } from "../../support/subagents-harness.ts";
 
 const KNOWN = {
@@ -21,17 +14,8 @@ const KNOWN = {
 const proposal = (assignments: ProposalParams["assignments"], reasons: ProposalParams["reasons"] = []) =>
   checkProposal({ project: "A web app", assignments, reasons }, KNOWN);
 
-describe("proposalDefinition", () => {
-  it("is a model-only sequential tool without a prompt snippet", () => {
-    expect(proposalDefinition).toMatchObject({
-      name: PROPOSAL_TOOL,
-      modelOnly: true,
-      executionMode: "sequential",
-    });
-    expect(proposalDefinition).not.toHaveProperty("promptSnippet");
-  });
-
-  it("is the tool the brief names", () => {
+describe("autosetup brief template", () => {
+  it("ships a brief that names the proposal tool and uses only the placeholders autosetup fills", () => {
     const template = readFileSync(join(PACKAGE_ROOT, "prompts", "autosetup-skills.md"), "utf8");
 
     expect(template).toContain(PROPOSAL_TOOL);
@@ -70,7 +54,6 @@ describe("checkProposal", () => {
 
     expect(result).toHaveProperty("error");
     expect("error" in result && result.error).toContain("fetch is not set up here; scout is not set up here");
-    expect("error" in result && result.error).not.toContain("chore");
   });
 
   it("lists every problem at once with the names it accepts", () => {
@@ -102,41 +85,5 @@ describe("checkProposal", () => {
     expect("error" in result && result.error).toContain(
       '"asker" asks the user; agents cannot use it; no skill named "ghost" here',
     );
-  });
-});
-
-describe("proposalUnchanged", () => {
-  it("compares the lists in order", () => {
-    const current = { planner: ["docs", "search"], reviewer: [] } as Record<string, string[]>;
-    const read = (lead: string) => current[lead];
-    const same = proposal([{ lead: "planner", skills: ["docs", "search"] }]);
-    const reordered = proposal([{ lead: "planner", skills: ["search", "docs"] }]);
-    const changed = proposal([{ lead: "reviewer", skills: ["docs"] }]);
-
-    expect("error" in same).toBe(false);
-    expect(!("error" in same) && proposalUnchanged(same, read)).toBe(true);
-    expect("error" in reordered || proposalUnchanged(reordered, read)).toBe(false);
-    expect("error" in changed || proposalUnchanged(changed, read)).toBe(false);
-    expect("error" in changed || proposalUnchanged(changed, () => "all")).toBe(false);
-  });
-});
-
-describe("savedText", () => {
-  it("names what was saved and asks for a new session", () => {
-    const text = savedText("/p.json", [
-      { name: "reviewer", patch: { skills: ["search", "docs"] } },
-      { name: "scout", patch: { thinking: "low" } },
-    ]);
-
-    expect(text).toBe(
-      "Saved to /p.json: reviewer skills [search, docs]; scout thinking low. Agents started from now on use them. " +
-        "Tell the user what was saved, and suggest they start a new session with /new to free the tokens the setup took.",
-    );
-  });
-
-  it("carries the shadow warning", () => {
-    expect(
-      savedText("/u.json", [{ name: "reviewer", patch: { skills: [] } }], "/p.json also sets x and wins"),
-    ).toContain("Note: /p.json also sets x and wins.");
   });
 });

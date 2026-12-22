@@ -2,7 +2,7 @@ import { relativeTo } from "./plan-rows.ts";
 
 type Severity = "high" | "medium" | "low";
 
-export type FindingRef = { path: string; start: number; end: number };
+type FindingRef = { path: string; start: number; end: number };
 
 export type Finding = { text: string; severity?: Severity; refs: FindingRef[] };
 
@@ -44,7 +44,7 @@ const findingsBlock = (lines: string[]) => {
   return [...(inline ? [inline] : []), ...(end < 0 ? rest : rest.slice(0, end))];
 };
 
-export const findingRefs = (line: string): FindingRef[] =>
+const findingRefs = (line: string): FindingRef[] =>
   Array.from(line.matchAll(REF)).map((match) => {
     const start = Number(match[2] ?? match[4]);
     const end = Number(match[3] ?? match[5] ?? start);

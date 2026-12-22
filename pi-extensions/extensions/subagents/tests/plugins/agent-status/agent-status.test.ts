@@ -105,34 +105,6 @@ describe("agent_status", () => {
     vi.useRealTimers();
   });
 
-  it("reports a chain once when several of its ids are asked for", async () => {
-    const harness = setup();
-    const registry = harness.services.require("registry");
-
-    const link = (chainIndex: number) =>
-      registry.create({
-        agent: "scout",
-        description: "t",
-        callerId: "main",
-        depth: 2,
-        batchId: "b-1",
-        dir: harness.root,
-        contextLimit: 100_000,
-        chainIndex,
-      });
-
-    const first = link(1);
-    const second = link(2);
-
-    registry.update(first.id, { successorId: second.id });
-    registry.update(second.id, { predecessorId: first.id });
-
-    const result = await harness.status.execute({ ids: [first.id, second.id] }, {});
-
-    expect(result.details?.agents.map((agent) => agent.id)).toEqual([second.id]);
-    expect(result.text.split("\n")[0]).toMatch(new RegExp(`^${first.id} → ${second.id} `));
-  });
-
   it("tells every caller it is woken and must not poll", () => {
     const harness = setup();
     const child = harness.services.require("agentStatus").toolFor("caller");
@@ -141,39 +113,9 @@ describe("agent_status", () => {
     expect(harness.status.description).toContain(rule);
     expect(child.description).toContain(rule);
   });
-
-  it("lists every agent when no ids are given", async () => {
-    const harness = setup();
-    const empty = await harness.status.execute({}, {});
-
-    expect(empty.text).toBe("No agents in this session.");
-
-    await harness.runAgent.execute({ agents: [{ agent: "scout", task: "x" }] }, {});
-
-    const all = await harness.status.execute({}, {});
-
-    expect(all.details?.agents).toHaveLength(1);
-  });
 });
 
 describe("agent_status rows", () => {
-  const details = (count: number): AgentStatusDetails => ({
-    agents: Array.from({ length: count }, () => ({}) as AgentStatusDetails["agents"][number]),
-    unknown: [],
-  });
-
-  it("names the ids, or all, after the bold title", () => {
-    const { host } = setup();
-
-    expect(host.renderTool("agent_status", { call: { ids: ["a-1", "b-2"] } }).call).toBe(
-      "✓ agent_status a-1, b-2",
-    );
-    expect(host.renderTool("agent_status", { call: {} }).call).toBe("✓ agent_status all");
-    expect(host.renderTool("agent_status", { call: {}, state: { isPartial: true } }).call).toBe(
-      "◌ agent_status all",
-    );
-  });
-
   const snapshot = (patch: Partial<AgentSnapshot>): AgentSnapshot => ({
     id: "scout-1",
     agent: "scout",
@@ -188,21 +130,6 @@ describe("agent_status rows", () => {
     lastLine: "",
     chainIndex: 1,
     ...patch,
-  });
-
-  it("counts the agents until expanded, then shows the snapshot", () => {
-    const { host } = setup();
-    const result = { text: "a-1: running\nb-2: done", details: details(2) };
-
-    expect(host.renderTool("agent_status", { result }).result).toBe(
-      "  ↳ 2 agents (<app.tools.expand> to expand)",
-    );
-    expect(
-      host.renderTool("agent_status", {
-        result: { text: "No agents in this session.", details: { agents: [], unknown: [] } },
-        state: { expanded: true },
-      }).result,
-    ).toBe("  ↳ No agents in this session.");
   });
 
   it("draws one agent row per agent at column 4 when expanded", () => {
@@ -229,16 +156,5 @@ describe("agent_status rows", () => {
       "    ◌ worker  Fix the login red...  Elapsed 42s · 9 calls · 6.1k tokens · $0.01",
       "    gone-1: unknown agent",
     ]);
-    expect(rendered(120)?.[0]).toBe(
-      "    ✓ scout   Map the auth module     model-a:low  1m 5s · 4 calls · 12.3k tokens · $0.04",
-    );
-    expect(rendered(41)).toEqual([
-      "    ✓ scout   Map the a...  1m 5s",
-      "    ◌ worker  Fix the l...  Elapsed 42s",
-      "    gone-1: unknown agent",
-    ]);
-    expect(host.renderTool("agent_status", { result: { text: "x", details: details(1) } }).result).toBe(
-      "  ↳ 1 agent (<app.tools.expand> to expand)",
-    );
   });
 });

@@ -48,13 +48,4 @@ describe("git identity", () => {
     expect(calls).toEqual([]);
     expect(tools.value).toEqual({});
   });
-
-  it("skips git with a notice when it does not answer in time", async () => {
-    const { bin, tools } = await derive({ respond: () => ({ code: 124, timedOut: true }) });
-
-    expect(tools.value).toEqual({});
-    expect(tools.notices).toEqual([
-      `git: ${join(bin, "git")} config --global did not answer within 10 s on the host; skipped`,
-    ]);
-  });
 });

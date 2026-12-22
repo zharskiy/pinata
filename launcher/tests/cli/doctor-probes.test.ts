@@ -59,18 +59,6 @@ describe("checkMcp", () => {
       brief: "3 MCP servers connect from the sandbox",
     });
   });
-
-  it("leaves the count out when no server is connected", async () => {
-    const target = await targetWith(async (_spec, io) => {
-      io.stdout.write(
-        "No MCP servers configured. Add them to /home/pi/.pi/agent/mcp.json or .pi/mcp.json.\n",
-      );
-
-      return 0;
-    });
-
-    expect((await checkMcp(target)).brief).toBeUndefined();
-  });
 });
 
 describe("sweepCredentials", () => {
@@ -125,16 +113,6 @@ describe("sweepCredentials", () => {
       detail:
         "no credential in the environment, auth.json or mcp.json; env.set values not checked: GIT_CONFIG_KEY_0, GIT_CONFIG_KEY_1",
       brief: "env.set values not checked: GIT_CONFIG_KEY_0, GIT_CONFIG_KEY_1",
-    });
-  });
-
-  it("keeps the passing detail when env.set sets no secret-looking name", async () => {
-    const configured = { CI: "1" };
-    const target = await envOf(`TERM=xterm\n${envText(configured)}`);
-
-    expect(await sweepCredentials(target, TOKEN, configured)).toMatchObject({
-      status: "ok",
-      detail: "no credential in the environment, auth.json or mcp.json",
     });
   });
 

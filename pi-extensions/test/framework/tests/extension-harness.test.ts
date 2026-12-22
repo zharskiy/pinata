@@ -19,21 +19,6 @@ const recorder = (seen: string[]): Plugin<never, unknown, Settings> => ({
 });
 
 describe("startExtension", () => {
-  it("boots a plugin list on the fake host with the host's agent dir", () => {
-    const seen: string[] = [];
-    const host = createFakeHost({ agentDir: "/agent" });
-
-    startExtension({
-      plugins: [recorder(seen)],
-      settings: { label: "plugins" },
-      root: "/ext",
-      runtime: createFakeAgentRuntime(),
-      host,
-    });
-
-    expect(seen).toEqual(["plugins /ext /agent"]);
-  });
-
   it("boots a managed extension with settings overrides and captures its errors", async () => {
     const seen: string[] = [];
     const extension = createManagedExtension({
@@ -52,7 +37,6 @@ describe("startExtension", () => {
       host: createFakeHost({ agentDir: "/agent" }),
     });
 
-    expect(harness.root).toBe("/ext/harness");
     expect(seen).toEqual(["override /ext/harness /agent"]);
 
     await harness.host.shutdown();

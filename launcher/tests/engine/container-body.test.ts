@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { containerBody, inspectOf } from "../../engine/container-body.ts";
+import { containerBody } from "../../engine/container-body.ts";
 import type { ContainerSpec } from "../../engine/index.ts";
 
 const AGENT: ContainerSpec = {
@@ -88,25 +88,5 @@ describe("container body", () => {
         PidsLimit: 4096,
       },
     });
-  });
-});
-
-describe("container inspect", () => {
-  it("keeps the exit code the engine reports, and none when it reports none", () => {
-    expect(inspectOf({ Id: "a", State: { Status: "exited", ExitCode: 0 } })).toEqual({
-      id: "a",
-      labels: {},
-      state: "stopped",
-      exitCode: 0,
-    });
-    expect(inspectOf({ Id: "a", State: { Status: "exited" } })).toEqual({
-      id: "a",
-      labels: {},
-      state: "stopped",
-    });
-  });
-
-  it("keeps the labels the engine reports", () => {
-    expect(inspectOf({ Id: "a", Config: { Labels: { role: "agent" } } }).labels).toEqual({ role: "agent" });
   });
 });

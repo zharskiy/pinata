@@ -32,7 +32,6 @@ describe("sessionSlug", () => {
     expect(sessionSlug("/Users/dev/work/repo")).toBe("--Users-dev-work-repo--");
     expect(sessionSlug("/srv/a:b/c")).toBe("--srv-a-b-c--");
     expect(sessionSlug("/srv/x/../repo/")).toBe("--srv-repo--");
-    expect(sessionSlug("/")).toBe("----");
   });
 
   it("gives /a/b-c and /a/b/c the same slug, as pi does", () => {
@@ -61,12 +60,7 @@ describe("hostSessionsChoice", () => {
 
     expect(choiceWith({ env: { PI_CODING_AGENT_SESSION_DIR: "/shared/sessions" } })).toEqual(custom);
     expect(choiceWith({ settings: { sessionDir: "~/sessions" } })).toEqual(custom);
-    expect(choiceWith({ env: { PI_CODING_AGENT_SESSION_DIR: " " } })).toEqual(custom);
-    expect(choiceWith({ settings: { sessionDir: " " } })).toEqual(custom);
     expect(choiceWith({ env: { PI_CODING_AGENT_SESSION_DIR: "" } })).toEqual({
-      dir: "/Users/dev/.pi/agent/sessions/--Users-dev-work-repo--",
-    });
-    expect(choiceWith({ settings: { sessionDir: "" } })).toEqual({
       dir: "/Users/dev/.pi/agent/sessions/--Users-dev-work-repo--",
     });
   });

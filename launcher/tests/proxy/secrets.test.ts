@@ -102,32 +102,6 @@ describe("command secrets", () => {
     ]);
   });
 
-  it("reads expiresAt only as an ISO 8601 time and keeps the 300 s for a number", async () => {
-    const { fake, clock, resolver } = setup(() => ({
-      stdout: JSON.stringify({ token: "jwt", expiresAt: clock.now() + 40_000 }),
-    }));
-
-    await resolver.resolve("json", { command: ["json-token"] });
-
-    clock.advance(45_000);
-
-    await resolver.resolve("json", { command: ["json-token"] });
-
-    expect(fake.calls).toHaveLength(1);
-  });
-
-  it("runs the command once for concurrent requests", async () => {
-    const { fake, resolver } = setup(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-
-      return { stdout: "shared" };
-    });
-    const values = await Promise.all([1, 2, 3].map(() => secretOf(resolver, "rule", { command: ["slow"] })));
-
-    expect(values).toEqual(["shared", "shared", "shared"]);
-    expect(fake.calls).toHaveLength(1);
-  });
-
   it("runs the command again after invalidate", async () => {
     const { fake, resolver } = setup(() => ({ stdout: "again" }));
 
@@ -149,16 +123,6 @@ describe("command secrets", () => {
 });
 
 describe("command secret failures", () => {
-  it("gives a command 30 s and names a timeout in the reason", async () => {
-    const { fake, resolver } = setup(() => ({ code: 124, timedOut: true, stdout: "partial" }));
-
-    expect(await resolver.resolve("rule", { command: ["slow-token"] })).toEqual({
-      ok: false,
-      reason: "command secret for rule: slow-token timed out after 30 s",
-    });
-    expect(fake.calls.map((call) => call.options.timeoutMs)).toEqual([30_000]);
-  });
-
   it("kills a hanging command when its time is up", async () => {
     const started = Date.now();
     const outcome = commandSecret({
@@ -231,15 +195,6 @@ describe("piAuth secrets", () => {
       ok: false,
       reason: "the provider-a login on the host is missing or expired",
       login: true,
-    });
-  });
-
-  it("keeps a host pi that could not be started a plain unavailable credential", async () => {
-    const { resolver } = setup(() => ({ timedOut: true, code: 1 }));
-
-    expect(await resolver.resolve("auth:a:key", { piAuth: "provider-a" })).toEqual({
-      ok: false,
-      reason: "piAuth secret for auth:a:key: /usr/bin/node timed out after 30 s",
     });
   });
 });

@@ -26,13 +26,13 @@ describe("timerSlot", () => {
 
   it("drops the pending run when cleared", () => {
     const slot = timerSlot({ unref: true });
-    const run = vi.fn();
+    const runs: string[] = [];
 
-    slot.arm(run, 100);
+    slot.arm(() => runs.push("cleared"), 100);
     slot.clear();
     vi.advanceTimersByTime(100);
 
-    expect(run).not.toHaveBeenCalled();
+    expect(runs).toEqual([]);
     expect(slot.armed()).toBe(false);
   });
 });

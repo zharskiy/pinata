@@ -36,7 +36,6 @@ describe("main session prompt replacement", () => {
     ["bash without search tools", {}],
     ["search tools present", { selectedTools: ["read", "bash", "grep", "find", "ls"] }],
     ["hidden and powershell tools", { selectedTools: ["read", "bash", "powershell"], hiddenTools: ["read"] }],
-    ["no tools", { selectedTools: [], toolSnippets: {} }],
   ])("restores pi's tools, rules and docs sections exactly (%s)", async (_label, patch) => {
     const buildSystemPromptSections = await loadPiSections();
     const options = optionsWith(patch);

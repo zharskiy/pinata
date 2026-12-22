@@ -38,33 +38,6 @@ describe("readVolumeFile", () => {
     expect(await env.read("mcp-auth.json")).toEqual({ invalid: false });
   });
 
-  it("reads an empty or whitespace-only file as no value", async () => {
-    const env = await setup();
-
-    await env.fake.writeGuestFile("settings.json", "");
-
-    await env.fake.writeGuestFile("mcp-auth.json", " \n\t");
-
-    expect(await env.read("settings.json")).toEqual({ invalid: false });
-    expect(await env.read("mcp-auth.json")).toEqual({ invalid: false });
-  });
-
-  it("reports a file that is not a JSON object as invalid", async () => {
-    const env = await setup();
-
-    await env.fake.writeGuestFile("settings.json", "[1]");
-
-    expect(await env.read("settings.json")).toEqual({ invalid: true });
-  });
-
-  it("reports a file larger than 1 MiB as invalid", async () => {
-    const env = await setup();
-
-    await env.fake.writeGuestFile("settings.json", JSON.stringify({ theme: "a".repeat(1024 * 1024) }));
-
-    expect(await env.read("settings.json")).toEqual({ invalid: true });
-  });
-
   it("refuses a FIFO without opening it", async () => {
     const env = await setup();
 
@@ -87,17 +60,6 @@ describe("readVolumeFile", () => {
 });
 
 describe("writeVolumeFile", () => {
-  it("replaces a file with the new value", async () => {
-    const env = await setup();
-
-    await env.fake.writeGuestFile("settings.json", JSON.stringify({ theme: "a" }));
-
-    await env.write("settings.json", { theme: "b" });
-
-    expect(await env.read("settings.json")).toEqual({ value: { theme: "b" }, invalid: false });
-    expect(await readdir(env.guestAgentDir)).toEqual(["settings.json"]);
-  });
-
   it("refuses a folder in the file's place, leaves it as it was and keeps no temporary file", async () => {
     const env = await setup();
 

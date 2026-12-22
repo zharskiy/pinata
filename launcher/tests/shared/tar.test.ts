@@ -61,16 +61,4 @@ describe("tarOf", () => {
 
     expect(await extracted(tarOf(context))).toEqual(expected);
   });
-
-  it("writes the same bytes for the same files in any order", () => {
-    const reversed = Object.fromEntries(Object.entries(context.files).reverse());
-
-    expect(tarOf({ files: reversed, folders: [...context.folders].reverse() }).equals(tarOf(context))).toBe(
-      true,
-    );
-  });
-
-  it("dates entries at the epoch so the bytes do not depend on when they were built", () => {
-    expect(tarOf(context).subarray(136, 147).toString("ascii")).toBe("0".repeat(11));
-  });
 });

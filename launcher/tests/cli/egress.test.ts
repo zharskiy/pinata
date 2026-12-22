@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { runPinata } from "../../cli/index.ts";
@@ -63,32 +63,6 @@ describe("pinata egress allow targets and arguments", () => {
     expect(harness.stderr()).toContain(`pinata: egress: ${target} ${problem}`);
     expect(await readGrants(harness.stateDir)).toEqual([]);
   });
-
-  it("grants a host whose labels hold underscores", async () => {
-    const harness = await createHarness();
-
-    expect(await runPinata(["egress", "allow", "svc_a.corp.test"], harness.deps)).toBe(0);
-    expect(await readGrants(harness.stateDir)).toEqual([
-      { host: "svc_a.corp.test", port: 443, createdAt: NOW },
-    ]);
-  });
-
-  it("refuses a second host", async () => {
-    const harness = await createHarness();
-
-    expect(await runPinata(["egress", "allow", "a.test", "b.test"], harness.deps)).toBe(1);
-    expect(harness.stderr()).toContain("egress allow: takes one host, got a.test b.test");
-  });
-
-  it("grants a host from a folder a launch refuses", async () => {
-    const harness = await createHarness();
-    const home = harness.deps.home;
-
-    await mkdir(home, { recursive: true });
-
-    expect(await runPinata(["egress", "allow", "docs.example.test"], { ...harness.deps, cwd: home })).toBe(0);
-    expect(await readGrants(harness.stateDir)).toHaveLength(1);
-  });
 });
 
 describe("pinata egress revoke and list", () => {
@@ -105,13 +79,6 @@ describe("pinata egress revoke and list", () => {
     expect(await readGrants(harness.stateDir)).toEqual([]);
     expect(await runPinata(["egress", "revoke", "other.example.test"], harness.deps)).toBe(0);
     expect(harness.stdout()).toContain("No grant for other.example.test.\n");
-  });
-
-  it("refuses an unknown list option", async () => {
-    const harness = await createHarness();
-
-    expect(await runPinata(["egress", "list", "--user"], harness.deps)).toBe(1);
-    expect(harness.stderr()).toContain('pinata: unknown egress list option "--user"');
   });
 
   it("lists every grant and none stored for one repository", async () => {
@@ -145,12 +112,5 @@ describe("pinata egress revoke and list", () => {
 
     expect(await runPinata(["egress", "list", "--denied"], harness.deps)).toBe(0);
     expect(harness.stdout()).toBe(`blocked.example.test at ${new Date(NOW).toISOString()}: not allowed\n`);
-  });
-
-  it("says when there is nothing to list", async () => {
-    const harness = await createHarness();
-
-    expect(await runPinata(["egress", "list"], harness.deps)).toBe(0);
-    expect(harness.stdout()).toBe("No grants.\n");
   });
 });

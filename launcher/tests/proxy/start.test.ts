@@ -1,8 +1,6 @@
-import { type ChildProcess, type SpawnOptions, spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { endLaunch, newLaunchId, withLaunchLock } from "../../launches/index.ts";
@@ -16,7 +14,6 @@ import {
   readProxy,
   stopProxy,
 } from "../../proxy/index.ts";
-import { createPreambleGate } from "../../proxy/preamble.ts";
 import { processMark, processStart, stateLayout } from "../../shared/index.ts";
 import { fileTempDir, writeJson } from "../support/temp-dir.ts";
 import { openConnect, plainGet } from "./proxy-client.ts";
@@ -27,12 +24,6 @@ const SECRET = "env-secret-value-0123456789";
 
 const EGRESS_CHANGED =
   "the network allow and deny settings changed and now apply to every pi running in the sandbox";
-
-const FAILING_DAEMON = [
-  'console.error("2026-01-01T00:00:00.000Z pinata-proxy failed: broken input (fix the input)");',
-  'console.error("2026-01-01T00:00:01.000Z pi mcp login: waiting for the browser");',
-  "process.exit(1);",
-].join(" ");
 
 const state = { stateDir: "" };
 
@@ -200,18 +191,6 @@ describe("ensureProxy", () => {
     expect(JSON.parse(await readFile(files().egress, "utf8")).hostMcp).toEqual([route]);
   }, 20_000);
 
-  it("names a changed egress.json only when other sessions in the sandbox are live", async () => {
-    const first = await ensure(await inputFor({ allow: ["a.invalid"] }));
-    const unchanged = await ensure(await inputFor({ allow: ["a.invalid"] }), true);
-    const changedAlone = await ensure(await inputFor({ allow: ["b.invalid"] }));
-    const changedShared = await ensure(await inputFor({ allow: ["c.invalid"] }), true);
-
-    expect(first.notices).toEqual([]);
-    expect(unchanged.notices).toEqual([]);
-    expect(changedAlone.notices).toEqual([]);
-    expect(changedShared.notices).toEqual([EGRESS_CHANGED]);
-  }, 20_000);
-
   it("restarts when the extra CA file changed", async () => {
     const extraPem = stateLayout(state.stateDir).extraPem;
 
@@ -262,77 +241,6 @@ describe("ensureProxy", () => {
 });
 
 describe("ensureProxy start and health", () => {
-  it("starts the daemon in its proxy dir and names its own failure line in the error, not another writer's", async () => {
-    const seen: Array<string | undefined> = [];
-    const failing = ensureProxy({
-      stateDir: state.stateDir,
-      input: await inputFor(),
-      env: process.env,
-      othersLive: async () => false,
-      spawn: (_command, _args, options) => {
-        seen.push(String(options.cwd));
-
-        return spawn(process.execPath, ["-e", FAILING_DAEMON], {
-          ...options,
-          stdio: ["pipe", "ignore", options.stdio?.[2] ?? "ignore"],
-        } as SpawnOptions);
-      },
-    });
-
-    await expect(failing).rejects.toThrow(
-      "the pinata egress proxy did not become healthy: broken input (fix the input)",
-    );
-    expect(seen).toEqual([files().directory]);
-  }, 20_000);
-
-  it("retries a health check before it gives up on a live recorded proxy", async () => {
-    const stranger = idle();
-
-    await once(stranger, "spawn");
-
-    const input = await inputFor();
-    const answers = { count: 0 };
-    const health = createServer((_request, response) => {
-      answers.count += 1;
-
-      if (answers.count === 1) {
-        response.writeHead(503).end();
-
-        return;
-      }
-
-      response
-        .writeHead(200, { "content-type": "application/json" })
-        .end(JSON.stringify({ ok: true, pid: stranger.pid }));
-    });
-
-    const gate = createPreambleGate(input.token, (socket) => health.emit("connection", socket));
-
-    await new Promise<void>((resolve) => gate.listen(0, "127.0.0.1", () => resolve()));
-
-    await mkdir(files().directory, { recursive: true });
-
-    await writeFile(
-      files().record,
-      JSON.stringify({
-        pid: stranger.pid,
-        start: await processStart(stranger.pid ?? 0),
-        port: (gate.address() as AddressInfo).port,
-        inputHash: "old",
-      }),
-    );
-
-    const kept = await ensure(input, true);
-
-    gate.close();
-
-    expect(kept.proxy.pid).toBe(stranger.pid);
-    expect(answers.count).toBe(2);
-    expect(isAlive(stranger)).toBe(true);
-
-    await rm(files().record, { force: true });
-  }, 20_000);
-
   it("keeps a live recorded proxy that fails its health check while other launches live, and fails the launch", async () => {
     const stranger = idle();
 

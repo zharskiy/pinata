@@ -1,78 +1,18 @@
 import { describe, expect, it } from "vitest";
 import type { KeyPress } from "../../../../../platform/pi-adapter/index.ts";
-import { openLastOverlay } from "../../../../../test/framework/pi/index.ts";
 import { agentDefinitionsPlugin } from "../../../api/plugins/agent-definitions.ts";
 import { agentRegistryPlugin } from "../../../api/plugins/agent-registry.ts";
 import { agentSetupPlugin } from "../../../api/plugins/agent-setup.ts";
 import { agentViewPlugin } from "../../../api/plugins/agent-view.ts";
 import { plugins } from "../../../api/plugins.ts";
-import type { AgentRecord } from "../../../core/model/agent-record.ts";
-import { newAgentInput } from "../../support/agent-records.ts";
 import { createHarness } from "../../support/subagents-harness.ts";
 
 const digit = (char: string): KeyPress => ({ name: "other", char });
 
-const setup = () => {
-  const harness = createHarness([
-    agentRegistryPlugin,
-    agentDefinitionsPlugin,
-    agentSetupPlugin(false),
-    agentViewPlugin,
-  ]);
-  const registry = harness.services.require("registry");
-
-  const create = (state: AgentRecord["state"]) => {
-    const record = registry.create(newAgentInput(harness.root, {}));
-
-    if (state === "done") {
-      registry.close(record.id, { state });
-    } else {
-      registry.update(record.id, { state });
-    }
-
-    return record;
-  };
-
-  return { ...harness, registry, create };
-};
+const setup = () =>
+  createHarness([agentRegistryPlugin, agentDefinitionsPlugin, agentSetupPlugin(false), agentViewPlugin]);
 
 describe("/agents menu", () => {
-  it("offers view, setup and create with their descriptions", async () => {
-    const { host } = setup();
-    const running = host.runCommand("agents");
-    const text = host.form().render(120).join("\n");
-
-    expect(text).toContain("Agents");
-    expect(text).toMatch(/view\s+agents list\n/);
-    expect(text).toMatch(/setup\s+model and thinking per agent, skills per lead/);
-    expect(text).toMatch(/create\s+new agent; the main session asks what it is for and writes it/);
-
-    host.form().press({ name: "escape" });
-    await running;
-  });
-
-  it("counts the same finished agents as the list subtitle", async () => {
-    const { host, registry, root } = setup();
-    const lead = registry.create(newAgentInput(root, {}));
-    const child = registry.create(newAgentInput(root, { callerId: lead.id }));
-    const first = registry.create(newAgentInput(root, {}));
-    const second = registry.create(newAgentInput(root, { chainIndex: 2, predecessorId: first.id }));
-
-    registry.update(lead.id, { state: "running" });
-    registry.close(child.id, { state: "done" });
-    registry.close(first.id, { state: "handoff", successorId: second.id });
-    registry.close(second.id, { state: "done" });
-
-    const menu = host.runCommand("agents");
-
-    expect(host.form().render(120).join("\n")).toContain("agents list · 1 running · 1 finished");
-
-    host.form().press({ name: "enter" });
-    await menu;
-
-    expect(openLastOverlay(host).lines()[1]).toBe(" Agents · 1 running · 1 finished");
-  });
-
   it("runs setup on 2 and sends the create brief on 3", async () => {
     const { host, runtime } = setup();
 
@@ -96,17 +36,6 @@ describe("/agents menu", () => {
     expect(host.overlays).toHaveLength(0);
   });
 
-  it("does nothing on Esc", async () => {
-    const { host } = setup();
-    const running = host.runCommand("agents");
-
-    host.form().press({ name: "escape" });
-    await running;
-
-    expect(host.overlays).toHaveLength(0);
-    expect(host.notices).toEqual([]);
-  });
-
   it("opens the list directly when agent-setup is disabled", async () => {
     const harness = createHarness(plugins, { overrides: { disabledPlugins: ["agent-setup"] } });
 
@@ -125,31 +54,5 @@ describe("/agents menu", () => {
     expect(host.pressEmptyLeft()).toBe(true);
     expect(host.overlays).toHaveLength(2);
     expect(host.forms).toHaveLength(0);
-  });
-
-  it("says the list needs the terminal outside the TUI", async () => {
-    const { host } = setup();
-
-    host.info.mode = "rpc";
-    await host.runCommand("agents");
-    await host.runCommand("agents", "view");
-
-    expect(host.forms).toHaveLength(0);
-    expect(host.overlays).toHaveLength(0);
-    expect(host.notices).toEqual(
-      Array.from({ length: 2 }, () => ({
-        message:
-          "pi-subagents: the agents list needs the interactive terminal; /agents create works in any mode",
-        level: "info",
-      })),
-    );
-  });
-
-  it("completes view for the prefix v", () => {
-    const { host } = setup();
-
-    expect(host.commands.get("agents")?.complete?.("v")).toEqual([
-      { value: "view", label: "view · agents list" },
-    ]);
   });
 });

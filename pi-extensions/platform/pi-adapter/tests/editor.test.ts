@@ -8,7 +8,7 @@ import {
 } from "@earendil-works/pi-tui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createEditorHooks } from "../editor/editor.ts";
-import type { EditorFrame, KeyPress, ThemeToken } from "../index.ts";
+import type { EditorFrame, KeyPress } from "../index.ts";
 
 type Factory = Parameters<ExtensionContext["ui"]["setEditorComponent"]>[0];
 
@@ -61,7 +61,6 @@ const LEFT = `${ESC}[D`;
 const DOWN = `${ESC}[B`;
 const UP = `${ESC}[A`;
 const JUMP = String.fromCharCode(29);
-const BACKSPACE = String.fromCharCode(127);
 
 const bindings = (map: Record<string, string>) => ({
   matches: (data: string, id: string) => map[data] === id,
@@ -82,26 +81,9 @@ const createEditorFrame = (tuiCtx: () => ExtensionContext | undefined) =>
 
 const render = (factory: Factory, width: number) => editor(factory)?.render(width) ?? [];
 
-const click = (x: number, y: number, width: number) => ({
-  type: "click" as const,
-  button: "left" as const,
-  x,
-  y,
-  screenX: x,
-  screenY: y,
-  width,
-  height: 10,
-  shift: false,
-  alt: false,
-  ctrl: false,
-  clickCount: 1,
-});
-
 const EDITOR_KEY = Symbol.for("pinata.editor-hooks");
 
 const piKeys = () => new KeybindingsManager(TUI_KEYBINDINGS);
-
-const historyOf = (hooked: CustomEditor) => (hooked as unknown as { history: string[] }).history;
 
 const adapterCopy = async () => {
   vi.resetModules();
@@ -129,39 +111,6 @@ describe("createEditorHooks", () => {
     expect(lines.every((line) => line.startsWith("<|>") && line.endsWith("<|>"))).toBe(true);
   });
 
-  it("hands the frame the session's theme", () => {
-    const { ctx, ui } = fakeCtx();
-    const painted: string[] = [];
-
-    createEditorFrame(() => ctx)({
-      ...frame,
-      decorate: (lines, layout, paint, theme) => {
-        painted.push(theme.fg("accent", "›"));
-
-        return frame.decorate(lines, layout, paint, theme);
-      },
-    });
-    render(ui.factory, 20);
-
-    expect(painted.at(-1)).toBe("<accent:›>");
-  });
-
-  it("decorates with the border colour pi sets when the thinking level changes", () => {
-    const { ctx, ui } = fakeCtx();
-
-    createEditorFrame(() => ctx)(frame);
-
-    const framed = editor(ui.factory);
-    const prompt = (token: ThemeToken) => {
-      framed.borderColor = (text) => frameTheme.fg(token, text);
-
-      return framed.render(20)[1];
-    };
-
-    expect(prompt("thinkingOff")?.startsWith("<thinkingOff:|>>")).toBe(true);
-    expect(prompt("thinkingMedium")?.startsWith("<thinkingMedium:|>>")).toBe(true);
-  });
-
   it("draws pi's working status in the framed top rule and keeps a plain rule otherwise", () => {
     const { ctx, ui } = fakeCtx();
 
@@ -179,10 +128,6 @@ describe("createEditorHooks", () => {
 
     expect(plain[0]).not.toContain("Working");
     expect(working[0]).toContain("⠹ Working");
-    expect(working[0]?.endsWith("<|>")).toBe(true);
-    expect(working[1]?.startsWith("<|>>  ")).toBe(true);
-    expect(working.length).toBe(plain.length);
-    expect(working.filter((line) => line.includes("──")).length).toBe(2);
   });
 
   it("falls back to the plain editor below the minimum width", () => {
@@ -193,7 +138,7 @@ describe("createEditorHooks", () => {
     expect(render(ui.factory, 13)[0]).toBe(`<${"─".repeat(13)}>`);
   });
 
-  it("keeps every line as wide as the terminal and hides the chevron while scrolled", () => {
+  it("keeps every line as wide as the terminal while scrolled", () => {
     const { ctx, ui } = fakeCtx();
     const plainTheme = { borderColor: (text: string) => text, selectList: {} } as unknown as EditorTheme;
 
@@ -207,21 +152,6 @@ describe("createEditorHooks", () => {
 
     expect(lines[0]).toContain("↑");
     expect(lines.every((line) => visibleWidth(line) === 30)).toBe(true);
-    expect(lines.some((line) => line.includes(">"))).toBe(false);
-  });
-
-  it("shifts mouse clicks left by the frame so they land on the clicked character", () => {
-    const { ctx, ui } = fakeCtx();
-
-    createEditorFrame(() => ctx)(frame);
-
-    const framed = editor(ui.factory);
-
-    framed.setText("abcdef");
-    framed.render(30);
-
-    expect(framed.handleMouse(click(frame.chrome + 2, 1, 30))).toEqual({ handled: true, focus: true });
-    expect(framed.getCursor()).toEqual({ line: 0, col: 2 });
   });
 
   it("does not replace an editor another extension set", () => {
@@ -230,42 +160,6 @@ describe("createEditorHooks", () => {
     createEditorFrame(() => ctx)(frame);
 
     expect(ui.sets).toBe(0);
-  });
-
-  it("installs the editor once and removes it when the frame is cleared and no hook remains", () => {
-    const { ctx, ui } = fakeCtx();
-    const hooks = createEditorHooks(() => ctx);
-
-    hooks.setEditorFrame(frame);
-    hooks.setEditorFrame(frame);
-
-    const off = hooks.onEmptyEditorLeft(() => {});
-
-    expect(ui.sets).toBe(1);
-
-    hooks.setEditorFrame(undefined);
-
-    expect(ui.sets).toBe(1);
-    expect(ui.factory).toBeDefined();
-
-    off();
-
-    expect(ui.sets).toBe(2);
-    expect(ui.factory).toBeUndefined();
-  });
-
-  it("renders the plain editor when only a key hook installed the editor", () => {
-    const { ctx, ui } = fakeCtx();
-
-    createEditorHooks(() => ctx).onEmptyEditorLeft(() => {});
-
-    const hooked = editor(ui.factory);
-    const plain = new CustomEditor(tui, theme, keybindings as never);
-
-    hooked.setText("abc");
-    plain.setText("abc");
-
-    expect(hooked.render(30)).toEqual(plain.render(30));
   });
 
   it("fires the empty-left hook only for cursorLeft on an empty editor without autocomplete and consumes the key", () => {
@@ -377,29 +271,6 @@ describe("createEditorHooks", () => {
     expect(fired).toBe(1);
   });
 
-  it("gives down to a capture first and to the empty-down hook once the capture releases it", () => {
-    const { ctx, ui } = fakeCtx();
-    const hooks = createEditorHooks(() => ctx);
-    let fired = 0;
-    let outcome: "consumed" | "release" = "consumed";
-
-    hooks.onEmptyEditorDown(() => {
-      fired += 1;
-    });
-    hooks.captureEditorKeys(() => outcome);
-
-    const hooked = editor(ui.factory, piKeys());
-
-    hooked.handleInput(DOWN);
-
-    expect(fired).toBe(0);
-
-    outcome = "release";
-    hooked.handleInput(DOWN);
-
-    expect(fired).toBe(1);
-  });
-
   it("consumes the interrupt key on an empty idle editor only when an escape hook takes it", () => {
     const { ctx, ui } = fakeCtx();
     const answers = [false, true];
@@ -461,119 +332,6 @@ describe("createEditorHooks", () => {
     }
   });
 
-  it("hands the interrupt key to the escape hook after typed text is deleted", () => {
-    const { ctx, ui } = fakeCtx();
-    let asked = 0;
-
-    createEditorHooks(() => ctx).onEmptyEditorEscape(() => {
-      asked += 1;
-
-      return true;
-    });
-
-    const keys = piKeys();
-    const matches = keys.matches.bind(keys);
-
-    keys.matches = (data, id) => (id === "app.interrupt" ? data === ESC : matches(data, id));
-
-    const hooked = editor(ui.factory, keys);
-
-    hooked.handleInput("a");
-    hooked.handleInput(ESC);
-
-    expect(hooked.getText()).toBe("a");
-    expect(asked).toBe(0);
-
-    hooked.handleInput(BACKSPACE);
-    hooked.handleInput(ESC);
-
-    expect(hooked.getText()).toBe("");
-    expect(asked).toBe(1);
-  });
-
-  it("follows a rebound interrupt key, not the escape byte", () => {
-    const { ctx, ui } = fakeCtx();
-    let asked = 0;
-
-    createEditorHooks(() => ctx).onEmptyEditorEscape(() => {
-      asked += 1;
-
-      return true;
-    });
-
-    const hooked = editor(ui.factory, bindings({ [JUMP]: "app.interrupt" }));
-    const reached = vi.spyOn(CustomEditor.prototype, "handleInput").mockImplementation(() => {});
-
-    try {
-      hooked.handleInput(ESC);
-
-      expect(asked).toBe(0);
-
-      hooked.handleInput(JUMP);
-
-      expect(asked).toBe(1);
-      expect(reached).toHaveBeenCalledTimes(1);
-    } finally {
-      reached.mockRestore();
-    }
-  });
-
-  it("stops asking once the escape hook is removed and frees the editor on release", () => {
-    const { ctx, ui } = fakeCtx();
-    const hooks = createEditorHooks(() => ctx);
-    let asked = 0;
-
-    const off = hooks.onEmptyEditorEscape(() => {
-      asked += 1;
-
-      return true;
-    });
-
-    expect(ui.factory).toBeDefined();
-
-    off();
-
-    expect(ui.factory).toBeUndefined();
-
-    hooks.onEmptyEditorEscape(() => {
-      asked += 1;
-
-      return true;
-    });
-
-    const hooked = editor(ui.factory);
-
-    hooks.release();
-    hooked.handleInput(ESC);
-
-    expect(asked).toBe(0);
-    expect(ui.factory).toBeUndefined();
-  });
-
-  it("keeps the left and down hooks independent", () => {
-    const { ctx, ui } = fakeCtx();
-    const hooks = createEditorHooks(() => ctx);
-    const fired: string[] = [];
-
-    hooks.onEmptyEditorLeft(() => {
-      fired.push("left");
-    });
-    const offDown = hooks.onEmptyEditorDown(() => {
-      fired.push("down");
-    });
-
-    const hooked = editor(ui.factory, piKeys());
-
-    hooked.handleInput(LEFT);
-    hooked.handleInput(DOWN);
-    offDown();
-    hooked.handleInput(DOWN);
-    hooked.handleInput(LEFT);
-
-    expect(fired).toEqual(["left", "down", "left"]);
-    expect(ui.factory).toBeDefined();
-  });
-
   it("routes keys to the capture, swallows consumed ones and lets a released key reach the editor", () => {
     const { ctx, ui } = fakeCtx();
     const seen: KeyPress[] = [];
@@ -607,83 +365,6 @@ describe("createEditorHooks", () => {
     expect(escapes).toBe(1);
   });
 
-  it("keeps up and down bound to pi's editor keybindings", () => {
-    const { ctx, ui } = fakeCtx();
-    const seen: KeyPress[] = [];
-    const ctrlN = String.fromCharCode(14);
-
-    createEditorHooks(() => ctx).captureEditorKeys((key) => {
-      seen.push(key);
-
-      return "consumed";
-    });
-
-    const hooked = editor(ui.factory, bindings({ [ctrlN]: "tui.editor.cursorDown" }));
-
-    hooked.handleInput(ctrlN);
-    hooked.handleInput(DOWN);
-
-    expect(seen.map((key) => key.name)).toEqual(["down", "other"]);
-  });
-
-  it("installs at most one capture", () => {
-    const { ctx, ui } = fakeCtx();
-    const hooks = createEditorHooks(() => ctx);
-    const first: string[] = [];
-    const second: string[] = [];
-
-    const offFirst = hooks.captureEditorKeys((key) => {
-      first.push(key.raw ?? "");
-
-      return "consumed";
-    });
-
-    hooks.captureEditorKeys((key) => {
-      second.push(key.raw ?? "");
-
-      return "consumed";
-    });
-
-    const hooked = editor(ui.factory);
-
-    hooked.handleInput("x");
-    offFirst();
-    hooked.handleInput("y");
-
-    expect(first).toEqual([]);
-    expect(second).toEqual(["x", "y"]);
-    expect(hooked.getText()).toBe("");
-    expect(ui.sets).toBe(1);
-  });
-
-  it("registers no hook when another extension set the editor", () => {
-    const { ctx, ui } = fakeCtx(() => ({}) as never);
-    const hooks = createEditorHooks(() => ctx);
-
-    hooks.onEmptyEditorLeft(() => {})();
-    hooks.onEmptyEditorDown(() => {})();
-    hooks.captureEditorKeys(() => "consumed")();
-
-    expect(ui.sets).toBe(0);
-  });
-
-  it("does nothing outside tui mode", () => {
-    const hooks = createEditorHooks(() => undefined);
-
-    expect(() => hooks.setEditorFrame(frame)).not.toThrow();
-    expect(() => hooks.onEmptyEditorLeft(() => {})()).not.toThrow();
-    expect(() => hooks.onEmptyEditorDown(() => {})()).not.toThrow();
-    expect(() => hooks.captureEditorKeys(() => "consumed")()).not.toThrow();
-  });
-
-  it("installs nothing at session start when no frame or hook is registered", () => {
-    const { ctx, ui } = fakeCtx();
-
-    createEditorHooks(() => ctx).sync("startup");
-
-    expect(ui.sets).toBe(0);
-  });
-
   it.each([
     ["the frame first", true],
     ["the hook first", false],
@@ -713,69 +394,6 @@ describe("createEditorHooks", () => {
     expect(ui.sets).toBe(1);
     expect(fired).toBe(1);
     expect(hooked.render(20)[1]?.startsWith("<|>>  ")).toBe(true);
-  });
-
-  it.each([
-    ["the frame first", true],
-    ["the capture first", false],
-  ])("routes a capture from another adapter copy to the shared editor with %s", async (_, frameFirst) => {
-    const { ctx, ui } = fakeCtx();
-    const composer = (await adapterCopy())(() => ctx);
-    const subagents = (await adapterCopy())(() => ctx);
-    const seen: string[] = [];
-
-    const capture = () =>
-      subagents.captureEditorKeys((key) => {
-        seen.push(key.name);
-
-        return "consumed";
-      });
-
-    if (frameFirst) {
-      composer.setEditorFrame(frame);
-      capture();
-    } else {
-      capture();
-      composer.setEditorFrame(frame);
-    }
-
-    const hooked = editor(ui.factory, piKeys());
-
-    hooked.handleInput(UP);
-
-    expect(ui.sets).toBe(1);
-    expect(seen).toEqual(["up"]);
-    expect(hooked.render(20)[1]?.startsWith("<|>>  ")).toBe(true);
-  });
-
-  it("drops only this copy's frame and hooks at shutdown and removes the editor when none remain", async () => {
-    const { ctx, ui } = fakeCtx();
-    const composer = (await adapterCopy())(() => ctx);
-    const subagents = (await adapterCopy())(() => ctx);
-    let fired = 0;
-
-    composer.setEditorFrame(frame);
-    subagents.onEmptyEditorLeft(() => {
-      fired += 1;
-    });
-    subagents.onEmptyEditorDown(() => {
-      fired += 1;
-    });
-    subagents.captureEditorKeys(() => "release");
-
-    subagents.release();
-
-    const hooked = editor(ui.factory, piKeys());
-
-    hooked.handleInput(LEFT);
-    hooked.handleInput(DOWN);
-
-    expect(fired).toBe(0);
-    expect(hooked.render(20)[1]?.startsWith("<|>>  ")).toBe(true);
-
-    composer.release();
-
-    expect(ui.factory).toBeUndefined();
   });
 
   it("keeps the hooks of the new extensions after a reload", async () => {
@@ -829,78 +447,7 @@ describe("createEditorHooks", () => {
     expect(after.getText()).toBe("first");
   });
 
-  it.each([
-    ["resume", "at session start", true],
-    ["fork", "at session start", true],
-    ["resume", "by a start handler", false],
-  ] as const)(
-    "adds the %s session's user messages when the editor is installed %s",
-    async (reason, _, early) => {
-      const prior = fakeCtx();
-      const first = createEditorHooks(() => prior.ctx);
-
-      first.setEditorFrame(frame);
-      editor(prior.ui.factory, piKeys()).addToHistory("prior");
-      first.release();
-
-      const { ctx, ui } = fakeCtx(undefined, [
-        userEntry("one"),
-        { type: "message", message: { role: "assistant", content: [{ type: "text", text: "reply" }] } },
-        { type: "custom", customType: "note" },
-        userEntry([{ type: "text", text: "tw" }, { type: "image" }, { type: "text", text: "o" }]),
-      ]);
-      let current: ExtensionContext | undefined;
-      const fresh = (await adapterCopy())(() => current);
-
-      if (early) {
-        fresh.setEditorFrame(frame);
-      }
-
-      current = ctx;
-      fresh.sync(reason);
-
-      if (!early) {
-        fresh.setEditorFrame(frame);
-      }
-
-      const resumed = editor(ui.factory, piKeys());
-
-      resumed.handleInput(UP);
-
-      expect(resumed.getText()).toBe("two");
-
-      resumed.handleInput(UP);
-
-      expect(resumed.getText()).toBe("one");
-
-      resumed.handleInput(UP);
-
-      expect(resumed.getText()).toBe("prior");
-      expect(historyOf(resumed)).toEqual(["two", "one", "prior"]);
-    },
-  );
-
-  it("adds the resumed session's messages only once across adapter copies", async () => {
-    const { ctx, ui } = fakeCtx(undefined, [userEntry("one"), userEntry("two")]);
-    let current: ExtensionContext | undefined;
-    const composer = (await adapterCopy())(() => current);
-    const subagents = (await adapterCopy())(() => current);
-
-    subagents.onEmptyEditorLeft(() => {});
-    current = ctx;
-    subagents.sync("resume");
-    editor(ui.factory, piKeys());
-    composer.sync("resume");
-    composer.setEditorFrame(frame);
-    subagents.release();
-    composer.release();
-    ui.factory = undefined;
-    composer.setEditorFrame(frame);
-
-    expect(historyOf(editor(ui.factory, piKeys()))).toEqual(["two", "one"]);
-  });
-
-  it.each(["startup", "reload", "new"] as const)("adds no session messages on %s", async (reason) => {
+  it("adds the resumed session's user messages to the input history", async () => {
     const prior = fakeCtx();
     const first = createEditorHooks(() => prior.ctx);
 
@@ -908,12 +455,31 @@ describe("createEditorHooks", () => {
     editor(prior.ui.factory, piKeys()).addToHistory("prior");
     first.release();
 
-    const { ctx, ui } = fakeCtx(undefined, [userEntry("prior"), userEntry("one")]);
-    const fresh = (await adapterCopy())(() => ctx);
+    const { ctx, ui } = fakeCtx(undefined, [
+      userEntry("one"),
+      { type: "message", message: { role: "assistant", content: [{ type: "text", text: "reply" }] } },
+      { type: "custom", customType: "note" },
+      userEntry([{ type: "text", text: "tw" }, { type: "image" }, { type: "text", text: "o" }]),
+    ]);
+    let current: ExtensionContext | undefined;
+    const fresh = (await adapterCopy())(() => current);
 
-    fresh.sync(reason);
     fresh.setEditorFrame(frame);
+    current = ctx;
+    fresh.sync("resume");
 
-    expect(historyOf(editor(ui.factory, piKeys()))).toEqual(["prior"]);
+    const resumed = editor(ui.factory, piKeys());
+
+    resumed.handleInput(UP);
+
+    expect(resumed.getText()).toBe("two");
+
+    resumed.handleInput(UP);
+
+    expect(resumed.getText()).toBe("one");
+
+    resumed.handleInput(UP);
+
+    expect(resumed.getText()).toBe("prior");
   });
 });

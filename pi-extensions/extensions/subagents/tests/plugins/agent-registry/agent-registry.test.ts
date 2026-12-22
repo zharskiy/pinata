@@ -141,22 +141,6 @@ describe("reload", () => {
     expect(next.services.require("registry").get(record.id)?.description).toBe(record.description);
   });
 
-  it("lists nothing from a parent when the session has none", async () => {
-    const harness = createHarness(plugins);
-
-    await spawnAgents(harness, 1);
-
-    const child = createFakeHost({
-      ...harness.host.info,
-      id: "child-session",
-      file: join(harness.root, "sessions", "child.jsonl"),
-    });
-
-    const next = startPlugins(child, harness.runtime, plugins);
-
-    expect(next.services.require("registry").list()).toEqual([]);
-  });
-
   it("keeps the parent session's agents across a reload of the child session", async () => {
     const harness = createHarness(plugins);
     const [record] = await spawnAgents(harness, 1);

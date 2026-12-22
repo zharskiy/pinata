@@ -10,7 +10,6 @@ import {
   createPowerShellToolDefinition,
   createReadToolDefinition,
   createWriteToolDefinition,
-  initTheme,
   type ToolDefinition,
   ToolExecutionComponent,
   type ToolRenderers,
@@ -21,9 +20,7 @@ import type { PiToolRenderContext } from "../../../platform/pi-adapter/tools/too
 import { rowRenderers, toolRowsHost } from "../../../platform/pi-adapter/tools/tool-rows.ts";
 import { createTranscriptPane } from "../../../platform/pi-adapter/tools/transcript.ts";
 import { plainText } from "../rendered-text.ts";
-import { initPiRenderTheme, livePiTheme, piKeyHints } from "./render-theme.ts";
-
-type EditRender = { diff: string; outputPad: number; width: number };
+import { initPiRenderTheme, piKeyHints } from "./render-theme.ts";
 
 export const piRenderContext = (patch: Partial<PiToolRenderContext> = {}) =>
   ({
@@ -43,25 +40,6 @@ export const piRenderContext = (patch: Partial<PiToolRenderContext> = {}) =>
     ...piKeyHints,
     ...patch,
   }) as PiToolRenderContext;
-
-export const renderEditDiff = (rows: ToolRows, { diff, outputPad, width }: EditRender) => {
-  initTheme("dark", false);
-
-  const renderers = rowRenderers(rows, "edit", createEditToolDefinition("/repo") as never);
-  const lines =
-    renderers
-      ?.renderResult?.(
-        { content: [{ type: "text", text: "ok" }], details: { diff } } as never,
-        { expanded: true, isPartial: false },
-        livePiTheme,
-        piRenderContext({ args: { path: "/repo/a.ts" }, expanded: true, outputPad }),
-      )
-      .render(width) ?? [];
-
-  initPiRenderTheme();
-
-  return lines;
-};
 
 export const renderPaneEditDiff = (rows: ToolRows, diff: string, width: number) =>
   renderPaneToolRows(rows, {

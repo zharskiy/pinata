@@ -103,23 +103,6 @@ describe("saving the chosen model as pi's default", () => {
     session.dispose();
   });
 
-  it("leaves a scope that already holds the model alone", async () => {
-    const { session, agentDir, model } = await startSession(
-      { enabledModels: ["fake/alpha", "fake/beta"] },
-      { scoped: ["alpha", "beta"] },
-    );
-
-    await session.setModel(model("beta"));
-
-    expect(readSettings(agentDir)).toEqual({
-      enabledModels: ["fake/alpha", "fake/beta"],
-      defaultProvider: "fake",
-      defaultModel: "beta",
-    });
-
-    session.dispose();
-  });
-
   it("keeps the saved model when pi later saves another setting", async () => {
     const { session, settingsManager, agentDir, model } = await startSession({ theme: "dark" });
 

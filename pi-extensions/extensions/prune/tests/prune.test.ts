@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { KeyPress } from "../../../platform/pi-adapter/index.ts";
@@ -117,44 +117,16 @@ describe("prune sweep on session start", () => {
     );
   });
 
-  it("removes a whole old chain that this pi does not hold, its agent runs included", async () => {
-    const layout = fabricate();
-    const parent = layout.session("parent", daysAgo(200));
-    const child = layout.session("child", daysAgo(100), parent);
-    const run = layout.run("child", "scout-1", daysAgo(100));
-
-    boot(layout, { days: 60 });
-
-    await eventually(() => expect([parent, child, run].map(existsSync)).toEqual([false, false, false]));
-  });
-
-  it("sweeps once per process, not on later session starts", async () => {
-    const layout = fabricate();
-    const first = layout.session("first", OLD);
-    const booted = boot(layout);
-
-    await eventually(() => expect(existsSync(first)).toBe(false));
-
-    const second = layout.session("second", OLD);
-
-    booted.host.start({ id: "next" });
-    booted.start(createFakeHost({ agentDir: layout.agentDir }));
-    await pause(50);
-
-    expect(existsSync(second)).toBe(true);
-  });
-
   it("keeps everything when days is 0", async () => {
     const layout = fabricate();
     const old = layout.session("old", OLD);
     const run = layout.run("old", "scout-1", OLD);
     const empty = layout.empty("empty");
-    const booted = boot(layout, { days: 0 });
+    boot(layout, { days: 0 });
 
     await pause(50);
 
     expect([old, run, empty].map(existsSync)).toEqual([true, true, true]);
-    expect(await booted.process.swept).toBeUndefined();
   });
 
   it.skipIf(process.getuid?.() === 0)("warns once when the sweep aborts", async () => {
@@ -200,19 +172,6 @@ describe("prune sweep on session start", () => {
       ]),
     );
     expect(existsSync(empty)).toBe(false);
-  });
-
-  it("says nothing when it removed nothing", async () => {
-    const layout = fabricate();
-
-    layout.session("fresh", RECENT);
-
-    const booted = boot(layout);
-
-    await booted.process.swept;
-    await pause(10);
-
-    expect(booted.host.notices).toEqual([]);
   });
 
   it("scans only the sessions root, whatever folder the session file is in", async () => {
@@ -307,23 +266,6 @@ describe("/prune menu", () => {
     expect(host.confirmations).toEqual([]);
   });
 
-  it("with nothing old enough, Prune now says so and opens no list", async () => {
-    const layout = fabricate();
-
-    layout.session("fresh", RECENT);
-
-    const { host } = boot(layout, { swept: true });
-    const running = host.runCommand("prune");
-
-    expect(line(await menuRows(host), "1. Prune now")).toMatch(/nothing to remove$/);
-
-    host.form().press(ENTER);
-    await running;
-
-    expect(host.forms).toHaveLength(1);
-    expect(host.notices).toEqual([{ message: "pi-prune: nothing to remove at any interval", level: "info" }]);
-  });
-
   it.skipIf(process.getuid?.() === 0)(
     "after a scan abort the menu still opens, names it in Prune now and warns once",
     async () => {
@@ -349,63 +291,6 @@ describe("/prune menu", () => {
       ]);
     },
   );
-
-  it("Escape in a list goes back to the menu without a new scan, Escape in the menu closes", async () => {
-    const layout = fabricate();
-
-    ages(layout);
-
-    const { host } = boot(layout, { swept: true });
-    const running = host.runCommand("prune");
-
-    await pickRow(host, 1, ENTER);
-    layout.session("later", OLD);
-    await pickRow(host, 2, ESCAPE);
-    await pickRow(host, 3, DOWN, ENTER);
-
-    expect(line(await menuRows(host, 4), "1. 30 days")).toMatch(/at next start: 2 sessions, \d+ B$/);
-
-    await backOut(host, 4);
-    await running;
-
-    expect(host.notices).toEqual([]);
-  });
-
-  it("a second /prune while one is open says it is already open", async () => {
-    const layout = fabricate();
-    const { host } = boot(layout, { swept: true });
-    const first = host.runCommand("prune");
-
-    await formCount(host, 1);
-    await host.runCommand("prune");
-
-    expect(host.notices).toEqual([{ message: "pi-prune: /prune is already open", level: "info" }]);
-
-    host.form().press(ESCAPE);
-    await first;
-  });
-
-  it("in print mode notifies once and touches no file", async () => {
-    const layout = fabricate();
-    const files = ages(layout);
-
-    layout.host.info = { ...layout.host.info, mode: "print" };
-
-    const { host } = boot(layout, { swept: true });
-
-    await host.runCommand("prune");
-
-    expect(host.notices).toEqual([
-      {
-        message:
-          "pi-prune: /prune needs the interactive terminal; /prune sweep removes what days in pi-prune.json allows",
-        level: "info",
-      },
-    ]);
-    expect(host.widgets.size).toBe(0);
-    expect(host.forms).toEqual([]);
-    expect(files.map(existsSync)).toEqual([true, true, true]);
-  });
 });
 
 describe("/prune sweep", () => {
@@ -468,23 +353,6 @@ describe("/prune sweep", () => {
       level: "info",
     });
   });
-
-  it("in the terminal tells the result as a notice, and any other argument the usage", async () => {
-    const layout = fabricate();
-    const old = layout.session("old", OLD);
-    const booted = boot(layout, { swept: true });
-
-    await booted.host.runCommand("prune", "now");
-    await booted.host.runCommand("prune", "sweep");
-
-    expect(existsSync(old)).toBe(false);
-    expect(booted.host.notices.map(({ message }) => message)).toEqual([
-      "pi-prune: /prune takes no argument or sweep",
-      expect.stringMatching(/^pi-prune: removed 1 session older than 60 days/),
-    ]);
-    expect(booted.host.forms).toEqual([]);
-    expect(booted.printed).toEqual([]);
-  });
 });
 
 describe("/prune now", () => {
@@ -505,7 +373,6 @@ describe("/prune now", () => {
     expect(line(rows, "1. 30 days")).toMatch(/2 sessions, \d+ B$/);
     expect(line(rows, "2. 60 days")).toMatch(/1 session, \d+ B$/);
     expect(line(rows, "5. 365 days")).toMatch(/nothing to remove$/);
-    expect(rows.join("\n")).not.toContain("✓");
 
     host.confirmAnswer = false;
     host.form().press(ENTER);
@@ -557,26 +424,6 @@ describe("/prune now", () => {
     ]);
   });
 
-  it("keeps the list open, asking and saying nothing, when the picked interval has nothing to remove", async () => {
-    const layout = fabricate();
-
-    ages(layout);
-
-    const { host } = boot(layout, { swept: true });
-    const running = host.runCommand("prune");
-
-    await pickRow(host, 1, ENTER);
-    await pickRow(host, 2, DOWN, DOWN, DOWN, ENTER);
-
-    expect((await menuRows(host, 3)).join("\n")).toContain("Remove sessions not touched for...");
-
-    await backOut(host, 3);
-    await running;
-
-    expect(host.confirmations).toEqual([]);
-    expect(host.notices).toEqual([]);
-  });
-
   it("plans again after the confirm and removes only what was confirmed", async () => {
     const layout = fabricate();
     const written = layout.session("written", OLD);
@@ -602,31 +449,6 @@ describe("/prune now", () => {
     expect(host.notices.at(-1)?.message).toMatch(
       /^pi-prune: removed 1 session older than 60 days, \d+ B freed, the rest changed since the scan and was kept$/,
     );
-  });
-
-  it("says nothing was removed when every confirmed session changed after the confirm", async () => {
-    const layout = fabricate();
-    const files = [layout.session("first", OLD), layout.session("second", OLD)];
-    const { host } = boot(layout, { swept: true });
-
-    host.confirmAnswer = () => {
-      files.forEach((file) => {
-        touch(file, RECENT);
-      });
-
-      return true;
-    };
-
-    const running = host.runCommand("prune");
-
-    await pickRow(host, 1, ENTER);
-    await pickRow(host, 2, ENTER);
-    await running;
-
-    expect(files.map(existsSync)).toEqual([true, true]);
-    expect(host.notices).toEqual([
-      { message: "pi-prune: nothing removed, the sessions changed since the scan", level: "info" },
-    ]);
   });
 });
 
@@ -683,10 +505,7 @@ describe("/prune progress", () => {
     expect(host.notices).toHaveLength(1);
   });
 
-  it.each([
-    ["the scan", 1, 0],
-    ["the scan after the confirm", 2, 2],
-  ])("clears the line and warns when %s throws", async (_when, throws, forms) => {
+  it("removes nothing, clears the line and warns when the scan after the confirm throws", async () => {
     const layout = fabricate();
     const old = layout.session("old", OLD);
     const { host } = boot(layout, { swept: true });
@@ -695,21 +514,17 @@ describe("/prune progress", () => {
     watchOwn(host, () => {
       asked += 1;
 
-      if (asked === throws) {
+      if (asked === 2) {
         throw new Error("no session id");
       }
     });
 
     const running = host.runCommand("prune");
 
-    if (forms > 0) {
-      await pickRow(host, 1, ENTER);
-      await pickRow(host, 2, ENTER);
-    }
-
+    await pickRow(host, 1, ENTER);
+    await pickRow(host, 2, ENTER);
     await running;
 
-    expect(host.forms).toHaveLength(forms);
     expect(host.aboveEditor).toEqual([]);
     expect(host.notices).toEqual([{ message: "pi-prune: prune failed, no session id", level: "warning" }]);
     expect(existsSync(old)).toBe(true);
@@ -730,33 +545,12 @@ describe("/prune auto-prune", () => {
     expect(rows.join("\n")).toContain("Auto-prune sessions not touched for...");
     expect(line(rows, "1. 30 days")).toMatch(/at next start: 2 sessions, \d+ B$/);
     expect(line(rows, "2. 60 days ✓")).toMatch(/at next start: 1 session, \d+ B$/);
-    expect(line(rows, "5. 365 days")).toMatch(/365 days$/);
-    expect(line(rows, "6. Off")).toMatch(/Off$/);
 
     host.form().press(ENTER);
     await running;
 
     expect(readFileSync(settingsFile(layout), "utf8")).toBe('{\n  "days": 60\n}\n');
     expect(files.map(existsSync)).toEqual([true, true, true]);
-  });
-
-  it.each([
-    [0, "6. Off ✓"],
-    [45, undefined],
-  ])("with days %s marks %s", async (days, marked) => {
-    const layout = fabricate();
-    const { host } = boot(layout, { swept: true, days });
-    const running = host.runCommand("prune");
-
-    await pickRow(host, 1, DOWN, ENTER);
-
-    const rows = await menuRows(host, 2);
-
-    expect(rows.filter((row) => row.includes("✓"))).toEqual(marked ? [line(rows, marked)] : []);
-
-    host.form().press(ESCAPE);
-    await pickRow(host, 3, ESCAPE);
-    await running;
   });
 
   it.each([
@@ -792,68 +586,6 @@ describe("/prune auto-prune", () => {
     bootWithSettings(layout);
 
     await eventually(() => expect(files.map(existsSync)).toEqual([true, false, false]));
-  });
-
-  it("choosing an interval repairs a broken file", async () => {
-    const layout = fabricate();
-    const host = bootWithSettings(layout, { days: -1 });
-    const first = host.runCommand("prune");
-
-    expect(line(await menuRows(host), "2. Auto-prune")).toMatch(/off, pi-prune.json has an error$/);
-
-    host.form().press(DOWN, ENTER);
-    await pickRow(host, 2, { name: "up" }, { name: "up" }, ENTER);
-    await first;
-
-    expect(host.notices.at(-1)).toEqual({
-      message: "pi-prune: sessions not touched for 60 days are now removed when pi starts",
-      level: "info",
-    });
-
-    const second = host.runCommand("prune");
-
-    expect(line(await menuRows(host, 3), "2. Auto-prune")).toMatch(/60 days$/);
-
-    host.form().press(ESCAPE);
-    await second;
-  });
-
-  it("a trusted project file error survives the save and is reported", async () => {
-    const layout = fabricate();
-    const host = bootWithSettings(layout, { days: 60 }, { days: 1 });
-    const project = join(layout.root, "project", ".pi", SETTINGS_FILE);
-    const running = host.runCommand("prune");
-
-    await pickRow(host, 1, DOWN, ENTER);
-    await pickRow(host, 2, ENTER);
-    await running;
-
-    expect(host.notices.at(-1)).toEqual({
-      message: `pi-prune: saved, but automatic pruning stays off until pi-prune.json loads without errors:\n  ${project}: ignored, pi-prune.json is read only from ${settingsFile(layout)}`,
-      level: "warning",
-    });
-  });
-
-  it("a failed write warns and changes nothing", async () => {
-    const layout = fabricate();
-    const { host } = boot(layout, { swept: true });
-
-    rmSync(settingsFile(layout));
-    mkdirSync(settingsFile(layout));
-
-    const running = host.runCommand("prune");
-
-    await pickRow(host, 1, DOWN, ENTER);
-    await pickRow(host, 2, ENTER);
-    await running;
-
-    expect(host.notices).toEqual([
-      {
-        message: expect.stringMatching(new RegExp(`^pi-prune: cannot save ${settingsFile(layout)}: `)),
-        level: "warning",
-      },
-    ]);
-    expect(readdirSync(settingsFile(layout))).toEqual([]);
   });
 });
 

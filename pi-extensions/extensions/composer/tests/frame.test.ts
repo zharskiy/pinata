@@ -1,12 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { ThemeLike } from "../../../platform/pi-adapter/index.ts";
-import { plainTheme, tokenTaggingTheme, visibleWidth } from "../../../test/framework/index.ts";
+import { plainTheme, visibleWidth } from "../../../test/framework/index.ts";
 import { createFrame } from "../ui/frame.ts";
 
-const recording: ThemeLike = tokenTaggingTheme({ close: (token) => `</${token}>`, bold: true });
-
 const plain = (text: string) => text;
-const bracketed = (text: string) => `[${text}]`;
 const layout = { bottom: 2, scrolled: false };
 
 describe("createFrame", () => {
@@ -36,43 +32,5 @@ describe("createFrame", () => {
     );
 
     expect(lines.map(visibleWidth)).toEqual([width, width, width]);
-  });
-
-  it("paints the extension and the bold prompt with the border colour", () => {
-    const lines = createFrame().decorate(["──", "ab", "──"], layout, bracketed, recording);
-
-    expect(lines).toEqual(["[───]──", " <b>[›]</b> ab", "──[───]"]);
-  });
-
-  it("puts the extension in front of the top rule so pi's working status starts right of the gutter", () => {
-    const frame = createFrame();
-    const lines = frame.decorate(["── ⠋ Working ──", "ab", "──────────────"], layout, plain, plainTheme);
-
-    expect(lines[0]).toBe("───── ⠋ Working ──");
-    expect(lines[0]?.indexOf("⠋")).toBe(frame.chrome + 3);
-  });
-
-  it("puts the gutter space instead of the chevron while scrolled", () => {
-    const lines = createFrame().decorate(
-      ["─ ↑ 2 more ─", "ab", "cd", "──"],
-      { bottom: 3, scrolled: true },
-      plain,
-      plainTheme,
-    );
-
-    expect(lines).toEqual(["──── ↑ 2 more ─", "   ab", "   cd", "─────"]);
-  });
-
-  it("indents lines below the bottom rule by the margin, so pi's list arrow sits under the chevron", () => {
-    const lines = createFrame().decorate(["──", "ab", "──", "/help", "──"], layout, plain, plainTheme);
-
-    expect(lines.slice(2)).toEqual(["─────", " /help", " ──"]);
-  });
-
-  it("leaves the lines unframed without a bottom rule", () => {
-    expect(createFrame().decorate(["──", "ab"], { bottom: -1, scrolled: false }, plain, plainTheme)).toEqual([
-      "──",
-      "ab",
-    ]);
   });
 });

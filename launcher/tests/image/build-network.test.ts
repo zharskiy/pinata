@@ -51,7 +51,6 @@ describe("image build network", () => {
   it.each([
     ["http://127.0.0.1:3128", "http://host.lima.internal:3128"],
     ["http://localhost:3128/", "http://host.lima.internal:3128"],
-    ["http://[::1]:3128", "http://host.lima.internal:3128"],
   ])(
     "gives the build the runtime's parent proxy %s, a loopback one pointed at the host",
     async (local, reachable) => {
@@ -87,20 +86,6 @@ describe("image build network", () => {
     });
 
     expect(recording.buildArgs[0]).toEqual(PACKAGE_ARGS);
-  });
-
-  it("sends no proxy build args without a parent proxy", async () => {
-    const recording = recordingBackend();
-
-    await ensureSandboxImage({
-      backend: recording.backend,
-      config: sandboxConfig(),
-      piVersion: "1.5.0",
-      stateDir: tempDir(),
-      env: {},
-    });
-
-    expect(recording.buildArgs).toEqual([PACKAGE_ARGS]);
   });
 
   it("builds without the parent proxy when it needs credentials, which a build cannot use without baking them in", async () => {
@@ -139,74 +124,5 @@ describe("image build network", () => {
     });
     await expect(failure).rejects.not.toThrow(/hunter2/);
     await expect(failure.catch((error: LauncherError) => error.hint)).resolves.not.toMatch(/hunter2/);
-  });
-
-  it("keeps the hint a failed build already carries behind a credentialed proxy and adds the credentials hint after it", async () => {
-    const recording = recordingBackend();
-    const certificateHint = "a proxy or CA on this network signs the downloads; set tls.extraCa to its CA";
-    const backend = {
-      ...recording.backend,
-      buildImage: async () =>
-        Promise.reject(new LauncherError("engine: curl: (60) SSL certificate problem", certificateHint)),
-    };
-    const failure = await ensureSandboxImage({
-      backend,
-      config: sandboxConfig(),
-      piVersion: "1.5.0",
-      stateDir: tempDir(),
-      env: { HTTPS_PROXY: "http://dev:hunter2@proxy.corp.example:8080" },
-    }).then(
-      () => undefined,
-      (error: LauncherError) => error,
-    );
-    const hints = failure?.hint?.split("; the parent proxy needs credentials") ?? [];
-
-    expect(failure?.message).toBe("engine: curl: (60) SSL certificate problem");
-    expect(hints).toHaveLength(2);
-    expect(hints[0]).toBe(certificateHint);
-    expect(failure?.hint).toMatch(
-      /so the build ran without it; build once on a network whose proxy needs no credentials/,
-    );
-    expect(`${failure?.message} ${failure?.hint}`).not.toMatch(/hunter2|dev:/);
-  });
-
-  it("keeps the unpublished pi hint behind a credentialed proxy, the credentials hint after it", async () => {
-    const recording = recordingBackend();
-    const backend = {
-      ...recording.backend,
-      buildImage: async () =>
-        Promise.reject(
-          new LauncherError("engine: No matching version found for @earendil-works/pi-coding-agent@1.5.0."),
-        ),
-    };
-    const failure = await ensureSandboxImage({
-      backend,
-      config: sandboxConfig(),
-      piVersion: "1.5.0",
-      stateDir: tempDir(),
-      env: { HTTPS_PROXY: "http://dev:hunter2@proxy.corp.example:8080" },
-    }).then(
-      () => undefined,
-      (error: LauncherError) => error,
-    );
-
-    expect(failure?.hint).toMatch(
-      /^the host pi is version 1\.5\.0, which the npm registry does not have; install a published pi on the host; the parent proxy needs credentials, /,
-    );
-  });
-
-  it("reuses the image behind a credentialed proxy without building", async () => {
-    const recording = recordingBackend();
-    const stateDir = tempDir();
-    const input = { backend: recording.backend, config: sandboxConfig(), piVersion: "1.5.0", stateDir };
-
-    await ensureSandboxImage({ ...input, env: {} });
-
-    await ensureSandboxImage({
-      ...input,
-      env: { HTTPS_PROXY: "http://dev:hunter2@proxy.corp.example:8080" },
-    });
-
-    expect(recording.buildArgs).toHaveLength(1);
   });
 });

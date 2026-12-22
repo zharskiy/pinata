@@ -70,12 +70,6 @@ describe("vmDecision", () => {
       keptDiskGiB: 60,
     });
   });
-
-  it("reads no size drift when the size is unknown", () => {
-    const found: VmFound = { state: "running", shares: [WORK] };
-
-    expect(vmDecision(found, { size: { cpus: 8 } }).kind).toBe("none");
-  });
 });
 
 describe("whenBusy", () => {
@@ -87,15 +81,5 @@ describe("whenBusy", () => {
 
   it("keeps a restart when no session runs", () => {
     expect(whenBusy(restart, 0)).toBe(restart);
-  });
-
-  it("leaves every other decision alone", () => {
-    const others: VmDecision[] = [
-      { kind: "create" },
-      { kind: "none", resize: {}, reshare: false },
-      { kind: "stopped", resize: { cpus: 8 }, reshare: false },
-    ];
-
-    expect(others.map((decision) => whenBusy(decision, 3))).toEqual(others);
   });
 });

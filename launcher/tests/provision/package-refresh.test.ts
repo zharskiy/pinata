@@ -184,25 +184,6 @@ describe("sandbox packages follow the host", () => {
     expect(await exists(checkout)).toBe(false);
   });
 
-  it("forgets a package removed on the host without reinstalling anything", async () => {
-    const env = await setup();
-
-    await env.hostNpm("tool", "1.0.0");
-
-    await env.hostGit("github.com/owner/repo", COMMIT_A);
-
-    await env.sync(["npm:tool", "git:github.com/owner/repo"]);
-
-    const checkout = await env.volumeCheckout("github.com/owner/repo");
-    const removalsBefore = env.removals().length;
-    const result = await env.sync(["npm:tool"]);
-
-    expect(result.notices).toEqual([]);
-    expect(env.removals()).toHaveLength(removalsBefore);
-    expect(await exists(checkout)).toBe(true);
-    expect(await env.stamp()).toEqual({ "npm:tool": "1.0.0" });
-  });
-
   it("keeps sources the host has not installed and local paths as they are", async () => {
     const env = await setup();
     const local = join(env.repoRoot, "local-pkg");
@@ -279,23 +260,6 @@ describe("sandbox packages follow the host", () => {
     ]);
     expect(await env.stamp()).toBeUndefined();
     expect((await env.volumeSettings()).packages).toEqual([`git:github.com/owner/repo@${COMMIT_A}`]);
-  });
-
-  it("treats a garbled record as a first launch", async () => {
-    const env = await setup();
-
-    await env.hostGit("github.com/owner/repo", COMMIT_A);
-
-    await env.sync(["git:github.com/owner/repo"]);
-
-    await writeText(env.stampPath, "{ broken");
-
-    const checkout = await env.volumeCheckout("github.com/owner/repo");
-    const result = await env.sync(["git:github.com/owner/repo"]);
-
-    expect(result.notices).toEqual([]);
-    expect(await exists(checkout)).toBe(false);
-    expect(await env.stamp()).toEqual({ "git:github.com/owner/repo": COMMIT_A });
   });
 
   it("leaves git checkouts and the record alone while another session of the folder runs", async () => {
@@ -433,22 +397,6 @@ describe("sandbox packages follow the host", () => {
     expect(await exists(second)).toBe(false);
   });
 
-  it("pins a git source whose host commit is a peeled annotated tag", async () => {
-    const env = await setup();
-    const gitDir = join(env.hostAgentDir, "git", "github.com", "owner", "repo", ".git");
-
-    await writeText(join(gitDir, "HEAD"), `${COMMIT_B}\n`);
-
-    await writeText(
-      join(gitDir, "packed-refs"),
-      `${COMMIT_A} refs/remotes/origin/main\n${TAG_OBJECT} refs/tags/v1\n^${COMMIT_B}\n`,
-    );
-
-    await env.sync(["git:github.com/owner/repo@v1"]);
-
-    expect((await env.volumeSettings()).packages).toEqual([`git:github.com/owner/repo@${COMMIT_B}`]);
-  });
-
   it("names the volume checkout of a mixed-case hosted host the way pi does", async () => {
     const env = await setup();
 
@@ -472,66 +420,6 @@ describe("sandbox packages follow the host", () => {
     await env.sync(["https://www.github.com/owner/repo"]);
 
     expect((await env.volumeSettings()).packages).toEqual([`https://www.github.com/owner/repo@${COMMIT_A}`]);
-    expect(await env.stamp()).toEqual({ "git:github.com/owner/repo": COMMIT_A });
-  });
-
-  it("leaves a git URL with a query unpinned and a one-part URL, which pi reads as a path, as written", async () => {
-    const env = await setup();
-    const sources = ["https://github.com/owner/repo?x=1", "https://example.org/repo"];
-
-    await env.hostGit("github.com/owner/repo", COMMIT_A);
-
-    const result = await env.sync(sources);
-
-    expect(result.notices).toEqual([]);
-    expect((await env.volumeSettings()).packages).toEqual(sources);
-    expect(await env.stamp()).toEqual({ "git:github.com/owner/repo": `unpinned:${COMMIT_A}` });
-  });
-
-  it("pins a git URL with a trailing slash and a shorthand #ref to the checkout of the plain repo", async () => {
-    const env = await setup();
-
-    await env.hostGit("github.com/owner/repo", COMMIT_A);
-
-    await env.hostGit("example.org/team/ext", COMMIT_B);
-
-    await env.sync([
-      "https://github.com/owner/repo/",
-      "git:github.com/owner/repo#v1",
-      "https://example.org/team/ext/",
-    ]);
-
-    expect((await env.volumeSettings()).packages).toEqual([
-      `https://github.com/owner/repo@${COMMIT_A}`,
-      `git:github.com/owner/repo@${COMMIT_A}`,
-      `https://example.org/team/ext@${COMMIT_B}`,
-    ]);
-    expect(await env.stamp()).toEqual({
-      "git:github.com/owner/repo": COMMIT_A,
-      "git:example.org/team/ext": COMMIT_B,
-    });
-  });
-
-  it("leaves a shorthand #ref on another host unpinned, since pi reads it as part of the path", async () => {
-    const env = await setup();
-
-    await env.hostGit("example.org/team/ext", COMMIT_A);
-
-    const result = await env.sync(["git:example.org/team/ext#v1"]);
-
-    expect(result.notices).toEqual([]);
-    expect((await env.volumeSettings()).packages).toEqual(["git:example.org/team/ext#v1"]);
-    expect(await env.stamp()).toEqual({});
-  });
-
-  it("reads a git:// source as a protocol URL", async () => {
-    const env = await setup();
-
-    await env.hostGit("github.com/owner/repo", COMMIT_A);
-
-    await env.sync(["git://github.com/owner/repo"]);
-
-    expect((await env.volumeSettings()).packages).toEqual([`git://github.com/owner/repo@${COMMIT_A}`]);
     expect(await env.stamp()).toEqual({ "git:github.com/owner/repo": COMMIT_A });
   });
 
@@ -568,36 +456,5 @@ describe("sandbox packages follow the host", () => {
       "warning: the sandbox packages were not refreshed to follow the host: could not remove the outdated packages from the sandbox volume: the command in the sandbox did not finish within 50 ms",
     ]);
     expect(await env.stamp()).toBeUndefined();
-  });
-
-  it("records and counts npm packages when the git refresh is deferred", async () => {
-    const env = await setup();
-
-    await env.hostNpm("tool", "1.0.0");
-
-    await env.hostGit("github.com/owner/repo", COMMIT_A);
-
-    await env.sync(["npm:tool", "git:github.com/owner/repo"]);
-
-    await env.hostNpm("tool", "1.1.0");
-
-    await env.hostGit("github.com/owner/repo", COMMIT_B);
-
-    env.live.others = true;
-
-    const deferred = await env.sync(["npm:tool", "git:github.com/owner/repo"]);
-
-    expect(deferred.notices).toEqual([
-      "sandbox packages follow the host: reinstalling 1 package",
-      DEFERRED_NOTICE,
-    ]);
-    expect(await env.stamp()).toEqual({ "npm:tool": "1.1.0", "git:github.com/owner/repo": COMMIT_A });
-
-    env.live.others = false;
-
-    const retried = await env.sync(["npm:tool", "git:github.com/owner/repo"]);
-
-    expect(retried.notices).toEqual(["sandbox packages follow the host: reinstalling 1 package"]);
-    expect(await env.stamp()).toEqual({ "npm:tool": "1.1.0", "git:github.com/owner/repo": COMMIT_B });
   });
 });

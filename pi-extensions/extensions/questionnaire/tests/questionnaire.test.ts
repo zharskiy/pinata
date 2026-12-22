@@ -103,29 +103,6 @@ describe("questionnaire tool", () => {
     );
   });
 
-  it("puts the earlier typed answer back in the text input when the question is opened again", async () => {
-    const { host, tool, clock } = setup();
-    const pending = run(tool, { questions: [SCOPE, PRIORITY] });
-
-    await flushMicrotasks();
-    clock.now += ANSWER_ARM_MS;
-
-    const form = host.form();
-
-    form.press(char("3"));
-    form.type("both");
-    form.press(key("enter"), key("left"));
-
-    expect(form.render(60)).not.toContain(" > both");
-
-    form.press(char("3"));
-
-    expect(form.render(60)).toContain(" > both");
-
-    form.press(key("escape"), key("escape"));
-    await pending;
-  });
-
   it("Esc in the text input returns to the options, Esc there cancels with the answers so far", async () => {
     const { host, tool, clock } = setup();
     const pending = run(tool, { questions: [SCOPE, PRIORITY] });

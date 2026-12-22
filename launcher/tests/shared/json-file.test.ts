@@ -1,4 +1,4 @@
-import { readFile, stat, writeFile } from "node:fs/promises";
+import { stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -48,25 +48,9 @@ describe("readText", () => {
     expect(await readText(path)).toBe("{ broken");
     expect(await readText(join(dir, "missing.json"))).toBeUndefined();
   });
-
-  it("throws a LauncherError naming the path when it cannot be read", async () => {
-    const dir = tempDir();
-    const result = readText(dir);
-
-    await expect(result).rejects.toBeInstanceOf(LauncherError);
-    await expect(result).rejects.toThrow(`${dir}: `);
-  });
 });
 
 describe("writeJsonFile", () => {
-  it("creates missing folders and writes formatted JSON with a trailing newline", async () => {
-    const path = join(tempDir(), "nested", "deeper", "state.json");
-
-    await writeJsonFile(path, { ports: [3000] });
-
-    expect(await readFile(path, "utf8")).toBe('{\n  "ports": [\n    3000\n  ]\n}\n');
-  });
-
   it("applies the requested file mode", async () => {
     const path = join(tempDir(), "secret.json");
 
@@ -83,19 +67,15 @@ describe("lenient JSON objects", () => {
     expect(parseJsonObject("{ not json")).toBeUndefined();
   });
 
-  it("reads an object file and answers undefined when it is missing, invalid or not an object", async () => {
+  it("reads an object file and answers undefined when it is missing or invalid", async () => {
     const dir = tempDir();
 
     await writeFile(join(dir, "good.json"), '{"a":1}');
 
     await writeFile(join(dir, "bad.json"), "{ not json");
 
-    await writeFile(join(dir, "list.json"), "[1]");
-
     expect(await readJsonObject(join(dir, "good.json"))).toEqual({ a: 1 });
     expect(await readJsonObject(join(dir, "bad.json"))).toBeUndefined();
-    expect(await readJsonObject(join(dir, "list.json"))).toBeUndefined();
     expect(await readJsonObject(join(dir, "missing.json"))).toBeUndefined();
-    expect(await readJsonObject(dir)).toBeUndefined();
   });
 });

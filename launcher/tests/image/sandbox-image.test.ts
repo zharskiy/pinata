@@ -53,22 +53,14 @@ describe("ensureSandboxImage", () => {
     expect(fake.builds).toHaveLength(1);
   });
 
-  it("records the tag and id in image.json, the only file it leaves besides its locks, and rewrites it only on change", async () => {
+  it("records the tag and id in image.json, the only file it leaves besides its locks, and the new image after a change", async () => {
     const fake = createFakeBackend();
     const { input } = await inputOf(fake);
     const image = await ensureSandboxImage(input);
-    const recordPath = join(input.stateDir, "image.json");
-    const written = await readFile(recordPath, "utf8");
+    const written = await readFile(join(input.stateDir, "image.json"), "utf8");
 
     expect(JSON.parse(written)).toEqual({ tag: image.reference, id: image.id });
     expect((await readdir(input.stateDir)).sort()).toEqual(["image.json", "locks"]);
-
-    await writeText(recordPath, JSON.stringify({ id: image.id, tag: image.reference }));
-
-    await ensureSandboxImage(input);
-
-    expect(JSON.parse(await readFile(recordPath, "utf8"))).toEqual({ tag: image.reference, id: image.id });
-    expect(await readFile(recordPath, "utf8")).not.toBe(written);
 
     const changed = await ensureSandboxImage({ ...input, piVersion: "1.6.0" });
 

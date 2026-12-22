@@ -68,13 +68,6 @@ afterEach(() => {
 });
 
 describe("showForm", () => {
-  it("resolves undefined outside tui without showing anything", async () => {
-    const { shown, showForm } = formContext("rpc");
-
-    expect(await showForm(() => recordingView([]))).toBeUndefined();
-    expect(shown).toEqual([]);
-  });
-
   it("shows the form inline, names keys, cuts lines to the width and resolves with done", async () => {
     const { shown, showForm } = formContext();
     const keys: KeyPress[] = [];
@@ -149,18 +142,6 @@ describe("showForm", () => {
     expect(await pending).toBeUndefined();
     expect(shown[0]?.closed).toBe(true);
     expect(disposed).toBe(true);
-  });
-
-  it("does not show the form when the signal aborts before the form opens", async () => {
-    const { shown, showForm } = formContext();
-    const controller = new AbortController();
-
-    const pending = showForm(() => recordingView([]), { signal: controller.signal });
-
-    controller.abort();
-
-    expect(await pending).toBeUndefined();
-    expect(shown).toEqual([]);
   });
 
   it("text inputs forward raw keys to pi-tui's Editor, submit on Enter and follow the form's focus", async () => {

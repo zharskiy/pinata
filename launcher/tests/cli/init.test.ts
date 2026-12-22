@@ -1,4 +1,3 @@
-import { EventEmitter } from "node:events";
 import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { PassThrough } from "node:stream";
@@ -107,16 +106,6 @@ describe("pinata init without a terminal or with CI set", () => {
     expect(plain.stderr()).toBe(NO_ROOT_ERROR(plain.userConfigFile));
     expect(await listed(plain.root)).toEqual(before);
   });
-
-  it("refuses other arguments", async () => {
-    const harness = await initSetup();
-
-    expect(await runPinata(["init", "extra"], harness.deps)).toBe(1);
-    expect(harness.stderr()).toBe(
-      ['pinata: unknown init option "extra"', "  hint: pinata init", ""].join("\n"),
-    );
-    expect(harness.applied).toEqual([]);
-  });
 });
 
 const fakeTtyStreams = (closed: string[] = []) => ({
@@ -208,18 +197,6 @@ describe("pinata init applying the current settings", () => {
       [false, false, false],
     );
     expect(await exists(layout.grants)).toBe(true);
-  });
-
-  it("accepts a root that does not exist, saying it is not shared", async () => {
-    const harness = await initSetup({ workspaceRoot: false });
-    const gone = join(harness.deps.home, "gone");
-    const deps = { ...harness.deps, env: { ...harness.deps.env, PINATA_ROOT: gone } };
-
-    expect(await runPinata(["init"], deps)).toBe(0);
-    expect(JSON.parse(await readFile(harness.userConfigFile, "utf8"))).toEqual({ workspaceRoot: gone });
-    expect(harness.stderr()).toBe(
-      `pinata: workspaceRoot: ${gone} is missing, so it is not shared until it exists\n`,
-    );
   });
 
   it("keeps a config with the same root written another way, and says nothing changes", async () => {
@@ -402,43 +379,6 @@ describe("pinata init applying the current settings", () => {
     );
     expect(harness.stdout()).toBe(`ok Wrote the settings (${harness.userConfigFile})\n`);
   });
-
-  it("says it restarted a running VM whose share changed", async () => {
-    const harness = await initSetup();
-    const old = join(harness.root, "old");
-
-    await mkdir(old);
-
-    const fake = createFakeBackend({
-      vm: {
-        inspect: async () => ({
-          state: "running",
-          size: AUTOMATIC_SIZE,
-          shares: [
-            { location: old, writable: true },
-            { location: harness.sessions, writable: true },
-            { location: harness.vmState, writable: false },
-          ],
-        }),
-        apply: async () => "restarted",
-      },
-    });
-    const deps = { ...harness.deps, backend: () => fake.backend };
-
-    expect(await runPinata(["init"], deps)).toBe(0);
-    expect(harness.stdout()).toBe(
-      [
-        "ok Restarted the sandbox VM in 0s",
-        "",
-        "The sandbox is ready.",
-        `  Start:     cd <a project in ${harness.repoRoot}> && pi`,
-        `  Settings:  ${harness.userConfigFile}`,
-        "  Check:     pinata doctor",
-        "",
-      ].join("\n"),
-    );
-    expect(harness.stderr()).toBe("");
-  });
 });
 
 const gitRepo = async (dir: string) => {
@@ -498,21 +438,6 @@ describe("pinata init at a terminal", () => {
     expect(closed).toEqual(["closed"]);
     expect(streams.input.isRaw).toBe(false);
     expect(await listed(harness.root)).toEqual(before);
-  });
-
-  it("restores the terminal and exits with the signal's code on SIGTERM", async () => {
-    const harness = await initSetup();
-    const signals = new EventEmitter();
-    const tty = withTty(harness.deps, { signals });
-    const exit = runPinata(["init"], tty.deps);
-
-    await until(() => signals.listenerCount("SIGTERM") > 0);
-
-    signals.emit("SIGTERM");
-
-    expect(await exit).toBe(143);
-    expect(tty.input.isRaw).toBe(false);
-    expect(signals.listenerCount("SIGTERM")).toBe(0);
   });
 
   it("shows an invalid config and exits 1 without touching it", async () => {

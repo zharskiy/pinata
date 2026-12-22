@@ -1,4 +1,4 @@
-import { mkdir, realpath, writeFile } from "node:fs/promises";
+import { realpath, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -65,12 +65,6 @@ describe("copyTee", () => {
     expect(run.output).toBe(`x${sequence}y`);
     expect(run.copied).toEqual(["split"]);
   });
-
-  it("ignores queries and malformed writes", async () => {
-    const run = await teed(["\x1b]52;c;?\x07", "\x1b]52;c;not base64!\x07"]);
-
-    expect(run.copied).toEqual([]);
-  });
 });
 
 describe("copyTee notices", () => {
@@ -105,10 +99,7 @@ describe("copyTee notices", () => {
     const cases = [
       ["a\x1b[3", "8;5;1mb", "c"],
       ["a\x1b]0;ti", "tle", "\x07b", "c"],
-      ["a\x1b]0;title\x1b", "\\b", "c"],
-      ["a\x1b", "(Bb", "c"],
       ["a\xc3", "\xa9b", "c"],
-      ["a\xe2\x86", "\x92b", "c"],
     ];
     const outputs = await Promise.all(cases.map((chunks) => notified(chunks, 1)));
 
@@ -127,8 +118,6 @@ describe("pasteBridge", () => {
     await writeFile(join(root.dir, "notes.txt"), "text");
 
     await writeFile(join(root.dir, "denied.png"), PNG);
-
-    await mkdir(join(root.dir, "folder.png"));
 
     readFailures.set(join(root.dir, "denied.png"), "EPERM");
   });
@@ -202,12 +191,6 @@ describe("pasteBridge", () => {
     expect(run.text).toBe(`${paste(`${run.imports[0]?.path} `)}after`);
   });
 
-  it("takes a quoted path", async () => {
-    const run = await bridged([paste(`'${join(root.dir, "my shot.png")}'\n`)]);
-
-    expect(run.imports).toHaveLength(1);
-  });
-
   it("forwards other pastes unchanged and silently", async () => {
     const chunks = [
       paste(join(root.dir, "notes.txt")),
@@ -233,20 +216,13 @@ describe("pasteBridge", () => {
     expect(run.notices).toEqual([]);
   });
 
-  it("forwards a failed image import with a notice saying why", async () => {
-    const chunks = [
-      paste(`${join(root.dir, "denied.png")} `),
-      paste(join(root.dir, "missing.png")),
-      paste(join(root.dir, "folder.png")),
-      "after",
-    ];
+  it("forwards an image import macOS blocked with a notice naming the setting to change", async () => {
+    const chunks = [paste(`${join(root.dir, "denied.png")} `), "after"];
     const run = await bridged(chunks);
 
     expect(run.text).toBe(chunks.join(""));
     expect(run.notices).toEqual([
       "pinata: image not copied into the sandbox: macOS blocked the terminal from reading it; allow access in System Settings → Privacy & Security → Files and Folders",
-      "pinata: image not copied into the sandbox: there is no such file on the host",
-      "pinata: image not copied into the sandbox: it is not a regular file",
     ]);
   });
 

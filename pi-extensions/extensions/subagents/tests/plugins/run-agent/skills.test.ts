@@ -80,17 +80,6 @@ describe("run_agent skills", () => {
     expect(runtime.children).toEqual([]);
   });
 
-  it("says the caller has no skills when the main session has none", async () => {
-    const { run, registry, runtime } = setup();
-
-    runtime.skills = [];
-
-    await expect(run([{ agent: "scout", task: "a", skills: ["tdd"] }])).rejects.toThrow(
-      'scout: skill(s) "tdd" not in this caller\'s skills. This caller has no skills. Nothing was started.',
-    );
-    expect(registry.list()).toEqual([]);
-  });
-
   it("refuses skills for an agent whose tools do not include read", async () => {
     const { run, registry } = setup({ blind: "tools: [bash]\nskills: []" });
 

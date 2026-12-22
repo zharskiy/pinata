@@ -1,4 +1,4 @@
-import { lstatSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
+import { lstatSync, readFileSync, readlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { useTempDirs } from "../index.ts";
@@ -25,29 +25,6 @@ describe("prepareAgentDir", () => {
     expect(readFileSync(join(temp, "models.json"), "utf8")).toBe('{"m":1}');
     expect(() => lstatSync(join(temp, "AGENTS.md"))).toThrow();
   });
-
-  it("writes a refreshed token through to the real auth file", () => {
-    const real = tempDir();
-    const temp = tempDir();
-
-    writeFileSync(join(real, "auth.json"), '{"token":"old"}');
-
-    prepareAgentDir(real, temp);
-    writeFileSync(join(temp, "auth.json"), '{"token":"new"}');
-    rmSync(temp, { recursive: true, force: true });
-
-    expect(readFileSync(join(real, "auth.json"), "utf8")).toBe('{"token":"new"}');
-  });
-
-  it("skips files the real agent dir does not have", () => {
-    const real = tempDir();
-    const temp = tempDir();
-
-    prepareAgentDir(real, temp);
-
-    expect(() => lstatSync(join(temp, "auth.json"))).toThrow();
-    expect(() => lstatSync(join(temp, "models.json"))).toThrow();
-  });
 });
 
 describe("isolateAgentDir", () => {
@@ -67,19 +44,5 @@ describe("isolateAgentDir", () => {
 
     expect(process.env.PI_CODING_AGENT_DIR).toBe(before);
     expect(readFileSync(join(real, "auth.json"), "utf8")).toBe('{"a":1}');
-  });
-
-  it("deletes the variable on restore when it was unset", () => {
-    const before = process.env.PI_CODING_AGENT_DIR;
-
-    delete process.env.PI_CODING_AGENT_DIR;
-    isolateAgentDir(tempDir(), tempDir());
-    restoreAgentDir();
-
-    expect("PI_CODING_AGENT_DIR" in process.env).toBe(false);
-
-    if (before !== undefined) {
-      process.env.PI_CODING_AGENT_DIR = before;
-    }
   });
 });

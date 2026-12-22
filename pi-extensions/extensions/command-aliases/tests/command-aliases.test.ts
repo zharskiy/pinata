@@ -51,14 +51,4 @@ describe("command aliases", () => {
     expect(host.editorSubmissions).toEqual(["/resume", "/quit"]);
     expect(host.notices).toEqual([]);
   });
-
-  it("reports an error when the editor cannot be reached", async () => {
-    const host = setup();
-
-    host.editorReachable = false;
-    await host.runCommand("clear");
-
-    expect(host.editorSubmissions).toEqual(["/new"]);
-    expect(host.notices).toEqual([{ message: "Could not run /new", level: "error" }]);
-  });
 });

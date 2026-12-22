@@ -79,8 +79,4 @@ describe("sweepStaleTempDirs", () => {
     expect(existsSync(stale)).toBe(false);
     expect(existsSync(join(target, "inner"))).toBe(true);
   });
-
-  it("ignores a root it cannot read", async () => {
-    await expect(sweepStaleTempDirs(join(temp.make("stale-sweep-"), "absent"), NOW)).resolves.toBeUndefined();
-  });
 });

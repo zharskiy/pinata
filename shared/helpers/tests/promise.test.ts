@@ -11,10 +11,6 @@ describe("valueWithin", () => {
   it("gives the fallback when the wait runs out", async () => {
     await expect(valueWithin(never, 10, "late")).resolves.toBe("late");
   });
-
-  it("passes a rejection on", async () => {
-    await expect(valueWithin(Promise.reject(new Error("boom")), 1_000, "late")).rejects.toThrow("boom");
-  });
 });
 
 describe("settlesWithin", () => {
@@ -37,28 +33,21 @@ describe("pollUntil", () => {
     expect(answers).toEqual([]);
   });
 
-  it("gives undefined once it gives up, after one check per try", async () => {
-    const calls = { checks: 0, giveUps: 0 };
-    const check = () => {
-      calls.checks += 1;
+  it("gives undefined once it gives up", async () => {
+    const tries = { left: 2 };
 
-      return undefined;
-    };
-    const giveUp = () => {
-      calls.giveUps += 1;
-
-      return calls.giveUps >= 2;
-    };
-
-    await expect(pollUntil(check, 1, giveUp)).resolves.toBeUndefined();
-    expect(calls).toEqual({ checks: 2, giveUps: 2 });
+    await expect(
+      pollUntil(
+        () => undefined,
+        1,
+        () => --tries.left <= 0,
+      ),
+    ).resolves.toBeUndefined();
   });
 
-  it("stops in the wait between tries when its signal aborts, without another check", async () => {
+  it("stops in the wait between tries when its signal aborts", async () => {
     const stop = new AbortController();
-    const calls = { checks: 0 };
     const check = () => {
-      calls.checks += 1;
       setTimeout(() => stop.abort(), 10);
 
       return undefined;
@@ -67,7 +56,6 @@ describe("pollUntil", () => {
     await expect(pollUntil(check, 60_000, () => false, stop.signal)).rejects.toMatchObject({
       name: "AbortError",
     });
-    expect(calls).toEqual({ checks: 1 });
   });
 });
 

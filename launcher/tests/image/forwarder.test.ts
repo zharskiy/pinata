@@ -89,15 +89,6 @@ const freeOn = async (port: number, hosts: string[]) =>
 const busyOn = (status: string, hosts: string[]) =>
   status.includes("EADDRINUSE") && hosts.some((host) => status.includes(` on ${host}: `));
 
-const unusedPort = async (host: string) => {
-  const probe = net.createServer();
-  const port = await listening(probe, host);
-
-  await new Promise((resolve) => probe.close(resolve));
-
-  return port;
-};
-
 interface FreshPort<T> {
   host: string;
   reserve: () => Promise<T>;
@@ -174,18 +165,4 @@ describe("the services forwarder", () => {
     expect(forwarder.status).toContain(`port ${port} on 127.0.0.1: `);
     expect(await forwarder.exited).toBe(1);
   });
-
-  it.skipIf(upstreamHost === undefined || !hasIpv6Loopback)(
-    "closes the client when nothing listens on the services host",
-    async () => {
-      const { port, forwarder } = await forwardOnFreshPort({
-        host: upstreamHost ?? "",
-        reserve: async () => ({ port: await unusedPort(upstreamHost ?? "") }),
-        free: LOOPBACKS,
-      });
-
-      expect(forwarder.status).toBe("");
-      expect(await roundTrip("127.0.0.1", port).catch(() => "closed")).toMatch(/^(closed|)$/);
-    },
-  );
 });

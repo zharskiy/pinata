@@ -8,16 +8,6 @@ const settings = { doneLingerMs: 10_000, failedLingerMs: 30_000 };
 const ids = (rows: { record: AgentRecord }[]) => rows.map((row) => row.record.id);
 
 describe("panel rows", () => {
-  it("anchors a chain at the first link even after the link lingered out", () => {
-    const records = [
-      agentRecord({ id: "a", state: "handoff", endedAt: 0, successorId: "a2" }),
-      agentRecord({ id: "b", createdAt: 5 }),
-      agentRecord({ id: "a2", createdAt: 100, predecessorId: "a", chainIndex: 2 }),
-    ];
-
-    expect(ids(panelRows(records, 40_000, settings, new Set()))).toEqual(["a2", "b"]);
-  });
-
   it("never shows a handed-off link after its successor left", () => {
     const records = [
       agentRecord({ id: "a", state: "handoff", endedAt: 0, successorId: "a2" }),

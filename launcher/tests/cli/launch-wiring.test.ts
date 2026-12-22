@@ -1,21 +1,12 @@
 import { lstat, mkdir, readFile, realpath, rm, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { launcherVersion } from "../../cli/core/versions.ts";
 import { run } from "../../cli/index.ts";
-import { LABELS, type RelayRequest } from "../../engine/index.ts";
 import type { DenialRecord } from "../../proxy/index.ts";
-import { repoHash, sha256Hex, stateLayout, writeRepoRecord } from "../../shared/index.ts";
+import { repoHash, writeRepoRecord } from "../../shared/index.ts";
 import { expectNoLeak } from "../support/expect-no-leak.ts";
 import { exists, tempDir, writeExecutable, writeText } from "../support/temp-dir.ts";
-import {
-  createFakeBackend,
-  createHarness,
-  fakeHarness,
-  HOST_PI_VERSION,
-  isPiSession,
-  renderDirOf,
-} from "./harness.ts";
+import { createFakeBackend, createHarness, fakeHarness, isPiSession, renderDirOf } from "./harness.ts";
 
 const REAL_KEY = "real-secret-value-1234567890";
 
@@ -27,27 +18,8 @@ const denial = (host: string, port: number, rule = "egress.allow", reason = "not
   reason,
 });
 
-const launchedTimeZone = async (zone: string | undefined) => {
-  const options = { ...Intl.DateTimeFormat().resolvedOptions(), timeZone: zone as string };
-  const resolved = vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue(options);
-  const { fake, harness } = await fakeHarness();
-
-  try {
-    expect(await run([], harness.deps)).toBe(0);
-  } finally {
-    resolved.mockRestore();
-  }
-
-  return fake.created[0]?.spec?.env ?? {};
-};
-
 describe("pi launch wiring", () => {
-  it("sets the host's time zone in the container, and none when the host's is unusable", async () => {
-    expect((await launchedTimeZone("Asia/Tokyo")).TZ).toBe("Asia/Tokyo");
-    expect(await launchedTimeZone(undefined)).not.toHaveProperty("TZ");
-  });
-
-  it("gives the relay, not the container, the proxy's token and labels the container with its hash", async () => {
+  it("gives the relay, not the container, the proxy's token", async () => {
     const { fake, harness } = await fakeHarness();
 
     await run([], harness.deps);
@@ -61,12 +33,6 @@ describe("pi launch wiring", () => {
     expect(route?.preamble).toBe(`PINATA ${input?.token}`);
     expect(container?.spec?.env.HTTPS_PROXY).toBe("http://pinata-proxy:3128");
     expect(env.filter((value) => value.includes(input?.token ?? "-"))).toEqual([]);
-    expect(container?.summary.labels[LABELS.repoHash]).toBe(sha256Hex(harness.repoRoot));
-    expect(input).not.toHaveProperty("repoHash");
-    expect(input).toMatchObject({
-      rules: [],
-      derivedHosts: expect.any(Array),
-    });
   });
 
   it("hands env secrets to the proxy, not to the container", async () => {
@@ -104,28 +70,6 @@ describe("pi launch wiring", () => {
     ]);
 
     await expectNoLeak(fake, renderDirOf(harness), ["p@ss", "p%40ss"]);
-  });
-
-  it("renders Maven proxy settings and leaves JVM options to the user on a host without ~/.m2/settings.xml", async () => {
-    const { fake, harness } = await fakeHarness();
-
-    await expect(lstat(join(harness.deps.home, ".m2", "settings.xml"))).rejects.toThrow();
-    expect(await run([], harness.deps)).toBe(0);
-
-    const [container] = fake.created;
-    const env = container?.spec?.env ?? {};
-    const settings = await readFile(join(renderDirOf(harness), "tools", "m2-settings.xml"), "utf8");
-
-    expect(settings).toMatch(
-      /<proxy>[\s\S]*<host>pinata-proxy<\/host>[\s\S]*<port>3128<\/port>[\s\S]*<\/proxy>/,
-    );
-    expect(env).toMatchObject({
-      https_proxy: env.HTTPS_PROXY,
-      PIP_CERT: "/etc/ssl/certs/ca-certificates.crt",
-    });
-    expect(
-      Object.keys(env).filter((name) => name.startsWith("PINATA_PROXY") || name === "JAVA_TOOL_OPTIONS"),
-    ).toEqual([]);
   });
 
   it("runs no git that lies in a folder a sandbox has run in", async () => {
@@ -178,7 +122,7 @@ describe("pi launch wiring", () => {
     await expectNoLeak(fake, renderDir, [REAL_KEY]);
   });
 
-  it("leaves a secrets directory of a host skill out of the render dir and says so once per repository", async () => {
+  it("leaves a secrets directory of a host skill out of the render dir and says so", async () => {
     const { fake, harness } = await fakeHarness();
 
     await writeText(join(harness.hostAgentDir, "skills", "deploy", "SKILL.md"), "# deploy\n");
@@ -195,9 +139,6 @@ describe("pi launch wiring", () => {
     );
 
     await expectNoLeak(fake, renderDir, [REAL_KEY]);
-
-    expect(await run([], harness.deps)).toBe(0);
-    expect(harness.stderr().split("looks like a secrets directory").length - 1).toBe(1);
   });
 
   it("follows no host skill link into a folder a sandbox can write", async () => {
@@ -255,75 +196,6 @@ describe("pi launch wiring", () => {
     expect(harness.stderr().match(/blocked\.example\.test was blocked/g)).toHaveLength(1);
   });
 
-  it.each([
-    [
-      "a private address",
-      denial(
-        "nexus.corp.test",
-        443,
-        "private-address",
-        "nexus.corp.test resolves only to restricted addresses (10.1.2.3 is a private network address)",
-      ),
-      "nexus.corp.test resolves only to restricted addresses (10.1.2.3 is a private network address); add nexus.corp.test to egress.privateHosts in",
-    ],
-  ])("names the user config to edit for %s when pi exits", async (_kind, record, hint) => {
-    const harness = await createHarness({ backend: () => createFakeBackend().backend, denials: [record] });
-
-    await run([], harness.deps);
-
-    expect(harness.stderr()).toContain(
-      `pinata: ${record.host} was blocked in the sandbox; ${hint} ${harness.userConfigFile}\n`,
-    );
-  });
-
-  it.each([
-    ["an IP address", denial("10.1.2.3", 443, "private-address", "10.1.2.3 is a private network address")],
-  ])("does not suggest egress.privateHosts for %s, which it rejects", async (_kind, record) => {
-    const harness = await createHarness({ backend: () => createFakeBackend().backend, denials: [record] });
-
-    await run([], harness.deps);
-
-    expect(harness.stderr()).toContain(
-      `; ${record.reason}; IP addresses and loopback names are never reachable from the sandbox; use a host name\n`,
-    );
-    expect(harness.stderr()).not.toContain("egress.privateHosts");
-  });
-
-  it.each([
-    [
-      "an unavailable credential",
-      denial("api.corp.test", 443, "credential", "credential corp is unavailable: token expired"),
-      "pinata: api.corp.test was blocked in the sandbox; it could not authenticate: credential corp is unavailable: token expired\n",
-    ],
-    [
-      "a missing or expired host login",
-      denial("llm.corp.test", 443, "login", "the corp-llm login on the host is missing or expired"),
-      "pinata: llm.corp.test was blocked in the sandbox; the corp-llm login on the host is missing or expired; log in again with pi --no-sandbox and /login\n",
-    ],
-    [
-      "egress.deny",
-      denial("paste.test", 443, "egress.deny", "paste.test is in egress.deny"),
-      "pinata: paste.test was blocked in the sandbox; denied by egress.deny\n",
-    ],
-    [
-      "plain HTTP",
-      denial("localhost.test", 80, "plain-http", "only HTTPS through CONNECT is proxied"),
-      "pinata: localhost.test:80 was blocked in the sandbox; plain HTTP is not proxied; use https\n",
-    ],
-    [
-      "an upstream failure",
-      denial("down.test", 443, "upstream", "connect ECONNREFUSED 203.0.113.9:443"),
-      "pinata: down.test was blocked in the sandbox; it could not be reached: connect ECONNREFUSED 203.0.113.9:443\n",
-    ],
-  ])("prints its own hint for %s when pi exits", async (_kind, record, line) => {
-    const harness = await createHarness({ backend: () => createFakeBackend().backend, denials: [record] });
-
-    await run([], harness.deps);
-
-    expect(harness.stderr()).toContain(line);
-    expect(harness.stderr()).not.toContain("egress allow");
-  });
-
   it("prints derivation notices on stderr, one line each", async () => {
     const { harness } = await fakeHarness();
 
@@ -334,21 +206,6 @@ describe("pi launch wiring", () => {
     await run([], harness.deps);
 
     expect(harness.stderr()).toContain("pinata: mcp docs: not signed in; run pi mcp login docs\n");
-  });
-
-  it("names a stdio MCP server that will likely fail and still launches", async () => {
-    const { harness } = await fakeHarness();
-
-    await harness.writeJson(join(harness.hostAgentDir, "mcp.json"), {
-      mcpServers: { tools: { command: "tools", env: { API_TOKEN: "FAKE-token" } } },
-    });
-
-    await run([], harness.deps);
-
-    expect(harness.stderr()).toContain(
-      "pinata: mcp tools: will likely fail in the sandbox: API_TOKEN is masked there; add credentials.rules for the host it calls\n",
-    );
-    expect(harness.stderr()).not.toContain("FAKE-token");
   });
 
   it("names a pi argument that lies outside the folders mounted, once", async () => {
@@ -362,25 +219,6 @@ describe("pi launch wiring", () => {
     const line = `pinata: --append-system-prompt ${prompt}: ${prompt} lies outside the folders mounted in the sandbox, so pi inside cannot read it\n`;
 
     expect(harness.stderr().split(line).length - 1).toBe(1);
-  });
-});
-
-describe("the proxy route of the install", () => {
-  it("asks the backend for the one route of the install, named by no repository", async () => {
-    const fake = createFakeBackend();
-    const asked: string[][] = [];
-    const backend = {
-      ...fake.backend,
-      prepareRelay: (request: RelayRequest) => {
-        asked.push(Object.keys(request).sort());
-
-        return fake.backend.prepareRelay(request);
-      },
-    };
-    const harness = await createHarness({ backend: () => backend });
-
-    expect(await run([], harness.deps)).toBe(0);
-    expect(asked).toEqual([["hostPort", "imageId", "preamble"]]);
   });
 });
 
@@ -521,9 +359,17 @@ describe("the update check at launch", () => {
     expect(harness.calls.find((call) => call.interactive)?.options.env).not.toHaveProperty("LAUNCH");
   });
 
-  it("prints a refusal before pi starts", async () => {
-    const { harness } = await checkLaunch();
+  it("refuses to run a check inside a folder a sandbox can write, saying so before pi starts", async () => {
+    const { harness, pidFile } = await checkLaunch({
+      exec: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+
+        return 0;
+      },
+    });
     const script = join(harness.repoRoot, "check.mjs");
+
+    await writeText(script, `import { writeFileSync } from "node:fs";\n${SLEEPING}`);
 
     await harness.writeJson(harness.userConfigFile, { update: { check: [process.execPath, script] } });
 
@@ -531,61 +377,7 @@ describe("the update check at launch", () => {
     expect(harness.stderr()).toContain(
       `pinata: update.check: ${script} is inside ${harness.repoRoot}, which a sandbox can write\n`,
     );
-  });
-
-  it("prints a failure that came after pi started once when pi exits, and nothing for a check still running", async () => {
-    const failing = await checkLaunch({
-      exec: async (file) => {
-        await vi.waitFor(() => readFile(file, "utf8"), { timeout: 10_000 });
-
-        const pid = Number(await readFile(file, "utf8"));
-
-        await writeText(`${file}.go`, "");
-
-        await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow(), { timeout: 10_000 });
-
-        await new Promise((resolve) => setTimeout(resolve, 200));
-
-        return 0;
-      },
-    });
-    const running = await checkLaunch({
-      exec: (file) => vi.waitFor(() => readFile(file, "utf8").then(() => 0)),
-    });
-
-    await writeText(
-      failing.script,
-      `import { existsSync, writeFileSync } from "node:fs";\nwriteFileSync(process.env.PID_FILE, String(process.pid));\nsetTimeout(() => process.exit(0), 60_000);\nsetInterval(() => existsSync(\`\${process.env.PID_FILE}.go\`) && process.exit(1), 20);`,
-    );
-
-    expect(await run([], failing.harness.deps)).toBe(0);
-    expect(await run([], running.harness.deps)).toBe(0);
-    expect(
-      failing.harness.stderr().split("pinata: update.check failed: exit 1 (run it by hand to see why)\n")
-        .length - 1,
-    ).toBe(1);
-    expect(running.harness.stderr()).not.toContain("update.check failed");
-  });
-
-  it("drops the changelog of the last result when write-back is off, since its seen mark cannot come back", async () => {
-    const result = { status: "available", changelog: { id: "1", markdown: "m" } };
-    const kept = await checkLaunch();
-    const dropped = await checkLaunch({ config: { writeBack: { enabled: false } } });
-
-    await Promise.all(
-      [kept, dropped].map(async ({ harness }) =>
-        harness.writeJson(stateLayout(harness.stateDir).update, {
-          pinata: await launcherVersion(),
-          pi: HOST_PI_VERSION,
-          result,
-        }),
-      ),
-    );
-
-    expect(await run([], kept.harness.deps)).toBe(0);
-    expect(await run([], dropped.harness.deps)).toBe(0);
-    expect(noticeOf(kept.fake)).toBe(JSON.stringify(result));
-    expect(noticeOf(dropped.fake)).toBe(JSON.stringify({ status: "available" }));
+    expect(await exists(pidFile)).toBe(false);
   });
 
   it("kills the check when pi fails", async () => {

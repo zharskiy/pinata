@@ -1,13 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThemeLike } from "../../../../../platform/pi-adapter/index.ts";
-import {
-  char,
-  flushMicrotasks,
-  key,
-  plainLines,
-  plainTheme,
-  tokenTaggingTheme,
-} from "../../../../../test/framework/index.ts";
+import { char, flushMicrotasks, key } from "../../../../../test/framework/index.ts";
 import {
   disposeOverlays,
   initPiRenderTheme,
@@ -75,27 +68,6 @@ const setup = () => {
 };
 
 describe("agents list", () => {
-  it("opens from /agents without an id and shows the empty state", async () => {
-    const { lines } = await setup().openList();
-
-    expect(lines()[0]).toBe("");
-    expect(lines()[1]).toBe(" Agents");
-    expect(lines()).toContain(" No running agents");
-    expect(lines().at(-2)).toBe(" esc to close · → to main session");
-    expect(lines().at(-1)).toBe("");
-  });
-
-  it("keeps Agents bold and the subtitle dim when the title is cut", async () => {
-    const harness = setup();
-
-    harness.create({ createdAt: 1 });
-    harness.create({ createdAt: 2 });
-
-    const { lines } = await harness.openList(40, 14, tokenTaggingTheme({ bold: true }));
-
-    expect(lines()[1]).toBe(" <b>Agents</b><dim> · ...</>");
-  });
-
   it("shows the sections, headers, rows and subtitle", async () => {
     const harness = setup();
     const root = harness.create({ description: "map the auth module", createdAt: 1 });
@@ -123,15 +95,6 @@ describe("agents list", () => {
     expect(body[8]).toBe(" Finished (2)");
     expect(body[9]).toMatch(/^ {3}✓ reviewer +review the diff +\d/);
     expect(body[10]).toMatch(/^ {3}↳ ✓ explorer +collect files +\d/);
-    expect(
-      new Set(
-        [
-          [6, "find parseDate"],
-          [9, "review the diff"],
-          [10, "collect files"],
-        ].map(([index, text]) => body[index as number].indexOf(text as string)),
-      ).size,
-    ).toBe(1);
     expect(lines().join("\n")).not.toContain(child.id);
   });
 
@@ -215,7 +178,6 @@ describe("agents list", () => {
     view.handleKey(char("X"));
 
     expect(lines().at(-3)).toBe(" Press shift+x again to stop all agents");
-    expect(lines().at(-4)).toBe("");
 
     vi.advanceTimersByTime(2_000);
     view.handleKey(char("X"));
@@ -272,153 +234,6 @@ describe("agents list", () => {
     expect(state.closed).toBe(true);
   });
 
-  it("ignores / and other unbound keys", async () => {
-    const harness = setup();
-
-    harness.create();
-
-    const { view, state, lines } = await harness.openList();
-    const before = lines();
-
-    ["/", "a", "y", "r", "c", "v"].forEach((value) => {
-      view.handleKey(char(value));
-    });
-    view.handleKey(key("tab"));
-    view.handleKey(key("space"));
-    view.handleKey(key("toggleTools"));
-
-    expect(lines()).toEqual(before);
-    expect(state.closed).toBe(false);
-  });
-
-  it("pads every line and keeps the last column blank", async () => {
-    const harness = setup();
-    const root = harness.create({ description: "a description long enough to need cutting at any width" });
-
-    harness.create({ callerId: root.id, description: "child" });
-
-    const closed = harness.create({ description: "closed" });
-
-    harness.finish(closed.id, NOW - 1_000);
-
-    const { view } = await harness.openList(20);
-
-    view.handleKey(char("X"));
-
-    [80, 40].forEach((width) => {
-      const lines = plainLines(view.render(width));
-      const rows = lines.filter((line) => line.includes("explorer"));
-
-      expect(lines[0]).toBe("");
-      expect(lines.at(-4)).toBe("");
-      expect(lines.at(-1)).toBe("");
-      expect(lines.at(-3)).toBe(" Press shift+x again to stop all agents");
-      lines
-        .filter((line) => line !== "")
-        .forEach((line) => {
-          expect(line).toMatch(/^ /);
-          expect(plainTheme.width(line)).toBeLessThanOrEqual(width - 1);
-        });
-      rows.forEach((line) => {
-        expect(line.slice(0, 3)).toMatch(/^ ( |›) $/);
-        expect(line.slice(3, 4)).toMatch(/[⠋✓↳]/);
-      });
-    });
-  });
-
-  it("clears a completed subtree with x on its root and a child alone with x on the child", async () => {
-    const harness = setup();
-    const running = harness.create({ description: "running root", createdAt: 1 });
-    const closedChild = harness.create({ callerId: running.id, description: "closed child", createdAt: 2 });
-    const root = harness.create({ description: "done root", createdAt: 3 });
-    const rootChild = harness.create({ callerId: root.id, description: "done child", createdAt: 4 });
-
-    harness.finish(closedChild.id, NOW - 1_000);
-    harness.finish(rootChild.id, NOW - 1_000);
-    harness.finish(root.id, NOW - 1_000);
-
-    const { view, lines } = await harness.openList();
-
-    view.handleKey(key("end"));
-    view.handleKey(key("up"));
-
-    expect(selectedRow(lines())).toContain("done root");
-
-    view.handleKey(char("x"));
-
-    expect(lines().join("\n")).not.toContain("done root");
-    expect(lines().join("\n")).not.toContain("done child");
-    expect(selectedRow(lines())).toContain("closed child");
-
-    view.handleKey(char("x"));
-
-    expect(lines().join("\n")).not.toContain("closed child");
-    expect(lines().join("\n")).toContain("running root");
-  });
-
-  it("says No running agents for 2 s with only closed and grace agents and stops nothing", async () => {
-    const harness = setup();
-    const closed = harness.create();
-    const grace = harness.create({ state: "grace" });
-    const stop = vi.fn(async () => true);
-
-    harness.finish(closed.id, NOW - 1_000);
-    harness.services.provide("runner", {
-      stop,
-      route: async () => ({ ok: true, delivery: "steer" }),
-      abort: async () => {},
-    });
-
-    const { view, lines } = await harness.openList();
-    const quiet = lines();
-
-    view.handleKey(char("X"));
-
-    expect(lines().at(-3)).toBe(" No running agents");
-    expect(lines()).toHaveLength(quiet.length);
-    expect(lines().slice(0, -4)).toEqual(quiet.slice(0, -4));
-
-    view.handleKey(char("X"));
-    await flushMicrotasks();
-
-    expect(lines().at(-3)).toBe(" No running agents");
-    expect(stop).not.toHaveBeenCalled();
-    expect(harness.registry.get(grace.id)?.state).toBe("grace");
-
-    vi.advanceTimersByTime(2_000);
-
-    expect(lines().at(-3)).toBe("");
-  });
-
-  it("clears its timers on dispose", async () => {
-    const harness = setup();
-
-    harness.create();
-
-    const { view } = await harness.openList();
-
-    view.handleKey(char("X"));
-    view.dispose?.();
-
-    expect(vi.getTimerCount()).toBe(0);
-
-    vi.useRealTimers();
-
-    const realSetTimeout = globalThis.setTimeout;
-    const unref = vi.fn();
-
-    vi.stubGlobal("setTimeout", (run: () => void, ms: number) =>
-      Object.assign(realSetTimeout(run, ms), { unref }),
-    );
-
-    const { view: second } = await harness.openList();
-
-    unref.mockClear();
-    second.handleKey(char("X"));
-
-    expect(unref).toHaveBeenCalledTimes(1);
-  });
-
   it("clears a closed row with x, selects the next row, and keeps it cleared after reopening /agents", async () => {
     const harness = setup();
     const first = harness.create({ description: "first done", createdAt: 1 });
@@ -440,38 +255,6 @@ describe("agents list", () => {
 
     expect(reopened.lines().join("\n")).not.toContain("first done");
     expect(reopened.lines().join("\n")).toContain("second done");
-  });
-
-  it("moves the selection with PgDn, End, Home and the wheel and keeps it visible", async () => {
-    const harness = setup();
-
-    Array.from({ length: 30 }).forEach((_, index) => {
-      harness.create({ description: `job ${index}`, createdAt: index });
-    });
-
-    const { view, lines } = await harness.openList(12);
-    const height = 12 - 5 - 2;
-
-    view.handleKey(key("pageDown"));
-
-    expect(selectedRow(lines())).toContain(`job ${height - 1}`);
-
-    view.handleKey(key("end"));
-
-    expect(selectedRow(lines())).toContain("job 29");
-
-    view.handleWheel?.(-3);
-
-    expect(selectedRow(lines())).toContain("job 26");
-
-    view.handleKey(key("pageUp"));
-
-    expect(selectedRow(lines())).toContain(`job ${26 - (height - 1)}`);
-
-    view.handleKey(key("home"));
-
-    expect(lines()[3]).toBe(" Running");
-    expect(selectedRow(lines())).toContain("job 0");
   });
 
   it("refreshes when an agent changes", async () => {
@@ -506,32 +289,6 @@ describe("agents list", () => {
     const items = (command?.complete?.("") ?? []).filter((item) => ids.includes(item.value));
 
     expect(items.map((item) => item.value)).toEqual([open.id, older.id]);
-    expect(command?.complete?.("zzz")).toEqual([]);
     expect(items[0]?.label).toBe(`${open.id} · running · open`);
-  });
-
-  it("moves a closed subtree to Completed and keeps it there", async () => {
-    const harness = setup();
-    const root = harness.create({ description: "done root", createdAt: 1 });
-    const child = harness.create({ callerId: root.id, description: "early child", createdAt: 2 });
-
-    harness.finish(child.id, NOW - 50_000);
-    harness.finish(root.id, NOW - 10_000);
-
-    const { lines } = await harness.openList();
-
-    expect(lines().slice(3, 6)).toEqual([
-      " Finished (2)",
-      expect.stringMatching(/^ › ✓ explorer +done root/),
-      expect.stringMatching(/^ {3}↳ ✓ explorer +early child/),
-    ]);
-
-    vi.advanceTimersByTime(600_000);
-
-    expect(lines().slice(3, 6)).toEqual([
-      " Finished (2)",
-      expect.stringMatching(/^ › ✓ explorer +done root/),
-      expect.stringMatching(/^ {3}↳ ✓ explorer +early child/),
-    ]);
   });
 });

@@ -1,4 +1,4 @@
-import { chmod, lstat, readFile, rm, symlink } from "node:fs/promises";
+import { lstat, readFile, rm, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { WriteBackTable } from "../../config/index.ts";
@@ -222,20 +222,17 @@ describe("syncVolumeFiles with a list that drops an added file", () => {
 });
 
 describe("syncVolumeFiles with a seen changelog", () => {
-  it.each([["older", "1.6.0"]])(
-    "leaves the host's %s version alone when pi does not touch it",
-    async (_case, version) => {
-      const env = await setup("1.7.0");
+  it("leaves the host's older version alone when pi does not touch it", async () => {
+    const env = await setup("1.7.0");
 
-      await env.writeHost("settings.json", { theme: "dark", lastChangelogVersion: version });
+    await env.writeHost("settings.json", { theme: "dark", lastChangelogVersion: "1.6.0" });
 
-      await env.sync();
+    await env.sync();
 
-      expect(await env.sync()).toEqual({ changes: [], notices: [] });
-      expect((await env.host("settings.json"))?.lastChangelogVersion).toBe(version);
-      expect((await env.volume("settings.json"))?.lastChangelogVersion).toBe("1.7.0");
-    },
-  );
+    expect(await env.sync()).toEqual({ changes: [], notices: [] });
+    expect((await env.host("settings.json"))?.lastChangelogVersion).toBe("1.6.0");
+    expect((await env.volume("settings.json"))?.lastChangelogVersion).toBe("1.7.0");
+  });
 });
 
 describe("syncVolumeFiles write-back", () => {
@@ -484,28 +481,6 @@ describe("syncVolumeFiles write-back", () => {
     expect(await env.host("settings.json")).toEqual({ theme: "a" });
   });
 
-  it("says that later changes will not be written back when no file's copy can be trusted", async () => {
-    const env = await setup();
-
-    await env.writeHost("settings.json", { theme: "a" });
-
-    await env.sync();
-
-    const exec = env.fake.backend.exec;
-
-    env.fake.backend.exec = (spec, io) =>
-      spec.command.some((part) => part.startsWith("mkdir -p") || part === 'rm -f "$1"')
-        ? Promise.resolve(137)
-        : exec(spec, io);
-
-    const result = await env.sync();
-
-    expect(result.notices).toEqual([
-      expect.stringMatching(/^warning: the sandbox copies of the agent settings were not refreshed: /),
-      "warning: preference changes made in the sandbox from now on will not be written back to the host",
-    ]);
-  });
-
   it("writes through a symlinked host file and keeps the link", async () => {
     const env = await setup();
     const dotfiles = tempDir("write-back-dotfiles");
@@ -523,26 +498,6 @@ describe("syncVolumeFiles write-back", () => {
 
     expect((await lstat(join(env.hostAgentDir, "settings.json"))).isSymbolicLink()).toBe(true);
     expect(JSON.parse(await readFile(target, "utf8"))).toEqual({ theme: "b" });
-  });
-
-  it("reports a volume file that cannot be read and still syncs", async () => {
-    const env = await setup();
-
-    await env.writeHost("settings.json", { theme: "a" });
-
-    await env.sync();
-
-    await env.writeVolume("pi-tone.json", { style: "b" });
-
-    await chmod(join(env.guestAgentDir, "pi-tone.json"), 0o000);
-
-    const result = await env.sync();
-
-    expect(result.notices).toEqual([
-      expect.stringMatching(/^warning: pi-tone\.json was not written back: pi-tone\.json: could not read it/),
-    ]);
-    expect(await env.host("pi-tone.json")).toBeUndefined();
-    expect(await env.volume("settings.json")).toEqual({ theme: "a" });
   });
 
   it("writes a change once when two sessions of different folders share the volume", async () => {

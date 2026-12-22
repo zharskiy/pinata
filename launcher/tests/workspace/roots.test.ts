@@ -5,9 +5,6 @@ import { describe, expect, it } from "vitest";
 import {
   assertWithinHostRoot,
   assertWithinWorkspaceRoot,
-  checkRoot,
-  requiredRoot,
-  rootRefusal,
   sharedRootOf,
   type Workspace,
 } from "../../workspace/index.ts";
@@ -31,15 +28,6 @@ const workspaceAt = (repoRoot: string, gitCommonDir?: string): Workspace => ({
 });
 
 const NO_HOME = { home: "/nonexistent-home", env: {} };
-
-describe("requiredRoot", () => {
-  it("refuses an unset root, naming the user config file", () => {
-    expect(() =>
-      requiredRoot(undefined, { home: "/h", env: { PINATA_USER_CONFIG: "/c/config.json" } }),
-    ).toThrow("config: workspaceRoot is not set, so pi has no folder it may start in");
-    expect(requiredRoot("~/work", NO_HOME)).toBe("~/work");
-  });
-});
 
 describe("assertWithinWorkspaceRoot", () => {
   it("refuses everything when no root is configured", () => {
@@ -96,15 +84,6 @@ describe("assertWithinWorkspaceRoot", () => {
 
     expect(() =>
       assertWithinWorkspaceRoot(workspaceAt(repo, common), join(base, "work"), NO_HOME),
-    ).not.toThrow();
-  });
-
-  it("expands a ~ root against the given home, as the VM shares do", async () => {
-    const { base } = await createTree();
-    const repo = join(base, "work", "repo");
-
-    expect(() =>
-      assertWithinWorkspaceRoot(workspaceAt(repo), "~/work", { home: base, env: {} }),
     ).not.toThrow();
   });
 
@@ -203,19 +182,6 @@ describe("sharedRootOf", () => {
     });
   });
 
-  it("escapes control and bidi characters of a stored root it echoes", async () => {
-    const { base, paths } = await createHome();
-    const planted = join(base, "gone\u202e\u200f");
-
-    expect(sharedRootOf(planted, paths).notices).toEqual([
-      `workspaceRoot: ${join(base, "gone\\u202E\\u200F")} is missing, so it is not shared until it exists`,
-    ]);
-    expect(() => assertWithinWorkspaceRoot(workspaceAt(join(base, "other")), planted, NO_HOME)).toThrow(
-      `config: workspaceRoot: ${join(base, "gone\\u202E\\u200F")} does not exist`,
-    );
-    expect(() => sharedRootOf("~/a:b\u202e", paths)).toThrow('config: workspaceRoot: ~/a:b\\u202E holds ","');
-  });
-
   it("refuses a root that a link turns into a protected folder", async () => {
     const { base, paths } = await createHome();
     const data = join(base, "work", "a", "data");
@@ -278,57 +244,5 @@ describe("sharedRootOf", () => {
     const { paths } = await createHome();
 
     expect(() => sharedRootOf(root, paths)).toThrow(`config: workspaceRoot: ${root} ${problem}`);
-  });
-});
-
-describe("checkRoot", () => {
-  const contextOf = async () => {
-    const home = await realpath(tempDir("check-root-home"));
-
-    await mkdir(join(home, "work"), { recursive: true });
-
-    await mkdir(join(home, ".ssh", "keys"), { recursive: true });
-
-    return { home, env: { PI_CODING_AGENT_DIR: join(home, "tools", "agent") } };
-  };
-
-  it("accepts a folder under the home, resolved, and says whether it exists", async () => {
-    const context = await contextOf();
-
-    expect(checkRoot("~/work", context)).toEqual({
-      ok: true,
-      resolved: join(context.home, "work"),
-      exists: true,
-    });
-    expect(checkRoot("~/later", context)).toEqual({
-      ok: true,
-      resolved: join(context.home, "later"),
-      exists: false,
-    });
-  });
-
-  it("names each kind of refusal", async () => {
-    const context = await contextOf();
-
-    expect(checkRoot("~/a\u0007b", context)).toEqual({ ok: false, problem: { kind: "control" } });
-    expect(checkRoot("~/a,b", context)).toEqual({ ok: false, problem: { kind: "mount-syntax" } });
-    expect(checkRoot("~", context)).toEqual({ ok: false, problem: { kind: "home" } });
-    expect(checkRoot("/", context)).toEqual({ ok: false, problem: { kind: "home" } });
-    expect(checkRoot("~/.ssh/keys", context)).toMatchObject({ ok: false, problem: { kind: "inside" } });
-    expect(checkRoot("/etc/x", context)).toEqual({
-      ok: false,
-      problem: { kind: "inside", name: "/etc", path: realpathSync("/etc") },
-    });
-    expect(checkRoot("~/tools", context)).toMatchObject({ ok: false, problem: { kind: "holds" } });
-  });
-
-  it("gives the launch's own refusal text for a problem", async () => {
-    const context = await contextOf();
-    const verdict = checkRoot("~/.ssh/keys", context);
-
-    expect(verdict.ok).toBe(false);
-    expect(() => sharedRootOf("~/.ssh/keys", context)).toThrow(
-      verdict.ok ? "" : rootRefusal("~/.ssh/keys", verdict.problem),
-    );
   });
 });

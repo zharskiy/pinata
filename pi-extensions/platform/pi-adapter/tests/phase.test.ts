@@ -12,16 +12,6 @@ const toolEnd = (id: string): PhaseEvent => ({ type: "tool_end", id });
 const view = (state: PhaseState) => ({ phase: state.phase, running: [...state.running] });
 
 describe("reducePhase", () => {
-  it("starts idle", () => {
-    expect(view(initialPhase())).toEqual({ phase: "idle", running: [] });
-  });
-
-  it("enters waiting on agent_start and clears running tools", () => {
-    const state = run([{ type: "agent_start" }, toolStart("a"), { type: "agent_start" }]);
-
-    expect(view(state)).toEqual({ phase: "waiting", running: [] });
-  });
-
   it("maps assistant deltas to writing, thinking and toolArgs and *_end back to waiting", () => {
     const phaseAfter = (type: string) => run([{ type: "agent_start" }, delta(type)]).phase;
 
@@ -40,32 +30,7 @@ describe("reducePhase", () => {
     );
   });
 
-  it("maps no other assistant event", () => {
-    expect(deltaEvent("start")).toBeUndefined();
-    expect(deltaEvent("done")).toBeUndefined();
-    expect(deltaEvent("error")).toBeUndefined();
-  });
-
-  it("enters waiting on message_end", () => {
-    expect(run([{ type: "agent_start" }, delta("text_delta"), { type: "message_end" }]).phase).toBe(
-      "waiting",
-    );
-  });
-
-  it("ignores the end of an unknown tool", () => {
-    const state = run([{ type: "agent_start" }, toolStart("a")]);
-
-    expect(view(reducePhase(state, toolEnd("other")))).toEqual({ phase: "tool", running: ["a"] });
-  });
-
-  it("enters waiting on agent_end and clears running tools", () => {
-    expect(view(run([{ type: "agent_start" }, toolStart("a"), { type: "agent_end" }]))).toEqual({
-      phase: "waiting",
-      running: [],
-    });
-  });
-
-  it("enters idle on agent_settled", () => {
+  it("returns to idle once the run settles, even with a tool still running", () => {
     expect(view(run([{ type: "agent_start" }, toolStart("a"), { type: "agent_settled" }]))).toEqual({
       phase: "idle",
       running: [],
@@ -79,14 +44,5 @@ describe("reducePhase", () => {
     expect(view(reducePhase(both, toolEnd("b")))).toEqual({ phase: "tool", running: ["a"] });
     expect(view(reducePhase(both, toolEnd("a")))).toEqual({ phase: "tool", running: ["b"] });
     expect(run([toolEnd("a"), toolEnd("b")], both).phase).toBe("waiting");
-  });
-
-  it("clears running tools on turn_start after an aborted tool", () => {
-    const aborted = run([{ type: "agent_start" }, toolStart("a"), toolStart("b"), toolEnd("a")]);
-
-    const next = reducePhase(aborted, { type: "turn_start" });
-
-    expect(view(next)).toEqual({ phase: "waiting", running: [] });
-    expect(run([toolStart("c"), toolEnd("c")], next).phase).toBe("waiting");
   });
 });

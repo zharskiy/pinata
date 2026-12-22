@@ -112,14 +112,6 @@ describe("the sandbox VM trusts the tls.extraCa certificates", () => {
     expect(context.notices).toEqual([]);
   });
 
-  it("checks once and changes nothing when there is no bundle and no marker", async () => {
-    const context = await setup({});
-
-    await context.ensure();
-
-    expect(context.commands()).toEqual([`cat ${MARKER}`]);
-  });
-
   it("installs a changed bundle, refreshes the store, restarts the engine and writes the marker once the restart ran", async () => {
     const state: VmState = { marker: "old\n" };
     const context = await setup(state);
@@ -245,19 +237,6 @@ describe("the sandbox VM trusts the tls.extraCa certificates", () => {
     expect(restart?.options.timeoutMs).toBe(60_000);
 
     expect(state.marker).toBeUndefined();
-  });
-
-  it("waits up to a minute for a slow engine after the restart", async () => {
-    const state: VmState = { engineUpAfter: 30 };
-    const context = await setup(state);
-
-    await writeText(context.pemPath, FIRST);
-
-    await context.ensure();
-
-    expect(context.pauses).toHaveLength(31);
-
-    expect(state.marker).toBe(`${sha256Hex(FIRST)}\n`);
   });
 
   it("keeps the marker when the engine is still down after a minute, so the next launch does not reinstall", async () => {

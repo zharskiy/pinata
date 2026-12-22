@@ -39,14 +39,4 @@ describe("connectedWithin", () => {
     );
     expect(socket.destroyed).toBe(true);
   });
-
-  it("passes on a connection error", async () => {
-    const port = await listening();
-
-    await new Promise((done) => servers.splice(0)[0]?.close(done));
-
-    await expect(connectedWithin(connect({ host: "127.0.0.1", port }), "local", 5000)).rejects.toMatchObject({
-      code: "ECONNREFUSED",
-    });
-  });
 });

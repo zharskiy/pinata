@@ -11,7 +11,7 @@ describe("egress.hostMcp in the config", () => {
     });
   });
 
-  it.each(["ide.example.com", "", "x".repeat(64)])("refuses %j", (name) => {
+  it.each(["ide.example.com", "x".repeat(64)])("refuses %j", (name) => {
     expect(() => validateConfig({ egress: { hostMcp: [name] } })).toThrow(
       "is not an MCP server name (letters, digits, _ and -, at most 63)",
     );

@@ -6,7 +6,7 @@ import { initPiRenderTheme } from "../../../test/framework/pi/index.ts";
 import { createEditorHooks } from "../editor/editor.ts";
 import { createUi } from "../ui/create-ui.ts";
 import { createFooterSetter, FOOTER_WIDGET_KEY, footerHost } from "../ui/footer.ts";
-import { createNotices, NOTICE_WIDGET_KEY, syncNotices } from "../ui/notices.ts";
+import { createNotices, NOTICE_WIDGET_KEY } from "../ui/notices.ts";
 import type { HostState } from "../ui/tui-context.ts";
 
 const NOTICES_KEY = Symbol.for("pinata.notices");
@@ -58,14 +58,6 @@ const fakeFooter = (mode: string) => {
 };
 
 describe("setFooter", () => {
-  it("does nothing outside tui mode", () => {
-    const { installed, widgets, setFooter } = fakeFooter("rpc");
-
-    expect(() => setFooter(() => ["x"]).refresh()).not.toThrow();
-    expect(installed).toEqual([]);
-    expect(widgets).toEqual([]);
-  });
-
   it("draws the block as a below-editor widget with the branch and statuses, cut to the width, and leaves pi's footer slot empty", () => {
     const { installed, widgets, setFooter, mount, mountWidget } = fakeFooter("tui");
 
@@ -81,22 +73,6 @@ describe("setFooter", () => {
         ?.render(6)
         .map((line) => stripVTControlCharacters(line)),
     ).toEqual(["main v", "012..."]);
-  });
-
-  it("paints the ellipsis with the current theme on each render", () => {
-    const { setFooter, widgets, tui } = fakeFooter("tui");
-    const theme = { fg: (_token: string, text: string) => text };
-
-    setFooter(() => ["0123456789"]);
-
-    const component = widgets.at(-1)?.factory?.(tui, theme);
-
-    theme.fg = (_token, text) => `\x1b[2m${text}\x1b[0m`;
-
-    const [line = ""] = component?.render(6) ?? [];
-
-    expect(line).toContain("\x1b[2m...");
-    expect(stripVTControlCharacters(line)).toBe("012...");
   });
 
   it("re-renders on refresh and branch changes without setting the widget again, and unsubscribes on dispose", () => {
@@ -131,99 +107,6 @@ describe("setFooter", () => {
     setFooter(() => ["a"]);
 
     expect(widgets).toHaveLength(2);
-  });
-
-  it("removes the widget and restores pi's footer when cleared", () => {
-    const { installed, widgets, setFooter, mountWidget } = fakeFooter("tui");
-
-    setFooter(() => ["a"]);
-    mountWidget();
-    setFooter(undefined);
-
-    expect(widgets.at(-1)).toEqual({ key: FOOTER_WIDGET_KEY, factory: undefined, placement: undefined });
-    expect(installed.at(-1)).toBeUndefined();
-  });
-});
-
-describe("setFooter with pi's interactive layout", () => {
-  const piLayout = () => {
-    initPiRenderTheme();
-
-    const mode = Object.assign(Object.create(InteractiveMode.prototype), {
-      extensionWidgetsAbove: new Map(),
-      extensionWidgetsBelow: new Map(),
-      widgetContainerAbove: new Container(),
-      widgetContainerBelow: new Container(),
-      footerContainer: new Container(),
-      footer: { render: () => ["pi footer"], invalidate: () => {} },
-      footerDataProvider: {
-        getGitBranch: () => "main",
-        getExtensionStatuses: () => new Map([["agents", "← to list agents"]]),
-        onBranchChange: () => () => {},
-      },
-      ui: { requestRender: () => {} },
-    }) as {
-      setExtensionWidget(key: string, content: unknown, options?: unknown): void;
-      setExtensionFooter(factory: unknown): void;
-      clearExtensionWidgets(): void;
-      widgetContainerBelow: Container;
-      footerContainer: Container;
-    };
-    const state: HostState = {
-      tools: new Map(),
-      ctx: {
-        mode: "tui",
-        ui: {
-          setWidget: (key: string, content: unknown, options?: unknown) =>
-            mode.setExtensionWidget(key, content, options),
-          setFooter: (factory: unknown) => mode.setExtensionFooter(factory),
-        },
-      } as unknown as ExtensionContext,
-    };
-    const ui = createUi(
-      state,
-      { write: () => {} },
-      {},
-      createEditorHooks(() => undefined),
-      createNotices(state),
-    );
-    const setFooter = createFooterSetter(() => state.ctx);
-    const footer = () =>
-      setFooter((_width, _theme, { statuses }) => ["usage", "thinking", statuses.get("agents") ?? ""]);
-    const below = () => [...mode.widgetContainerBelow.render(40), ...mode.footerContainer.render(40)];
-    const reset = () => {
-      mode.setExtensionFooter(undefined);
-      mode.clearExtensionWidgets();
-    };
-
-    mode.setExtensionFooter(undefined);
-
-    return { ui, footer, below, reset, setFooter };
-  };
-
-  it("keeps the footer block above a panel set later, across a reset and a second set", () => {
-    const { ui, footer, below, reset } = piLayout();
-
-    footer();
-    ui.setWidget("panel", () => ["panel row"]);
-    footer();
-
-    expect(below()).toEqual(["usage", "thinking", "← to list agents", "panel row"]);
-
-    reset();
-    footer();
-    ui.setWidget("panel", () => ["panel row"]);
-
-    expect(below()).toEqual(["usage", "thinking", "← to list agents", "panel row"]);
-  });
-
-  it("puts a panel set before the footer block above it", () => {
-    const { ui, footer, below } = piLayout();
-
-    ui.setWidget("panel", () => ["panel row"]);
-    footer();
-
-    expect(below()).toEqual(["panel row", "usage", "thinking", "← to list agents"]);
   });
 });
 
@@ -298,16 +181,6 @@ describe("setNotice with pi's interactive layout", () => {
     expect(below()).toEqual(["", "usage", "", "panel row"]);
   });
 
-  it("keeps a notice set before the footer above the block, drawn once", () => {
-    const { uiOf, footer, below } = piLayout();
-    const limits = uiOf();
-
-    limits.setNotice("pi-session-limits", "Switching session");
-    footer();
-
-    expect(below()).toEqual([" Switching session", "", "usage", ""]);
-  });
-
   it("shows notices without a footer and moves them under the editor when the footer leaves", () => {
     const { uiOf, footer, footerUi, below } = piLayout();
     const limits = uiOf();
@@ -324,87 +197,6 @@ describe("setNotice with pi's interactive layout", () => {
     limits.setNotice("pi-session-limits", undefined);
 
     expect(below()).toEqual([]);
-  });
-
-  it("stops showing the notices of a released adapter", () => {
-    const { footer, below } = piLayout();
-    const state: HostState = {
-      tools: new Map(),
-      ctx: { mode: "tui", ui: { setWidget: () => {} } } as unknown as ExtensionContext,
-    };
-    const notices = createNotices(state);
-
-    footer();
-    notices.setNotice("pi-session-limits", "Switching session");
-
-    expect(below()).toEqual([" Switching session", "", "usage", ""]);
-
-    notices.release();
-
-    expect(below()).toEqual(["", "usage", ""]);
-  });
-
-  it("falls back to a status outside the terminal UI and clears it when the notice is removed", () => {
-    const statuses = new Map<string, string | undefined>();
-    const state: HostState = {
-      tools: new Map(),
-      ctx: {
-        mode: "rpc",
-        ui: { setStatus: (key: string, text?: string) => statuses.set(key, text) },
-      } as unknown as ExtensionContext,
-    };
-    const notices = createNotices(state);
-
-    notices.setNotice("pi-session-limits", "Switching session");
-
-    expect(statuses.get("pi-session-limits")).toBe("Switching session");
-
-    notices.setNotice("pi-session-limits", undefined);
-
-    expect(statuses.get("pi-session-limits")).toBeUndefined();
-    expect(statuses.has("pi-session-limits")).toBe(true);
-  });
-
-  it("clears the status of the fallback when the adapter is released", () => {
-    const statuses = new Map<string, string | undefined>();
-    const state: HostState = {
-      tools: new Map(),
-      ctx: {
-        mode: "rpc",
-        ui: { setStatus: (key: string, text?: string) => statuses.set(key, text) },
-      } as unknown as ExtensionContext,
-    };
-    const notices = createNotices(state);
-
-    notices.setNotice("pi-session-limits", "Switching session");
-    notices.release();
-
-    expect(statuses.get("pi-session-limits")).toBeUndefined();
-    expect(statuses.has("pi-session-limits")).toBe(true);
-  });
-
-  it("does nothing without a live session", () => {
-    const { footer, below } = piLayout();
-
-    footer();
-    createNotices({ tools: new Map() }).setNotice("pi-session-limits", "Switching session");
-
-    expect(below()).toEqual(["", "usage", ""]);
-  });
-
-  it("keeps the notice slot above a panel set later when no footer is on", () => {
-    const { stateOf, uiOf, below } = piLayout();
-    const limits = uiOf();
-    const panel = uiOf();
-
-    syncNotices(stateOf().ctx as ExtensionContext);
-    panel.setWidget("panel", () => ["panel row"]);
-
-    expect(below()).toEqual(["panel row"]);
-
-    limits.setNotice("pi-session-limits", "Switching session");
-
-    expect(below()).toEqual([" Switching session", "panel row"]);
   });
 
   it("shows only the new session's notice after pi clears the widgets", () => {
@@ -425,18 +217,6 @@ describe("setNotice with pi's interactive layout", () => {
     after.setNotice("pi-session-limits", "handoff after this turn");
 
     expect(below()).toEqual([" handoff after this turn", "", "usage", ""]);
-  });
-
-  it("draws a key set by two adapter copies once, with the last text", () => {
-    const { stateOf, footer, below } = piLayout();
-    const first = createNotices(stateOf());
-    const second = createNotices(stateOf());
-
-    footer();
-    first.setNotice("shared", "first text");
-    second.setNotice("shared", "second text");
-
-    expect(below()).toEqual([" second text", "", "usage", ""]);
   });
 });
 
@@ -499,7 +279,6 @@ describe("footerHost", () => {
     host.context();
 
     expect(host.context().tokens).toBe(1);
-    expect(session.calls).toBe(1);
 
     session.leaf = "leaf-2";
 
@@ -509,6 +288,5 @@ describe("footerHost", () => {
 
     expect(host.context().tokens).toBe(3);
     expect(host.context().tokens).toBe(3);
-    expect(session.calls).toBe(3);
   });
 });

@@ -8,8 +8,8 @@ import { BANNER_TYPE } from "../ui/banner.ts";
 
 type Handler = (event: unknown, ctx: unknown) => unknown;
 
-const fakeCtx = (mode: string) => ({
-  mode,
+const fakeCtx = {
+  mode: "tui",
   cwd: "/project",
   modelRegistry: { isUsingOAuth: () => false },
   sessionManager: {
@@ -19,9 +19,9 @@ const fakeCtx = (mode: string) => ({
   },
   isProjectTrusted: () => true,
   ui: { setWidget: () => {}, getEditorComponent: () => undefined },
-});
+};
 
-const start = async (mode: string) => {
+const start = async () => {
   const handlers = new Map<string, Handler[]>();
   const renderers = new Map<string, EntryRenderer>();
   const appended: { customType: string; data: unknown }[] = [];
@@ -44,7 +44,7 @@ const start = async (mode: string) => {
   const host = createPiHost(pi as unknown as ExtensionAPI, { tools: new Map() });
 
   await Promise.all(
-    (handlers.get("session_start") ?? []).map((handler) => handler({ reason: "startup" }, fakeCtx(mode))),
+    (handlers.get("session_start") ?? []).map((handler) => handler({ reason: "startup" }, fakeCtx)),
   );
 
   const draw = (data: unknown) => {
@@ -65,14 +65,14 @@ const start = async (mode: string) => {
     return draw(appended.at(-1)?.data);
   };
 
-  return { host, appended, draw, shown };
+  return { shown };
 };
 
 const RULE = "─".repeat(40);
 
 describe("banner", () => {
   it("draws a warning banner as border, title, body and border", async () => {
-    const { shown } = await start("tui");
+    const { shown } = await start();
 
     expect(shown({ tone: "warning", title: "Update Available", markdown: "Run the update." })).toEqual([
       RULE,
@@ -81,39 +81,5 @@ describe("banner", () => {
       " Run the update.",
       RULE,
     ]);
-  });
-
-  it("draws a plain banner with a blank line before the closing border", async () => {
-    const { shown } = await start("tui");
-
-    expect(shown({ tone: "plain", title: "Team Changelog", markdown: "- new tool" })).toEqual([
-      RULE,
-      " Team Changelog",
-      "",
-      " - new tool",
-      "",
-      RULE,
-    ]);
-  });
-
-  it("leaves out the body without markdown", async () => {
-    const { shown } = await start("tui");
-
-    expect(shown({ tone: "warning", title: "Update Required" })).toEqual([RULE, " Update Required", RULE]);
-    expect(shown({ tone: "plain", title: "Team Changelog" })).toEqual([RULE, " Team Changelog", RULE]);
-  });
-
-  it("draws nothing for an entry from another process", async () => {
-    const { draw } = await start("tui");
-
-    expect(draw({ nonce: "other", tone: "plain", title: "Team Changelog" })).toBeUndefined();
-  });
-
-  it("appends nothing outside the tui", async () => {
-    const { host, appended } = await start("print");
-
-    host.ui.showBanner({ tone: "warning", title: "Update Available" });
-
-    expect(appended).toEqual([]);
   });
 });

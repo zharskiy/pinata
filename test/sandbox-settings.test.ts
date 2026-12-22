@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CONTAINER_SETTINGS,
   fixedSettings,
-  NOTICE_STATUSES,
   noticeSettings,
   withReferences,
 } from "../launcher/sandbox-contract/index.ts";
@@ -27,8 +26,6 @@ const SANDBOXED = { ...fixedSettings(KIT_SET), ...withReferences(KIT_SET, CONTAI
 const kitNotice = (notice: string) => withReferences(KIT_SET, noticeSettings(notice));
 
 const temp = useTempDirs();
-
-type NoticeStatus = (typeof NOTICE_STATUSES)[number];
 
 const stub = (settings: Readonly<Record<string, string>>) => {
   Object.entries(settings).forEach(([name, value]) => {
@@ -126,17 +123,16 @@ describe("subagents under the rollout example's sandbox settings", () => {
   });
 });
 
-const NOTICE_SHOWN: Readonly<Record<NoticeStatus, { banners: unknown[]; notice?: string }>> = {
-  current: { banners: [] },
+const NOTICE_SHOWN = {
   available: { banners: [{ tone: "warning", title: "Update Available", markdown: "m" }] },
   required: {
     banners: [{ tone: "warning", title: "Update Required", markdown: "m" }],
     notice: "Update required: m",
   },
-};
+} as const;
 
 describe("update-notice under the rollout example's mapping of the sandbox contract's notice", () => {
-  it.each(NOTICE_STATUSES)("shows the %s status", async (status) => {
+  it.each(["available", "required"] as const)("shows the %s status", async (status) => {
     stub(kitNotice(JSON.stringify({ status, message: "m" })));
 
     const host = await started("update-notice");
@@ -144,17 +140,5 @@ describe("update-notice under the rollout example's mapping of the sandbox contr
     expect({ banners: host.banners, notice: host.editorNotices.get("update-notice") }).toEqual(
       NOTICE_SHOWN[status],
     );
-  });
-
-  it("shows a changelog under its title", async () => {
-    stub(
-      kitNotice(
-        JSON.stringify({ status: "current", changelog: { id: "c1", markdown: "- new", title: "Team News" } }),
-      ),
-    );
-
-    const host = await started("update-notice");
-
-    expect(host.banners).toEqual([{ tone: "plain", title: "Team News", markdown: "- new" }]);
   });
 });

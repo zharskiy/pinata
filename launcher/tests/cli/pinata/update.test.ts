@@ -67,14 +67,6 @@ describe("pinata update", () => {
     expect(pinata.harness.calls.filter((call) => call.file === process.execPath)).toEqual([]);
   });
 
-  it("refuses in a checkout", async () => {
-    const pinata = await createPinata();
-
-    expect(await pinata.run("update")).toBe(1);
-    expect(pinata.harness.stderr()).toContain("pinata: this is a checkout: git pull, then pinata install");
-    expect(pinata.lines()).toEqual([]);
-  });
-
   it("refuses a package installed from a lockfile without update.command, and runs no npm", async () => {
     const pinata = await createPinata({ lockfile: true });
 

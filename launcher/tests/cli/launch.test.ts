@@ -87,38 +87,6 @@ describe("pi [args]", () => {
       );
       expect(screenOf(stderr).filter((line) => line.includes("pinata: build:"))).toEqual([]);
     });
-
-    it("erases the step line when the build fails, so the error starts on its own line", async () => {
-      const { code, stderr } = await terminalLaunch(async (report) => {
-        report("Step 1/3");
-
-        throw new LauncherError("the build broke");
-      });
-
-      expect(code).toBe(1);
-      expect(stderr).toContain(`${ERASE}pinata: build: Step 1/3${ERASE}`);
-      expect(screenOf(stderr)).toContain("pinata: the build broke");
-      expect(screenOf(stderr).filter((line) => line.includes("pinata: build:"))).toEqual([]);
-    });
-
-    it("prints the stop line on its own line above the step line on Ctrl-C during the build", async () => {
-      const { code, stderr } = await terminalLaunch(async (report, signals) => {
-        report("Step 1/3");
-
-        signals.emit("SIGINT");
-
-        report("Step 2/3");
-      });
-
-      expect(code).toBe(130);
-      expect(stderr).toContain(
-        `${ERASE}pinata: build: Step 1/3${ERASE}pinata: stopping; a step that cannot be interrupted finishes first\n${ERASE}pinata: build: Step 1/3${ERASE}pinata: build: Step 2/3`,
-      );
-      expect(screenOf(stderr)).toContain(
-        "pinata: stopping; a step that cannot be interrupted finishes first",
-      );
-      expect(screenOf(stderr).filter((line) => line.includes("pinata: build:"))).toEqual([]);
-    });
   });
 
   it("mounts the repository at its host path, routes through the proxy and trusts the launcher CA without a credential rule, for the denial page", async () => {

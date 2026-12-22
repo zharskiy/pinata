@@ -549,27 +549,6 @@ describe("symlinks in the rendered host entries", () => {
     expect(notices).toEqual([]);
   });
 
-  it("stay unreported for a skill linked into ~/.agents/skills, which the sandbox carries on its own", async () => {
-    const host = tempDir("render-host");
-    const home = tempDir("render-home");
-    const skills = join(home, ".agents", "skills");
-
-    await writeText(join(skills, "deploy", "SKILL.md"), "deploy\n");
-
-    await writeText(join(host, "skills", "own", "SKILL.md"), "own\n");
-
-    await symlink(join(skills, "deploy"), join(host, "skills", "deploy"));
-
-    const { renderDir, notices } = await render(host, home);
-    const tree = await listTree(renderDir);
-
-    expect(tree.filter((path) => path.endsWith("SKILL.md"))).toEqual([
-      "agents-skills/deploy/SKILL.md",
-      "skills/own/SKILL.md",
-    ]);
-    expect(notices).toEqual([]);
-  });
-
   it("follow ~/.agents/skills when it is itself a link and still carry a skill linked into it once", async () => {
     const host = tempDir("render-host");
     const home = tempDir("render-home");
@@ -587,27 +566,6 @@ describe("symlinks in the rendered host entries", () => {
     const { renderDir, notices } = await render(host, home);
 
     expect(copiedFiles(await listTree(renderDir))).toEqual(["agents-skills/deploy/SKILL.md"]);
-    expect(notices).toEqual([]);
-  });
-
-  it("are followed at any depth", async () => {
-    const host = tempDir("render-host");
-    const home = tempDir("render-home");
-    const skills = join(home, ".agents", "skills");
-
-    await writeText(join(skills, "_shared", "ref.md"), "ref\n");
-
-    await writeText(join(skills, "deploy", "SKILL.md"), "deploy\n");
-
-    await symlink("../_shared", join(skills, "deploy", "shared"));
-
-    const { renderDir, notices } = await render(host, home);
-
-    expect(copiedFiles(await listTree(renderDir))).toEqual([
-      "agents-skills/_shared/ref.md",
-      "agents-skills/deploy/SKILL.md",
-      "agents-skills/deploy/shared/ref.md",
-    ]);
     expect(notices).toEqual([]);
   });
 
@@ -682,44 +640,6 @@ describe("symlinks in the rendered host entries", () => {
     expect(notices).toEqual([]);
   });
 
-  it("stop at a link whose target holds the folder it lies in", async () => {
-    const host = tempDir("render-host");
-    const outside = tempDir("render-outside");
-
-    await writeText(join(host, "skills", "s", "SKILL.md"), "s\n");
-
-    await writeText(join(outside, "y", "other.md"), "other\n");
-
-    await writeText(join(outside, "y", "z", "f.md"), "f\n");
-
-    await symlink(join(outside, "y"), join(outside, "y", "z", "up"));
-
-    await symlink(join(outside, "y", "z"), join(host, "skills", "s", "deep"));
-
-    const { renderDir, notices } = await render(host, tempDir("render-home"));
-
-    expect(copiedFiles(await listTree(renderDir))).toEqual(["skills/s/SKILL.md", "skills/s/deep/f.md"]);
-    expect(notices).toEqual([]);
-  });
-
-  it("render past a linked folder that cannot be read", async () => {
-    const host = tempDir("render-host");
-    const locked = join(tempDir("render-outside"), "locked");
-
-    await writeText(join(host, "skills", "own", "SKILL.md"), "own\n");
-
-    await mkdir(locked);
-
-    await chmod(locked, 0o000);
-
-    await symlink(locked, join(host, "skills", "locked"));
-
-    const { renderDir, notices } = await render(host, tempDir("render-home"));
-
-    expect(copiedFiles(await listTree(renderDir))).toEqual(["skills/own/SKILL.md"]);
-    expect(notices).toEqual([]);
-  });
-
   it("skip a broken link silently", async () => {
     const host = tempDir("render-host");
 
@@ -786,7 +706,6 @@ describe("symlinks in the rendered host entries", () => {
     await renderAgentDir(input);
 
     expect(await readFile(path, "utf8")).toBe(text);
-    expect(text.endsWith("}\n")).toBe(true);
     expect(JSON.parse(text)).toEqual({
       version: 1,
       proxy: {

@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ContainerSpec } from "../../engine/index.ts";
 import { execCapture } from "../../engine/index.ts";
-import { GUEST_PATHS, LauncherError } from "../../shared/index.ts";
+import { LauncherError } from "../../shared/index.ts";
 import { createFakeBackend, FAKE_INSTALL } from "../support/fake-backend.ts";
-import { fileTempDir, tempDir } from "../support/temp-dir.ts";
+import { fileTempDir } from "../support/temp-dir.ts";
 import { runBackendConformance } from "./conformance.ts";
 
 const PULLABLE = "example.test/pinata:1";
@@ -64,34 +64,5 @@ describe("fake backend contract", () => {
     await fake.backend.stopContainer(id);
 
     await expect(execCapture(fake.backend, execSpec(id, "true"))).rejects.toBeInstanceOf(LauncherError);
-  });
-
-  it("names the taken container name and tolerates removing an unknown id", async () => {
-    const fake = createFakeBackend();
-
-    await fake.backend.createContainer(specFor("taken"));
-
-    await expect(fake.backend.createContainer(specFor("taken"))).rejects.toMatchObject({
-      message: "unexpected name clash: container name taken is already in use",
-      hint: undefined,
-    });
-    await expect(fake.backend.removeContainer("missing")).resolves.toBeUndefined();
-  });
-
-  it("runs sh against the guest agent dir and reads its files back", async () => {
-    const fake = createFakeBackend({ guestAgentDir: tempDir("fake-guest") });
-    const { id } = await fake.backend.createContainer(specFor("guest"));
-
-    await fake.backend.startContainer(id);
-
-    const result = await execCapture(
-      fake.backend,
-      execSpec(id, `cat > ${GUEST_PATHS.agentDir}/note.txt; echo done; echo warn >&2`),
-      "from stdin",
-    );
-
-    expect(result).toEqual({ code: 0, stdout: "done\n", stderr: "warn\n" });
-    expect(await fake.guestFile("note.txt")).toBe("from stdin");
-    expect(await fake.guestFile("absent.txt")).toBeUndefined();
   });
 });

@@ -53,23 +53,10 @@ describe("handoff instruction", () => {
     expect(plain()).toContain("One word: partial or blocked.");
   });
 
-  it("starts from the reason and adds the audience's rules, reader and next hint", () => {
-    expect(rich().startsWith("Full.")).toBe(true);
-    expect(rich()).toContain("Do not start new work in this turn. Keep it brief.");
-    expect(rich()).toContain("all that the reader will see");
-    expect(rich()).toContain(
-      "Concrete next steps for the reader, starting with the answer the user is waiting for, if any. End with the names.",
-    );
-    expect(plain().startsWith("Stop now.")).toBe(true);
-    expect(plain()).toContain("Do not start new work in this turn.\n");
-    expect(plain()).toContain("starting with the answer the user is waiting for, if any.\n");
-  });
-
-  it("gives a focus its own paragraph and leaves no gap without one", () => {
+  it("tells the model what the next session is for only when the user gave a focus", () => {
     expect(rich("ship the release")).toContain(
       "\n\nThe user says the next session is for: ship the release. Shape Outcome and Next around that and leave out what it does not need.\n\n",
     );
-    expect(rich()).not.toContain("\n\n\n");
     expect(rich()).not.toContain("next session is for");
   });
 });

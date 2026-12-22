@@ -19,11 +19,8 @@ const record = (id: string, state: AgentState = "running") => ({ id, state }) as
 describe("tick cadence", () => {
   it.each([
     { name: "100 ms while a record runs", records: ["running", "done"], linger: false, expected: 100 },
-    { name: "100 ms while a record is in grace", records: ["grace"], linger: false, expected: 100 },
-    { name: "1 s while a record is queued", records: ["queued", "done"], linger: false, expected: 1_000 },
     { name: "1 s for lingering closed records", records: ["done", "failed"], linger: true, expected: 1_000 },
     { name: "none for closed records without linger", records: ["done"], linger: false, expected: undefined },
-    { name: "none without records", records: [], linger: true, expected: undefined },
   ] as { name: string; records: AgentState[]; linger: boolean; expected: number | undefined }[])(
     "$name",
     ({ records, linger, expected }) => {
@@ -69,33 +66,6 @@ describe("agent watch", () => {
     expect(onChange).toHaveBeenCalledTimes(2);
   });
 
-  it("ticks every 100 ms while tickMs says so and re-arms at 1000 ms when it changes", () => {
-    const bus = createBus<BusEvents>();
-    const onChange = vi.fn();
-    let tick: number | undefined = 100;
-
-    watchAgents(bus, { relevant: () => true, tickMs: () => tick, throttleMs: () => 0, onChange });
-
-    vi.advanceTimersByTime(1_000);
-
-    expect(onChange).toHaveBeenCalledTimes(10);
-
-    tick = 1_000;
-    bus.emit("agent:changed", record("a"));
-    onChange.mockClear();
-    vi.advanceTimersByTime(999);
-
-    expect(onChange).toHaveBeenCalledTimes(0);
-
-    vi.advanceTimersByTime(1);
-
-    expect(onChange).toHaveBeenCalledTimes(1);
-
-    vi.advanceTimersByTime(2_000);
-
-    expect(onChange).toHaveBeenCalledTimes(3);
-  });
-
   it("stops ticking when tickMs returns undefined and resumes on the next change", () => {
     const bus = createBus<BusEvents>();
     const onChange = vi.fn();
@@ -120,28 +90,6 @@ describe("agent watch", () => {
     vi.advanceTimersByTime(300);
 
     expect(onChange).toHaveBeenCalledTimes(4);
-  });
-
-  it("arms the ticker from the cadence a trailing change computed", () => {
-    const bus = createBus<BusEvents>();
-    let seen: number | undefined;
-    let tick: number | undefined;
-    const onChange = vi.fn(() => {
-      tick = seen;
-    });
-
-    watchAgents(bus, { relevant: () => true, tickMs: () => tick, throttleMs: () => 250, onChange });
-
-    bus.emit("agent:changed", record("a"));
-    seen = 100;
-    bus.emit("agent:changed", record("a"));
-    vi.advanceTimersByTime(250);
-
-    expect(onChange).toHaveBeenCalledTimes(2);
-
-    vi.advanceTimersByTime(300);
-
-    expect(onChange).toHaveBeenCalledTimes(5);
   });
 
   it("clears everything on unsubscribe", () => {

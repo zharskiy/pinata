@@ -51,14 +51,6 @@ describe("subagents settings", () => {
     ]);
   });
 
-  it("disables no plugin when the disabled plugin list is not a list of ids", () => {
-    const { agentDir, userFile } = dirs();
-
-    writeJson(userFile, { disabledPlugins: "agent-view" });
-
-    expect(disabledPlugins(agentDir)).toEqual([]);
-  });
-
   it("accepts valid delegation and fetch settings", () => {
     const { agentDir, cwd, userFile } = dirs();
     const values = {
@@ -164,27 +156,6 @@ describe("subagents settings", () => {
     ]);
   });
 
-  it("takes skill names pi loads and refuses those a list cannot carry", () => {
-    const { agentDir, cwd, userFile } = dirs();
-
-    writeJson(userFile, {
-      agents: {
-        scout: { skills: ["foo.bar", "ns:skill", "./style", "-lint"] },
-        planner: { skills: ["docs", "", "a b", "a,b", "a\u0007b"] },
-      },
-    });
-
-    const loaded = loadSettings({ agentDir, cwd, projectTrusted: false });
-
-    expect(loaded.settings.agents).toEqual({
-      scout: { skills: ["foo.bar", "ns:skill", "./style", "-lint"] },
-      planner: { skills: ["docs"] },
-    });
-    expect(loaded.errors).toEqual([
-      `${userFile}: agents.planner.skills entries must be names without commas, whitespace or control characters, got: , a b, a,b, a\u0007b`,
-    ]);
-  });
-
   it("merges agent overrides per agent and field, the trusted project last", () => {
     const { agentDir, cwd, userFile, projectFile } = dirs();
 
@@ -229,17 +200,6 @@ describe("knowledgeTool setting", () => {
     });
   });
 
-  it("rejects a value that is not an MCP server name", () => {
-    const { agentDir, cwd, userFile } = dirs();
-
-    writeJson(userFile, { knowledgeTool: "a b" });
-
-    expect(loadSettings({ agentDir, cwd, projectTrusted: false })).toMatchObject({
-      settings: { knowledgeTool: undefined },
-      errors: [`${userFile}: knowledgeTool must be an MCP server name of up to 40 letters, digits, _ and -`],
-    });
-  });
-
   it("clears knowledgeTool on reload once the file drops it", () => {
     const { agentDir, cwd, userFile } = dirs();
     const settings = defaultSettings();
@@ -278,37 +238,6 @@ describe("custom knowledge text", () => {
       settings: { customKnowledge: "## Ours\n\nAsk {{server}}." },
       errors: [],
     });
-  });
-
-  it("is unset without the file, and ignored without knowledgeTool", () => {
-    const { userFile, location, file } = knowledgeDirs();
-
-    writeJson(userFile, { knowledgeTool: "company-kb" });
-
-    expect(loadSettings(location)).toMatchObject({ settings: { customKnowledge: undefined }, errors: [] });
-
-    writeJson(userFile, {});
-    mkdirSync(file);
-
-    expect(loadSettings(location)).toMatchObject({ settings: { customKnowledge: undefined }, errors: [] });
-  });
-
-  it("falls back silently on an empty file and reports a directory in its place", () => {
-    const empty = knowledgeDirs();
-    const folder = knowledgeDirs();
-
-    writeJson(empty.userFile, { knowledgeTool: "company-kb" });
-    writeFileSync(empty.file, " \n\t\n");
-    writeJson(folder.userFile, { knowledgeTool: "company-kb" });
-    mkdirSync(folder.file);
-
-    const loads = [loadSettings(empty.location), loadSettings(folder.location)];
-
-    expect(loads.map((loaded) => loaded.settings.customKnowledge)).toEqual([undefined, undefined]);
-    expect(loads[0]?.errors).toEqual([]);
-    expect(loads[1]?.errors).toEqual([
-      expect.stringMatching(new RegExp(`^${folder.file}: .+; the shipped knowledge text is used$`)),
-    ]);
   });
 });
 

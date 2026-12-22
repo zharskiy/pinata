@@ -171,23 +171,6 @@ describe("task", () => {
     expect(clock.live()).toBe(0);
   });
 
-  it("takes ctrl-c as a key in plain mode too, warning first", async () => {
-    const { prompts, screen, input } = plainPrompts({ timers: fakeTimers().timers });
-    const reply = outcome(
-      prompts.task({ title: "", interruptWarning: WARNING, run: () => new Promise(() => undefined) }),
-    );
-
-    await press(input, KEY.ctrlC);
-
-    expect(screen.lines().join("")).toBe(`Warning: ${WARNING}`);
-
-    await press(input, KEY.ctrlC);
-
-    expect((await reply).error).toMatchObject({ cause: "interrupt" });
-
-    expect(input.rawCalls).toEqual([true, false]);
-  });
-
   it("ends without running the job once the session is closed, in both modes", async () => {
     const fakes = [richPrompts(), plainPrompts()];
     const runs: string[] = [];

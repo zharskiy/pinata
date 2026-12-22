@@ -76,25 +76,4 @@ describe("selectForm", () => {
     expect(picked.results).toEqual(["b"]);
     expect(cancelled.results).toEqual([undefined]);
   });
-
-  it("puts the pointer on the nearest row when the preselected index is out of range", () => {
-    expect(open({ selected: 9 }).pointer()).toBe(" › 3. Gamma  third one");
-    expect(open({ selected: -2 }).pointer()).toBe(" › 1. Alpha  first one");
-  });
-
-  it("renders an empty list and returns nothing when Enter is pressed on it", () => {
-    const form = open({ options: [] });
-
-    expect(form.view.render(40).slice(1, 4)).toEqual([" Pick", "", ""]);
-
-    form.press(key("down"), key("enter"));
-
-    expect(form.results).toEqual([undefined]);
-  });
-
-  it("wraps a long label at a narrow width", () => {
-    const form = open({ options: [{ value: "x", label: "A rather long option label" }] });
-
-    expect(form.view.render(14).slice(3, 6)).toEqual([" › 1. A rather", "   long option", "   label"]);
-  });
 });

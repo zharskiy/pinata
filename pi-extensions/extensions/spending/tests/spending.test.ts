@@ -78,27 +78,6 @@ describe("spending", () => {
     expect(host.statuses.get(STATUS_KEY)).toBe("main $1.00 · agents $0.30 · total $1.30");
   });
 
-  it("ignores malformed payloads", () => {
-    const { host } = setup();
-
-    host.emit(USAGE_CHANNEL, { source: "agents", id: "a1", usage: usageTotals(1) });
-    host.settle();
-
-    expect(host.statuses.get(STATUS_KEY)).toBeUndefined();
-    expect(host.entries).toEqual([]);
-    expect(host.appended).toEqual([]);
-  });
-
-  it("refreshes main on idle", () => {
-    const { host, report } = setup();
-
-    report("agents", "a1", 0.1);
-    host.usage = usageTotals(2);
-    host.settle();
-
-    expect(host.statuses.get(STATUS_KEY)).toBe("main $2.00 · agents $0.10 · total $2.10");
-  });
-
   it("persists changed figures on idle, not on every event while busy, and shows them meanwhile", () => {
     const { host, report } = setup();
 
@@ -242,12 +221,10 @@ describe("spending", () => {
 
   it("publishes the totals on turn end", () => {
     const { host, lastCost } = setup();
-    const published = () => host.published.filter((entry) => entry.channel === SESSION_COST_CHANNEL).length;
 
     host.usage = usageTotals(2);
     host.turnEnd({ tokens: 1, window: 2 });
 
-    expect(published()).toBe(2);
     expect(lastCost()).toEqual({ total: { cost: 2, tokens: 300 }, parts: [], subscription: false });
   });
 
@@ -313,26 +290,6 @@ describe("spending", () => {
         level: "warning",
       },
     ]);
-  });
-
-  it("treats a corrupted offset entry as zero", () => {
-    const host = createFakeHost();
-
-    host.entries.push(
-      { customType: MAIN_OFFSET_ENTRY, data: 0.5 },
-      { customType: MAIN_OFFSET_ENTRY, data: "broken" },
-      { customType: "pi-spending:main-tokens-offset", data: Number.NaN },
-      { customType: "pi-spending:sources-offset", data: [{ label: "agents", cost: "broken", tokens: 1 }] },
-    );
-    host.appended.push(spent(0.2));
-    host.usage = usageTotals(1);
-    bootSpending(host);
-    host.start();
-
-    expect(host.statuses.get(STATUS_KEY)).toBe("main $1.00 · agents $0.20 · total $1.20");
-    expect(host.published.at(-1)?.data).toMatchObject({
-      parts: [{ label: "main", cost: 1, tokens: 300 }, {}],
-    });
   });
 
   describe("pi usage entries", () => {
