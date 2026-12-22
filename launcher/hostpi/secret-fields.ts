@@ -92,7 +92,7 @@ const isSecretField = (path: string[], name: string, value: string) => {
   return !isInertValue(value) && (isSecretValue(value) || (!isBodyField(path) && isSecretFieldName(name)));
 };
 
-export const placeholderNotice = (label: string, field: string) =>
+const placeholderNotice = (label: string, field: string) =>
   `${label}: ${field} is a placeholder in the sandbox; add credentials.rules for the host it calls`;
 
 const bodyNotice = (label: string, field: string) =>

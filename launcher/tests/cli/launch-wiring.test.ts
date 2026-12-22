@@ -345,6 +345,21 @@ describe("pi launch wiring", () => {
     expect(harness.stderr()).toContain("pinata: mcp docs: not signed in; run pi mcp login docs\n");
   });
 
+  it("names a stdio MCP server that will likely fail and still launches", async () => {
+    const { harness } = await fakeHarness();
+
+    await harness.writeJson(join(harness.hostAgentDir, "mcp.json"), {
+      mcpServers: { tools: { command: "tools", env: { API_TOKEN: "FAKE-token" } } },
+    });
+
+    await run([], harness.deps);
+
+    expect(harness.stderr()).toContain(
+      "pinata: mcp tools: will likely fail in the sandbox: API_TOKEN is masked there; add credentials.rules for the host it calls\n",
+    );
+    expect(harness.stderr()).not.toContain("FAKE-token");
+  });
+
   it("names a pi argument that lies outside the folders mounted, once", async () => {
     const harness = await createHarness({ backend: () => createFakeBackend().backend });
     const prompt = join(await realpath(tempDir("outside-prompt")), "prompt.md");

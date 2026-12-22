@@ -287,13 +287,13 @@ A rule makes its `host` (and optional `port`, `pathPrefix`) reachable and sets `
 
 ### Secrets of stdio MCP servers
 
-A stdio server's env and flag values become placeholders when:
+A stdio env or flag value is masked when:
 
 - the name, split into words (`camelCase` too), has a word ending in `token`, `secret`, `password`, `passwd`, `passphrase`, `authorization`, `cookie`, `credential`, `apikey` or `privatekey`, the word `pass`, `pat`, `jwt` or `dsn`, or ends in `key`, and does not start or end with a qualifier such as `file`, `path`, `url`, `max` or `timeout`;
 - an env value contains `${` or starts with `!`;
-- the value is a `Bearer`, `Basic` or `Token` value, a JWT or a URL with a user, password or secret-like query.
+- the value is a `Bearer`, `Basic` or `Token` value, a JWT or a URL with userinfo or a secret-like query.
 
-Empty values, `true`, `false`, `yes`, `no`, `on`, `off` and numbers stay. A placeholder needs a rule for the host the server calls.
+Empty values, `true`, `false`, `yes`, `no`, `on`, `off` and numbers stay. A launch names each server with a placeholder no rule's `placeholder` equals.
 
 ### MCP sign-in
 
