@@ -178,7 +178,7 @@ export const createFakeAgentRuntime = (extraModels: CatalogModel[] = []): FakeAg
         .map((model) => ({ ...modelChoiceOf(model), thinking: [...THINKING_LEVELS] }))
         .sort((left, right) => left.ref.localeCompare(right.ref)),
     defaultThinking: () => "medium",
-    skills: ["pinata-code-style"],
+    skills: ["pinata-code-style", "pinata-tests"],
     skillDescriptions: {},
     skillPaths: {},
     skillCatalog: () =>
