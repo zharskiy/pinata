@@ -46,7 +46,7 @@ const createFakeChild = (spec: SpawnSpec): FakeChildSession => {
 
   const child: FakeChildSession = {
     id: spec.id,
-    sessionFile: `${spec.sessionDir}/session.jsonl`,
+    sessionFile: spec.sessionDir === undefined ? undefined : `${spec.sessionDir}/session.jsonl`,
     spec,
     messages: [],
     hidden: [],

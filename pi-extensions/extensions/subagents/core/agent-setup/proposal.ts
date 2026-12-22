@@ -1,23 +1,12 @@
 import type { ToolSpec } from "../../../../platform/pi-adapter/index.ts";
 import { sameGrant } from "../model/agent-record.ts";
 import type { Grant } from "../model/agent-schema.ts";
-import type { SetupChange } from "./scope.ts";
 
 export const PROPOSAL_TOOL = "agent_skills_proposal";
 
 const MAX_SKILLS = 5;
 
-export const NEW_SESSION_HINT = "start a new session with /new to free the tokens the setup took";
-
-export const NOT_PENDING = "Error: no skills proposal is pending; the user must run /agents setup first.";
-
-export const NOT_INTERACTIVE = `Error: ${PROPOSAL_TOOL} needs the interactive terminal; nothing was saved.`;
-
-export const NOTHING_TO_CHANGE = "Nothing to change: the proposal matches the current lists.";
-
-export const CANCELLED = "Cancelled by the user; nothing was saved.";
-
-export const CONFIRMED_UNCHANGED = "The user confirmed without changes; nothing was saved.";
+export const RECORDED = "Recorded; the user reviews it in a form.";
 
 export type ProposalParams = {
   project: string;
@@ -27,7 +16,7 @@ export type ProposalParams = {
 
 export type Proposal = { project: string; lists: Record<string, string[]>; notes: Record<string, string> };
 
-type Known = { agents: string[]; leads: string[]; skills: string[]; interactive: string[] };
+export type Known = { agents: string[]; leads: string[]; skills: string[]; interactive: string[] };
 
 type Assignment = ProposalParams["assignments"][number];
 
@@ -69,7 +58,7 @@ export const proposalDefinition: Pick<
 > = {
   name: PROPOSAL_TOOL,
   label: "Agent skills proposal",
-  description: `Answer a skills brief from /agents setup: the project kind and up to ${MAX_SKILLS} skills per lead agent, most useful first. Only valid right after that brief; opens a form the user confirms.`,
+  description: `Answer the skills brief: the project kind and up to ${MAX_SKILLS} skills per lead agent, most useful first. Call once; it ends your turn.`,
   parameters: PARAMETERS,
   executionMode: "sequential",
   modelOnly: true,
@@ -139,19 +128,3 @@ export const proposalUnchanged = (proposal: Proposal, current: (lead: string) =>
 
     return grant !== undefined && sameGrant(grant, list);
   });
-
-const valueText = (value: unknown) => (Array.isArray(value) ? `[${value.join(", ")}]` : String(value));
-
-export const savedText = (path: string, changes: SetupChange[], warning?: string) => {
-  const saved = changes
-    .map(
-      (change) =>
-        `${change.name} ${Object.entries(change.patch)
-          .map(([field, value]) => `${field} ${valueText(value)}`)
-          .join(", ")}`,
-    )
-    .join("; ");
-  const shadowed = warning ? ` Note: ${warning}.` : "";
-
-  return `Saved to ${path}: ${saved}. Agents started from now on use them.${shadowed} Tell the user what was saved, and suggest they ${NEW_SESSION_HINT}.`;
-};

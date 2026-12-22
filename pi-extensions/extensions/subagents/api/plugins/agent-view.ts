@@ -5,7 +5,7 @@ import { listedTerminals, subtitle, visibleRecords } from "../../core/agent-view
 import { createAgentSource } from "../../core/agent-view/source.ts";
 import { cutChars, stateWord } from "../../core/components/receipt.ts";
 import { watchAgents } from "../../core/components/refresh.ts";
-import { type AgentRecord, chainLinks } from "../../core/model/agent-record.ts";
+import { type AgentRecord, chainLinks, type SetupWord } from "../../core/model/agent-record.ts";
 import { recordLimit } from "../../core/model/context-limit.ts";
 import { NAMESPACE } from "../../core/model/paths.ts";
 import type { Plugin } from "../../core/model/plugin.ts";
@@ -24,8 +24,6 @@ import {
   subcommandPicker,
 } from "../../ui/agent-view/picker.ts";
 import { createAgentView } from "../../ui/agent-view/view.ts";
-
-type SetupWord = Exclude<Subcommand, "view">;
 
 const NO_TERMINAL = `${NAMESPACE}: the agents list needs the interactive terminal; /agents create works in any mode`;
 
@@ -169,7 +167,7 @@ export const agentViewPlugin: Plugin = {
         return;
       }
 
-      await (word === "create" ? service.create(args) : service.run(args));
+      await service.run[word](args);
     };
 
     const runSubcommand = (word: Subcommand, args: string) =>
@@ -191,10 +189,10 @@ export const agentViewPlugin: Plugin = {
     };
 
     const usage = setup()?.usage;
-    const usageText = usage ? ` | ${usage.create} | ${usage.setup}` : "";
+    const usageText = usage ? ` | ${Object.values(usage).join(" | ")}` : "";
 
     host.registerCommand("agents", {
-      description: `Agents: list, setup or create. Usage: /agents [view | <id>]${usageText}`,
+      description: `Agents: list, set up, suggest, reset or create. Usage: /agents [view | <id>]${usageText}`,
       complete: (prefix) => [
         ...subcommands(prefix),
         ...listed()

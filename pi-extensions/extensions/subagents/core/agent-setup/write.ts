@@ -8,6 +8,8 @@ import {
 import { SETTINGS_FILE } from "../model/settings.ts";
 import type { SetupChange } from "./scope.ts";
 
+const NOT_AN_OBJECT = '"agents" is not an object; fix it by hand first';
+
 const readObject = (path: string): Record<string, unknown> => {
   const text = readText(path) ?? "";
   const parsed: unknown = text.trim() ? JSON.parse(text) : {};
@@ -19,11 +21,17 @@ const readObject = (path: string): Record<string, unknown> => {
   return parsed;
 };
 
+const writeObject = (
+  location: { agentDir: string; cwd: string },
+  scope: SettingsScope,
+  next: Record<string, unknown>,
+) => writeSettingsFile(location, scope, SETTINGS_FILE, `${JSON.stringify(next, null, 2)}\n`);
+
 export const mergeChanges = (current: Record<string, unknown>, changes: SetupChange[]) => {
   const agents = current.agents ?? {};
 
   if (!isPlainObject(agents)) {
-    throw new Error('"agents" is not an object; fix it by hand first');
+    throw new Error(NOT_AN_OBJECT);
   }
 
   const merged: Record<string, unknown> = { ...agents };
@@ -47,12 +55,83 @@ export const writeChanges = (
   try {
     const next = mergeChanges(readObject(path), changes);
 
-    writeSettingsFile(location, scope, SETTINGS_FILE, `${JSON.stringify(next, null, 2)}\n`);
+    writeObject(location, scope, next);
 
     return undefined;
   } catch (error) {
     return `cannot save ${path}: ${errorMessage(error)}`;
   }
+};
+
+export type ResetField = "model" | "thinking" | "skills";
+
+const withoutKeys = (entry: Record<string, unknown>, fields: readonly ResetField[]) =>
+  Object.fromEntries(Object.entries(entry).filter(([field]) => !fields.some((reset) => reset === field)));
+
+export const withoutFields = (current: Record<string, unknown>, fields: readonly ResetField[]) => {
+  const agents = current.agents ?? {};
+
+  if (!isPlainObject(agents)) {
+    throw new Error(NOT_AN_OBJECT);
+  }
+
+  const holds = (entry: unknown): entry is Record<string, unknown> =>
+    isPlainObject(entry) && fields.some((field) => entry[field] !== undefined);
+
+  if (!Object.values(agents).some(holds)) {
+    return undefined;
+  }
+
+  const kept = Object.entries(agents).flatMap(([name, entry]) => {
+    if (!holds(entry)) {
+      return [[name, entry]];
+    }
+
+    const rest = withoutKeys(entry, fields);
+
+    return Object.keys(rest).length > 0 ? [[name, rest]] : [];
+  });
+
+  return { ...current, agents: Object.fromEntries(kept) };
+};
+
+/** Paths among `scopes` whose files hold `fields`; with `write`, rewrites them without. Reads every file first, so an invalid one stops all writes; creates no file. */
+export const resetFields = (
+  location: { agentDir: string; cwd: string },
+  scopes: readonly SettingsScope[],
+  fields: readonly ResetField[],
+  write: boolean,
+): { paths: string[] } | { error: string } => {
+  const planned = scopes.map((scope) => {
+    const path = settingsPath(location, scope, SETTINGS_FILE);
+
+    try {
+      return { scope, path, next: withoutFields(readObject(path), fields) };
+    } catch (error) {
+      return { scope, path, error: `cannot reset ${path}: ${errorMessage(error)}` };
+    }
+  });
+  const failed = planned.find((entry) => entry.error !== undefined)?.error;
+
+  if (failed) {
+    return { error: failed };
+  }
+
+  const changed = planned.flatMap(({ scope, path, next }) => (next ? [{ scope, path, next }] : []));
+  const writeFailure = (entry: (typeof changed)[number]) => {
+    try {
+      writeObject(location, entry.scope, entry.next);
+
+      return undefined;
+    } catch (error) {
+      return `cannot reset ${entry.path}: ${errorMessage(error)}`;
+    }
+  };
+  const failure = write
+    ? changed.reduce<string | undefined>((first, entry) => first ?? writeFailure(entry), undefined)
+    : undefined;
+
+  return failure ? { error: failure } : { paths: changed.map((entry) => entry.path) };
 };
 
 export const overriddenFields = (path: string, changes: SetupChange[]) => {

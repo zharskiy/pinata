@@ -43,7 +43,8 @@ export type ChildSession = {
 export type SpawnSpec = {
   id: string;
   cwd: string;
-  sessionDir: string;
+  /** Absent: the session stays in memory. pi's `SessionManager.create` without a dir would write to pi's default session folder, where `/resume` lists it. */
+  sessionDir?: string;
   parentSessionFile?: string;
   model: string;
   thinking: string;

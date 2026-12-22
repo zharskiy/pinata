@@ -1,34 +1,28 @@
-import type { SessionInfo, ToolSpec } from "../../../../platform/pi-adapter/index.ts";
+import { errorMessage } from "../../../../../shared/helpers/index.ts";
+import type { SessionInfo } from "../../../../platform/pi-adapter/index.ts";
 import { AWAITING_INPUT_CHANNEL, type SettingsScope } from "../../../../platform/shared/index.ts";
-import { type SelectOption, selectForm } from "../../../../platform/ui-kit/index.ts";
 import {
-  AUTOSETUP_TYPE,
   autosetupBrief,
   candidateSkills,
-  hasSkillsOverride,
   projectListing,
+  type Suggestion,
+  type SuggestionOutcome,
+  startSuggestion,
 } from "../../core/agent-setup/autosetup.ts";
 import { CREATE_USAGE, createAgentCommand } from "../../core/agent-setup/create.ts";
-import {
-  CANCELLED,
-  CONFIRMED_UNCHANGED,
-  checkProposal,
-  NOT_INTERACTIVE,
-  NOT_PENDING,
-  NOTHING_TO_CHANGE,
-  type Proposal,
-  type ProposalParams,
-  proposalDefinition,
-  proposalUnchanged,
-  savedText,
-} from "../../core/agent-setup/proposal.ts";
+import { type Proposal, proposalUnchanged } from "../../core/agent-setup/proposal.ts";
 import type { SetupChange } from "../../core/agent-setup/scope.ts";
-import { overriddenFields, writeChanges } from "../../core/agent-setup/write.ts";
-import { type AgentDefinition, isLead } from "../../core/model/agent-record.ts";
+import {
+  overriddenFields,
+  type ResetField,
+  resetFields,
+  writeChanges,
+} from "../../core/agent-setup/write.ts";
+import { type AgentDefinition, isLead, type SetupWord } from "../../core/model/agent-record.ts";
 import { INHERIT_MODEL } from "../../core/model/agent-schema.ts";
 import { NAMESPACE, readPrompt } from "../../core/model/paths.ts";
 import type { Plugin } from "../../core/model/plugin.ts";
-import { settingsPaths } from "../../core/model/settings.ts";
+import { DEFAULTS_FILE, settingsPaths } from "../../core/model/settings.ts";
 import type { SetupContext } from "../../ui/agent-setup/form.ts";
 import { setupForm } from "../../ui/agent-setup/setup-overlay.ts";
 
@@ -37,18 +31,25 @@ const setupOrder = (left: AgentDefinition, right: AgentDefinition) =>
   Number(left.source !== "builtin") - Number(right.source !== "builtin") ||
   left.name.localeCompare(right.name);
 
-const SETUP_USAGE = "/agents setup";
+type ResetWord = "reset-models" | "reset-skills";
 
-const PROPOSE_TITLE = "Propose skills automatically for this project?";
+const RESETS: Record<ResetWord, { fields: ResetField[]; title: string; removes: string; after: string }> = {
+  "reset-models": {
+    fields: ["model", "thinking"],
+    title: "Reset agent models?",
+    removes: "model and thinking",
+    after: `the models of their agent files and of ${DEFAULTS_FILE}`,
+  },
+  "reset-skills": {
+    fields: ["skills"],
+    title: "Reset agent skills?",
+    removes: "skills",
+    after: "the skills of their agent files",
+  },
+};
 
-const PROPOSE_OPTIONS: SelectOption<"yes" | "no">[] = [
-  { value: "yes", label: "Yes", description: "the main session proposes skills for the lead agents" },
-  { value: "no", label: "No", description: "open the setup form" },
-];
-
-type SaveOutcome = { path: string; warning?: string } | { error: string };
-
-const failed = (text: string) => ({ text, isError: true });
+const SUGGEST_STARTED =
+  "suggesting skills for the lead agents in the background; the setup form opens when the proposal is ready";
 
 const changeSummary = (changes: SetupChange[]) =>
   changes.map((change) => `${change.name} (${Object.keys(change.patch).join(", ")})`).join(", ");
@@ -61,50 +62,75 @@ export const agentSetupPlugin = (readOnlyUserScope: boolean): Plugin => ({
     const createPrompt = readPrompt(paths.root, "create-agent.md");
     const autosetupPrompt = readPrompt(paths.root, "autosetup-skills.md");
 
-    let pending: { candidates: string[]; interactive: string[] } | undefined;
+    let suggestion: Promise<Suggestion | { error: string }> | undefined;
+    let stopped = false;
 
     const notify = (message: string, level: "info" | "warning" | "error") =>
       host.ui.notify(`${NAMESPACE}: ${message}`, level);
 
-    const save = (scope: SettingsScope, changes: SetupChange[], announce = true): SaveOutcome => {
+    const takesArgs = (word: SetupWord, args: string) => {
+      if (args.trim()) {
+        notify(`/agents ${word} takes no arguments; run it alone`, "error");
+      }
+
+      return Boolean(args.trim());
+    };
+
+    const outsideTerminal = (word: SetupWord) => {
+      const info = host.session();
+
+      if (info.mode === "tui") {
+        return false;
+      }
+
+      const files = settingsPaths(info);
+
+      notify(
+        `/agents ${word} needs the interactive terminal; edit "agents" in ${files.project} or ${files.user}`,
+        "error",
+      );
+
+      return true;
+    };
+
+    const save = (scope: SettingsScope, changes: SetupChange[]) => {
       const info = host.session();
       const paths = settingsPaths(info);
 
       if (scope === "project" && !info.projectTrusted) {
-        const error = `not saved: this project is not trusted, so ${paths.project} is not read`;
-
-        notify(error, "error");
-        return { error };
+        notify(`not saved: this project is not trusted, so ${paths.project} is not read`, "error");
+        return;
       }
 
       const failure = writeChanges(info, scope, changes);
 
       if (failure) {
         notify(failure, "error");
-        return { error: failure };
+        return;
       }
 
       definitions.reload();
-
-      if (announce) {
-        notify(
-          `saved ${changeSummary(changes)} to ${paths[scope]}; agents started from now on use it`,
-          "info",
-        );
-      }
+      notify(`saved ${changeSummary(changes)} to ${paths[scope]}; agents started from now on use it`, "info");
 
       const shadowed =
         scope === "user" && info.projectTrusted ? overriddenFields(paths.project, changes) : [];
 
-      if (shadowed.length === 0) {
-        return { path: paths[scope] };
+      if (shadowed.length > 0) {
+        notify(`${paths.project} also sets ${shadowed.join(", ")} and wins`, "warning");
+      }
+    };
+
+    const apply = (result: { scope: SettingsScope; changes: SetupChange[] } | undefined) => {
+      if (!result) {
+        return;
       }
 
-      const warning = `${paths.project} also sets ${shadowed.join(", ")} and wins`;
+      if (result.changes.length === 0) {
+        notify("nothing changed", "info");
+        return;
+      }
 
-      notify(warning, "warning");
-
-      return { path: paths[scope], warning };
+      save(result.scope, result.changes);
     };
 
     const context = (info: SessionInfo, proposal?: Proposal): SetupContext => ({
@@ -139,148 +165,158 @@ export const agentSetupPlugin = (readOnlyUserScope: boolean): Plugin => ({
 
     const leads = () => definitions.list().filter(isLead);
 
-    const chores = () =>
-      definitions
-        .list()
-        .filter((definition) => !isLead(definition))
-        .map((definition) => definition.name);
-
-    const startAutosetup = (info: SessionInfo) => {
-      const leadAgents = leads();
-
-      if (leadAgents.length === 0) {
-        notify("no lead agents to set up", "info");
+    const runSetup = async (args: string) => {
+      if (takesArgs("setup", args) || outsideTerminal("setup")) {
         return;
       }
 
-      const { candidates, interactive } = candidateSkills(runtime.skillCatalog());
-
-      if (candidates.length === 0) {
-        notify("no skills to propose", "info");
-        return;
-      }
-
-      host.sendHiddenMessage({
-        customType: AUTOSETUP_TYPE,
-        text: autosetupBrief({
-          template: autosetupPrompt,
-          cwd: info.cwd,
-          listing: projectListing(info.cwd),
-          leads: leadAgents,
-          candidates,
-        }),
-      });
-
-      pending = { candidates: candidates.map((skill) => skill.name), interactive };
-    };
-
-    const runForm = async () => {
       const info = host.session();
-      const paths = settingsPaths(info);
 
-      if (info.mode !== "tui") {
-        const files = `${paths.project} or ${paths.user}`;
-
-        notify(`/agents setup needs the interactive terminal; edit "agents" in ${files}`, "error");
-        return;
-      }
-
-      if (!hasSkillsOverride(settings.agents, chores())) {
-        startAutosetup(info);
-        return;
-      }
-
-      const choice = await host.ui.showForm(selectForm({ title: PROPOSE_TITLE, options: PROPOSE_OPTIONS }));
-
-      if (choice === undefined) {
-        return;
-      }
-
-      if (choice === "yes") {
-        startAutosetup(info);
-        return;
-      }
-
-      const result = await host.ui.showForm(setupForm(context(info), paths));
-
-      if (!result) {
-        return;
-      }
-
-      if (result.changes.length === 0) {
-        notify("nothing changed", "info");
-        return;
-      }
-
-      save(result.scope, result.changes);
+      apply(await host.ui.showForm(setupForm(context(info), settingsPaths(info))));
     };
 
     const awaitingInput = (waiting: boolean) =>
       host.publish(AWAITING_INPUT_CHANNEL, { source: NAMESPACE, waiting, title: "agent skills" });
 
-    const reviewProposal = async (info: SessionInfo, proposal: Proposal, signal?: AbortSignal) => {
+    const reviewProposal = async (proposal: Proposal) => {
+      const info = host.session();
+
       awaitingInput(true);
 
       try {
-        return await host.ui.showForm(setupForm(context(info, proposal), settingsPaths(info)), { signal });
+        return await host.ui.showForm(setupForm(context(info, proposal), settingsPaths(info)));
       } finally {
         awaitingInput(false);
       }
     };
 
-    const proposalTool: ToolSpec<ProposalParams> = {
-      ...proposalDefinition,
-      execute: async (params, { signal }) => {
-        if (!pending) {
-          return failed(NOT_PENDING);
-        }
+    const finishSuggestion = async (outcome: SuggestionOutcome) => {
+      if (stopped || "stopped" in outcome) {
+        return;
+      }
 
-        const info = host.session();
+      if ("error" in outcome) {
+        notify(`${outcome.error}; cost ${outcome.cost}`, "error");
+        return;
+      }
 
-        if (info.mode !== "tui") {
-          return failed(NOT_INTERACTIVE);
-        }
+      if (proposalUnchanged(outcome.proposal, (lead) => definitions.get(lead)?.skills)) {
+        notify(`nothing to change: the proposal matches the current lists; cost ${outcome.cost}`, "info");
+        return;
+      }
 
-        const proposal = checkProposal(params, {
-          agents: definitions.list().map((definition) => definition.name),
-          leads: leads().map((definition) => definition.name),
-          skills: pending.candidates,
-          interactive: pending.interactive,
-        });
-
-        if ("error" in proposal) {
-          return failed(proposal.error);
-        }
-
-        pending = undefined;
-
-        if (proposalUnchanged(proposal, (lead) => definitions.get(lead)?.skills)) {
-          return { text: NOTHING_TO_CHANGE };
-        }
-
-        const result = await reviewProposal(info, proposal, signal);
-
-        if (!result) {
-          return { text: CANCELLED };
-        }
-
-        if (result.changes.length === 0) {
-          return { text: CONFIRMED_UNCHANGED };
-        }
-
-        const outcome = save(result.scope, result.changes, false);
-
-        return "error" in outcome
-          ? failed(`Not saved: ${outcome.error}.`)
-          : { text: savedText(outcome.path, result.changes, outcome.warning) };
-      },
+      notify(`skills proposal ready; cost ${outcome.cost}`, "info");
+      apply(await reviewProposal(outcome.proposal));
     };
 
-    host.registerTool(proposalTool);
+    const suggest = async (args: string) => {
+      if (takesArgs("suggest", args) || outsideTerminal("suggest")) {
+        return;
+      }
 
-    host.onSessionStart(() => {
-      pending = undefined;
-    });
+      if (suggestion) {
+        notify("a skills suggestion is already running", "info");
+        return;
+      }
+
+      const leadAgents = leads();
+      const { candidates, interactive } = candidateSkills(runtime.skillCatalog());
+
+      if (leadAgents.length === 0 || candidates.length === 0) {
+        notify(leadAgents.length === 0 ? "no lead agents to set up" : "no skills to propose", "info");
+        return;
+      }
+
+      const { cwd } = host.session();
+
+      suggestion = startSuggestion({
+        runtime,
+        cwd,
+        brief: autosetupBrief({
+          template: autosetupPrompt,
+          cwd,
+          listing: projectListing(cwd),
+          leads: leadAgents,
+          candidates,
+        }),
+        known: {
+          agents: definitions.list().map((definition) => definition.name),
+          leads: leadAgents.map((definition) => definition.name),
+          skills: candidates.map((skill) => skill.name),
+          interactive,
+        },
+        reserveTokens: settings.reserveTokens,
+      });
+
+      const started = await suggestion;
+
+      if ("error" in started) {
+        suggestion = undefined;
+        notify(started.error, "error");
+        return;
+      }
+
+      notify(SUGGEST_STARTED, "info");
+      started.done
+        .then(finishSuggestion)
+        .catch((error: unknown) => notify(`skills suggestion failed: ${errorMessage(error)}`, "error"))
+        .finally(() => {
+          suggestion = undefined;
+        });
+    };
+
+    const reset = (word: ResetWord) => async (args: string) => {
+      if (takesArgs(word, args)) {
+        return;
+      }
+
+      const { fields, title, removes, after } = RESETS[word];
+      const info = host.session();
+      const files = settingsPaths(info);
+      const scopes: SettingsScope[] = info.projectTrusted ? ["user", "project"] : ["user"];
+      const planned = resetFields(info, scopes, fields, false);
+
+      if ("error" in planned) {
+        notify(planned.error, "error");
+        return;
+      }
+
+      if (planned.paths.length === 0) {
+        notify(
+          `nothing to reset: no ${removes} in ${scopes.map((scope) => files[scope]).join(" or ")}`,
+          "info",
+        );
+        return;
+      }
+
+      const untrusted = info.projectTrusted ? undefined : resetFields(info, ["project"], fields, false);
+      const leftInPlace =
+        untrusted && "paths" in untrusted && untrusted.paths.length > 0
+          ? `\n${files.project} also sets them and stays as it is: this project is not trusted.`
+          : "";
+      const message =
+        `Removes ${removes} from every agent in:\n${planned.paths.join("\n")}\n` +
+        `Other settings and the agent files (agents/*.md) are not changed; agents started from now on use ${after}.` +
+        leftInPlace;
+
+      if (!(await host.ui.confirm(title, message))) {
+        notify("nothing reset", "info");
+        return;
+      }
+
+      const written = resetFields(info, scopes, fields, true);
+
+      if ("error" in written) {
+        notify(written.error, "error");
+        return;
+      }
+
+      definitions.reload();
+      notify(
+        `reset ${removes} in ${written.paths.join(" and ")}; agents started from now on use the defaults`,
+        "info",
+      );
+    };
 
     const create = createAgentCommand({
       host,
@@ -291,16 +327,30 @@ export const agentSetupPlugin = (readOnlyUserScope: boolean): Plugin => ({
     });
 
     services.provide("agentSetup", {
-      usage: { setup: SETUP_USAGE, create: CREATE_USAGE },
-      create,
-      run: async (args) => {
-        if (args.trim() && host.session().mode === "tui") {
-          notify(`${SETUP_USAGE} takes no arguments; run it alone to open the form`, "error");
-          return;
-        }
-
-        await runForm();
+      usage: {
+        setup: "/agents setup",
+        suggest: "/agents suggest",
+        create: CREATE_USAGE,
+        "reset-models": "/agents reset-models",
+        "reset-skills": "/agents reset-skills",
+      },
+      run: {
+        setup: runSetup,
+        suggest,
+        create,
+        "reset-models": reset("reset-models"),
+        "reset-skills": reset("reset-skills"),
       },
     });
+
+    return async () => {
+      stopped = true;
+
+      const running = await suggestion;
+
+      if (running && "stop" in running) {
+        await running.stop();
+      }
+    };
   },
 });

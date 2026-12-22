@@ -27,6 +27,7 @@ const captured = vi.hoisted(() => ({
   loaderOptions: [] as LoaderOptions[],
   sessionOptions: [] as { tools?: string[]; customTools?: { name: string }[] }[],
   session: undefined as unknown,
+  sessionManagers: [] as unknown[][],
   createModelRuntime: async (): Promise<unknown> => ({}),
 }));
 
@@ -51,7 +52,10 @@ vi.mock("@earendil-works/pi-coding-agent", async (importOriginal) => {
     ...actual,
     DefaultResourceLoader: FakeLoader,
     ModelRuntime: { create: () => captured.createModelRuntime() },
-    SessionManager: { create: () => ({}) },
+    SessionManager: {
+      create: (...args: unknown[]) => captured.sessionManagers.push(["create", ...args]) && {},
+      inMemory: (...args: unknown[]) => captured.sessionManagers.push(["inMemory", ...args]) && {},
+    },
     createAgentSession: async (options: { tools?: string[]; customTools?: { name: string }[] }) => {
       captured.sessionOptions.push(options);
 
@@ -119,6 +123,16 @@ const EVERY_MCP = [
 ];
 
 const MCP_BUILTINS = ["codemode", "tool-search", "mcp"];
+
+describe("child session storage", () => {
+  it("keeps a child without a session dir in memory instead of pi's default session folder", async () => {
+    captured.sessionManagers.length = 0;
+
+    await runtime.spawn(spec({ sessionDir: undefined }));
+
+    expect(captured.sessionManagers).toEqual([["inMemory", tmpdir(), { parentSession: undefined }]]);
+  });
+});
 
 describe("child session MCP", () => {
   beforeEach(() => {

@@ -194,10 +194,13 @@ type AgentViewService = {
   open(id: string): Promise<void>;
 };
 
+export const SETUP_WORDS = ["setup", "suggest", "create", "reset-models", "reset-skills"] as const;
+
+export type SetupWord = (typeof SETUP_WORDS)[number];
+
 type AgentSetupService = {
-  usage: { setup: string; create: string };
-  run(args: string): Promise<void>;
-  create(args: string): Promise<void>;
+  usage: Record<SetupWord, string>;
+  run: Record<SetupWord, (args: string) => Promise<void>>;
 };
 
 export type ServiceMap = {

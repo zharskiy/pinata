@@ -81,7 +81,7 @@ Start pi and try:
 
 | Try | What you see |
 |---|---|
-| `/agents` | The agents menu: view running and finished agents, set up models, create a new agent. |
+| `/agents` | The agents menu: view running and finished agents, set up models and skills, suggest skills, reset to defaults, create a new agent. |
 | `/context` | What fills the context window, with cache hit rates. |
 | `/style concise` | Short, result-first replies from the main session; subagents are unaffected. |
 

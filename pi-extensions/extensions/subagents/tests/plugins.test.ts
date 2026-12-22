@@ -13,7 +13,6 @@ describe("subagents plugin set", () => {
       "message_agent",
       "stop_agent",
       "agent_status",
-      "agent_skills_proposal",
     ]);
     expect([...harness.host.commands.keys()]).toEqual(["agents"]);
   });

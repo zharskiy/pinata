@@ -1,15 +1,31 @@
 import { readdirSync } from "node:fs";
 import { basename } from "node:path";
-import { errorMessage } from "../../../../../shared/helpers/index.ts";
-import { parseFrontmatter, type SkillInfo } from "../../../../platform/pi-adapter/index.ts";
-import { readText } from "../../../../platform/shared/index.ts";
+import { errorMessage, settlesWithin } from "../../../../../shared/helpers/index.ts";
+import {
+  type AgentRuntime,
+  type ChildSession,
+  parseFrontmatter,
+  type SkillInfo,
+  type ToolSpec,
+} from "../../../../platform/pi-adapter/index.ts";
+import { formatMoney, readText } from "../../../../platform/shared/index.ts";
 import { cutChars } from "../components/receipt.ts";
 import { type AgentDefinition, grantOrNone } from "../model/agent-record.ts";
-import { AGENT_SCOPE_ALL, type AgentOverrides, ALL_SKILLS_TEXT } from "../model/agent-schema.ts";
+import { AGENT_SCOPE_ALL, ALL_SKILLS_TEXT } from "../model/agent-schema.ts";
 import { NAMESPACE } from "../model/paths.ts";
+import {
+  checkProposal,
+  type Known,
+  type Proposal,
+  type ProposalParams,
+  proposalDefinition,
+  RECORDED,
+} from "./proposal.ts";
 import { fillTemplate } from "./template.ts";
 
-export const AUTOSETUP_TYPE = `${NAMESPACE}-autosetup`;
+const SUGGEST_ID = `${NAMESPACE}-suggest`;
+
+const ABORT_WAIT_MS = 5_000;
 
 const INTERACTIVE_TERMS = [
   "AskUserQuestion",
@@ -32,9 +48,6 @@ type BriefInput = {
   leads: AgentDefinition[];
   candidates: SkillInfo[];
 };
-
-export const hasSkillsOverride = (agents: AgentOverrides, chores: string[]) =>
-  Object.entries(agents).some(([name, override]) => override.skills !== undefined && !chores.includes(name));
 
 const skillBody = (text: string) => {
   const parsed = parseFrontmatter(text);
@@ -98,4 +111,122 @@ export const autosetupBrief = ({ template, cwd, listing, leads, candidates }: Br
   };
 
   return fillTemplate(template, values);
+};
+
+type SuggestionInput = {
+  runtime: AgentRuntime;
+  cwd: string;
+  brief: string;
+  known: Known;
+  reserveTokens: number;
+};
+
+export type SuggestionOutcome =
+  | { stopped: true }
+  | (({ proposal: Proposal } | { error: string }) & { cost: string });
+
+export type Suggestion = { done: Promise<SuggestionOutcome>; stop(): Promise<void> };
+
+const settledOutcome = (
+  aborted: boolean,
+  proposal: Proposal | undefined,
+  failure: string | undefined,
+  cost: string,
+): SuggestionOutcome => {
+  if (proposal) {
+    return { proposal, cost };
+  }
+
+  if (aborted) {
+    return { stopped: true };
+  }
+
+  const reason = failure ? `: ${failure}` : "";
+
+  return { error: `the suggestion agent gave no proposal${reason}`, cost };
+};
+
+const watchChild = (child: ChildSession, recorded: () => Proposal | undefined) => {
+  let settled = false;
+
+  const done = new Promise<SuggestionOutcome>((resolve) => {
+    let failure: string | undefined;
+
+    child.subscribe((event) => {
+      if (event.type === "assistant_message" && event.stopReason === "error") {
+        failure = event.errorMessage;
+      }
+
+      if (event.type === "settled") {
+        settled = true;
+
+        const cost = formatMoney(child.ownUsage().cost.total);
+
+        child.dispose().catch(() => undefined);
+        resolve(settledOutcome(event.aborted, recorded(), failure, cost));
+      }
+    });
+  });
+
+  const stop = async () => {
+    if (settled) {
+      return;
+    }
+
+    await settlesWithin(child.abort(), ABORT_WAIT_MS);
+
+    if (!settled) {
+      await child.dispose().catch(() => undefined);
+    }
+  };
+
+  return { done, stop };
+};
+
+export const startSuggestion = async ({
+  runtime,
+  cwd,
+  brief,
+  known,
+  reserveTokens,
+}: SuggestionInput): Promise<Suggestion | { error: string }> => {
+  let proposal: Proposal | undefined;
+
+  const tool: ToolSpec<ProposalParams> = {
+    ...proposalDefinition,
+    execute: async (params) => {
+      const checked = checkProposal(params, known);
+
+      if ("error" in checked) {
+        return { text: checked.error, isError: true };
+      }
+
+      proposal = checked;
+
+      return { text: RECORDED, terminate: true };
+    },
+  };
+  const main = runtime.resolveModel(undefined);
+
+  try {
+    const child = await runtime.spawn({
+      id: SUGGEST_ID,
+      cwd,
+      model: main.kind === "resolved" ? main.model.ref : "",
+      thinking: runtime.defaultThinking(),
+      tools: [],
+      mcp: false,
+      skills: [],
+      promptAppend: [],
+      reserveTokens,
+      customTools: [tool],
+    });
+    const suggestion = watchChild(child, () => proposal);
+
+    child.start(brief);
+
+    return suggestion;
+  } catch (error) {
+    return { error: `cannot start the suggestion: ${errorMessage(error)}` };
+  }
 };

@@ -200,9 +200,11 @@ export const createPiRuntime = (
 
     await childScope.run(scope, () => loader.reload());
 
-    const sessionManager = SessionManager.create(spec.cwd, spec.sessionDir, {
-      parentSession: spec.parentSessionFile,
-    });
+    const sessionOptions = { parentSession: spec.parentSessionFile };
+    const sessionManager =
+      spec.sessionDir === undefined
+        ? SessionManager.inMemory(spec.cwd, sessionOptions)
+        : SessionManager.create(spec.cwd, spec.sessionDir, sessionOptions);
 
     keepSessionWrites(sessionManager);
 
