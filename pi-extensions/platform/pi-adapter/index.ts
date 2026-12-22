@@ -1,6 +1,7 @@
 export { type CatalogModel, type ModelPreferences, resolveModel } from "./child/model-resolver.ts";
 export { createPiExtension } from "./runtime/extension.ts";
 export { globalRecord } from "./runtime/global-record.ts";
+export { readSessionHeader } from "./runtime/session-file.ts";
 export { withSessionFolderRetry } from "./runtime/session-write.ts";
 export { parseFrontmatter } from "./text/frontmatter.ts";
 export { padEntry } from "./tools/entry-renderers.ts";
@@ -54,6 +55,7 @@ export type {
   RunMode,
   SessionControl,
   SessionFill,
+  SessionHeader,
   SessionInfo,
   ShutdownReason,
   UserInput,

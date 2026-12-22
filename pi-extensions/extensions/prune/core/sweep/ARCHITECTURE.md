@@ -1,6 +1,6 @@
 # prune sweep architecture
 
-The pi-free part of prune that removes old pi sessions and what this package wrote for them: agent runs and handoff folders. The rest of the extension (the sweep at session start, `/prune` and `/prune sweep`) calls it. This file holds the deletion rule the root `AGENTS.md` points to.
+The part of prune that removes old pi sessions and what this package wrote for them: agent runs and handoff folders. The rest of the extension (the sweep at session start, `/prune` and `/prune sweep`) calls it. This file holds the deletion rule the root `AGENTS.md` points to.
 
 ## How it fits
 
@@ -47,6 +47,6 @@ How the code keeps that rule:
 
 ## Depends on
 
-- `session-header.ts` restates pi's session header rule without pi: the first line of the file, within a byte limit, parsed as JSON, is a header when it is an object with `type` `"session"` and a string `id`. A change in pi's header format must be mirrored here.
+- Which first line is a session header is the adapter's rule (`readSessionHeader`), the one `Host.sessionId` uses. The scan needs its three results apart: no header keeps the chain, a vanished file is skipped, any other failure aborts.
 - Node has no removal relative to an open folder, so a level swapped for a link between `removeRun`'s check and `rm` is still followed; it is never above the run.
 - The agent-run layout, the manifest shape and how a manifest is read (`runRules`) come from `pi-extensions/platform/shared`, which subagents writes its runs by; the handoff layout comes from there too. So does the folder for runs without a session file, since prune may name no other extension.

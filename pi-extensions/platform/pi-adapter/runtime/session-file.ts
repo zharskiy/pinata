@@ -1,4 +1,5 @@
 import { closeSync, openSync, readFileSync, readSync } from "node:fs";
+import { open } from "node:fs/promises";
 import {
   buildContextEntries,
   type FileEntry,
@@ -10,7 +11,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { KIB } from "../../../../shared/helpers/index.ts";
 import type { SessionRecord } from "../types/messages.ts";
-import type { SessionHeader } from "../types/session.ts";
+import type { SessionHeader, SessionHeaderRead } from "../types/session.ts";
 import type { TranscriptItem } from "../types/view.ts";
 import { messageText } from "./message-text.ts";
 
@@ -125,6 +126,28 @@ export const readSessionId = (file: string): string | undefined => {
     return headerOf(firstLineSync(file))?.id;
   } catch {
     return undefined;
+  }
+};
+
+const firstLine = async (file: string) => {
+  const handle = await open(file, "r");
+
+  try {
+    const { bytesRead, buffer } = await handle.read(Buffer.alloc(HEADER_LIMIT), 0, HEADER_LIMIT, 0);
+
+    return lineIn(buffer, bytesRead);
+  } finally {
+    await handle.close();
+  }
+};
+
+export const readSessionHeader = async (file: string): Promise<SessionHeaderRead> => {
+  try {
+    return { header: headerOf(await firstLine(file)) };
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+
+    return code === "ENOENT" ? { gone: true } : { error: code ?? String(error) };
   }
 };
 

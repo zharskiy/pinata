@@ -1,5 +1,6 @@
 import { lstat } from "node:fs/promises";
 import { join, sep } from "node:path";
+import { readSessionHeader, type SessionHeader } from "../../../../platform/pi-adapter/index.ts";
 import { SESSION_EXT, scanRuns } from "./agent-runs.ts";
 import { rootState, scanHandoffs } from "./handoff-scan.ts";
 import { type Held, heldOf, isHeld, type Own } from "./own-session.ts";
@@ -7,7 +8,6 @@ import { pathKey } from "./path-key.ts";
 import { pooled } from "./pool.ts";
 import { entriesIn, subdirsIn } from "./real-dirs.ts";
 import { chainsOf } from "./session-chains.ts";
-import { readHeader, type SessionHeader } from "./session-header.ts";
 import { keptIdsOf, removableAt, type Scan } from "./sweep-plan.ts";
 
 const DAY_MS = 86_400_000;
@@ -45,7 +45,7 @@ const readSession = async (file: string): Promise<{ session?: Session; error?: s
     return {};
   }
 
-  const read = await readHeader(file);
+  const read = await readSessionHeader(file);
 
   if ("error" in read) {
     return { error: `${file}: ${read.error}` };
