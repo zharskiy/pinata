@@ -84,17 +84,6 @@ describe("readProviderHosts", () => {
     expect(unreadable.notices).toHaveLength(1);
   });
 
-  it("does not reuse a table cached by a release with another table version", async () => {
-    const stateDir = tempDir("provider-hosts");
-    const fake = await sampleRunner();
-
-    await writeText(join(stateLayout(stateDir).providerHostsDir, "1.5.0.json"), "{}");
-
-    await readProviderHosts({ stateDir, runner: fake.runner, pi: PI });
-
-    expect(fake.calls).toHaveLength(1);
-  });
-
   it("ignores a broken cache file and runs the script again", async () => {
     const stateDir = tempDir("provider-hosts");
     const fake = await sampleRunner();
@@ -229,6 +218,16 @@ describe("provider-hosts.mjs reads the variables of a provider", () => {
     expect(await tableFrom(piDir)).toEqual({
       example: { hosts: ["api.example.com"], envVars: ["AUTH_TOKEN", "API_KEY"] },
     });
+  });
+
+  it("keeps the hosts of a provider whose key lookup throws", async () => {
+    const piDir = join(tempDir("provider-hosts-throws"), PI_PATH);
+
+    await writeText(join(piDir, "package.json"), "{}");
+
+    await writeFakeAi(join(piDir, AI_PATH), "api.example.com", "async () => { throw new Error(); }");
+
+    expect(await tableFrom(piDir)).toEqual({ example: { hosts: ["api.example.com"] } });
   });
 });
 

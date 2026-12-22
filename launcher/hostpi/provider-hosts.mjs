@@ -76,10 +76,10 @@ const keyVariables = async (apiKey, found = []) => {
   return used.length === 0 ? found : keyVariables(apiKey, [...found, ...used]);
 };
 
-const entryOf = async (providers, id) => {
+const entryOf = async (providers, builtin, id) => {
   const hosts = hostsOf(providers, id);
-  const apiKey = providers.builtinProviders().find((provider) => provider.id === id)?.auth.apiKey;
-  const envVars = apiKey === undefined ? [] : await keyVariables(apiKey);
+  const apiKey = builtin.find((provider) => provider.id === id)?.auth.apiKey;
+  const envVars = apiKey === undefined ? [] : await keyVariables(apiKey).catch(() => []);
 
   return envVars.length > 0 ? { hosts, envVars } : { hosts };
 };
@@ -115,7 +115,8 @@ const main = async (piPackageDir) => {
 
   const providers = await import(pathToFileURL(providersTarget(aiDir)).href);
   const ids = [...providers.getBuiltinProviders()].sort();
-  const entries = await Promise.all(ids.map(async (id) => [id, await entryOf(providers, id)]));
+  const builtin = providers.builtinProviders();
+  const entries = await Promise.all(ids.map(async (id) => [id, await entryOf(providers, builtin, id)]));
 
   process.stdout.write(`${JSON.stringify(Object.fromEntries(entries))}\n`);
 };
