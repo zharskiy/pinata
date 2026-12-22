@@ -1,7 +1,7 @@
 ---
 name: planner
 description: Use for requests that need splitting into independent parts, ordering decisions or a design choice across several modules. Writes no code; writes the plan to the file the task names, if any; may start scouts, shell and fetch agents. Returns an ordered plan of agent batches with a full brief per task.
-model: openai/gpt-6.2-sol:high
+model: google-vertex/gemini-4-neon:high
 limit: 150000
 tools: [read, grep, find, ls, edit, write]
 skills: []

@@ -1,7 +1,7 @@
 ---
 name: fetch
 description: Use for web pages, online documentation or any URL. Read-only. Not for this codebase. Returns an answer to the question with quoted extracts, source URLs and fetch dates.
-model: openai/gpt-6-luna:low
+model: anthropic/claude-haiku-5-5:low
 limit: 100000
 tools: [fetch, read]
 skills: []
