@@ -1,0 +1,17 @@
+language js
+
+`expect($name).$matcher($value)` as $hit where {
+  or { $matcher <: `toBe`, $matcher <: `toEqual` },
+  $name <: JsIdentifierExpression(),
+  $name <: r"[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|[A-Z][A-Z0-9]+",
+  or {
+    $value <: JsStringLiteralExpression(),
+    $value <: JsNumberLiteralExpression(),
+    $value <: JsBooleanLiteralExpression(),
+    $value <: JsTemplateExpression() where { not $value <: contains JsTemplateElement() },
+    $value <: JsArrayExpression() where {
+      $value <: r"(?s)\[(?:\s*(?:\x22[^\x22\\]*\x22|'[^'\\]*'|-?[0-9][0-9_.]*|true|false|null)\s*,?)*\s*\]"
+    }
+  },
+  register_diagnostic(span=$hit, message="A test that compares a constant with its own literal fails only when both are edited: assert the behaviour that uses the constant, and pin a list against its real producer. The rule is deliberate: see the tests skill in .agents/skills/tests/SKILL.md, rather than suppress this or edit biome.json.")
+}
