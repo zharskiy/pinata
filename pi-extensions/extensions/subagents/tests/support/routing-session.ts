@@ -24,24 +24,13 @@ export const knowledgePrompt = (server: string) => knowledgeText(prompt("knowled
 const runAgentDescription = () => {
   const settings = defaultSettings();
   const loaded = loadDefinitions(join(PACKAGE_ROOT, "agents")).definitions;
-  const list = () => Array.from(loaded.values());
-  const definitions = { get: (name: string) => loaded.get(name), list };
-  const roster = list()
-    .sort((left, right) => left.name.localeCompare(right.name))
-    .map((agent) => ({
-      ...agent,
-      subagents: grantedSubagents(definitions, agent.name, 2, settings.maxDepth),
-    }));
+  const definitions = { get: (name: string) => loaded.get(name), list: () => Array.from(loaded.values()) };
+  const roster = definitions.list().map((agent) => ({
+    ...agent,
+    subagents: grantedSubagents(definitions, agent.name, 2, settings.maxDepth),
+  }));
 
-  return describeRunAgent(
-    roster,
-    {
-      callerDepth: 1,
-      maxDepth: settings.maxDepth,
-      maxConcurrent: settings.maxConcurrent,
-    },
-    prompt("delegating.md"),
-  );
+  return describeRunAgent(roster, { maxConcurrent: settings.maxConcurrent }, prompt("delegating.md"));
 };
 
 const startedText = (params: RunAgentParams, batch: number) => {

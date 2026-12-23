@@ -24,40 +24,29 @@ const general = {
 
 describe("run_agent description", () => {
   it("lists the allowed agents with their models and limits, then the limits and the guide", () => {
-    const text = describeRunAgent(agents, { callerDepth: 1, maxDepth: 3, maxConcurrent: 4 }, GUIDE);
+    const text = describeRunAgent(agents, { maxConcurrent: 4 }, GUIDE);
 
     expect(text).toContain(
       "- explorer: Searches the repo. (model of the main session, context limit 100000 tokens)\n- reviewer: Reviews a change. (model beta/nova-6-luna:high, context limit 80000 tokens)",
-    );
-    expect(text).toContain(
-      "- Depth: you run at depth 1; agents you start run at depth 2. Agents at depth 3 may start only agents that cannot start others.",
     );
     expect(text).toContain("at most 4 agents run at the same time");
   });
 
   it("lists every agent the same way, by name, with what it may start", () => {
-    const text = describeRunAgent(
-      [general, ...agents],
-      { callerDepth: 1, maxDepth: 3, maxConcurrent: 4 },
-      GUIDE,
-    );
+    const text = describeRunAgent([general, ...agents], { maxConcurrent: 4 }, GUIDE);
 
     expect(text).toContain(
       "Agents you may start:\n\n- explorer: Searches the repo. (model of the main session, context limit 100000 tokens)\n- general: Use only when no other agent fits the work. (model beta/nova-6.1-sol, context limit 100000 tokens, may start explorer, reviewer)\n- reviewer: ",
     );
   });
 
-  it("adds the Cap line only when a child cap is given, after the depth rule", () => {
-    const main = describeRunAgent(agents, { callerDepth: 1, maxDepth: 3, maxConcurrent: 4 }, GUIDE);
-    const child = describeRunAgent(
-      agents,
-      { callerDepth: 2, maxDepth: 3, maxConcurrent: 4, childCap: 6 },
-      GUIDE,
-    );
+  it("adds the Cap line only when a child cap is given, first under Limits", () => {
+    const main = describeRunAgent(agents, { maxConcurrent: 4 }, GUIDE);
+    const child = describeRunAgent(agents, { maxConcurrent: 4, childCap: 6 }, GUIDE);
 
     expect(main).not.toContain("- Cap:");
     expect(child).toContain(
-      "agents that cannot start others.\n- Cap: you may start at most 6 agents in this run, across all your batches; further calls are refused. Never hand your whole task to another agent: if you cannot finish it, return `Status: partial` with what is left under Open.\n- Concurrency:",
+      "Limits:\n- Cap: you may start at most 6 agents in this run, across all your batches; further calls are refused. Never hand your whole task to another agent: if you cannot finish it, return `Status: partial` with what is left under Open.\n- Concurrency:",
     );
   });
 });

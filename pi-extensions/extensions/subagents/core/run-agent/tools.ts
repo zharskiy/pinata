@@ -45,8 +45,6 @@ type DelegateAgent = Pick<AgentFrontmatter, "name" | "description" | "limit"> &
   Pick<AgentInternals, "thinking"> & { subagents?: string[] };
 
 type RunAgentLimits = {
-  callerDepth: number;
-  maxDepth: number;
   maxConcurrent: number;
   childCap?: number;
 };
@@ -75,9 +73,6 @@ const agentList = (agents: DelegateAgent[]) => {
     .join("\n");
 };
 
-const depthRule = ({ callerDepth, maxDepth }: RunAgentLimits) =>
-  `- Depth: you run at depth ${callerDepth}; agents you start run at depth ${callerDepth + 1}. Agents at depth ${maxDepth} may start only agents that cannot start others.`;
-
 const capRule = ({ childCap }: RunAgentLimits) =>
   childCap === undefined
     ? []
@@ -96,7 +91,6 @@ export const describeRunAgent = (
     agentList(allowedAgents),
     [
       "Limits:",
-      depthRule(limits),
       ...capRule(limits),
       `- Concurrency: at most ${limits.maxConcurrent} agents run at the same time across the whole tree; extra agents wait in a queue.`,
     ].join("\n"),

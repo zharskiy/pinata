@@ -88,7 +88,7 @@ export const runAgentPlugin: Plugin = {
           ...agent,
           subagents: grantedSubagents(definitions, agent.name, callerDepth + 1, settings.maxDepth),
         })),
-        { callerDepth, maxDepth: settings.maxDepth, maxConcurrent: settings.maxConcurrent, childCap },
+        { maxConcurrent: settings.maxConcurrent, childCap },
         guide,
       );
 
