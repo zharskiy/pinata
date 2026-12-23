@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.1](https://github.com/zharskiy/pinata/compare/v1.9.0...v1.9.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **package:** The `implementer` and `reviewer` agents get their `pinata-tests` skill again; 1.9.0 was published without it, so pi warned that it was missing ([e80bf81](https://github.com/zharskiy/pinata/commit/e80bf814dcdb674d08e8aba937d0de435da87029))
+
 ## [1.9.0](https://github.com/zharskiy/pinata/compare/v1.8.0...v1.9.0) (2026-12-23)
 
 On upgrade: your own agent files in `~/.pi/agent/agents/` and `.pi/agents/` stop loading, and launcher config keys that were removed are refused as unknown; `MIGRATION.md` lists what to write instead.
