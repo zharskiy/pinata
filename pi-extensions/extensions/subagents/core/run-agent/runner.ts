@@ -903,8 +903,9 @@ export const createRunner = (deps: RunnerDeps): Runner => {
     const callerCwd = launches.get(options.callerId)?.item.cwd ?? deps.session().cwd;
     const cwds = items.map((item) => resolve(callerCwd, item.cwd ?? "."));
     const cwdErrors = items
-      .filter((item, index) => item.cwd !== undefined && !isDirectorySync(cwds[index]))
-      .map((item) => `${item.agent}: cwd "${item.cwd}" is not a directory.`);
+      .map((item, index) => ({ item, cwd: cwds[index] }))
+      .filter(({ item, cwd }) => item.cwd !== undefined && !isDirectorySync(cwd))
+      .map(({ item, cwd }) => `${item.agent}: cwd ${cwd} is not a directory.`);
 
     if (cwdErrors.length > 0) {
       throw new Error(`${cwdErrors.join("\n")} Nothing was started.`);

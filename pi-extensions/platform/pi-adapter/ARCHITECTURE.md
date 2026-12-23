@@ -4,7 +4,7 @@ The only shipped code that imports pi packages; everything else reaches it throu
 
 ## Invariants
 
-- No extension boots inside an agent: the factory returns at once inside the child scope, an `AsyncLocalStorage` scope set while children load (`runtime/child-scope.ts`, `tests/child-scope.test.ts`). So a child's prompt carries only what its spawner passes on purpose, and `setPromptSection` reaches the main session only.
+- No extension boots inside an agent: the factory returns at once inside the child scope, an `AsyncLocalStorage` scope set while children load (`tests/child-scope.test.ts`). So a child's prompt carries only what its spawner passes on purpose, and `setPromptSection` reaches the main session only.
 - Shared state lives in `globalThis` records keyed by owner, because pi loads each extension with its own module cache and so each extension has its own adapter copy. The editor hooks, entry, message and tool-row renderers, thinking label, follow-up record and kept-selection marker live there; each copy removes only its own entries at `session_shutdown`.
 - Every `session_shutdown` handler runs even if one throws; the context is dropped and the first error is rethrown so pi reports it (`tests/host.test.ts`). Outside a live session `Host.session()` throws and other context calls are no-ops, so code that can run after its own shutdown must not call `session()`.
 - `AssistantEnd.final` is a heuristic: no tool calls, a `stop` stop, nothing in pi's queues and no custom follow-up an adapter host queued. A follow-up queued by a third-party extension, or a continuation pi decides at a turn boundary, is not seen, so `final` can be true for a reply the run goes past.
@@ -23,7 +23,7 @@ The only shipped code that imports pi packages; everything else reaches it throu
 
 ## Depends on
 
-The offline pins are in `tests/conformance.test.ts` unless another test is named.
+The offline pins are in `tests/conformance.test.ts` unless another test is named; a pi update that breaks one fails `npm run check`.
 
 - pi builds a fresh extension instance and event bus for every session (`/new`, `/resume`, `/fork`, `/reload`), so state starts empty in each. `session_start` fires once per instance, except in RPC mode, where it fires twice.
 - Extension `message_end` handlers run before pi draws and stores the message, so an entry appended there lands above it ("emits and stores an entry appended in an extension's message_end before that message").
@@ -38,9 +38,9 @@ The offline pins are in `tests/conformance.test.ts` unless another test is named
 - The previous-session block follows the branch (`buildContextEntries`), as pi shows on resume. A session's own previous-session entry is looked up on the whole leaf path, since a later compaction drops it from `buildContextEntries`.
 - The previous-session renderer keeps one pane per link, because one pane would add a spacer before a link's opening user message. The agent view reads child files linearly, which is safe because children never compact or branch ("cancels every compaction attempt inside a child").
 - pi draws an entry type with the first renderer registered for it, while the adapter's transcript pane takes the latest, so two hosts registering one type differently can draw it differently.
-- Skill inventory (`child/skills.ts`): discovery writes nothing and installs no package, strips the `!` and `-` exclusions of the settings files so they hide skills from the main session only, and counts a project's skills only when the project is trusted ("skill inventory" cases). The scan runs in a `session_start` handler registered before the host's, so it ends before the definitions load.
+- Skill inventory: discovery writes nothing and installs no package, strips the `!` and `-` exclusions of the settings files so they hide skills from the main session only, and counts a project's skills only when the project is trusted ("skill inventory" cases). The scan runs in a `session_start` handler registered before the host's, so it ends before the definitions load.
 - A discovered skill's scope comes from the resolved resource that holds it, since `loadSkills` with explicit paths marks most skills `temporary`.
-- pi loads an untrusted project's `AGENTS.md` but not its `.pi` extensions or `SYSTEM.md` ("loads an untrusted project's AGENTS.md …"), so a child outside the session's directory runs untrusted.
+- pi loads an untrusted project's `AGENTS.md`, not `.pi` extensions, `SYSTEM.md` or `mcp.json` ("loads an untrusted …", "starts a project's mcp.json …"), so a child outside the session cwd runs untrusted.
 - Children get no cache warming and never compact, so a child's prompt prefix is fixed at spawn ("gives children in-memory settings with compaction off, a reserve and no cache warming").
 - pi's codemode worker cap is process-wide and shared by every in-process agent ("caps codemode workers through the setting …").
 - pi gives custom entries no `outputPad`; the adapter takes the pad from the last tool render, so a change of the setting reaches entries only after the next tool render.

@@ -143,7 +143,7 @@ const runAgentParameters = {
           cwd: {
             type: "string",
             description:
-              "Working directory for the agent, absolute or relative to yours; default yours. The agent reads that directory's project instructions, and `files` and the paths in its result are relative to it.",
+              "Working directory for the agent, absolute or relative to yours; default yours. The agent reads that directory's project instructions; `files`, and relative paths in its result, are relative to it.",
           },
           model: {
             type: "string",

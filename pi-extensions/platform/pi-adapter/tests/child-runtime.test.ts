@@ -247,23 +247,36 @@ describe("child skills", () => {
 });
 
 describe("child project trust", () => {
-  const trustedParent = runtimeWith({
-    ctx: () => ({ ...parentCtx, cwd: "/work/projectA", isProjectTrusted: () => true }) as never,
-  });
+  const parentTrusting = (trusted: boolean) =>
+    runtimeWith({
+      ctx: () => ({ ...parentCtx, cwd: "/work/projectA", isProjectTrusted: () => trusted }) as never,
+    });
 
   beforeEach(() => {
     captured.loaderOptions.length = 0;
   });
 
   it.each([
-    { title: "leaves an agent in another directory untrusted", cwd: "/work/projectB", trusted: false },
     {
-      title: "keeps the parent's trust for an agent in its directory",
+      title: "leaves an agent in another directory untrusted under a trusted parent",
+      parentTrusted: true,
+      cwd: "/work/projectB",
+      trusted: false,
+    },
+    {
+      title: "keeps a trusted parent's trust for an agent in its directory",
+      parentTrusted: true,
       cwd: "/work/projectA/",
       trusted: true,
     },
-  ])("$title", async ({ cwd, trusted }) => {
-    await trustedParent.spawn(spec({ cwd }));
+    {
+      title: "leaves an agent in an untrusted parent's directory untrusted",
+      parentTrusted: false,
+      cwd: "/work/projectA",
+      trusted: false,
+    },
+  ])("$title", async ({ parentTrusted, cwd, trusted }) => {
+    await parentTrusting(parentTrusted).spawn(spec({ cwd }));
 
     expect(captured.loaderOptions[0].settingsManager.isProjectTrusted()).toBe(trusted);
   });

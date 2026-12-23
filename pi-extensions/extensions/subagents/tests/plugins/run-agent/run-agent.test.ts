@@ -366,14 +366,14 @@ describe("run_agent batches", () => {
   });
 
   it("starts nothing when an agent's cwd is not a directory", async () => {
-    const { run, runtime } = setup();
+    const { run, runtime, root } = setup();
 
     await expect(
       run([
         { agent: "scout", task: "a" },
-        { agent: "shell", task: "b", cwd: "/nonexistent/projectB" },
+        { agent: "shell", task: "b", cwd: "../missing" },
       ]),
-    ).rejects.toThrow('shell: cwd "/nonexistent/projectB" is not a directory. Nothing was started.');
+    ).rejects.toThrow(`shell: cwd ${join(root, "missing")} is not a directory. Nothing was started.`);
     expect(runtime.children).toEqual([]);
   });
 

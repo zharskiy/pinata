@@ -1089,6 +1089,64 @@ describe("pi adapter conformance", () => {
       expect(await mainSession({ disabled: ["mcp"] })).toBe(false);
       expect(await mainSession({ extensions: ["-builtin:mcp"] })).toBe(false);
     });
+
+    it("starts a project's mcp.json servers only when its session's settings trust the project", async () => {
+      const serversStarted = async (projectTrusted: boolean) => {
+        const agentDir = temp.make("pi-conformance-agent-");
+        const cwd = temp.make("pi-conformance-project-");
+        const started: string[] = [];
+        const server = (name: string) => ({ mcpServers: { [name]: { command: `${name}-server` } } });
+
+        vi.stubEnv("PI_CODING_AGENT_DIR", agentDir);
+        mkdirSync(join(cwd, ".pi"));
+        writeFileSync(join(agentDir, "mcp.json"), JSON.stringify(server("global")));
+        writeFileSync(join(cwd, ".pi", "mcp.json"), JSON.stringify(server("project")));
+
+        const settingsManager = pi.SettingsManager.inMemory({}, { projectTrusted });
+
+        const createTransport = (entry: { name: string }) => {
+          started.push(entry.name);
+          throw new Error("offline");
+        };
+
+        const loader = new pi.DefaultResourceLoader({
+          cwd,
+          agentDir,
+          settingsManager,
+          extensionFactories: [
+            {
+              name: "mcp",
+              factory: pi.createMcpExtension({ createTransport: createTransport as never }),
+              replaceable: true,
+              builtin: true,
+            },
+          ],
+        });
+
+        await loader.reload();
+
+        const { session } = await pi.createAgentSession({
+          cwd,
+          agentDir,
+          modelRuntime: await pi.ModelRuntime.create(),
+          model: offlineModel as never,
+          resourceLoader: loader,
+          settingsManager,
+          sessionManager: pi.SessionManager.inMemory(cwd),
+        });
+
+        await session.bindExtensions({ mode: "print" });
+        await vi.waitFor(() => expect(started).toContain("global"));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        session.dispose();
+
+        return started.sort();
+      };
+
+      expect(await serversStarted(false)).toEqual(["global"]);
+      expect(await serversStarted(true)).toEqual(["global", "project"]);
+    });
   });
 
   describe("main session skills", () => {
