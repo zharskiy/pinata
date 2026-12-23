@@ -86,7 +86,7 @@ Shipped agents name specific models. Without credentials for them, pick one of y
 | Key | Default | Meaning |
 |---|---|---|
 | `maxConcurrent` | `12` | Agents running at once across the whole tree; waiting agents hold no slot. |
-| `maxDepth` | `3` | Nesting depth, the main session being 1 (2 to 4). |
+| `maxDepth` | `3` | Deepest level a lead may run at, the main session being 1 (2 to 4); a lead there may start only chores. |
 | `maxChildrenPerAgent` | `6` | Agents one agent may start per run; the main session is not capped. |
 | `maxChainLength` | `3` | Links in one handoff chain. |
 | `softContextRatio` | `0.8` | Share of an agent's limit at which its view warns. |

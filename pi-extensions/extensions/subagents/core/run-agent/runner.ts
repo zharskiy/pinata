@@ -28,7 +28,6 @@ import {
   type AgentRunner,
   allowlist,
   type BatchItem,
-  canNest,
   chainLinks,
   chainTerminal,
   grantedSubagents,
@@ -788,7 +787,9 @@ export const createRunner = (deps: RunnerDeps): Runner => {
 
     const caller = deps.registry.get(callerId);
 
-    return caller ? grantedSubagents(deps.definitions, caller.agent) : [];
+    return caller
+      ? grantedSubagents(deps.definitions, caller.agent, caller.depth, deps.settings.maxDepth)
+      : [];
   };
 
   const callerSkills = (callerId: string) =>
@@ -867,10 +868,6 @@ export const createRunner = (deps: RunnerDeps): Runner => {
 
     const callerDepth = deps.registry.get(options.callerId)?.depth ?? 1;
     const depth = callerDepth + 1;
-
-    if (!canNest(callerDepth, deps.settings.maxDepth)) {
-      throw new Error(`maximum agent depth ${deps.settings.maxDepth} reached`);
-    }
 
     const capped = capError(options.callerId, items.length);
 

@@ -3,7 +3,6 @@ import {
   type AgentInternals,
   type AgentRegistry,
   type BatchItem,
-  canNest,
   chainTerminal,
   grantText,
   isNone,
@@ -60,9 +59,9 @@ const modelText = (agent: DelegateAgent) => {
   return agent.model ? `model ${agent.model}${thinking}` : `model of the main session${thinking}`;
 };
 
-const agentLine = (agent: DelegateAgent, limits: RunAgentLimits) => {
+const agentLine = (agent: DelegateAgent) => {
   const nested = agent.subagents ?? [];
-  const nests = !isNone(nested) && canNest(limits.callerDepth + 1, limits.maxDepth);
+  const nests = !isNone(nested);
   const spawns = nests
     ? `, may start ${nested === AGENT_SCOPE_ALL ? "any other agent" : grantText(nested)}`
     : "";
@@ -70,25 +69,19 @@ const agentLine = (agent: DelegateAgent, limits: RunAgentLimits) => {
   return `- ${agent.name}: ${agent.description} (${modelText(agent)}, context limit ${agent.limit} tokens${spawns})`;
 };
 
-const agentList = (agents: DelegateAgent[], limits: RunAgentLimits) => {
+const agentList = (agents: DelegateAgent[]) => {
   if (agents.length === 0) {
     return "- none: no agents are available to you; do not call this tool.";
   }
 
   return agents
     .toSorted((left, right) => left.name.localeCompare(right.name))
-    .map((agent) => agentLine(agent, limits))
+    .map(agentLine)
     .join("\n");
 };
 
-const depthRule = ({ callerDepth, maxDepth }: RunAgentLimits) => {
-  const childDepth = callerDepth + 1;
-  const nesting = canNest(childDepth, maxDepth)
-    ? "They may start only the subagents their own definition allows."
-    : "They cannot start agents of their own.";
-
-  return `- Depth: you run at depth ${callerDepth}; agents you start run at depth ${childDepth} of at most ${maxDepth}. ${nesting}`;
-};
+const depthRule = ({ callerDepth, maxDepth }: RunAgentLimits) =>
+  `- Depth: you run at depth ${callerDepth}; agents you start run at depth ${callerDepth + 1}. Agents at depth ${maxDepth} may start only agents that cannot start others.`;
 
 const capRule = ({ childCap }: RunAgentLimits) =>
   childCap === undefined
@@ -105,7 +98,7 @@ export const describeRunAgent = (
   [
     "Start one or more background agents as one batch. Each agent gets its own context window, works alone with no access to this conversation, and returns one result. The call returns at once with agent ids and you are woken once, with every result of the batch, when all of its agents are done; after starting a batch, end your turn.",
     "Agents you may start:",
-    agentList(allowedAgents, limits),
+    agentList(allowedAgents),
     [
       "Limits:",
       depthRule(limits),

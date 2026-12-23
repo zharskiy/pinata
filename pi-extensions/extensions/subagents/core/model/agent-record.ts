@@ -163,14 +163,22 @@ export type AgentDefinitions = {
   reload(): void;
 };
 
-export const grantedSubagents = (definitions: Pick<AgentDefinitions, "get" | "list">, agent: string) => {
+export const grantedSubagents = (
+  definitions: Pick<AgentDefinitions, "get" | "list">,
+  agent: string,
+  depth: number,
+  maxDepth: number,
+) => {
   const definition = definitions.get(agent);
   const names = definitions.list().map((known) => known.name);
+  const startable = (name: string) => {
+    const child = definitions.get(name);
 
-  return definition ? subagentNames(definition, names) : [];
+    return child !== undefined && (isLead(child) ? depth < maxDepth : depth <= maxDepth);
+  };
+
+  return definition ? subagentNames(definition, names).filter(startable) : [];
 };
-
-export const canNest = (depth: number, maxDepth: number) => depth < maxDepth;
 
 export type AgentMessage = RoutedMessage | CustomMessage;
 

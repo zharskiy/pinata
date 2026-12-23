@@ -2,7 +2,13 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadDefinitions } from "../../core/agent-definitions/loader.ts";
-import { type AgentRecord, chainLinks, chainTerminal, isLead } from "../../core/model/agent-record.ts";
+import {
+  type AgentRecord,
+  chainLinks,
+  chainTerminal,
+  grantedSubagents,
+  isLead,
+} from "../../core/model/agent-record.ts";
 import { agentDefinition, agentRecord } from "../support/agent-records.ts";
 import { tempDir } from "../support/subagents-harness.ts";
 
@@ -28,6 +34,26 @@ describe("isLead", () => {
       true,
       false,
     ]);
+  });
+});
+
+describe("grantedSubagents", () => {
+  const known = [
+    agentDefinition({ name: "boss", subagents: ["planner", "scout"] }),
+    agentDefinition({ name: "planner", subagents: ["scout"] }),
+    agentDefinition({ name: "scout", subagents: [] }),
+  ];
+  const definitions = {
+    get: (name: string) => known.find((entry) => entry.name === name),
+    list: () => known,
+  };
+
+  it.each([
+    { title: "grants leads and chores above maxDepth", depth: 2, expected: ["planner", "scout"] },
+    { title: "grants only chores at maxDepth", depth: 3, expected: ["scout"] },
+    { title: "grants nothing beyond maxDepth", depth: 4, expected: [] },
+  ])("$title", ({ depth, expected }) => {
+    expect(grantedSubagents(definitions, "boss", depth, 3)).toEqual(expected);
   });
 });
 

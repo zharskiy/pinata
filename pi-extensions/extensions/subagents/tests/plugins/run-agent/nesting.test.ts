@@ -12,7 +12,7 @@ import { runAgentPlugin } from "../../../api/plugins/run-agent.ts";
 import type { Runner } from "../../../core/run-agent/runner.ts";
 import { REPLY_RULE } from "../../../core/run-agent/task.ts";
 import type { RunAgentDetails, RunAgentParams } from "../../../core/run-agent/tools.ts";
-import { createHarness } from "../../support/subagents-harness.ts";
+import { agentFile, createHarness, writeAgent } from "../../support/subagents-harness.ts";
 
 const plugins = [agentRegistryPlugin, agentDefinitionsPlugin, runAgentPlugin, agentStatusPlugin];
 
@@ -79,7 +79,6 @@ describe("nested agents", () => {
     expect(description).toContain("- scout:");
     expect(description).toContain("- shell:");
     expect(description).not.toContain("- implementer:");
-    expect(description).toContain("you run at depth 2; agents you start run at depth 3 of at most 3");
 
     await runMain([{ agent: "scout", task: "look" }]);
 
@@ -95,11 +94,17 @@ describe("nested agents", () => {
     expect(nested.terminate).toBe(true);
   });
 
-  it("gives no agent tools at the depth cap", async () => {
-    const { startGeneral } = setup({ maxDepth: 2 });
-    const { child } = await startGeneral();
+  it("gives a lead at maxDepth the agent tools for its chores only", async () => {
+    const { root, host, runMain, runtime } = setup({ maxDepth: 2 });
 
-    expect(child.spec.customTools?.map((tool) => tool.name)).toEqual(["handoff"]);
+    writeAgent(root, "lead", agentFile("lead", { subagents: "[scout, planner]" }));
+    host.start();
+    await runMain([{ agent: "lead", task: "coordinate" }]);
+
+    const description = childTool(runtime.children[0], "run_agent").description;
+
+    expect(description).toContain("- scout:");
+    expect(description).not.toContain("- planner:");
   });
 
   it("starts grandchildren with the child as caller and wakes the child once, not the main session", async () => {

@@ -19,7 +19,6 @@ import {
   type AgentDefinition,
   type AgentRecord,
   allowlist,
-  canNest,
   grantedSubagents,
   isClosed,
   MAIN_CALLER,
@@ -92,7 +91,7 @@ export const runAgentPlugin: Plugin = {
 
     const childTools = (record: AgentRecord): AnyToolSpec[] => {
       const own = definitions.get(record.agent);
-      const allowed = grantedSubagents(definitions, record.agent)
+      const allowed = grantedSubagents(definitions, record.agent, record.depth, settings.maxDepth)
         .map((name) => definitions.get(name))
         .filter((definition): definition is AgentDefinition => definition !== undefined);
 
@@ -110,7 +109,7 @@ export const runAgentPlugin: Plugin = {
         ...(granted ? [services.require("fetchTool").tool()] : []),
       ];
 
-      if (allowed.length === 0 || !canNest(record.depth, settings.maxDepth)) {
+      if (allowed.length === 0) {
         return extra;
       }
 

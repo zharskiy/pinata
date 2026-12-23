@@ -29,7 +29,9 @@ describe("run_agent description", () => {
     expect(text).toContain(
       "- explorer: Searches the repo. (model of the main session, context limit 100000 tokens)\n- reviewer: Reviews a change. (model beta/nova-6-luna:high, context limit 80000 tokens)",
     );
-    expect(text).toContain("agents you start run at depth 2 of at most 3. They may start only the subagents");
+    expect(text).toContain(
+      "- Depth: you run at depth 1; agents you start run at depth 2. Agents at depth 3 may start only agents that cannot start others.",
+    );
     expect(text).toContain("at most 4 agents run at the same time");
   });
 
@@ -45,13 +47,6 @@ describe("run_agent description", () => {
     );
   });
 
-  it("does not promise nesting when the agents run at the depth cap", () => {
-    const text = describeRunAgent([general], { callerDepth: 1, maxDepth: 2, maxConcurrent: 4 }, GUIDE);
-
-    expect(text).not.toContain("may start explorer");
-    expect(text).toContain("They cannot start agents of their own.");
-  });
-
   it("adds the Cap line only when a child cap is given, after the depth rule", () => {
     const main = describeRunAgent(agents, { callerDepth: 1, maxDepth: 3, maxConcurrent: 4 }, GUIDE);
     const child = describeRunAgent(
@@ -62,7 +57,7 @@ describe("run_agent description", () => {
 
     expect(main).not.toContain("- Cap:");
     expect(child).toContain(
-      "They cannot start agents of their own.\n- Cap: you may start at most 6 agents in this run, across all your batches; further calls are refused. Never hand your whole task to another agent: if you cannot finish it, return `Status: partial` with what is left under Open.\n- Concurrency:",
+      "agents that cannot start others.\n- Cap: you may start at most 6 agents in this run, across all your batches; further calls are refused. Never hand your whole task to another agent: if you cannot finish it, return `Status: partial` with what is left under Open.\n- Concurrency:",
     );
   });
 });

@@ -429,10 +429,10 @@ describe("allowed subagents", () => {
     "Lead the work.",
   ].join("\n");
 
-  const setupLead = async () => {
-    const harness = setup({ maxDepth: 3 });
+  const setupLead = async (maxDepth = 3, subagents = "[scout]") => {
+    const harness = setup({ maxDepth });
 
-    writeAgent(harness.root, "lead", LEAD_AGENT);
+    writeAgent(harness.root, "lead", LEAD_AGENT.replace("subagents: [scout]", `subagents: ${subagents}`));
     harness.host.start();
 
     await harness.run([{ agent: "lead", task: "coordinate" }]);
@@ -455,6 +455,21 @@ describe("allowed subagents", () => {
     await flushMicrotasks();
 
     expect(started.records.map((record) => record.callerId)).toEqual([lead.id]);
+    expect(runtime.children).toHaveLength(2);
+  });
+
+  it("refuses a lead at maxDepth any lead and starts its chores one level deeper", async () => {
+    const { lead, runner, runtime } = await setupLead(2, "[scout, planner]");
+    const spawn = (agent: string) => runner.startBatch([{ agent, task: "x" }], { callerId: lead.id });
+
+    expect(() => spawn("planner")).toThrow("agent(s) not allowed for this caller: planner. Allowed: scout");
+    expect(runtime.children).toHaveLength(1);
+
+    const started = spawn("scout");
+
+    await flushMicrotasks();
+
+    expect(started.records.map((record) => record.depth)).toEqual([3]);
     expect(runtime.children).toHaveLength(2);
   });
 
