@@ -22,7 +22,7 @@ describe("isLead", () => {
     writeFileSync(join(dir, "chores", "mine.md"), file("mine", "[helper]"));
     writeFileSync(join(dir, "helper.md"), file("helper", "[]"));
 
-    const loaded = loadDefinitions([{ path: dir, source: "project" }]).definitions;
+    const loaded = loadDefinitions(dir).definitions;
 
     expect([loaded.get("mine"), loaded.get("helper")].map((entry) => entry && isLead(entry))).toEqual([
       true,

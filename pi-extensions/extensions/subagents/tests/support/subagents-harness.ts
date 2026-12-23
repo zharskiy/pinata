@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import type { AgentRuntime } from "../../../../platform/pi-adapter/index.ts";
 import {
@@ -12,7 +12,6 @@ import {
   usePrivateTmpdir,
   useTempDirs,
 } from "../../../../test/framework/index.ts";
-import { userAgentsDir } from "../../core/model/paths.ts";
 import type { Plugin } from "../../core/model/plugin.ts";
 import { defaultSettings, type Settings } from "../../core/model/settings.ts";
 import type { RunAgentParams } from "../../core/run-agent/tools.ts";
@@ -48,11 +47,21 @@ export const agentFile = (name: string, fields: Record<string, string> = {}, bod
   return `---\n${lines.join("\n")}\n---\n${body}`;
 };
 
-export const writeUserAgent = (host: Pick<FakeHost, "info">, name: string, text = agentFile(name)) => {
-  const dir = userAgentsDir(host.info);
+const packageCopy = (root: string) => join(root, "package");
 
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, `${name}.md`), text);
+export const copyPackage = (root: string) => {
+  ["agents", "prompts"].forEach((folder) => {
+    cpSync(join(PACKAGE_ROOT, folder), join(packageCopy(root), folder), { recursive: true });
+  });
+
+  return packageCopy(root);
+};
+
+export const writeAgent = (root: string, name: string, text = agentFile(name)) => {
+  const agents = join(packageCopy(root), "agents");
+  const shipped = ["leads", "chores"].map((group) => join(agents, group, `${name}.md`)).find(existsSync);
+
+  writeFileSync(shipped ?? join(agents, `${name}.md`), text);
 };
 
 export const pluginSettings = (overrides: Partial<Settings> = {}): Settings => ({
@@ -66,13 +75,14 @@ export const startPlugins = <R extends AgentRuntime>(
   runtime: R,
   plugins: Plugin[],
   overrides: Partial<Settings> = {},
+  root = PACKAGE_ROOT,
 ) => {
   const settings = pluginSettings(overrides);
 
   return startExtension({
     plugins,
     settings,
-    root: PACKAGE_ROOT,
+    root,
     runtime,
     host,
     disabled: settings.disabledPlugins,
@@ -95,9 +105,11 @@ export const createHarness = (plugins: Plugin[], { overrides = {}, beforeStart }
 
   const runtime = createFakeAgentRuntime(shippedModels());
 
+  const packageRoot = copyPackage(root);
+
   beforeStart?.({ root, host, runtime });
 
-  return { ...startPlugins(host, runtime, plugins, overrides), root };
+  return { ...startPlugins(host, runtime, plugins, overrides, packageRoot), root };
 };
 
 export const spawnAgents = async (

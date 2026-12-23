@@ -68,7 +68,6 @@ export {
   settingsPath,
   writeSettingsFile,
 } from "./plugin/settings-files.ts";
-export { projectPath } from "./project-dir.ts";
 export {
   RUN_MANIFEST,
   type RunManifest,

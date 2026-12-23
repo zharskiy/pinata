@@ -49,9 +49,9 @@ pi -e ./pinata/pi-extensions/extensions/subagents/index.ts   # this extension al
 
 Letter keys (`x`, `shift+x`, `r`, `c`) also work in Russian, Ukrainian and Belarusian layouts. Over SSH, copying needs a terminal that accepts OSC 52; set `PI_CLIPBOARD_OSC52=1` for a remote tmux attach.
 
-### Define your own agents
+### Agent files
 
-Agent files are Markdown with YAML frontmatter; quote a value that contains `: ` or ` #`. They load from the shipped agents, then `~/.pi/agent/agents/`, then `.pi/agents/` of a trusted project. A later file replaces an earlier one of the same `name`. An agent whose `subagents` names an agent that is not loaded does not load.
+Only the shipped agents in `agents/leads/` and `agents/chores/` load; `~/.pi/agent/agents/` and `.pi/agents/` are not read. Change an agent's model, thinking and skills with `/agents setup` or `pi-subagents.json`. Agent files are Markdown with YAML frontmatter:
 
 | Field | Default | Meaning |
 |---|---|---|

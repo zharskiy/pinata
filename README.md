@@ -89,7 +89,7 @@ Start pi and try:
 <summary>Coming from another tool</summary>
 
 - **Skills:** nothing to do when they live in `.agents/skills`. Pi reads `~/.agents/skills` and `.agents/skills` as well as its own `~/.pi/agent/skills` and `.pi/skills`.
-- **Agent definitions and instruction files:** pi reads `AGENTS.md` and `CLAUDE.md` as they are. Rewrite agents by hand as agent files (see [subagents](pi-extensions/extensions/subagents/README.md)), copying the old prompt into the body.
+- **Agent definitions and instruction files:** pi reads `AGENTS.md` and `CLAUDE.md` as they are. Other tools' agent definitions do not carry over: only [subagents](pi-extensions/extensions/subagents/README.md)' shipped agents run.
 - **MCP servers:** add them with `pi mcp add` or in `~/.pi/agent/mcp.json`, then `/reload`. OAuth sign-ins do not transfer: sign in again with `/mcp`.
 
 </details>

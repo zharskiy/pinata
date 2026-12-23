@@ -27,7 +27,7 @@ import {
   patchAgentFile,
   shippedGroup,
 } from "./agent-patch.ts";
-import { PACKAGE_ROOT, pluginSettings, tempDir } from "./subagents-harness.ts";
+import { copyPackage, PACKAGE_ROOT, pluginSettings, tempDir, writeAgent } from "./subagents-harness.ts";
 
 type LiveOptions = {
   agents: Record<string, AgentPatch>;
@@ -54,7 +54,6 @@ const liveAgentFile = (name: string, patch: AgentPatch) => {
 export const createLiveHarness = (label: string, options: LiveOptions) => {
   const root = tempDir("pi-subagents-live-");
   const project = join(root, "project");
-  const agentDir = join(root, "agent");
 
   const skillFiles = Object.entries(options.skills ?? {}).map(([name, text]) => {
     const path = join(root, "skills", name, "SKILL.md");
@@ -66,13 +65,13 @@ export const createLiveHarness = (label: string, options: LiveOptions) => {
   });
 
   mkdirSync(project, { recursive: true });
-  mkdirSync(join(agentDir, "agents"), { recursive: true });
 
+  const packageRoot = copyPackage(root);
   const expectedModels = new Map(
     Object.entries(options.agents).map(([name, patch]) => {
       const file = liveAgentFile(name, patch);
 
-      writeFileSync(join(agentDir, "agents", `${name}.md`), file.text);
+      writeAgent(root, name, file.text);
 
       return [name, file.model];
     }),
@@ -87,6 +86,7 @@ export const createLiveHarness = (label: string, options: LiveOptions) => {
     close: shutdown,
   } = startLiveExtension({
     extension,
+    root: packageRoot,
     settings: pluginSettings(options.settings),
     workDir: root,
     trusted: options.trusted,

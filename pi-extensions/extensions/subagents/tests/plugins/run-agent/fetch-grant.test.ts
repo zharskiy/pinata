@@ -5,7 +5,7 @@ import { agentRegistryPlugin } from "../../../api/plugins/agent-registry.ts";
 import { fetchToolPlugin } from "../../../api/plugins/fetch-tool.ts";
 import { runAgentPlugin } from "../../../api/plugins/run-agent.ts";
 import type { RunAgentDetails, RunAgentParams } from "../../../core/run-agent/tools.ts";
-import { createHarness, writeUserAgent } from "../../support/subagents-harness.ts";
+import { createHarness, writeAgent } from "../../support/subagents-harness.ts";
 
 const definition = (name: string, tools: string) =>
   `---\nname: ${name}\ndescription: d\nlimit: 50000\nsubagents: [scout]\nskills: []\ntools: ${tools}\n---\n`;
@@ -16,7 +16,7 @@ const setup = async (tools: string, overrides = {}) => {
     { overrides },
   );
 
-  writeUserAgent(harness.host, "worker", definition("worker", tools));
+  writeAgent(harness.root, "worker", definition("worker", tools));
   harness.host.start();
   harness.host.idle = false;
 

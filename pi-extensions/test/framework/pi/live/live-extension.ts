@@ -20,6 +20,7 @@ type LivePlugins<E extends EventMap, S, C> = LiveRun & {
 type LiveManaged<E extends EventMap, S, C> = LiveRun & {
   extension: ManagedExtension<E, S, C>;
   settings?: Partial<C>;
+  root?: string;
 };
 
 export type LiveExtensionOptions<E extends EventMap, S, C> = LivePlugins<E, S, C> | LiveManaged<E, S, C>;
@@ -48,7 +49,13 @@ export const startLiveExtension = <E extends EventMap, S, C>(options: LiveExtens
 
   const harness =
     "extension" in options
-      ? startExtension({ extension: options.extension, settings: options.settings, runtime, host })
+      ? startExtension({
+          extension: options.extension,
+          settings: options.settings,
+          root: options.root,
+          runtime,
+          host,
+        })
       : startExtension({
           plugins: options.plugins,
           settings: options.settings,

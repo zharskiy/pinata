@@ -11,7 +11,7 @@ import type { Runner } from "../../../core/run-agent/runner.ts";
 import { type RunAgentDetails, type RunAgentParams, runAgentTool } from "../../../core/run-agent/tools.ts";
 import { pendingRows } from "../../../ui/run-agent/pending-rows.ts";
 import { newAgentInput } from "../../support/agent-records.ts";
-import { createHarness, tempDir, writeUserAgent } from "../../support/subagents-harness.ts";
+import { createHarness, tempDir, writeAgent } from "../../support/subagents-harness.ts";
 
 type Agent = RunAgentParams["agents"][number];
 
@@ -62,7 +62,7 @@ const setup = (overrides = {}) => {
 const withWorker = (overrides = {}) => {
   const harness = setup(overrides);
 
-  writeUserAgent(harness.host, "worker", WORKER);
+  writeAgent(harness.root, "worker", WORKER);
   harness.host.start();
 
   return harness;

@@ -26,9 +26,7 @@ import type { SetupContext } from "../../ui/agent-setup/form.ts";
 import { setupForm } from "../../ui/agent-setup/setup-overlay.ts";
 
 const setupOrder = (left: AgentDefinition, right: AgentDefinition) =>
-  Number(!isLead(left)) - Number(!isLead(right)) ||
-  Number(left.source !== "builtin") - Number(right.source !== "builtin") ||
-  left.name.localeCompare(right.name);
+  Number(!isLead(left)) - Number(!isLead(right)) || left.name.localeCompare(right.name);
 
 type ResetWord = "reset-models" | "reset-skills";
 

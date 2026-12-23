@@ -4,7 +4,7 @@ import { agentDefinitionsPlugin } from "../../../api/plugins/agent-definitions.t
 import { agentRegistryPlugin } from "../../../api/plugins/agent-registry.ts";
 import { runAgentPlugin } from "../../../api/plugins/run-agent.ts";
 import type { RunAgentDetails, RunAgentParams } from "../../../core/run-agent/tools.ts";
-import { createHarness, writeUserAgent } from "../../support/subagents-harness.ts";
+import { createHarness, writeAgent } from "../../support/subagents-harness.ts";
 
 const setup = () => {
   const harness = createHarness([agentRegistryPlugin, agentDefinitionsPlugin, runAgentPlugin]);
@@ -50,9 +50,9 @@ describe("per-call model override", () => {
   });
 
   it("runs an agent file without a model line on the main session's model and thinking", async () => {
-    const { run, runtime, host } = setup();
+    const { run, runtime, host, root } = setup();
 
-    writeUserAgent(host, "plain");
+    writeAgent(root, "plain");
     host.start();
 
     await run([{ agent: "plain", task: "a" }]);

@@ -60,7 +60,7 @@ A key that keeps its name but changes meaning passes validation; only pinata's c
 Pinata knows no extension, so the fragment declares what they need:
 
 - `writeBack.add` lists each settings file to copy in and the keys that come back. `pi-subagents.json` leaves out `disabledPlugins` and `knowledgeTool`, which the extension trusts only from the Mac; `pi-prune.json` `days` is an enum because it drives deletions on the Mac. `pi-subagents-defaults.json`, which the company puts in the Mac's agent dir, lists none.
-- `agentFiles` copies in the user agents and the subagents' knowledge file.
+- `agentFiles` copies in the subagents' knowledge file.
 - `env.set` maps `$PINATA_SESSION_NOTICE` to update-notice's variable.
 - `daily` runs prune's sweep on the Mac once a day.
 

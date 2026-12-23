@@ -1,13 +1,8 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseFrontmatter } from "../../../../platform/pi-adapter/index.ts";
 import { unknownSkillsProblem } from "../model/agent-override.ts";
-import {
-  type AgentDefinition,
-  type AgentSource,
-  type DefinitionError,
-  subagentNames,
-} from "../model/agent-record.ts";
+import { type AgentDefinition, type DefinitionError, subagentNames } from "../model/agent-record.ts";
 import {
   AGENT_SCOPE_ALL,
   type AgentFrontmatter,
@@ -17,22 +12,17 @@ import {
 } from "../model/agent-schema.ts";
 import { FRONTMATTER_FIELDS, readField } from "./fields.ts";
 
-export type DefinitionDir = { path: string; source: AgentSource };
-
-type OverrideNotice = { level: "warning" | "info"; message: string };
-
 export type OverrideCheck = {
   overrides: AgentOverrides;
   skillNames: () => string[];
   modelProblem: (model: string) => string | undefined;
-  untrustedDir?: string;
 };
 
 type LoadResult = {
   definitions: Map<string, AgentDefinition>;
   errors: DefinitionError[];
   warnings: DefinitionError[];
-  notices: OverrideNotice[];
+  notices: string[];
 };
 
 const FIELD_KEYS: ReadonlySet<string> = new Set(FRONTMATTER_FIELDS.map((spec) => spec.key));
@@ -43,7 +33,6 @@ const definedText = (values: (string | undefined)[]) =>
 export const parseDefinition = (
   source: string,
   path: string,
-  dir: DefinitionDir,
 ): { definition?: AgentDefinition; errors: string[]; warnings: string[] } => {
   const parsed = parseFrontmatter(source);
 
@@ -78,7 +67,6 @@ export const parseDefinition = (
       ...frontmatter,
       thinking,
       prompt: body,
-      source: dir.source,
       path,
     },
   };
@@ -176,12 +164,8 @@ const pruneSubagentGraph = (definitions: Map<string, AgentDefinition>, errors: D
   pruneSubagentGraph(definitions, errors);
 };
 
-const markdownFiles = (dir: string): string[] => {
-  if (!existsSync(dir)) {
-    return [];
-  }
-
-  return readdirSync(dir, { withFileTypes: true })
+const markdownFiles = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true })
     .sort((left, right) => (left.name < right.name ? -1 : 1))
     .flatMap((entry) => {
       const path = join(dir, entry.name);
@@ -192,18 +176,6 @@ const markdownFiles = (dir: string): string[] => {
 
       return entry.isFile() && entry.name.endsWith(".md") ? [path] : [];
     });
-};
-
-const agentNamesIn = (dir: string) =>
-  new Set(
-    markdownFiles(dir)
-      .map((path) => {
-        const parsed = parseFrontmatter(readFileSync(path, "utf8"));
-
-        return "data" in parsed ? parsed.data.name : undefined;
-      })
-      .filter((name): name is string => typeof name === "string"),
-  );
 
 const modelNotice = (name: string, model: string | undefined, check: OverrideCheck) => {
   const problem = model === undefined || model === INHERIT_MODEL ? undefined : check.modelProblem(model);
@@ -236,9 +208,7 @@ const checkedOverride = (
   const badModel = modelNotice(name, override.model, check);
   const { skills, notice: badSkills } = checkedSkills(name, override.skills, loaded);
   const kept: AgentOverride = { ...override, model: badModel ? undefined : override.model, skills };
-  const notices = [badModel, badSkills]
-    .filter((message): message is string => message !== undefined)
-    .map((message): OverrideNotice => ({ level: "warning", message }));
+  const notices = [badModel, badSkills].filter((message): message is string => message !== undefined);
 
   return { kept, notices };
 };
@@ -268,30 +238,12 @@ const applyOverrides = (
   definitions: Map<string, AgentDefinition>,
   check: OverrideCheck,
   loaded: () => string[],
-) => {
-  const entries = Object.entries(check.overrides);
-
-  if (entries.length === 0) {
-    return [];
-  }
-
-  const untrustedDir = check.untrustedDir;
-  const untrusted = once(() => (untrustedDir ? agentNamesIn(untrustedDir) : new Set<string>()));
-
-  return entries.flatMap(([name, override]): OverrideNotice[] => {
+) =>
+  Object.entries(check.overrides).flatMap(([name, override]): string[] => {
     const definition = definitions.get(name);
 
-    if (!definition && untrusted().has(name)) {
-      return [
-        {
-          level: "info",
-          message: `agents.${name}: "${name}" is defined only in this project's .pi/agents, which is not trusted; override not applied`,
-        },
-      ];
-    }
-
     if (!definition) {
-      return [{ level: "warning", message: `agents.${name}: no agent named "${name}"; override ignored` }];
+      return [`agents.${name}: no agent named "${name}"; override ignored`];
     }
 
     const { kept, notices } = checkedOverride(name, override, check, loaded);
@@ -300,57 +252,39 @@ const applyOverrides = (
 
     return notices;
   });
-};
 
 const unknownFrontmatterSkills = (
   fromFiles: Map<string, AgentDefinition>,
   definitions: Map<string, AgentDefinition>,
-  paths: Map<string, string>,
   loaded: () => string[],
 ) =>
   [...definitions.values()].flatMap((definition): DefinitionError[] => {
-    const { name, skills } = definition;
+    const { name, skills, path } = definition;
     const problem =
       Array.isArray(skills) && skills.length > 0 && skills === fromFiles.get(name)?.skills
         ? unknownSkillsProblem(skills, loaded())
         : undefined;
 
-    return problem
-      ? [{ path: paths.get(name) ?? name, message: `skills ${problem}; those are not loaded` }]
-      : [];
+    return problem ? [{ path, message: `skills ${problem}; those are not loaded` }] : [];
   });
 
-export const loadDefinitions = (dirs: DefinitionDir[], check?: OverrideCheck): LoadResult => {
+export const loadDefinitions = (dir: string, check?: OverrideCheck): LoadResult => {
   const definitions = new Map<string, AgentDefinition>();
   const errors: DefinitionError[] = [];
   const warnings: DefinitionError[] = [];
-  const paths = new Map<string, string>();
 
-  dirs.forEach((dir) => {
-    const seen = new Map<string, string>();
+  markdownFiles(dir).forEach((path) => {
+    const parsed = parseDefinition(readFileSync(path, "utf8"), path);
 
-    markdownFiles(dir.path).forEach((path) => {
-      const parsed = parseDefinition(readFileSync(path, "utf8"), path, dir);
+    if (!parsed.definition) {
+      errors.push({ path, message: parsed.errors.join("; ") });
+      return;
+    }
 
-      if (!parsed.definition) {
-        errors.push({ path, message: parsed.errors.join("; ") });
-        return;
-      }
+    definitions.set(parsed.definition.name, parsed.definition);
 
-      const { name } = parsed.definition;
-      const earlier = seen.get(name);
-
-      if (earlier) {
-        warnings.push({ path, message: `agent "${name}" is also defined in ${earlier}; this file wins` });
-      }
-
-      seen.set(name, path);
-      paths.set(name, path);
-      definitions.set(name, parsed.definition);
-
-      parsed.warnings.forEach((message) => {
-        warnings.push({ path, message });
-      });
+    parsed.warnings.forEach((message) => {
+      warnings.push({ path, message });
     });
   });
 
@@ -364,7 +298,7 @@ export const loadDefinitions = (dirs: DefinitionDir[], check?: OverrideCheck): L
   const loaded = once(check.skillNames);
   const notices = applyOverrides(definitions, check, loaded);
 
-  warnings.push(...unknownFrontmatterSkills(fromFiles, definitions, paths, loaded));
+  warnings.push(...unknownFrontmatterSkills(fromFiles, definitions, loaded));
 
   return { definitions, errors, warnings, notices };
 };

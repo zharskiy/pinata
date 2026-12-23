@@ -12,7 +12,7 @@ import type { AgentStatusDetails, AgentStatusParams } from "../../../core/agent-
 import { type AgentRecord, MAIN_CALLER } from "../../../core/model/agent-record.ts";
 import type { Runner } from "../../../core/run-agent/runner.ts";
 import type { RunAgentParams, StopAgentDetails, StopAgentParams } from "../../../core/run-agent/tools.ts";
-import { createHarness, writeUserAgent } from "../../support/subagents-harness.ts";
+import { createHarness, writeAgent } from "../../support/subagents-harness.ts";
 
 const handoffText = (status: string) =>
   [
@@ -54,7 +54,7 @@ const setup = async (overrides = {}, agent = "scout") => {
   );
 
   if (agent === "blind") {
-    writeUserAgent(harness.host, "blind", BLIND_AGENT);
+    writeAgent(harness.root, "blind", BLIND_AGENT);
     harness.host.start();
   }
 

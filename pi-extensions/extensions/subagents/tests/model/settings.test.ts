@@ -117,7 +117,7 @@ describe("subagents settings", () => {
 
     expect(loaded.settings.agents).toEqual({ scout: { skills: [] }, reviewer: { thinking: "max" } });
     expect(loaded.errors).toEqual([
-      `${userFile}: agents.scout.tools cannot be overridden (only model, thinking, skills); write your own agent file instead`,
+      `${userFile}: agents.scout.tools cannot be overridden (only model, thinking, skills)`,
       `${userFile}: agents.scout.model must be [provider/]id[:thinking] or inherit[:thinking], without spaces`,
       `${userFile}: agents.scout.thinking must be one of off, minimal, low, medium, high, xhigh, max`,
       `${userFile}: agents.scout.skills entries must be names without commas, whitespace or control characters, got: bad name!`,
@@ -157,7 +157,7 @@ describe("subagents settings", () => {
     ]);
   });
 
-  it("merges agent defaults and overrides per agent and field, the trusted project last", () => {
+  it("merges agent defaults and overrides per agent and field, the trusted project last and an untrusted one never", () => {
     const { agentDir, cwd, userFile, projectFile, defaultsFile } = dirs();
 
     writeJson(defaultsFile, {
@@ -173,6 +173,10 @@ describe("subagents settings", () => {
       planner: { model: "acme/d", thinking: "low" },
       reviewer: { skills: [] },
     });
+    expect(loadSettings({ agentDir, cwd, projectTrusted: false }).settings.agents).toEqual({
+      scout: { model: "acme/u", thinking: "minimal", skills: ["docs"] },
+      planner: { model: "acme/d", thinking: "low" },
+    });
   });
 
   it("reads agent defaults from the user dir only and refuses skills", () => {
@@ -186,7 +190,7 @@ describe("subagents settings", () => {
 
     expect(loaded.settings.agents).toEqual({ scout: { model: "acme/d" } });
     expect(loaded.errors).toEqual([
-      `${defaultsFile}: agents.scout.skills cannot be overridden (only model, thinking); write your own agent file instead`,
+      `${defaultsFile}: agents.scout.skills cannot be overridden (only model, thinking)`,
       `${projectDefaults}: ignored, pi-subagents-defaults.json is read only from ${defaultsFile}`,
     ]);
   });

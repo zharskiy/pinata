@@ -85,10 +85,7 @@ const parseOverride = (name: string, raw: unknown, allowed: readonly string[]) =
   }
 
   const unknownKeys = Object.keys(raw).filter((key) => !allowed.includes(key));
-  const errors = unknownKeys.map(
-    (key) =>
-      `${name}.${key} cannot be overridden (only ${allowed.join(", ")}); write your own agent file instead`,
-  );
+  const errors = unknownKeys.map((key) => `${name}.${key} cannot be overridden (only ${allowed.join(", ")})`);
   const fields = allowed
     .filter((key) => raw[key] !== undefined)
     .map((key) => OVERRIDE_PARSERS[key](raw[key]));

@@ -100,8 +100,6 @@ export type AgentRecord = {
   graceEndsAt?: number;
 };
 
-export type AgentSource = "builtin" | "user" | "project";
-
 export const allowlist = (grant: Grant): string[] | undefined =>
   grant === AGENT_SCOPE_ALL ? undefined : grant;
 
@@ -126,7 +124,6 @@ export const subagentNames = (definition: Pick<AgentDefinition, "name" | "subage
 export type AgentInternals = {
   thinking?: string;
   prompt: string;
-  source: AgentSource;
   path: string;
 };
 

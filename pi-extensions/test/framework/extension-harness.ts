@@ -15,6 +15,7 @@ type PluginsOptions<E extends EventMap, S, C, R extends AgentRuntime> = {
 type ExtensionOptions<E extends EventMap, S, C, R extends AgentRuntime> = {
   extension: ManagedExtension<E, S, C>;
   settings?: Partial<C>;
+  root?: string;
   runtime: R;
   host?: FakeHost;
 };
@@ -29,7 +30,7 @@ const bootOn = <E extends EventMap, S, C, R extends AgentRuntime>(
   onError: (error: unknown) => void,
 ) => {
   if ("extension" in options) {
-    const root = options.extension.options.root;
+    const root = options.root ?? options.extension.options.root;
     const paths = { root, agentDir: host.info.agentDir };
 
     return {

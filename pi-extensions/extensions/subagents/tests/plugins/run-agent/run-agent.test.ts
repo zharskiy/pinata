@@ -9,7 +9,7 @@ import { runAgentPlugin } from "../../../api/plugins/run-agent.ts";
 import { SETUP_CALLER } from "../../../core/model/agent-record.ts";
 import type { Runner } from "../../../core/run-agent/runner.ts";
 import type { RunAgentDetails, RunAgentParams } from "../../../core/run-agent/tools.ts";
-import { agentFile, createHarness, PACKAGE_ROOT, writeUserAgent } from "../../support/subagents-harness.ts";
+import { agentFile, createHarness, PACKAGE_ROOT, writeAgent } from "../../support/subagents-harness.ts";
 
 const setup = (overrides = {}) => {
   const harness = createHarness([agentRegistryPlugin, agentDefinitionsPlugin, runAgentPlugin], { overrides });
@@ -355,8 +355,8 @@ describe("run_agent batches", () => {
   it("passes no tool allowlist for all and empty lists for [] at spawn", async () => {
     const harness = setup();
 
-    writeUserAgent(harness.host, "open");
-    writeUserAgent(harness.host, "closed", agentFile("closed", { tools: "[]" }));
+    writeAgent(harness.root, "open");
+    writeAgent(harness.root, "closed", agentFile("closed", { tools: "[]" }));
     harness.host.start();
 
     await harness.run([
@@ -432,7 +432,7 @@ describe("allowed subagents", () => {
   const setupLead = async () => {
     const harness = setup({ maxDepth: 3 });
 
-    writeUserAgent(harness.host, "lead", LEAD_AGENT);
+    writeAgent(harness.root, "lead", LEAD_AGENT);
     harness.host.start();
 
     await harness.run([{ agent: "lead", task: "coordinate" }]);
@@ -476,8 +476,8 @@ describe("allowed subagents", () => {
   it("lets a caller with subagents: all start every other agent but not itself", async () => {
     const harness = setup({ maxDepth: 3 });
 
-    writeUserAgent(
-      harness.host,
+    writeAgent(
+      harness.root,
       "lead",
       LEAD_AGENT.replace("subagents: [scout]", "subagents: all").replace(
         "description: Test agent that may only spawn the scout.",

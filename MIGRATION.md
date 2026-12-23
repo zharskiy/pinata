@@ -2,7 +2,7 @@
 
 <!-- @deprecated Remove after 2027-02-06: this file, its link in README.md and its entry in test/deprecations.test.ts. -->
 
-For a Mac on pinata 1.6.0 or 1.7; on 1.7 only steps 1.2, 2 and 6, the MCP note of step 5, the rows `pinata config` names and the prune note apply.
+For a Mac on pinata 1.6.0 or 1.7; on 1.7 only steps 1.2, 2, 4 and 6, the MCP note of step 5, the rows `pinata config` names and the prune note apply.
 
 ## 1. Before you update
 
@@ -17,7 +17,7 @@ pinata update
 
 Without `update.command` it ends with `unknown install option "--yes"`, which the old updater passes to the new `pinata install`. Pinata is updated: do step 3, then `pinata install`.
 
-Pinata no longer installs, updates or knows the extensions: run `pi install npm:@zharskiy/pinata@<version>` or `pi update`. Merge `env`, `agentFiles`, `writeBack.add` and `daily` of [config.fragment.json](examples/company/config.fragment.json) into your config, or the sandbox loses the extensions' settings and write-back, subagents' user agents, and update notices, and your Mac the daily prune.
+Pinata no longer installs, updates or knows the extensions: run `pi install npm:@zharskiy/pinata@<version>` or `pi update`. Merge `env`, `agentFiles`, `writeBack.add` and `daily` of [config.fragment.json](examples/company/config.fragment.json) into your config, or the sandbox loses the extensions' settings and write-back, subagents' knowledge file, and update notices, and your Mac the daily prune.
 
 ## 3. Fix the config
 
@@ -42,13 +42,9 @@ Old `sessions.host: false` sessions leave `/resume` and stay in `~/.pi/agent/ses
 
 Then add the recipe for each host from step 1.1. `GITLAB_TOKEN` and `GITLAB_HOST` from your shell no longer reach the sandbox; the glab recipe sets the token.
 
-## 4. Check agent files
+## 4. Your own agent files
 
-Agent files in `~/.pi/agent/agents/` and in each project's `.pi/agents/` are read as YAML now. A file that is not valid YAML does not load, and pi warns `pi-subagents: invalid agent file <path>: <message>`; the other files load.
-
-- Quote a value that holds `: `. Files `/agents create` wrote in 1.6.0 left the description unquoted, so check those first.
-- A ` # text` after a value is a comment, no longer part of the value: quote such a value too.
-- `null` and `~` read as no value. A key given twice, or text after a quoted value, is refused.
+Only the shipped agents load: agent files in `~/.pi/agent/agents/` and each project's `.pi/agents/` are no longer read, and stay where they are. Set a shipped agent's model, thinking and skills with `/agents setup`.
 
 ## 5. After the update
 
