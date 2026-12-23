@@ -5,8 +5,7 @@
 
 ### Bug Fixes
 
-* **package:** ship the pinata-tests skill ([e98e3c6](https://github.com/zharskiy/pinata/commit/e98e3c6461b637b9b6f42d225b6b426355d3c9bd))
-* **package:** ship the pinata-tests skill ([e80bf81](https://github.com/zharskiy/pinata/commit/e80bf814dcdb674d08e8aba937d0de435da87029))
+* **package:** The `implementer` and `reviewer` agents get their `pinata-tests` skill again; 1.9.0 was published without it, so pi warned that it was missing ([e80bf81](https://github.com/zharskiy/pinata/commit/e80bf814dcdb674d08e8aba937d0de435da87029))
 
 ## [1.9.0](https://github.com/zharskiy/pinata/compare/v1.8.0...v1.9.0) (2026-12-23)
 
