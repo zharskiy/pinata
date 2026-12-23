@@ -1,6 +1,6 @@
 ---
 name: pinata-simplicity
-description: Use when reviewing a diff, plan, spec, doc or test suite, and before handing off your own, to push back on over-engineering. Holds every element to the requirements (what it serves, evidence that the cases it handles occur, the simplest form that still meets them) without dropping anything that was asked for.
+description: Use when reviewing a diff, plan, spec, doc or test suite to push back on over-engineering. Holds every element to the requirements (what it serves, evidence that the cases it handles occur, the simplest form that still meets them) without dropping anything that was asked for.
 ---
 
 # Simplicity
@@ -46,7 +46,3 @@ An option, mode, guard, layer, phase or compatibility path the request did not a
 
 Each finding is one line someone can check and refute: the element, the requirement it serves or "none found", the evidence you checked, the simpler alternative (often "delete"), and what is lost if applied ("nothing", or the behaviour). In a review: `[severity] path:line - <element>: serves <requirement | none found>, <evidence> - <simpler alternative>; loses <nothing | what>`.
 Rank a dropped requirement high; an unneeded element that people outside the change will come to depend on (a user-facing option or flag, a published interface, a stored format, a plan phase) medium; anything local low. Report every element in scope that fails the questions: for a change, what it adds or alters; for an area or a document, all of it. An element that passes is not a finding.
-
-## Checking your own work
-
-Before handing off, put each element you added through the four questions and delete what fails. In the hand-off, name what you removed and any case you chose not to handle, so the reviewer can disagree; for anything you kept beyond the request, say which rule above lets it stay.
