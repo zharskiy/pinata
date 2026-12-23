@@ -4,11 +4,9 @@ import {
   type AgentRegistry,
   type BatchItem,
   chainTerminal,
-  grantText,
-  isNone,
   MAIN_CALLER,
 } from "../model/agent-record.ts";
-import { AGENT_SCOPE_ALL, type AgentFrontmatter } from "../model/agent-schema.ts";
+import type { AgentFrontmatter } from "../model/agent-schema.ts";
 import type { Runner } from "./runner.ts";
 import { REPLY_RULE } from "./task.ts";
 
@@ -43,8 +41,8 @@ type ToolDeps = {
 };
 
 type DelegateAgent = Pick<AgentFrontmatter, "name" | "description" | "limit"> &
-  Partial<Pick<AgentFrontmatter, "model" | "subagents">> &
-  Pick<AgentInternals, "thinking">;
+  Partial<Pick<AgentFrontmatter, "model">> &
+  Pick<AgentInternals, "thinking"> & { subagents?: string[] };
 
 type RunAgentLimits = {
   callerDepth: number;
@@ -61,10 +59,7 @@ const modelText = (agent: DelegateAgent) => {
 
 const agentLine = (agent: DelegateAgent) => {
   const nested = agent.subagents ?? [];
-  const nests = !isNone(nested);
-  const spawns = nests
-    ? `, may start ${nested === AGENT_SCOPE_ALL ? "any other agent" : grantText(nested)}`
-    : "";
+  const spawns = nested.length > 0 ? `, may start ${nested.join(", ")}` : "";
 
   return `- ${agent.name}: ${agent.description} (${modelText(agent)}, context limit ${agent.limit} tokens${spawns})`;
 };

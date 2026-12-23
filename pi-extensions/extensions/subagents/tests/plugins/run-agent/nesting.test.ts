@@ -107,6 +107,17 @@ describe("nested agents", () => {
     expect(description).not.toContain("- planner:");
   });
 
+  it("promises a lead listed at maxDepth only the chores it may start", () => {
+    const { root, host } = setup({ maxDepth: 2 });
+
+    writeAgent(root, "lead", agentFile("lead", { subagents: "[scout, planner]" }));
+    host.start();
+
+    const line = host.tool("run_agent").description.match(/^- lead: .*$/m)?.[0];
+
+    expect(line).toMatch(/, may start scout\)$/);
+  });
+
   it("starts grandchildren with the child as caller and wakes the child once, not the main session", async () => {
     const { startGeneral, spawnFrom, registry, runtime, host } = setup();
     const { record, child } = await startGeneral();

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { AnyToolSpec, ToolResult } from "../../../../platform/pi-adapter/index.ts";
 import { loadDefinitions } from "../../core/agent-definitions/loader.ts";
 import { knowledgeText } from "../../core/agent-definitions/prompt.ts";
+import { grantedSubagents } from "../../core/model/agent-record.ts";
 import { defaultSettings } from "../../core/model/settings.ts";
 import {
   describeRunAgent,
@@ -20,17 +21,20 @@ export const mainSessionPrompt = () => prompt("main-session.md");
 
 export const knowledgePrompt = (server: string) => knowledgeText(prompt("knowledge.md"), server) ?? "";
 
-const roster = () => {
-  const loaded = loadDefinitions(join(PACKAGE_ROOT, "agents"));
-
-  return Array.from(loaded.definitions.values()).sort((left, right) => left.name.localeCompare(right.name));
-};
-
 const runAgentDescription = () => {
   const settings = defaultSettings();
+  const loaded = loadDefinitions(join(PACKAGE_ROOT, "agents")).definitions;
+  const list = () => Array.from(loaded.values());
+  const definitions = { get: (name: string) => loaded.get(name), list };
+  const roster = list()
+    .sort((left, right) => left.name.localeCompare(right.name))
+    .map((agent) => ({
+      ...agent,
+      subagents: grantedSubagents(definitions, agent.name, 2, settings.maxDepth),
+    }));
 
   return describeRunAgent(
-    roster(),
+    roster,
     {
       callerDepth: 1,
       maxDepth: settings.maxDepth,

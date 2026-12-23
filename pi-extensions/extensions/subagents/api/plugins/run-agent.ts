@@ -84,7 +84,10 @@ export const runAgentPlugin: Plugin = {
 
     const describe = (allowed: AgentDefinition[], callerDepth: number, childCap?: number) =>
       describeRunAgent(
-        allowed,
+        allowed.map((agent) => ({
+          ...agent,
+          subagents: grantedSubagents(definitions, agent.name, callerDepth + 1, settings.maxDepth),
+        })),
         { callerDepth, maxDepth: settings.maxDepth, maxConcurrent: settings.maxConcurrent, childCap },
         guide,
       );
