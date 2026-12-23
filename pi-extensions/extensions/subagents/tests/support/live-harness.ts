@@ -61,7 +61,9 @@ export const createLiveHarness = (label: string, options: LiveOptions) => {
     mkdirSync(join(root, "skills", name), { recursive: true });
     writeFileSync(path, text);
 
-    return { name, description: "", scope: "user" as const, path };
+    const description = /^description: (.*)$/m.exec(text)?.[1] ?? "";
+
+    return { name, description, scope: "user" as const, path };
   });
 
   mkdirSync(project, { recursive: true });
