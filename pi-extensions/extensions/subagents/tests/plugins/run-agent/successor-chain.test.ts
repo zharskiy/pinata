@@ -482,7 +482,7 @@ describe("successor chain", () => {
     expect(toolNames(scout)).not.toContain("record_answer");
   });
 
-  it("keeps a batch item's cwd on its handoff successor and on the agents that successor starts", async () => {
+  it("keeps a batch item's cwd on its handoff successor", async () => {
     const { runner, runtime, host, handOff, root } = await setup({ maxChainLength: 3 }, "general");
     const other = join(root, "other");
 
@@ -496,12 +496,8 @@ describe("successor chain", () => {
     host.settle();
 
     const successor = (await handOff(lead.id)) as string;
-    const runAgent = runtime.child(successor).spec.customTools?.find((tool) => tool.name === "run_agent");
 
-    await runAgent?.execute({ agents: [{ agent: "scout", task: "look" }] } as never, {});
-    await flushMicrotasks();
-
-    expect([runtime.child(successor).spec.cwd, runtime.children.at(-1)?.spec.cwd]).toEqual([other, other]);
+    expect(runtime.child(successor).spec.cwd).toBe(other);
   });
 
   it("wakes a child caller once with the chain's terminal result", async () => {

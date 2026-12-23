@@ -161,7 +161,8 @@ describe("nested agents", () => {
       { agent: "shell", task: "check b", cwd: "sub" },
     ]);
 
-    expect(runtime.children.slice(1).map((child) => child.spec.cwd)).toEqual([
+    expect(runtime.children.map((child) => child.spec.cwd)).toEqual([
+      join(root, "other"),
       join(root, "other"),
       join(root, "other", "sub"),
     ]);

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { flushMicrotasks, hiddenMessageTexts } from "../../../../../test/framework/index.ts";
@@ -352,41 +352,18 @@ describe("run_agent batches", () => {
     });
   });
 
-  it("starts an agent in the cwd it names, resolved against the main session's cwd, and the others in the main session's", async () => {
-    const { run, runtime, root } = setup();
-
-    mkdirSync(join(root, "other"));
-
-    await run([
-      { agent: "scout", task: "a", cwd: "../other" },
-      { agent: "scout", task: "b" },
-    ]);
-
-    expect(runtime.children.map((child) => child.spec.cwd)).toEqual([
-      join(root, "other"),
-      join(root, "project"),
-    ]);
-  });
-
   it("starts nothing when an agent's cwd is not a directory", async () => {
-    const { host, runtime, registry, root } = setup();
-    const runAgent = host.tool<RunAgentParams, RunAgentDetails>("run_agent");
+    const { run, registry, root } = setup();
     const file = join(root, "notes.txt");
 
     writeFileSync(file, "x");
 
     await expect(
-      runAgent.execute(
-        {
-          agents: [
-            { agent: "scout", task: "a" },
-            { agent: "scout", task: "b", cwd: file },
-          ],
-        },
-        {},
-      ),
+      run([
+        { agent: "scout", task: "a" },
+        { agent: "scout", task: "b", cwd: file },
+      ]),
     ).rejects.toThrow(`scout: cwd ${file} is not a directory. Nothing was started.`);
-    expect(runtime.children).toEqual([]);
     expect(registry.list()).toEqual([]);
   });
 

@@ -143,7 +143,7 @@ const runAgentParameters = {
           cwd: {
             type: "string",
             description:
-              "Only for work in another project folder: that folder, absolute or relative to your cwd; the agent then reads that project's AGENTS.md. Relative paths in `task` and `files` then mean that folder, so write paths from your own folder as absolute. Omit to work in your cwd.",
+              "Only for work in another project folder: that folder, absolute or relative to your cwd; the agent then reads that project's AGENTS.md. Relative paths in `task` and `files` then mean that folder, so write paths from your own folder as absolute.",
           },
           model: {
             type: "string",

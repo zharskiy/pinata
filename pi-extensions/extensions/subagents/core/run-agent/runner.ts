@@ -827,8 +827,6 @@ export const createRunner = (deps: RunnerDeps): Runner => {
     return undefined;
   };
 
-  const callerCwd = (callerId: string) => launches.get(callerId)?.cwd ?? deps.session().cwd;
-
   const cwdError = (item: BatchItem, cwd: string) =>
     item.cwd && !isDirectorySync(cwd) ? `${item.agent}: cwd ${cwd} is not a directory.` : undefined;
 
@@ -899,7 +897,7 @@ export const createRunner = (deps: RunnerDeps): Runner => {
       throw new Error(`${skillErrors.join("\n")} Nothing was started.`);
     }
 
-    const base = callerCwd(options.callerId);
+    const base = launches.get(options.callerId)?.cwd ?? deps.session().cwd;
     const cwds = items.map((item) => (item.cwd ? resolve(base, item.cwd) : base));
     const cwdErrors = items
       .map((item, index) => cwdError(item, cwds[index]))
