@@ -329,7 +329,7 @@ describe("run_agent batches", () => {
   });
 
   it("gives each agent its own directory under the parent session, a manifest and the composed task", async () => {
-    const { run, runtime, registry, host, root } = setup();
+    const { run, runtime, registry, host } = setup();
 
     await run([{ agent: "scout", task: "find auth", files: ["src/a.ts"] }]);
 
@@ -342,7 +342,7 @@ describe("run_agent batches", () => {
     expect(child.spec.tools).toEqual(["read", "grep", "find", "ls"]);
     expect(child.spec.promptAppend[1]).toContain("# Agent: scout");
     expect(child.task).toBe(
-      `Task from main (agent id ${record.id}):\nAgent folder: ${record.dir}\nfind auth\n\nReply with your result; never call \`handoff\` unless the harness asks.\n\nInput files:\n- ${join(root, "project", "src", "a.ts")}`,
+      `Task from main (agent id ${record.id}):\nAgent folder: ${record.dir}\nfind auth\n\nReply with your result; never call \`handoff\` unless the harness asks.\n\nInput files:\n- src/a.ts`,
     );
     expect(JSON.parse(readFileSync(join(record.dir, "manifest.json"), "utf8"))).toMatchObject({
       id: record.id,

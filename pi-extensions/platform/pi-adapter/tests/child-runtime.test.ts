@@ -210,23 +210,36 @@ describe("child session MCP", () => {
 });
 
 describe("child project trust", () => {
-  const trustedMain = runtimeWith({
-    ctx: () => ({ ...parentCtx, cwd: "/work/a", isProjectTrusted: () => true }) as never,
-  });
+  const mainSession = (mainTrusted: boolean) =>
+    runtimeWith({
+      ctx: () => ({ ...parentCtx, cwd: "/work/a", isProjectTrusted: () => mainTrusted }) as never,
+    });
 
   beforeEach(() => {
     captured.loaderOptions.length = 0;
   });
 
   it.each([
-    { title: "keeps the main session's trust for a child in its cwd", cwd: "/work/a", trusted: true },
+    {
+      title: "keeps the main session's trust for a child in its cwd",
+      mainTrusted: true,
+      cwd: "/work/a",
+      trusted: true,
+    },
     {
       title: "runs a child in another folder untrusted even when the main session is trusted",
+      mainTrusted: true,
       cwd: "/work/b",
       trusted: false,
     },
-  ])("$title", async ({ cwd, trusted }) => {
-    await trustedMain.spawn(spec({ cwd }));
+    {
+      title: "runs a child in the main session's cwd untrusted when the main session is untrusted",
+      mainTrusted: false,
+      cwd: "/work/a",
+      trusted: false,
+    },
+  ])("$title", async ({ mainTrusted, cwd, trusted }) => {
+    await mainSession(mainTrusted).spawn(spec({ cwd }));
 
     expect(captured.loaderOptions[0].settingsManager.isProjectTrusted()).toBe(trusted);
   });

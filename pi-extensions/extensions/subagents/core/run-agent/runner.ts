@@ -918,7 +918,7 @@ export const createRunner = (deps: RunnerDeps): Runner => {
 
     const slots = (planned as ModelPlan[]).map(
       (plan, index): LaunchSlot => ({
-        item: { ...items[index], files: items[index].files?.map((file) => resolve(base, file)) },
+        item: items[index],
         definition: definitions[index],
         plan,
         cwd: cwds[index],
