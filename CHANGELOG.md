@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.9.0](https://github.com/zharskiy/pinata/compare/v1.8.0...v1.9.0) (2026-12-23)
+
+On upgrade: your own agent files in `~/.pi/agent/agents/` and `.pi/agents/` stop loading, and launcher config keys that were removed are refused as unknown; `MIGRATION.md` lists what to write instead.
+
+### Features
+
+* **subagents:** `/agents suggest` has an agent read the project and propose skills per lead, pre-filling the setup form; `/agents setup` no longer proposes any itself ([118f6dc](https://github.com/zharskiy/pinata/commit/118f6dc10118186c13fddee1f28c5c87443b1871), [d3d2efe](https://github.com/zharskiy/pinata/commit/d3d2efe6febd187cf5b185b247412838e4cc00d1), [1913a6e](https://github.com/zharskiy/pinata/commit/1913a6ebef5750a6bf5f5b85ef95b6a1f42db873))
+* **subagents:** `/agents reset-models` and `/agents reset-skills` remove your model, thinking or skill overrides from `pi-subagents.json` after you confirm ([118f6dc](https://github.com/zharskiy/pinata/commit/118f6dc10118186c13fddee1f28c5c87443b1871), [d3d2efe](https://github.com/zharskiy/pinata/commit/d3d2efe6febd187cf5b185b247412838e4cc00d1))
+* **subagents:** `~/.pi/agent/pi-subagents-defaults.json` sets default agent models beneath your own picks, so a company can ship defaults without overwriting them ([3c0514d](https://github.com/zharskiy/pinata/commit/3c0514d7fc92d63ea055c2531abab1f4d66fe306))
+* **subagents:** Shipped agents have new default models; without credentials for them, pick your own per agent with `/agents setup` ([eafed2b](https://github.com/zharskiy/pinata/commit/eafed2b46997880f55595e292d40f2283eaa9e25), [8c75c06](https://github.com/zharskiy/pinata/commit/8c75c063a1a7152f422526f5305c17542a7fac63))
+* **subagents:** Only the shipped agents load: agent files in `~/.pi/agent/agents/` and `.pi/agents/` are no longer read; set model, thinking and skills with `/agents setup` ([13e1776](https://github.com/zharskiy/pinata/commit/13e1776b763730879e2261d4478c3e2016e238b7))
+* **subagents:** `/agents create` is removed ([b01e386](https://github.com/zharskiy/pinata/commit/b01e38684654315167d7c416ec726d091cf891bd))
+* **subagents:** Agents no longer run in their own git worktree; ask in chat for work to be done in one ([9426651](https://github.com/zharskiy/pinata/commit/942665159fcf0177ebd630d11908b8a952338c9f))
+* **skills:** New `pinata-tests` skill guides the implementer and reviewer on which tests are worth writing ([bf03530](https://github.com/zharskiy/pinata/commit/bf03530a6b0deed2e137b55650cf086f976033eb), [9828ab8](https://github.com/zharskiy/pinata/commit/9828ab86fbf2a9e85f58284a534513d9d08215c6))
+* **skills:** New `pinata-simplicity` skill has the reviewer check a change for over-engineering ([e192a3f](https://github.com/zharskiy/pinata/commit/e192a3f93cc76ec654975a1543892884a6d7b75e), [43f4edb](https://github.com/zharskiy/pinata/commit/43f4edbe55736012eabc699d37cead756011e562))
+
+### Bug Fixes
+
+* **launcher:** The user config accepts only the keys in use; a removed key such as `mounts.binds` or `egress.deny` now stops `pinata config` and every launch until it is fixed ([e78a8d5](https://github.com/zharskiy/pinata/commit/e78a8d51c6bb120487e843d81b3746c4d82b9065))
+
 ## [1.8.0](https://github.com/zharskiy/pinata/compare/v1.7.3...v1.8.0) (2026-12-22)
 
 ### Features
