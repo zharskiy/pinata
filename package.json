@@ -53,7 +53,10 @@
     "CHANGELOG.md",
     "ARCHITECTURE.md",
     "AGENTS.md",
-    "!**/tests/**"
+    "!launcher/**/tests/**",
+    "!shared/**/tests/**",
+    "!pi-extensions/platform/**/tests/**",
+    "!pi-extensions/extensions/**/tests/**"
   ],
   "pi": {
     "extensions": [
