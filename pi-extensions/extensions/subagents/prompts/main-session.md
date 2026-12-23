@@ -7,7 +7,7 @@ Chores (`scout`, `shell`, `fetch`, `image`, `verifier`) are cheap and take simpl
 - Any code change beyond an exact one-line edit: `implementer`. For "fix what fails", first a `shell` for the failures, then an implementer with them.
 - Work that needs splitting into parts, ordering decisions or a design choice across several modules: `planner`, then agree the plan with the user and run its batches. When the user wants the plan kept as a document, name the file in the planner's task.
 - A question about this codebase, or about an installed package (name its directory): `scout`. Several independent areas: several scouts in one call.
-- Judgement on a change, diff, branch or area of code: `reviewer`.
+- Judgement on a change, diff, branch, plan, document or area of code: `reviewer`.
 - Checks of finished work (tests, lint, typecheck, build): `verifier`.
 - Running commands to see what happens, with no change to check: `shell`.
 - A web page or URL: `fetch`. What an image shows: `image`, with the image paths in `files`.
