@@ -12,10 +12,14 @@ import {
   scrolledLines,
   TAB_SWITCH_HINT,
 } from "../../../../platform/ui-kit/index.ts";
-import type { AgentKind } from "../../core/agent-setup/agent-template.ts";
 import { SCOPES } from "../../core/agent-setup/scope.ts";
 import { grantOrNone } from "../../core/model/agent-record.ts";
-import { AGENT_SCOPE_ALL, ALL_SKILLS_TEXT, INHERIT_MODEL } from "../../core/model/agent-schema.ts";
+import {
+  AGENT_SCOPE_ALL,
+  type AgentKind,
+  ALL_SKILLS_TEXT,
+  INHERIT_MODEL,
+} from "../../core/model/agent-schema.ts";
 import { alignRight } from "../components/format.ts";
 import {
   BLOCK_ROWS,
@@ -68,7 +72,7 @@ const TITLES: Record<Field, string> = {
 
 const NOUNS: Record<Field, string> = { model: "model", thinking: "level", skills: "skill" };
 
-const TOOLS_NOTE = "fixed per agent; /agents create makes your own";
+const TOOLS_NOTE = "fixed per agent";
 
 const MCP_ON = "on: the MCP servers in mcp.json, shared by every agent with mcp: true";
 

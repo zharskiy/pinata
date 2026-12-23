@@ -34,7 +34,7 @@ Background agents the main session starts with `run_agent`, each an in-process p
 - Custom message and entry types are built from `NAMESPACE` (`core/model/paths.ts`) and stored in session files, where the agent view reads the `pi-subagents:prompt-record` entry back. Keep the names stable so saved sessions still render.
 - A lead is any agent whose `subagents` grant is not none; overrides cannot change the role because they carry no `subagents`.
 - `general` may start only chores: a lead it started would run at the depth cap and could start no helpers of its own.
-- `agent_skills_proposal` takes arrays rather than maps so strict tool schemas accept it.
+- `/agents suggest` runs `general` under `SETUP_CALLER`, which the runner grants like the main session (agents, skills, no spawn cap) but gives no outbox, so nothing it starts posts to the main session. `agent_skills_proposal` takes arrays rather than maps so strict tool schemas accept it.
 - Letter hotkeys match `KeyPress.shortcut`, not `char`, so they work in Cyrillic layouts.
 - `api/`, `core/` and `ui/` keep basenames unique within the extension; no test checks this. The layer import rules and that evals import only `tests/support/` are enforced by `biome.json`.
 

@@ -21,7 +21,7 @@ export const mainSessionPrompt = () => prompt("main-session.md");
 export const knowledgePrompt = (server: string) => knowledgeText(prompt("knowledge.md"), server) ?? "";
 
 const roster = () => {
-  const loaded = loadDefinitions([{ path: join(PACKAGE_ROOT, "agents"), source: "builtin" }]);
+  const loaded = loadDefinitions(join(PACKAGE_ROOT, "agents"));
 
   return Array.from(loaded.definitions.values()).sort((left, right) => left.name.localeCompare(right.name));
 };

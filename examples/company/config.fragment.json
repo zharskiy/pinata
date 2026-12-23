@@ -4,11 +4,10 @@
   },
   "env": {
     "set": {
-      "PI_SUBAGENTS_USER_SCOPE": "read-only",
       "PI_UPDATE_NOTICE_JSON": "$PINATA_SESSION_NOTICE"
     }
   },
-  "agentFiles": ["agents", "pi-subagents-knowledge.md"],
+  "agentFiles": ["pi-subagents-knowledge.md"],
   "daily": [["$PINATA_PI", "--no-session", "-p", "/prune sweep"]],
   "writeBack": {
     "add": {

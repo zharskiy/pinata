@@ -22,9 +22,7 @@ describe("agent setup rendering", () => {
     expect(lines).toContain("   Skills    all (every skill of the agent's caller)");
     expect(lines).toContain("   Previous  all · acme/big · high (in use)");
     expect(lines.some((line) => line.includes("Suggested"))).toBe(false);
-    expect(lines.some((line) => line === " Tools: all; fixed per agent; /agents create makes your own")).toBe(
-      true,
-    );
+    expect(lines.some((line) => line === " Tools: all; fixed per agent")).toBe(true);
     expect(lines.some((line) => line.startsWith(" MCP: on"))).toBe(true);
   });
 

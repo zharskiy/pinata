@@ -1,11 +1,10 @@
 import { join } from "node:path";
 import { reportSettingsErrors } from "../../../../platform/extension-manager/index.ts";
-import type { SessionInfo } from "../../../../platform/pi-adapter/index.ts";
-import { type DefinitionDir, loadDefinitions } from "../../core/agent-definitions/loader.ts";
+import { loadDefinitions } from "../../core/agent-definitions/loader.ts";
 import { assemblePromptAppend, knowledgeText } from "../../core/agent-definitions/prompt.ts";
 import type { AgentDefinitions } from "../../core/model/agent-record.ts";
 import { resolutionProblem } from "../../core/model/model-resolution.ts";
-import { NAMESPACE, projectAgentsDir, readPrompt, userAgentsDir } from "../../core/model/paths.ts";
+import { NAMESPACE, readPrompt } from "../../core/model/paths.ts";
 import type { Plugin } from "../../core/model/plugin.ts";
 import { reloadSettings } from "../../core/model/settings.ts";
 
@@ -14,11 +13,11 @@ export const agentDefinitionsPlugin: Plugin = {
   enable: ({ host, runtime, services, settings, paths }) => {
     const basePrompt = readPrompt(paths.root, "base-system-prompt.md");
     const knowledgeTemplate = readPrompt(paths.root, "knowledge.md");
-    const builtin: DefinitionDir = { path: join(paths.root, "agents"), source: "builtin" };
+    const agentsDir = join(paths.root, "agents");
     const reported = new Set<string>();
     const reportSettings = reportSettingsErrors(host, NAMESPACE);
 
-    let loaded = loadDefinitions([builtin]);
+    let loaded = loadDefinitions(agentsDir);
 
     const notifyOnce = (message: string, level: "warning" | "info") => {
       if (!reported.has(message)) {
@@ -41,19 +40,11 @@ export const agentDefinitionsPlugin: Plugin = {
       };
     };
 
-    const load = (info: SessionInfo) => {
-      const dirs: DefinitionDir[] = [builtin, { path: userAgentsDir(info), source: "user" }];
-      const projectAgents = projectAgentsDir(info);
-
-      if (info.projectTrusted) {
-        dirs.push({ path: projectAgents, source: "project" });
-      }
-
-      loaded = loadDefinitions(dirs, {
+    const load = () => {
+      loaded = loadDefinitions(agentsDir, {
         overrides: settings.agents,
         skillNames: () => runtime.skillNames(),
         modelProblem: modelChecker(),
-        untrustedDir: info.projectTrusted ? undefined : projectAgents,
       });
 
       loaded.errors.forEach((error) => {
@@ -64,16 +55,12 @@ export const agentDefinitionsPlugin: Plugin = {
         notifyOnce(`${NAMESPACE}: agent file ${warning.path}: ${warning.message}`, "warning");
       });
 
-      loaded.notices.forEach((notice) => {
-        reportSettings([notice.message], notice.level);
-      });
+      reportSettings(loaded.notices);
     };
 
     const reload = () => {
-      const info = host.session();
-
-      reloadSettings(settings, info, runtime, reportSettings);
-      load(info);
+      reloadSettings(settings, host.session(), runtime, reportSettings);
+      load();
     };
 
     const knowledge = () =>

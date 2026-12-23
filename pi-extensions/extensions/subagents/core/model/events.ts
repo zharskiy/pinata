@@ -8,7 +8,7 @@ export type BusEvents = {
   "agent:closed": AgentRecord;
   "agent:usage": { id: string; usage: UsageTotals; model: string };
   "batch:started": { batchId: string; callerId: string };
-  "batch:settled": { batchId: string };
+  "batch:settled": { batchId: string; shutdown: boolean };
 };
 
 export type Bus = CoreBus<BusEvents>;

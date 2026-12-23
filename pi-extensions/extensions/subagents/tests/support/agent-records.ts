@@ -43,7 +43,6 @@ export const agentDefinition = (patch: Partial<AgentDefinition> & Pick<AgentDefi
     skills: [],
     subagents: ["scout"],
     prompt: "",
-    source: "builtin",
     path: `/pkg/agents/leads/${patch.name}.md`,
     ...patch,
   }) as AgentDefinition;

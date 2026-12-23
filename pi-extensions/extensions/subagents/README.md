@@ -42,17 +42,18 @@ pi -e ./pinata/pi-extensions/extensions/subagents/index.ts   # this extension al
 | Try | What happens |
 |---|---|
 | Ask for work that splits well, like "find every place we parse dates and review them" | The main session calls `run_agent`, ends its turn and is woken with every result once the batch is done. |
-| `/agents` | A menu: view running and finished agents, earlier runs of this session included, set up models and skills, or create an agent. In an agent's view, `r` expands the request sent to the model and `c` copies it. |
-| `/agents setup` | The main session proposes up to five skills per lead from what it sees of the project, then a form lets you change model, thinking level and, for leads, skills. |
-| `/agents create` | The main session asks what the new agent should do and writes its file; run `/reload` afterwards. In pinata's sandbox, with the rollout example's config, the user agents dir is the host's and read-only, so it writes only project agents and refuses an untrusted project or a name without `project`. |
+| `/agents` | A menu: view running and finished agents, earlier runs of this session included, set up models and skills, have an agent suggest skills, or reset models or skills. In an agent's view, `r` expands the request sent to the model and `c` copies it. |
+| `/agents setup` | A form for model and thinking level per agent and, for leads, skills. |
+| `/agents suggest` | Starts the `general` agent, on its own model, to read the project and propose up to five skills per lead, and opens its live view while it works. Closing the view stops the agent and the agents it started; when its proposal is ready the view closes and the setup form opens pre-filled with it. Nothing enters the main session. |
+| `/agents reset-models`, `/agents reset-skills` | After you confirm, removes the `model` and `thinking` (or `skills`) overrides from the `pi-subagents.json` files, keeping their other settings. `pi-subagents-defaults.json` is never changed, so its models apply again. |
 | "stop the reviewer, I changed my mind" | The main session calls `stop_agent`; the agent stops at once and its partial output still arrives with its batch. |
 | Esc in an empty prompt while agents run | Asks whether to stop them. Stopped agents get `stopGraceSeconds` to answer a last message. While agents run, use `/tree` instead of double Esc. |
 
 Letter keys (`x`, `shift+x`, `r`, `c`) also work in Russian, Ukrainian and Belarusian layouts. Over SSH, copying needs a terminal that accepts OSC 52; set `PI_CLIPBOARD_OSC52=1` for a remote tmux attach.
 
-### Define your own agents
+### Agent files
 
-Agent files are Markdown with YAML frontmatter; quote a value that contains `: ` or ` #`. They load from the shipped agents, then `~/.pi/agent/agents/`, then `.pi/agents/` of a trusted project. A later file replaces an earlier one of the same `name`. An agent whose `subagents` names an agent that is not loaded does not load.
+Only the shipped agents in `agents/leads/` and `agents/chores/` load; `~/.pi/agent/agents/` and `.pi/agents/` are not read. Change an agent's model, thinking and skills with `/agents setup` or `pi-subagents.json`. Agent files are Markdown with YAML frontmatter:
 
 | Field | Default | Meaning |
 |---|---|---|
@@ -75,12 +76,12 @@ Shipped agents name specific models. Without credentials for them, pick one of y
 - An agent's handoff chain looks like one agent to its caller: one result, and any id of the chain reaches its live link.
 - An agent that hands off while its own helpers run waits for them; its successor starts with their results.
 - Results that arrive after session-limits asked for a handoff go into the new session's seed.
-- A save in `/agents setup` reaches agents started afterwards; running agents keep their settings.
+- A save or reset in `/agents` reaches agents started afterwards; running agents keep their settings.
 - The list keeps finished agents across `/reload` and resume, and a session started by a handoff, `/fork` or `/clone` also lists the previous session's agents. With [prune](../prune/README.md) on, old runs are removed with their sessions.
 
 ## Settings
 
-`~/.pi/agent/pi-subagents.json`, overridden key by key by `.pi/pi-subagents.json` in a trusted project. Read at session start and after an `/agents setup` save.
+`~/.pi/agent/pi-subagents.json`, overridden key by key by `.pi/pi-subagents.json` in a trusted project. Read at session start and after an `/agents` save or reset.
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -100,9 +101,9 @@ Shipped agents name specific models. Without credentials for them, pick one of y
 | `disabledPlugins` | `[]` | User file only. Parts to switch off, such as `interrupt` or `agent-panel`. |
 | `knowledgeTool` | unset | User file only. An MCP server name; the main session and agents with MCP are told to search it first. `~/.pi/agent/pi-subagents-knowledge.md` replaces the text, with `{{server}}` for the tool prefix. |
 
-`~/.pi/agent/pi-subagents-defaults.json`, read from the user dir only, holds default agent models as `{ "agents": { "<name>": { "model", "thinking" } } }`; each field sits over the agent file and under both `pi-subagents.json` files. `/agents setup` never writes it.
+`~/.pi/agent/pi-subagents-defaults.json`, read from the user dir only, holds default agent models as `{ "agents": { "<name>": { "model", "thinking" } } }`; each field sits over the agent file and under both `pi-subagents.json` files. `/agents` never writes it.
 
-Saving to the project creates `.pi/` when needed with a `.pi/.gitignore` of `*`; delete that file to track `.pi/`. In an untrusted project `/agents setup` saves to the user file.
+Saving to the project creates `.pi/` when needed with a `.pi/.gitignore` of `*`; delete that file to track `.pi/`. In an untrusted project `/agents setup` saves to, and the resets change, only the user file.
 
 ## Development
 

@@ -20,7 +20,7 @@ export const plugins: Plugin[] = [
   limitsPlugin,
   agentPanelPlugin,
   interruptPlugin,
-  agentSetupPlugin(process.env.PI_SUBAGENTS_USER_SCOPE === "read-only"),
+  agentSetupPlugin,
   agentViewPlugin,
   fetchToolPlugin,
 ];

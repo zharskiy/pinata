@@ -9,7 +9,12 @@ import {
   parseDefinition,
 } from "../../../core/agent-definitions/loader.ts";
 import { assemblePromptAppend, knowledgeText } from "../../../core/agent-definitions/prompt.ts";
-import { createHarness, PACKAGE_ROOT, tempDir } from "../../support/subagents-harness.ts";
+import {
+  createHarness,
+  PACKAGE_ROOT,
+  tempDir,
+  writeAgent as writePackageAgent,
+} from "../../support/subagents-harness.ts";
 
 const writeAgent = (dir: string, file: string, content: string) => {
   mkdirSync(dir, { recursive: true });
@@ -32,7 +37,6 @@ describe("agent definition parsing", () => {
     const parsed = parseDefinition(
       "---\nname: a\ndescription: d\ntools: read, ls\nskills: []\nmcp: true\nlimit: 60000\nsubagents: []\nmodel: acme/model-a:low\n---\nDo it.",
       "/x/a.md",
-      { path: "/x", source: "user" },
     );
 
     expect(parsed.errors).toEqual([]);
@@ -45,7 +49,6 @@ describe("agent definition parsing", () => {
       model: "acme/model-a",
       thinking: "low",
       prompt: "Do it.",
-      source: "user",
     });
   });
 
@@ -53,7 +56,6 @@ describe("agent definition parsing", () => {
     const parsed = parseDefinition(
       "---\nname: bad name\nthinking: high\nlimit: 10\nsubagents: 3\nmodel: nova 6\nmcp: maybe\n---\n",
       "/x/bad.md",
-      { path: "/x", source: "user" },
     );
 
     expect(parsed.definition).toBeUndefined();
@@ -70,10 +72,7 @@ describe("agent definition parsing", () => {
   });
 
   it("requires limit and every list field", () => {
-    const parsed = parseDefinition("---\nname: a\ndescription: d\n---\n", "/x/a.md", {
-      path: "/x",
-      source: "user",
-    });
+    const parsed = parseDefinition("---\nname: a\ndescription: d\n---\n", "/x/a.md");
 
     expect(parsed.definition).toBeUndefined();
     expect(parsed.errors).toEqual([
@@ -90,7 +89,6 @@ describe("model field", () => {
     parseDefinition(
       `---\nname: a\ndescription: d\nlimit: 50000\n${lists(extra)}subagents: []\n${extra}\n---\n`,
       "/x/a.md",
-      { path: "/x", source: "user" },
     );
 
   it("accepts a bare model name and a thinking suffix, and inherits the thinking level without one", () => {
@@ -105,24 +103,14 @@ describe("model field", () => {
 });
 
 describe("agent overrides", () => {
-  const dirs = () => {
-    const root = tempDir();
-    const shipped = join(root, "shipped");
-    const user = join(root, "user");
-
+  const shipped = () => {
+    const dir = tempDir();
     const fields = "subagents: []\nmodel: acme/one:low";
 
-    writeAgent(shipped, "a.md", agentFile("a", "shipped", `${fields}\nskills: [docs]`));
-    writeAgent(shipped, "b.md", agentFile("b", "shipped b", fields));
+    writeAgent(dir, "a.md", agentFile("a", "shipped", `${fields}\nskills: [docs]`));
+    writeAgent(dir, "b.md", agentFile("b", "shipped b", fields));
 
-    return {
-      root,
-      list: [
-        { path: shipped, source: "builtin" as const },
-        { path: user, source: "user" as const },
-      ],
-      user,
-    };
+    return dir;
   };
 
   const check = (
@@ -135,19 +123,15 @@ describe("agent overrides", () => {
     ...extra,
   });
 
-  it("applies the override field by field on whichever file won, skills included on b, a chore by its empty subagents grant", () => {
-    const { list, user } = dirs();
-
-    writeAgent(user, "a.md", agentFile("a", "user", "subagents: []\nmodel: acme/two:high\nskills: [git]"));
-
-    const result = loadDefinitions(list, check({ a: { thinking: "medium" }, b: { skills: ["git"] } }));
+  it("applies the override field by field, skills included on b, a chore by its empty subagents grant", () => {
+    const result = loadDefinitions(shipped(), check({ a: { thinking: "medium" }, b: { skills: ["git"] } }));
 
     expect(result.notices).toEqual([]);
     expect(result.definitions.get("a")).toMatchObject({
-      description: "user",
-      model: "acme/two",
+      description: "shipped",
+      model: "acme/one",
       thinking: "medium",
-      skills: ["git"],
+      skills: ["docs"],
     });
     expect(result.definitions.get("b")).toMatchObject({
       model: "acme/one",
@@ -157,10 +141,8 @@ describe("agent overrides", () => {
   });
 
   it("replaces model and skills, keeps the file's thinking, and clears the model for inherit", () => {
-    const { list } = dirs();
-
     const result = loadDefinitions(
-      list,
+      shipped(),
       check({ a: { model: "acme/three", skills: [] }, b: { model: "inherit", thinking: "off" } }),
     );
 
@@ -169,10 +151,8 @@ describe("agent overrides", () => {
   });
 
   it("warns about a model or skills that fail the check and drops only that field", () => {
-    const { list } = dirs();
-
     const result = loadDefinitions(
-      list,
+      shipped(),
       check({ a: { model: "other/x", thinking: "high", skills: ["docs", "lint"] } }),
     );
 
@@ -182,23 +162,20 @@ describe("agent overrides", () => {
       skills: ["docs"],
     });
     expect(result.notices).toEqual([
-      { level: "warning", message: 'agents.a.model "other/x": matches no available model; dropped' },
-      {
-        level: "warning",
-        message:
-          "agents.a.skills names unknown skill(s) lint (available skills: docs, git); those are dropped",
-      },
+      'agents.a.model "other/x": matches no available model; dropped',
+      "agents.a.skills names unknown skill(s) lint (available skills: docs, git); those are dropped",
     ]);
   });
 
   it("keeps only the known skills of an override over a file that grants all, none when no name is known", () => {
-    const { list } = dirs();
-
-    const result = loadDefinitions(list, check({ a: { skills: ["lint"] }, b: { skills: ["git", "lint"] } }));
+    const result = loadDefinitions(
+      shipped(),
+      check({ a: { skills: ["lint"] }, b: { skills: ["git", "lint"] } }),
+    );
 
     expect(result.definitions.get("a")).toMatchObject({ skills: [] });
     expect(result.definitions.get("b")).toMatchObject({ skills: ["git"] });
-    expect(result.notices.map((notice) => notice.message)).toEqual([
+    expect(result.notices).toEqual([
       "agents.a.skills names unknown skill(s) lint (available skills: docs, git); those are dropped",
       "agents.b.skills names unknown skill(s) lint (available skills: docs, git); those are dropped",
     ]);
@@ -213,7 +190,7 @@ describe("subagent graph validation", () => {
       writeAgent(dir, `${name}.md`, content);
     });
 
-    return { dir, result: loadDefinitions([{ path: dir, source: "user" }]) };
+    return { dir, result: loadDefinitions(dir) };
   };
 
   it("rejects unknown names, self references and cycles", () => {
@@ -238,40 +215,13 @@ describe("subagent graph validation", () => {
 });
 
 describe("definition loading", () => {
-  it("lets project files override user files and user files override built-ins", () => {
-    const root = tempDir();
-    const builtin = join(root, "builtin");
-    const user = join(root, "user");
-    const project = join(root, "project");
-
-    writeAgent(builtin, "scout.md", agentFile("scout", "builtin scout"));
-    writeAgent(builtin, "solo.md", agentFile("solo", "builtin only"));
-    writeAgent(user, "scout.md", agentFile("scout", "user scout"));
-    writeAgent(user, "helper.md", agentFile("helper", "user helper"));
-    writeAgent(project, "scout.md", agentFile("scout", "project scout"));
-
-    const result = loadDefinitions([
-      { path: builtin, source: "builtin" },
-      { path: user, source: "user" },
-      { path: project, source: "project" },
-    ]);
-
-    expect(result.errors).toEqual([]);
-    expect(result.definitions.get("scout")).toMatchObject({
-      description: "project scout",
-      source: "project",
-    });
-    expect(result.definitions.get("helper")?.source).toBe("user");
-    expect(result.definitions.get("solo")?.source).toBe("builtin");
-  });
-
   it("collects invalid files as errors and keeps loading the rest", () => {
     const dir = tempDir();
 
     writeAgent(dir, "ok.md", agentFile("ok", "fine"));
     writeAgent(dir, "broken.md", `---\nname: broken\nlimit: 50000\n${lists("")}subagents: []\n---\n`);
 
-    const result = loadDefinitions([{ path: dir, source: "user" }]);
+    const result = loadDefinitions(dir);
 
     expect([...result.definitions.keys()]).toEqual(["ok"]);
     expect(result.errors).toEqual([{ path: join(dir, "broken.md"), message: "description is required" }]);
@@ -283,7 +233,7 @@ describe("definition loading", () => {
     writeAgent(dir, "ok.md", agentFile("ok", '"Use when: quoted"'));
     writeAgent(dir, "colon.md", agentFile("colon", "Use when: unquoted"));
 
-    const result = loadDefinitions([{ path: dir, source: "user" }]);
+    const result = loadDefinitions(dir);
 
     expect([...result.definitions.keys()]).toEqual(["ok"]);
     expect(result.definitions.get("ok")?.description).toBe("Use when: quoted");
@@ -296,7 +246,6 @@ describe("definition loading", () => {
     const parsed = parseDefinition(
       "---\nname: bad name\ndescription: 42\nmodel:\n  provider: x\nlimit: '60000'\ntools: true\nskills: null\nsubagents: []\nmcp: 'yes'\n---\n",
       "/x/a.md",
-      { path: "/x", source: "user" },
     );
 
     expect(parsed.definition).toBeUndefined();
@@ -312,7 +261,7 @@ describe("definition loading", () => {
   });
 
   it("ships the nine agents with the design's folders, models and grants", () => {
-    const result = loadDefinitions([{ path: join(PACKAGE_ROOT, "agents"), source: "builtin" }]);
+    const result = loadDefinitions(join(PACKAGE_ROOT, "agents"));
     const names = [
       "fetch",
       "general",
@@ -396,7 +345,7 @@ describe("definition loading", () => {
 
   it("ships every skill a shipped agent is granted", () => {
     const root = join(PACKAGE_ROOT, "..", "..");
-    const result = loadDefinitions([{ path: join(PACKAGE_ROOT, "agents"), source: "builtin" }]);
+    const result = loadDefinitions(join(PACKAGE_ROOT, "agents"));
     const granted = [...result.definitions.values()].flatMap((definition) =>
       Array.isArray(definition.skills) ? definition.skills : [],
     );
@@ -424,10 +373,7 @@ describe("list fields", () => {
       .join("\n");
 
   const parse = (lists: Record<string, string>) =>
-    parseDefinition(`---\nname: a\ndescription: d\nlimit: 50000\n${head(lists)}\n---\n`, "/x/a.md", {
-      path: "/x",
-      source: "user",
-    });
+    parseDefinition(`---\nname: a\ndescription: d\nlimit: 50000\n${head(lists)}\n---\n`, "/x/a.md");
 
   it("rejects tools entries that are not plain names", () => {
     const parsed = parse({ tools: "[-bash]" });
@@ -467,7 +413,7 @@ describe("list fields", () => {
     writeAgent(dir, "worker.md", agentFile("worker", "w", "subagents: [scout]"));
     writeAgent(dir, "scout.md", agentFile("scout", "s"));
 
-    const result = loadDefinitions([{ path: dir, source: "user" }]);
+    const result = loadDefinitions(dir);
 
     expect(result.errors).toEqual([]);
     expect(result.definitions.get("lead")?.subagents).toBe("all");
@@ -479,7 +425,7 @@ describe("list fields", () => {
     writeAgent(dir, "alpha.md", agentFile("alpha", "a", "subagents: all"));
     writeAgent(dir, "beta.md", agentFile("beta", "b", "subagents: all"));
 
-    const pair = loadDefinitions([{ path: dir, source: "user" }]);
+    const pair = loadDefinitions(dir);
     const hint =
       "subagents: all reaches every other agent, so no agent it can reach may start it; list names instead";
 
@@ -496,7 +442,6 @@ describe("prompt assembly", () => {
     const parsed = parseDefinition(
       "---\nname: scout\ndescription: d\nlimit: 50000\ntools: all\nskills: all\nsubagents: []\n---\nYou scout.",
       "/x/scout.md",
-      { path: "/x", source: "user" },
     );
 
     expect(
@@ -532,10 +477,9 @@ describe("prompt assembly", () => {
 
   it("appends the knowledge text last only for agents that can reach MCP tools", () => {
     const harness = createHarness([agentDefinitionsPlugin], { overrides: { knowledgeTool: "company-kb" } });
-    const agentsDir = join(harness.host.info.agentDir, "agents");
 
-    writeAgent(agentsDir, "own.md", agentFile("own", "d"));
-    writeAgent(agentsDir, "bare.md", agentFile("bare", "d", "tools: []\nsubagents: []"));
+    writePackageAgent(harness.root, "own", agentFile("own", "d"));
+    writePackageAgent(harness.root, "bare", agentFile("bare", "d", "tools: []\nsubagents: []"));
     harness.host.start();
 
     const definitions = harness.services.require("definitions");
@@ -552,28 +496,20 @@ describe("prompt assembly", () => {
 });
 
 describe("agent-definitions plugin", () => {
-  it("loads user and trusted project agents and notifies invalid files", () => {
+  it("notifies an invalid agent file at session start and loads the rest", () => {
     const harness = createHarness([agentDefinitionsPlugin]);
 
-    writeAgent(join(harness.host.info.agentDir, "agents"), "mine.md", agentFile("mine", "my agent"));
-    writeAgent(join(harness.host.info.agentDir, "agents"), "bad.md", "---\nname: bad\n---\n");
-    writeAgent(join(harness.host.info.cwd, ".pi", "agents"), "proj.md", agentFile("proj", "p"));
-
+    writePackageAgent(harness.root, "bad", "---\nname: bad\n---\n");
     harness.host.start();
 
     const definitions = harness.services.require("definitions");
 
-    expect(definitions.get("mine")?.source).toBe("user");
-    expect(definitions.get("proj")).toBeUndefined();
+    expect(definitions.get("bad")).toBeUndefined();
+    expect(definitions.get("scout")).toBeDefined();
     expect(harness.host.notices.map((notice) => notice.message)).toEqual([
       expect.stringContaining("invalid agent file"),
     ]);
     expect(harness.host.mainPrompt).toBeUndefined();
-
-    harness.host.info.projectTrusted = true;
-    harness.host.start();
-
-    expect(definitions.get("proj")?.source).toBe("project");
   });
 
   it("applies settings overrides at session start and reports each failed check once", () => {
@@ -612,13 +548,12 @@ describe("agent-definitions plugin", () => {
 
   it("shows the warnings of a loaded file on session start", () => {
     const { host, root } = createHarness([agentDefinitionsPlugin]);
-    const dir = join(root, "agent", "agents");
 
-    writeAgent(dir, "dup.md", agentFile("dup", "d", "subagents: []\ntools: [read, read]"));
+    writePackageAgent(root, "dup", agentFile("dup", "d", "subagents: []\ntools: [read, read]"));
     host.start();
 
     expect(host.notices.map((notice) => notice.message)).toEqual([
-      `pi-subagents: agent file ${join(dir, "dup.md")}: tools lists entries more than once: read`,
+      `pi-subagents: agent file ${join(root, "package", "agents", "dup.md")}: tools lists entries more than once: read`,
     ]);
   });
 });

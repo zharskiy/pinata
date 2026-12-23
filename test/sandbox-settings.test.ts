@@ -1,12 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  CONTAINER_SETTINGS,
-  fixedSettings,
-  noticeSettings,
-  withReferences,
-} from "../launcher/sandbox-contract/index.ts";
+import { CONTAINER_SETTINGS, noticeSettings, withReferences } from "../launcher/sandbox-contract/index.ts";
 import {
   createFakeAgentRuntime,
   createFakeHost,
@@ -21,7 +16,7 @@ const KIT_SET: Readonly<Record<string, string>> = JSON.parse(
   readFileSync(join(import.meta.dirname, "..", "examples", "company", "config.fragment.json"), "utf8"),
 ).env.set;
 
-const SANDBOXED = { ...fixedSettings(KIT_SET), ...withReferences(KIT_SET, CONTAINER_SETTINGS) };
+const SANDBOXED = withReferences(KIT_SET, CONTAINER_SETTINGS);
 
 const kitNotice = (notice: string) => withReferences(KIT_SET, noticeSettings(notice));
 
@@ -41,7 +36,7 @@ const freshHost = () => {
   mkdirSync(agentDir, { recursive: true });
   mkdirSync(cwd, { recursive: true });
 
-  return createFakeHost({ mode: "tui", agentDir, cwd, projectTrusted: true });
+  return createFakeHost({ mode: "tui", agentDir, cwd });
 };
 
 const started = async (folder: string, host = freshHost()) => {
@@ -75,9 +70,6 @@ const oldSessionIn = (folder: string) => {
   return file;
 };
 
-const errorsOf = (host: ReturnType<typeof freshHost>) =>
-  host.notices.filter((notice) => notice.level === "error").map((notice) => notice.message);
-
 beforeEach(() => {
   vi.stubEnv("HOME", temp.make("pi-sandbox-home-"));
 });
@@ -101,25 +93,6 @@ describe("prune under the sandbox contract's settings", () => {
     await vi.waitFor(() => expect(existsSync(old)).toBe(false));
 
     expect(readdirSync(sessions)).toEqual(["current.jsonl"]);
-  });
-});
-
-describe("subagents under the rollout example's sandbox settings", () => {
-  it("refuses a user agent only with the settings", async () => {
-    const host = await started("subagents");
-
-    await host.runCommand("agents", "create reviewer-sql");
-
-    stub(SANDBOXED);
-
-    const sandboxed = await started("subagents");
-
-    await sandboxed.runCommand("agents", "create reviewer-sql");
-
-    expect(errorsOf(host)).toEqual([]);
-    expect(errorsOf(sandboxed)).toEqual([
-      "pi-subagents: user agents are read-only here; use /agents create <name> project",
-    ]);
   });
 });
 

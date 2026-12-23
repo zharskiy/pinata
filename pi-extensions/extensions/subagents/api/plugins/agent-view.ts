@@ -5,7 +5,7 @@ import { listedTerminals, subtitle, visibleRecords } from "../../core/agent-view
 import { createAgentSource } from "../../core/agent-view/source.ts";
 import { cutChars, stateWord } from "../../core/components/receipt.ts";
 import { watchAgents } from "../../core/components/refresh.ts";
-import { type AgentRecord, chainLinks } from "../../core/model/agent-record.ts";
+import { type AgentRecord, chainLinks, SETUP_WORDS, type SetupWord } from "../../core/model/agent-record.ts";
 import { recordLimit } from "../../core/model/context-limit.ts";
 import { NAMESPACE } from "../../core/model/paths.ts";
 import type { Plugin } from "../../core/model/plugin.ts";
@@ -25,9 +25,7 @@ import {
 } from "../../ui/agent-view/picker.ts";
 import { createAgentView } from "../../ui/agent-view/view.ts";
 
-type SetupWord = Exclude<Subcommand, "view">;
-
-const NO_TERMINAL = `${NAMESPACE}: the agents list needs the interactive terminal; /agents create works in any mode`;
+const NO_TERMINAL = `${NAMESPACE}: the agents list needs the interactive terminal`;
 
 export const agentViewPlugin: Plugin = {
   id: "agent-view",
@@ -79,9 +77,12 @@ export const agentViewPlugin: Plugin = {
 
     let active: AgentsOverlay | undefined;
 
-    const openOverlay = (start: OverlayStart) =>
+    const openOverlay = (start: OverlayStart, signal?: AbortSignal) =>
       host.ui.openOverlay((outer) => {
+        const cancel = () => overlay.close();
         const forget = () => {
+          signal?.removeEventListener("abort", cancel);
+
           if (active === overlay) {
             active = undefined;
           }
@@ -96,6 +97,7 @@ export const agentViewPlugin: Plugin = {
         const overlay = createAgentsOverlay(api, start, partsFor(api));
 
         active = overlay;
+        signal?.addEventListener("abort", cancel, { once: true });
 
         return {
           ...overlay,
@@ -116,14 +118,14 @@ export const agentViewPlugin: Plugin = {
       return terminal;
     };
 
-    const open = async (id: string) => {
+    const open = async (id: string, { signal }: { signal?: AbortSignal } = {}) => {
       const found = terminalOrNotice(id);
 
-      if (!found) {
+      if (!found || signal?.aborted) {
         return;
       }
 
-      await openOverlay({ kind: "view", id, found });
+      await openOverlay({ kind: "view", id, found }, signal);
     };
 
     services.provide("agentView", { open });
@@ -136,16 +138,8 @@ export const agentViewPlugin: Plugin = {
     const subcommands = (prefix: string) => {
       const service = setup();
 
-      return SUBCOMMANDS.filter((word) => word.startsWith(prefix)).flatMap(
-        (word): { value: string; label: string }[] => {
-          if (word === "view") {
-            return [{ value: word, label: `${word}${DOT}${SUBCOMMAND_TEXT[word]}` }];
-          }
-
-          return service
-            ? [{ value: word, label: `${word}${DOT}${SUBCOMMAND_TEXT[word]}: ${service.usage[word]}` }]
-            : [];
-        },
+      return SUBCOMMANDS.filter((word) => word.startsWith(prefix) && (service || word === "view")).map(
+        (word) => ({ value: word, label: `${word}${DOT}${SUBCOMMAND_TEXT[word]}` }),
       );
     };
 
@@ -158,7 +152,7 @@ export const agentViewPlugin: Plugin = {
       await openOverlay({ kind: "list" });
     };
 
-    const runSetupWord = async (word: SetupWord, args: string) => {
+    const runSetupWord = async (word: SetupWord) => {
       const service = setup();
 
       if (!service) {
@@ -169,11 +163,10 @@ export const agentViewPlugin: Plugin = {
         return;
       }
 
-      await (word === "create" ? service.create(args) : service.run(args));
+      await service.run[word]();
     };
 
-    const runSubcommand = (word: Subcommand, args: string) =>
-      word === "view" ? openList() : runSetupWord(word, args);
+    const runSubcommand = (word: Subcommand) => (word === "view" ? openList() : runSetupWord(word));
 
     const viewText = () => SUBCOMMAND_TEXT.view + subtitle(visibleRecords(registry.list(), cleared));
 
@@ -186,15 +179,14 @@ export const agentViewPlugin: Plugin = {
       const choice = await host.ui.showForm(subcommandPicker(viewText()));
 
       if (choice) {
-        await runSubcommand(choice, "");
+        await runSubcommand(choice);
       }
     };
 
-    const usage = setup()?.usage;
-    const usageText = usage ? ` | ${usage.create} | ${usage.setup}` : "";
+    const usageText = setup() ? ` | ${SETUP_WORDS.map((word) => `/agents ${word}`).join(" | ")}` : "";
 
     host.registerCommand("agents", {
-      description: `Agents: list, setup or create. Usage: /agents [view | <id>]${usageText}`,
+      description: `Agents: list, set up, suggest or reset. Usage: /agents [view | <id>]${usageText}`,
       complete: (prefix) => [
         ...subcommands(prefix),
         ...listed()
@@ -206,7 +198,12 @@ export const agentViewPlugin: Plugin = {
         const [word, ...rest] = id.split(/\s+/);
 
         if (word && isSubcommand(word)) {
-          await runSubcommand(word, rest.join(" "));
+          if (word !== "view" && rest.length > 0) {
+            host.ui.notify(`${NAMESPACE}: /agents ${word} takes no arguments; run it alone`, "error");
+            return;
+          }
+
+          await runSubcommand(word);
           return;
         }
 

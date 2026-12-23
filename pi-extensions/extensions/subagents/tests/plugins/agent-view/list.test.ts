@@ -55,7 +55,7 @@ const setup = () => {
   };
 
   const openList = async (rows = 40, width = 100, theme?: ThemeLike) => {
-    await harness.host.runCommand("agents", "");
+    void harness.host.runCommand("agents", "");
 
     const { view, state, lines } = openLastOverlay(harness.host, rows, theme);
 
@@ -168,6 +168,9 @@ describe("agents list", () => {
     });
 
     harness.services.provide("runner", {
+      startBatch: () => {
+        throw new Error("not started in this test");
+      },
       stop,
       route: async () => ({ ok: true, delivery: "steer" }),
       abort: async () => {},

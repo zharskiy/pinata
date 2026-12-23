@@ -8,6 +8,11 @@ import { AGENT_SCOPE_ALL, type AgentFrontmatter, type Grant } from "./agent-sche
 
 export const MAIN_CALLER = "main";
 
+/** `/agents suggest`: starts agents like the main session but has no outbox, so nothing it starts wakes anyone. */
+export const SETUP_CALLER = "agents-setup";
+
+export const isTopCaller = (callerId: string) => callerId === MAIN_CALLER || callerId === SETUP_CALLER;
+
 export type AgentState = "queued" | "running" | "grace" | "done" | "failed" | "stopped" | "handoff";
 
 export const isClosed = (state: AgentState) => state !== "queued" && state !== "running" && state !== "grace";
@@ -95,8 +100,6 @@ export type AgentRecord = {
   graceEndsAt?: number;
 };
 
-export type AgentSource = "builtin" | "user" | "project";
-
 export const allowlist = (grant: Grant): string[] | undefined =>
   grant === AGENT_SCOPE_ALL ? undefined : grant;
 
@@ -121,7 +124,6 @@ export const subagentNames = (definition: Pick<AgentDefinition, "name" | "subage
 export type AgentInternals = {
   thinking?: string;
   prompt: string;
-  source: AgentSource;
   path: string;
 };
 
@@ -176,8 +178,26 @@ export type RouteResult =
   | { ok: true; delivery: "steer" | "followUp" | "held" }
   | { ok: false; error: string };
 
+export type BatchItem = {
+  agent: string;
+  task: string;
+  files?: string[];
+  description?: string;
+  model?: string;
+  skills?: string[];
+  /** Custom tools added to the agent's own, kept by its handoff successors. */
+  tools?: AnyToolSpec[];
+};
+
+type BatchOptions = { callerId: string };
+
+type StartedBatch = { batchId: string; records: AgentRecord[] };
+
+export type StopOptions = { immediate?: boolean; reason?: string };
+
 export type AgentRunner = {
-  stop(id: string): Promise<boolean>;
+  startBatch(items: BatchItem[], options: BatchOptions): StartedBatch;
+  stop(id: string, options?: StopOptions): Promise<boolean>;
   route(id: string, message: AgentMessage): Promise<RouteResult>;
   abort(id: string, reason: string): Promise<void>;
 };
@@ -191,13 +211,15 @@ type FetchToolService = {
 };
 
 type AgentViewService = {
-  open(id: string): Promise<void>;
+  open(id: string, options?: { signal?: AbortSignal }): Promise<void>;
 };
 
+export const SETUP_WORDS = ["setup", "suggest", "reset-models", "reset-skills"] as const;
+
+export type SetupWord = (typeof SETUP_WORDS)[number];
+
 type AgentSetupService = {
-  usage: { setup: string; create: string };
-  run(args: string): Promise<void>;
-  create(args: string): Promise<void>;
+  run: Record<SetupWord, () => Promise<void>>;
 };
 
 export type ServiceMap = {

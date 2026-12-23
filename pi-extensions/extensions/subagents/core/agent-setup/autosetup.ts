@@ -5,11 +5,8 @@ import { parseFrontmatter, type SkillInfo } from "../../../../platform/pi-adapte
 import { readText } from "../../../../platform/shared/index.ts";
 import { cutChars } from "../components/receipt.ts";
 import { type AgentDefinition, grantOrNone } from "../model/agent-record.ts";
-import { AGENT_SCOPE_ALL, type AgentOverrides, ALL_SKILLS_TEXT } from "../model/agent-schema.ts";
-import { NAMESPACE } from "../model/paths.ts";
+import { AGENT_SCOPE_ALL, ALL_SKILLS_TEXT } from "../model/agent-schema.ts";
 import { fillTemplate } from "./template.ts";
-
-export const AUTOSETUP_TYPE = `${NAMESPACE}-autosetup`;
 
 const INTERACTIVE_TERMS = [
   "AskUserQuestion",
@@ -32,9 +29,6 @@ type BriefInput = {
   leads: AgentDefinition[];
   candidates: SkillInfo[];
 };
-
-export const hasSkillsOverride = (agents: AgentOverrides, chores: string[]) =>
-  Object.entries(agents).some(([name, override]) => override.skills !== undefined && !chores.includes(name));
 
 const skillBody = (text: string) => {
   const parsed = parseFrontmatter(text);

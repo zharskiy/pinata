@@ -95,13 +95,13 @@ const setup = (
   const registry = harness.services.require("registry");
 
   const openView = async (args: string, rows = 200) => {
-    await harness.host.runCommand("agents", args);
+    void harness.host.runCommand("agents", args);
 
     return openLastOverlay(harness.host, rows);
   };
 
   const open = async (id: string, rows = 200) => {
-    await harness.services.require("agentView").open(id);
+    void harness.services.require("agentView").open(id);
 
     return openLastOverlay(harness.host, rows);
   };
@@ -442,7 +442,7 @@ describe("agent view with live agents", () => {
 
     const first = registry.list()[0] as AgentRecord;
 
-    await harness.host.runCommand("agents", first.id);
+    void harness.host.runCommand("agents", first.id);
 
     const { view } = openLastOverlay(harness.host);
 

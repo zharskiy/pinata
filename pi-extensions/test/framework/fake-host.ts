@@ -358,9 +358,18 @@ export const createFakeHost = (info: Partial<SessionInfo> = {}): FakeHost => {
           },
         };
       },
-      openOverlay: async (factory) => {
-        host.overlays.push(factory);
-      },
+      openOverlay: (factory) =>
+        new Promise<void>((resolve) => {
+          host.overlays.push((api) =>
+            factory({
+              ...api,
+              close: () => {
+                api.close();
+                resolve();
+              },
+            }),
+          );
+        }),
       showForm: async (factory, options = {}) => {
         if (!started || host.info.mode !== "tui" || options.signal?.aborted) {
           return undefined;

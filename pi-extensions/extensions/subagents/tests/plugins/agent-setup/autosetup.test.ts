@@ -2,12 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { SkillInfo } from "../../../../../platform/pi-adapter/index.ts";
-import {
-  autosetupBrief,
-  candidateSkills,
-  hasSkillsOverride,
-  projectListing,
-} from "../../../core/agent-setup/autosetup.ts";
+import { autosetupBrief, candidateSkills, projectListing } from "../../../core/agent-setup/autosetup.ts";
 import { agentDefinition } from "../../support/agent-records.ts";
 import { tempDir } from "../../support/subagents-harness.ts";
 
@@ -17,18 +12,6 @@ const skill = (name: string, patch: Partial<SkillInfo> = {}): SkillInfo => ({
   scope: "user",
   path: `/skills/${name}/SKILL.md`,
   ...patch,
-});
-
-describe("hasSkillsOverride", () => {
-  it("is true only when some agent overrides its skills", () => {
-    expect(hasSkillsOverride({}, ["scout"])).toBe(false);
-    expect(hasSkillsOverride({ reviewer: { thinking: "low" } }, ["scout"])).toBe(false);
-    expect(hasSkillsOverride({ scout: { thinking: "low" }, reviewer: { skills: [] } }, ["scout"])).toBe(true);
-  });
-
-  it("ignores a skills override on a chore", () => {
-    expect(hasSkillsOverride({ scout: { skills: ["docs"] } }, ["scout"])).toBe(false);
-  });
 });
 
 describe("candidateSkills", () => {

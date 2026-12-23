@@ -5,7 +5,7 @@ import { agentRegistryPlugin } from "../../../api/plugins/agent-registry.ts";
 import { limitsPlugin } from "../../../api/plugins/limits.ts";
 import { runAgentPlugin } from "../../../api/plugins/run-agent.ts";
 import type { RunAgentDetails, RunAgentParams } from "../../../core/run-agent/tools.ts";
-import { agentFile, createHarness, writeUserAgent } from "../../support/subagents-harness.ts";
+import { agentFile, createHarness, writeAgent } from "../../support/subagents-harness.ts";
 
 describe("run_agent mcp", () => {
   it("passes the definition's mcp to the spawn, true when the file omits it", async () => {
@@ -16,7 +16,7 @@ describe("run_agent mcp", () => {
       limitsPlugin,
     ]);
 
-    writeUserAgent(harness.host, "own", agentFile("own", { skills: "[]" }));
+    writeAgent(harness.root, "own", agentFile("own", { skills: "[]" }));
     harness.host.start();
     harness.host.idle = false;
 

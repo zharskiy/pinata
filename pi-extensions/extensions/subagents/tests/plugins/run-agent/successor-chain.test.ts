@@ -9,10 +9,10 @@ import { agentStatusPlugin } from "../../../api/plugins/agent-status.ts";
 import { limitsPlugin } from "../../../api/plugins/limits.ts";
 import { runAgentPlugin } from "../../../api/plugins/run-agent.ts";
 import type { AgentStatusDetails, AgentStatusParams } from "../../../core/agent-status/snapshot.ts";
-import type { AgentRecord } from "../../../core/model/agent-record.ts";
+import { type AgentRecord, MAIN_CALLER } from "../../../core/model/agent-record.ts";
 import type { Runner } from "../../../core/run-agent/runner.ts";
 import type { RunAgentParams, StopAgentDetails, StopAgentParams } from "../../../core/run-agent/tools.ts";
-import { createHarness, writeUserAgent } from "../../support/subagents-harness.ts";
+import { createHarness, writeAgent } from "../../support/subagents-harness.ts";
 
 const handoffText = (status: string) =>
   [
@@ -54,7 +54,7 @@ const setup = async (overrides = {}, agent = "scout") => {
   );
 
   if (agent === "blind") {
-    writeUserAgent(harness.host, "blind", BLIND_AGENT);
+    writeAgent(harness.root, "blind", BLIND_AGENT);
     harness.host.start();
   }
 
@@ -447,6 +447,39 @@ describe("successor chain", () => {
     expect(task).toContain("Batch results that arrived while your predecessor's handoff was pending:");
     expect(task).toContain(`Batch ${scout.batchId} finished: 1 done.`);
     expect(task).toContain("the token store is src/store.ts");
+  });
+
+  it("keeps a batch item's extra tool on its handoff successor and not on the agents that successor starts", async () => {
+    const { runner, runtime, host, handOff } = await setup({ maxChainLength: 3 }, "general");
+    const extra = {
+      name: "record_answer",
+      label: "Record answer",
+      description: "Records the answer.",
+      parameters: { type: "object", properties: {} },
+      execute: async () => ({ text: "recorded" }),
+    } as AnyToolSpec;
+    const toolNames = (id: string) => runtime.child(id).spec.customTools?.map((tool) => tool.name) ?? [];
+
+    const [lead] = runner.startBatch([{ agent: "general", task: "suggest", tools: [extra] }], {
+      callerId: MAIN_CALLER,
+    }).records;
+
+    await flushMicrotasks();
+    host.settle();
+
+    const successor = (await handOff(lead.id)) as string;
+
+    expect(toolNames(successor)).toContain("record_answer");
+
+    const runAgent = runtime.child(successor).spec.customTools?.find((tool) => tool.name === "run_agent");
+
+    await runAgent?.execute({ agents: [{ agent: "scout", task: "look" }] } as never, {});
+    await flushMicrotasks();
+
+    const scout = runtime.children.at(-1)?.id ?? "";
+
+    expect(scout).toMatch(/^scout-/);
+    expect(toolNames(scout)).not.toContain("record_answer");
   });
 
   it("wakes a child caller once with the chain's terminal result", async () => {

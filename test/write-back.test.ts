@@ -8,7 +8,6 @@ import {
   DEFAULTS_FILE,
   KNOWLEDGE_FILE,
   SETTINGS_FILE as SUBAGENTS_FILE,
-  userAgentsDir,
 } from "../pi-extensions/extensions/subagents/index.ts";
 import updateNotice from "../pi-extensions/extensions/update-notice/index.ts";
 import {
@@ -99,10 +98,9 @@ describe("the rollout example's write-back rows against the extensions", () => {
     );
   });
 
-  it("carries in subagents' knowledge file and user agents folder, writing no defaults back", () => {
+  it("carries in subagents' knowledge file, writing no defaults back", () => {
     expect(tableKeys(DEFAULTS_FILE)).toEqual([]);
     expect(fragment.agentFiles).toEqual(expect.arrayContaining([KNOWLEDGE_FILE]));
-    expect(fragment.agentFiles?.map((name) => join("/x", name))).toContain(userAgentsDir({ agentDir: "/x" }));
   });
 
   it("runs prune's sweep on the host once a day through pinata's host pi, without a session", () => {
