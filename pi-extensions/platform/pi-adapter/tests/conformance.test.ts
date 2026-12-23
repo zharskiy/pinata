@@ -389,6 +389,48 @@ describe("pi adapter conformance", () => {
     });
   });
 
+  it("loads an untrusted project's AGENTS.md but not its extensions or SYSTEM.md", async () => {
+    const agentDir = temp.make("pi-conformance-agent-");
+    const cwd = temp.make("pi-conformance-project-");
+
+    vi.stubEnv("PI_CODING_AGENT_DIR", agentDir);
+    mkdirSync(join(cwd, ".pi", "extensions"), { recursive: true });
+    writeFileSync(join(cwd, "AGENTS.md"), "Project rules.\n");
+    writeFileSync(join(cwd, ".pi", "extensions", "x.ts"), "export default () => {};\n");
+    writeFileSync(join(cwd, ".pi", "SYSTEM.md"), "Project system prompt.\n");
+
+    const loaded = async (projectTrusted: boolean) => {
+      const loader = new pi.DefaultResourceLoader({
+        cwd,
+        agentDir,
+        settingsManager: pi.SettingsManager.inMemory({}, { projectTrusted }),
+      });
+
+      await loader.reload();
+
+      return {
+        agentsFiles: loader.getAgentsFiles().agentsFiles.map((file) => file.path),
+        extensions: loader.getExtensions().extensions.map((extension) => extension.path),
+        systemPrompt: loader.getSystemPrompt(),
+      };
+    };
+
+    try {
+      expect(await loaded(false)).toEqual({
+        agentsFiles: [join(cwd, "AGENTS.md")],
+        extensions: [],
+        systemPrompt: undefined,
+      });
+      expect(await loaded(true)).toEqual({
+        agentsFiles: [join(cwd, "AGENTS.md")],
+        extensions: [join(cwd, ".pi", "extensions", "x.ts")],
+        systemPrompt: "Project system prompt.\n",
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("cancels every compaction attempt inside a child", () => {
     const { api, fire } = fakeExtensionApi();
 

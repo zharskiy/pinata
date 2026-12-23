@@ -1,7 +1,12 @@
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
-import { dirname } from "node:path";
-import { errorMessage, settlesWithin, timerSlot } from "../../../../../shared/helpers/index.ts";
+import { dirname, resolve } from "node:path";
+import {
+  errorMessage,
+  isDirectorySync,
+  settlesWithin,
+  timerSlot,
+} from "../../../../../shared/helpers/index.ts";
 import {
   type AgentRuntime,
   type AnyToolSpec,
@@ -712,7 +717,7 @@ export const createRunner = (deps: RunnerDeps): Runner => {
     live.spawning = deps.runtime
       .spawn({
         id: record.id,
-        cwd: session.cwd,
+        cwd: slot.item.cwd ?? session.cwd,
         sessionDir: record.dir,
         parentSessionFile: session.file,
         model: slot.plan.model,
@@ -895,8 +900,22 @@ export const createRunner = (deps: RunnerDeps): Runner => {
       throw new Error(`${modelErrors.map((plan) => plan.error).join("\n\n")}\n\nNothing was started.`);
     }
 
+    const callerCwd = launches.get(options.callerId)?.item.cwd ?? deps.session().cwd;
+    const cwds = items.map((item) => resolve(callerCwd, item.cwd ?? "."));
+    const cwdErrors = items
+      .filter((item, index) => item.cwd !== undefined && !isDirectorySync(cwds[index]))
+      .map((item) => `${item.agent}: cwd "${item.cwd}" is not a directory.`);
+
+    if (cwdErrors.length > 0) {
+      throw new Error(`${cwdErrors.join("\n")} Nothing was started.`);
+    }
+
     const slots = (planned as ModelPlan[]).map(
-      (plan, index): LaunchSlot => ({ item: items[index], definition: definitions[index], plan }),
+      (plan, index): LaunchSlot => ({
+        item: { ...items[index], cwd: cwds[index] },
+        definition: definitions[index],
+        plan,
+      }),
     );
 
     if (!isTopCaller(options.callerId)) {

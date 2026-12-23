@@ -5,12 +5,12 @@ The only shipped code that imports pi packages; everything else reaches it throu
 ## Invariants
 
 - No extension boots inside an agent: the factory returns at once inside the child scope, an `AsyncLocalStorage` scope set while children load (`runtime/child-scope.ts`, `tests/child-scope.test.ts`). So a child's prompt carries only what its spawner passes on purpose, and `setPromptSection` reaches the main session only.
-- Shared state lives in `globalThis` records keyed by owner (`runtime/global-record.ts`), because pi loads each extension with its own module cache and so each extension has its own adapter copy. The editor hooks, entry, message and tool-row renderers, thinking label, follow-up record and kept-selection marker live there; each copy removes only its own entries at `session_shutdown`.
+- Shared state lives in `globalThis` records keyed by owner, because pi loads each extension with its own module cache and so each extension has its own adapter copy. The editor hooks, entry, message and tool-row renderers, thinking label, follow-up record and kept-selection marker live there; each copy removes only its own entries at `session_shutdown`.
 - Every `session_shutdown` handler runs even if one throws; the context is dropped and the first error is rethrown so pi reports it (`tests/host.test.ts`). Outside a live session `Host.session()` throws and other context calls are no-ops, so code that can run after its own shutdown must not call `session()`.
-- `AssistantEnd.final` is a heuristic: no tool calls, a `stop` stop, nothing in pi's queues and no custom follow-up an adapter host queued (`runtime/follow-ups.ts`). A follow-up queued by a third-party extension, or a continuation pi decides at a turn boundary, is not seen, so `final` can be true for a reply the run goes past.
-- The kept-selection marker filters `model_select` and `thinking_level_select` by value, not timing (`runtime/kept-selection.ts`). Known gap: a level changed away and back within one microtask chain is not saved, which TUI keypresses never do.
-- The codemode worker cap (`child/codemode.ts`) sets `PI_CODEMODE_MAX_WORKERS` to the agent count plus two spare workers, one for the main session and one for a cancelled worker that is still exiting, and never overrides a value it did not write. It recognises its own value through a `globalThis` marker, so `/reload` reapplies it instead of taking it for the user's (`tests/codemode.test.ts`).
-- `setMainPrompt` (`prompt/main-prompt.ts`) replaces pi's default prompt in `before_agent_start` and re-adds the `tools`, `rules` and `docs` sections pi would otherwise drop. It replaces the whole prompt, so at most one extension may call it: a second would silently overwrite the first.
+- `AssistantEnd.final` is a heuristic: no tool calls, a `stop` stop, nothing in pi's queues and no custom follow-up an adapter host queued. A follow-up queued by a third-party extension, or a continuation pi decides at a turn boundary, is not seen, so `final` can be true for a reply the run goes past.
+- The kept-selection marker filters `model_select` and `thinking_level_select` by value, not timing. Known gap: a level changed away and back within one microtask chain is not saved, which TUI keypresses never do.
+- The codemode worker cap sets `PI_CODEMODE_MAX_WORKERS` to the agent count plus two spare workers, one for the main session and one for a cancelled worker that is still exiting, and never overrides a value it did not write. It recognises its own value through a `globalThis` marker, so `/reload` reapplies it instead of taking it for the user's (`tests/codemode.test.ts`).
+- `setMainPrompt` replaces pi's default prompt in `before_agent_start` and re-adds the `tools`, `rules` and `docs` sections pi would otherwise drop. It replaces the whole prompt, so at most one extension may call it: a second would silently overwrite the first.
 - `dispatchCommand` runs at once when idle, otherwise as a follow-up: pi counts a run as busy from its submission, yet still runs an extension command at once.
 - While pi is busy without a run (a compaction), `sendMessage` holds its messages until idle; a run starting meanwhile takes them as follow-ups, and several sent in one pass go as next-turn messages behind the first, which starts one run for all.
 - Custom entries never reach the model, so the previous-session block changes no request (`tests/previous-session.test.ts`).
@@ -18,12 +18,12 @@ The only shipped code that imports pi packages; everything else reaches it throu
 - A child's `running` flag is set as soon as `start` or `send` issues a prompt, covering the gap before pi marks the session as streaming, so a message sent right after `start` joins the first turn instead of hitting pi's "already processing" error.
 - In that gap a custom message goes as a next-turn message so it joins the starting run instead of starting a second.
 - The child clears `running` before any subscriber runs, so a throwing subscriber cannot keep it set. A rejected prompt emits an error `assistant_message` and `settled` so the runner closes the agent instead of hanging.
-- A child's reply comes only from its final run's texts (`runtime/message-text.ts`); any custom message, hidden or shown, starts a run like a user message, so a wake's run never lends the previous run's reply.
+- A child's reply comes only from its final run's texts; any custom message, hidden or shown, starts a run like a user message, so a wake's run never lends the previous run's reply.
 - A custom tool spec wins over a main-session tool of the same name in a child: tool names are merged as a set (`tests/child-runtime.test.ts`).
 
 ## Depends on
 
-The offline pins are in `tests/conformance.test.ts` unless another test is named; a pi update that breaks one fails `npm run check`.
+The offline pins are in `tests/conformance.test.ts` unless another test is named.
 
 - pi builds a fresh extension instance and event bus for every session (`/new`, `/resume`, `/fork`, `/reload`), so state starts empty in each. `session_start` fires once per instance, except in RPC mode, where it fires twice.
 - Extension `message_end` handlers run before pi draws and stores the message, so an entry appended there lands above it ("emits and stores an entry appended in an extension's message_end before that message").
@@ -40,6 +40,7 @@ The offline pins are in `tests/conformance.test.ts` unless another test is named
 - pi draws an entry type with the first renderer registered for it, while the adapter's transcript pane takes the latest, so two hosts registering one type differently can draw it differently.
 - Skill inventory (`child/skills.ts`): discovery writes nothing and installs no package, strips the `!` and `-` exclusions of the settings files so they hide skills from the main session only, and counts a project's skills only when the project is trusted ("skill inventory" cases). The scan runs in a `session_start` handler registered before the host's, so it ends before the definitions load.
 - A discovered skill's scope comes from the resolved resource that holds it, since `loadSkills` with explicit paths marks most skills `temporary`.
+- pi loads an untrusted project's `AGENTS.md` but not its `.pi` extensions or `SYSTEM.md` ("loads an untrusted project's AGENTS.md …"), so a child outside the session's directory runs untrusted.
 - Children get no cache warming and never compact, so a child's prompt prefix is fixed at spawn ("gives children in-memory settings with compaction off, a reserve and no cache warming").
 - pi's codemode worker cap is process-wide and shared by every in-process agent ("caps codemode workers through the setting …").
 - pi gives custom entries no `outputPad`; the adapter takes the pad from the last tool render, so a change of the setting reaches entries only after the next tool render.

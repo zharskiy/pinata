@@ -18,6 +18,7 @@ type LoaderSkill = { name: string };
 
 type LoaderOptions = {
   extensionFactories: unknown[];
+  settingsManager: { isProjectTrusted(): boolean };
   noSkills?: boolean;
   additionalSkillPaths?: string[];
   skillsOverride?: (base: { skills: LoaderSkill[]; diagnostics: unknown[] }) => { skills: LoaderSkill[] };
@@ -70,6 +71,7 @@ const otherModel = {
 };
 
 const parentCtx = {
+  cwd: tmpdir(),
   model: fakeModel,
   modelRegistry: { getAll: () => [fakeModel, otherModel], hasConfiguredAuth: () => true },
   isProjectTrusted: () => false,
@@ -241,6 +243,29 @@ describe("child skills", () => {
     expect(keptNames(named)).toEqual(["docs", "style"]);
     expect(none).toMatchObject({ noSkills: true, additionalSkillPaths: [] });
     expect(keptNames(none)).toEqual([]);
+  });
+});
+
+describe("child project trust", () => {
+  const trustedParent = runtimeWith({
+    ctx: () => ({ ...parentCtx, cwd: "/work/projectA", isProjectTrusted: () => true }) as never,
+  });
+
+  beforeEach(() => {
+    captured.loaderOptions.length = 0;
+  });
+
+  it.each([
+    { title: "leaves an agent in another directory untrusted", cwd: "/work/projectB", trusted: false },
+    {
+      title: "keeps the parent's trust for an agent in its directory",
+      cwd: "/work/projectA/",
+      trusted: true,
+    },
+  ])("$title", async ({ cwd, trusted }) => {
+    await trustedParent.spawn(spec({ cwd }));
+
+    expect(captured.loaderOptions[0].settingsManager.isProjectTrusted()).toBe(trusted);
   });
 });
 

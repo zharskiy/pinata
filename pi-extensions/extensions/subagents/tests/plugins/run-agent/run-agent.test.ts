@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { flushMicrotasks, hiddenMessageTexts } from "../../../../../test/framework/index.ts";
@@ -350,6 +350,31 @@ describe("run_agent batches", () => {
       depth: 2,
       callerId: "main",
     });
+  });
+
+  it("starts an agent in its cwd resolved against the session's and one without it in the session's", async () => {
+    const { run, runtime, root, host } = setup();
+
+    mkdirSync(join(root, "projectB"));
+
+    await run([
+      { agent: "scout", task: "a", cwd: "../projectB" },
+      { agent: "scout", task: "b" },
+    ]);
+
+    expect(runtime.children.map((child) => child.spec.cwd)).toEqual([join(root, "projectB"), host.info.cwd]);
+  });
+
+  it("starts nothing when an agent's cwd is not a directory", async () => {
+    const { run, runtime } = setup();
+
+    await expect(
+      run([
+        { agent: "scout", task: "a" },
+        { agent: "shell", task: "b", cwd: "/nonexistent/projectB" },
+      ]),
+    ).rejects.toThrow('shell: cwd "/nonexistent/projectB" is not a directory. Nothing was started.');
+    expect(runtime.children).toEqual([]);
   });
 
   it("passes no tool allowlist for all and empty lists for [] at spawn", async () => {

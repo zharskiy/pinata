@@ -1,3 +1,5 @@
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { ToolSpec } from "../../../../../platform/pi-adapter/index.ts";
 import {
@@ -146,6 +148,18 @@ describe("nested agents", () => {
     expect(hiddenMessageTexts(host)).toHaveLength(1);
     expect(hiddenMessageTexts(host)[0]).toContain("fixed it");
     expect(child.hidden).toHaveLength(1);
+  });
+
+  it("starts an agent's agents in that agent's directory by default", async () => {
+    const { runMain, spawnFrom, runtime, root } = setup();
+    const projectB = join(root, "projectB");
+
+    mkdirSync(projectB);
+
+    await runMain([{ agent: "general", task: "fix projectB", cwd: projectB }]);
+    await spawnFrom(runtime.children[0], [{ agent: "scout", task: "look" }]);
+
+    expect(runtime.children.map((child) => child.spec.cwd)).toEqual([projectB, projectB]);
   });
 
   it("does not deadlock with one slot: an idle parent waiting for its batch holds none", async () => {

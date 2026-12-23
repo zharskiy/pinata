@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AnyToolSpec } from "../../../../../platform/pi-adapter/index.ts";
 import { flushMicrotasks, hiddenMessageTexts } from "../../../../../test/framework/index.ts";
@@ -449,8 +449,9 @@ describe("successor chain", () => {
     expect(task).toContain("the token store is src/store.ts");
   });
 
-  it("keeps a batch item's extra tool on its handoff successor and not on the agents that successor starts", async () => {
-    const { runner, runtime, host, handOff } = await setup({ maxChainLength: 3 }, "general");
+  it("keeps a batch item's extra tool and directory on its handoff successor and not the tool on the agents that successor starts", async () => {
+    const { runner, runtime, host, handOff, root } = await setup({ maxChainLength: 3 }, "general");
+    const projectB = join(root, "projectB");
     const extra = {
       name: "record_answer",
       label: "Record answer",
@@ -460,7 +461,9 @@ describe("successor chain", () => {
     } as AnyToolSpec;
     const toolNames = (id: string) => runtime.child(id).spec.customTools?.map((tool) => tool.name) ?? [];
 
-    const [lead] = runner.startBatch([{ agent: "general", task: "suggest", tools: [extra] }], {
+    mkdirSync(projectB);
+
+    const [lead] = runner.startBatch([{ agent: "general", task: "suggest", tools: [extra], cwd: projectB }], {
       callerId: MAIN_CALLER,
     }).records;
 
@@ -470,6 +473,7 @@ describe("successor chain", () => {
     const successor = (await handOff(lead.id)) as string;
 
     expect(toolNames(successor)).toContain("record_answer");
+    expect(runtime.child(successor).spec.cwd).toBe(projectB);
 
     const runAgent = runtime.child(successor).spec.customTools?.find((tool) => tool.name === "run_agent");
 
