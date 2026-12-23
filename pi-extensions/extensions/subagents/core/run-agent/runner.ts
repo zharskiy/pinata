@@ -79,6 +79,7 @@ type Batch = {
 
 type LaunchSlot = {
   item: BatchItem;
+  cwd: string;
   definition: AgentDefinition;
   plan: ModelPlan;
   undelivered?: string[];
@@ -717,7 +718,7 @@ export const createRunner = (deps: RunnerDeps): Runner => {
     live.spawning = deps.runtime
       .spawn({
         id: record.id,
-        cwd: slot.item.cwd ?? session.cwd,
+        cwd: slot.cwd,
         sessionDir: record.dir,
         parentSessionFile: session.file,
         model: slot.plan.model,
@@ -900,7 +901,7 @@ export const createRunner = (deps: RunnerDeps): Runner => {
       throw new Error(`${modelErrors.map((plan) => plan.error).join("\n\n")}\n\nNothing was started.`);
     }
 
-    const callerCwd = launches.get(options.callerId)?.item.cwd ?? deps.session().cwd;
+    const callerCwd = launches.get(options.callerId)?.cwd ?? deps.session().cwd;
     const cwds = items.map((item) => resolve(callerCwd, item.cwd ?? "."));
     const cwdErrors = items
       .map((item, index) => ({ item, cwd: cwds[index] }))
@@ -913,7 +914,8 @@ export const createRunner = (deps: RunnerDeps): Runner => {
 
     const slots = (planned as ModelPlan[]).map(
       (plan, index): LaunchSlot => ({
-        item: { ...items[index], cwd: cwds[index] },
+        item: items[index],
+        cwd: cwds[index],
         definition: definitions[index],
         plan,
       }),

@@ -182,7 +182,6 @@ export type BatchItem = {
   agent: string;
   task: string;
   files?: string[];
-  /** Working directory, resolved when the batch starts and kept by handoff successors. */
   cwd?: string;
   description?: string;
   model?: string;
