@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { flushMicrotasks, hiddenMessageTexts } from "../../../../../test/framework/index.ts";
@@ -329,7 +329,7 @@ describe("run_agent batches", () => {
   });
 
   it("gives each agent its own directory under the parent session, a manifest and the composed task", async () => {
-    const { run, runtime, registry, host } = setup();
+    const { run, runtime, registry, host, root } = setup();
 
     await run([{ agent: "scout", task: "find auth", files: ["src/a.ts"] }]);
 
@@ -342,7 +342,7 @@ describe("run_agent batches", () => {
     expect(child.spec.tools).toEqual(["read", "grep", "find", "ls"]);
     expect(child.spec.promptAppend[1]).toContain("# Agent: scout");
     expect(child.task).toBe(
-      `Task from main (agent id ${record.id}):\nAgent folder: ${record.dir}\nfind auth\n\nReply with your result; never call \`handoff\` unless the harness asks.\n\nInput files:\n- src/a.ts`,
+      `Task from main (agent id ${record.id}):\nAgent folder: ${record.dir}\nfind auth\n\nReply with your result; never call \`handoff\` unless the harness asks.\n\nInput files:\n- ${join(root, "project", "src", "a.ts")}`,
     );
     expect(JSON.parse(readFileSync(join(record.dir, "manifest.json"), "utf8"))).toMatchObject({
       id: record.id,
@@ -350,6 +350,44 @@ describe("run_agent batches", () => {
       depth: 2,
       callerId: "main",
     });
+  });
+
+  it("starts an agent in the cwd it names, resolved against the main session's cwd, and the others in the main session's", async () => {
+    const { run, runtime, root } = setup();
+
+    mkdirSync(join(root, "other"));
+
+    await run([
+      { agent: "scout", task: "a", cwd: "../other" },
+      { agent: "scout", task: "b" },
+    ]);
+
+    expect(runtime.children.map((child) => child.spec.cwd)).toEqual([
+      join(root, "other"),
+      join(root, "project"),
+    ]);
+  });
+
+  it("starts nothing when an agent's cwd is not a directory", async () => {
+    const { host, runtime, registry, root } = setup();
+    const runAgent = host.tool<RunAgentParams, RunAgentDetails>("run_agent");
+    const file = join(root, "notes.txt");
+
+    writeFileSync(file, "x");
+
+    await expect(
+      runAgent.execute(
+        {
+          agents: [
+            { agent: "scout", task: "a" },
+            { agent: "scout", task: "b", cwd: file },
+          ],
+        },
+        {},
+      ),
+    ).rejects.toThrow(`scout: cwd ${file} is not a directory. Nothing was started.`);
+    expect(runtime.children).toEqual([]);
+    expect(registry.list()).toEqual([]);
   });
 
   it("passes no tool allowlist for all and empty lists for [] at spawn", async () => {

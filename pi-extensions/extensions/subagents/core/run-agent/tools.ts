@@ -140,6 +140,11 @@ const runAgentParameters = {
             items: { type: "string" },
             description: "Input files the agent should read first.",
           },
+          cwd: {
+            type: "string",
+            description:
+              "Only for work in another project folder: that folder, absolute or relative to your cwd; the agent then reads that project's AGENTS.md. Write paths in the task as absolute when you set it. Omit to work in your cwd.",
+          },
           model: {
             type: "string",
             description:

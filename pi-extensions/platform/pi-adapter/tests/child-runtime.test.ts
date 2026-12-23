@@ -18,6 +18,7 @@ type LoaderSkill = { name: string };
 
 type LoaderOptions = {
   extensionFactories: unknown[];
+  settingsManager: { isProjectTrusted(): boolean };
   noSkills?: boolean;
   additionalSkillPaths?: string[];
   skillsOverride?: (base: { skills: LoaderSkill[]; diagnostics: unknown[] }) => { skills: LoaderSkill[] };
@@ -73,6 +74,7 @@ const parentCtx = {
   model: fakeModel,
   modelRegistry: { getAll: () => [fakeModel, otherModel], hasConfiguredAuth: () => true },
   isProjectTrusted: () => false,
+  cwd: tmpdir(),
   ui: { theme: {} },
 };
 
@@ -204,6 +206,29 @@ describe("child session MCP", () => {
 
     expect(factoriesOf(0).map((entry) => entry.name)).toEqual(["test-ext-child", "codemode", "tool-search"]);
     expect(captured.sessionOptions[0].tools).toEqual(["read", ...EVERY_MCP]);
+  });
+});
+
+describe("child project trust", () => {
+  const trustedMain = runtimeWith({
+    ctx: () => ({ ...parentCtx, cwd: "/work/a", isProjectTrusted: () => true }) as never,
+  });
+
+  beforeEach(() => {
+    captured.loaderOptions.length = 0;
+  });
+
+  it.each([
+    { title: "keeps the main session's trust for a child in its cwd", cwd: "/work/a", trusted: true },
+    {
+      title: "runs a child in another folder untrusted even when the main session is trusted",
+      cwd: "/work/b",
+      trusted: false,
+    },
+  ])("$title", async ({ cwd, trusted }) => {
+    await trustedMain.spawn(spec({ cwd }));
+
+    expect(captured.loaderOptions[0].settingsManager.isProjectTrusted()).toBe(trusted);
   });
 });
 

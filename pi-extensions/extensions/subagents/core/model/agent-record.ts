@@ -182,6 +182,8 @@ export type BatchItem = {
   agent: string;
   task: string;
   files?: string[];
+  /** Folder the agent runs in, relative to its caller's cwd. */
+  cwd?: string;
   description?: string;
   model?: string;
   skills?: string[];

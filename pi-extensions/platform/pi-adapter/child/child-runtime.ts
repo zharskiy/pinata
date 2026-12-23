@@ -163,7 +163,7 @@ export const createPiRuntime = (
     };
 
     const settingsManager = SettingsManager.inMemory(childSettings(parent.settings(), spec.reserveTokens), {
-      projectTrusted: ctx.isProjectTrusted(),
+      projectTrusted: resolve(spec.cwd) === resolve(ctx.cwd) && ctx.isProjectTrusted(),
     });
 
     const agentDir = getAgentDir();
