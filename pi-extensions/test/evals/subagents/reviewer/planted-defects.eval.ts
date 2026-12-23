@@ -1,4 +1,5 @@
-import { realpathSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
+import { join } from "node:path";
 import { it } from "vitest";
 import { formatDuration } from "../../../../../shared/helpers/index.ts";
 import {
@@ -71,6 +72,16 @@ const reviewOnce = async (entry: ReviewerCase, index: number): Promise<Outcome> 
     agents: {
       reviewer: { from: "reviewer", fields: { limit: "150000" } },
       scout: { from: "scout" },
+    },
+    skills: {
+      "pinata-tests": readFileSync(
+        join(import.meta.dirname, "../../../../skills/pinata/tests/SKILL.md"),
+        "utf8",
+      ),
+      "pinata-simplicity": readFileSync(
+        join(import.meta.dirname, "../../../../skills/pinata/simplicity/SKILL.md"),
+        "utf8",
+      ),
     },
   });
 
