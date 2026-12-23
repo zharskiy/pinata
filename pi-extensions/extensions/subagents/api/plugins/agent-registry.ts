@@ -2,15 +2,12 @@ import type { SessionInfo } from "../../../../platform/pi-adapter/index.ts";
 import { BUSY_CHANNEL } from "../../../../platform/shared/index.ts";
 import { moveOldSessionlessRuns } from "../../core/agent-registry/old-runs-folder.ts";
 import { createRegistry } from "../../core/agent-registry/registry.ts";
-import { type AgentRegistry, isClosed, rootCallerId, SETUP_CALLER } from "../../core/model/agent-record.ts";
+import { type AgentRegistry, isClosed } from "../../core/model/agent-record.ts";
 import { pastRecords } from "../../core/model/manifest.ts";
 import { agentsDirFor, handoffPathFor, NAMESPACE } from "../../core/model/paths.ts";
 import type { Plugin } from "../../core/model/plugin.ts";
 
-const hasOpenAgents = (registry: AgentRegistry) =>
-  registry
-    .list()
-    .some((record) => !isClosed(record.state) && rootCallerId(registry, record) !== SETUP_CALLER);
+const hasOpenAgents = (registry: AgentRegistry) => registry.list().some((record) => !isClosed(record.state));
 
 export const agentRegistryPlugin: Plugin = {
   id: "agent-registry",

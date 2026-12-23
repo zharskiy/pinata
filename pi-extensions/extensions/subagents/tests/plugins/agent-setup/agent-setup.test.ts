@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { ToolSpec } from "../../../../../platform/pi-adapter/index.ts";
 import { AWAITING_INPUT_CHANNEL } from "../../../../../platform/shared/index.ts";
 import { type FakeForm, flushMicrotasks, key } from "../../../../../test/framework/index.ts";
+import { openLastOverlay } from "../../../../../test/framework/pi/index.ts";
 import { agentDefinitionsPlugin } from "../../../api/plugins/agent-definitions.ts";
 import { agentRegistryPlugin } from "../../../api/plugins/agent-registry.ts";
 import { agentSetupPlugin } from "../../../api/plugins/agent-setup.ts";
@@ -186,7 +187,8 @@ const suggesting = (options: { trusted?: boolean } = {}) => {
   runtime.skillPaths = { asker };
 
   const start = async () => {
-    await host.runCommand("agents", "suggest");
+    const run = host.runCommand("agents", "suggest");
+
     await flushMicrotasks();
     host.settle();
 
@@ -200,8 +202,9 @@ const suggesting = (options: { trusted?: boolean } = {}) => {
     const propose = (params: ProposalParams) =>
       (tool as unknown as ToolSpec<ProposalParams>).execute(params, {});
     const record = services.require("registry").get(child.id);
+    const view = openLastOverlay(host);
 
-    return { child, propose, record };
+    return { child, propose, record, run, view };
   };
 
   const awaiting = () =>
@@ -211,9 +214,6 @@ const suggesting = (options: { trusted?: boolean } = {}) => {
 
   return { ...harness, start, awaiting };
 };
-
-const STARTED =
-  "pi-subagents: started the general agent to suggest skills for the lead agents; it shows in the agents panel and the setup form opens when its proposal is ready";
 
 const REVIEWER_PROPOSAL: ProposalParams = {
   project: "A TypeScript library",
@@ -238,7 +238,6 @@ describe("/agents suggest", () => {
     expect(brief).not.toContain("- scout: ");
     expect(brief).not.toContain("asker");
     expect(host.forms).toEqual([]);
-    expect(host.notices.map((notice) => notice.message)).toEqual([STARTED]);
 
     child.finish("A TypeScript library");
     await flushMicrotasks();
@@ -260,13 +259,17 @@ describe("/agents suggest", () => {
     expect(await propose(REVIEWER_PROPOSAL)).not.toMatchObject({ isError: true });
   });
 
-  it("opens the form with the proposal and saves the leads' lists in the proposed order", async () => {
+  it("waits in the suggestion's view, closes it when the proposal is ready, then saves the leads' lists from the form in the proposed order", async () => {
     const { host, start, projectFile, definition, awaiting, noticesOf } = suggesting({ trusted: true });
-    const { child, propose } = await start();
+    const { child, propose, record, view } = await start();
+
+    expect(view.lines().some((line) => line.endsWith(`id ${record?.id}`))).toBe(true);
 
     await propose(REVIEWER_PROPOSAL);
     child.finish("A TypeScript library");
     await flushMicrotasks();
+
+    expect(view.state.closed).toBe(true);
 
     const form = host.form();
 
@@ -305,35 +308,80 @@ describe("/agents suggest", () => {
 
     await end({ ...harness, ...started });
     started.child.finish("Done");
-    await flushMicrotasks();
+    await started.run;
 
     expect(harness.host.forms).toEqual([]);
     expect(harness.noticesOf("warning")).toEqual([notice]);
   });
 
+  it("stops the suggestion and the agents it started at once, writes nothing and opens no form when the user closes its view first", async () => {
+    const { host, services, start, projectFile, userFile } = suggesting({ trusted: true });
+    const { propose, record, run, view } = await start();
+    const registry = services.require("registry");
+    const helper = services
+      .require("runner")
+      .startBatch([{ agent: "scout", task: "look" }], { callerId: record?.id ?? "" }).records[0];
+
+    await flushMicrotasks();
+    host.settle();
+    await propose(REVIEWER_PROPOSAL);
+    view.view.handleKey(key("escape"));
+    await run;
+
+    expect([registry.get(record?.id ?? "")?.state, registry.get(helper.id)?.state]).toEqual([
+      "stopped",
+      "stopped",
+    ]);
+    expect(host.forms).toEqual([]);
+    expect(host.hidden).toEqual([]);
+    expect(host.notices.map((notice) => notice.message)).toEqual([
+      "pi-subagents: stopped the skills suggestion; nothing changed",
+    ]);
+    expect([existsSync(projectFile), existsSync(userFile)]).toEqual([false, false]);
+  });
+
   it("shows nothing and opens no form when the session ends while the suggestion runs", async () => {
     const { host, manager, start, projectFile, userFile } = suggesting({ trusted: true });
-    const { propose } = await start();
+    const { propose, run } = await start();
 
     await propose(REVIEWER_PROPOSAL);
     await host.shutdown("new");
     await manager.disableAll();
-    await flushMicrotasks();
+    await run;
 
     expect(host.forms).toEqual([]);
-    expect(host.notices.map((notice) => notice.message)).toEqual([STARTED]);
+    expect(host.notices).toEqual([]);
     expect([existsSync(projectFile), existsSync(userFile)]).toEqual([false, false]);
   });
 
-  it("starts no agent outside the terminal", async () => {
-    const { host, runtime, noticesOf } = suggesting();
+  it.each([
+    {
+      refusal: "outside the terminal",
+      harness: () => {
+        const harness = suggesting();
 
-    host.info.mode = "rpc";
-    await host.runCommand("agents", "suggest");
+        harness.host.info.mode = "rpc";
+
+        return harness;
+      },
+      notice: "/agents suggest needs the interactive terminal",
+    },
+    {
+      refusal: "when the agent-view plugin is disabled",
+      harness: () =>
+        createHarness([agentRegistryPlugin, agentDefinitionsPlugin, runAgentPlugin, agentSetupPlugin]),
+      notice: "pi-subagents: /agents suggest needs the agent-view plugin, which is disabled",
+    },
+  ])("starts no agent $refusal", async ({ harness, notice }) => {
+    const { host, services, runtime } = harness();
+
+    runtime.skills = ["docs"];
+    await services.require("agentSetup").run.suggest();
 
     expect(runtime.children).toEqual([]);
-    expect(noticesOf("error")).toHaveLength(1);
-    expect(noticesOf("error")[0]).toContain("/agents suggest needs the interactive terminal");
+    expect(host.notices).toHaveLength(1);
+    expect(host.notices[0]).toMatchObject({ level: "error" });
+    expect(host.notices[0]?.message).toContain(notice);
   });
 });
 

@@ -8,7 +8,7 @@ import { agentRegistryPlugin } from "../../../api/plugins/agent-registry.ts";
 import { agentStatusPlugin } from "../../../api/plugins/agent-status.ts";
 import { runAgentPlugin } from "../../../api/plugins/run-agent.ts";
 import type { AgentStatusDetails, AgentStatusParams } from "../../../core/agent-status/snapshot.ts";
-import { MAIN_CALLER, SETUP_CALLER } from "../../../core/model/agent-record.ts";
+import { MAIN_CALLER } from "../../../core/model/agent-record.ts";
 import type { RunAgentParams } from "../../../core/run-agent/tools.ts";
 import { createHarness, spawnAgents, startPlugins } from "../../support/subagents-harness.ts";
 
@@ -19,11 +19,11 @@ const setup = () => {
   const harness = createHarness([agentRegistryPlugin]);
   const registry = harness.services.require("registry");
 
-  const open = (callerId = MAIN_CALLER) =>
+  const open = () =>
     registry.create({
       agent: "scout",
       description: "search",
-      callerId,
+      callerId: MAIN_CALLER,
       depth: 1,
       batchId: "batch-1",
       dir: join(harness.root, "agents"),
@@ -55,22 +55,6 @@ describe("busy signal", () => {
       { source: "pi-subagents", busy: false },
       { source: "pi-subagents", busy: true },
       { source: "pi-subagents", busy: false },
-    ]);
-  });
-
-  it("stays idle while only the skills suggestion and the agents it started run", () => {
-    const { open, signals } = setup();
-    const suggestion = open(SETUP_CALLER);
-
-    open(suggestion.id);
-
-    expect(signals()).toEqual([{ source: "pi-subagents", busy: false }]);
-
-    open();
-
-    expect(signals()).toEqual([
-      { source: "pi-subagents", busy: false },
-      { source: "pi-subagents", busy: true },
     ]);
   });
 });

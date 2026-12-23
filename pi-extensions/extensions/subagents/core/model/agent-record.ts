@@ -60,24 +60,6 @@ export const callerLink = (registry: ChainLookup, record: AgentRecord): AgentRec
   return caller && chainTerminal(registry, caller);
 };
 
-export const rootCallerId = (registry: ChainLookup, record: AgentRecord): string => {
-  const seen = new Set<string>();
-
-  const climb = (current: AgentRecord): string => {
-    const caller = callerLink(registry, current);
-
-    if (!caller || seen.has(caller.id)) {
-      return chainStart(registry, current).callerId;
-    }
-
-    seen.add(caller.id);
-
-    return climb(caller);
-  };
-
-  return climb(record);
-};
-
 export const chainText = (names: string[]) => `${names.join(" → ")} (${names.length} sessions)`;
 
 export const handoffText = (record: Pick<AgentRecord, "handoffPath" | "error">) =>
@@ -214,9 +196,11 @@ type BatchOptions = { callerId: string };
 
 type StartedBatch = { batchId: string; records: AgentRecord[] };
 
+export type StopOptions = { immediate?: boolean; reason?: string };
+
 export type AgentRunner = {
   startBatch(items: BatchItem[], options: BatchOptions): StartedBatch;
-  stop(id: string): Promise<boolean>;
+  stop(id: string, options?: StopOptions): Promise<boolean>;
   route(id: string, message: AgentMessage): Promise<RouteResult>;
   abort(id: string, reason: string): Promise<void>;
 };
@@ -230,7 +214,7 @@ type FetchToolService = {
 };
 
 type AgentViewService = {
-  open(id: string): Promise<void>;
+  open(id: string, options?: { signal?: AbortSignal }): Promise<void>;
 };
 
 export const SETUP_WORDS = ["setup", "suggest", "reset-models", "reset-skills"] as const;

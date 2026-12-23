@@ -77,9 +77,12 @@ export const agentViewPlugin: Plugin = {
 
     let active: AgentsOverlay | undefined;
 
-    const openOverlay = (start: OverlayStart) =>
+    const openOverlay = (start: OverlayStart, signal?: AbortSignal) =>
       host.ui.openOverlay((outer) => {
+        const cancel = () => overlay.close();
         const forget = () => {
+          signal?.removeEventListener("abort", cancel);
+
           if (active === overlay) {
             active = undefined;
           }
@@ -94,6 +97,7 @@ export const agentViewPlugin: Plugin = {
         const overlay = createAgentsOverlay(api, start, partsFor(api));
 
         active = overlay;
+        signal?.addEventListener("abort", cancel, { once: true });
 
         return {
           ...overlay,
@@ -114,14 +118,14 @@ export const agentViewPlugin: Plugin = {
       return terminal;
     };
 
-    const open = async (id: string) => {
+    const open = async (id: string, { signal }: { signal?: AbortSignal } = {}) => {
       const found = terminalOrNotice(id);
 
-      if (!found) {
+      if (!found || signal?.aborted) {
         return;
       }
 
-      await openOverlay({ kind: "view", id, found });
+      await openOverlay({ kind: "view", id, found }, signal);
     };
 
     services.provide("agentView", { open });

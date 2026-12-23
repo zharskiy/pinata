@@ -55,7 +55,7 @@ const setup = () => {
   };
 
   const openList = async (rows = 40, width = 100, theme?: ThemeLike) => {
-    await harness.host.runCommand("agents", "");
+    void harness.host.runCommand("agents", "");
 
     const { view, state, lines } = openLastOverlay(harness.host, rows, theme);
 

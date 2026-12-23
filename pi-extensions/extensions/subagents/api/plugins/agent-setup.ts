@@ -49,11 +49,7 @@ const RESETS: Record<ResetWord, { fields: ResetField[]; title: string; removes: 
 
 const SUGGEST_AGENT = "general";
 
-const SUGGEST_STARTED = `started the ${SUGGEST_AGENT} agent to suggest skills for the lead agents; it shows in the agents panel and the setup form opens when its proposal is ready`;
-
 const SUGGEST_LABEL = "suggest skills for the lead agents";
-
-type PendingSuggestion = { batchId: string; recordId: string; found: { proposal?: Proposal } };
 
 const changeSummary = (changes: SetupChange[]) =>
   changes.map((change) => `${change.name} (${Object.keys(change.patch).join(", ")})`).join(", ");
@@ -64,8 +60,6 @@ export const agentSetupPlugin: Plugin = {
   enable: ({ host, runtime, bus, services, paths }) => {
     const definitions = services.require("definitions");
     const autosetupPrompt = readPrompt(paths.root, "autosetup-skills.md");
-
-    let suggestion: PendingSuggestion | undefined;
 
     const notify = (message: string, level: "info" | "warning" | "error") =>
       host.ui.notify(`${NAMESPACE}: ${message}`, level);
@@ -203,28 +197,6 @@ export const agentSetupPlugin: Plugin = {
       await openForm(proposal);
     };
 
-    const settleSuggestion = (batchId: string) => {
-      const pending = suggestion;
-      const registry = services.require("registry");
-      const first = pending && registry.get(pending.recordId);
-
-      if (!pending || pending.batchId !== batchId || !first) {
-        return;
-      }
-
-      suggestion = undefined;
-
-      finishSuggestion(chainTerminal(registry, first), pending.found.proposal).catch((error: unknown) =>
-        notify(`skills suggestion failed: ${errorMessage(error)}`, "error"),
-      );
-    };
-
-    const offSettled = bus.on("batch:settled", ({ batchId, shutdown }) => {
-      if (!shutdown) {
-        settleSuggestion(batchId);
-      }
-    });
-
     const suggest = async () => {
       if (outsideTerminal("suggest")) {
         return;
@@ -235,8 +207,8 @@ export const agentSetupPlugin: Plugin = {
         return;
       }
 
-      if (suggestion) {
-        notify("a skills suggestion is already running", "info");
+      if (!services.has("agentView")) {
+        notify("/agents suggest needs the agent-view plugin, which is disabled", "error");
         return;
       }
 
@@ -249,7 +221,7 @@ export const agentSetupPlugin: Plugin = {
       }
 
       const { cwd } = host.session();
-      const found: PendingSuggestion["found"] = {};
+      const found: { proposal?: Proposal } = {};
       const tool = proposalTool(
         {
           agents: definitions.list().map((definition) => definition.name),
@@ -271,16 +243,52 @@ export const agentSetupPlugin: Plugin = {
 
       const item = { agent: SUGGEST_AGENT, task, description: SUGGEST_LABEL, tools: [tool] };
 
-      try {
-        const started = services.require("runner").startBatch([item], { callerId: SETUP_CALLER });
+      const runner = services.require("runner");
+      const registry = services.require("registry");
+      const started = (() => {
+        try {
+          return runner.startBatch([item], { callerId: SETUP_CALLER });
+        } catch (error) {
+          notify(`cannot start the skills suggestion: ${errorMessage(error)}`, "error");
+          return undefined;
+        }
+      })();
 
-        suggestion = { batchId: started.batchId, recordId: started.records[0].id, found };
-      } catch (error) {
-        notify(`cannot start the skills suggestion: ${errorMessage(error)}`, "error");
+      if (!started) {
         return;
       }
 
-      notify(SUGGEST_STARTED, "info");
+      const { id } = started.records[0];
+      const settled = new AbortController();
+      let ended = false;
+
+      const offSettled = bus.on("batch:settled", ({ batchId, shutdown }) => {
+        if (batchId !== started.batchId) {
+          return;
+        }
+
+        ended = shutdown;
+        settled.abort();
+      });
+
+      await services.require("agentView").open(id, { signal: settled.signal });
+      offSettled();
+
+      if (ended) {
+        return;
+      }
+
+      if (!settled.signal.aborted) {
+        await runner.stop(id, { immediate: true });
+        notify("stopped the skills suggestion; nothing changed", "info");
+        return;
+      }
+
+      const first = registry.get(id);
+
+      if (first) {
+        await finishSuggestion(chainTerminal(registry, first), found.proposal);
+      }
     };
 
     const reset = (word: ResetWord) => async () => {
@@ -337,7 +345,5 @@ export const agentSetupPlugin: Plugin = {
         "reset-skills": reset("reset-skills"),
       },
     });
-
-    return offSettled;
   },
 };

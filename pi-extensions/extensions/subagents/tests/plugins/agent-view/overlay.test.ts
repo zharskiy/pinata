@@ -51,7 +51,7 @@ describe("agents overlay", () => {
 
     const second = harness.create("second job", 2);
 
-    await harness.host.runCommand("agents", "");
+    void harness.host.runCommand("agents", "");
 
     const { overlay, state, lines } = harness.openLast();
 
@@ -87,13 +87,29 @@ describe("agents overlay", () => {
     const harness = setup();
     const record = harness.create("job", 1);
 
-    await harness.host.runCommand("agents", record.id);
+    void harness.host.runCommand("agents", record.id);
 
     const { overlay, state, lines } = harness.openLast();
 
     expect(lines().at(-2)?.startsWith(" esc to close")).toBe(true);
 
     overlay.handleKey(key("escape"));
+
+    expect(state.closed).toBe(true);
+  });
+
+  it("closes the view opened with a signal when the signal aborts", async () => {
+    const harness = setup();
+    const record = harness.create("job", 1);
+    const cancel = new AbortController();
+
+    const opened = harness.services.require("agentView").open(record.id, { signal: cancel.signal });
+    const { state } = harness.openLast();
+
+    expect(state.closed).toBe(false);
+
+    cancel.abort();
+    await opened;
 
     expect(state.closed).toBe(true);
   });

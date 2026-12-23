@@ -36,6 +36,7 @@ import {
   isTopCaller,
   MAIN_CALLER,
   type RouteResult,
+  type StopOptions,
 } from "../model/agent-record.ts";
 import { AGENT_SCOPE_ALL } from "../model/agent-schema.ts";
 import type { Bus } from "../model/events.ts";
@@ -61,10 +62,7 @@ type RunnerDeps = {
   toolsFor: (record: AgentRecord) => AnyToolSpec[];
 };
 
-type StopOptions = { immediate?: boolean; reason?: string };
-
 export type Runner = AgentRunner & {
-  stop(id: string, options?: StopOptions): Promise<boolean>;
   shutdown(reason: string): Promise<void>;
 };
 

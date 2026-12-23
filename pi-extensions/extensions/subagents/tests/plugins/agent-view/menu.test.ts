@@ -41,7 +41,7 @@ describe("/agents menu", () => {
   it("opens the list directly when agent-setup is disabled", async () => {
     const harness = createHarness(plugins, { overrides: { disabledPlugins: ["agent-setup"] } });
 
-    await harness.host.runCommand("agents");
+    void harness.host.runCommand("agents");
 
     expect(harness.host.forms).toHaveLength(0);
     expect(harness.host.overlays).toHaveLength(1);
@@ -61,7 +61,7 @@ describe("/agents menu", () => {
   it("opens the list with /agents view and with ← on an empty prompt, without a menu", async () => {
     const { host } = setup();
 
-    await host.runCommand("agents", "view");
+    void host.runCommand("agents", "view");
 
     expect(host.overlays).toHaveLength(1);
     expect(host.pressEmptyLeft()).toBe(true);
