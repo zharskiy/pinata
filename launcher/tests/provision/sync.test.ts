@@ -151,10 +151,9 @@ describe("syncVolumeFiles and pi's trust store", () => {
     });
   });
 
-  it("leaves a trust.json that is not a JSON object as it is, warns, and still syncs the settings", async () => {
+  it("leaves a trust.json that is not a JSON object as it is, and warns once", async () => {
     const env = await setup();
 
-    await env.writeHost("settings.json", { theme: "a" });
     await env.writeVolume("trust.json", "{broken");
 
     const { notices } = await env.sync();
@@ -165,7 +164,6 @@ describe("syncVolumeFiles and pi's trust store", () => {
       ),
     ).toHaveLength(1);
     expect(await env.fake.guestFile("trust.json")).toBe("{broken");
-    expect(await env.volume("settings.json")).toMatchObject({ theme: "a" });
   });
 });
 

@@ -318,7 +318,6 @@ describe("child skills", () => {
       { name: "git" },
       { name: "style" },
       { name: "deploy" },
-      { name: "release" },
       { name: "from-extension" },
     ],
     diagnostics: [],

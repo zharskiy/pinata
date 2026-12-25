@@ -177,12 +177,10 @@ export const createPiRuntime = (
     });
 
     const inventory = parent.inventorySkillFiles();
-    const inventoryPaths = new Set(inventory.map((skill) => skill.path));
-
     const folderSkills =
       otherFolder && spec.skills.length > 0
         ? (await discoverSkills({ cwd: realCwd, agentDir, projectTrusted })).filter(
-            (skill) => skill.scope === "project" && !inventoryPaths.has(skill.path),
+            (skill) => skill.scope === "project" && !inventory.some((owned) => owned.path === skill.path),
           )
         : [];
 

@@ -205,28 +205,18 @@ const syncSettings = async (input: SyncInput) => {
   return settings;
 };
 
-const TRUST_FILE_NAME = "trust.json";
-
 const trustWorkspaceRoot = async (input: SyncInput) => {
-  const current = await readVolumeFile(input.backend, input.containerId, TRUST_FILE_NAME);
+  const trust = await readVolumeFile(input.backend, input.containerId, "trust.json");
 
-  if (current.invalid) {
-    throw new LauncherError(`${TRUST_FILE_NAME} in the sandbox is not a JSON object`);
+  if (trust.invalid) {
+    throw new LauncherError("trust.json in the sandbox is not a JSON object");
   }
 
-  await writeVolumeFile(input.backend, input.containerId, TRUST_FILE_NAME, {
-    ...current.value,
+  await writeVolumeFile(input.backend, input.containerId, "trust.json", {
+    ...trust.value,
     [input.workspaceRoot]: true,
   });
 };
-
-const trustNotices = (input: SyncInput) =>
-  trustWorkspaceRoot(input).then(
-    (): string[] => [],
-    (error: unknown) => [
-      `warning: pi in the sandbox asks before trusting projects in ${input.workspaceRoot}: ${errorMessage(error)}`,
-    ],
-  );
 
 const followHostPackages = (input: SyncInput, pins: PackagePin[]) =>
   refreshPackages({
@@ -390,7 +380,12 @@ const syncVolume = async (input: SyncInput): Promise<SyncResult> => {
       notices: syncFailedNotices(error, allowlist.synced),
     }),
   );
-  const trusted = await trustNotices(input);
+  const trusted = await trustWorkspaceRoot(input).then(
+    (): string[] => [],
+    (error: unknown) => [
+      `warning: pi in the sandbox asks before trusting projects in ${input.workspaceRoot}: ${errorMessage(error)}`,
+    ],
+  );
 
   return {
     changes: returned.changes,
