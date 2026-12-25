@@ -6,6 +6,7 @@ import { GUEST_PROXY_HOST, GUEST_PROXY_PORT } from "../engine/index.ts";
 import type { GitIdentity } from "../hostpi/index.ts";
 import {
   jsonText,
+  launcherRoot,
   nonProxyHosts,
   RENDER_STATUS_FILE,
   stateLayout,
@@ -105,23 +106,22 @@ const hostSources = async (input: RenderInput): Promise<HostSource[]> => {
   ];
 };
 
-const defaultContextFile = (workspaceRoot: string): [string, { data: Buffer; mode: number }] => [
-  "AGENTS.md",
-  {
-    data: Buffer.from(`# Workspace
+const defaultContextFile = async (
+  workspaceRoot: string,
+): Promise<[string, { data: Buffer; mode: number }]> => {
+  const template = await readFile(join(launcherRoot(), "provision", "default-context.md"), "utf8");
 
-This session runs in a sandbox that mounts the whole workspace folder \`${workspaceRoot}\`, not only the current project. The other folders in it are neighbouring projects.
-
-When the work depends on something another project owns, or changes something another project relies on, list \`${workspaceRoot}\` and read that project before deciding.
-`),
-    mode: FILE_MODE,
-  },
-];
+  return [
+    "AGENTS.md",
+    { data: Buffer.from(template.replaceAll("{{workspaceRoot}}", workspaceRoot)), mode: FILE_MODE },
+  ];
+};
 
 const desiredTree = async (input: RenderInput): Promise<{ tree: Tree; notices: string[] }> => {
   const copied = await readHostEntries(await hostSources(input), input.guard);
   const files = input.derived.files;
-  const hasClaudeFile = copied.tree.has("CLAUDE.md") || copied.tree.has("CLAUDE.MD");
+  const hasUserContextFile = ["AGENTS.md", "CLAUDE.md", "CLAUDE.MD"].some((name) => copied.tree.has(name));
+  const defaults = hasUserContextFile ? [] : [await defaultContextFile(input.workspaceRoot)];
   const rendered: Array<[string, unknown]> = [
     ["auth.json", files["auth.json"]],
     ["models.json", files["models.json"]],
@@ -138,7 +138,7 @@ const desiredTree = async (input: RenderInput): Promise<{ tree: Tree; notices: s
       name,
       { data, mode: FILE_MODE },
     ]),
-    ...(hasClaudeFile ? [] : [defaultContextFile(input.workspaceRoot)]),
+    ...defaults,
     ...copied.tree,
   ]);
 
