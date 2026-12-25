@@ -105,9 +105,23 @@ const hostSources = async (input: RenderInput): Promise<HostSource[]> => {
   ];
 };
 
+const defaultContextFile = (workspaceRoot: string): [string, { data: Buffer; mode: number }] => [
+  "AGENTS.md",
+  {
+    data: Buffer.from(`# Workspace
+
+This session runs in a sandbox that mounts the whole workspace folder \`${workspaceRoot}\`, not only the current project. The other folders in it are neighbouring projects.
+
+When the work depends on something another project owns, or changes something another project relies on, list \`${workspaceRoot}\` and read that project before deciding.
+`),
+    mode: FILE_MODE,
+  },
+];
+
 const desiredTree = async (input: RenderInput): Promise<{ tree: Tree; notices: string[] }> => {
   const copied = await readHostEntries(await hostSources(input), input.guard);
   const files = input.derived.files;
+  const hasClaudeFile = copied.tree.has("CLAUDE.md") || copied.tree.has("CLAUDE.MD");
   const rendered: Array<[string, unknown]> = [
     ["auth.json", files["auth.json"]],
     ["models.json", files["models.json"]],
@@ -124,6 +138,7 @@ const desiredTree = async (input: RenderInput): Promise<{ tree: Tree; notices: s
       name,
       { data, mode: FILE_MODE },
     ]),
+    ...(hasClaudeFile ? [] : [defaultContextFile(input.workspaceRoot)]),
     ...copied.tree,
   ]);
 

@@ -68,7 +68,7 @@ PINATA_ROOT="$HOME/Projects" pinata install
 | `pi --version` | the pi version the sandbox runs, without starting a sandbox |
 | `pinata install`, `pinata update`, `pinata uninstall [--sandbox]` | set up or repair the install, install the latest pinata, or remove it ([Uninstall](#uninstall)) |
 | `pinata --version`, `pinata help` | version and usage |
-| `pinata init` | set up or change the folder that holds your projects, VM size and settings write-back, then apply them to the sandbox VM; with CI set or no terminal it asks nothing and applies the current settings |
+| `pinata init` | set up or change the folder that holds your projects, VM size and settings write-back, then apply them to the sandbox VM |
 | `pinata status`, `pinata list` | the sandbox, its sessions, grants and volumes |
 | `pinata config` | the effective config and whether each key comes from the config file or the default |
 | `pinata egress allow <host[:port]>`, `pinata egress revoke <host[:port]>` | allow a host for every session until revoked, or remove the grant |
@@ -87,6 +87,7 @@ The VM runs after pi exits until `pinata stop`.
 - **Packages and MCP servers change on the host.** The sandbox picks up `pi install` and `pi mcp add` at its next launch, with your Mac's package versions.
 - **Skills come as copies.** Skills, prompts, themes and [`agentFiles`](CONFIGURATION.md#agent-files) are copied in each launch, minus secret-looking files and links into sandbox-writable folders.
 - **Private registries and glab need a recipe.** Your Mac's npm, pip and Maven settings give the sandbox nothing, and glab is absent; see [TOOL-CREDENTIALS.md](TOOL-CREDENTIALS.md).
+- **Pi learns the workspace root.** Without a context file of yours, it gets an `AGENTS.md` naming it.
 - **No Docker.** Declare a database in [`services`](CONFIGURATION.md#services) instead.
 - **Only HTTPS leaves.** Your Mac's `localhost` is out of reach, except MCP servers named in `egress.hostMcp`. Raw-socket tools like `ping` fail.
 - **Home lives in memory.** Keep caches in [`mounts.volumes`](CONFIGURATION.md#volumes); pi's own files live in one volume every folder shares.

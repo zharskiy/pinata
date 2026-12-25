@@ -83,6 +83,7 @@ describe("renderAgentDir", () => {
       hostAgentDir: host,
       hostHome: host,
       agentFiles: AGENT_FILES,
+      workspaceRoot: "/work",
       derived: derived(),
       status: NO_STATUS,
       guard: OPEN_GUARD,
@@ -124,6 +125,7 @@ describe("renderAgentDir", () => {
       hostAgentDir: host,
       hostHome: host,
       agentFiles: ["team-notes.md", "absent"],
+      workspaceRoot: "/work",
       derived: derived(),
       status: NO_STATUS,
       guard: OPEN_GUARD,
@@ -151,6 +153,7 @@ describe("renderAgentDir", () => {
       hostAgentDir: host,
       hostHome: host,
       agentFiles: listed,
+      workspaceRoot: "/work",
       derived: derived(),
       status: NO_STATUS,
       guard: OPEN_GUARD,
@@ -177,6 +180,7 @@ describe("renderAgentDir", () => {
         hostAgentDir: host,
         hostHome: host,
         agentFiles: AGENT_FILES,
+        workspaceRoot: "/work",
         derived: derived(key),
         status: NO_STATUS,
         guard: OPEN_GUARD,
@@ -209,6 +213,7 @@ describe("renderAgentDir", () => {
       hostAgentDir: host,
       hostHome: host,
       agentFiles: AGENT_FILES,
+      workspaceRoot: "/work",
       derived: derived(),
       status: NO_STATUS,
       guard: OPEN_GUARD,
@@ -221,6 +226,7 @@ describe("renderAgentDir", () => {
       hostAgentDir: host,
       hostHome: host,
       agentFiles: AGENT_FILES,
+      workspaceRoot: "/work",
       derived: derived(),
       status: NO_STATUS,
       guard: OPEN_GUARD,
@@ -237,12 +243,14 @@ describe("renderAgentDir", () => {
       hostAgentDir: host,
       hostHome: host,
       agentFiles: AGENT_FILES,
+      workspaceRoot: "/work",
       derived: derived(),
       status: NO_STATUS,
       guard: OPEN_GUARD,
     });
 
     expect(await listTree(result.renderDir)).toEqual([
+      "AGENTS.md",
       "auth.json",
       "mcp.json",
       "models.json",
@@ -251,9 +259,30 @@ describe("renderAgentDir", () => {
       "tools/m2-settings.xml",
       "tools/status.json",
     ]);
+    expect(await readFile(join(result.renderDir, "AGENTS.md"), "utf8")).toContain("`/work`");
     expect(await readFile(join(result.renderDir, "tools", "gitconfig"), "utf8")).toBe(
       "[core]\n\tcheckStat = minimal\n\ttrustctime = false\n",
     );
+  });
+
+  it("lets a listed CLAUDE.md stand alone, so a default AGENTS.md does not shadow the user's own context file", async () => {
+    const host = tempDir("render-host");
+
+    await writeText(join(host, "CLAUDE.md"), "mine\n");
+
+    const result = await renderAgentDir({
+      stateDir: tempDir("render-state"),
+      hostAgentDir: host,
+      hostHome: host,
+      agentFiles: ["CLAUDE.md"],
+      workspaceRoot: "/work",
+      derived: derived(),
+      status: NO_STATUS,
+      guard: OPEN_GUARD,
+    });
+    const tree = await listTree(result.renderDir);
+
+    expect(tree).not.toContain("AGENTS.md");
   });
 
   it("renders Maven settings with the sandbox proxy and no credentials when the host has no settings.xml", async () => {
@@ -264,6 +293,7 @@ describe("renderAgentDir", () => {
       hostAgentDir: host,
       hostHome: host,
       agentFiles: AGENT_FILES,
+      workspaceRoot: "/work",
       derived: derived(),
       status: NO_STATUS,
       guard: OPEN_GUARD,
@@ -287,6 +317,7 @@ describe("renderAgentDir", () => {
       hostAgentDir: host,
       hostHome: host,
       agentFiles: AGENT_FILES,
+      workspaceRoot: "/work",
       derived: derived(undefined, { name: 'Max "Z"', email: "max@corp.test" }),
       status: NO_STATUS,
       guard: OPEN_GUARD,
@@ -348,6 +379,7 @@ describe("renderAgentDir", () => {
       hostAgentDir: host,
       hostHome: host,
       agentFiles: AGENT_FILES,
+      workspaceRoot: "/work",
       derived: derived(),
       status: NO_STATUS,
       guard: OPEN_GUARD,
@@ -386,6 +418,7 @@ describe("renderAgentDir fix round", () => {
       hostAgentDir: host,
       hostHome: host,
       agentFiles: AGENT_FILES,
+      workspaceRoot: "/work",
       derived: derived(),
       status: NO_STATUS,
       guard: OPEN_GUARD,
@@ -409,6 +442,7 @@ describe("renderAgentDir fix round", () => {
         hostAgentDir: host,
         hostHome: host,
         agentFiles: AGENT_FILES,
+        workspaceRoot: "/work",
         derived: derived(`pinata-${String(index).repeat(24)}`),
         status: NO_STATUS,
         guard: OPEN_GUARD,
@@ -429,6 +463,7 @@ describe("renderAgentDir fix round", () => {
       hostAgentDir: host,
       hostHome: host,
       agentFiles: AGENT_FILES,
+      workspaceRoot: "/work",
       derived: derived(key),
       status: { ...NO_STATUS, setup },
       guard: OPEN_GUARD,
@@ -463,6 +498,7 @@ describe("the user skills of ~/.agents/skills", () => {
       hostAgentDir: host,
       hostHome,
       agentFiles: AGENT_FILES,
+      workspaceRoot: "/work",
       derived: derived(),
       status: NO_STATUS,
       guard: OPEN_GUARD,
@@ -503,6 +539,7 @@ describe("symlinks in the rendered host entries", () => {
       hostAgentDir: host,
       hostHome,
       agentFiles: AGENT_FILES,
+      workspaceRoot: "/work",
       derived: derived(),
       status: NO_STATUS,
       guard,
@@ -694,6 +731,7 @@ describe("symlinks in the rendered host entries", () => {
       hostAgentDir: host,
       hostHome: host,
       agentFiles: AGENT_FILES,
+      workspaceRoot: "/work",
       derived: derived(),
       status,
       guard: OPEN_GUARD,
