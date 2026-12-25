@@ -256,7 +256,7 @@ Host pi, not pinata, writes `<agent dir>/mcp-auth.json` during the `pi mcp login
 - `node launcher/bin/pinata-dev.js install` installs from a checkout and links `~/.local/bin/pinata` to it; `pinata update` refuses in a checkout (`git pull`, then install again).
 - `node launcher/bin/pi-dev.js` runs a checkout's sources.
 - `npm run build:launcher` writes `launcher/dist/`; CI runs the compiled `pinata --version`.
-- `PINATA_LIVE=1 npm run test:live` tests against real Colima.
+- `PINATA_LIVE=1 npm run test:live` tests against real Colima; with `PI_LIVE_MODEL` also whether a real model follows the default `AGENTS.md`.
 
 ## Alternatives rejected
 
