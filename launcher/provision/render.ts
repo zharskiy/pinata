@@ -109,7 +109,7 @@ const hostSources = async (input: RenderInput): Promise<HostSource[]> => {
 const defaultContextFile = async (
   workspaceRoot: string,
 ): Promise<[string, { data: Buffer; mode: number }]> => {
-  const template = await readFile(join(launcherRoot(), "provision", "default-context.md"), "utf8");
+  const template = await readFile(join(launcherRoot(), "provision", "AGENTS.pinata.md"), "utf8");
 
   return [
     "AGENTS.md",
@@ -120,7 +120,9 @@ const defaultContextFile = async (
 const desiredTree = async (input: RenderInput): Promise<{ tree: Tree; notices: string[] }> => {
   const copied = await readHostEntries(await hostSources(input), input.guard);
   const files = input.derived.files;
-  const hasUserContextFile = ["AGENTS.md", "CLAUDE.md", "CLAUDE.MD"].some((name) => copied.tree.has(name));
+  const hasUserContextFile = [...copied.tree.keys()].some((name) =>
+    ["agents.md", "claude.md"].includes(name.toLowerCase()),
+  );
   const defaults = hasUserContextFile ? [] : [await defaultContextFile(input.workspaceRoot)];
   const rendered: Array<[string, unknown]> = [
     ["auth.json", files["auth.json"]],

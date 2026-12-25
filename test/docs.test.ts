@@ -15,7 +15,7 @@ const EXCLUDED = [
   /^pi-extensions\/extensions\/subagents\/agents\//,
   /^pi-extensions\/skills\//,
   /^pi-extensions\/platform\/shared\/handoff\/handoff-prompt\.md$/,
-  /^launcher\/provision\/default-context\.md$/,
+  /^launcher\/provision\/AGENTS\.pinata\.md$/,
 ];
 const BUDGETS: Record<string, number> = {
   "AGENTS.md": 5_800,
