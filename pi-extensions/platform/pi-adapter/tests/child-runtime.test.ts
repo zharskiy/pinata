@@ -1,4 +1,4 @@
-import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -76,7 +76,7 @@ const parentCtx = {
   model: fakeModel,
   modelRegistry: { getAll: () => [fakeModel, otherModel], hasConfiguredAuth: () => true },
   isProjectTrusted: () => false,
-  cwd: tmpdir(),
+  cwd: realpathSync(tmpdir()),
   ui: { theme: {} },
 };
 
@@ -212,7 +212,7 @@ describe("child session MCP", () => {
 });
 
 const { make } = useTempDirs();
-const root = make("child-folders-");
+const root = realpathSync(make("child-folders-"));
 const folder = (...parts: string[]) => join(root, ...parts);
 
 const writeSkill = (dir: string, name: string) => {
@@ -227,9 +227,10 @@ writeSkill(folder("a", ".agents", "skills"), "release");
 writeSkill(folder("trusted", "b", ".pi", "skills"), "docs");
 writeSkill(folder("trusted", "b", ".pi", "skills"), "deploy");
 writeSkill(folder("c", ".pi", "skills"), "deploy");
+symlinkSync(folder("a"), folder("alink"));
 writeFileSync(
   folder("agent", "trust.json"),
-  JSON.stringify({ [realpathSync(folder("a"))]: true, [realpathSync(folder("trusted"))]: true }),
+  JSON.stringify({ [folder("a", "sub")]: true, [folder("trusted")]: true }),
 );
 
 beforeEach(() => {
@@ -265,10 +266,17 @@ describe("child project trust", () => {
     },
     {
       title:
-        "trusts a child in another folder that pi's trust store trusts through a parent, even when the main session is untrusted",
-      mainTrusted: false,
+        "trusts a child in another folder that pi's trust store trusts through a parent when the main session is trusted",
+      mainTrusted: true,
       cwd: folder("trusted", "b"),
       trusted: true,
+    },
+    {
+      title:
+        "runs a child in another folder that pi's trust store trusts untrusted when the main session is untrusted",
+      mainTrusted: false,
+      cwd: folder("trusted", "b"),
+      trusted: false,
     },
     {
       title:
@@ -367,8 +375,8 @@ describe("child skills", () => {
     },
     {
       title:
-        "gives a child in a subfolder of the main project none of the main project's skills beyond its named ones",
-      cwd: folder("a", "sub"),
+        "gives a child in a subfolder of the main project, reached through a symlink, none of the main project's skills beyond its named ones",
+      cwd: folder("alink", "sub"),
       skills: ["git"],
       paths: ["/skills/git/SKILL.md"],
       kept: ["git"],

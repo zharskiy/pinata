@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import { isAbsolute, resolve, sep } from "node:path";
 import {
   createAgentSession,
@@ -165,11 +166,11 @@ export const createPiRuntime = (
     };
 
     const agentDir = getAgentDir();
-    const otherFolder = spec.cwd !== ctx.cwd;
+    const realCwd = realpathSync(spec.cwd);
+    const otherFolder = realCwd !== ctx.cwd;
 
-    const projectTrusted = otherFolder
-      ? new ProjectTrustStore(agentDir).get(spec.cwd) === true
-      : ctx.isProjectTrusted();
+    const projectTrusted =
+      ctx.isProjectTrusted() && (!otherFolder || new ProjectTrustStore(agentDir).get(realCwd) === true);
 
     const settingsManager = SettingsManager.inMemory(childSettings(parent.settings(), spec.reserveTokens), {
       projectTrusted,
@@ -180,7 +181,7 @@ export const createPiRuntime = (
 
     const folderSkills =
       otherFolder && spec.skills.length > 0
-        ? (await discoverSkills({ cwd: spec.cwd, agentDir, projectTrusted })).filter(
+        ? (await discoverSkills({ cwd: realCwd, agentDir, projectTrusted })).filter(
             (skill) => skill.scope === "project" && !inventoryPaths.has(skill.path),
           )
         : [];
