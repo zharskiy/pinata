@@ -234,6 +234,7 @@ The slug is pi's formula, copied because pinata may not import pi.
 | `<agent dir>/sessions/` (0700) | a launch or `pinata init`, when missing |
 | `<agent dir>/sessions/<slug>/` | host sessions: creation, a share probe, the sweep's `.rejected-<random>` renames and its deletion of links and special files |
 | `<agent dir>/settings.json` and `pi-*.json` the table names | allowlisted keys written back at launch start and end; a missing `pi-*.json` created only from the volume copy |
+| `trust.json` in the agent volume: workspace root `true` | each sync |
 | `~/.colima/pinata/`, colima's `_lima` files and image cache `~/Library/Caches/colima/` (uninstall keeps it), Docker context `colima-pinata` while the VM runs | `pinata init` creates the profile; restarts for shares or size only when no other launch is live |
 | Homebrew's colima and docker | `pinata install` runs `brew install` of each when missing |
 | `~/.local/bin/` (created when missing), `~/.local/bin/pi` (0755 script), `~/.local/bin/pinata` (checkout only) | `pinata install`; removed by uninstall, which restores pi's link |

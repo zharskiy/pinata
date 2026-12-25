@@ -45,6 +45,7 @@ const setup = async (seenChangelog?: string) => {
 
   return {
     stateDir,
+    repoRoot,
     containerId,
     hostAgentDir,
     guestAgentDir,
@@ -125,6 +126,46 @@ describe("syncVolumeFiles with a configured allowlist", () => {
     await env.writeVolume("settings.json", { theme: "c" });
 
     expect((await env.sync(FOOTER)).changes).toEqual(["settings.json theme: a → c written to the host"]);
+  });
+});
+
+describe("syncVolumeFiles and pi's trust store", () => {
+  it("marks the workspace root trusted, and keeps the answers pi saved in the sandbox", async () => {
+    const env = await setup();
+    const root = env.repoRoot;
+
+    await env.writeHost("trust.json", { "/": true });
+
+    await env.sync();
+
+    expect(await env.volume("trust.json")).toEqual({ [root]: true });
+
+    await env.writeVolume("trust.json", { [root]: false, [`${root}/b`]: false, "/elsewhere": true });
+
+    await env.sync();
+
+    expect(await env.volume("trust.json")).toEqual({
+      [root]: true,
+      [`${root}/b`]: false,
+      "/elsewhere": true,
+    });
+  });
+
+  it("leaves a trust.json that is not a JSON object as it is, warns, and still syncs the settings", async () => {
+    const env = await setup();
+
+    await env.writeHost("settings.json", { theme: "a" });
+    await env.writeVolume("trust.json", "{broken");
+
+    const { notices } = await env.sync();
+
+    expect(
+      notices.filter((notice) =>
+        notice.startsWith("warning: pi in the sandbox asks before trusting projects in"),
+      ),
+    ).toHaveLength(1);
+    expect(await env.fake.guestFile("trust.json")).toBe("{broken");
+    expect(await env.volume("settings.json")).toMatchObject({ theme: "a" });
   });
 });
 
