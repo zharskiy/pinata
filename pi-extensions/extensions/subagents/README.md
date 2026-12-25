@@ -76,7 +76,7 @@ Without credentials for the shipped agents' models, pick yours per agent with `/
 - An agent's handoff chain looks like one agent to its caller: one result, and any id of the chain reaches its live link.
 - An agent that hands off while its own helpers run waits for them; its successor starts with their results.
 - Results that arrive after session-limits asked for a handoff go into the new session's seed.
-- An agent given a `cwd` in `run_agent` works in that folder and reads its `AGENTS.md`; its `.pi/` extensions, MCP servers and prompt files stay off, as agents keep your trust only in the folder pi started in, and your project's extensions and MCP servers are not loaded there.
+- An agent given a `cwd` in `run_agent` works in that folder and reads its `AGENTS.md`. If pi trusts the folder, its `.pi/` extensions, MCP servers and prompt files load, and an agent with skills also gets its project skills; your project's extensions and MCP servers do not.
 - A save or reset in `/agents` reaches agents started afterwards; running agents keep their settings.
 - The list keeps finished agents across `/reload` and resume, and a session started by a handoff, `/fork` or `/clone` also lists the previous session's agents. With [prune](../prune/README.md) on, old runs are removed with their sessions.
 
