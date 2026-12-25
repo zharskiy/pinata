@@ -335,6 +335,7 @@ const prepareFiles = async (input: PreparedInput) => {
       hostAgentDir: host.hostAgentDir,
       hostHome: deps.home,
       agentFiles: context.effective.config.agentFiles,
+      workspaceRoot: context.mountedRoot,
       derived: host.derived,
       status: statusInput(context.effective.config),
       guard,
