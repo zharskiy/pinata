@@ -97,7 +97,7 @@ The VM runs after pi exits until `pinata stop`.
 
 ### Where pi can start
 
-Pi starts in a repository or plain folder inside the [workspace root](CONFIGURATION.md#workspace-root), and not while it is unset. Wherever it starts, the sandbox sees the whole root, read-write. A repository whose git data lies outside the root is refused, and so are your home, `/`, system folders and credential folders. If your home is a git repository, pi starts under it only inside a repository of its own.
+Pi starts in a repository or plain folder inside the [workspace root](CONFIGURATION.md#workspace-root), and not while it is unset. Wherever it starts, the sandbox sees the whole root read-write, and pi trusts it. A repository whose git data lies outside the root is refused, and so are your home, `/`, system folders and credential folders. If your home is a git repository, pi starts under it only inside a repository of its own.
 
 ## What it protects and what it does not
 

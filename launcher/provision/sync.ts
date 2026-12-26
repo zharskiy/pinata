@@ -10,6 +10,7 @@ import { SETTINGS_FILE_NAME } from "../config/index.ts";
 import type { JsonObject } from "../hostpi/index.ts";
 import {
   expandHome,
+  LauncherError,
   parseJsonObject,
   readJsonObject,
   stateLayout,
@@ -21,7 +22,13 @@ import { prepareHostSettings, sandboxSettings } from "./merge-settings.ts";
 import { refreshPackages } from "./package-refresh.ts";
 import { sourceOfEntry } from "./package-source.ts";
 import type { PackageChanges, SyncInput, SyncResult } from "./types.ts";
-import { readVolumeText, removeVolumeFile, VolumeUnchangedError, writeVolumeFile } from "./volume.ts";
+import {
+  readVolumeFile,
+  readVolumeText,
+  removeVolumeFile,
+  VolumeUnchangedError,
+  writeVolumeFile,
+} from "./volume.ts";
 import {
   allowlistChanged,
   allowlistHash,
@@ -198,6 +205,19 @@ const syncSettings = async (input: SyncInput) => {
   return settings;
 };
 
+const trustWorkspaceRoot = async (input: SyncInput) => {
+  const trust = await readVolumeFile(input.backend, input.containerId, "trust.json");
+
+  if (trust.invalid) {
+    throw new LauncherError("trust.json in the sandbox is not a JSON object");
+  }
+
+  await writeVolumeFile(input.backend, input.containerId, "trust.json", {
+    ...trust.value,
+    [input.workspaceRoot]: true,
+  });
+};
+
 const followHostPackages = (input: SyncInput, pins: PackagePin[]) =>
   refreshPackages({
     backend: input.backend,
@@ -360,10 +380,16 @@ const syncVolume = async (input: SyncInput): Promise<SyncResult> => {
       notices: syncFailedNotices(error, allowlist.synced),
     }),
   );
+  const trusted = await trustWorkspaceRoot(input).then(
+    (): string[] => [],
+    (error: unknown) => [
+      `warning: pi in the sandbox asks before trusting projects in ${input.workspaceRoot}: ${errorMessage(error)}`,
+    ],
+  );
 
   return {
     changes: returned.changes,
-    notices: [...returned.notices, ...synced.notices],
+    notices: [...returned.notices, ...synced.notices, ...trusted],
     packages: synced.packages,
   };
 };

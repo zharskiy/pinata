@@ -1,3 +1,5 @@
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { ToolSpec } from "../../../../../platform/pi-adapter/index.ts";
 import {
@@ -146,6 +148,24 @@ describe("nested agents", () => {
     expect(hiddenMessageTexts(host)).toHaveLength(1);
     expect(hiddenMessageTexts(host)[0]).toContain("fixed it");
     expect(child.hidden).toHaveLength(1);
+  });
+
+  it("starts a nested agent in its caller's cwd when it names none, and resolves a relative cwd against the caller's", async () => {
+    const { runMain, spawnFrom, runtime, root } = setup();
+
+    mkdirSync(join(root, "other", "sub"), { recursive: true });
+
+    await runMain([{ agent: "general", task: "work there", cwd: "../other" }]);
+    await spawnFrom(runtime.children[0], [
+      { agent: "scout", task: "find a" },
+      { agent: "shell", task: "check b", cwd: "sub" },
+    ]);
+
+    expect(runtime.children.map((child) => child.spec.cwd)).toEqual([
+      join(root, "other"),
+      join(root, "other"),
+      join(root, "other", "sub"),
+    ]);
   });
 
   it("does not deadlock with one slot: an idle parent waiting for its batch holds none", async () => {

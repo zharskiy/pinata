@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { hostAgentDirOf, pathsOf } from "../../cli/core/deps.ts";
@@ -52,6 +52,19 @@ describe("pi in a project of the workspace root", () => {
     const inRoot = mounts.filter((mount) => mount.target.startsWith(harness.work));
 
     expect(inRoot).toEqual([{ source: harness.work, target: harness.work, readOnly: false, kind: "bind" }]);
+  });
+
+  it("trusts the whole root in the sandbox's pi under the path the sandbox mounts it at", async () => {
+    const fake = createFakeBackend();
+    const harness = await workspaceHarness(
+      { repos: ["a"] },
+      { backend: () => fake.backend, workspaceRoot: "linked" },
+    );
+
+    await symlink(harness.work, join(harness.root, "linked"));
+
+    expect(await run([], harness.deps)).toBe(0);
+    expect(JSON.parse((await fake.guestFile("trust.json")) ?? "null")).toEqual({ [harness.work]: true });
   });
 
   it("launches in a folder of the root outside git with no volume in it", async () => {

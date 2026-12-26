@@ -1,7 +1,9 @@
+import { mkdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushMicrotasks } from "../../../test/framework/index.ts";
+import { useTempDirs } from "../../../test/framework/temp-dirs.ts";
 import type { ParentSource } from "../child/child-extension.ts";
 import { createPiRuntime } from "../child/child-runtime.ts";
 import type { SkillInfo, SpawnSpec } from "../index.ts";
@@ -18,6 +20,7 @@ type LoaderSkill = { name: string };
 
 type LoaderOptions = {
   extensionFactories: unknown[];
+  settingsManager: { isProjectTrusted(): boolean };
   noSkills?: boolean;
   additionalSkillPaths?: string[];
   skillsOverride?: (base: { skills: LoaderSkill[]; diagnostics: unknown[] }) => { skills: LoaderSkill[] };
@@ -73,6 +76,7 @@ const parentCtx = {
   model: fakeModel,
   modelRegistry: { getAll: () => [fakeModel, otherModel], hasConfiguredAuth: () => true },
   isProjectTrusted: () => false,
+  cwd: realpathSync(tmpdir()),
   ui: { theme: {} },
 };
 
@@ -207,17 +211,115 @@ describe("child session MCP", () => {
   });
 });
 
+const { make } = useTempDirs();
+const root = realpathSync(make("child-folders-"));
+const folder = (...parts: string[]) => join(root, ...parts);
+
+const writeSkill = (dir: string, name: string) => {
+  mkdirSync(join(dir, name), { recursive: true });
+  writeFileSync(join(dir, name, "SKILL.md"), `---\nname: ${name}\ndescription: The ${name} skill\n---\n`);
+};
+
+mkdirSync(folder(".git"));
+mkdirSync(folder("agent"));
+mkdirSync(folder("a", "sub"), { recursive: true });
+writeSkill(folder("a", ".agents", "skills"), "release");
+writeSkill(folder("trusted", "b", ".pi", "skills"), "docs");
+writeSkill(folder("trusted", "b", ".pi", "skills"), "deploy");
+writeSkill(folder("c", ".pi", "skills"), "deploy");
+symlinkSync(folder("a"), folder("alink"));
+writeFileSync(
+  folder("agent", "trust.json"),
+  JSON.stringify({ [folder("a", "sub")]: true, [folder("trusted")]: true }),
+);
+
+beforeEach(() => {
+  vi.stubEnv("PI_CODING_AGENT_DIR", folder("agent"));
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe("child project trust", () => {
+  const mainSession = (mainTrusted: boolean) =>
+    runtimeWith({
+      ctx: () => ({ ...parentCtx, cwd: folder("a"), isProjectTrusted: () => mainTrusted }) as never,
+    });
+
+  beforeEach(() => {
+    captured.loaderOptions.length = 0;
+  });
+
+  it.each([
+    {
+      title: "keeps the main session's trust for a child in its cwd",
+      mainTrusted: true,
+      cwd: folder("a"),
+      trusted: true,
+    },
+    {
+      title: "runs a child in the main session's cwd untrusted when the main session is untrusted",
+      mainTrusted: false,
+      cwd: folder("a"),
+      trusted: false,
+    },
+    {
+      title:
+        "trusts a child in another folder that pi's trust store trusts through a parent when the main session is trusted",
+      mainTrusted: true,
+      cwd: folder("trusted", "b"),
+      trusted: true,
+    },
+    {
+      title:
+        "runs a child in another folder that pi's trust store trusts untrusted when the main session is untrusted",
+      mainTrusted: false,
+      cwd: folder("trusted", "b"),
+      trusted: false,
+    },
+    {
+      title:
+        "runs a child in another folder untrusted when pi's trust store has no decision for it, even when the main session is trusted",
+      mainTrusted: true,
+      cwd: folder("c"),
+      trusted: false,
+    },
+  ])("$title", async ({ mainTrusted, cwd, trusted }) => {
+    await mainSession(mainTrusted).spawn(spec({ cwd }));
+
+    expect(captured.loaderOptions[0].settingsManager.isProjectTrusted()).toBe(trusted);
+  });
+});
+
 describe("child skills", () => {
   const inventory = (): SkillInfo[] => [
     { name: "docs", description: "Writes docs", scope: "project", path: "/skills/docs/SKILL.md" },
     { name: "git", description: "", scope: "user", path: "/skills/git/SKILL.md" },
     { name: "style", description: "Checks style", scope: "temporary", path: "/skills/style/SKILL.md" },
+    {
+      name: "release",
+      description: "The release skill",
+      scope: "project",
+      path: folder("a", ".agents", "skills", "release", "SKILL.md"),
+    },
   ];
 
   const withSkills = runtimeWith({ inventorySkillFiles: inventory });
 
+  const inMainProject = runtimeWith({
+    inventorySkillFiles: inventory,
+    ctx: () => ({ ...parentCtx, cwd: folder("a"), isProjectTrusted: () => true }) as never,
+  });
+
   const discovered = {
-    skills: [{ name: "docs" }, { name: "git" }, { name: "style" }, { name: "from-extension" }],
+    skills: [
+      { name: "docs" },
+      { name: "git" },
+      { name: "style" },
+      { name: "deploy" },
+      { name: "from-extension" },
+    ],
     diagnostics: [],
   };
 
@@ -241,6 +343,50 @@ describe("child skills", () => {
     expect(keptNames(named)).toEqual(["docs", "style"]);
     expect(none).toMatchObject({ noSkills: true, additionalSkillPaths: [] });
     expect(keptNames(none)).toEqual([]);
+  });
+
+  it.each([
+    {
+      title:
+        "gives a child with skills in another trusted folder that folder's project skills, in place of inventory skills of the same name",
+      cwd: folder("trusted", "b"),
+      skills: ["docs", "git"],
+      paths: [
+        folder("trusted", "b", ".pi", "skills", "deploy", "SKILL.md"),
+        folder("trusted", "b", ".pi", "skills", "docs", "SKILL.md"),
+        "/skills/git/SKILL.md",
+      ],
+      kept: ["docs", "git", "deploy"],
+    },
+    {
+      title: "gives a child in an untrusted folder no project skills from it",
+      cwd: folder("c"),
+      skills: ["git"],
+      paths: ["/skills/git/SKILL.md"],
+      kept: ["git"],
+    },
+    {
+      title: "gives a child with no skills none of its folder's skills",
+      cwd: folder("trusted", "b"),
+      skills: [],
+      paths: [],
+      kept: [],
+    },
+    {
+      title:
+        "gives a child in a subfolder of the main project, reached through a symlink, none of the main project's skills beyond its named ones",
+      cwd: folder("alink", "sub"),
+      skills: ["git"],
+      paths: ["/skills/git/SKILL.md"],
+      kept: ["git"],
+    },
+  ])("$title", async ({ cwd, skills, paths, kept }) => {
+    await inMainProject.spawn(spec({ cwd, skills }));
+
+    const [options] = captured.loaderOptions;
+
+    expect(options.additionalSkillPaths).toEqual(paths);
+    expect(keptNames(options)).toEqual(kept);
   });
 });
 

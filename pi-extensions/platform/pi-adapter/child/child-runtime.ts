@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import { isAbsolute, resolve, sep } from "node:path";
 import {
   createAgentSession,
@@ -9,6 +10,7 @@ import {
   getAgentDir,
   type InlineExtension,
   ModelRuntime,
+  ProjectTrustStore,
   SessionManager,
   SettingsManager,
 } from "@earendil-works/pi-coding-agent";
@@ -42,6 +44,7 @@ import type { UsageTotals } from "../types/usage.ts";
 import { createChildExtension, type ParentSource } from "./child-extension.ts";
 import { reserveCodemodeWorkers } from "./codemode.ts";
 import { availableModels, resolutionFailure, resolveFromCatalog } from "./model-catalog.ts";
+import { discoverSkills } from "./skills.ts";
 
 const SHUTDOWN_TIMEOUT_MS = 2_000;
 
@@ -162,19 +165,38 @@ export const createPiRuntime = (
       });
     };
 
+    const agentDir = getAgentDir();
+    const realCwd = realpathSync(spec.cwd);
+    const otherFolder = realCwd !== ctx.cwd;
+
+    const projectTrusted =
+      ctx.isProjectTrusted() && (!otherFolder || new ProjectTrustStore(agentDir).get(realCwd) === true);
+
     const settingsManager = SettingsManager.inMemory(childSettings(parent.settings(), spec.reserveTokens), {
-      projectTrusted: ctx.isProjectTrusted(),
+      projectTrusted,
     });
 
-    const agentDir = getAgentDir();
-    const wantedSkills = new Set(spec.skills);
+    const inventory = parent.inventorySkillFiles();
+    const folderSkills =
+      otherFolder && spec.skills.length > 0
+        ? (await discoverSkills({ cwd: realCwd, agentDir, projectTrusted })).filter(
+            (skill) => skill.scope === "project" && !inventory.some((owned) => owned.path === skill.path),
+          )
+        : [];
+
+    const folderNames = folderSkills.map((skill) => skill.name);
+    const grantedSkills = spec.skills.filter((name) => !folderNames.includes(name));
+    const wantedSkills = new Set([...folderNames, ...spec.skills]);
 
     const loader = new DefaultResourceLoader({
       cwd: spec.cwd,
       agentDir,
       settingsManager,
       noSkills: true,
-      additionalSkillPaths: pickSkillFiles(parent.inventorySkillFiles(), spec.skills),
+      additionalSkillPaths: [
+        ...folderSkills.map((skill) => skill.path),
+        ...pickSkillFiles(inventory, grantedSkills),
+      ],
       appendSystemPromptOverride: (base) => [...base, ...spec.promptAppend],
       skillsOverride: (current) => ({
         skills: current.skills.filter((skill) => wantedSkills.has(skill.name)),
