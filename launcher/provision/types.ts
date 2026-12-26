@@ -23,6 +23,7 @@ export interface RenderInput {
   hostAgentDir: string;
   hostHome: string;
   agentFiles: readonly string[];
+  workspaceRoot: string;
   derived: DerivedSandboxPi;
   status: SandboxStatusInput;
   guard: HostLinkGuard;

@@ -115,6 +115,19 @@ describe("pi launch wiring", () => {
     await expectNoLeak(fake, renderDir, [REAL_KEY]);
   });
 
+  it("names the mounted workspace root, not the repo root, in the default context file", async () => {
+    const { harness } = await fakeHarness({ workspaceRoot: "projects" });
+    const app = join(harness.root, "projects", "app");
+
+    await mkdir(app, { recursive: true });
+
+    await run([], { ...harness.deps, cwd: app });
+
+    const text = await readFile(join(renderDirOf(harness), "AGENTS.md"), "utf8");
+
+    expect(text).toContain(`\`${join(harness.root, "projects")}\``);
+  });
+
   it("leaves a secrets directory of a host skill out of the render dir and says so", async () => {
     const { fake, harness } = await fakeHarness();
 
