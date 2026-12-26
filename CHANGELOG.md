@@ -5,25 +5,15 @@
 
 ### Features
 
-* **launcher:** describe the workspace in the default AGENTS.md instead of mandating a check ([513cb1f](https://github.com/zharskiy/pinata/commit/513cb1f7095ff6425b99cef2fd2858f31e331be5))
-* **launcher:** give the sandbox a default AGENTS.md naming the workspace root ([6f65908](https://github.com/zharskiy/pinata/commit/6f65908f1572101a0924ece164f0d7e8dd7dccb1))
-* **launcher:** give the sandbox a default AGENTS.md naming the workspace root ([464b940](https://github.com/zharskiy/pinata/commit/464b940700883e2db7e60db1a3e7ef36cea7babb))
-* **launcher:** have the default AGENTS.md require a knowledge tool first when the session has one ([6195a02](https://github.com/zharskiy/pinata/commit/6195a02800d2a784f3846e35945f2294b53f0ea5))
-* **launcher:** make the default AGENTS.md tell the agent to check the other side of a change ([18a0619](https://github.com/zharskiy/pinata/commit/18a06191a7b813f78bc106099dd5715a2f0b89cc))
-* **launcher:** tell the agent to search inside one project, not the whole workspace ([39eec66](https://github.com/zharskiy/pinata/commit/39eec66dca185a7d33258572cc417298ff481a8d))
-* **launcher:** trust the workspace root in the sandbox's pi ([e1b4433](https://github.com/zharskiy/pinata/commit/e1b4433b8e90223b529be92f1c34509371ca4d36))
-* **subagents:** let run_agent start an agent in another folder ([a601981](https://github.com/zharskiy/pinata/commit/a6019811a48ec82c5333b10667837d3d8782dd4b))
-* **subagents:** start agents in another project folder with its context ([75ea7e2](https://github.com/zharskiy/pinata/commit/75ea7e2dabed799061417ef4c12e09d20e2d7af7))
-* **subagents:** trust an agent's folder through pi's trust store ([2971490](https://github.com/zharskiy/pinata/commit/2971490783ab1b7668c7f9722de118a2e3dc5f87))
+* **launcher:** Without a context file of your own, pi in the sandbox gets a default `AGENTS.md` that names the workspace root, so the agent reads the neighbouring project it needs instead of guessing ([464b940](https://github.com/zharskiy/pinata/commit/464b940700883e2db7e60db1a3e7ef36cea7babb), [39eec66](https://github.com/zharskiy/pinata/commit/39eec66dca185a7d33258572cc417298ff481a8d), [18a0619](https://github.com/zharskiy/pinata/commit/18a06191a7b813f78bc106099dd5715a2f0b89cc), [6195a02](https://github.com/zharskiy/pinata/commit/6195a02800d2a784f3846e35945f2294b53f0ea5), [513cb1f](https://github.com/zharskiy/pinata/commit/513cb1f7095ff6425b99cef2fd2858f31e331be5))
+* **launcher:** Pi in the sandbox trusts every project under the workspace root, so their `.pi/` resources load without asking ([e1b4433](https://github.com/zharskiy/pinata/commit/e1b4433b8e90223b529be92f1c34509371ca4d36))
+* **subagents:** `run_agent` takes a `cwd` per agent, so an agent can work in another project folder and read its `AGENTS.md` ([a601981](https://github.com/zharskiy/pinata/commit/a6019811a48ec82c5333b10667837d3d8782dd4b), [f7334c3](https://github.com/zharskiy/pinata/commit/f7334c3cdc005b9269a9a72a9e7916af443e3804))
+* **subagents:** An agent in another folder loads that folder's `.pi/` extensions, MCP servers, prompt files and project skills when pi trusts both your project and that folder ([2971490](https://github.com/zharskiy/pinata/commit/2971490783ab1b7668c7f9722de118a2e3dc5f87), [74deec7](https://github.com/zharskiy/pinata/commit/74deec7f8cbf2aae0ddfb7c6f2b03db522e3b73c), [98a15b1](https://github.com/zharskiy/pinata/commit/98a15b107e39f4ab43985e8572042fdd4e34f2eb))
 
 
 ### Bug Fixes
 
-* **subagents:** ask the knowledge server before starting a scout ([dfdf229](https://github.com/zharskiy/pinata/commit/dfdf229887271cc229db145d402f844f2da68226))
-* **subagents:** ask the knowledge server before starting a scout ([9c6e8f3](https://github.com/zharskiy/pinata/commit/9c6e8f3a6a5d0e4276eedb59ba76d5a779cdf270))
-* **subagents:** keep another folder untrusted when the main session is ([74deec7](https://github.com/zharskiy/pinata/commit/74deec7f8cbf2aae0ddfb7c6f2b03db522e3b73c))
-* **subagents:** keep project trust for agents when the session folder is a symlink ([98a15b1](https://github.com/zharskiy/pinata/commit/98a15b107e39f4ab43985e8572042fdd4e34f2eb))
-* **subagents:** pass run_agent files verbatim and cover cwd trust edges ([f7334c3](https://github.com/zharskiy/pinata/commit/f7334c3cdc005b9269a9a72a9e7916af443e3804))
+* **subagents:** With a knowledge server configured, the main session asks it where to look before starting a `scout`, which cannot reach the server and used to search with no starting point ([9c6e8f3](https://github.com/zharskiy/pinata/commit/9c6e8f3a6a5d0e4276eedb59ba76d5a779cdf270))
 
 ## [1.9.1](https://github.com/zharskiy/pinata/compare/v1.9.0...v1.9.1) (2026-12-23)
 
