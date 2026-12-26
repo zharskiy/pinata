@@ -1,7 +1,12 @@
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
-import { dirname } from "node:path";
-import { errorMessage, settlesWithin, timerSlot } from "../../../../../shared/helpers/index.ts";
+import { dirname, resolve } from "node:path";
+import {
+  errorMessage,
+  isDirectorySync,
+  settlesWithin,
+  timerSlot,
+} from "../../../../../shared/helpers/index.ts";
 import {
   type AgentRuntime,
   type AnyToolSpec,
@@ -76,6 +81,7 @@ type LaunchSlot = {
   item: BatchItem;
   definition: AgentDefinition;
   plan: ModelPlan;
+  cwd: string;
   undelivered?: string[];
   seed?: CustomMessage;
 };
@@ -712,7 +718,7 @@ export const createRunner = (deps: RunnerDeps): Runner => {
     live.spawning = deps.runtime
       .spawn({
         id: record.id,
-        cwd: session.cwd,
+        cwd: slot.cwd,
         sessionDir: record.dir,
         parentSessionFile: session.file,
         model: slot.plan.model,
@@ -821,6 +827,9 @@ export const createRunner = (deps: RunnerDeps): Runner => {
     return undefined;
   };
 
+  const cwdError = (item: BatchItem, cwd: string) =>
+    item.cwd && !isDirectorySync(cwd) ? `${item.agent}: cwd ${cwd} is not a directory.` : undefined;
+
   const chainRoot = (callerId: string) => {
     const caller = deps.registry.get(callerId);
 
@@ -888,6 +897,16 @@ export const createRunner = (deps: RunnerDeps): Runner => {
       throw new Error(`${skillErrors.join("\n")} Nothing was started.`);
     }
 
+    const base = launches.get(options.callerId)?.cwd ?? deps.session().cwd;
+    const cwds = items.map((item) => (item.cwd ? resolve(base, item.cwd) : base));
+    const cwdErrors = items
+      .map((item, index) => cwdError(item, cwds[index]))
+      .filter((error) => error !== undefined);
+
+    if (cwdErrors.length > 0) {
+      throw new Error(`${cwdErrors.join("\n")} Nothing was started.`);
+    }
+
     const planned = items.map((item, index) => planModel(item, definitions[index]));
     const modelErrors = planned.filter((plan): plan is { error: string } => "error" in plan);
 
@@ -896,7 +915,12 @@ export const createRunner = (deps: RunnerDeps): Runner => {
     }
 
     const slots = (planned as ModelPlan[]).map(
-      (plan, index): LaunchSlot => ({ item: items[index], definition: definitions[index], plan }),
+      (plan, index): LaunchSlot => ({
+        item: items[index],
+        definition: definitions[index],
+        plan,
+        cwd: cwds[index],
+      }),
     );
 
     if (!isTopCaller(options.callerId)) {
