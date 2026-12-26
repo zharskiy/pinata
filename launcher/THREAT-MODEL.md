@@ -101,6 +101,7 @@ MCP and `models.json` secret names (`isSecretFieldName`): split at camelCase and
 ## Accepted risks and known gaps
 
 - **Writable workspace root.** Every container mounts the whole root read-write, so the agent can change hooks, `.git/config`, `.envrc`, package scripts and local pi packages of every project, and host tools run them as the developer. It can also read tokens in remote URLs of any `.git/config`. Accepted because the root holds only projects the user already trusts the agent with; keep anything else outside it.
+- **Trusted workspace root.** Pi in the sandbox trusts every project in the root, so their `.pi/` resources load unasked; a "Do not trust" on the root itself is reset at each launch.
 - **`egress.hostMcp` blast radius.** Every process of every session can call the named server as the user. An IDE server with a terminal tool gives the sandbox arbitrary host commands: the CA key, `auth.json` and pinata's config are then reachable. Removing a name takes effect at the next launch; open streams run on. Hence off by default, user config only, and each launch prints every route.
 - **Confused deputy.** The agent can make authenticated calls to every rule host with every right the secret carries; a GitLab token from a recipe can push, add deploy keys and change CI variables.
 - **Echo.** Response bodies are not scrubbed, so a rule host that echoes headers returns the secret; allow only rule hosts that do not echo.

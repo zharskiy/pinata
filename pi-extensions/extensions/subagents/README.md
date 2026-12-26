@@ -45,7 +45,7 @@ pi -e ./pinata/pi-extensions/extensions/subagents/index.ts   # this extension al
 | `/agents` | A menu: view running and finished agents, earlier runs of this session included, set up models and skills, have an agent suggest skills, or reset models or skills. In an agent's view, `r` expands the request sent to the model and `c` copies it. |
 | `/agents setup` | A form for model and thinking level per agent and, for leads, skills. |
 | `/agents suggest` | Starts the `general` agent, on its own model, to read the project and propose up to five skills per lead, and opens its live view while it works. Closing the view stops the agent and the agents it started; when its proposal is ready the view closes and the setup form opens pre-filled with it. Nothing enters the main session. |
-| `/agents reset-models`, `/agents reset-skills` | After you confirm, removes the `model` and `thinking` (or `skills`) overrides from the `pi-subagents.json` files, keeping their other settings. `pi-subagents-defaults.json` is never changed, so its models apply again. |
+| `/agents reset-models`, `/agents reset-skills` | After you confirm, removes the `model` and `thinking` (or `skills`) overrides from the `pi-subagents.json` files. `pi-subagents-defaults.json` is never changed, so its models apply again. |
 | "stop the reviewer, I changed my mind" | The main session calls `stop_agent`; the agent stops at once and its partial output still arrives with its batch. |
 | Esc in an empty prompt while agents run | Asks whether to stop them. Stopped agents get `stopGraceSeconds` to answer a last message. While agents run, use `/tree` instead of double Esc. |
 
@@ -68,7 +68,7 @@ Only the shipped agents in `agents/leads/` and `agents/chores/` load; `~/.pi/age
 
 The file body is the agent's role prompt, appended after `prompts/base-system-prompt.md`, which owns the result contract (`Status:` and its sections). Write the role, its rules and its sections in the body, and no output format of its own.
 
-Shipped agents name specific models. Without credentials for them, pick one of your models per agent with `/agents setup`.
+Without credentials for the shipped agents' models, pick yours per agent with `/agents setup`.
 
 ### What you can rely on
 
@@ -76,6 +76,7 @@ Shipped agents name specific models. Without credentials for them, pick one of y
 - An agent's handoff chain looks like one agent to its caller: one result, and any id of the chain reaches its live link.
 - An agent that hands off while its own helpers run waits for them; its successor starts with their results.
 - Results that arrive after session-limits asked for a handoff go into the new session's seed.
+- An agent given a `cwd` in `run_agent` works in that folder and reads its `AGENTS.md`. Its `.pi/` extensions, MCP servers and prompt files, and for an agent with skills its project skills, load only when pi trusts both your project and that folder; your project's extensions and MCP servers do not load there.
 - A save or reset in `/agents` reaches agents started afterwards; running agents keep their settings.
 - The list keeps finished agents across `/reload` and resume, and a session started by a handoff, `/fork` or `/clone` also lists the previous session's agents. With [prune](../prune/README.md) on, old runs are removed with their sessions.
 

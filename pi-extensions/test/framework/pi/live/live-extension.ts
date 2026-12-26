@@ -35,6 +35,7 @@ export const startLiveExtension = <E extends EventMap, S, C>(options: LiveExtens
   const agentDir = join(options.workDir, "agent");
 
   const runtime = createLiveAgentRuntime(childScope(options), {
+    cwd: project,
     trusted: options.trusted,
     skillFiles: options.skillFiles,
   });

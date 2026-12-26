@@ -182,6 +182,7 @@ export type BatchItem = {
   agent: string;
   task: string;
   files?: string[];
+  cwd?: string;
   description?: string;
   model?: string;
   skills?: string[];

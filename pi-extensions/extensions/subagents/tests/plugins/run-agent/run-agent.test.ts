@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { flushMicrotasks, hiddenMessageTexts } from "../../../../../test/framework/index.ts";
@@ -350,6 +350,21 @@ describe("run_agent batches", () => {
       depth: 2,
       callerId: "main",
     });
+  });
+
+  it("starts nothing when an agent's cwd is not a directory", async () => {
+    const { run, registry, root } = setup();
+    const file = join(root, "notes.txt");
+
+    writeFileSync(file, "x");
+
+    await expect(
+      run([
+        { agent: "scout", task: "a" },
+        { agent: "scout", task: "b", cwd: file },
+      ]),
+    ).rejects.toThrow(`scout: cwd ${file} is not a directory. Nothing was started.`);
+    expect(registry.list()).toEqual([]);
   });
 
   it("passes no tool allowlist for all and empty lists for [] at spawn", async () => {
