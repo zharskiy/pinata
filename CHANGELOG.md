@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.9.2](https://github.com/zharskiy/pinata/compare/v1.9.1...v1.9.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **subagents:** ask the knowledge server before starting a scout ([dfdf229](https://github.com/zharskiy/pinata/commit/dfdf229887271cc229db145d402f844f2da68226))
+* **subagents:** ask the knowledge server before starting a scout ([9c6e8f3](https://github.com/zharskiy/pinata/commit/9c6e8f3a6a5d0e4276eedb59ba76d5a779cdf270))
+
 ## [1.9.1](https://github.com/zharskiy/pinata/compare/v1.9.0...v1.9.1) (2026-12-23)
 
 
