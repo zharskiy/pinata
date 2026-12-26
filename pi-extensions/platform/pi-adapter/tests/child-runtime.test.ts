@@ -242,9 +242,9 @@ afterEach(() => {
 });
 
 describe("child project trust", () => {
-  const mainSession = (mainTrusted: boolean) =>
+  const mainSession = (mainTrusted: boolean, mainCwd: string) =>
     runtimeWith({
-      ctx: () => ({ ...parentCtx, cwd: folder("a"), isProjectTrusted: () => mainTrusted }) as never,
+      ctx: () => ({ ...parentCtx, cwd: mainCwd, isProjectTrusted: () => mainTrusted }) as never,
     });
 
   beforeEach(() => {
@@ -256,6 +256,14 @@ describe("child project trust", () => {
       title: "keeps the main session's trust for a child in its cwd",
       mainTrusted: true,
       cwd: folder("a"),
+      trusted: true,
+    },
+    {
+      title:
+        "keeps the main session's trust for a child in its cwd when that cwd is reached through a symlink",
+      mainTrusted: true,
+      mainCwd: folder("alink"),
+      cwd: folder("alink"),
       trusted: true,
     },
     {
@@ -285,8 +293,8 @@ describe("child project trust", () => {
       cwd: folder("c"),
       trusted: false,
     },
-  ])("$title", async ({ mainTrusted, cwd, trusted }) => {
-    await mainSession(mainTrusted).spawn(spec({ cwd }));
+  ])("$title", async ({ mainTrusted, mainCwd = folder("a"), cwd, trusted }) => {
+    await mainSession(mainTrusted, mainCwd).spawn(spec({ cwd }));
 
     expect(captured.loaderOptions[0].settingsManager.isProjectTrusted()).toBe(trusted);
   });

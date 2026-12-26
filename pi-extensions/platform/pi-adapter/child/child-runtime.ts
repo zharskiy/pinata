@@ -167,7 +167,7 @@ export const createPiRuntime = (
 
     const agentDir = getAgentDir();
     const realCwd = realpathSync(spec.cwd);
-    const otherFolder = realCwd !== ctx.cwd;
+    const otherFolder = realCwd !== realpathSync(ctx.cwd);
 
     const projectTrusted =
       ctx.isProjectTrusted() && (!otherFolder || new ProjectTrustStore(agentDir).get(realCwd) === true);
