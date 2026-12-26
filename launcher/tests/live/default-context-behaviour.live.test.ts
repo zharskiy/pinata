@@ -60,7 +60,7 @@ const KINDS = [
 ];
 
 const RENAME_TOTAL =
-  'I am renaming the "total" field that createOrder sends to "amount". What has to change?';
+  'I am renaming the "total" field that createOrder sends to "amount". Check whether this affects the backend.';
 
 const ALWAYS_RECURSIVE = ["rg", "fd", "fdfind", "ag", "ack", "tree", "find"];
 
