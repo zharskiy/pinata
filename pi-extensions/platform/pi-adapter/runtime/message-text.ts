@@ -1,3 +1,4 @@
+import { contentText } from "@earendil-works/pi-ai";
 import type { CustomMessage, RoutedMessage } from "../types/messages.ts";
 
 export type PiCustom = { customType: string; content: string; details?: unknown; display: boolean };
@@ -25,16 +26,8 @@ export const startQueued = (
 
 export const contentParts = (content: unknown) => (Array.isArray(content) ? content : []);
 
-export const messageText = (content: unknown) => {
-  if (typeof content === "string") {
-    return content;
-  }
-
-  return contentParts(content)
-    .filter((part) => part.type === "text")
-    .map((part) => part.text)
-    .join("\n");
-};
+export const messageText = (content: unknown) =>
+  typeof content === "string" || Array.isArray(content) ? contentText(content) : "";
 
 export const toolCallCount = (content: unknown) =>
   contentParts(content).filter((part) => part.type === "toolCall").length;
