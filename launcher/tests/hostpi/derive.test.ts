@@ -861,7 +861,11 @@ describe("deriveSandboxPi fix round", () => {
     const result = deriveSandboxPi(input({ files: { agentDir: AGENT_DIR, auth } }));
     const entry = result.files["auth.json"].jwt as Record<string, unknown>;
 
-    expect(entry).toMatchObject({
+    expect(entry).toEqual({
+      type: "oauth",
+      access: jwtShapedPlaceholder(JWT_ACCESS, SALT, "auth:jwt:access"),
+      refresh: P("auth:jwt:refresh"),
+      expires: 4102444800000,
       accountId: "account-7",
       clientId: "app-client",
       dpopNonce: "nonce-1",
@@ -870,19 +874,6 @@ describe("deriveSandboxPi fix round", () => {
       scope: "openid offline_access",
       scopes: "models.read",
     });
-    expect(Object.keys(entry).sort()).toEqual([
-      "access",
-      "accountId",
-      "clientId",
-      "dpopNonce",
-      "enterpriseUrl",
-      "expires",
-      "gateway",
-      "refresh",
-      "scope",
-      "scopes",
-      "type",
-    ]);
     expect(JSON.stringify(result.files)).not.toContain(SECRETS.idToken);
     expect(JSON.stringify(result.files)).not.toContain("opaque-cookie-value");
   });
