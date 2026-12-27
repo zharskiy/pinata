@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.10.0](https://github.com/zharskiy/pinata/compare/v1.9.1...v1.10.0) (2026-12-26)
+
+
+### Features
+
+* **launcher:** Without a context file of your own, pi in the sandbox gets a default `AGENTS.md` that names the workspace root, so the agent reads the neighbouring project it needs instead of guessing ([464b940](https://github.com/zharskiy/pinata/commit/464b940700883e2db7e60db1a3e7ef36cea7babb), [39eec66](https://github.com/zharskiy/pinata/commit/39eec66dca185a7d33258572cc417298ff481a8d), [18a0619](https://github.com/zharskiy/pinata/commit/18a06191a7b813f78bc106099dd5715a2f0b89cc), [6195a02](https://github.com/zharskiy/pinata/commit/6195a02800d2a784f3846e35945f2294b53f0ea5), [513cb1f](https://github.com/zharskiy/pinata/commit/513cb1f7095ff6425b99cef2fd2858f31e331be5))
+* **launcher:** Pi in the sandbox trusts every project under the workspace root, so their `.pi/` resources load without asking ([e1b4433](https://github.com/zharskiy/pinata/commit/e1b4433b8e90223b529be92f1c34509371ca4d36))
+* **subagents:** `run_agent` takes a `cwd` per agent, so an agent can work in another project folder and read its `AGENTS.md` ([a601981](https://github.com/zharskiy/pinata/commit/a6019811a48ec82c5333b10667837d3d8782dd4b), [f7334c3](https://github.com/zharskiy/pinata/commit/f7334c3cdc005b9269a9a72a9e7916af443e3804))
+* **subagents:** An agent in another folder loads that folder's `.pi/` extensions, MCP servers, prompt files and project skills when pi trusts both your project and that folder ([2971490](https://github.com/zharskiy/pinata/commit/2971490783ab1b7668c7f9722de118a2e3dc5f87), [74deec7](https://github.com/zharskiy/pinata/commit/74deec7f8cbf2aae0ddfb7c6f2b03db522e3b73c), [98a15b1](https://github.com/zharskiy/pinata/commit/98a15b107e39f4ab43985e8572042fdd4e34f2eb))
+
+
+### Bug Fixes
+
+* **subagents:** With a knowledge server configured, the main session asks it where to look before starting a `scout`, which cannot reach the server and used to search with no starting point ([9c6e8f3](https://github.com/zharskiy/pinata/commit/9c6e8f3a6a5d0e4276eedb59ba76d5a779cdf270))
+
 ## [1.9.1](https://github.com/zharskiy/pinata/compare/v1.9.0...v1.9.1) (2026-12-23)
 
 
