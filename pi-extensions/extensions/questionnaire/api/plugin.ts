@@ -33,7 +33,7 @@ const questionnaireTool = (
               latest = state;
             },
           }),
-        { signal },
+        { signal, blockedMessage: questions[0]?.prompt.split(/\r?\n/, 1)[0] },
       );
 
       const details = shown ?? { questions, answers: latest.answers, cancelled: true };
