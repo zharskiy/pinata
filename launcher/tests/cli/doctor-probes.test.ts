@@ -29,15 +29,10 @@ describe("checkMcpAuthSweep", () => {
   });
 });
 
-const server = (name: string, state: string, more: Record<string, unknown> = {}) => ({
+const server = (name: string, state: string, more = {}) => ({
   name,
-  scope: "global",
-  source: "/home/pi/.pi/agent/mcp.json",
   enabled: state !== "disabled",
-  exposure: "direct",
-  transport: `stdio ${name}`,
   state,
-  tools: [],
   ...more,
 });
 
@@ -51,11 +46,11 @@ const listing = (stdout: string, code: number) =>
   });
 
 describe("checkMcp", () => {
-  it("counts the servers pi mcp list reports connected, whatever their names, and not the disabled ones", async () => {
+  it("counts the servers pi mcp list reports connected, and not the disabled ones", async () => {
     const target = await listing(
       mcpList([
-        server("docs", "connected", { tools: ["search", "fetch", "list"] }),
-        server("my server.v2", "connected", { tools: ["lookup"], scope: "project" }),
+        server("docs", "connected"),
+        server("my server.v2", "connected"),
         server("team/notes", "connected"),
         server("drafts", "disabled"),
       ]),
@@ -74,11 +69,11 @@ describe("checkMcp", () => {
       mcpList([
         server("docs", "connected"),
         server("off", "disabled"),
-        server("notes", "failed", { error: "spawn notes ENOENT\nnotes: command not found" }),
+        server("notes", "failed", { error: "Connection closed\nnpx: command not found" }),
         server("drafts", "needs-auth"),
       ]),
       1,
-      "pi mcp list exited 1: notes: failed: notes: command not found",
+      "pi mcp list exited 1: notes: npx: command not found",
     ],
     [
       "a server waiting for sign-in, which has no error",

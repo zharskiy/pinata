@@ -24,17 +24,10 @@ interface Leaf {
   value: string;
 }
 
-interface McpServerReport {
-  name: string;
-  enabled: boolean;
-  state: string;
-  error?: string;
-}
-
-interface McpListReport {
-  servers: McpServerReport[];
-  errors: string[];
-}
+type McpListReport = {
+  servers: { name: string; enabled: boolean; state: string; error?: string }[];
+  errors?: string[];
+};
 
 interface RuleAnswer {
   rule: CredentialRule;
@@ -246,12 +239,7 @@ export const checkNoRoute = async (target: ProbeTarget) => {
 const readMcpList = (stdout: string) => {
   const report = parseJsonOrUndefined(stdout);
 
-  return isPlainObject(report) &&
-    Array.isArray(report.servers) &&
-    report.servers.every(isPlainObject) &&
-    Array.isArray(report.errors)
-    ? (report as unknown as McpListReport)
-    : undefined;
+  return isPlainObject(report) && Array.isArray(report.servers) ? (report as McpListReport) : undefined;
 };
 
 const mcpListed = (count: number) =>
@@ -268,12 +256,10 @@ const mcpListFailure = (list: McpListReport | undefined) => {
   const broken = list?.servers.find((server) => server.enabled && server.state !== "connected");
 
   if (broken === undefined) {
-    return list?.errors.at(-1);
+    return list?.errors?.at(-1);
   }
 
-  const reason = typeof broken.error === "string" ? lastLine(broken.error) : undefined;
-
-  return [`${broken.name}: ${broken.state}`, reason].filter((part) => part !== undefined).join(": ");
+  return `${broken.name}: ${lastLine(broken.error ?? "") ?? broken.state}`;
 };
 
 export const checkMcp = async (target: ProbeTarget) => {
@@ -291,7 +277,7 @@ export const checkMcp = async (target: ProbeTarget) => {
       : mcpListed(list.servers.filter((server) => server.state === "connected").length);
   }
 
-  const detail = lastLine(stderr) ?? mcpListFailure(list) ?? lastLine(stdout) ?? "no output";
+  const detail = mcpListFailure(list) ?? lastLine(stderr) ?? lastLine(stdout) ?? "no output";
 
   return failed(`pi mcp list exited ${code}: ${detail}`);
 };
