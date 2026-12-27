@@ -846,7 +846,14 @@ describe("deriveSandboxPi fix round", () => {
         refresh: SECRETS.refresh,
         expires: 1,
         accountId: "account-7",
+        clientId: "app-client",
+        dpopNonce: "nonce-1",
+        enterpriseUrl: "ghe.example",
+        gateway: "https://gw.example",
+        scope: "openid offline_access",
+        scopes: "models.read",
         session: `Bearer ${SECRETS.idToken}`,
+        sessionCookie: "opaque-cookie-value",
         extra: { id_token: SECRETS.idToken },
         list: [SECRETS.idToken],
       },
@@ -854,15 +861,41 @@ describe("deriveSandboxPi fix round", () => {
     const result = deriveSandboxPi(input({ files: { agentDir: AGENT_DIR, auth } }));
     const entry = result.files["auth.json"].jwt as Record<string, unknown>;
 
-    expect(Object.keys(entry).sort()).toEqual(["access", "accountId", "expires", "refresh", "type"]);
+    expect(entry).toMatchObject({
+      accountId: "account-7",
+      clientId: "app-client",
+      dpopNonce: "nonce-1",
+      enterpriseUrl: "ghe.example",
+      gateway: "https://gw.example",
+      scope: "openid offline_access",
+      scopes: "models.read",
+    });
+    expect(Object.keys(entry).sort()).toEqual([
+      "access",
+      "accountId",
+      "clientId",
+      "dpopNonce",
+      "enterpriseUrl",
+      "expires",
+      "gateway",
+      "refresh",
+      "scope",
+      "scopes",
+      "type",
+    ]);
     expect(JSON.stringify(result.files)).not.toContain(SECRETS.idToken);
+    expect(JSON.stringify(result.files)).not.toContain("opaque-cookie-value");
   });
 });
 
 describe("deriveSandboxPi fix wave", () => {
   it("copies a credential's env, with placeholders for secret names and credential shapes", () => {
     const auth = {
-      keyed: { type: "api_key", key: SECRETS.apiKey, env: { ACCOUNT_ID: "acct-1", GATEWAY_TOKEN: "x-real" } },
+      keyed: {
+        type: "api_key",
+        key: SECRETS.apiKey,
+        env: { ACCOUNT_ID: "acct-1", GATEWAY_TOKEN: "x-real", SESSION_COOKIE: "x-crumb" },
+      },
       jwt: {
         type: "oauth",
         access: JWT_ACCESS,
@@ -876,13 +909,17 @@ describe("deriveSandboxPi fix wave", () => {
     expect(result.files["auth.json"].keyed).toEqual({
       type: "api_key",
       key: P("auth:keyed:key"),
-      env: { ACCOUNT_ID: "acct-1", GATEWAY_TOKEN: P("auth:keyed:env:GATEWAY_TOKEN") },
+      env: {
+        ACCOUNT_ID: "acct-1",
+        GATEWAY_TOKEN: P("auth:keyed:env:GATEWAY_TOKEN"),
+        SESSION_COOKIE: P("auth:keyed:env:SESSION_COOKIE"),
+      },
     });
     expect((result.files["auth.json"].jwt as Record<string, unknown>).env).toEqual({
       AUTH: P("auth:jwt:env:AUTH"),
       BASE: P("auth:jwt:env:BASE"),
     });
-    expect(JSON.stringify(result.files)).not.toMatch(/x-real/);
+    expect(JSON.stringify(result.files)).not.toMatch(/x-real|x-crumb/);
   });
 
   it("gives a disabled HTTP MCP server no rule and no sign-in, and a provider-auth server the provider's credential", () => {

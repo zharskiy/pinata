@@ -10,7 +10,7 @@ import {
   rulesFor,
   type Section,
 } from "./rules.ts";
-import { isSecretValue } from "./secret-fields.ts";
+import { isSecretFieldName, isSecretValue } from "./secret-fields.ts";
 import type { JsonObject, ProviderHosts } from "./types.ts";
 
 export interface AuthSources {
@@ -31,6 +31,8 @@ const OAUTH_SECRET_FIELDS = new Set(["access", "refresh", "expires"]);
 type Entry = [string, JsonObject];
 
 type EntrySection = Section<Entry[]> & { credential?: [string, RuleBody] };
+
+const isSecretKey = (name: string) => isSecretName(name) || isSecretFieldName(name);
 
 const isPrimitive = (value: unknown) =>
   value === null || ["string", "number", "boolean"].includes(typeof value);
@@ -59,7 +61,7 @@ const envOf = (context: DeriveContext, id: string, env: unknown) => {
 
   const entries = Object.entries(env).map(([name, value]) => [
     name,
-    typeof value === "string" && (isSecretName(name) || isSecretValue(value))
+    typeof value === "string" && (isSecretKey(name) || isSecretValue(value))
       ? placeholderOf(context, `auth:${id}:env:${name}`)
       : value,
   ]);
@@ -98,7 +100,7 @@ const oauthEntry = (
     ([key, value]) =>
       isPrimitive(value) &&
       !OAUTH_SECRET_FIELDS.has(key) &&
-      !isSecretName(key) &&
+      !isSecretKey(key) &&
       !isSecretValue(String(value)),
   );
   const rendered = {
