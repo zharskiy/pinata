@@ -5,18 +5,13 @@
 
 ### Features
 
-* **questionnaire:** report pi as waiting for the user while a question is open ([dc9e607](https://github.com/zharskiy/pinata/commit/dc9e607350c39e45f288e3b35ebadfea95bc1a60))
+* **questionnaire:** Terminals that show program status now see pi as waiting for you while a question is open, not as working ([dc9e607](https://github.com/zharskiy/pinata/commit/dc9e607350c39e45f288e3b35ebadfea95bc1a60))
 
 
 ### Bug Fixes
 
-* **launcher:** doctor reads MCP servers from pi mcp list --json ([01f18ba](https://github.com/zharskiy/pinata/commit/01f18ba65f79e86ef588fb5a85e5f6864563e985))
-* **launcher:** mask cookie and authorization fields of auth.json in the sandbox ([b1fa5bd](https://github.com/zharskiy/pinata/commit/b1fa5bdadb4036f61e3ed0a50fc49a4bffb0172c))
-
-
-### Miscellaneous Chores
-
-* release 1.10.1 ([f64b5c3](https://github.com/zharskiy/pinata/commit/f64b5c399c64a0b3892d21ec1c5d408266008c2c))
+* **launcher:** Fields of `auth.json` named like a cookie or an authorization header, such as a custom provider's `sessionCookie`, are now masked in the sandbox ([b1fa5bd](https://github.com/zharskiy/pinata/commit/b1fa5bdadb4036f61e3ed0a50fc49a4bffb0172c))
+* **launcher:** `pinata doctor` names each failing MCP server with its error, and fails instead of passing when it cannot read pi's server list ([01f18ba](https://github.com/zharskiy/pinata/commit/01f18ba65f79e86ef588fb5a85e5f6864563e985))
 
 ## [1.10.0](https://github.com/zharskiy/pinata/compare/v1.9.1...v1.10.0) (2026-12-26)
 
