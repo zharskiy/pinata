@@ -29,35 +29,80 @@ describe("checkMcpAuthSweep", () => {
   });
 });
 
-const ESC = String.fromCharCode(27);
+const server = (name: string, state: string, more: Record<string, unknown> = {}) => ({
+  name,
+  scope: "global",
+  source: "/home/pi/.pi/agent/mcp.json",
+  enabled: state !== "disabled",
+  exposure: "direct",
+  transport: `stdio ${name}`,
+  state,
+  tools: [],
+  ...more,
+});
 
-const MCP_LIST = [
-  "docs: connected, 3 tools (direct, user)",
-  "  stdio npx -y docs-server",
-  "  tools: search, fetch, list",
-  `${ESC}[32mmy server.v2${ESC}[0m: connected, 1 tool (search, project)`,
-  "  http https://mcp.example.test/",
-  "  tools: lookup",
-  "  team/notes: connected, 0 tools (direct, user)",
-  "  stdio notes",
-  "drafts: needs sign-in (direct, user)",
-  "  http https://drafts.example.test/",
-  "  sign in with: pi mcp login drafts",
-  "",
-].join("\n");
+const mcpList = (servers: unknown[], errors: string[] = []) => JSON.stringify({ servers, errors }, null, 2);
+
+const listing = (stdout: string, code: number) =>
+  targetWith(async (_spec, io) => {
+    io.stdout.write(`${stdout}\n`);
+
+    return code;
+  });
 
 describe("checkMcp", () => {
-  it("counts the servers pi mcp list reports connected, whatever their names, ignoring colour and indentation", async () => {
-    const target = await targetWith(async (_spec, io) => {
-      io.stdout.write(MCP_LIST);
-
-      return 0;
-    });
+  it("counts the servers pi mcp list reports connected, whatever their names, and not the disabled ones", async () => {
+    const target = await listing(
+      mcpList([
+        server("docs", "connected", { tools: ["search", "fetch", "list"] }),
+        server("my server.v2", "connected", { tools: ["lookup"], scope: "project" }),
+        server("team/notes", "connected"),
+        server("drafts", "disabled"),
+      ]),
+      0,
+    );
 
     expect(await checkMcp(target)).toMatchObject({
       status: "ok",
       brief: "3 MCP servers connect from the sandbox",
     });
+  });
+
+  it.each([
+    [
+      "the first enabled server that did not connect, with the last line of its error",
+      mcpList([
+        server("docs", "connected"),
+        server("off", "disabled"),
+        server("notes", "failed", { error: "spawn notes ENOENT\nnotes: command not found" }),
+        server("drafts", "needs-auth"),
+      ]),
+      1,
+      "pi mcp list exited 1: notes: failed: notes: command not found",
+    ],
+    [
+      "a server waiting for sign-in, which has no error",
+      mcpList([server("drafts", "needs-auth")]),
+      1,
+      "pi mcp list exited 1: drafts: needs-auth",
+    ],
+    [
+      "the last config error when every server connected",
+      mcpList(
+        [server("docs", "connected")],
+        ["mcp.json: servers.a is not an object", "mcp.json: servers.b has no command"],
+      ),
+      1,
+      "pi mcp list exited 1: mcp.json: servers.b has no command",
+    ],
+    [
+      "output that is not the server list, even on exit 0",
+      "No MCP servers configured.",
+      0,
+      "pi mcp list --json did not print a server list",
+    ],
+  ])("fails naming %s", async (_case, stdout, code, detail) => {
+    expect(await checkMcp(await listing(stdout, code))).toMatchObject({ status: "fail", detail });
   });
 });
 

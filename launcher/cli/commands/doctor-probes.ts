@@ -1,5 +1,4 @@
 import { posix } from "node:path";
-import { stripVTControlCharacters } from "node:util";
 import {
   counted,
   errorMessage,
@@ -23,6 +22,18 @@ export interface ProbeTarget {
 interface Leaf {
   path: string;
   value: string;
+}
+
+interface McpServerReport {
+  name: string;
+  enabled: boolean;
+  state: string;
+  error?: string;
+}
+
+interface McpListReport {
+  servers: McpServerReport[];
+  errors: string[];
 }
 
 interface RuleAnswer {
@@ -82,7 +93,7 @@ const SECRET_TOKEN_FIELDS = ["access_token", "refresh_token", "id_token"];
 
 const MCP_LIST_SECONDS = 30;
 
-const MCP_LIST_PROBE = ["timeout", String(MCP_LIST_SECONDS), "pi", "mcp", "list"];
+const MCP_LIST_PROBE = ["timeout", String(MCP_LIST_SECONDS), "pi", "mcp", "list", "--json"];
 
 const TIMED_OUT = 124;
 
@@ -232,12 +243,16 @@ export const checkNoRoute = async (target: ProbeTarget) => {
     : passed(`no direct route to the internet (tried ${ROUTE_TARGET})`);
 };
 
-const CONNECTED_SERVER = /^\s*\S.*: connected, \d+ tools? \(/;
+const readMcpList = (stdout: string) => {
+  const report = parseJsonOrUndefined(stdout);
 
-const connectedCount = (stdout: string) =>
-  stripVTControlCharacters(stdout)
-    .split("\n")
-    .filter((line) => CONNECTED_SERVER.test(line)).length;
+  return isPlainObject(report) &&
+    Array.isArray(report.servers) &&
+    report.servers.every(isPlainObject) &&
+    Array.isArray(report.errors)
+    ? (report as unknown as McpListReport)
+    : undefined;
+};
 
 const mcpListed = (count: number) =>
   passed(
@@ -249,18 +264,34 @@ const mcpListed = (count: number) =>
         },
   );
 
+const mcpListFailure = (list: McpListReport | undefined) => {
+  const broken = list?.servers.find((server) => server.enabled && server.state !== "connected");
+
+  if (broken === undefined) {
+    return list?.errors.at(-1);
+  }
+
+  const reason = typeof broken.error === "string" ? lastLine(broken.error) : undefined;
+
+  return [`${broken.name}: ${broken.state}`, reason].filter((part) => part !== undefined).join(": ");
+};
+
 export const checkMcp = async (target: ProbeTarget) => {
   const { code, stdout, stderr } = await execText(target, MCP_LIST_PROBE);
-
-  if (code === 0) {
-    return mcpListed(connectedCount(stdout));
-  }
 
   if (code === TIMED_OUT) {
     return failed(`pi mcp list did not finish in ${MCP_LIST_SECONDS} s`);
   }
 
-  const detail = lastLine(stderr) ?? lastLine(stdout) ?? "no output";
+  const list = readMcpList(stdout);
+
+  if (code === 0) {
+    return list === undefined
+      ? failed("pi mcp list --json did not print a server list")
+      : mcpListed(list.servers.filter((server) => server.state === "connected").length);
+  }
+
+  const detail = lastLine(stderr) ?? mcpListFailure(list) ?? lastLine(stdout) ?? "no output";
 
   return failed(`pi mcp list exited ${code}: ${detail}`);
 };
