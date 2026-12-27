@@ -168,6 +168,20 @@ describe("questionnaire tool", () => {
     ]);
   });
 
+  it("asks the host to report it is blocked on the first question while the form waits", async () => {
+    const { host, tool } = setup();
+    let asked: unknown;
+
+    host.ui.showForm = async (_factory, options) => {
+      asked = options?.blockedMessage;
+      return undefined;
+    };
+
+    await run(tool, { questions: [SCOPE, PRIORITY] });
+
+    expect(asked).toBe(SCOPE.prompt);
+  });
+
   it("renders the call", () => {
     const { host } = setup();
 

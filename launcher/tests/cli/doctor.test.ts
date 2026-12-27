@@ -113,7 +113,11 @@ const answering =
       env: () => write(probes.env ?? containerEnv(spec.containerId)),
       sh: () => (isReadyWait(spec) ? 0 : (probes.routeExit ?? 1)),
       pi: () => {
-        io.stderr.write("docs: connection refused\n");
+        io.stdout.write('{"servers":[],"errors":[]}\n');
+
+        if (probes.mcpListExit === 1) {
+          io.stderr.write("docs: connection refused\n");
+        }
 
         return probes.mcpListExit ?? 0;
       },
@@ -390,6 +394,7 @@ describe("pinata doctor", () => {
       "pi",
       "mcp",
       "list",
+      "--json",
     ]);
     expect(check(stdout, "mcp")).toMatchObject({
       status: "fail",

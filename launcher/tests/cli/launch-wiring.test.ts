@@ -9,6 +9,7 @@ import { exists, tempDir, writeExecutable, writeText } from "../support/temp-dir
 import { createFakeBackend, createHarness, fakeHarness, isPiSession, renderDirOf } from "./harness.ts";
 
 const REAL_KEY = "real-secret-value-1234567890";
+const REAL_COOKIE = "real-cookie-value-0987654321";
 
 const denial = (host: string, port: number, rule = "egress.allow", reason = "not allowed"): DenialRecord => ({
   time: 1_700_000_000_500,
@@ -96,6 +97,7 @@ describe("pi launch wiring", () => {
 
     await harness.writeJson(join(harness.hostAgentDir, "auth.json"), {
       example: { type: "api_key", key: REAL_KEY },
+      login: { type: "oauth", access: REAL_KEY, refresh: REAL_KEY, expires: 1, sessionCookie: REAL_COOKIE },
     });
 
     await run([], harness.deps);
@@ -112,7 +114,7 @@ describe("pi launch wiring", () => {
     });
     expect(JSON.parse(rendered).example.key).toMatch(/^pinata-[0-9a-f]{24}$/);
 
-    await expectNoLeak(fake, renderDir, [REAL_KEY]);
+    await expectNoLeak(fake, renderDir, [REAL_KEY, REAL_COOKIE]);
   });
 
   it("names the mounted workspace root, not the repo root, in the default context file", async () => {

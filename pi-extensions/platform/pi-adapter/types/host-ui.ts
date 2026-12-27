@@ -28,7 +28,10 @@ export type ClipboardUi = {
 
 export type OverlayUi = {
   openOverlay(factory: OverlayFactory): Promise<void>;
-  showForm<T>(factory: FormFactory<T>, options?: { signal?: AbortSignal }): Promise<T | undefined>;
+  showForm<T>(
+    factory: FormFactory<T>,
+    options?: { signal?: AbortSignal; blockedMessage?: string },
+  ): Promise<T | undefined>;
 };
 
 export type WidgetUi = {

@@ -68,6 +68,16 @@ afterEach(() => {
 });
 
 describe("showForm", () => {
+  it("asks pi to report a question for the user while the form waits, only when given a blocked message", async () => {
+    const { shown, showForm } = formContext();
+
+    void showForm<string>(() => recordingView([]), { blockedMessage: "Which part?" });
+
+    await vi.waitFor(() => expect(shown).toHaveLength(1));
+
+    expect(shown[0]?.options).toEqual({ blocked: { kind: "question", message: "Which part?" } });
+  });
+
   it("shows the form inline, names keys, cuts lines to the width and resolves with done", async () => {
     const { shown, showForm } = formContext();
     const keys: KeyPress[] = [];
