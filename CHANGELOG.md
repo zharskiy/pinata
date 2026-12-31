@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.10.2](https://github.com/zharskiy/pinata/compare/v1.10.1...v1.10.2) (2026-12-31)
+
+
+### Bug Fixes
+
+* **subagents:** keep agent model resolution within pi's enabled models ([2c32071](https://github.com/zharskiy/pinata/commit/2c320718b56d5e5babd40afd1d24a3d35f96a70b))
+* **subagents:** keep agent model resolution within pi's enabled models ([6e394af](https://github.com/zharskiy/pinata/commit/6e394af524b50a61a1ec9c4448b739b036d65144))
+
 ## [1.10.1](https://github.com/zharskiy/pinata/compare/v1.10.0...v1.10.1) (2026-12-27)
 
 
