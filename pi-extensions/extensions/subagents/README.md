@@ -47,7 +47,7 @@ pi -e ./pinata/pi-extensions/extensions/subagents/index.ts   # this extension al
 | `/agents suggest` | Starts the `general` agent, on its own model, to read the project and propose up to five skills per lead, and opens its live view while it works. Closing the view stops the agent and the agents it started; when its proposal is ready the view closes and the setup form opens pre-filled with it. Nothing enters the main session. |
 | `/agents reset-models`, `/agents reset-skills` | After you confirm, removes the `model` and `thinking` (or `skills`) overrides from the `pi-subagents.json` files. `pi-subagents-defaults.json` is never changed, so its models apply again. |
 | "stop the reviewer, I changed my mind" | The main session calls `stop_agent`; the agent stops at once and its partial output still arrives with its batch. |
-| Esc in an empty prompt while agents run | Asks whether to stop them. Stopped agents get `stopGraceSeconds` to answer a last message. While agents run, use `/tree` instead of double Esc. |
+| Esc in an empty prompt while agents run | Asks whether to stop them. While agents run, use `/tree` instead of double Esc. |
 
 Letter keys (`x`, `shift+x`, `r`, `c`) also work in Russian, Ukrainian and Belarusian layouts. Over SSH, copying needs a terminal that accepts OSC 52; set `PI_CLIPBOARD_OSC52=1` for a remote tmux attach.
 
@@ -68,7 +68,7 @@ Only the shipped agents in `agents/leads/` and `agents/chores/` load; `~/.pi/age
 
 The file body is the agent's role prompt, appended after `prompts/base-system-prompt.md`, which owns the result contract (`Status:` and its sections). Write the role, its rules and its sections in the body, and no output format of its own.
 
-Without credentials for the shipped agents' models, pick yours per agent with `/agents setup`.
+Without credentials for the shipped agents' models, pick yours per agent with `/agents setup`. Agents keep to pi's enabled models: a model outside them fails, `inherit` excepted.
 
 ### What you can rely on
 

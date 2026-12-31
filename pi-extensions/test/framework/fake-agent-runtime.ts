@@ -139,6 +139,7 @@ export const catalogModel = (
   contextWindow: 200_000,
   cost: { input: 1, output: 5 },
   authenticated,
+  enabled: true,
   ...patch,
 });
 

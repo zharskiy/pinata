@@ -23,12 +23,23 @@ const providerAuth = (ctx: ExtensionContext) => {
   };
 };
 
+const enabledScope = (ctx: ExtensionContext) => {
+  if (ctx.scopedModels.length === 0) {
+    return () => true;
+  }
+
+  const enabledRefs = new Set(ctx.scopedModels.map((scoped) => modelRefOf(scoped.model)));
+
+  return (model: PiModel) => enabledRefs.has(modelRefOf(model));
+};
+
 export const availableModels = (ctx: ExtensionContext): AvailableModel[] => {
   const hasAuth = providerAuth(ctx);
+  const isEnabled = enabledScope(ctx);
 
   return ctx.modelRegistry
     .getAll()
-    .filter(hasAuth)
+    .filter((model) => hasAuth(model) && isEnabled(model))
     .map((model) => ({ ...modelChoiceOf(model), thinking: getSupportedThinkingLevels(model) }))
     .sort((left, right) => left.ref.localeCompare(right.ref));
 };
@@ -36,6 +47,7 @@ export const availableModels = (ctx: ExtensionContext): AvailableModel[] => {
 const catalogOf = (ctx: ExtensionContext) => {
   const models = ctx.modelRegistry.getAll();
   const hasAuth = providerAuth(ctx);
+  const isEnabled = enabledScope(ctx);
 
   const catalog = models.map(
     (model): CatalogModel => ({
@@ -45,6 +57,7 @@ const catalogOf = (ctx: ExtensionContext) => {
       contextWindow: model.contextWindow,
       cost: { input: model.cost.input, output: model.cost.output },
       authenticated: hasAuth(model),
+      enabled: isEnabled(model),
     }),
   );
 

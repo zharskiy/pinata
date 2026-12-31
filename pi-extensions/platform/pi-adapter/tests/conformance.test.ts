@@ -363,6 +363,7 @@ describe("pi adapter conformance", () => {
         getAll: () => models,
         hasConfiguredAuth: (candidate: { provider: string }) => candidate.provider !== "locked",
       },
+      scopedModels: [],
     };
 
     expect(availableModels(ctx as never)).toEqual([
@@ -374,6 +375,76 @@ describe("pi adapter conformance", () => {
         thinking: ["off", "minimal", "low", "medium", "high"],
       },
     ]);
+  });
+
+  it("lists only the enabled models when pi's model scope is set", () => {
+    const model = (provider: string, id: string) => ({ ...offlineModel, provider, id });
+    const models = [model("zeta", "one"), model("alpha", "two"), model("alpha", "three")];
+    const ctx = {
+      modelRegistry: { getAll: () => models, hasConfiguredAuth: () => true },
+      scopedModels: [
+        { model: model("alpha", "three") },
+        { model: model("zeta", "one"), thinkingLevel: "high" },
+      ],
+    };
+
+    expect(availableModels(ctx as never).map((choice) => choice.ref)).toEqual(["alpha/three", "zeta/one"]);
+  });
+
+  it("reads scopedModels live from the session, so a scope changed mid-session reaches extensions", async () => {
+    const dir = temp.make("pi-scoped-models-");
+    const seen: { ctx?: pi.ExtensionContext } = {};
+    let session: pi.AgentSession | undefined;
+
+    try {
+      vi.stubEnv("PI_CODING_AGENT_DIR", dir);
+
+      const settingsManager = pi.SettingsManager.inMemory({});
+      const loader = new pi.DefaultResourceLoader({
+        cwd: dir,
+        agentDir: dir,
+        settingsManager,
+        extensionFactories: [
+          {
+            name: "probe",
+            factory: (api) => {
+              api.on("session_start", (_event, ctx) => {
+                seen.ctx = ctx;
+              });
+            },
+          },
+        ],
+      });
+
+      await loader.reload();
+
+      session = (
+        await pi.createAgentSession({
+          cwd: dir,
+          agentDir: dir,
+          modelRuntime: await pi.ModelRuntime.create(),
+          model: offlineModel as never,
+          scopedModels: [{ model: offlineModel as never }],
+          resourceLoader: loader,
+          settingsManager,
+          sessionManager: pi.SessionManager.inMemory(dir),
+        })
+      ).session;
+
+      await session.bindExtensions({ mode: "print" });
+
+      const scopedRefs = () =>
+        seen.ctx?.scopedModels.map((scoped) => `${scoped.model.provider}/${scoped.model.id}`);
+
+      expect(scopedRefs()).toEqual([`${offlineModel.provider}/${offlineModel.id}`]);
+
+      session.setScopedModels([]);
+
+      expect(scopedRefs()).toEqual([]);
+    } finally {
+      session?.dispose();
+      vi.unstubAllEnvs();
+    }
   });
 
   it("gives children in-memory settings with compaction off, a reserve and no cache warming", () => {

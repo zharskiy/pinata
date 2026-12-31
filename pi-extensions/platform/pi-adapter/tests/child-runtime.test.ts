@@ -75,6 +75,7 @@ const otherModel = {
 const parentCtx = {
   model: fakeModel,
   modelRegistry: { getAll: () => [fakeModel, otherModel], hasConfiguredAuth: () => true },
+  scopedModels: [],
   isProjectTrusted: () => false,
   cwd: realpathSync(tmpdir()),
   ui: { theme: {} },
@@ -813,5 +814,28 @@ describe("child session model", () => {
     } finally {
       captured.session = undefined;
     }
+  });
+
+  describe("with pi's enabled models set", () => {
+    const olderModel = { ...otherModel, id: "lyra-4" };
+    const newerModel = { ...otherModel, id: "lyra-5" };
+    const scopedRuntime = runtimeWith({
+      ctx: () =>
+        ({
+          ...parentCtx,
+          modelRegistry: { getAll: () => [fakeModel, olderModel, newerModel], hasConfiguredAuth: () => true },
+          scopedModels: [{ model: olderModel }],
+        }) as never,
+    });
+
+    it("spawns the enabled model over a newer one outside the scope", async () => {
+      const child = await scopedRuntime.spawn(spec({ model: "lyra" }));
+
+      expect(child.modelRef()).toBe("acme/lyra-4");
+    });
+
+    it("refuses a model outside the scope", async () => {
+      await expect(scopedRuntime.spawn(spec({ model: "acme/lyra-5" }))).rejects.toThrow("acme/lyra-5");
+    });
   });
 });
