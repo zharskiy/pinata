@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.2](https://github.com/zharskiy/pinata/compare/v1.10.1...v1.10.2) (2026-12-31)
+
+
+### Bug Fixes
+
+* **subagents:** Agents no longer run on a model outside pi's enabled models (`enabledModels`, `--models`), and `/agents setup` lists only enabled ones ([6e394af](https://github.com/zharskiy/pinata/commit/6e394af524b50a61a1ec9c4448b739b036d65144))
+
 ## [1.10.1](https://github.com/zharskiy/pinata/compare/v1.10.0...v1.10.1) (2026-12-27)
 
 
