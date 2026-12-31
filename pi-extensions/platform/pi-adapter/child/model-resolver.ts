@@ -7,6 +7,7 @@ export type CatalogModel = {
   contextWindow: number;
   cost: { input: number; output: number };
   authenticated: boolean;
+  enabled: boolean;
 };
 
 export type ModelPreferences = { sessionProvider?: string; defaultProvider?: string };
@@ -242,12 +243,23 @@ const noCredentials = (request: string, providers: string[]): ModelResolution =>
   error: `provider ${providers.map((provider) => `"${provider}"`).join(", ")} has no credentials for "${request}"; the user can log in with /login`,
 });
 
+const notEnabled = (request: string, refs: string[]): ModelResolution => ({
+  kind: "invalid",
+  request,
+  error: `model ${refs.map((ref) => `"${ref}"`).join(", ")} is not in pi's enabled models for "${request}"; the user can enable it with /scoped-models, the enabledModels setting or --models`,
+});
+
 const fromExact = (
   request: string,
   matches: CatalogModel[],
   preferences: ModelPreferences,
 ): ModelResolution => {
-  const usable = matches.filter((model) => model.authenticated);
+  const usable = matches.filter((model) => model.authenticated && model.enabled);
+  const authenticated = matches.filter((model) => model.authenticated);
+
+  if (usable.length === 0 && authenticated.length > 0) {
+    return notEnabled(request, authenticated.map(modelRefOf));
+  }
 
   if (usable.length === 0) {
     return noCredentials(request, Array.from(new Set(matches.map((model) => model.provider))));
@@ -319,11 +331,14 @@ export const resolveModel = (
     return noCredentials(request, [scope.provider]);
   }
 
-  const matches = scope.pool.map((model) => matchModel(scope.query, model)).filter((match) => match.tier > 0);
+  const enabledPool = scope.pool.filter((model) => model.enabled);
+  const matches = enabledPool
+    .map((model) => matchModel(scope.query, model))
+    .filter((match) => match.tier > 0);
   const usable = matches.filter((match) => match.model.authenticated);
 
   if (usable.length === 0) {
-    return unknownResult(request, scope.query, scope.pool, matches);
+    return unknownResult(request, scope.query, enabledPool, matches);
   }
 
   const topTier = Math.max(...usable.map((match) => match.tier));

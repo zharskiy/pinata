@@ -15,6 +15,7 @@ export const createLiveAgentRuntime = (
   const ctx = {
     model,
     modelRegistry: registry,
+    scopedModels: [],
     cwd: parent.cwd,
     isProjectTrusted: () => parent.trusted === true,
     ui: { theme: {} },

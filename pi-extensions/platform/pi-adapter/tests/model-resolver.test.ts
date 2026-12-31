@@ -101,6 +101,35 @@ describe("model resolution", () => {
     );
   });
 
+  it("picks and suggests only enabled models when a scope is set, even over a newer one", () => {
+    const enabledOnly = new Set(["acme/lyra-4-5", "acme/vega-4-6", "beta/nova-6-luna", "beta/nova-6-sol"]);
+    const scoped = catalog.map((model) => ({
+      ...model,
+      enabled: enabledOnly.has(`${model.provider}/${model.id}`),
+    }));
+
+    expect(resolvedRef("lyra", scoped)).toBe("acme/lyra-4-5");
+    expect(resolveModel("vega-7", scoped)).toEqual({
+      kind: "unknown",
+      request: "vega-7",
+      candidates: [{ ref: "acme/vega-4-6", contextWindow: 200_000, cost: { input: 1, output: 5 } }],
+      withoutCredentials: [],
+    });
+  });
+
+  it("refuses a model outside the enabled scope instead of picking another", () => {
+    const scoped = catalog.map((model) => ({ ...model, enabled: !model.id.endsWith("-5-5") }));
+    const enabledModelsError = expect.stringContaining(
+      'model "acme/lyra-5-5" is not in pi\'s enabled models for "acme/lyra-5-5"; the user can enable it with /scoped-models, the enabledModels setting or --models',
+    );
+
+    expect(resolveModel("acme/lyra-5-5", scoped)).toMatchObject({
+      kind: "invalid",
+      error: enabledModelsError,
+    });
+    expect(resolveModel("vega-5", scoped)).toMatchObject({ kind: "unknown" });
+  });
+
   it("prefers a newer version over the session provider", () => {
     const models = [catalogModel("beta/nova-6-luna"), catalogModel("other/nova-7-luna")];
 
